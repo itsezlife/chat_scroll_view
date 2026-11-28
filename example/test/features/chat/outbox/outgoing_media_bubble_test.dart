@@ -50,9 +50,16 @@ void main() {
   late GeneratedChatDataSource source;
   late DemoOutboxChat bound;
   late ChatSelectionController selection;
+  late FakeTrackedTransfers tracked;
+  late List<MediaViewerRequest> opened;
 
   setUp(() {
-    scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
+    tracked = FakeTrackedTransfers();
+    opened = [];
+    scope = ContentAssetScope.withMedia(
+      producer: FakeAssetProducer(),
+      tracked: tracked,
+    );
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
     transfers = FakeOutboxTransfers();
@@ -80,6 +87,7 @@ void main() {
       chatId: chat,
       resolver: FakeLinkPreviewResolver(),
       policy: const MessageMediaPolicy.android(),
+      onOpenViewer: (context, request, items) => opened.add(request),
     );
     addTearDown(media.dispose);
     final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
@@ -125,7 +133,7 @@ void main() {
     await tester.pump();
   }
 
-  ({int id, List<MediaItemId> items}) sendAlbum() {
+  ({int id, List<MediaItemId> items, List<MediaKey> keys}) sendAlbum() {
     final message = bound
         .sendPlanned(
           [
@@ -144,6 +152,7 @@ void main() {
     return (
       id: message.position,
       items: [for (final item in message.items) item.id],
+      keys: [for (final item in message.items) item.localKey.mediaKey],
     );
   }
 
@@ -320,6 +329,50 @@ void main() {
     }
     // Every video has its badge, every item its control.
     expect(checked, {MediaBadge: 5, MediaStatusControl: 10});
+  });
+
+  Future<({int id, List<MediaItemId> items, List<MediaKey> keys})> uploading(
+    WidgetTester tester,
+  ) async {
+    await pump(tester);
+    final sent = sendAlbum();
+    for (final key in sent.keys) {
+      tracked.drive(key, const AssetTransfer.sending(10, 100));
+    }
+    await settle(tester);
+    return sent;
+  }
+
+  testWidgets('a tap on the picture of an item that uploads opens the '
+      'viewer on it', (tester) async {
+    final sent = await uploading(tester);
+
+    final first = tester.getRect(cellOf(sent.items.first));
+    await tester.tapAt(first.topLeft + const Offset(12, 40));
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(opened.map((request) => request.items[request.index]), [
+      sent.items.first,
+    ]);
+    expect(tracked.cancels, isEmpty);
+  });
+
+  testWidgets('a tap on the control of an item that uploads cancels it, '
+      'and opens no viewer', (tester) async {
+    final sent = await uploading(tester);
+
+    await tester.tapAt(
+      tester.getCenter(
+        find.descendant(
+          of: cellOf(sent.items.last),
+          matching: find.byType(MediaStatusControl),
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 500));
+
+    expect(opened, isEmpty);
+    expect(tracked.cancels, [sent.keys.last]);
   });
 
   testWidgets('an item dropped by its cross leaves the bubble', (tester) async {
