@@ -246,7 +246,9 @@ effect only through `ViewportEdgeEffectState`:
 
 1. The edge effect MUST NOT move the anchor or skip a pin. Layout stays
    clamped, and it only contributes a message-layer paint transform.
-2. The **same** edge transform (`_edgeTransform`) MUST drive the message-layer
+2. The **same** message-layer transform (`_messageLayerTransform`: the
+   edge transform over the [row slide](#22-the-row-slide-is-paint-only-and-keeps-its-rows-built))
+   MUST drive the message-layer
    paint, `hitTestChildren`, the viewport's own selection hit
    (`_selectionMessageIdAt`), `applyPaintTransform`, and the row chrome
    `paintTop`. The floating header, scrollbar, and overlay stay outside it.
@@ -262,6 +264,26 @@ effect only through `ViewportEdgeEffectState`:
    press that ends without becoming a drag releases the effect.
 7. Swapping physics to an unequal value cancels the fling (`ChatFlingEnd`)
    and drops the edge effect to rest. An equal value is a no-op.
+
+## 22. The row slide is paint-only and keeps its rows built
+
+A host may draw every message row a distance below its laid-out place
+(`ChatScrollView.rowSlide`), for a motion of the whole list such as the rows
+sliding up as a fresh own row lands at the tail (the tail pin moves the rows
+up by the row's height in one layout; the host draws them that much lower
+and eases back to 0).
+
+1. The slide MUST NOT write the anchor origin. It is folded into the
+   message-layer transform of [§21](#21-edge-effect-is-paint-only-and-owns-its-release-rules),
+   so paint, hit-testing and row chrome paint tops follow it.
+2. Paint and hit culls test the row where it is drawn (`_offMessageLayer`),
+   not where it is laid out.
+3. The build zone reaches the slide's distance further on the side the
+   slide draws rows in from, and those rows are band rows (never prefetch).
+4. A slide that moves during `performLayout` (a host starts it from the
+   fresh row's first layout) re-fans that pass; outside layout a frame that
+   stays within the zone built repaints only, and one that reaches past it
+   asks for a layout.
 
 ## Quick checklist for new code
 

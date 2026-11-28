@@ -1,6 +1,7 @@
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_status_motion.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
@@ -9,33 +10,37 @@ import 'package:flutter/widgets.dart';
 // (the outbox's `OutgoingAppearancePolicy` says how; this animates it):
 //
 // - `DemoRowAppearanceScope`, above the chat list: the list-wide slide of
-//   Android (every row moves up by the added height, `DemoListShift`), where
-//   the list ends, and whether it shows its newest message.
-// - `DemoShiftedRow`, around every row: paints and hit-tests the row at the
-//   slide's offset, repainting only.
+//   Android (every row moves up by the added height, `DemoListShift`), which
+//   it hands the list as its row slide (the list draws, hit-tests and keeps
+//   built every row the slide shows), where the list ends, and whether it
+//   shows its newest message.
 // - `DemoOutgoingRowAppearance`, around the user's own row: asks the outbox
 //   once how it appears, and runs it.
 
 // --- Scope ------------------------------------------------------------------
 
 /// Where the rows of one chat list appear: put above the list, it owns the
-/// slide every row follows ([DemoListShift]) and answers for the rows
-/// whether the list shows its newest message ([atBottom]) and where it is.
+/// slide every row follows ([DemoListShift]), which [builder] passes to the
+/// list as its `rowSlide`, and answers for the rows whether the list shows
+/// its newest message ([atBottom]) and where it is.
 class DemoRowAppearanceScope extends StatefulWidget {
-  /// The scope of the list in [child]; [atBottom] reads, as a row first
-  /// builds, whether the list showed its newest message (a chat scroll
-  /// controller's `isAtTail`, which reports the layout before the row's).
+  /// The scope of the list [builder] builds; [atBottom] reads, as a row
+  /// first builds, whether the list showed its newest message (a chat
+  /// scroll controller's `isAtTail`, which reports the layout before the
+  /// row's).
   const DemoRowAppearanceScope({
     required this.atBottom,
-    required this.child,
+    required this.builder,
     super.key,
   });
 
   /// Whether the list shows its newest message.
   final bool Function() atBottom;
 
-  /// The list.
-  final Widget child;
+  /// The list, given the slide its rows follow (a chat scroll view's
+  /// `rowSlide`).
+  final Widget Function(BuildContext context, ValueListenable<double> rowSlide)
+  builder;
 
   @override
   State<DemoRowAppearanceScope> createState() => _DemoRowAppearanceScopeState();
@@ -62,7 +67,7 @@ class _DemoRowAppearanceScopeState extends State<DemoRowAppearanceScope>
   @override
   Widget build(BuildContext context) => _AppearanceScope(
     state: this,
-    child: KeyedSubtree(key: _list, child: widget.child),
+    child: KeyedSubtree(key: _list, child: widget.builder(context, _shift)),
   );
 }
 
@@ -89,8 +94,9 @@ class _AppearanceScope extends InheritedWidget {
 /// keeps its newest message in view); drawing them that much lower on the
 /// same frame and easing back is the rows translating up from below. A
 /// second row added mid-slide starts again from where the rows are drawn,
-/// plus its height.
-final class DemoListShift extends ChangeNotifier {
+/// plus its height. Its [value] is the list's row slide.
+final class DemoListShift extends ChangeNotifier
+    implements ValueListenable<double> {
   /// A slide ticking on [vsync].
   DemoListShift({required TickerProvider vsync}) {
     _$controller = AnimationController(vsync: vsync)
@@ -104,7 +110,8 @@ final class DemoListShift extends ChangeNotifier {
   final List<VoidCallback> _$whenDone = [];
 
   /// How far below its place each row is drawn now.
-  double get offset => _$controller.isAnimating
+  @override
+  double get value => _$controller.isAnimating
       ? _$from * (1 - _$curve.transform(_$controller.value))
       : 0;
 
@@ -118,7 +125,7 @@ final class DemoListShift extends ChangeNotifier {
     OutgoingAppearance$SlideUp form, {
     VoidCallback? whenDone,
   }) {
-    _$from = offset + height;
+    _$from = value + height;
     _$curve = form.curve;
     if (whenDone != null) _$whenDone.add(whenDone);
     _$controller
@@ -142,86 +149,6 @@ final class DemoListShift extends ChangeNotifier {
     _$controller.dispose();
     super.dispose();
   }
-}
-
-/// A row of a list under a [DemoRowAppearanceScope], drawn at the list's
-/// slide; outside a scope it is [child] as it is.
-class DemoShiftedRow extends StatelessWidget {
-  /// The row [child].
-  const DemoShiftedRow({required this.child, super.key});
-
-  /// The row.
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) => switch (_AppearanceScope.of(context)) {
-    final scope? => _ShiftedRow(shift: scope._shift, child: child),
-    null => child,
-  };
-}
-
-class _ShiftedRow extends SingleChildRenderObjectWidget {
-  const _ShiftedRow({required this.shift, required super.child});
-
-  final DemoListShift shift;
-
-  @override
-  RenderObject createRenderObject(BuildContext context) =>
-      _RenderShiftedRow(shift);
-
-  @override
-  void updateRenderObject(
-    BuildContext context,
-    // The render object is this widget's own.
-    // ignore: library_private_types_in_public_api
-    covariant _RenderShiftedRow renderObject,
-  ) => renderObject.shift = shift;
-}
-
-// Paints and hit-tests its child at the slide's offset; a frame of the
-// slide repaints, nothing is laid out again.
-class _RenderShiftedRow extends RenderProxyBox {
-  _RenderShiftedRow(this._shift);
-
-  DemoListShift _shift;
-  set shift(DemoListShift value) {
-    if (identical(value, _shift)) return;
-    if (attached) _shift.removeListener(markNeedsPaint);
-    _shift = value;
-    if (attached) _shift.addListener(markNeedsPaint);
-    markNeedsPaint();
-  }
-
-  Offset get _offset => Offset(0, _shift.offset);
-
-  @override
-  void attach(PipelineOwner owner) {
-    super.attach(owner);
-    _shift.addListener(markNeedsPaint);
-  }
-
-  @override
-  void detach() {
-    _shift.removeListener(markNeedsPaint);
-    super.detach();
-  }
-
-  @override
-  void paint(PaintingContext context, Offset offset) =>
-      super.paint(context, offset + _offset);
-
-  @override
-  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
-      result.addWithPaintOffset(
-        offset: _offset,
-        position: position,
-        hitTest: (result, position) =>
-            super.hitTestChildren(result, position: position),
-      );
-
-  @override
-  void applyPaintTransform(RenderBox child, Matrix4 transform) =>
-      transform.translateByDouble(0, _shift.offset, 0, 1);
 }
 
 // --- A fresh outgoing row ------------------------------------------------------

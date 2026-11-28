@@ -1,5 +1,14 @@
 ## Unreleased
 
+### Row slide
+- **ADDED**: `ChatScrollView.rowSlide`, a host's paint-only displacement of
+  every message row. The viewport draws and hit-tests the rows at the slide
+  and keeps the rows it shows built and painted. Before it, a host that
+  slid the rows itself (each row translated in its own widget) lost the
+  rows above the viewport top for the slide: the tail pin had laid them out
+  above the viewport, where the viewport stopped painting and building
+  them.
+
 ### Restored rows
 - **ADDED**: `insertMessage` and `insertMessages` take `followSelf` (true by
   default), carried on `InsertMutation` and `InsertBatchMutation`. False
