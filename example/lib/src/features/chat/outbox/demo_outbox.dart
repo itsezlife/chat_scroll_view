@@ -600,11 +600,15 @@ final class DemoOutboxChat {
       final at? => source.getMessage(at),
       null => null,
     };
+    // Sending is not editing: the confirmed row keeps the time the user
+    // sent it, and its update time is that time, so it does not read as
+    // edited.
+    final sentAt = previous?.createdAt ?? DateTime.now();
     final confirmed = UserChatMessage(
       id: sent.position,
       sender: payload.sender,
-      createdAt: previous?.createdAt ?? DateTime.now(),
-      updatedAt: DateTime.now(),
+      createdAt: sentAt,
+      updatedAt: sentAt,
       content: payload.body,
       payload: payload.extras,
       // The server keeps no items in the demo: the row keeps what it showed,
