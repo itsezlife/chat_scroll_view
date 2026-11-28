@@ -917,8 +917,16 @@ final class AppServices {
           : null;
 
       // 7. The saver: what is not local downloads through the engine's
-      // tracked transfers before it is copied out.
-      final tracked = transfers?.tracked;
+      // tracked transfers before it is copied out; what the app bundles is
+      // read from the bundle, which the engine does not cache.
+      final tracked = switch (transfers?.tracked) {
+        final engine? => ChatSaveWiring.withBundled(
+          engine,
+          bundle: rootBundle,
+          pathOf: (key) => BundledPacks.of(key)?.assetPath,
+        ),
+        null => null,
+      };
       final saver = startSaver(transfers: tracked);
       unawaited(ChatSaveWiring.report(saver, transfers: tracked != null));
       // The save debug panel's actions (debug builds): a bundled photo to
