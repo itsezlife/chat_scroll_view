@@ -81,6 +81,7 @@ void main() {
       chatId: 'chat-1',
       entries: entries,
       mediaOf: (id) => id == 1 ? [photo, video] : const [],
+      dateOf: (_) => null,
       allowedOf: (id, item) => MediaItemAction.allowedItemActions(
         item,
         protection: capabilities.value.protection,

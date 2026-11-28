@@ -324,6 +324,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     chatId: widget.chatId,
     entries: ChatSaveEntries.current(),
     mediaOf: (id) => _dataSource?.getMessage(id)?.media ?? const [],
+    dateOf: (id) => _dataSource?.getMessage(id)?.createdAt,
     allowedOf: _itemActionsOf,
     reportDenied: (id) => _protection.reportDenied(CapabilityAction.save, id),
     onStarted: (job, items, entry) => _saveFeedback.follow(
