@@ -282,8 +282,8 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.iOS),
   );
 
-  testWidgets("a sending album of ten lays each item out in a cell of its "
-      "own, its badge and status control inside it", (tester) async {
+  testWidgets('a sending album of ten lays each item out in a cell of its '
+      'own, its badge and status control inside it', (tester) async {
     await pump(tester);
     final message = bound
         .sendPlanned(
