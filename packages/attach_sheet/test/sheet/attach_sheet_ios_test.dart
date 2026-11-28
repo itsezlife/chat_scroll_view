@@ -17,7 +17,7 @@ void main() {
     WidgetTester tester, {
     Size size = size,
     EdgeInsets padding = padding,
-    EdgeInsets viewInsets = EdgeInsets.zero,
+    EdgeInsets? viewInsets,
     AttachSheetOpening opening = const AttachSheetOpening(),
     bool settle = true,
   }) => SheetRig.open(
@@ -158,13 +158,16 @@ void main() {
     });
   });
 
-  testWidgets('the sheet does not follow drags while the keyboard is up', (
+  testWidgets('the sheet does not follow drags while its keyboard is up', (
     tester,
   ) async {
-    final rig = await open(
-      tester,
-      viewInsets: const EdgeInsets.only(bottom: 300),
+    final rig = await open(tester);
+    // A keyboard raised in the sheet: the inset rises after the open.
+    addTearDown(tester.view.resetViewInsets);
+    tester.view.viewInsets = FakeViewPadding(
+      bottom: 300 * tester.view.devicePixelRatio,
     );
+    await tester.pump();
     await rig.drag(100);
     await tester.pumpAndSettle();
     expect(rig.top, rest);

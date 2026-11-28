@@ -304,7 +304,30 @@ class _AttachSheetState extends State<AttachSheet>
   // The highest the edge goes: the expanded top less the policy's bleed.
   double _floorTop = 0;
   Rect? _card;
-  bool _keyboardUp = false;
+  // The keyboard the sheet answers to: a keyboard raised inside it (a
+  // focused field), not the host's.
+  double _keyboard = 0;
+  bool get _keyboardUp => _keyboard > 0;
+
+  // The inset the host's keyboard still holds as it goes down, or null once
+  // it has gone. The sheet takes the host's place, so the host's keyboard
+  // closes as the sheet opens. Read as the sheet's own, it raised the rest
+  // over the window above it and pulled the opening sheet up to that rest at
+  // once, so the open never animated. The host's keyboard only goes down:
+  // the inset counts again once it reaches zero, or when it rises (a field
+  // in the sheet raising its keyboard). Infinite until the first layout, so
+  // whatever inset that layout sees is the host's.
+  double? _$hostKeyboard = double.infinity;
+
+  double _sheetKeyboard(double inset) {
+    if (_$hostKeyboard case final host? when inset > 0 && inset <= host) {
+      _$hostKeyboard = inset;
+      return 0;
+    }
+    _$hostKeyboard = null;
+    return inset;
+  }
+
   double _statusBar = 0;
   double _devicePixelRatio = 1;
   ChromeMotionSpeed _speed = ChromeMotionSpeed.normal;
@@ -528,7 +551,7 @@ class _AttachSheetState extends State<AttachSheet>
           ? _policy.closeTo(
               _size,
               _$top.value,
-              keyboard: media.viewInsets.bottom,
+              keyboard: _keyboard,
               bottom: media.viewPadding.bottom,
             )
           : _size.height;
@@ -948,8 +971,7 @@ class _AttachSheetState extends State<AttachSheet>
     final media = MediaQuery.of(context);
     _size = constraints.biggest;
     final padding = media.padding;
-    final keyboard = media.viewInsets.bottom;
-    _keyboardUp = keyboard > 0;
+    final keyboard = _keyboard = _sheetKeyboard(media.viewInsets.bottom);
     _statusBar = padding.top;
     _devicePixelRatio = media.devicePixelRatio;
     _speed = ChromeMotionScope.of(context).speed;
@@ -983,8 +1005,11 @@ class _AttachSheetState extends State<AttachSheet>
 
   // The rest rose with the keyboard: a sheet below it follows it up frame
   // by frame as the keyboard rises. It only pulls up: as the keyboard goes
-  // and the rest returns, the sheet stays where it is.
+  // and the rest returns, the sheet stays where it is. Only while the
+  // sheet's keyboard is up: any other relayout (the host's keyboard going
+  // as the sheet opens) would cut the open's motion short at the rest.
   void _followRest() {
+    if (!_keyboardUp) return;
     if (!_opened || _closing || _morphing || _$sheetDragging) return;
     final top = _$top.value;
     if (top <= _collapsedTop) return;
