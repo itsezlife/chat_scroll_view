@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_d
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
+import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
@@ -38,7 +39,7 @@ void main() {
       lifecycle: ManualPlaybackLifecycleSource(
         initial: AppLifecycleState.resumed,
       ),
-      transports: [DemoUploadTransport(latency: Duration.zero)],
+      transports: [DemoUploadTransport(latency: Duration.zero, partBytes: 4)],
       online: true,
     );
     demo = DemoOutbox(
@@ -124,5 +125,41 @@ void main() {
         .single!;
 
     expect(await settled(message.clientMessageId), const OutgoingStatus.sent());
+  });
+
+  test("an item's upload reads as sending with the bytes sent so far, then "
+      'sent, under the key its cell watches', () async {
+    final bound = demo.chat(chat);
+    await bound.attach(GeneratedChatDataSource(messageCount: 5));
+    final file = File('${directory.path}/clip.mp4')
+      ..writeAsStringSync('0123456789ab');
+
+    final message = bound
+        .sendPlanned(
+          [PlannedSend.single(AttachItems.video('v'), form: SendForm.media)],
+          bodies: [''],
+          prepared: {
+            const AttachItemId('v'): PreparedMedia(
+              kind: PreparedKind.video,
+              path: file.path,
+              isOriginal: false,
+              byteSize: 12,
+            ),
+          },
+        )
+        .single!;
+    final key = message.items.single.localKey.mediaKey!;
+    final seen = <AssetTransfer>[];
+    final watch = transfers.tracked.watch(key);
+    void listener() => seen.add(watch.value);
+    watch.addListener(listener);
+    addTearDown(() => watch.removeListener(listener));
+
+    expect(await settled(message.clientMessageId), const OutgoingStatus.sent());
+    expect(
+      seen.whereType<AssetTransfer$Sending>().map((s) => s.sent),
+      containsAll([4, 8]),
+      reason: '$seen',
+    );
   });
 }
