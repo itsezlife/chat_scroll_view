@@ -1426,13 +1426,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }
 
   /// The notes field: the one composer of the demo with lists on.
-  Future<void> _openNotes() {
-    FocusManager.instance.primaryFocus?.unfocus();
-    return showNotesDialog(context, clipboard: widget.services.clipboard);
-  }
+  ///
+  /// The app's navigator closes the keyboard for the dialog (and every
+  /// surface): `AppSurfaceKeyboard`.
+  Future<void> _openNotes() =>
+      showNotesDialog(context, clipboard: widget.services.clipboard);
 
   Future<void> _openBubbleRadiusSettings() async {
-    FocusManager.instance.primaryFocus?.unfocus();
     final selected = await showBubbleRadiusDialog(
       context,
       initial: _bubbleRadius,

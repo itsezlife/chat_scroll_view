@@ -100,7 +100,8 @@ final class InputRig {
   /// platform's), for the chat `rig-chat`, whose rights are [capabilities]
   /// (none: everything allowed). The strip opens the draft options of
   /// [draftOptionsPolicy] (the platform's), drawing the live preview with
-  /// [draftBubble] (none: the set's stand-in).
+  /// [draftBubble] (none: the set's stand-in). [navigatorObservers] go on
+  /// the app's navigator (the app's keyboard observer, for one).
   static Future<InputRig> pump(
     WidgetTester tester, {
     required AppServices services,
@@ -116,6 +117,7 @@ final class InputRig {
     listen.ValueListenable<ChatCapabilities>? capabilities,
     DraftOptionsPolicy? draftOptionsPolicy,
     DraftOptionsBubbleBuilder? draftBubble,
+    List<NavigatorObserver> navigatorObservers = const [],
   }) async {
     final rig =
         InputRig._(
@@ -140,6 +142,7 @@ final class InputRig {
     await tester.pumpWidget(
       MaterialApp(
         debugShowCheckedModeBanner: false,
+        navigatorObservers: navigatorObservers,
         builder: (context, child) =>
             AppChrome(services: services, child: child!),
         home: _Screen(

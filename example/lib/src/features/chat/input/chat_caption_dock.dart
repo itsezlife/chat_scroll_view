@@ -10,6 +10,8 @@ import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/composer_panel_field.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/emoji_panel_page.dart';
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show SurfaceKeyboard, SurfaceKeyboardHold;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
@@ -109,6 +111,12 @@ final class ChatCaptionDock implements AttachCaptionDock {
     slot.composerSafeInset.addListener(_onPad);
     presentation.state.addListener(_onState);
     _onPad();
+    // The caption keeps its focus under the panel in the keyboard's place: a
+    // surface opened over it (a menu of the sheet) leaves the focus to the
+    // panel, as the chat's composer does.
+    _focusHold = SurfaceKeyboard.holdFocus(
+      () => !_disposed && panelUp && caption.hasFocus,
+    );
   }
 
   /// The app's services: the emoji sources, the recents, the previews.
@@ -138,6 +146,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
   final SchedulerBakeFrameSource _frames;
   late final ImeSampleFeed _feed;
   late final StreamSubscription<PanelEvent> _events;
+  late final SurfaceKeyboardHold _focusHold;
   final _changes = ValueNotifier<bool>(false);
   final _pad = ValueNotifier<double>(0);
   var _disposed = false;
@@ -278,6 +287,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
+    _focusHold.release();
     _onDispose?.call();
     presentation.state.removeListener(_onState);
     slot.composerSafeInset.removeListener(_onPad);

@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (keyboard across surfaces)
+
+- `ConfirmBox.show`, `AttachMenu.show` and the files page's gallery close a
+  raised keyboard as they open, and closing them gives nothing back
+  (`SurfaceKeyboard.closeForOpen`). `AttachSheet.show` is unchanged: the
+  sheet takes the keyboard's place through its host's hand-over.
+
 ### Fixed (open while the host's keyboard goes)
 
 - Opened from a host whose keyboard is up, the sheet springs up from the

@@ -1,3 +1,4 @@
+import 'package:chrome_foundation/src/keyboard/surface_keyboard.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_speed.dart';
 import 'package:chrome_foundation/src/sheet/chrome_sheet_pull.dart';
@@ -156,6 +157,10 @@ base class ChromeSheetRoute<T> extends PopupRoute<T> {
 
   /// Pushes a sheet over [context]'s navigator at the motion speed of the
   /// nearest `ChromeMotionScope`; completes when the sheet has gone.
+  ///
+  /// The keyboard goes down as it opens and stays down when it closes
+  /// ([SurfaceKeyboard.closeForOpen]). A sheet that takes the keyboard over
+  /// pushes the route itself.
   static Future<T?> show<T>(
     BuildContext context, {
     required WidgetBuilder builder,
@@ -166,19 +171,22 @@ base class ChromeSheetRoute<T> extends PopupRoute<T> {
     bool avoidsKeyboard = true,
     ChromeSheetLayerBuilder? layer,
     RouteSettings? settings,
-  }) => Navigator.of(context).push(
-    ChromeSheetRoute<T>(
-      builder: builder,
-      opening: opening,
-      barrierColor: barrierColor,
-      barrierDismissible: barrierDismissible,
-      drag: drag,
-      avoidsKeyboard: avoidsKeyboard,
-      layer: layer,
-      speed: ChromeMotionScope.maybeOf(context)?.speed,
-      settings: settings,
-    ),
-  );
+  }) {
+    SurfaceKeyboard.closeForOpen();
+    return Navigator.of(context).push(
+      ChromeSheetRoute<T>(
+        builder: builder,
+        opening: opening,
+        barrierColor: barrierColor,
+        barrierDismissible: barrierDismissible,
+        drag: drag,
+        avoidsKeyboard: avoidsKeyboard,
+        layer: layer,
+        speed: ChromeMotionScope.maybeOf(context)?.speed,
+        settings: settings,
+      ),
+    );
+  }
 
   /// The sheet.
   final WidgetBuilder builder;

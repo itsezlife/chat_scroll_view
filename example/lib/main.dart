@@ -5,6 +5,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/app/app_binding.dart';
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/app/app_surface_keyboard.dart';
 import 'package:chat_scroll_view_example/src/app/boot.dart';
 import 'package:chat_scroll_view_example/src/app/environment_specific/cache_directory.dart'
     as environment_specific;
@@ -37,7 +38,7 @@ import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_s
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/journal_store.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
-    show BackdropSnapshotSource, GlassSource;
+    show BackdropSnapshotSource, GlassSource, SurfaceKeyboardObserver;
 import 'package:content_model/content_model.dart' show ChatDiagnostics;
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -235,6 +236,10 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         isChat: (route) => route is ChatPageRoute<dynamic>,
       );
 
+  // Closes the keyboard for every surface opened on the navigator; one per
+  // app, as the playback observer.
+  late final SurfaceKeyboardObserver _keyboard = AppSurfaceKeyboard.observer();
+
   @override
   void initState() {
     super.initState();
@@ -285,7 +290,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       );
       return DemoConfig.scrollLab ? ScrollLabOverlay(child: backed) : backed;
     },
-    navigatorObservers: [_overlays],
+    navigatorObservers: [_overlays, _keyboard],
     debugShowCheckedModeBanner: false,
     showPerformanceOverlay: false,
     home: switch (widget.start) {

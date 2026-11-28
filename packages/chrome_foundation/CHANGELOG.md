@@ -6,6 +6,23 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (keyboard across surfaces)
+
+- `SurfaceKeyboard`, `SurfaceKeyboardHold` and `SurfaceKeyboardObserver`: a
+  surface opened over a focused text field closes its keyboard, and closing
+  the surface gives nothing back. Before, the route under a surface gave its
+  field focus back on pop, and the keyboard rose though the user had not
+  asked for it. A host puts the observer on its navigator; a route with its
+  own keyboard rule is named to it (`keepsKeyboard`); a panel standing in
+  the keyboard's place keeps the field's focus with `holdFocus`.
+
+### Changed (keyboard across surfaces)
+
+- `ChromeSheetRoute.show` and `ChromeBoxLayer.open` close a raised keyboard
+  before their push (`SurfaceKeyboard.closeForOpen`). A host field that kept
+  focus under such a sheet or box now lets go of it; a flow that goes back
+  to typing asks for focus after the close.
+
 ### Fixed (sheet spring back)
 
 - A bottom sheet a short pull left low springs back from where the finger
