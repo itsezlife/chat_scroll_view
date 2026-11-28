@@ -273,14 +273,21 @@ final class MediaBoxSizing$Android extends MediaBoxSizing {
         fallbacks.add(MediaLayoutFallbackRule.captionWidening);
       }
     }
+    // The box is sized from the screen, as the bubble grows around it; a
+    // host that caps its bubbles narrower caps the box, which keeps its
+    // height (the fit fills the bars).
+    width = math.min(width, input.contentWidth);
     return MediaBoxResult(Size(width, height), fallbacks: fallbacks);
   }
 
   @override
-  double blockWidth(MediaLayoutInput input) => math.max(
-    0,
-    input.availableWidth * albumWidthFraction -
-        (input.showsAvatar ? albumAvatarInset : 0),
+  double blockWidth(MediaLayoutInput input) => math.min(
+    input.contentWidth,
+    math.max(
+      0,
+      input.availableWidth * albumWidthFraction -
+          (input.showsAvatar ? albumAvatarInset : 0),
+    ),
   );
 
   /// A copy with the given values replaced.

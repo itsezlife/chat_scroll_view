@@ -1,0 +1,201 @@
+/// Message media stays inside its bubble at the bubble's widest: a single
+/// photo of every shape, albums, a file and a file stack, with and without
+/// a caption, on every platform's policy and both sides, every cell is
+/// drawn within the bubble's painted rect.
+///
+/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView`, each a
+/// media message; each cell's rect against the bubble's painted rect.
+library;
+
+import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_assets/content_assets.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter/material.dart' hide RichText;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart';
+import 'package:mpx_core/testing.dart';
+
+final class _Source extends ChatDataSource {
+  _Source(IChatMessage message) {
+    upsertMessage(message);
+    seedBoundaries(
+      oldestKnownId: 0,
+      newestKnownId: 0,
+      reachedOldest: true,
+      reachedNewest: true,
+    );
+  }
+
+  @override
+  Future<List<IChatMessage>> fetchRange({
+    required int fromId,
+    required int toId,
+  }) async => const <IChatMessage>[];
+}
+
+DemoMediaPart _photo(DemoPhoto photo, {MediaItemKind? kind}) =>
+    (descriptor: photo.descriptor, kind: kind, spoiler: false);
+
+void main() {
+  late ContentAssetScope scope;
+  late ValueNotifier<LargeEmojiPolicy> emoji;
+  late MessageMediaState state;
+
+  setUp(() {
+    scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
+    emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
+    state = MessageMediaState();
+    addTearDown(scope.dispose);
+    addTearDown(emoji.dispose);
+    addTearDown(state.dispose);
+  });
+
+  Future<void> pump(
+    WidgetTester tester, {
+    required MessageMediaPolicy policy,
+    required String sender,
+    required DemoMediaMessage message,
+    required double width,
+  }) async {
+    final media = ChatMediaHost(
+      chatId: 'chat-1',
+      resolver: FakeLinkPreviewResolver(),
+      policy: policy,
+    );
+    addTearDown(media.dispose);
+    final host = ChatBodyHost(assets: scope, policy: emoji, media: media);
+    final selection = ChatSelectionController(chatId: 'chat-1');
+    final controller = ChatScrollController()..jumpTo(0);
+    final source = _Source(
+      message.toMessage(id: 0, sender: sender, time: DateTime.utc(2026)),
+    );
+    addTearDown(selection.dispose);
+    addTearDown(controller.dispose);
+    addTearDown(source.dispose);
+    tester.view
+      ..physicalSize = Size(width, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => ChromeThemeScope(
+          palette: const ChromePalette.dark(),
+          child: ChromeStringsScope(strings: demoChromeStrings, child: child!),
+        ),
+        home: ContentAssetProvider(
+          scope: scope,
+          child: MessageMediaStateScope(
+            state: state,
+            child: Scaffold(
+              body: ChatScrollView(
+                dataSource: source,
+                controller: controller,
+                selectionController: selection,
+                messageBuilder: (context, id, message, status, runLayout) =>
+                    switch (message) {
+                      final message? => DemoMessageBubble(
+                        message: message,
+                        selection: selection,
+                        host: host,
+                      ),
+                      null => const SizedBox(height: 40),
+                    },
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump(const Duration(seconds: 1));
+  }
+
+  // The bubble: the shadowed box the media is drawn in.
+  Rect bubbleOf(WidgetTester tester, Finder media) => tester.getRect(
+    find
+        .ancestor(
+          of: media,
+          matching: find.byWidgetPredicate(
+            (widget) => switch (widget) {
+              DecoratedBox(decoration: BoxDecoration(:final boxShadow?)) =>
+                boxShadow.isNotEmpty,
+              _ => false,
+            },
+          ),
+        )
+        .first,
+  );
+
+  final shapes = <String, List<DemoMediaPart>>{
+    for (final photo in DemoPhotos.all) 'photo ${photo.name}': [_photo(photo)],
+    'album of 2': [for (final p in DemoPhotos.all.take(2)) _photo(p)],
+    'album of 3': [for (final p in DemoPhotos.all.take(3)) _photo(p)],
+    'album of 5': [for (final p in DemoPhotos.all.take(5)) _photo(p)],
+    'album of 8': [for (final p in DemoPhotos.all) _photo(p)],
+    'file': [_photo(DemoPhotos.harbour, kind: MediaItemKind.file)],
+    'file stack': [
+      for (final p in DemoPhotos.all.take(3))
+        _photo(p, kind: MediaItemKind.file),
+    ],
+  };
+  final policies = <String, MessageMediaPolicy>{
+    'android': const MessageMediaPolicy.android(),
+    'ios': const MessageMediaPolicy.ios(),
+    'desktop': const MessageMediaPolicy.desktop(),
+  };
+  for (final MapEntry(key: platform, value: policy) in policies.entries) {
+    for (final sender in ['Hixie', 'Alice']) {
+      final direction = sender == 'Hixie' ? 'outgoing' : 'incoming';
+      testWidgets('$platform, $direction: every cell stays inside the '
+          'bubble at its widest, with and without a caption', (tester) async {
+        final misses = <String>[];
+        for (final width in [360.0, 412.0, 800.0]) {
+          for (final MapEntry(key: shape, value: parts) in shapes.entries) {
+            for (final body in ['', 'A caption under the media.']) {
+              await pump(
+                tester,
+                policy: policy,
+                sender: sender,
+                message: DemoMediaMessage(body: body, parts: parts),
+                width: width,
+              );
+              final view = find.byType(MessageMediaView);
+              expect(view, findsOneWidget);
+              final bubble = bubbleOf(tester, view).inflate(0.01);
+              final cells = find.descendant(
+                of: view,
+                matching: find.byWidgetPredicate(
+                  (widget) => widget is MediaBoxCell || widget is MediaRowCell,
+                ),
+              );
+              expect(cells, findsWidgets);
+              for (final element in cells.evaluate()) {
+                final rect = tester.getRect(
+                  find.byElementPredicate((e) => identical(e, element)),
+                );
+                if (!bubble.contains(rect.topLeft) ||
+                    !bubble.contains(rect.bottomRight)) {
+                  misses.add(
+                    '$width wide, $shape, caption ${body.isNotEmpty}: '
+                    'cell $rect, bubble $bubble',
+                  );
+                }
+              }
+              await tester.pumpWidget(const SizedBox());
+            }
+          }
+        }
+        expect(misses, isEmpty);
+      });
+    }
+  }
+}

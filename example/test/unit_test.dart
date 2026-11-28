@@ -286,6 +286,7 @@ import 'widgets/link_preview_card_containment_test.dart'
     as link_preview_card_containment_test;
 import 'widgets/lottie_sticker_message_test.dart'
     as lottie_sticker_message_test;
+import 'widgets/media_containment_test.dart' as media_containment_test;
 import 'widgets/message_emoji_packs_test.dart' as message_emoji_packs_test;
 import 'widgets/message_menu_media_test.dart' as message_menu_media_test;
 import 'widgets/message_menu_test.dart' as message_menu_test;
@@ -796,6 +797,7 @@ void main() {
     'widgets/link_preview_card_containment_test.dart',
     link_preview_card_containment_test.main,
   );
+  group('widgets/media_containment_test.dart', media_containment_test.main);
   group('widgets/demo_message_bodies_test.dart', demo_message_bodies_test.main);
   group(
     'widgets/demo_message_edit_transition_test.dart',

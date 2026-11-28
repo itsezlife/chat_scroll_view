@@ -60,7 +60,11 @@ their changes.
   desktop only for a page whose media is large by default
   (`hasLargeMedia`). The card stays inside its bubble: every width rule is
   capped by the bubble's max content width, less the bubble's media inset
-  a side.
+  a side. So is every media frame under a host's cap: a photo, an album, a
+  file stack and a widened caption take the max content width less the
+  inset a side, and the Android box sized from the screen is capped by it
+  (it drew past a host's narrower bubble). Without a host cap the media
+  lays out as before.
 
 ### The paint
 
