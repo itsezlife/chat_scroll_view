@@ -651,6 +651,7 @@ final class AppServices {
       // the outbox's items', and its pictures come from where each was
       // picked (the library, a capture, a file), through the routes below.
       final outgoingMedia = DemoOutgoingMedia();
+      deviceLibrary.outgoing = outgoingMedia;
       pipeline = owned(
         AssetPipeline(
           // Giphy first, then the corpus, then the bundle: each takes its own
@@ -1490,12 +1491,20 @@ final class _DeviceLibrary {
   /// The players the library's videos play on, made with the first read
   /// after the library; null without a library or a native player.
   PlayerPool? get players => switch (library) {
-    final library? => $libraryPlayers(library, captures: captures),
+    final library? => $libraryPlayers(
+      library,
+      captures: captures,
+      route: outgoing?.players,
+    ),
     null => null,
   };
 
   /// The capture cache's store, where the players read captured videos.
   IBytesStore? captures;
+
+  /// The user's outgoing media: an item's video plays from where it was
+  /// picked until the server has it.
+  DemoOutgoingMedia? outgoing;
 
   void dispose() {
     $disposeLibraryPlayers();

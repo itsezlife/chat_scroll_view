@@ -1,7 +1,9 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_player/mpx_player.dart';
 import 'package:uuid/uuid.dart';
 
 /// Where an outgoing item's picture comes from until the server has it:
@@ -87,7 +89,8 @@ final class DemoOutgoingSource$File extends DemoOutgoingSource {
 /// capture's own key has no content key at all. So each outgoing item gets
 /// a key minted here ([mint]), a `remote` one the chat can name, under
 /// which the upload is tracked and the picture is cached; [route] fetches
-/// that picture from the item's real source ([know]).
+/// that picture from the item's real source ([know]), and [players] tells a
+/// player where its video is.
 final class DemoOutgoingMedia {
   /// An empty registry.
   DemoOutgoingMedia();
@@ -124,6 +127,22 @@ final class DemoOutgoingMedia {
   /// payload of which named none) fails for good: nothing else holds it.
   ContentFetcher route(ContentFetcher otherwise) =>
       _OutgoingRoute(_$sources, _$thumbnails, otherwise);
+
+  /// Where a player reads each key's video: an outgoing item plays from its
+  /// source, a key one as [otherwise] plays that key (a library asset in
+  /// place, a capture from its cache) and a file in place; an outgoing key
+  /// whose source is not known has none. Every other key goes to
+  /// [otherwise].
+  PlayerSourcesOf players(PlayerSourcesOf otherwise) =>
+      (key) =>
+          switch (DemoOutgoingMedia.isOutgoing(key) ? _$sources[key] : null) {
+            DemoOutgoingSource$Key(key: final source) => otherwise(source),
+            DemoOutgoingSource$File(:final path) => [
+              PlayerSource.local(Uri.file(path)),
+            ],
+            null when DemoOutgoingMedia.isOutgoing(key) => const [],
+            null => otherwise(key),
+          };
 
   static const Uuid _$uuid = Uuid();
 }

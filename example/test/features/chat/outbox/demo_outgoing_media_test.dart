@@ -15,6 +15,7 @@ import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_player/mpx_player.dart';
 
 final class _Recording implements ContentFetcher {
   final List<FetchRequest> requests = [];
@@ -168,6 +169,41 @@ void main() {
         otherwise.requests.single.descriptor.key,
         LibraryKeysForTest.asset,
       );
+    });
+  });
+
+  group('the viewer plays an outgoing video', () {
+    Uri otherUri(MediaKey key) => Uri.file('/other/${key.hashCode}');
+    Future<List<PlayerSource>> others(MediaKey key) async => [
+      PlayerSource.local(otherUri(key)),
+    ];
+
+    test("a key item plays as its source's key", () async {
+      final key = media.mint();
+      media.know(key, DemoOutgoingSource.key(LibraryKeysForTest.asset));
+
+      final sources = await media.players(others)(key);
+
+      expect(sources.single.request.url, otherUri(LibraryKeysForTest.asset));
+    });
+
+    test('a file item plays its file in place', () async {
+      final key = media.mint();
+      media.know(key, const DemoOutgoingSource.file('/picked/clip.mp4'));
+
+      final sources = await media.players(others)(key);
+
+      expect(sources.single.request.url, Uri.file('/picked/clip.mp4'));
+    });
+
+    test('any other key goes on, an unknown outgoing one has none', () async {
+      const other = MediaKey.remote('server-1');
+
+      expect(
+        (await media.players(others)(other)).single.request.url,
+        otherUri(other),
+      );
+      expect(await media.players(others)(media.mint()), isEmpty);
     });
   });
 }
