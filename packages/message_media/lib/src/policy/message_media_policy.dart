@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
@@ -256,12 +258,31 @@ final class MessageMediaPolicy {
   MediaLayout _layout(MediaLayoutInput input) {
     MediaTrace.begin(MediaTrace.layout);
     final laid = corners.resolve(
-      layoutStep.layout(input, fileStack: fileStack, linkPreview: linkPreview),
+      layoutStep.layout(
+        _frameOf(input),
+        fileStack: fileStack,
+        linkPreview: linkPreview,
+      ),
       input,
     );
     final result = laid.withTimePill(chrome.timePill.of(laid, input));
     MediaTrace.end(MediaTrace.layout);
     return result;
+  }
+
+  // The bubble insets the media by [corners]' `bubbleInset` a side, so a
+  // card laid out to the bubble's max content width drew that much past
+  // the bubble's trailing edge. A card-only layout gets the width the inset
+  // leaves. Pictures and file rows keep their own caps (and the caption
+  // its wrap width), which their tests pin.
+  MediaLayoutInput _frameOf(MediaLayoutInput input) {
+    if (input.items.isNotEmpty || corners.bubbleInset == 0) return input;
+    return input.copyWith(
+      maxContentWidth: math.max(
+        0,
+        input.contentWidth - 2 * corners.bubbleInset,
+      ),
+    );
   }
 
   /// A copy with the given parts replaced.

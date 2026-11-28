@@ -1343,13 +1343,18 @@ final class LinkPreviewCardPolicy {
   double _maxCardWidth(MediaLayoutInput input) {
     final bubble = math.min(input.contentWidth, input.availableWidth);
     return switch (width) {
-      LinkPreviewCardWidth.fillBudget =>
+      // The budget is the list's width less the bubble's surroundings; a
+      // host that caps its bubbles narrower (a column, a side badge) caps
+      // the card too, or a long line drew the card past the bubble.
+      LinkPreviewCardWidth.fillBudget => math.min(
+        bubble,
         input.availableWidth -
             80 -
             (input.showsAvatar ? 52 : 0) -
             (input.hasSideButton ? 20 : 0) +
             metrics.outerLeft +
             metrics.outerRight,
+      ),
       LinkPreviewCardWidth.fitMedia => bubble,
       LinkPreviewCardWidth.fitContent => math.min(
         bubble,
