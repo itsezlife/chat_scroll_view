@@ -6,6 +6,12 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (no header strip under a write-access panel)
+
+- The header strip (a reply, edit or link preview of the draft) hides with
+  the field while a write-access panel replaces the row, and comes back
+  with it. Before, a draft's link preview strip stayed above the panel.
+
 ### Fixed (no send under a write-access panel)
 
 - While a write-access panel replaces the row, the row draws none of the

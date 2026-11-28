@@ -6,6 +6,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (open while the host's keyboard goes)
+
+- Opened from a host whose keyboard is up, the sheet springs up from the
+  bottom edge like any open. Before, it read the host's closing keyboard
+  as its own: the rest rose over the window above it and the sheet jumped
+  to it on the first frame. The sheet now answers only to a keyboard raised
+  inside it; the inset that is up at open counts once it has gone or when
+  it rises again. The rest follows the keyboard only while that keyboard
+  is up.
+
 ### Fixed (selection header after the camera)
 
 - The Gallery's selection header follows a selection cleared while a page

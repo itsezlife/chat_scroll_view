@@ -33,7 +33,8 @@ final class SheetRig {
     required AttachSheetPolicy policy,
     Size size = const Size(400, 800),
     EdgeInsets padding = const EdgeInsets.only(top: 24),
-    EdgeInsets viewInsets = EdgeInsets.zero,
+    // Null keeps the view's insets, so a test can move them frame by frame.
+    EdgeInsets? viewInsets,
     double devicePixelRatio = 3,
     AttachSheetHost host = const AttachSheetHost(),
     AttachSheetOpening opening = const AttachSheetOpening(),

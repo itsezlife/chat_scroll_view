@@ -64,10 +64,11 @@ final class ComposerCapabilityState {
     false => null,
   };
 
-  /// Whether the row offers the spec's actions: not while [accessPanel]
-  /// replaces it. The panel takes the whole row, send included, so a draft
-  /// the field held is kept (the controller's text is untouched and comes
-  /// back with the field) but cannot be sent until the user may write.
+  /// Whether the row offers the spec's actions and header: not while
+  /// [accessPanel] replaces it. The panel takes the whole row, send and the
+  /// draft's header strip included, so a draft the field held is kept (the
+  /// controller's text and the spec's header are untouched and come back
+  /// with the field) but cannot be sent until the user may write.
   bool get offersActions => accessPanel == null;
 
   /// Why plain text is denied, locking the field; null when it is allowed.
