@@ -249,6 +249,27 @@ void main() {
       );
     });
 
+    testWidgets('a single item clears to its picture once sent on Android '
+        'and desktop: the check marks an album item waiting for the rest', (
+      tester,
+    ) async {
+      items.value = [_item('a')];
+      await pump(tester);
+
+      await drive(tester, 'a', AssetTransfer.sent);
+      expect(inCell('a', MediaSentCheck), findsNothing);
+    });
+
+    testWidgets('on iOS a single item shows the check once sent too', (
+      tester,
+    ) async {
+      items.value = [_item('a')];
+      await pump(tester, policy: const MessageMediaPolicy.ios());
+
+      await drive(tester, 'a', AssetTransfer.sent);
+      expect(inCell('a', MediaSentCheck), findsOneWidget);
+    });
+
     testWidgets('a host sent check replaces the default', (tester) async {
       const base = MessageMediaPolicy.android();
       await pump(

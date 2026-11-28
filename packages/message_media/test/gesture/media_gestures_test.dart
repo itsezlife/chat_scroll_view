@@ -237,7 +237,7 @@ void main() {
         itemsOf: (id) => [
           _item('$id-photo'),
           _item('$id-hidden', spoiler: true),
-          _item('$id-video', kind: MediaItemKind.video),
+          _item('$id-video', kind: MediaItemKind.animation),
         ],
       );
       const id = _last;
@@ -264,7 +264,7 @@ void main() {
       final layout = layoutOf([
         _item('$id-photo'),
         _item('$id-hidden', spoiler: true),
-        _item('$id-video', kind: MediaItemKind.video),
+        _item('$id-video', kind: MediaItemKind.animation),
       ]);
       final block = layout.blocks.single;
       final cell = block.cells.firstWhere(
@@ -434,9 +434,11 @@ void main() {
         'with the part', (tester) async {
       await pump(
         tester,
-        itemsOf: (id) => [_item('$id-v', kind: MediaItemKind.video)],
+        itemsOf: (id) => [_item('$id-v', kind: MediaItemKind.animation)],
       );
-      final layout = layoutOf([_item('$_last-v', kind: MediaItemKind.video)]);
+      final layout = layoutOf([
+        _item('$_last-v', kind: MediaItemKind.animation),
+      ]);
       final block = layout.blocks.single;
       final affordance = media.chrome.options.affordanceOf(
         block.cells.single,
@@ -708,7 +710,7 @@ void main() {
           _item('$id-p'),
           _item(
             '$id-v',
-            kind: MediaItemKind.video,
+            kind: MediaItemKind.animation,
             duration: const Duration(seconds: 65),
           ),
           _item('$id-f', kind: MediaItemKind.file, byteSize: 3 * 1024 * 1024),
@@ -730,9 +732,9 @@ void main() {
         ),
       );
       expect(
-        nodeOf(tester, 'Video, 1:05'),
+        nodeOf(tester, 'GIF, 1:05'),
         matchesSemantics(
-          label: 'Video, 1:05',
+          label: 'GIF, 1:05',
           hasTapAction: true,
           customActions: const [CustomSemanticsAction(label: 'More options')],
         ),
@@ -744,7 +746,7 @@ void main() {
       await tester.pump();
       expect(opened.single.item, const MediaItemId('$_last-p'));
 
-      final video = nodeOf(tester, 'Video, 1:05');
+      final video = nodeOf(tester, 'GIF, 1:05');
       final options = CustomSemanticsAction.getIdentifier(
         const CustomSemanticsAction(label: 'More options'),
       );

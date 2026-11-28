@@ -206,7 +206,7 @@ void main() {
     });
 
     test('a single file widens to its caption + 31, never past the '
-        'bubble\'s max content width', () {
+        'bubble\'s max content width less the media inset a side', () {
       final block = _stack(
         _android,
         _input(
@@ -216,7 +216,7 @@ void main() {
           captionPosition: MediaCaptionPosition.below,
         ).withContentWidth(300),
       );
-      expect(block.rect.width, 300);
+      expect(block.rect.width, 300 - 2 * 2);
 
       final wide = _stack(
         _android,
@@ -227,11 +227,12 @@ void main() {
           captionPosition: MediaCaptionPosition.below,
         ).withContentWidth(380),
       );
-      expect(wide.rect.width, 380);
+      expect(wide.rect.width, 380 - 2 * 2);
     });
 
-    test('a stack never takes more than the bubble\'s max content width, so '
-        'its rows and their options stay inside the bubble', () {
+    test('a stack never takes more than the bubble\'s max content width '
+        'less the media inset a side, so its rows and their options stay '
+        'inside the bubble', () {
       final block = _stack(
         _android,
         _input([
@@ -239,7 +240,7 @@ void main() {
           _image('b'),
         ], availableWidth: 420).withContentWidth(274),
       );
-      expect(block.rect.width, 274);
+      expect(block.rect.width, 274 - 2 * 2);
       final first = _cell(block, 'a');
       final options = const MessageMediaPolicy.android().chrome.options
           .affordanceOf(block.cells.first, block)!;

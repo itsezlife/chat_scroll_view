@@ -114,7 +114,7 @@ void main() {
               const SizedBox(key: ValueKey('host-options')),
         ),
       );
-      await pump(tester, policy, [_item('v', kind: MediaItemKind.video)]);
+      await pump(tester, policy, [_item('v', kind: MediaItemKind.animation)]);
 
       expect(find.byKey(const ValueKey('host-options')), findsOneWidget);
       expect(find.byType(MediaOptionsDots), findsNothing);
@@ -137,7 +137,7 @@ void main() {
           },
         ),
       );
-      final video = _item('v', kind: MediaItemKind.video);
+      final video = _item('v', kind: MediaItemKind.animation);
       await pump(tester, policy, [video]);
 
       expect(find.byKey(const ValueKey('host-status')), findsOneWidget);
@@ -189,7 +189,7 @@ void main() {
     testWidgets('the options dots sit at the placement\'s icon rect, on '
         'Android only', (tester) async {
       const policy = MessageMediaPolicy.android();
-      final video = _item('v', kind: MediaItemKind.video);
+      final video = _item('v', kind: MediaItemKind.animation);
       await pump(tester, policy, [video]);
       final layout = policy.layout(
         MediaLayoutInput(
@@ -218,7 +218,7 @@ void main() {
       final selection = AnimationController(vsync: const TestVSync());
       addTearDown(selection.dispose);
       await pump(tester, const MessageMediaPolicy.android(), [
-        _item('v', kind: MediaItemKind.video),
+        _item('v', kind: MediaItemKind.animation),
       ], selection: selection);
       Opacity fade() => tester.widget(
         find
@@ -422,7 +422,7 @@ void main() {
     testWidgets('a hidden item hides its picture and overlays at once, and '
         'shows the picture at once and fades the overlays in over 200 ms '
         'when the viewer lets it go', (tester) async {
-      final video = _item('v', kind: MediaItemKind.video);
+      final video = _item('v', kind: MediaItemKind.animation);
       await pump(tester, const MessageMediaPolicy.android(), [video]);
       expect(pictureOpacityOf(tester, video), 1);
       expect(controlsOf(tester, video).value, 1);
@@ -445,7 +445,7 @@ void main() {
     testWidgets('a covered item keeps its picture and hides its overlays', (
       tester,
     ) async {
-      final video = _item('v', kind: MediaItemKind.video);
+      final video = _item('v', kind: MediaItemKind.animation);
       await pump(tester, const MessageMediaPolicy.android(), [video]);
 
       state.setViewerCovered(video.id, covered: true);
@@ -560,7 +560,7 @@ void main() {
           optionsAffordance: (context, data) => throw StateError('no'),
         ),
       );
-      await pump(tester, policy, [_item('v', kind: MediaItemKind.video)]);
+      await pump(tester, policy, [_item('v', kind: MediaItemKind.animation)]);
 
       expect(tester.takeException(), isA<StateError>());
       expect(

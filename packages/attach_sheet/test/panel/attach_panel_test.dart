@@ -327,6 +327,34 @@ void main() {
       expect(sends, hasLength(1));
     });
 
+    testWidgets('a Send burst over thirty picked items hands one request '
+        'over, planned as three albums of ten, each item once', (tester) async {
+      final (rig, _) = await open(tester);
+      final picked = [for (var i = 0; i < 30; i++) AttachItems.photo('p$i')];
+      picked.forEach(rig.selection.toggle);
+      await tester.pumpAndSettle();
+
+      final send = find.byKey(const ValueKey('attach-send'));
+      await tester.tap(send);
+      await tester.tap(send, warnIfMissed: false);
+      await tester.tap(send, warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      final request = (rig.outcome! as AttachOutcome$Send).request;
+      expect(request.items, hasLength(30));
+      final plan =
+          planSend(request, rig.selection.policy, rig.selection.limits)
+              as SendPlan$Ready;
+      final albums = [
+        for (final send in plan.sends) (send as PlannedSend$Group).items,
+      ];
+      expect([for (final album in albums) album.length], [10, 10, 10]);
+      expect(
+        [for (final album in albums) ...album.map((item) => item.id)],
+        [for (final item in picked) item.id],
+      );
+    });
+
     testWidgets('a cancel returns the caption', (tester) async {
       final (rig, _) = await open(
         tester,

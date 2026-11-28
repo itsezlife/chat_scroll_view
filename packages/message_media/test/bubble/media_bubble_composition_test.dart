@@ -327,7 +327,8 @@ void main() {
       );
     });
 
-    test('Android widenMedia: the caption wraps at the max content width', () {
+    test('Android widenMedia: the caption wraps at the max content width '
+        'less the media inset a side, as wide as the media may grow', () {
       final metrics = metricsOf(
         const MessageMediaPolicy.android(),
         _base([
@@ -335,7 +336,7 @@ void main() {
         ], maxContentWidth: 320),
       );
       expect(metrics?.rule, MediaCaptionWidthRule.widenMedia);
-      expect(metrics?.captionMaxWidth, 320);
+      expect(metrics?.captionMaxWidth, 320 - 2 * 2);
     });
 
     test('a measured caption narrower than the media wraps at the media: '

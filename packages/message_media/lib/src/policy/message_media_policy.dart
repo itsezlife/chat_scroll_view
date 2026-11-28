@@ -271,12 +271,13 @@ final class MessageMediaPolicy {
   }
 
   // The bubble insets the media by [corners]' `bubbleInset` a side, so a
-  // card laid out to the bubble's max content width drew that much past
-  // the bubble's trailing edge. A card-only layout gets the width the inset
-  // leaves. Pictures and file rows keep their own caps (and the caption
-  // its wrap width), which their tests pin.
+  // frame laid out to the bubble's max content width drew that much past
+  // the bubble's trailing edge: the media gets the width the inset leaves.
+  // A card-only layout always does (its card fills the budget); pictures
+  // and file rows do under a host's cap, and lay out as before without one.
   MediaLayoutInput _frameOf(MediaLayoutInput input) {
-    if (input.items.isNotEmpty || corners.bubbleInset == 0) return input;
+    if (corners.bubbleInset == 0) return input;
+    if (input.items.isNotEmpty && input.maxContentWidth == null) return input;
     return input.copyWith(
       maxContentWidth: math.max(
         0,
