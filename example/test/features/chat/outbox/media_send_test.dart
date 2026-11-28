@@ -148,7 +148,7 @@ void main() {
           },
         )
         .single!;
-    final key = message.items.single.localKey.mediaKey!;
+    final key = message.items.single.localKey.mediaKey;
     final seen = <AssetTransfer>[];
     final watch = transfers.tracked.watch(key);
     void listener() => seen.add(watch.value);
