@@ -92,8 +92,12 @@ final class DemoOutgoingSource$File extends DemoOutgoingSource {
 /// that picture from the item's real source ([know]), and [players] tells a
 /// player where its video is.
 final class DemoOutgoingMedia {
-  /// An empty registry.
-  DemoOutgoingMedia();
+  /// An empty registry; [know] tells the host's asset pipeline what each
+  /// item is (its descriptor) as it becomes known here.
+  DemoOutgoingMedia({void Function(MediaDescriptor descriptor)? know})
+    : _describe = know;
+
+  final void Function(MediaDescriptor descriptor)? _describe;
 
   static const String _prefix = 'local:';
 
@@ -116,9 +120,20 @@ final class DemoOutgoingMedia {
   /// encoded image the preparation made, a video's poster) first when
   /// given. The thumbnail is held in memory for the app's run: after a
   /// restart the source's own thumbnail stands in.
-  void know(MediaKey key, DemoOutgoingSource source, {Uint8List? thumbnail}) {
+  ///
+  /// [descriptor] is what the item is under [key]; it goes to the host's
+  /// pipeline. Without it the pipeline has nothing to fetch by: no resolver
+  /// describes an outgoing key, so the cell's attempt fails before the
+  /// route is ever asked and the cell stays empty.
+  void know(
+    MediaKey key,
+    DemoOutgoingSource source, {
+    Uint8List? thumbnail,
+    MediaDescriptor? descriptor,
+  }) {
     _$sources[key] = source;
     if (thumbnail != null) _$thumbnails[key] = thumbnail;
+    if (descriptor != null) _describe?.call(descriptor);
   }
 
   /// A fetcher that serves the outgoing items' pictures from their

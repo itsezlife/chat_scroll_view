@@ -360,6 +360,7 @@ final class DemoOutboxChat {
           item.mediaKey,
           source,
           thumbnail: prepared[attachItems[index].id]?.thumbnail,
+          descriptor: item.mediaDescriptor,
         );
       }
     }
@@ -598,7 +599,9 @@ final class DemoOutboxChat {
   ) {
     final media = _owner.media;
     for (final fact in payload.items) {
-      if (fact.source case final source?) media.know(fact.mediaKey, source);
+      if (fact.source case final source?) {
+        media.know(fact.mediaKey, source, descriptor: fact.mediaDescriptor);
+      }
     }
     final facts = {for (final item in payload.items) item.mediaKey: item};
     return [

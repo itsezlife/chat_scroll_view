@@ -650,7 +650,9 @@ final class AppServices {
       // The user's outgoing media, before the server has it: its keys are
       // the outbox's items', and its pictures come from where each was
       // picked (the library, a capture, a file), through the routes below.
-      final outgoingMedia = DemoOutgoingMedia();
+      final outgoingMedia = DemoOutgoingMedia(
+        know: (descriptor) => pipeline.know(descriptor),
+      );
       deviceLibrary.outgoing = outgoingMedia;
       pipeline = owned(
         AssetPipeline(

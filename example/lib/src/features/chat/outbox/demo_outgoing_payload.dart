@@ -3,6 +3,8 @@ import 'dart:typed_data';
 
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
+import 'package:content_assets/content_assets.dart'
+    show ContentDescriptorMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
@@ -148,33 +150,40 @@ final class DemoOutgoingItem {
   MediaItem toMediaItem({
     required MediaItemId id,
     required ContentKey localKey,
-  }) => MediaItem(
-    id: id,
-    kind: kind,
-    descriptor: ContentDescriptor(
-      key: localKey,
-      mediaForm: switch (kind) {
-        MediaItemKind.video => MediaForm.video,
-        MediaItemKind.animation => MediaForm.animatedImage,
-        MediaItemKind.photo => MediaForm.still,
-        MediaItemKind.file => MediaForm.unknown,
-        // `MediaItemKind` is an open set: a custom kind, which the demo's
-        // picker never makes, has no form of its own.
-        MediaItemKind() => MediaForm.unknown,
-      },
-      animated: kind == MediaItemKind.animation,
-      size: switch ((width, height)) {
-        (final w?, final h?) when w > 0 && h > 0 => ContentSize(w, h),
-        _ => null,
-      },
-      byteSize: byteSize,
-      duration: duration,
-      fileName: fileName,
-      thumbnail: switch (source) {
-        _? => const ThumbnailRef(DemoOutgoingMedia.thumbnailRef),
-        null => null,
-      },
-    ),
+  }) => MediaItem(id: id, kind: kind, descriptor: _describedAs(localKey));
+
+  /// What the item is under its own key, as the app's asset pipeline must
+  /// know it: no resolver describes an outgoing key, so without it the
+  /// cell's picture fails before any fetch. Null for a key with no content
+  /// key (never one [DemoOutgoingMedia.mint] gives).
+  MediaDescriptor? get mediaDescriptor => switch (mediaKey.contentKey) {
+    final key? => _describedAs(key).mediaDescriptor,
+    null => null,
+  };
+
+  ContentDescriptor _describedAs(ContentKey localKey) => ContentDescriptor(
+    key: localKey,
+    mediaForm: switch (kind) {
+      MediaItemKind.video => MediaForm.video,
+      MediaItemKind.animation => MediaForm.animatedImage,
+      MediaItemKind.photo => MediaForm.still,
+      MediaItemKind.file => MediaForm.unknown,
+      // `MediaItemKind` is an open set: a custom kind, which the demo's
+      // picker never makes, has no form of its own.
+      MediaItemKind() => MediaForm.unknown,
+    },
+    animated: kind == MediaItemKind.animation,
+    size: switch ((width, height)) {
+      (final w?, final h?) when w > 0 && h > 0 => ContentSize(w, h),
+      _ => null,
+    },
+    byteSize: byteSize,
+    duration: duration,
+    fileName: fileName,
+    thumbnail: switch (source) {
+      _? => const ThumbnailRef(DemoOutgoingMedia.thumbnailRef),
+      null => null,
+    },
   );
 
   @override

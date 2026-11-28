@@ -159,6 +159,8 @@ import 'features/chat/outbox/outgoing_badge_rtl_test.dart'
     as outbox_outgoing_badge_rtl_test;
 import 'features/chat/outbox/outgoing_media_bubble_test.dart'
     as outbox_outgoing_media_bubble_test;
+import 'features/chat/outbox/outgoing_picture_test.dart'
+    as outbox_outgoing_picture_test;
 import 'features/chat/outbox/outgoing_row_appearance_test.dart'
     as outbox_outgoing_row_appearance_test;
 import 'features/chat/outbox/outgoing_status_screen_test.dart'
@@ -475,6 +477,10 @@ void main() {
   group(
     'features/chat/outbox/outgoing_media_bubble_test.dart',
     outbox_outgoing_media_bubble_test.main,
+  );
+  group(
+    'features/chat/outbox/outgoing_picture_test.dart',
+    outbox_outgoing_picture_test.main,
   );
   group(
     'features/chat/outbox/outgoing_row_appearance_test.dart',
