@@ -1235,6 +1235,48 @@ The outbox keeps no store, so its lifetime is the app's; the jobs run on in
 the engine after `dispose()`. A chat's data source outlives its screen while a
 publish can still settle a row.
 
+### Saving media
+
+A host that saves photos, videos, GIFs and files to the device adds mpx's
+`mpx_library` (`MediaSaver`; its README lists every declaration per
+platform). In order:
+
+1. Make one `PlatformMediaSaver(transfers: ...)` in the composition root, with
+   the `TrackedTransfers` of the host's transfer engine, so content that is not
+   downloaded yet is fetched first. Without it every `saveContent` item fails
+   `unavailable`. A test passes a `FakeMediaSaver`.
+2. Declare what the platforms need: the write permission with
+   `maxSdkVersion="28"` on Android; on iOS and macOS the add-only usage string
+   and the `MPX_LIBRARY_SAVE` Swift condition (without it the gallery
+   destination is unavailable); the sandbox entitlements on macOS (Photos,
+   Downloads and, for the save panel, user-selected files); on iOS
+   `UIFileSharingEnabled` and `LSSupportsOpeningDocumentsInPlace` to show
+   Downloads in Files (without both it goes to the export picker). Nothing on
+   Windows, Linux and the web.
+3. Name the Downloads sub-folder, and choose one entry per item kind and
+   platform: the destination and its label. A named gallery album needs read
+   and write access on Apple, so pass none there.
+4. Offer an entry from the item the menu request points at (a `MediaHitPart`,
+   also for an item inside a link preview card; a card's own area offers
+   none). Build a `SaveRequest` (key, file name, MIME type, kind) from the
+   item and its descriptor: the saver guesses nothing. A batch (an album, a
+   selection) is one job.
+5. Check protection before offering an entry and again when the save starts,
+   with `protection.forMessage(messageProtected: ...)`; the saver knows no
+   rights. Refresh the entries when protection changes, and report a save
+   that is attempted anyway through `onDenied(CapabilityAction.save, reason)`.
+6. Guard the entry against a burst of taps: the same items to the same
+   destination within a short window start one job.
+7. Show the feedback. `SaveJob` reports progress and a result per item; the
+   dialog and bulletins are the host's. The default: a progress dialog with
+   cancel when a job runs past 250 ms, a "saved to" bulletin per destination,
+   kind and count, a failure bulletin with the reason, none on cancel, and
+   nothing for a save through the system dialog.
+
+The `save` diagnostics events of the chat (`ChatDiagnostics`) and mpx's
+(`MpxDiagnostics`, joined by the job's id) are listed in
+[ADR 050](adr/050-diagnostics-events.md) and the `mpx_library` README.
+
 ### Connectivity
 
 The cache never touches the network. When the connection returns, call
@@ -1470,5 +1512,6 @@ not use the hover-open toggle region.
 | Popup anchor, composer view, apply-formatting toast | `example/lib/src/features/chat/widgets/chat_composer.dart` |
 | Link prompt dialog, notes field with lists | `example/lib/src/features/chat/widgets/link_url_dialog.dart`, `example/lib/src/features/chat/widgets/notes_dialog.dart` |
 | Suggestion panels, link preview, apply-formatting offer | `example/lib/src/features/chat/widgets/chat_suggestion_bar.dart`, `example/lib/src/features/chat/input/chat_link_preview.dart`, `example/lib/src/features/chat/input/chat_format_offer.dart` |
+| Media save: the saver wiring, the per-kind entries, the saves of a menu, selection and viewer, the feedback and the debug panel | `example/lib/src/features/chat/save/` (`chat_save_wiring.dart`, `chat_save_entries.dart`, `chat_media_saves.dart`, `chat_save_feedback.dart`, `chat_save_strings.dart`, `save_progress_dialog.dart`, `save_debug_panel.dart`); launch needs the declarations in `example/README.md` |
 | Outgoing messages: the engine, the outbox, the fake accept-if-next server, the time pill and its motion, the error badge, the debug panel | `example/lib/src/features/chat/outbox/` (`demo_transfers.dart`, `demo_outbox.dart`, `demo_chat_server.dart`, `demo_delivery.dart`, `demo_status_motion.dart`, `outbox_debug_panel.dart`); launch flags in `example/README.md` |
 | Panel box and shortcuts | `example/lib/src/features/chat/widgets/chat_bottom_chrome.dart` |

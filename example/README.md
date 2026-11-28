@@ -142,6 +142,54 @@ Android and iOS and clears one holding a protected message on desktop.
 Capture blocking sets the window's secure flag on Android and macOS; iOS,
 Windows, Linux and the web have none the demo sets.
 
+## Saving media
+
+A message's photos, videos, GIFs and files save from the message menu (the
+entry for the pressed item, or the whole album from the message), the
+selection bar (Android, when every selected message holds only files) and the
+viewer's overflow menu. Every save is one `saveContent` job on mpx's
+`MediaSaver`, so content not downloaded yet is fetched first, with one
+progress. The wiring is under `lib/src/features/chat/save/`.
+
+The entry depends on the item's kind and the platform:
+
+| Kind | Android | iOS | Desktop and web |
+| --- | --- | --- | --- |
+| Photo, video | gallery, in the `Chat Scroll View` folder | gallery | the system save dialog |
+| GIF | Downloads | gallery, as an animated image | the system save dialog |
+| File | Downloads | Downloads (Files, else the export picker) | the system save dialog |
+
+The table is `ChatSaveEntries`; a host builds its own value to change it.
+Protection removes every save entry live, from menus, the selection bar and
+the open viewer; a save that still reaches the host is refused and reported
+as a denied `save`. A burst of taps on the same entry starts one job (600 ms).
+
+Feedback: a job still running after 250 ms opens a progress dialog with
+Cancel (Back cancels too). A finished save shows a "saved to" bulletin that
+names the destination, kind and count, with Downloads linked (the demo shows a
+notice, since it cannot open a folder). A failure shows a bulletin with its
+reason. A cancelled save shows none. A save through the system dialog shows
+no progress dialog and no saved bulletin.
+
+In a debug build the chat's top chrome has a "Save debug" button. The panel
+saves the bundled demo photo to the gallery, Downloads and the save dialog,
+one button each, and shows each destination's last outcome. The `save` events
+of the app and of mpx are in the Logs screen.
+
+What the host declares (details in the `mpx_library` README):
+
+| Platform | Declaration |
+| --- | --- |
+| Android | `WRITE_EXTERNAL_STORAGE` with `android:maxSdkVersion="28"` in the manifest |
+| iOS | `NSPhotoLibraryAddUsageDescription`, and `UIFileSharingEnabled` with `LSSupportsOpeningDocumentsInPlace` so Downloads shows in Files |
+| macOS | `NSPhotoLibraryAddUsageDescription`, and the sandbox entitlements `com.apple.security.personal-information.photos-library`, `com.apple.security.files.downloads.read-write` and, for the save panel, `com.apple.security.files.user-selected.read-write` |
+| iOS, macOS builds | the `MPX_LIBRARY_SAVE` Swift condition on the `mpx_library` pod target, set in the `Podfile`'s `post_install`. Without it the gallery destination is unavailable and a gallery save fails |
+
+`MPX_LIBRARY_SAVE` is a Swift compilation condition, not a `--dart-define`;
+the Podfiles of `example/ios` and `example/macos` set it. A named gallery
+album would also need `MPX_LIBRARY_PHOTOS` and read and write access on
+Apple, so the example saves without one there.
+
 ## Disk caches
 
 What the app fetches or renders is kept on disk between launches, as in a
