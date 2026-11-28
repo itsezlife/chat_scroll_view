@@ -9,10 +9,13 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 ///
 /// Outgoing rows sit at `tip+1 … tip+k`. A peer's message that arrives at
 /// `tip+1` while they wait is handed to [incoming]: it takes its id and the
-/// rows move up by one, so it never overwrites an outgoing row in place. At
-/// publish the row moves to `tip+1` ([publishStart]) and the sender proposes
-/// [proposedId], read then and never stored: when the server accepts, the
-/// row's position is the server's id. A provisional position is a position:
+/// rows move up by one, so it never overwrites an outgoing row in place. A
+/// failed message's row stays where it is, and a new row goes below it. At
+/// publish the sender proposes [proposedId], `tip+1`, read then and never
+/// stored, wherever the row sits: rows of failed messages above it have no
+/// server id and ask for none. When the server accepts, [confirm] moves the
+/// row to `tip+1`, the failed rows passing below it, so the row's position
+/// is the server's id. A provisional position is a position:
 /// after a cancel the next row may take it (ADR 001 amendment); confirmed
 /// ids are never reused.
 final class SequentialServerIds implements OutgoingIdStrategy {
@@ -35,7 +38,8 @@ final class SequentialServerIds implements OutgoingIdStrategy {
   int get tip => _order.tip;
 
   /// The id to propose to the server for the message publishing now: the
-  /// next server id, `tip+1`, not the row's position at creation.
+  /// next server id, `tip+1`, not the row's position, which is lower in the
+  /// tail when failed rows sit above it.
   @override
   int get proposedId => _order.start;
 
@@ -56,23 +60,24 @@ final class SequentialServerIds implements OutgoingIdStrategy {
   int allocate(
     ClientMessageId clientMessageId,
     IChatMessage Function(int position) row, {
-    bool failed = false,
     bool restored = false,
-  }) =>
-      _order.allocate(clientMessageId, row, failed: failed, restored: restored);
+    int? at,
+  }) => _order.allocate(clientMessageId, row, restored: restored, at: at);
 
   @override
   bool incoming(List<IChatMessage> messages) => _order.insertBefore(messages);
 
   @override
-  void publishStart(ClientMessageId clientMessageId) =>
-      _order.publishStart(clientMessageId);
-
-  @override
   void fail(ClientMessageId clientMessageId) => _order.fail(clientMessageId);
 
   @override
-  void retry(ClientMessageId clientMessageId) => _order.retry(clientMessageId);
+  int? retry(
+    ClientMessageId clientMessageId,
+    IChatMessage Function(int position) row,
+  ) => _order.retry(clientMessageId, row);
+
+  @override
+  Map<ClientMessageId, int> get held => _order.held;
 
   @override
   bool remove(ClientMessageId clientMessageId) =>

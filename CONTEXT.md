@@ -443,7 +443,11 @@ The owner of **outgoing messages**, one facade with state per chat: it checks sl
 _Avoid_: Send queue, pending store, message sender (the sender is the host's transport behind it)
 
 **Provisional tail**:
-The run of **outgoing message** rows after the newest server message, at the next ids. Their ids are positions, not identity: when an incoming message takes the first of them, they all move up by one. Sending rows keep the order they were sent in; failed rows sink to the bottom, so a failed message always sits at the bottom of the chat.
+The run of **outgoing message** rows after the newest server message, at the next ids. Their ids are positions, not identity: when an incoming message takes the first of them, they all move up by one. The rows keep the order they were sent in: a failed message stays where it is and a new send goes below it; a retried message moves to the end. Under host-local ids a failed row is a **held row** and stays for good, and a message the server accepts is confirmed where it sits; under sequential server ids an accepted message takes the first position, the failed rows above it passing below it.
+
+**Held row**:
+A provisional row that keeps its position for good, between confirmed rows: under host-local ids, an outgoing message that failed and every outgoing row above it. The provisional tail ends above it, no range fetch writes its slot and its chunk is never evicted; it leaves only by removal (its id stays a hole) or when confirmed in place.
+_Avoid_: Pinned row, stuck row
 _Avoid_: Temp ids, reserved range, optimistic ids, local id block
 
 **Tail rebase**:

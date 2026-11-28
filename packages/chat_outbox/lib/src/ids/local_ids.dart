@@ -7,18 +7,24 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 /// every row of the chat with its own sequential local ids and keeps the
 /// server's id in its message model, never in the row's id.
 ///
-/// No id is proposed to the server and no id conflicts. Outgoing rows sit at
-/// `tip+1 … tip+k` and move as under `SequentialServerIds`. The host numbers
-/// an incoming message from [nextIncomingId] and hands it to [incoming]: by
-/// default it lands above the sending rows, which move up.
+/// No id is proposed to the server and no id conflicts. A row never moves
+/// but by an incoming message, so a message keeps its place for good, as in
+/// the reference clients (ADR 001 amendment "held rows"):
 ///
-/// With [appendIncoming] the incoming message goes after the outgoing rows
-/// instead: [incoming] takes nothing (the host inserts the message at
-/// [nextIncomingId], past the rows) and the rows above it settle. A confirmed
-/// row above them ends the provisional tail, so a settled row keeps its
-/// position for good: it is no longer moved to `tip+1` at publish, does not
-/// sink when it fails, and [remove] leaves its removal to the host. Rows
-/// placed after the appended message form a new tail.
+/// - a new row goes at the end;
+/// - a failed row is held where it is ([fail]), with every row above it, so
+///   later rows and incoming messages go below it;
+/// - a row is confirmed where it sits ([confirm]), the rows above it held;
+/// - a held row retried is removed, its id left a hole, and comes back as a
+///   new row at the end ([retry]); deleted, it is removed and nothing
+///   shifts ([remove]).
+///
+/// The host numbers an incoming message from [nextIncomingId] and hands it
+/// to [incoming]: by default it lands above the rows still sending (below
+/// every held one), which move up. With [appendIncoming] it goes after the
+/// outgoing rows instead: [incoming] takes nothing (the host inserts the
+/// message at [nextIncomingId], past the rows) and the rows above it are
+/// held where they are. Rows placed after it form a new tail.
 final class LocalIds implements OutgoingIdStrategy {
   /// The strategy of [chatId], writing [tail].
   LocalIds({
@@ -29,6 +35,7 @@ final class LocalIds implements OutgoingIdStrategy {
          chatId: chatId,
          strategy: 'localIds',
          target: tail,
+         holdsFailed: true,
        );
 
   final ProvisionalTailOrder _order;
@@ -71,10 +78,9 @@ final class LocalIds implements OutgoingIdStrategy {
   int allocate(
     ClientMessageId clientMessageId,
     IChatMessage Function(int position) row, {
-    bool failed = false,
     bool restored = false,
-  }) =>
-      _order.allocate(clientMessageId, row, failed: failed, restored: restored);
+    int? at,
+  }) => _order.allocate(clientMessageId, row, restored: restored, at: at);
 
   @override
   bool incoming(List<IChatMessage> messages) {
@@ -84,14 +90,16 @@ final class LocalIds implements OutgoingIdStrategy {
   }
 
   @override
-  void publishStart(ClientMessageId clientMessageId) =>
-      _order.publishStart(clientMessageId);
-
-  @override
   void fail(ClientMessageId clientMessageId) => _order.fail(clientMessageId);
 
   @override
-  void retry(ClientMessageId clientMessageId) => _order.retry(clientMessageId);
+  int? retry(
+    ClientMessageId clientMessageId,
+    IChatMessage Function(int position) row,
+  ) => _order.retry(clientMessageId, row);
+
+  @override
+  Map<ClientMessageId, int> get held => _order.held;
 
   @override
   bool remove(ClientMessageId clientMessageId) =>

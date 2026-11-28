@@ -128,7 +128,7 @@ void main() {
     sendText('two');
     outbox.idStrategy(const ChatId('c1'))
       ..incoming([FakeTailMessage(101)])
-      ..publishStart(const ClientMessageId('cm2'));
+      ..retry(const ClientMessageId('cm1'), (p) => FakeTailMessage(p, 'cm1'));
 
     final snapshot = outbox.debugSnapshot(const ChatId('c1'));
 
@@ -138,7 +138,7 @@ void main() {
       [for (final row in snapshot.tail) (row.clientMessageId, row.position)],
       [('cm2', 102), ('cm1', 103)],
     );
-    expect(snapshot.counters.rebases, {'incoming': 1, 'publishStart': 1});
+    expect(snapshot.counters.rebases, {'incoming': 1, 'retry': 1});
   });
 
   test('the snapshot of a chat with no send yet names no strategy', () {

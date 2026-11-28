@@ -17,6 +17,7 @@ import 'package:chat_outbox/src/outbox/chat_send_publisher.dart';
 import 'package:chat_outbox/src/outbox/job_projection.dart';
 import 'package:chat_outbox/src/outbox/outbox_projection.dart';
 import 'package:chat_outbox/src/outbox/outgoing_cancel.dart';
+import 'package:chat_outbox/src/outbox/outgoing_position_store.dart';
 import 'package:chat_outbox/src/outbox/outgoing_retry.dart';
 import 'package:chat_outbox/src/send/outgoing_message_sender.dart';
 import 'package:chat_outbox/src/send/outgoing_send_item.dart';
@@ -24,6 +25,7 @@ import 'package:chat_outbox/src/send/send_check.dart';
 import 'package:chat_outbox/src/transfers/outbox_transfers.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:listen/listen.dart';
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -40,8 +42,9 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// [OutgoingIdStrategy] places each accepted message's row in the
 /// provisional tail and moves it there.
 ///
-/// A failed message's row sinks below the sending rows; [retry] repeats
-/// only what failed and [delete] makes it Absent.
+/// A failed message's row stays where it is, and a later send goes below
+/// it; [retry] repeats only what failed and moves the row to the end, and
+/// [delete] makes it Absent.
 ///
 /// It keeps no store of its own; its view of each chat is a projection of
 /// the publish jobs, so a restart reads the same messages back. Every
@@ -110,6 +113,11 @@ final class ChatOutbox<M> {
   /// [appearance] is how a fresh row appears ([appearanceOf]), the running
   /// platform's preset unless given (`OutgoingAppearancePolicy.platform`;
   /// on the web, a host passes the live one to [appearanceOf]).
+  ///
+  /// [positions] keeps where each chat's held rows sit across a restart
+  /// (a strategy over the host's own ids holds a failed message's row where
+  /// it is): with it, [pendingFor] puts such a row back at its id; without
+  /// it, every restored row goes at the end.
   ChatOutbox({
     required OutboxTransfers transfers,
     required OutgoingPayloadCodec<M> codec,
@@ -128,6 +136,7 @@ final class ChatOutbox<M> {
     IChatMessage Function(OutgoingMessage message)? undecodableRowOf,
     bool deleteOnSystemInterruption = false,
     OutgoingAppearancePolicy? appearance,
+    OutgoingPositionStore? positions,
   }) : this.over(
          OutboxProjection(),
          transfers: transfers,
@@ -147,6 +156,7 @@ final class ChatOutbox<M> {
          undecodableRowOf: undecodableRowOf,
          deleteOnSystemInterruption: deleteOnSystemInterruption,
          appearance: appearance,
+         positions: positions,
        );
 
   /// An outbox reading [projection], for tests that set rows up directly.
@@ -170,7 +180,9 @@ final class ChatOutbox<M> {
     IChatMessage Function(OutgoingMessage message)? undecodableRowOf,
     this.deleteOnSystemInterruption = false,
     OutgoingAppearancePolicy? appearance,
+    OutgoingPositionStore? positions,
   }) : appearance = appearance ?? OutgoingAppearancePolicy.platform(),
+       _positions = positions,
        _onCancelled = onCancelled,
        _onItemDropped = onItemDropped,
        _onStatusChanged = onStatusChanged,
@@ -227,6 +239,34 @@ final class ChatOutbox<M> {
   final OutgoingSendItemResolver _itemOf;
   final OutgoingIdStrategy Function(ChatId chatId) _makeIdStrategy;
   final OutgoingRowBuilder<M> _rowOf;
+  final OutgoingPositionStore? _positions;
+
+  /// Each chat's held positions as last handed to [_positions].
+  final Map<ChatId, Map<ClientMessageId, int>> _$persistedHeld = {};
+
+  /// Keeps [chatId]'s held positions in [_positions] when they changed. A
+  /// failed write is reported and tried again at the next change.
+  void _persistHeld(ChatId chatId) {
+    final store = _positions;
+    final strategy = _$strategies[chatId];
+    if (store == null || strategy == null) return;
+    final held = strategy.held;
+    final last = _$persistedHeld[chatId] ?? const {};
+    if (mapEquals(held, last)) return;
+    _$persistedHeld[chatId] = held;
+    unawaited(
+      store.write(chatId, held).catchError((Object error) {
+        _$persistedHeld.remove(chatId);
+        ChatDiagnostics.current.emit(
+          ChatEventLevel.error,
+          ChatEventCategory.outbox,
+          OutboxOp.positionsWriteFailed,
+          correlation: ChatCorrelation(chatId: chatId),
+          fields: () => {'errorType': '${error.runtimeType}'},
+        );
+      }),
+    );
+  }
 
   /// Each chat's id strategy, made on its first use.
   final Map<ChatId, OutgoingIdStrategy> _$strategies = {};
@@ -686,7 +726,10 @@ final class ChatOutbox<M> {
         codec: _codec,
         sender: sender,
         feedbackOf: _feedbackOf,
-        onSent: _onSent,
+        onSent: (sent) {
+          _onSent(sent);
+          _persistHeld(sent.chatId);
+        },
         onStatusChanged: _onStatusChanged,
         counters: _$publishCounters,
         now: _now,
@@ -929,6 +972,7 @@ final class ChatOutbox<M> {
           for (final message in messages) message.clientMessageId,
         ]) ??
         const <String>{};
+    _persistHeld(chatId);
     for (final (index, message) in messages.indexed) {
       final clientMessageId = message.clientMessageId;
       final job = jobs[index];
@@ -1035,8 +1079,8 @@ final class ChatOutbox<M> {
   }
 
   /// [message]'s job [jobId] lost its last item and waits for the outbox:
-  /// a message with text publishes it alone, joining the end of the chat's
-  /// sending messages as the job joins the end of its ordering group; one
+  /// a message with text publishes it alone, its row moving to the end of
+  /// the tail as the job joins the end of its ordering group; one
   /// without is cancelled. Reports `awaitingOwner`.
   void _awaitingOwner(
     OutgoingMessage message,
@@ -1075,7 +1119,7 @@ final class ChatOutbox<M> {
     switch (action) {
       case _OwnerAction.commit:
         _transfers.commit(jobId);
-        _$strategies[chatId]?.retry(clientMessageId);
+        _moveToEnd(chatId, clientMessageId);
       case _OwnerAction.cancel:
         _cancelMessage(chatId, clientMessageId, trigger: trigger);
       case _OwnerAction.none:
@@ -1085,10 +1129,30 @@ final class ChatOutbox<M> {
 
   // --- Retry and delete ------------------------------------------------------
 
+  /// Moves the row of [clientMessageId] to the end of the tail, as its job
+  /// joins the end of the ordering group: a held row comes back as a new row
+  /// there, built from the message as it is now.
+  void _moveToEnd(ChatId chatId, ClientMessageId clientMessageId) {
+    final strategy = _$strategies[chatId];
+    final message = _projection.lookup(chatId, clientMessageId);
+    if (strategy == null || message == null) return;
+    final position = strategy.retry(clientMessageId, (position) {
+      final at = message.withPosition(position);
+      return switch (_undecodableRowOf) {
+        final undecodable?
+            when _projection.isUndecodable(chatId, clientMessageId) =>
+          undecodable(at),
+        _ => _rowOf(at, _codec.decode(message.payload)),
+      };
+    });
+    if (position == null) return;
+    _persistHeld(chatId);
+  }
+
   /// Retries the failed message [clientMessageId] of [chatId] (the message
-  /// menu's Retry): its job repeats only what failed, and its row joins the
-  /// end of the sending rows, above the rows still failed, as the job joins
-  /// the end of the chat's ordering group.
+  /// menu's Retry): its job repeats only what failed, and its row moves to
+  /// the end of the tail, below every other row, as the job joins the end of
+  /// the chat's ordering group.
   ///
   /// | Failed at | Repeats |
   /// | --- | --- |
@@ -1172,14 +1236,14 @@ final class ChatOutbox<M> {
     _$retries++;
     final stage = job.stage ?? PublishStage.publish;
     // The job's stage at once, not at its next snapshot: a repeat failure
-    // then reads as a new one, and the row sinks again.
+    // then reads as a new one.
     final retried = message.withStatus(switch (stage) {
       PublishStage.prepare => const OutgoingStatus.preparing(),
       PublishStage.upload => const OutgoingStatus.uploading(),
       PublishStage.publish => const OutgoingStatus.publishing(),
     });
     _projection.put(retried);
-    _$strategies[chatId]?.retry(clientMessageId);
+    _moveToEnd(chatId, clientMessageId);
     ChatDiagnostics.current.emit(
       ChatEventLevel.info,
       ChatEventCategory.outbox,
@@ -1222,9 +1286,9 @@ final class ChatOutbox<M> {
   ///
   /// The outbox keeps nothing of its own, so the first call per chat
   /// restores the chat from the jobs under its tag prefix: each message
-  /// takes a fresh tail position from the chat's id strategy, the sending
-  /// ones first in creation order, then the failed ones below them in
-  /// creation order, and the strategy inserts the host's row for each. A
+  /// takes a fresh tail position from the chat's id strategy in creation
+  /// order, a failed one in place among the sending ones, and the strategy
+  /// inserts the host's row for each. A
   /// sending message goes on (a job waiting for its publisher waits until
   /// [registerSender]); a failed one waits for the user. A completed job is
   /// not pending: the server has its message. Later calls answer the
@@ -1281,8 +1345,9 @@ final class ChatOutbox<M> {
         .first;
     if (_$disposed) return;
     final prefix = tagPrefixOf(chatId);
-    final sending = <_Restored<M>>[];
-    final failed = <_Restored<M>>[];
+    // In creation order, failed or not: a failed message keeps its place.
+    final rows = <_Restored<M>>[];
+    var failed = 0;
     var awaitingPublisher = 0;
     for (final job in [...jobs]..sort(_byCreation)) {
       final tag = job.tag;
@@ -1305,18 +1370,35 @@ final class ChatOutbox<M> {
       if (_projection.lookup(chatId, clientMessageId) != null) continue;
       final restored = _restoredOf(chatId, clientMessageId, job);
       if (restored == null) continue;
+      rows.add(restored);
       switch (restored.message.status) {
         case OutgoingStatus$Failed():
-          failed.add(restored);
+          failed++;
         case _:
-          sending.add(restored);
           if (job.state case PublishJobState$AwaitingPublisher()) {
             awaitingPublisher++;
           }
       }
     }
     final strategy = idStrategy(chatId);
-    for (final (index, restored) in [...sending, ...failed].indexed) {
+    // Where held rows sat before the restart; a failed read restores every
+    // row at the end, as without a store.
+    var stored = const <ClientMessageId, int>{};
+    if (_positions case final positions?) {
+      try {
+        stored = await positions.read(chatId);
+      } on Object catch (error) {
+        ChatDiagnostics.current.emit(
+          ChatEventLevel.error,
+          ChatEventCategory.outbox,
+          OutboxOp.positionsReadFailed,
+          correlation: ChatCorrelation(chatId: chatId),
+          fields: () => {'errorType': '${error.runtimeType}'},
+        );
+      }
+      if (_$disposed) return;
+    }
+    for (final restored in rows) {
       final _Restored(:message, :model, :job) = restored;
       final IChatMessage Function(OutgoingMessage message) rowOf;
       switch (model) {
@@ -1330,8 +1412,8 @@ final class ChatOutbox<M> {
       final position = strategy.allocate(
         message.clientMessageId,
         (position) => rowOf(message.withPosition(position)),
-        failed: index >= sending.length,
         restored: true,
+        at: stored[message.clientMessageId],
       );
       _projection.put(message.withPosition(position), job: job);
       if (model == null) {
@@ -1345,14 +1427,15 @@ final class ChatOutbox<M> {
       OutboxOp.restored,
       correlation: ChatCorrelation(chatId: chatId),
       fields: () => {
-        'sending': sending.length,
-        'failed': failed.length,
+        'sending': rows.length - failed,
+        'failed': failed,
         'awaitingPublisher': awaitingPublisher,
       },
     );
+    _persistHeld(chatId);
     _watch(chatId);
     _syncInFlight(chatId);
-    for (final restored in [...sending, ...failed]) {
+    for (final restored in rows) {
       final clientMessageId = restored.message.clientMessageId;
       _$restoreWaiters
           .remove(clientMessageId)
@@ -1723,9 +1806,8 @@ final class ChatOutbox<M> {
     }
   }
 
-  /// [message]'s job failed at [stage] for [failure]: its row sinks below
-  /// every sending row, and a retry of it may be accepted again. Reports
-  /// `failed`.
+  /// [message]'s job failed at [stage] for [failure]: its row stays where
+  /// it is, and a retry of it may be accepted again. Reports `failed`.
   void _failed(
     OutgoingMessage message,
     OutgoingFailure failure,
@@ -1735,6 +1817,7 @@ final class ChatOutbox<M> {
     final OutgoingMessage(:chatId, :clientMessageId) = message;
     _$retriesAccepted.remove((chatId, clientMessageId));
     _$strategies[chatId]?.fail(clientMessageId);
+    _persistHeld(chatId);
     ChatDiagnostics.current.emit(
       ChatEventLevel.warning,
       ChatEventCategory.outbox,

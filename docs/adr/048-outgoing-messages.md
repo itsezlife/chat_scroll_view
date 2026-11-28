@@ -215,3 +215,48 @@ Found by the chat-outbox code review and fixed with tests; replaces the rows it 
 | Appearance on the web | Replaces "a web preset is open": `OutgoingAppearancePolicy.web(compactTouch:)` (a compact window used by touch moves as Android, never a flight; any other is still); `platform()` gives it on the web whatever the system; the host passes the live one to `appearanceOf(policy:)`, read from the width class and the input class. A policy's own row motions are `OutgoingRowMotion`s, so a flight comes from a send origin only. |
 | Identifiers and feedback | Chats and messages are `ChatId` and `ClientMessageId` (nominal strings). Denial feedback is per chat (`feedbackOf(chatId)`). A send may carry its own `itemOf`. |
 | Strategy reads | `OutgoingIdStrategy` gains `sync()`: its getters only read, and the outbox brings each strategy up to its rows at its entry points; every move syncs first. |
+
+## Amendment (2026-11-29, accepted): failed messages stay in place
+
+Decided by the maintainer (feedback round of 2026-11-28, F20): the
+reference behaviour, on local ids. The reference clients order a chat by
+date and a local id (an iOS message index sorts by timestamp, then id
+namespace, then id; desktop keeps local ids in a range of their own; Android
+keeps a failed message in place and puts newer ones below it by date), so a
+failed message stays where it is for good. Here the order is the scroll id:
+under `LocalIds` that id is the host's own and a failed row can keep it
+between confirmed rows (ADR 001 amendment "held rows"); under
+`SequentialServerIds` it is the server's id, and a row the server never
+numbered cannot sit between two numbered ones. Replaces the Ids rows
+*Provisional tail* and *Proposed id*, the first amendment's row *Failed rows
+sink*, its `tailRebased` reasons in *Diagnostics*, and the Jobs row
+*Ordering* where it says where a retried row goes.
+
+| Area | `LocalIds` (full behaviour) | `SequentialServerIds` (interim) |
+| ---- | --------------------------- | ------------------------------- |
+| Failure | The row stays where it is for good: the strategy holds it (`holdRow`), and every outgoing row above it, so the moving tail starts below it. | The row stays where it is; nothing is held. |
+| New send | Goes at the end, below the held rows, in one insert. | Goes at the end, in one insert. |
+| Incoming message | Lands below the held rows and above the moving rows (O23). | Lands above every outgoing row (O23). |
+| Accept | Confirmed in place, never moved: the host replaces the row at its local id; a held row is released. Rows above a row confirmed below them are held. | Confirmed at the server's id: while the tail starts there, the row moves to `tip+1`, the failed rows passing below it (one `rebaseTail`, reason `confirm`); otherwise it leaves and the host places the message. |
+| Retry | A held row is removed (`removeMessages`, its id stays a hole) and a new row of the message goes at the end (reason `retry`). | The row moves to the end (one `rebaseTail`, reason `retry`). |
+| Delete | A held row is removed (`removeMessages`), nothing shifts. | The row leaves in one `rebaseTail`, the rows after it move down. |
+| Proposed id | None. | `tip+1`, wherever the row sits: failed rows above it ask for no id. |
+| Restart | With an `OutgoingPositionStore` (on a `KeyValueStore`), a held row comes back at the id it was held at, held, when that slot is free; every other row takes a fresh position at the end, in creation order. Without a store, every row goes at the end, in creation order. The host restores its history (with its local ids) before `pendingFor`. | Every row takes a fresh position at the end, in creation order. |
+| Fetch | A fetch never writes a held slot; the chunk is never evicted. | As before. |
+| Echo | Matched by client message id (no twin); the host maps the server id to the row's local id. | As before. |
+
+- An `allocate` reads the rows at call time: a new row goes at
+  `nextInsertId`, past every row, so an allocation never asks `rebaseTail`
+  for a reorder (the device report F27, an allocation's order refused as
+  `notProvisional`, cannot recur). The strategy's own walk of the tail skips
+  rows pending removal, which a stale walk had stopped at.
+- `OutgoingIdStrategy` keeps `fail` (holds under `LocalIds`, nothing under
+  `SequentialServerIds`), loses `publishStart` and `allocate`'s `failed`;
+  `retry` takes the row builder, since a held row comes back as a new row.
+  `OutgoingTailTarget` gains `holdRow`, `releaseRow` and `removeRow`.
+- `tailRebased` reasons are `incoming`, `confirm`, `retry`, `removed` and
+  `fetch`. New `outbox` events: `rowHeld` (debug, a failure held rows),
+  `tailSettled` (warning, rows were put after the moving rows without the
+  strategy, so they were held and the tail started over at the new row),
+  `positionsWriteFailed` and `positionsReadFailed` (error).
+- The example host uses `LocalIds` and keeps the server-to-local id map.

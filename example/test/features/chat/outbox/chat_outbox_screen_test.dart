@@ -166,14 +166,15 @@ void main() {
     expect(source.newestKnownId, history + 1);
   });
 
-  testWidgets('a conflict ends sent at the server id', (tester) async {
+  testWidgets('a peer the server stored first is delivered below the sent '
+      'message, which stays where it was sent', (tester) async {
     final services = await pumpApp(tester);
     services.outbox.server.script(chat, DemoServerScript.conflict);
 
     await sendFromComposer(tester, 'after a conflict');
 
     expect(outgoing(services).status, const OutgoingStatus.sent());
-    expect(outgoing(services).position, history + 1);
+    expect(outgoing(services).position, history);
     expect(bubbleOf('A peer was first'), findsOneWidget);
     expect(bubbleOf('after a conflict'), findsOneWidget);
   });

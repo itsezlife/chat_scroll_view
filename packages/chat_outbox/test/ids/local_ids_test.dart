@@ -8,6 +8,7 @@ void main() {
   group('incoming above the sending rows', () {
     OutgoingIdStrategyContract.run(
       (tail) => LocalIds(chatId: const ChatId('c1'), tail: tail),
+      holdsFailed: true,
     );
   });
 
@@ -19,6 +20,7 @@ void main() {
         appendIncoming: true,
       ),
       appendsIncoming: true,
+      holdsFailed: true,
     );
   });
 
@@ -83,18 +85,18 @@ void main() {
       expect(strategy.incoming([message]), isFalse);
       tail.insertMessage(message);
 
-      // The confirmed row ends the provisional tail: the rows above it keep
-      // their positions and are no longer moved.
+      // The confirmed row ends the provisional tail: the rows above it are
+      // held where they are and are no longer moved.
       expect(tail.provisional, isEmpty);
       expect(strategy.tail, isEmpty);
-      expect(strategy.positionOf(const ClientMessageId('a')), 101);
-      strategy
-        ..publishStart(const ClientMessageId('b'))
-        ..fail(const ClientMessageId('a'));
+      expect(strategy.held, {'a': 101, 'b': 102});
+      expect(tail.held, {101, 102});
+      expect(strategy.remove(const ClientMessageId('a')), isTrue);
+      expect(tail.removed, [101]);
       expect(tail.rebases, isEmpty);
-      expect(strategy.remove(const ClientMessageId('a')), isFalse);
       expect(strategy.positionOf(const ClientMessageId('a')), isNull);
       expect(strategy.confirm(const ClientMessageId('b')), 102);
+      expect(tail.held, isEmpty);
       expect(
         diagnostics.whereOp(OutboxOp.incomingAppended).single,
         isChatEvent(
@@ -119,7 +121,10 @@ void main() {
 
       allocate(strategy, 'b');
       allocate(strategy, 'c');
-      strategy.publishStart(const ClientMessageId('c'));
+      strategy.retry(
+        const ClientMessageId('b'),
+        (p) => FakeTailMessage(p, 'b'),
+      );
 
       expect(strategy.tip, 102);
       expect(tail.provisional, ['c', 'b']);

@@ -8,10 +8,16 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 /// The provisional tail is the run of outgoing rows after the newest
 /// confirmed message, at `tip+1 … tip+k`. A row's id there is a position, not
 /// its identity: the identity is the client message id, and every method
-/// here names a row by it. Sending rows keep creation order among
-/// themselves; failed rows sit below every sending row, in creation order
-/// among themselves, so a failed message always sits at the bottom of the
-/// chat.
+/// here names a row by it. The rows keep the order they were placed in: a
+/// failed message's row stays where it is and a new row goes below every
+/// row; a retried row moves to the end.
+///
+/// How a failed row stays depends on the ids. Under the host's own ids
+/// (`LocalIds`) it stays for good: [fail] holds it where it is, with every
+/// row above it ([held]), and a row is confirmed where it sits. Under
+/// sequential server ids (`SequentialServerIds`) it stays until a later row
+/// is accepted, which [confirm] moves to `tip+1` above it, since a confirmed
+/// row's id is the server's (ADR 001 amendment "held rows").
 ///
 /// A strategy belongs to one chat and writes through that chat's
 /// [OutgoingTailTarget]: a new row with an insert, every move with one
@@ -35,9 +41,8 @@ abstract interface class OutgoingIdStrategy {
   /// position first.
   List<ClientMessageId> get tail;
 
-  /// The moves of the tail so far by reason (`incoming`, `publishStart`,
-  /// `failedSink`, `retry`, `restart`, `removed`, `fetch`), for the debug
-  /// snapshot.
+  /// The moves of the tail so far by reason (`incoming`, `confirm`, `retry`,
+  /// `removed`, `fetch`), for the debug snapshot.
   Map<String, int> get rebases;
 
   /// The current position of the row [clientMessageId], or null when the
@@ -47,6 +52,10 @@ abstract interface class OutgoingIdStrategy {
   /// the row by it (an `updateMessage` passes a message whose id is this
   /// position). As of the last [sync] or move: reading it changes nothing.
   int? positionOf(ClientMessageId clientMessageId);
+
+  /// The rows held where they are, by client message id: their positions,
+  /// which never move ([fail]). Empty for a strategy that holds none.
+  Map<ClientMessageId, int> get held;
 
   /// Brings the strategy up to the rows: the data source may have put
   /// confirmed messages before the tail on its own (a range fetch's rows
@@ -61,17 +70,18 @@ abstract interface class OutgoingIdStrategy {
   /// Places a new outgoing row [clientMessageId] and returns its position.
   ///
   /// [row] builds the host's message for the position the row is inserted
-  /// at; the strategy inserts it. A sending row goes after the other sending
-  /// rows, so when failed rows sit at the bottom it is inserted at the end
-  /// and they sink below it in the same frame. A [failed] row goes to the
-  /// bottom. [restored] marks a row placed again after a restart, which
-  /// takes a fresh position like a new one: the caller allocates the sending
-  /// rows first, then the failed ones, each in creation order.
+  /// at; the strategy inserts it at the next free id, after every row the
+  /// chat holds, in one insert (never a reorder). [restored] marks a row
+  /// placed again after a restart, which takes a fresh position like a new
+  /// one: the caller allocates the restored rows in creation order, failed
+  /// or not. [at] is where a restored row was held before the restart: a
+  /// strategy that holds rows puts it back there, held, when that slot is
+  /// free; any other strategy, or a taken slot, ignores it.
   int allocate(
     ClientMessageId clientMessageId,
     IChatMessage Function(int position) row, {
-    bool failed = false,
     bool restored = false,
+    int? at,
   });
 
   /// Takes confirmed [messages] that land inside the provisional tail (a
@@ -85,26 +95,30 @@ abstract interface class OutgoingIdStrategy {
   /// the host then inserts [messages] itself as usual.
   bool incoming(List<IChatMessage> messages);
 
-  /// The row [clientMessageId] starts publishing: it moves to `tip+1`,
-  /// above every other row, so the message the server accepts sits right
-  /// after the tip.
-  void publishStart(ClientMessageId clientMessageId);
-
-  /// The row [clientMessageId] failed: it sinks below every sending row,
-  /// among the failed rows in creation order.
+  /// The row [clientMessageId] failed. A strategy over the host's own ids
+  /// holds it where it is for good, with every row above it, so later rows
+  /// and incoming messages go below it; one over server ids moves nothing.
   void fail(ClientMessageId clientMessageId);
 
-  /// The failed row [clientMessageId] is retried: it joins the end of the
-  /// sending rows, above the rows still failed.
-  void retry(ClientMessageId clientMessageId);
+  /// The failed row [clientMessageId] is retried: it moves to the end of the
+  /// tail, below every other row, and the new position is answered (null for
+  /// no such row). A row in the tail moves in one `rebaseTail`; a held row
+  /// never moves, so it is removed (its id left a hole) and [row] builds the
+  /// message's new row at the end.
+  int? retry(
+    ClientMessageId clientMessageId,
+    IChatMessage Function(int position) row,
+  );
 
   /// The row [clientMessageId] leaves (cancelled or deleted): the rows after
   /// it move down and its last position becomes Absent, in one
   /// `rebaseTail`.
   ///
-  /// Answers whether the row was in the tail. False for a row the strategy
-  /// no longer moves (no such row, or one an appended message settled): the
-  /// host removes that row itself.
+  /// A held row is removed instead (its id becomes a hole and nothing
+  /// shifts).
+  ///
+  /// Answers whether the strategy held the row. False for no such row: the
+  /// host removes any row of it itself.
   bool remove(ClientMessageId clientMessageId);
 
   /// The rows [clientMessageIds] leave together (a cancel of every job in
@@ -120,10 +134,13 @@ abstract interface class OutgoingIdStrategy {
   /// position it was confirmed at, or null when the strategy holds no such
   /// row.
   ///
-  /// A row that is not at `tip+1` moves there first, so the confirmed
-  /// message sits right after the tip. The host then replaces the row at
-  /// that position with the confirmed message (for which `identityOf`
-  /// answers null).
+  /// Under server ids a row that is not at `tip+1` moves there first, in one
+  /// `rebaseTail`: the rows above it, failed messages waiting for the user,
+  /// pass below it, so the confirmed message sits at the server's id. Under
+  /// the host's own ids the row is confirmed where it sits, and the rows
+  /// above it are held there; a held row is released. The host then replaces
+  /// the row at that position with the confirmed message (for which
+  /// `identityOf` answers null).
   int? confirm(ClientMessageId clientMessageId);
 }
 
@@ -151,6 +168,21 @@ abstract interface class OutgoingTailTarget {
   /// reader scrolled up to it, as it does for the user's new message.
   void insertMessage(IChatMessage message, {bool followSelf = true});
 
+  /// Whether no row and no pending removal is at [id]: a restored held row
+  /// may go back there.
+  bool isFree(int id);
+
+  /// Holds the row at [id] where it is (`ChatDataSource.holdRow`).
+  void holdRow(int id);
+
+  /// Ends the hold of the row at [id], confirmed in place
+  /// (`ChatDataSource.releaseRow`).
+  void releaseRow(int id);
+
+  /// Removes the held rows at [ids] (`ChatDataSource.removeMessages`): each
+  /// id becomes a hole and nothing shifts.
+  void removeRows(List<int> ids);
+
   /// Moves the provisional tail in one atomic step
   /// (`ChatDataSource.rebaseTail`).
   void rebaseTail({
@@ -171,9 +203,12 @@ final class _DataSourceTail implements OutgoingTailTarget {
   int? positionOf(Object identity) {
     final identityOf = _source.identityOf;
     if (identityOf == null) return null;
-    // The tail is the run of provisional rows down from the newest one, a
-    // handful of rows: walk it.
+    // The tail is the run of unheld provisional rows down from the newest
+    // one, a handful of rows: walk it, past rows pending removal.
+    final staged = _source.pendingRemovalIds;
     for (var id = _source.nextInsertId - 1; ; id--) {
+      if (staged.contains(id)) continue;
+      if (_source.isHeld(id)) return null;
       final key = switch (_source.getMessage(id)) {
         final message? => identityOf(message),
         null => null,
@@ -182,6 +217,20 @@ final class _DataSourceTail implements OutgoingTailTarget {
       if (key == identity) return id;
     }
   }
+
+  @override
+  bool isFree(int id) =>
+      _source.getMessage(id) == null && !_source.pendingRemovalIds.contains(id);
+
+  @override
+  void holdRow(int id) => _source.holdRow(id);
+
+  @override
+  void releaseRow(int id) => _source.releaseRow(id);
+
+  @override
+  void removeRows(List<int> ids) =>
+      _source.removeMessages(ids, reason: 'outbox-removed');
 
   @override
   void insertMessage(IChatMessage message, {bool followSelf = true}) =>

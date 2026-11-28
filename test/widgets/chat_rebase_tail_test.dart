@@ -363,6 +363,97 @@ void main() {
     });
   });
 
+  group('held rows', () {
+    test('a held row ends the tail: incoming rows land below it, above the '
+        'moving rows, and it keeps its id', () {
+      final ds = _TailDataSource(20, outgoing: ['out-A', 'out-B']);
+      addTearDown(ds.dispose);
+
+      ds.holdRow(20);
+      ds.rebaseTail(order: ['out-B'], insert: [_server(21)]);
+
+      expect(ds.isHeld(20), isTrue);
+      expect(ds.labelAt(20), 'out-A');
+      expect(ds.labelAt(21), 'server-21');
+      expect(ds.labelAt(22), 'out-B');
+      expect(ds.newestKnownId, 22);
+    });
+
+    test('a held row is not in the tail: naming it is refused', () {
+      RecordingDiagnostics.install();
+      final ds = _TailDataSource(20, outgoing: ['out-A', 'out-B']);
+      addTearDown(ds.dispose);
+      ds.holdRow(20);
+
+      expect(
+        () => ds.rebaseTail(order: ['out-A', 'out-B']),
+        throwsAssertionError,
+      );
+      expect(ds.labelAt(20), 'out-A');
+    });
+
+    test('a range fetch never writes a held slot', () async {
+      final ds = _TailDataSource(20, outgoing: ['out-A']);
+      addTearDown(ds.dispose);
+      ds
+        ..holdRow(20)
+        ..insertMessage(_server(21))
+        // The server claims a message at the held row's id.
+        ..server[20] = _server(20)
+        ..server[21] = _server(21);
+
+      ds
+        ..invalidate()
+        ..requestChunks(0, 0);
+      await pumpEventQueue();
+
+      expect(ds.labelAt(20), 'out-A');
+      expect(ds.labelAt(21), 'server-21');
+    });
+
+    test('a chunk that holds a held row is kept from eviction', () {
+      final ds = _TailDataSource(20, outgoing: ['out-A']);
+      addTearDown(ds.dispose);
+      ds.holdRow(20);
+      for (var id = 21; id < 140; id++) {
+        ds.insertMessage(_server(id));
+      }
+
+      expect(ds.keepsChunk(ChatScrollChunk.chunkOf(20)), isTrue);
+      expect(ds.keepsChunk(ChatScrollChunk.chunkOf(100)), isFalse);
+    });
+
+    test('a removal ends the hold and leaves a hole; nothing shifts', () {
+      final ds = _TailDataSource(20, outgoing: ['out-A']);
+      addTearDown(ds.dispose);
+      ds
+        ..holdRow(20)
+        ..insertMessage(_server(21));
+
+      ds
+        ..removeMessages([20])
+        ..finalizeRemoval(20);
+
+      expect(ds.isHeld(20), isFalse);
+      expect(ds.labelAt(20), isNull);
+      expect(ds.labelAt(21), 'server-21');
+      expect(ds.keepsChunk(ChatScrollChunk.chunkOf(20)), isFalse);
+    });
+
+    test('a release ends the hold of a row confirmed in place', () {
+      final ds = _TailDataSource(20, outgoing: ['out-A']);
+      addTearDown(ds.dispose);
+      ds.holdRow(20);
+
+      ds
+        ..updateMessage(_server(20))
+        ..releaseRow(20);
+
+      expect(ds.isHeld(20), isFalse);
+      expect(ds.labelAt(20), 'server-20');
+    });
+  });
+
   group('viewport', () {
     testWidgets('at the tail the outgoing rows keep their place, one layout', (
       tester,

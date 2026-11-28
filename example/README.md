@@ -252,13 +252,18 @@ placeholder. The web does not play video yet.
 ## Outgoing messages and the outbox debug panel
 
 A message sent in the demo goes through `chat_outbox`: a row at once, its job
-journaled by the transfer engine, a fake accept-if-next server answering. The
-host wiring is under `lib/src/features/chat/outbox/`; the package's
+journaled by the transfer engine, a fake server answering. The rows carry
+the demo's own ids (`LocalIds`), and each chat maps the server's ids to them,
+so a message that failed to send stays where it is: later sends go below it,
+Retry brings it back at the end, Delete removes it, and a restart (with the
+app's key-value store) puts it back where it was. The host wiring is under
+`lib/src/features/chat/outbox/`; the package's
 [README](../packages/chat_outbox/README.md) says what each duty is.
 
 The demo server scripts its next answer per chat from the script sheet in the
-chat's debug chrome: a peer message during an upload, a conflict, a rejection,
-a denial, a re-upload, a replay.
+chat's debug chrome: a peer message during an upload, a peer the server
+stored first (a conflict under server ids; here the peer lands below the
+sent message), a rejection, a denial, a re-upload, a replay.
 
 In a debug build, the chat's top chrome also opens the outbox debug panel. It
 reads `outbox.debugSnapshot(chatId)` and the transfer engine's snapshot every

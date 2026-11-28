@@ -1214,7 +1214,9 @@ the package README has every duty). In order:
    declaration are `mpx_transfer`'s.
 2. Make one `ChatOutbox<M>` with the host's `OutgoingPayloadCodec<M>`, its
    item resolver, the chat's id strategy (`SequentialServerIds` or
-   `LocalIds`) and row builder, and the chat's capabilities. Register the
+   `LocalIds`; only `LocalIds` keeps a failed message in place for good, and
+   then pass `positions: OutgoingPositionStore(keyValueStore)` so it stays
+   there across a restart) and row builder, and the chat's capabilities. Register the
    `OutgoingMessageSender` once with `registerSender`.
 3. Per chat: set `identityOf` on the chat's `ChatDataSource` (it answers a
    provisional row's client message id), `await pendingFor(chatId)` before

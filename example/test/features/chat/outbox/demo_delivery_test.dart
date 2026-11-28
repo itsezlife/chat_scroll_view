@@ -208,7 +208,13 @@ void main() {
         outcomes.where((o) => o == OutgoingRetryOutcome.retried),
         hasLength(1),
       );
-      expect(bound.deliveryOf(at.position), DemoDelivery.sending);
+      // The retried message is a new row at the end.
+      final now = demo.outbox.byClientMessageId(
+        const ChatId(chat),
+        message.clientMessageId,
+      )!;
+      expect(now.position, greaterThan(at.position));
+      expect(bound.deliveryOf(now.position), DemoDelivery.sending);
     });
 
     test(

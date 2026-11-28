@@ -82,8 +82,8 @@ void main() {
   }
 
   group('a failed message', () {
-    test('sinks below every sending row, reported as failed with its '
-        'reason, stage and failed items', () async {
+    test('stays where it is, reported as failed with its reason, stage and '
+        'failed items', () async {
       final diagnostics = RecordingDiagnostics.install();
       sendPhoto('a');
       sendText('two');
@@ -92,7 +92,8 @@ void main() {
 
       await fail(const ClientMessageId('cm1'), itemId: 'item:cm1:0');
 
-      expect(tail.provisional, ['cm2', 'cm1']);
+      expect(tail.provisional, ['cm1', 'cm2']);
+      expect(tail.rebases, isEmpty);
       expect(
         outbox
             .byClientMessageId(const ChatId('c1'), const ClientMessageId('cm1'))
@@ -112,8 +113,7 @@ void main() {
       ]);
     });
 
-    test('failed rows keep creation order among themselves, below the '
-        'sending rows', () async {
+    test('failed rows stay in place among the sending rows', () async {
       sendPhoto('a');
       sendPhoto('b');
       sendText('three');
@@ -122,11 +122,12 @@ void main() {
       await fail(const ClientMessageId('cm2'));
       await fail(const ClientMessageId('cm1'));
 
-      expect(tail.provisional, ['cm3', 'cm1', 'cm2']);
+      expect(tail.provisional, ['cm1', 'cm2', 'cm3']);
+      expect(tail.rebases, isEmpty);
     });
 
-    test('a later row that publishes moves to tip+1, the failed rows staying '
-        'below it, and proposes tip+1', () async {
+    test('a new send goes below it, and stays there while it publishes, '
+        'proposing tip+1', () async {
       final sender = RecordingOutgoingSender<Note>();
       final answer = Completer<OutgoingSendAnswer<Note>>();
       addTearDown(() {
@@ -137,21 +138,21 @@ void main() {
       sender.answerBy((_) => answer.future);
       outbox.registerSender(sender);
       sendPhoto('a');
+      await pumpEventQueue();
+      await fail(const ClientMessageId('cm1'));
+
       sendPhoto('b');
       await pumpEventQueue();
-      await fail(const ClientMessageId('cm2'));
-      sendPhoto('c');
-      await pumpEventQueue();
-      expect(tail.provisional, ['cm1', 'cm3', 'cm2']);
+      expect(tail.provisional, ['cm1', 'cm2']);
 
       transfers.setState(
-        jobOf(const ClientMessageId('cm3')),
+        jobOf(const ClientMessageId('cm2')),
         const PublishJobState.publishing(),
       );
       await pumpEventQueue();
 
-      expect(tail.provisional, ['cm3', 'cm1', 'cm2']);
-      expect(tail.positionOf('cm3'), 101);
+      expect(tail.provisional, ['cm1', 'cm2']);
+      expect(tail.rebases, isEmpty);
       expect(sender.requests.single.proposedId, 101);
     });
 
@@ -207,7 +208,7 @@ void main() {
 
   group('retry', () {
     test('after an upload failure repeats the upload only, keeping the '
-        'journaled parts, and moves the row after the sending rows', () async {
+        'journaled parts, and moves the row to the end', () async {
       final diagnostics = RecordingDiagnostics.install();
       sendPhoto('a');
       sendPhoto('b');
@@ -215,7 +216,7 @@ void main() {
       await pumpEventQueue();
       await fail(const ClientMessageId('cm1'), itemId: 'item:cm1:0');
       await fail(const ClientMessageId('cm2'), itemId: 'item:cm2:0');
-      expect(tail.provisional, ['cm3', 'cm1', 'cm2']);
+      expect(tail.provisional, ['cm1', 'cm2', 'cm3']);
 
       expect(
         outbox.retry(const ChatId('c1'), const ClientMessageId('cm2')),
@@ -226,7 +227,7 @@ void main() {
       expect(transfers.retried, [jobOf(const ClientMessageId('cm2'))]);
       // The same job: nothing is sent again from the start.
       expect(transfers.requests, hasLength(3));
-      expect(tail.provisional, ['cm3', 'cm2', 'cm1']);
+      expect(tail.provisional, ['cm1', 'cm3', 'cm2']);
       expect(
         outbox
             .byClientMessageId(const ChatId('c1'), const ClientMessageId('cm2'))
@@ -450,7 +451,7 @@ void main() {
       await pumpEventQueue();
       await fail(const ClientMessageId('cm1'));
       final job = jobOf(const ClientMessageId('cm1'));
-      expect(tail.provisional, ['cm2', 'cm1']);
+      expect(tail.provisional, ['cm1', 'cm2']);
 
       expect(
         outbox.delete(const ChatId('c1'), const ClientMessageId('cm1')),

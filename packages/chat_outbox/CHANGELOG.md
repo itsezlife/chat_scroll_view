@@ -6,6 +6,26 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed
+
+- A failed message stays in place (ADR 048, amendment of 2026-11-29). Under
+  `LocalIds` for good: the row is held (`ChatDataSource.holdRow`), later
+  sends are confirmed below it in place, a retry removes it and adds it
+  again at the end, a delete removes it, and `ChatOutbox(positions:)` with
+  an `OutgoingPositionStore` puts it back at its id after a restart.
+  `OutgoingIdStrategy` gains `fail`, `held`, `allocate(at:)` and a `retry`
+  that takes the row builder; `OutgoingTailTarget` gains `isFree`,
+  `holdRow`, `releaseRow` and `removeRows`. An allocation always takes the
+  next free id and never asks for a reorder. Under `SequentialServerIds`
+  (a row the server never numbered cannot sit between two it did) the row
+  stays only until a later send is accepted, which moves to `tip+1` above
+  it (one `rebaseTail`, reason `confirm`). Before, under both, the row sank
+  below every sending row and a new send appeared above it. Restored rows
+  take positions in creation order. `OutgoingIdStrategy` loses
+  `publishStart` and `allocate`'s `failed`; the `tailRebased` reasons
+  `publishStart`, `failedSink` and `restart` become `confirm`. A host's own
+  strategy follows the new seam.
+
 ### Added
 
 The package ([ADR 048](../../docs/adr/048-outgoing-messages.md)): outgoing
@@ -73,8 +93,8 @@ is for `testing.dart` only.
 
 **Id strategies**
 
-- `OutgoingIdStrategy` (`allocate`, `incoming`, `publishStart`, `fail`,
-  `retry`, `remove`, `removeAll`, `confirm`, `proposedId`, `positionOf`) over
+- `OutgoingIdStrategy` (`allocate`, `incoming`, `retry`, `remove`,
+  `removeAll`, `confirm`, `proposedId`, `positionOf`) over
   `OutgoingTailTarget` (`OutgoingTailTarget.of` a `ChatDataSource`), with
   `SequentialServerIds` and `LocalIds` (`nextIncomingId`, `appendIncoming`).
   Each move is one `rebaseTail`. Its getters only read; `sync()` reads the
@@ -102,10 +122,10 @@ is for `testing.dart` only.
   beat is too late. Both answer an `OutgoingCancelOutcome`; the host hears
   `onCancelled` and `onItemDropped`. A burst cancels once, and a cancelled
   client message id is never issued again.
-- A job that fails sinks its row below every sending row, the failed rows in
-  creation order. `retry(chatId, id, {sources})` repeats only what failed
-  (journaled uploads kept; a publish failure publishes again only), and the
-  row joins the end of the sending rows; `sources` gives a lost source's
+- A job that fails leaves its row where it is; a later send goes below it.
+  `retry(chatId, id, {sources})` repeats only what failed (journaled
+  uploads kept; a publish failure publishes again only), and the row moves
+  to the end of the tail; `sources` gives a lost source's
   bytes again. It answers `OutgoingRetryOutcome`; a burst retries once
   until the message fails again, and slow mode holds it as it holds a send
   (`refused`, with `onDenied(sendNow)`). `delete(chatId, id)` cancels as

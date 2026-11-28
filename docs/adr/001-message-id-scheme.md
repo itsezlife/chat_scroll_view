@@ -108,8 +108,9 @@ Accepted with [ADR 048](048-outgoing-messages.md) (outgoing messages).
 An outgoing message is shown before the server has given it an id. It sits
 after the newest server message, at `tip+1 … tip+k`: the **provisional
 tail**. When an incoming message takes `tip+1`, the outgoing rows move up by
-one; when a row starts publishing it moves to `tip+1`; failed rows sink to
-the bottom of the tail.
+one. How a failed row moves depends on the id strategy: see the amendment
+"held rows" below (revised 2026-11-29, ADR 048: failed rows no longer sink
+to the bottom).
 
 - **Provisional tail slots are positions, not identity.** The id of a row in
   the provisional tail names where the row is, not which message it is.
@@ -139,3 +140,39 @@ the bottom of the tail.
 - Once the server confirms a message, its row id is a Message ID under §1:
   unique and immutable from then on.
 - Every id outside the provisional tail keeps the contract above unchanged.
+
+## Amendment (2026-11-29, accepted): held rows
+
+Accepted with ADR 048's amendment "failed messages stay in place" (feedback
+F20, the maintainer's choice of the reference behaviour on local ids).
+
+The reference clients order a chat by date and a local id, never by the
+server's id: a message that failed to send keeps its place for good, and
+later messages go below it. Here the order is the scroll id. Under
+host-local ids (`LocalIds`) a row's id is the host's own number, so a failed
+row can keep its id between confirmed rows. Under sequential server ids it
+cannot: a confirmed row's id is its server id, and no integer lies between
+the tip and the next server id.
+
+- **A held row** is a provisional row (`identityOf` answers for it) that
+  keeps its position for good: `ChatDataSource.holdRow(id)`. The outbox
+  holds a failed message's row under `LocalIds`, and every outgoing row
+  above it.
+- **The provisional tail** is the run of rows down from the newest one that
+  are provisional and not held. The walk stops at a held row as at a
+  confirmed one, so `rebaseTail` neither moves a held row nor places
+  incoming messages above it: they land below it, above the moving rows.
+- **A range fetch never writes a held row's slot**, and **a chunk that holds
+  a held row is never evicted**: the row exists only in the engine, as the
+  tail does.
+- **A hold ends** when the row is removed (`removeMessages`: its id becomes
+  a hole, nothing shifts) or released (`releaseRow`, when the host confirms
+  the row in place). A held row is never renumbered. Retry is a removal plus
+  a new row at the end, so the old id stays a hole.
+- **A confirmed row keeps its local id.** Under `LocalIds` the message the
+  server accepts is confirmed where it sits; the server's id lives in the
+  host's model (as before), and the host maps a server id to the local id it
+  shows (echo, a peer's delivery, read state).
+- Under sequential server ids nothing is held: a failed row stays in place
+  only until a later send is accepted, which moves to `tip+1` above it.
+

@@ -19,9 +19,10 @@ and `example/lib/src/features/chat/outbox/`.
 | `OutgoingSendAnswer<M>` | What the server said: `sent` (`OutgoingSendResult(serverMessageId, serverKeys, payloadAsStored, missing)`), `reuploadItems(ids)`, `conflict(nextId, missing)`, `rejected(reason, retryable)` or `denied(action, reason)`. |
 | `OutgoingSent<M>` | What `onSent` hands the host for a published message: its id from now on, the row to replace (`rowAt`), the payload as sent and as stored, the server keys. |
 | `OutgoingMessage` | Chat id, `clientMessageId` (its identity), its current position in the provisional tail, its items (`OutgoingItem`: `MediaItemId` and local `ContentKey`), status and payload bytes. |
-| `OutgoingIdStrategy` | The `allocate` / `rebase` seam of one chat's provisional tail: `allocate` places a new row, `incoming`, `publishStart`, `fail`, `retry`, `remove`, `removeAll` and `confirm` move it, each move one `rebaseTail`; its getters (`tip`, `proposedId`, `positionOf`) only read, and `sync()` brings it up to rows a range fetch moved. It writes through `OutgoingTailTarget` (`OutgoingTailTarget.of(dataSource)`). A host may supply its own, held to `OutgoingIdStrategyContract` (`testing.dart`). |
+| `OutgoingIdStrategy` | The `allocate` / `rebase` seam of one chat's provisional tail: `allocate` places a new row at the next free id (never a reorder), `fail` holds a failed row under `LocalIds`, `incoming`, `retry`, `remove`, `removeAll` and `confirm` move it, each move one `rebaseTail` (a held row is removed and added again, never moved), and `held` lists the held rows; its getters (`tip`, `proposedId`, `positionOf`) only read, and `sync()` brings it up to rows a range fetch moved. It writes through `OutgoingTailTarget` (`OutgoingTailTarget.of(dataSource)`). A host may supply its own, held to `OutgoingIdStrategyContract` (`testing.dart`). |
 | `SequentialServerIds` | For a server with one sequential id counter per chat that accepts a proposed id only if it is the next one: `proposedId` is `tip+1`, read at publish. |
-| `LocalIds` | For global or UUID server ids: the host numbers rows with local ids (`nextIncomingId` for an incoming message) and keeps the server id in its model. `appendIncoming` puts incoming messages after the outgoing rows, which then stop moving. |
+| `LocalIds` | For global or UUID server ids, or any host that numbers its rows itself: the host numbers rows with local ids (`nextIncomingId` for an incoming message) and keeps the server id in its model. A failed message stays where it is for good and a row is confirmed where it sits (see Failed, retry, delete). `appendIncoming` puts incoming messages after the outgoing rows, which are then held. |
+| `OutgoingPositionStore`, `OutgoingPositionsCodec` | Where each chat's held rows sit, kept in the host's `KeyValueStore` across a restart (`ChatOutbox(positions:)`), and its JSON form. |
 | `OutgoingStatus` | `preparing`, `uploading`, `publishing`, `sent`, `failed(OutgoingFailure)`, `cancelled`. |
 | `OutgoingFailure` | The closed set of reasons: `network`, `rejected(reason)`, `denied(CapabilityAction)`, `sourceLost`, `tooLarge`, `unknown`. |
 | `OutgoingPayloadCodec<M>` | The host's message model to bytes and back, a `dart:convert` `Codec`; the outbox stores bytes only. |
@@ -43,10 +44,11 @@ and `example/lib/src/features/chat/outbox/`.
 | Say which rows are outgoing | Set `identityOf` on the chat's `ChatDataSource`: it answers a provisional row's `clientMessageId` and null for every other row. The data source reads the provisional tail through it, so `rebaseTail` needs nothing else. The outbox's `OutgoingTailTarget.of(dataSource)` is how a strategy writes. |
 | Hand incoming messages | An incoming message whose id falls inside the provisional tail goes to `idStrategy(chatId).incoming([...])`; when it answers false, insert it as usual. |
 | Register the sender | `registerSender(sender)` once at start; jobs wait at their publish stage until then, after a restart too. |
-| Restore after a restart | `await pendingFor(chatId)` for each chat that may hold outgoing messages, before the chat's first send of the run: each message the engine still holds gets a fresh row (sending ones first, then failed ones, each in creation order), inserted with no self-insert follow, so a reader scrolled up stays put. A job of an earlier run waits at its publish stage until its chat is restored. Pass `localKeyOf(mediaKey)` (the inverse of the media key `itemOf` gives) to restore media items, and `undecodableRowOf(message)` for the row of a message whose payload the codec cannot read: it reads as failed, and without that builder it is left out. |
+| Restore after a restart | `await pendingFor(chatId)` for each chat that may hold outgoing messages, after restoring the chat's history and before its first send of the run: each message the engine still holds gets a fresh row at the end (in creation order, a failed one in its place), inserted with no self-insert follow, so a reader scrolled up stays put. Under `LocalIds` with `positions:`, a message held before the restart goes back at its id, held, when that slot is free inside the history. |
+| Map server ids (`LocalIds`) | Keep which local id shows which server message: `onSent` gives both (`position`, `serverMessageId`); number a delivered message from `nextIncomingId`; read a server id (read state, echo) through the map. | A job of an earlier run waits at its publish stage until its chat is restored. Pass `localKeyOf(mediaKey)` (the inverse of the media key `itemOf` gives) to restore media items, and `undecodableRowOf(message)` for the row of a message whose payload the codec cannot read: it reads as failed, and without that builder it is left out. |
 | Match fetched history | Once `pendingFor` answered, hand each message of fetched history whose client message id `byClientMessageId` answers for to `settleFromHistory(chatId, id, serverId:)`: the server stored it before the app went, the restored row leaves and the history's row is its one row, so it does not show twice until the job's replay answers. |
 | Settle a sent row | `onSent(sent)` (a required `ChatOutbox` argument) runs inside the publish call: replace the row at `sent.rowAt` with the confirmed message, synchronously (`updateMessage`, a message `identityOf` answers null for), from `payloadAsStored` when given (the rich-text reconcile); a row left provisional would leave the chat at the tail's next move. With `rowAt` null the row has left, since it could not sit at the server's id (a peer's message or a fetch moved the tail past it while the call was out, or a replay at another id): place the confirmed message at `sent.position`, in the slot the move left unloaded, unless a fetch brought it there already, or when the history reaches it. Address a provisional row by its current position (`positionOf`). |
-| Follow a cancel | `onCancelled(cancelled)`: the row has left the tail; when `rowRemoved` is false (a row an appended message settled), remove the row at `message.position`. `onItemDropped(dropped)`: drop the item from the row at `message.position`. Both fire for the status control's cancel too, which reaches the outbox through the jobs. |
+| Follow a cancel | `onCancelled(cancelled)`: the row has left (a held row through `removeMessages`, its id a hole); when `rowRemoved` is false, remove the row at `message.position`. `onItemDropped(dropped)`: drop the item from the row at `message.position`. Both fire for the status control's cancel too, which reaches the outbox through the jobs. |
 | Draw the status | `onStatusChanged(message)` hears each change of a message's status after its send (the job moving on, a failure, a retry, the server's accept), with the message as it is now: the time pill and the error badge redraw on it, since a change need not move the row. A cancel is `onCancelled`'s. |
 | Animate a fresh row | As a row is first built, `appearanceOf(chatId, id, atBottom:, reduceMotion:, policy:)` answers once how it appears (see Appearance), null for a row that is not fresh; the host animates its own row with the answer's values. On the web pass the policy of the moment, `OutgoingAppearancePolicy.web(compactTouch:)` from the live width class and input class. |
 | Draw the time pill and the error badge | The pill reads the status: a clock while sending, one check on `sent`; the second check is the server's read state, which the host owns. A `failed` message shows an error badge by the time, and a tap or click on it opens the message menu through the viewport's selection facade. |
@@ -118,12 +120,13 @@ next message may take its row's position.
 
 | Event | The outbox does |
 | --- | --- |
-| the job fails | status `failed(reason)`, the reason one of `network`, `rejected(code)`, `denied(action)`, `sourceLost`, `tooLarge`, `unknown`; any item's failure fails the message; the row sinks below every sending row, failed rows in creation order |
-| a later row publishes | it moves to `tip+1`, above the failed rows, and proposes `tip+1` |
+| the job fails | status `failed(reason)`, the reason one of `network`, `rejected(code)`, `denied(action)`, `sourceLost`, `tooLarge`, `unknown`; any item's failure fails the message; the row stays where it is (under `LocalIds` it is held there, with every row above it) |
+| a later send | its row goes below the failed rows; under `SequentialServerIds` it proposes `tip+1` |
+| the server accepts the later send | `LocalIds`: confirmed where it sits, below the failed row, which never moves. `SequentialServerIds`: its row moves to `tip+1`, the failed rows passing below it in one `rebaseTail`, and is confirmed there, at the server's id (a row the server never numbered cannot sit between two it did) |
 | `retry` after a prepare or upload failure | the failed items prepare or upload again, from the parts they journaled |
 | `retry` after a publish failure | publish again only, with the same client message id |
-| `retry` | the job joins the end of the chat's ordering group, and the row the end of the sending rows |
-| `delete` | cancels the job; the message is Absent and its row leaves the tail |
+| `retry` | the job joins the end of the chat's ordering group, and the row moves to the end of the tail; a held row is removed (its id left a hole) and added again at the end |
+| `delete` | cancels the job; the message is Absent and its row leaves the tail; a held row is removed and nothing shifts |
 
 A repeated retry changes nothing (`dropped`) until the message fails
 again; a repeated delete changes nothing either.
@@ -184,10 +187,14 @@ A row's id is a position in the provisional tail, `tip+1 … tip+k`, and moves
 when an incoming message takes it. The message's identity is its
 `clientMessageId`: look a message up by it, never by its row's id.
 
-Sending rows keep creation order; a row that starts publishing moves to
-`tip+1`; failed rows sit below every sending row, in creation order, so a
-failed message is always at the bottom of the chat; a retried row joins the
-end of the sending rows. A cancelled row's position may be taken by the
+Rows keep the order they were placed in: a failed message's row stays where
+it is and a new row goes below every row, at the next free id; a retried row
+moves to the end. Under `LocalIds` that holds for good: a failed row is held
+(`ChatDataSource.holdRow`: the tail ends above it, no fetch writes it, its
+chunk is never evicted) and a row is confirmed where it sits. Under
+`SequentialServerIds` a row the server accepts is confirmed at `tip+1`, the
+rows still waiting above it passing below it, since the confirmed id is the
+server's. A cancelled row's position may be taken by the
 next row; confirmed ids are never reused. Rows the data source puts before
 the tail on its own (a range fetch returning rows inside it) move the
 strategy's positions and tip with them, at its next `sync()`, which every
@@ -206,7 +213,8 @@ A server's rejection code is never logged, only its form.
 | --- | --- |
 | `accepted`, `refusedBeforeJob`, `jobCreated`, `sendInFlight` | a send entering, a refusal before any job, the job's shape, the send in flight turning on or off |
 | `statusChanged`, `echoMatched`, `freshOutgoingTaken`, `rowAppeared` | the status moving, a lookup by client message id, the one-shot flag, how a fresh row appeared |
-| `positionAllocated`, `tailRebased`, `incomingAppended` | a row placed, a row moved (one event per moved row, with its reason: `incoming`, `publishStart`, `failedSink`, `retry`, `restart`, `removed`, `fetch`), `LocalIds` appending an incoming message |
+| `positionAllocated`, `tailRebased`, `incomingAppended`, `rowHeld`, `tailSettled` | a row placed, a row moved (one event per moved row, with its reason: `incoming`, `confirm`, `retry`, `removed`, `fetch`), `LocalIds` appending an incoming message, a failed row held, rows held because others were put after them |
+| `positionsWriteFailed`, `positionsReadFailed` | the position store could not be written or read |
 | `publisherRegistered`, `publishAttempt`, `publishConflict`, `publishConflictExhausted`, `published`, `replayRebased`, `reuploadRequested`, `rejected`, `denied`, `senderFailed` | the `chat.send` publisher and what the sender answered; a conflict's or a replay's moves are `incoming` right after |
 | `cancelled`, `itemDropped`, `cancelTooLate`, `awaitingOwner`, `actionDropped` | cancel, with its trigger, and the input guard on cancel, retry and delete |
 | `failed`, `retried`, `deleted` | a failure with its closed reason, a retry, a delete |

@@ -10,25 +10,30 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 final class FakeOutgoingIdStrategy implements OutgoingIdStrategy {
   /// A strategy for chat [chatId] writing [tail], or a fresh
   /// [FakeOutgoingTail] whose newest confirmed message is 100; it proposes
-  /// `tip+1` unless [proposesIds] is false.
+  /// `tip+1` unless [proposesIds] is false, and holds failed rows where
+  /// they are, as over the host's own ids, when [holdsFailed] is true.
   factory FakeOutgoingIdStrategy({
     ChatId chatId = const ChatId('c1'),
     OutgoingTailTarget? tail,
     bool proposesIds = true,
+    bool holdsFailed = false,
   }) => FakeOutgoingIdStrategy._(
     chatId,
     tail ?? FakeOutgoingTail(),
     proposesIds: proposesIds,
+    holdsFailed: holdsFailed,
   );
 
   FakeOutgoingIdStrategy._(
     ChatId chatId,
     this.target, {
     required this.proposesIds,
+    required bool holdsFailed,
   }) : _order = ProvisionalTailOrder(
          chatId: chatId,
          strategy: 'fake',
          target: target,
+         holdsFailed: holdsFailed,
        );
 
   final ProvisionalTailOrder _order;
@@ -40,8 +45,8 @@ final class FakeOutgoingIdStrategy implements OutgoingIdStrategy {
   final bool proposesIds;
 
   /// Every call so far, oldest first: the method's name and the client
-  /// message id (`incoming` lists the message ids), then `failed` /
-  /// `restored` when an allocation set them.
+  /// message id (`incoming` lists the message ids), then `restored` and
+  /// `at <id>` when an allocation set them.
   final List<String> calls = [];
 
   @override
@@ -70,22 +75,26 @@ final class FakeOutgoingIdStrategy implements OutgoingIdStrategy {
   int allocate(
     ClientMessageId clientMessageId,
     IChatMessage Function(int position) row, {
-    bool failed = false,
     bool restored = false,
+    int? at,
   }) {
     calls.add(
       [
         'allocate $clientMessageId',
-        if (failed) 'failed',
         if (restored) 'restored',
+        if (at != null) 'at $at',
       ].join(' '),
     );
-    return _order.allocate(
-      clientMessageId,
-      row,
-      failed: failed,
-      restored: restored,
-    );
+    return _order.allocate(clientMessageId, row, restored: restored, at: at);
+  }
+
+  @override
+  Map<ClientMessageId, int> get held => _order.held;
+
+  @override
+  void fail(ClientMessageId clientMessageId) {
+    calls.add('fail $clientMessageId');
+    _order.fail(clientMessageId);
   }
 
   @override
@@ -95,21 +104,12 @@ final class FakeOutgoingIdStrategy implements OutgoingIdStrategy {
   }
 
   @override
-  void publishStart(ClientMessageId clientMessageId) {
-    calls.add('publishStart $clientMessageId');
-    _order.publishStart(clientMessageId);
-  }
-
-  @override
-  void fail(ClientMessageId clientMessageId) {
-    calls.add('fail $clientMessageId');
-    _order.fail(clientMessageId);
-  }
-
-  @override
-  void retry(ClientMessageId clientMessageId) {
+  int? retry(
+    ClientMessageId clientMessageId,
+    IChatMessage Function(int position) row,
+  ) {
     calls.add('retry $clientMessageId');
-    _order.retry(clientMessageId);
+    return _order.retry(clientMessageId, row);
   }
 
   @override

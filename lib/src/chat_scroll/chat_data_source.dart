@@ -288,6 +288,23 @@ abstract class ChatDataSource {
     );
   }
 
+  /// Whether eviction keeps the chunk at [index]: it holds the provisional
+  /// tail ([provisionalChunks]) or a held row ([holdRow]). Either exists only
+  /// here, and a refetch could not bring it back.
+  @internal
+  bool keepsChunk(int index) {
+    if (provisionalChunks case (
+      :final first,
+      :final last,
+    ) when index >= first && index <= last) {
+      return true;
+    }
+    for (final id in _$held) {
+      if (ChatScrollChunk.chunkOf(id) == index) return true;
+    }
+    return false;
+  }
+
   /// Drops the chunk at [index] from the cache (LRU eviction).
   @internal
   void evictChunk(int index) => _chunks.remove(index);
@@ -633,6 +650,7 @@ abstract class ChatDataSource {
   }
 
   void _stageRemoval(int id) {
+    _$held.remove(id);
     final chunkIndex = ChatScrollChunk.chunkOf(id);
     final chunk = _chunks.putIfAbsent(
       chunkIndex,
@@ -778,13 +796,43 @@ abstract class ChatDataSource {
   /// usually wired after the data source exists.
   Object? Function(IChatMessage message)? identityOf;
 
+  /// The ids of the held rows; see [holdRow].
+  final Set<int> _$held = {};
+
+  /// Holds the provisional row at [id]: it keeps its position for good, as a
+  /// confirmed row does (ADR 001 amendment "held rows").
+  ///
+  /// A host with its own local ids holds an outgoing row that failed, and
+  /// every outgoing row above it, so later rows and incoming messages go
+  /// below it. The provisional tail is the run of unheld provisional rows
+  /// down from the newest one: the walk stops at a held row, so
+  /// [rebaseTail] never moves it or places a message above it. A range
+  /// fetch never writes its slot and its chunk is never evicted, since the
+  /// row exists only here. The hold ends when the row is removed
+  /// ([removeMessages]: its id stays a hole) or released ([releaseRow]).
+  ///
+  /// Ignored for an id with no provisional row ([identityOf]).
+  void holdRow(int id) {
+    if (_disposed) return;
+    final message = getMessage(id);
+    if (message == null || identityOf?.call(message) == null) return;
+    _$held.add(id);
+  }
+
+  /// Ends the hold of [id] ([holdRow]): the host confirmed the row in place.
+  void releaseRow(int id) => _$held.remove(id);
+
+  /// Whether the row at [id] is held ([holdRow]).
+  bool isHeld(int id) => _$held.contains(id);
+
   /// Moves the provisional tail in one atomic step: its rows take the order
   /// [order] gives, and the confirmed messages [insert] take the positions
   /// before them.
   ///
   /// [order] is the new order of the provisional rows' identities
-  /// ([identityOf]). A reorder, not only a shift: a row that starts
-  /// publishing moves to the front, a failed row sinks to the end. A
+  /// ([identityOf]). A reorder, not only a shift: a row the server accepts
+  /// moves to the front, a retried row to the end. A held row ([holdRow]) is
+  /// not in the tail and is never moved. A
   /// provisional row whose identity [order] leaves out leaves the tail in the
   /// same step (the rows after it shift down, its last position becomes
   /// Absent): this is how a cancelled or deleted outgoing message goes.
@@ -1044,6 +1092,7 @@ abstract class ChatDataSource {
       if (_isConfirmedAbsent(id)) continue;
       final message = getMessage(id);
       if (message == null || identity(message) == null) break;
+      if (_$held.contains(id)) break;
       positions.add(id);
       rows.add(message);
     }
@@ -1190,7 +1239,8 @@ abstract class ChatDataSource {
     isDisposed: () => _disposed,
     unconfirmedTailThroughId: () => _unconfirmedTailThroughId,
     onFetchSuccess: _onRangeFetchSuccess,
-    skipFetchUpsert: _isConfirmedAbsent,
+    // A held row exists only here: a fetch never writes its slot.
+    skipFetchUpsert: (id) => _isConfirmedAbsent(id) || _$held.contains(id),
     applyInsideTail: _applyFetchedInsideTail,
   );
 
