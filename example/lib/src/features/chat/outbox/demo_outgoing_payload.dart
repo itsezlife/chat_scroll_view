@@ -170,6 +170,10 @@ final class DemoOutgoingItem {
       byteSize: byteSize,
       duration: duration,
       fileName: fileName,
+      thumbnail: switch (source) {
+        _? => const ThumbnailRef(DemoOutgoingMedia.thumbnailRef),
+        null => null,
+      },
     ),
   );
 

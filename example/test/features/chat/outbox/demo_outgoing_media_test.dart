@@ -7,8 +7,12 @@
 /// recording fetcher.
 library;
 
+import 'dart:typed_data';
+
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
 import 'package:content_assets/content_assets.dart';
+import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 
@@ -31,6 +35,10 @@ FetchRequest _request(MediaKey key, {FetchPart part = FetchPart.content}) =>
         key: key,
         kind: MediaKind.still,
         dimensions: const MediaDimensions(4, 3),
+        thumbnail: switch (part) {
+          FetchPart.thumbnail => const MediaThumbnailRef('outgoing'),
+          FetchPart.content => null,
+        },
       ),
       part: part,
       priority: AssetPriority.visible,
@@ -108,4 +116,64 @@ void main() {
     expect(DemoOutgoingSource.parse(key.encoded), key);
     expect(() => DemoOutgoingSource.parse('nope'), throwsFormatException);
   });
+
+  group('the picture shows while the item sends', () {
+    test("an outgoing item's cell asks its thumbnail: its descriptor names "
+        'one', () {
+      final key = media.mint();
+      final item = DemoOutgoingItem(
+        mediaKey: key,
+        kind: MediaItemKind.video,
+        width: 1920,
+        height: 1080,
+        source: DemoOutgoingSource.key(LibraryKeysForTest.asset),
+      );
+
+      final descriptor = item
+          .toMediaItem(id: const MediaItemId('i'), localKey: key.contentKey!)
+          .descriptor;
+
+      expect(descriptor.thumbnail, isNotNull);
+      expect(descriptor.mediaDescriptor?.thumbnail, isNotNull);
+    });
+
+    test(
+      "a prepared thumbnail is served at once, the source's never asked",
+      () async {
+        final key = media.mint();
+        final poster = Uint8List.fromList([0xFF, 0xD8, 1, 2]);
+        media.know(
+          key,
+          DemoOutgoingSource.key(LibraryKeysForTest.asset),
+          thumbnail: poster,
+        );
+
+        final content = await route.fetch(
+          _request(key, part: FetchPart.thumbnail),
+        );
+
+        expect(content, isA<FetchedContent>());
+        expect(otherwise.requests, isEmpty);
+      },
+    );
+
+    test("without one, a key item's thumbnail is its source's", () async {
+      final key = media.mint();
+      media.know(key, DemoOutgoingSource.key(LibraryKeysForTest.asset));
+
+      await route.fetch(_request(key, part: FetchPart.thumbnail));
+
+      expect(otherwise.requests.single.part, FetchPart.thumbnail);
+      expect(
+        otherwise.requests.single.descriptor.key,
+        LibraryKeysForTest.asset,
+      );
+    });
+  });
+}
+
+abstract final class LibraryKeysForTest {
+  static final MediaKey asset = MediaKey.local(
+    '00000000-0000-4000-8000-0000000000aa',
+  );
 }
