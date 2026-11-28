@@ -44,6 +44,11 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.da
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_server_script_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/source_lost_prompt.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/chat_media_saves.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_feedback.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_panel.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/save_progress_dialog.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_copy.dart';
@@ -94,9 +99,11 @@ import 'package:content_model/content_model.dart'
         LibraryPackEdit,
         LinkPreview,
         LinkPreviewResolver,
+        LinkPreviewMediaSlot,
         LinkPreviewWire,
         MediaItem,
         MediaItemId,
+        MediaItemKind,
         PackId,
         PackKind,
         PackInstallState,
@@ -310,6 +317,33 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// takes from the menus and the bar, the desktop selection cleared on a
   /// live change, the capture block.
   late final ChatProtectionHost _protection;
+
+  /// The chat's save entries and saves, through the app's one saver.
+  late final ChatMediaSaves _saves = ChatMediaSaves(
+    saver: widget.services.saver,
+    chatId: widget.chatId,
+    entries: ChatSaveEntries.current(),
+    mediaOf: (id) => _dataSource?.getMessage(id)?.media ?? const [],
+    dateOf: (id) => _dataSource?.getMessage(id)?.createdAt,
+    allowedOf: _itemActionsOf,
+    reportDenied: (id) => _protection.reportDenied(CapabilityAction.save, id),
+    onStarted: (job, items, entry) => _saveFeedback.follow(
+      job,
+      kinds: items.map((item) => item.kind),
+      destination: entry.destination,
+    ),
+  );
+
+  /// The feedback of [_saves]' jobs: the progress dialog of a long one, and
+  /// the bulletin each earns. Opening the Downloads is a stub, as Show in
+  /// Folder is.
+  late final ChatSaveFeedback _saveFeedback = ChatSaveFeedback(
+    chatId: widget.chatId,
+    bulletins: _bulletins,
+    present: (progress) =>
+        mounted ? SaveProgressDialog.show(context, progress) : () {},
+    openDownloads: () => _showNotice('Would open Downloads'),
+  );
 
   /// The debug switcher's rows over [_rights].
   late final CapabilitiesSwitcher _switcher = CapabilitiesSwitcher(_rights);
@@ -704,6 +738,27 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _ => null,
   };
 
+  /// The media item of [message]'s link preview card, as the card's layout
+  /// names it, or null when the card shows none (or the message carries no
+  /// page: a page the receiver looked up is not here).
+  static MediaItem? _cardMediaOf(IChatMessage? message) => switch (message) {
+    UserChatMessage(:final id, :final payload) =>
+      switch (LinkPreviewWire.readLinkPreview(payload)?.page) {
+        final page? => switch (LinkPreviewMediaSizeRule.mediaOf(page)) {
+          (:final descriptor, :final slot) => MediaItem(
+            id: MediaItemId.linkPreviewOf('$id', slot: slot),
+            descriptor: descriptor,
+            kind: slot == LinkPreviewMediaSlot.photo
+                ? MediaItemKind.photo
+                : null,
+          ),
+          null => null,
+        },
+        null => null,
+      },
+    _ => null,
+  };
+
   /// Opens the viewer on a tapped picture; a file alone has no page in it
   /// and opens elsewhere (here, a notice).
   void _openMediaViewer(
@@ -721,6 +776,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       return;
     }
     final message = _dataSource?.getMessage(request.messageId);
+    final saves = _saves.forViewer(request.messageId);
     unawaited(
       ChatMediaViewer.open(
         context,
@@ -729,6 +785,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         downloadContext: widget.kind.downloadContext,
         players: widget.services.libraryPlayers,
         state: _mediaState,
+        // Save, Share and Forward leave the open viewer when protection
+        // turns on.
+        changes: _rights.capabilities.select((c) => c.protection),
         details: ChatViewerDetails(
           title: message?.sender ?? '',
           subtitle: switch (message) {
@@ -739,10 +798,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           actionsOf: (item) => ChatMediaViewer.actionsFor(
             item,
             allowed: _itemActionsOf(request.messageId, item),
+            saveLabel: saves.entryOf(item)?.label,
             canForward: !_forwardDeniedOf(request.messageId),
             canDelete: true,
-            onAction: (item, action) =>
-                _onViewerAction(request.messageId, item, action),
+            onAction: (item, action) => _onViewerAction(saves, item, action),
           ),
         ),
       ),
@@ -758,15 +817,19 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       )
       .contains(ProtectionFlags.forward);
 
-  /// A viewer action on [item] of the message [messageId]: save and share go
-  /// where the menu's do; forward and delete are stubs that say what they
-  /// would do.
-  void _onViewerAction(int messageId, MediaItem item, ChatViewerAction action) {
+  /// A viewer action on [item] of the viewer's message ([saves]'): save goes
+  /// through the viewer's saves, share where the menu's does; forward and
+  /// delete are stubs that say what they would do.
+  void _onViewerAction(
+    ChatViewerSaves saves,
+    MediaItem item,
+    ChatViewerAction action,
+  ) {
     switch (action) {
-      case ChatViewerAction.saveToGallery:
-        _onMediaAction(messageId, item, MediaItemAction.saveToGallery);
+      case ChatViewerAction.save:
+        saves.save(item);
       case ChatViewerAction.share:
-        _onMediaAction(messageId, item, MediaItemAction.share);
+        _onMediaAction(saves.messageId, item, MediaItemAction.share);
       case ChatViewerAction.forward:
         _showNotice('Would forward the message');
       case ChatViewerAction.delete:
@@ -802,8 +865,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     }
   }
 
-  /// A per-item row: Copy File Name copies; the others (save, share) are
-  /// the media-save work's and show what they would do.
+  /// A per-item row other than the save entry ([ChatMediaSaves]): Copy File
+  /// Name copies; the others (share, show in folder, copy image) show what
+  /// they would do.
   void _onMediaAction(int messageId, MediaItem item, MediaItemAction action) {
     switch ((action, item.descriptor.fileName)) {
       case (MediaItemAction.copyFileName, final name?):
@@ -832,6 +896,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _stopScrollReport();
     _controller.dispose();
     _bodyPainters.clear();
+    _saves.dispose();
+    _saveFeedback.dispose();
     _protection.dispose();
     _selection.dispose();
     _spoilers.dispose();
@@ -967,6 +1033,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onNotice: _showNotice,
           onMessageLogs: kDebugMode ? _openMessageLogs : null,
           onMediaAction: _onMediaAction,
+          onMediaSave: (messageId, items, entry) => _saves.save(
+            messageId,
+            items,
+            entry,
+            source: items.length > 1
+                ? ChatSaveSource.album
+                : ChatSaveSource.menu,
+          ),
           onRetry: (messageId) => unawaited(_outboxChat?.retryAt(messageId)),
           onDeleteUnsent: (messageId) => _outboxChat?.deleteAt(messageId),
           onDenied: (actionId, messageId) =>
@@ -980,6 +1054,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         isFailed: (id) => _outboxChat?.isFailedAt(id) ?? false,
         mediaOf: (id) => backend.getMessage(id)?.media ?? const [],
         itemActionsOf: _itemActionsOf,
+        saveEntryOf: _saves.entryFor,
+        cardMediaOf: (id) => _cardMediaOf(backend.getMessage(id)),
         linkPreviewUrlOf: (id) => _linkPreviewUrlOf(backend.getMessage(id)),
         contentOf: (id) => switch (backend.getMessage(id)?.text) {
           final text? => _menuContentOf(text),
@@ -1778,7 +1854,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               // at the chat's bottom padding on the frame it
               // changes, so they move with the composer.
               child: ChromeIconScope(
-                icons: ChatBulletins.icons,
+                icons: const {
+                  ...ChatBulletins.icons,
+                  ...ChatSaveFeedback.icons,
+                },
                 child: BulletinHost(
                   controller: _bulletins,
                   obstruction: _bulletinObstruction,
@@ -1953,6 +2032,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             onEdit: _editSelectedFromBar,
             canEdit: _canEdit,
             onDelete: () => _handleDeleteSelected(_selection.selectedIds),
+            saveEntryOf: _saves.selectionEntryOf,
+            // A started save ends the selection, as a delete does.
+            onSave: (entry) {
+              if (_saves.saveSelection(_selection.selectedIds, entry) != null) {
+                _selection.clear();
+              }
+            },
           ),
         ),
         // Demo: search + bubble radius — top-right chrome. Position
@@ -2055,6 +2141,19 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                           ),
                         ),
                         icon: const Icon(Icons.admin_panel_settings, size: 20),
+                      ),
+                    ],
+                    if (widget.services.saveDebug case final saveDebug?) ...[
+                      const SizedBox(width: 4),
+                      IconButton.filledTonal(
+                        key: SaveDebugPanel.openKey,
+                        tooltip: 'Save debug',
+                        onPressed: () => unawaited(
+                          Navigator.of(
+                            context,
+                          ).push(SaveDebugPanel.route(actions: saveDebug)),
+                        ),
+                        icon: const Icon(Icons.save_alt, size: 20),
                       ),
                     ],
                     const SizedBox(width: 4),

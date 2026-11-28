@@ -2,6 +2,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/cap_hit_shake.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/frozen_value.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/selection_cap_haptic.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entries.dart';
 import 'package:flutter/material.dart';
 
 /// Toolbar body height below the top [SafeArea] inset.
@@ -28,6 +29,8 @@ class SelectionAppBar extends StatefulWidget {
     this.onEdit,
     this.canEdit,
     this.onDelete,
+    this.saveEntryOf,
+    this.onSave,
     super.key,
   });
 
@@ -64,6 +67,15 @@ class SelectionAppBar extends StatefulWidget {
   /// Delete selected messages.
   final VoidCallback? onDelete;
 
+  /// The save entry over the selected messages, or null for none: read
+  /// each time the selection notifies, never from a build (the answer can
+  /// report what it offers), so an entry protection takes away goes as soon
+  /// as the selection notifies (`ChatSelectionController.reapplyCanCopy`).
+  final ChatSaveEntry? Function(Iterable<int> messageIds)? saveEntryOf;
+
+  /// Saves the selected messages' media with the entry [saveEntryOf] gave.
+  final ValueChanged<ChatSaveEntry>? onSave;
+
   @override
   State<SelectionAppBar> createState() => _SelectionAppBarState();
 }
@@ -74,6 +86,9 @@ class _SelectionAppBarState extends State<SelectionAppBar>
   late final CurvedAnimation _slideCurve;
   late final Animation<Offset> _slide;
   bool _mode = false;
+
+  // The save entry over the selection, read when it notifies.
+  ChatSaveEntry? _$saveEntry;
 
   @override
   void initState() {
@@ -91,6 +106,7 @@ class _SelectionAppBarState extends State<SelectionAppBar>
     ).animate(_slideCurve);
     _t.addListener(_onTick);
     widget.selection.addListener(_onSelectionChanged);
+    _readSaveEntry();
   }
 
   @override
@@ -100,6 +116,8 @@ class _SelectionAppBarState extends State<SelectionAppBar>
       oldWidget.selection.removeListener(_onSelectionChanged);
       widget.selection.addListener(_onSelectionChanged);
       _onSelectionChanged();
+    } else if (oldWidget.saveEntryOf != widget.saveEntryOf) {
+      _readSaveEntry();
     }
     if (!identical(oldWidget.topInset, widget.topInset)) {
       _publishTopInset();
@@ -146,8 +164,14 @@ class _SelectionAppBarState extends State<SelectionAppBar>
       }
     }
     // Rebuild for the live count even when the mode itself did not change.
-    setState(() {});
+    setState(_readSaveEntry);
   }
+
+  // None while the bar slides out: the count is frozen, the selection gone.
+  void _readSaveEntry() => _$saveEntry = switch (widget.saveEntryOf) {
+    final entryOf? when _mode => entryOf(widget.selection.selectedIds),
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -233,6 +257,13 @@ class _SelectionAppBarState extends State<SelectionAppBar>
                 tooltip: 'Копировать',
                 color: scheme.onSurface,
                 onPressed: widget.onCopy,
+              ),
+            if ((widget.onSave, _$saveEntry) case (final onSave?, final entry?))
+              IconButton(
+                icon: const Icon(Icons.download_outlined),
+                tooltip: entry.label,
+                color: scheme.onSurface,
+                onPressed: () => onSave(entry),
               ),
             if (widget.onEdit != null && _mayEdit(count))
               IconButton(
