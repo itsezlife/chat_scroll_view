@@ -230,7 +230,7 @@ final class ChatMediaSaves {
         [final kind] => kind,
         _ => 'mixed',
       },
-      'platform': entries.platform,
+      'platform': entries.platform.name,
       'destination': entry.destination.name,
       'batch': batch,
     },

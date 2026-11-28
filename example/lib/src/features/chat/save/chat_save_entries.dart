@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:content_model/content_model.dart' show MediaItemKind;
 import 'package:flutter/foundation.dart';
@@ -29,6 +30,21 @@ final class ChatSaveEntry {
   String toString() => 'ChatSaveEntry($label, ${destination.name})';
 }
 
+/// The platform family whose save entries a chat offers.
+enum ChatSavePlatform {
+  /// An Android phone.
+  android,
+
+  /// An iPhone.
+  iOS,
+
+  /// A desktop app.
+  desktop,
+
+  /// A browser.
+  web,
+}
+
 /// Which save entries the example's menus offer on a platform: one per
 /// media kind, and the entry of a message selection where the platform has
 /// one.
@@ -36,7 +52,8 @@ final class ChatSaveEntry {
 /// The defaults of the media-save spec's per-item table, held here because
 /// menus are the host's: the message media package says only which actions
 /// protection allows and cannot name a save destination. A host changes an
-/// entry by building its own value.
+/// entry by building its own value. The rows' texts are [ChatSaveStrings]'
+/// labels, so a menu speaks the language of the save's feedback.
 ///
 /// | Kind | Android | iOS | Desktop, web |
 /// | --- | --- | --- | --- |
@@ -62,69 +79,109 @@ final class ChatSaveEntries {
     this.selection,
   });
 
-  /// The entries of [policy]'s platform family.
-  factory ChatSaveEntries.forPlatform(AppPlatformPolicy policy) =>
-      switch (policy) {
-        AppPlatformPolicy$Mobile(android: true) => android,
-        AppPlatformPolicy$Mobile() => iOS,
-        AppPlatformPolicy$Desktop(web: false) => desktop,
-        AppPlatformPolicy$Desktop() => web,
-      };
+  /// The defaults of [platform], their rows in [strings].
+  factory ChatSaveEntries.of(
+    ChatSavePlatform platform, {
+    required ChatSaveStrings strings,
+  }) {
+    ChatSaveEntry entry(ChatSaveLabel label, SaveDestination destination) =>
+        ChatSaveEntry(strings.label(label), destination);
+    switch (platform) {
+      case ChatSavePlatform.android:
+        // A selection of files saves to Downloads.
+        final gallery = entry(
+          ChatSaveLabel.saveToGallery,
+          const SaveDestination.gallery(album: ChatSaveWiring.subfolder),
+        );
+        final downloads = entry(
+          ChatSaveLabel.saveToDownloads,
+          ChatSaveWiring.downloads,
+        );
+        return ChatSaveEntries(
+          platform: platform,
+          photo: gallery,
+          video: gallery,
+          animation: downloads,
+          file: downloads,
+          selection: downloads,
+        );
+      case ChatSavePlatform.iOS:
+        // A selection saves through its share sheet, which is not a save
+        // entry.
+        return ChatSaveEntries(
+          platform: platform,
+          photo: entry(
+            ChatSaveLabel.saveImage,
+            const SaveDestination.gallery(),
+          ),
+          video: entry(
+            ChatSaveLabel.saveVideo,
+            const SaveDestination.gallery(),
+          ),
+          animation: entry(
+            ChatSaveLabel.saveGif,
+            const SaveDestination.gallery(),
+          ),
+          file: entry(ChatSaveLabel.saveToFiles, ChatSaveWiring.downloads),
+        );
+      // Every save asks where; on the web the dialog is the browser's
+      // picker or a download.
+      case ChatSavePlatform.desktop || ChatSavePlatform.web:
+        const ask = SaveDestination.ask();
+        final saveAs = entry(ChatSaveLabel.saveAs, ask);
+        return ChatSaveEntries(
+          platform: platform,
+          photo: entry(ChatSaveLabel.saveImageAs, ask),
+          video: saveAs,
+          animation: entry(ChatSaveLabel.saveGif, ask),
+          file: saveAs,
+        );
+    }
+  }
 
-  /// The entries of the running app.
-  factory ChatSaveEntries.current() =>
-      ChatSaveEntries.forPlatform(AppPlatformPolicy.current());
+  /// The entries of [policy]'s platform family, in [strings].
+  factory ChatSaveEntries.forPlatform(
+    AppPlatformPolicy policy, {
+    required ChatSaveStrings strings,
+  }) => ChatSaveEntries.of(switch (policy) {
+    AppPlatformPolicy$Mobile(android: true) => ChatSavePlatform.android,
+    AppPlatformPolicy$Mobile() => ChatSavePlatform.iOS,
+    AppPlatformPolicy$Desktop(web: false) => ChatSavePlatform.desktop,
+    AppPlatformPolicy$Desktop() => ChatSavePlatform.web,
+  }, strings: strings);
 
-  static const _androidGallery = ChatSaveEntry(
-    'Save to Gallery',
-    SaveDestination.gallery(album: ChatSaveWiring.subfolder),
+  /// The entries of the running app, in the demo's language.
+  factory ChatSaveEntries.current() => ChatSaveEntries.forPlatform(
+    AppPlatformPolicy.current(),
+    strings: ChatSaveStrings.demo,
   );
-  static const _androidDownloads = ChatSaveEntry(
-    'Save to Downloads',
-    ChatSaveWiring.downloads,
+
+  /// An Android phone's, in English.
+  static final android = ChatSaveEntries.of(
+    ChatSavePlatform.android,
+    strings: ChatSaveStrings.english,
   );
 
-  /// An Android phone's. A selection of files saves to Downloads.
-  static const android = ChatSaveEntries(
-    platform: 'android',
-    photo: _androidGallery,
-    video: _androidGallery,
-    animation: _androidDownloads,
-    file: _androidDownloads,
-    selection: _androidDownloads,
+  /// An iPhone's, in English.
+  static final iOS = ChatSaveEntries.of(
+    ChatSavePlatform.iOS,
+    strings: ChatSaveStrings.english,
   );
 
-  /// An iPhone's. A selection saves through its share sheet, which is not a
-  /// save entry.
-  static const iOS = ChatSaveEntries(
-    platform: 'iOS',
-    photo: ChatSaveEntry('Save Image', SaveDestination.gallery()),
-    video: ChatSaveEntry('Save Video', SaveDestination.gallery()),
-    animation: ChatSaveEntry('Save GIF', SaveDestination.gallery()),
-    file: ChatSaveEntry('Save to Files', ChatSaveWiring.downloads),
+  /// A desktop app's, in English.
+  static final desktop = ChatSaveEntries.of(
+    ChatSavePlatform.desktop,
+    strings: ChatSaveStrings.english,
   );
 
-  /// A desktop app's: every save asks where.
-  static const desktop = ChatSaveEntries(
-    platform: 'desktop',
-    photo: ChatSaveEntry('Save Image As…', SaveDestination.ask()),
-    video: ChatSaveEntry('Save As', SaveDestination.ask()),
-    animation: ChatSaveEntry('Save GIF', SaveDestination.ask()),
-    file: ChatSaveEntry('Save As', SaveDestination.ask()),
+  /// A browser's, in English.
+  static final web = ChatSaveEntries.of(
+    ChatSavePlatform.web,
+    strings: ChatSaveStrings.english,
   );
 
-  /// A browser's: the desktop's, where the save dialog is the browser's
-  /// picker or a download.
-  static const web = ChatSaveEntries(
-    platform: 'web',
-    photo: ChatSaveEntry('Save Image As…', SaveDestination.ask()),
-    video: ChatSaveEntry('Save As', SaveDestination.ask()),
-    animation: ChatSaveEntry('Save GIF', SaveDestination.ask()),
-    file: ChatSaveEntry('Save As', SaveDestination.ask()),
-  );
-
-  /// The platform's name in diagnostics.
-  final String platform;
+  /// The platform family, by its name in diagnostics.
+  final ChatSavePlatform platform;
 
   /// The entry of a photo.
   final ChatSaveEntry photo;
