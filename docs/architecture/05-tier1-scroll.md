@@ -100,7 +100,7 @@ The release rules live in the strategy: `ViewportStretchOverscroll` for
 `ViewportEdgeEffect.stretch`, `ViewportRubberBandOverscroll` for
 `ViewportEdgeEffect.rubberBand`, `ViewportNoOverscroll` for `ViewportEdgeEffect.none`.
 
-- Paint-only message-layer transform (`_edgeTransform`). Layout pins stay
+- Paint-only message-layer transform (`_messageLayerTransform`). Layout pins stay
   clamped.
 - **Claim first** (drag ticks): before the edge-unconsumed split, `claim`
   sees the whole delta, the viewport height, and the travel content can
@@ -147,7 +147,7 @@ The release rules live in the strategy: `ViewportStretchOverscroll` for
   swap, and bottom-pad change.
 - **One transform everywhere**: message-layer paint, `hitTestChildren`,
   `_selectionMessageIdAt`, `applyPaintTransform`, and row chrome `paintTop`
-  all read `_edgeTransform`. The floating date header, scrollbar, and overlay
+  all read `_messageLayerTransform`. The floating date header, scrollbar, and overlay
   stay viewport-fixed and outside it.
 
 ## `_repositionFromAnchor`

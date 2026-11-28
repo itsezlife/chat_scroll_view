@@ -203,6 +203,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     bool reverse = false,
     ValueListenable<double>? bottomPadding,
     ValueListenable<double>? topPadding,
+    ValueListenable<double>? rowSlide,
     Object Function(IChatMessage)? groupBy,
     ChatDayHeaderDelegate dayHeaderDelegate = const ChatFadingDayHeader(),
     ChatScrollActivityTiming? scrollActivityTiming,
@@ -238,6 +239,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
        _reverse = reverse,
        _bottomPadding = bottomPadding,
        _topPadding = topPadding,
+       _rowSlide = rowSlide,
        _groupBySource = groupBy,
        _groupBy = _memoizeGroupBy(groupBy),
        _dayHeaderDelegate = dayHeaderDelegate,
@@ -665,6 +667,34 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
 
   double get _topPad => _topPadding?.value ?? 0.0;
 
+  /// The host's row slide: how far below its laid-out place every message
+  /// row is drawn ([ChatScrollView.rowSlide]).
+  ValueListenable<double>? _rowSlide;
+  set rowSlide(ValueListenable<double>? value) {
+    if (identical(_rowSlide, value)) return;
+    if (attached) _rowSlide?.removeListener(_onRowSlideChanged);
+    _rowSlide = value;
+    if (attached) _rowSlide?.addListener(_onRowSlideChanged);
+    markNeedsLayout();
+  }
+
+  double get _slide => _rowSlide?.value ?? 0.0;
+  double get _slideAbove => math.max(_slide, 0);
+  double get _slideBelow => math.max(-_slide, 0);
+
+  /// The slide the last fan-out built for: the rows it draws into the
+  /// viewport from above ([_slideAbove]) or below ([_slideBelow]) were
+  /// inside that build zone.
+  double _laidOutSlideAbove = 0;
+  double _laidOutSlideBelow = 0;
+
+  /// Set while [performLayout] runs. A host starts its slide from a row's
+  /// first layout (the fresh row's height is what the rows slide by), so
+  /// the slide moves mid-pass; that pass re-fans rather than asking for
+  /// another layout.
+  bool _inLayout = false;
+  bool _slideMovedInLayout = false;
+
   /// The host's grouping callback, as given; [_groupBy] is its memo.
   Object Function(IChatMessage)? _groupBySource;
 
@@ -1008,9 +1038,10 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
   // Layout is always clamped. Drag motion first goes to the edge effect's
   // claim; the remainder a reached pin cannot consume feeds its pull, and a
   // fling that reaches a pin hands it the leftover velocity. The effect is
-  // painted on messages only ([_edgeTransform]); hit-testing, the reported
-  // paint transform, and row chrome paint tops use the same matrix. Idle
-  // stacking still uses the short-content pin.
+  // painted on messages only, folded with the host's row slide into
+  // [_messageLayerTransform]; hit-testing, the reported paint transform,
+  // and row chrome paint tops use the same matrix. Idle stacking still uses
+  // the short-content pin.
 
   /// `true` from `_onDragStart` until `_onDragEnd`.
   bool _dragInProgress = false;
@@ -1790,6 +1821,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     _publishBoundaries();
     _bottomPadding?.addListener(_onBottomPaddingChanged);
     _topPadding?.addListener(_onTopPaddingChanged);
+    _rowSlide?.addListener(_onRowSlideChanged);
     _attachSenderRunLayoutListener();
     _unreadBoundary?.addListener(_onUnreadBoundaryChanged);
     _drag = _buildDragRecognizer();
@@ -1904,6 +1936,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
       _cancelAnimate(fadeHighlight: false);
       _bottomPadding?.removeListener(_onBottomPaddingChanged);
       _topPadding?.removeListener(_onTopPaddingChanged);
+      _rowSlide?.removeListener(_onRowSlideChanged);
       _detachSenderRunLayoutListener();
       _unreadBoundary?.removeListener(_onUnreadBoundaryChanged);
       _rowChromeChanged = false;
@@ -1948,13 +1981,13 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     if (overlay != null) visitor(overlay);
   }
 
-  /// Message and chunk-error children sit under [_edgeTransform]; the
-  /// floating header and the overlay do not.
+  /// Message and chunk-error children sit under [_messageLayerTransform];
+  /// the floating header and the overlay do not.
   @override
   void applyPaintTransform(RenderObject child, Matrix4 transform) {
     final pd = child.parentData! as ChatMessageParentData;
     if (!identical(child, _floatingHeader) && !identical(child, _overlay)) {
-      if (_edgeTransform case final edge?) transform.multiply(edge);
+      if (_messageLayerTransform case final edge?) transform.multiply(edge);
     }
     transform.translateByDouble(0, pd.offset, 0, 1);
   }
@@ -2236,6 +2269,33 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
   }
 
   void _onTopPaddingChanged() => markNeedsLayout();
+
+  /// A frame of the host's row slide moves paint only: the row chrome paint
+  /// tops follow and the message layer repaints. A slide that reaches past
+  /// what the last fan-out built (it started, or grew) asks for a layout,
+  /// so the rows it draws into the viewport are built before they show.
+  void _onRowSlideChanged() {
+    if (_inLayout) {
+      _slideMovedInLayout = true;
+      return;
+    }
+    if (!hasSize) return;
+    if (_slideAbove > _laidOutSlideAbove || _slideBelow > _laidOutSlideBelow) {
+      markNeedsLayout();
+      return;
+    }
+    _resolveRowChromeFrame();
+    markNeedsPaint();
+  }
+
+  /// Whether a message-layer child laid out at [top] with [height] is drawn
+  /// wholly outside the viewport. The row slide draws every row [_slide]
+  /// lower than its layout offset, so a row laid out above the viewport
+  /// shows while the slide brings it down.
+  bool _offMessageLayer(double top, double height) {
+    final drawn = top + _slide;
+    return drawn >= size.height || drawn + height <= 0;
+  }
 
   /// When [reachedNewest], never anchor past [newestKnownId] — consumers may
   /// pass `totalMessages` (a count) instead of the last id.
@@ -2757,6 +2817,16 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
 
   @override
   void performLayout() {
+    _inLayout = true;
+    _slideMovedInLayout = false;
+    try {
+      _performLayout();
+    } finally {
+      _inLayout = false;
+    }
+  }
+
+  void _performLayout() {
     _layoutClock
       ..reset()
       ..start();
@@ -3062,14 +3132,20 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     // off-screen it builds every message between the anchor and the viewport;
     // re-fanning from the renormalized (visible) anchor yields the tight set,
     // so the off-screen extras fall outside `built` and are collected below.
+    // A row slide that started during pass 1 (from the fresh row's first
+    // layout) widens the build zone: the re-fan builds the rows it draws
+    // into the viewport from above the pinned tail, and GC keeps them.
+    final slideMoved = _slideMovedInLayout;
     if (!stitchLayoutFrozen &&
         (clamped ||
             _controller.anchorMessageId != anchorBefore ||
-            navigationMoved)) {
+            navigationMoved ||
+            slideMoved)) {
       _fetchAnchorEvent('layout.refan', {
         ..._fetchAnchorSnapshot(),
         'clamped': clamped,
         'navigationMoved': navigationMoved,
+        'slideMoved': slideMoved,
         'anchorIdChanged': _controller.anchorMessageId != anchorBefore,
       });
       built.clear();
@@ -3815,15 +3891,20 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
 
     // Build zone = cacheExtent + keep-alive band, plus a directional lead
     // biased toward travel so a fast fling does not outrun the built range.
+    // A row slide draws the rows lower (or higher) than laid out: the zone
+    // reaches that much further on the side it draws rows in from, and the
+    // rows there are band rows, since they show.
     final base = _cacheExtent + _extraBuildExtent;
     final lead = (_scrollVelocity.abs() * _leadFrames).clamp(0.0, size.height);
-    final topExtent = base + (_scrollVelocity > 0 ? lead : 0.0);
-    final bottomExtent = base + (_scrollVelocity < 0 ? lead : 0.0);
+    final slideAbove = _laidOutSlideAbove = _slideAbove;
+    final slideBelow = _laidOutSlideBelow = _slideBelow;
+    final topExtent = base + slideAbove + (_scrollVelocity > 0 ? lead : 0.0);
+    final bottomExtent = base + slideBelow + (_scrollVelocity < 0 ? lead : 0.0);
     final lowerBound = size.height + bottomExtent;
     final topBound = -topExtent;
     // Past these the zone is prefetch, built only within the frame budget.
-    final bandBottom = size.height + _cacheExtent;
-    final bandTop = -_cacheExtent;
+    final bandBottom = size.height + _cacheExtent + slideBelow;
+    final bandTop = -_cacheExtent - slideAbove;
 
     // Anchor: chunk-error tile when the anchor's chunk failed and a builder
     // was supplied; the actual message otherwise. The anchor's "size" then
@@ -4765,7 +4846,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
   void _resolveRowChromeFrame() {
     final extent = _effectiveFloatingHeaderHeight();
     final stitching = _animator.farAnimateActive && _animator.farAnimateJumped;
-    final edge = _edgeTransform;
+    final edge = _messageLayerTransform;
     for (final child in _children.values) {
       final pd = _parentData(child);
       final top = pd.offset + (stitching ? _stitchPaintDy(pd.id) : 0.0);
@@ -5313,11 +5394,11 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
 
     if (topY > size.height || bottomY < 0) return true;
 
-    if (bottomY < size.height + (bottomExtent ?? _cacheExtent)) {
+    if (bottomY < size.height + (bottomExtent ?? _cacheExtent) + _slideBelow) {
       final newest = _dataSource.newestKnownId;
       if (newest == null || lastId < newest) return true;
     }
-    if (topY > -(topExtent ?? _cacheExtent)) {
+    if (topY > -(topExtent ?? _cacheExtent) - _slideAbove) {
       if (!_dataSource.reachedOldest) {
         if (firstId > 0) return true;
       } else {
@@ -5773,9 +5854,9 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
       }
     }
 
-    // Rows are matched in layout space: undo the edge transform the rows
-    // are painted under (the header above is outside it).
-    final y = switch (_edgeTransform) {
+    // Rows are matched in layout space: undo the message-layer transform
+    // the rows are painted under (the header above is outside it).
+    final y = switch (_messageLayerTransform) {
       null => local.dy,
       final edge => MatrixUtils.transformPoint(
         Matrix4.inverted(edge),
@@ -5785,7 +5866,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
 
     for (final child in _chunkErrors.values) {
       final pd = _parentData(child);
-      if (pd.offset >= h || pd.offset + child.size.height <= 0) continue;
+      if (_offMessageLayer(pd.offset, child.size.height)) continue;
       if (y >= pd.offset && y < pd.offset + child.size.height) {
         return null;
       }
@@ -5794,7 +5875,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     for (final entry in _children.entries) {
       final child = entry.value;
       final pd = _parentData(child);
-      if (pd.offset >= h || pd.offset + child.size.height <= 0) continue;
+      if (_offMessageLayer(pd.offset, child.size.height)) continue;
       if (y < pd.offset || y >= pd.offset + child.size.height) {
         continue;
       }
@@ -5999,7 +6080,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
         if (hit) return true;
       }
     }
-    return switch (_edgeTransform) {
+    return switch (_messageLayerTransform) {
       null => _hitTestMessageLayer(result, position),
       final edge => result.addWithPaintTransform(
         transform: edge,
@@ -6010,18 +6091,16 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
   }
 
   /// Hit-tests chunk-error tiles and messages at [position] in message-layer
-  /// space — viewport-local with the edge transform already undone.
+  /// space — viewport-local with the message-layer transform (row slide
+  /// and edge effect) already undone.
   bool _hitTestMessageLayer(BoxHitTestResult result, Offset position) {
-    final viewportHeight = size.height;
     // Mirror paint order: chunk-error tiles paint on top of message tiles
     // (the second paint loop). Hit-test them first so a tap on the Retry
     // button is not absorbed by a co-existing message tile during a
     // chunk's error → valid transition frame.
     for (final child in _chunkErrors.values) {
       final pd = _parentData(child);
-      if (pd.offset >= viewportHeight || pd.offset + child.size.height <= 0) {
-        continue;
-      }
+      if (_offMessageLayer(pd.offset, child.size.height)) continue;
       final hit = result.addWithPaintOffset(
         offset: Offset(0, pd.offset),
         position: position,
@@ -6034,9 +6113,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
       final pd = _parentData(child);
       // Only on-screen children are hit-testable — off-screen build-extent
       // children may hold a stale offset.
-      if (pd.offset >= viewportHeight || pd.offset + child.size.height <= 0) {
-        continue;
-      }
+      if (_offMessageLayer(pd.offset, child.size.height)) continue;
       final hit = result.addWithPaintOffset(
         offset: Offset(0, pd.offset),
         position: position,
@@ -7276,7 +7353,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     // The edge effect transforms the message list only. Floating date header
     // and scrollbar paint outside it; the header's rest line already follows
     // the oldest row's paint top (see [_resolveRowChromeFrame]).
-    if (_edgeTransform case final edge?) {
+    if (_messageLayerTransform case final edge?) {
       _edgeLayer.layer = context.pushTransform(
         needsCompositing,
         offset,
@@ -7295,11 +7372,21 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     Trace.end(TraceSection.paintScrollbar);
   }
 
-  /// Message-layer transform of the live edge effect, or `null` at rest.
-  /// Paint, hit-testing, [applyPaintTransform], and row chrome paint tops
-  /// all read this one matrix, so hits never lag what is painted.
-  Matrix4? get _edgeTransform =>
-      hasSize ? _motion.edge.paintTransform(size) : null;
+  /// Message-layer transform: the host's row slide under the live edge
+  /// effect, or `null` when both rest. Paint, hit-testing,
+  /// [applyPaintTransform], and row chrome paint tops all read this one
+  /// matrix, so hits never lag what is painted.
+  Matrix4? get _messageLayerTransform {
+    if (!hasSize) return null;
+    final edge = _motion.edge.paintTransform(size);
+    final slide = _slide;
+    if (slide == 0) return edge;
+    final translation = Matrix4.translationValues(0, slide, 0);
+    return switch (edge) {
+      null => translation,
+      final edge => edge.clone()..multiply(translation),
+    };
+  }
 
   void _paintMessages(PaintingContext context, Offset offset) {
     final viewportHeight = size.height;
@@ -7326,18 +7413,14 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
       }
       // Cull children fully outside the viewport — off-screen build-extent
       // children stay built but are not composited until they scroll in.
-      if (paintY >= viewportHeight || paintY + child.size.height <= 0) {
-        continue;
-      }
+      if (_offMessageLayer(paintY, child.size.height)) continue;
       Trace.begin(TraceSection.childPaint);
       context.paintChild(child, offset + Offset(0, paintY));
       Trace.end(TraceSection.childPaint);
     }
     for (final child in _chunkErrors.values) {
       final pd = _parentData(child);
-      if (pd.offset >= viewportHeight || pd.offset + child.size.height <= 0) {
-        continue;
-      }
+      if (_offMessageLayer(pd.offset, child.size.height)) continue;
       context.paintChild(child, offset + Offset(0, pd.offset));
     }
   }

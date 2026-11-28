@@ -84,8 +84,9 @@ void main() {
           child: Scaffold(
             body: DemoRowAppearanceScope(
               atBottom: () => controller.isAtTail.value,
-              child: ChatScrollView(
+              builder: (context, rowSlide) => ChatScrollView(
                 dataSource: source,
+                rowSlide: rowSlide,
                 controller: controller,
                 selectionController: selection,
                 isSelfMessage: (message) => message.sender == me,
@@ -172,6 +173,48 @@ void main() {
       await tester.pump();
       expect(enteringOf(tester, message.position), isFalse);
 
+      await drain(tester);
+    }, variant: TargetPlatformVariant.only(TargetPlatform.android));
+
+    testWidgets('the rows above the old top stay drawn while they slide '
+        'out', (tester) async {
+      await pump(tester);
+      // The topmost row on screen before the send.
+      var top = history - 1;
+      while (rowOf(top - 1).evaluate().isNotEmpty &&
+          rectOf(tester, top - 1).bottom > 0) {
+        top--;
+      }
+      final before = rectOf(tester, top);
+
+      // Taller than the top row is below the viewport top: the list's pin
+      // lays that row out wholly above the viewport.
+      final message = bound.sendText(List.filled(12, 'hello').join('\n'))!;
+      await tester.pump();
+      final added = rectOf(tester, message.position).height;
+      expect(added, greaterThan(before.bottom));
+      expect(rectOf(tester, top).top, closeTo(before.top, 0.5));
+
+      for (var frame = 0; frame < 20; frame++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (rowOf(top).evaluate().isEmpty) {
+          fail('row $top left while it is drawn (frame $frame)');
+        }
+        final rect = rectOf(tester, top);
+        if (rect.bottom <= 0) break;
+        expect(rect.top, inInclusiveRange(before.top - added, before.top));
+        // The list painted it this frame: its row's layer is in the tree.
+        final boundary = tester.renderObject(
+          find
+              .ancestor(of: rowOf(top), matching: find.byType(RepaintBoundary))
+              .first,
+        );
+        expect(
+          tester.layers,
+          contains(boundary.debugLayer),
+          reason: 'row $top is painted (frame $frame)',
+        );
+      }
       await drain(tester);
     }, variant: TargetPlatformVariant.only(TargetPlatform.android));
 

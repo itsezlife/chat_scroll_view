@@ -248,7 +248,8 @@ If clamp applied → `_cancelFling()`. When delete recovery is active,
 
 ### 11. Pass-2 re-fan
 
-Re-run fan-out if `clamped || anchorId changed || navigationMoved`. Pass-1 may
+Re-run fan-out if `clamped || anchorId changed || navigationMoved`, or the
+row slide moved during this pass. Pass-1 may
 have built a long chain from an off-screen anchor; pass-2 from the corrected
 anchor yields the tight set so extras fall outside `built` and are GC’d.
 
@@ -304,7 +305,10 @@ topBound = -topExtent
 lowerBound = height + bottomExtent
 ```
 
-Directional lead keeps a fast fling from outrunning the built range.
+Directional lead keeps a fast fling from outrunning the built range. A
+host's row slide adds its distance to the extent (and the band) on the side
+it draws rows in from, so the rows it shows stay built
+([invariant 22](./02-invariants.md#22-the-row-slide-is-paint-only-and-keeps-its-rows-built)).
 
 ### Prefetch budget
 
