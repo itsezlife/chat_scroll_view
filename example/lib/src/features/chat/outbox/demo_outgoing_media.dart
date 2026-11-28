@@ -1,5 +1,9 @@
+import 'dart:async';
+import 'dart:typed_data';
+
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_player/mpx_player.dart';
 import 'package:uuid/uuid.dart';
 
 /// Where an outgoing item's picture comes from until the server has it:
@@ -85,14 +89,21 @@ final class DemoOutgoingSource$File extends DemoOutgoingSource {
 /// capture's own key has no content key at all. So each outgoing item gets
 /// a key minted here ([mint]), a `remote` one the chat can name, under
 /// which the upload is tracked and the picture is cached; [route] fetches
-/// that picture from the item's real source ([know]).
+/// that picture from the item's real source ([know]), and [players] tells a
+/// player where its video is.
 final class DemoOutgoingMedia {
   /// An empty registry.
   DemoOutgoingMedia();
 
   static const String _prefix = 'local:';
 
+  /// The thumbnail reference an outgoing item's descriptor carries: the
+  /// cell asks the thumbnail part only of a descriptor that names one, and
+  /// a video's cell has no other picture until its content plays.
+  static const String thumbnailRef = 'outgoing';
+
   final Map<MediaKey, DemoOutgoingSource> _$sources = {};
+  final Map<MediaKey, Uint8List> _$thumbnails = {};
 
   /// Whether [key] is one [mint] gives.
   static bool isOutgoing(MediaKey key) =>
@@ -101,29 +112,58 @@ final class DemoOutgoingMedia {
   /// A new outgoing item's key.
   MediaKey mint() => MediaKey.remote('$_prefix${_$uuid.v4()}');
 
-  /// The item under [key] shows [source]'s picture.
-  void know(MediaKey key, DemoOutgoingSource source) => _$sources[key] = source;
+  /// The item under [key] shows [source]'s picture, and [thumbnail] (the
+  /// encoded image the preparation made, a video's poster) first when
+  /// given. The thumbnail is held in memory for the app's run: after a
+  /// restart the source's own thumbnail stands in.
+  void know(MediaKey key, DemoOutgoingSource source, {Uint8List? thumbnail}) {
+    _$sources[key] = source;
+    if (thumbnail != null) _$thumbnails[key] = thumbnail;
+  }
 
   /// A fetcher that serves the outgoing items' pictures from their
   /// sources and hands every other request to [otherwise]. An outgoing key
   /// whose source is not known (an item restored from a journal the
   /// payload of which named none) fails for good: nothing else holds it.
   ContentFetcher route(ContentFetcher otherwise) =>
-      _OutgoingRoute(_$sources, otherwise);
+      _OutgoingRoute(_$sources, _$thumbnails, otherwise);
+
+  /// Where a player reads each key's video: an outgoing item plays from its
+  /// source, a key one as [otherwise] plays that key (a library asset in
+  /// place, a capture from its cache) and a file in place; an outgoing key
+  /// whose source is not known has none. Every other key goes to
+  /// [otherwise].
+  PlayerSourcesOf players(PlayerSourcesOf otherwise) =>
+      (key) =>
+          switch (DemoOutgoingMedia.isOutgoing(key) ? _$sources[key] : null) {
+            DemoOutgoingSource$Key(key: final source) => otherwise(source),
+            DemoOutgoingSource$File(:final path) => [
+              PlayerSource.local(Uri.file(path)),
+            ],
+            null when DemoOutgoingMedia.isOutgoing(key) => const [],
+            null => otherwise(key),
+          };
 
   static const Uuid _$uuid = Uuid();
 }
 
 final class _OutgoingRoute implements ContentFetcher {
-  _OutgoingRoute(this._sources, this._otherwise);
+  _OutgoingRoute(this._sources, this._thumbnails, this._otherwise);
 
   final Map<MediaKey, DemoOutgoingSource> _sources;
+  final Map<MediaKey, Uint8List> _thumbnails;
   final ContentFetcher _otherwise;
 
   @override
   Future<FetchedContent> fetch(FetchRequest request) async {
     final key = request.descriptor.key;
     if (!DemoOutgoingMedia.isOutgoing(key)) return _otherwise.fetch(request);
+    if ((request.part, _thumbnails[key]) case (
+      FetchPart.thumbnail,
+      final bytes?,
+    )) {
+      return FetchedContent.bytes(bytes);
+    }
     return switch ((_sources[key], request.part)) {
       (DemoOutgoingSource$Key(key: final source), _) => _otherwise.fetch(
         _withKey(request, source),
@@ -138,6 +178,8 @@ final class _OutgoingRoute implements ContentFetcher {
     };
   }
 
+  // The request as [key]'s. The outgoing thumbnail reference is the demo's
+  // own: the source's fetcher reads its thumbnail at its default size.
   static FetchRequest _withKey(FetchRequest request, MediaKey key) {
     final d = request.descriptor;
     return FetchRequest(
@@ -148,7 +190,6 @@ final class _OutgoingRoute implements ContentFetcher {
         dimensions: d.dimensions,
         byteSize: d.byteSize,
         duration: d.duration,
-        thumbnail: d.thumbnail,
         preview: d.preview,
         streamable: d.streamable,
         silentLoop: d.silentLoop,

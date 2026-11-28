@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:attach_model/attach_model.dart';
@@ -40,6 +41,12 @@ typedef CapturedFileOf = Future<CapturedFile?> Function(MediaKey$Local key);
 /// the capture cache ([capturedFile]); a browser blob through
 /// [IntakeItems]. An item whose source cannot be read is left out of the
 /// result (the host sends what was prepared and tells the user).
+///
+/// A leased file is given back once its item is prepared, and the lender
+/// may delete it then (a library's copy of an original). An output that is
+/// the input itself (a video sent as it is) is therefore copied into
+/// [outputDirectory] before the lease goes: the upload reads it later, long
+/// after the lease.
 final class AttachPreparation {
   /// A preparation running [prepare].
   AttachPreparation({
@@ -47,6 +54,7 @@ final class AttachPreparation {
     this.library,
     this.items,
     this.capturedFile,
+    this.outputDirectory,
     this.concurrency = 10,
   });
 
@@ -70,6 +78,7 @@ final class AttachPreparation {
       },
       null => null,
     },
+    outputDirectory: preparer.outputDirectory,
     concurrency: concurrency,
   );
 
@@ -85,8 +94,16 @@ final class AttachPreparation {
   /// The files of captures, by their local key; null leaves captures out.
   final CapturedFileOf? capturedFile;
 
+  /// Where an output that is a leased input is copied to outlive its
+  /// lease: the preparer's output directory, whose files the host deletes
+  /// once uploaded. Null where nothing is written (the web): the output is
+  /// then the leased file itself.
+  final String? outputDirectory;
+
   /// How many items are prepared at once.
   final int concurrency;
+
+  int _kept = 0;
 
   /// The intent of [item] under [options].
   static PreparationIntent intentOf(AttachItem item, SendOptions options) {
@@ -149,9 +166,12 @@ final class AttachPreparation {
         if (library == null) return null;
         final lease = await library.original(LibraryAssetId(assetId));
         try {
-          return await prepare(
-            PreparationInput(lease.path, mimeType: lease.mimeType),
-            intent,
+          return await _keptPastLease(
+            await prepare(
+              PreparationInput(lease.path, mimeType: lease.mimeType),
+              intent,
+            ),
+            lease.path,
           );
         } finally {
           await lease.release();
@@ -196,16 +216,57 @@ final class AttachPreparation {
   ) async {
     if (file == null) return null;
     try {
-      return await prepare(
-        PreparationInput(
-          file.path,
-          mimeType: item.facts.mimeType,
-          byteSize: item.facts.byteSize,
+      return await _keptPastLease(
+        await prepare(
+          PreparationInput(
+            file.path,
+            mimeType: item.facts.mimeType,
+            byteSize: item.facts.byteSize,
+          ),
+          intent,
         ),
-        intent,
+        file.path,
       );
     } finally {
       await file.release();
     }
+  }
+
+  // An output that is the leased file at [leased] would be gone with the
+  // lease, and its upload would fail at open with the source lost: it is
+  // copied into the output directory first, a written output from then on
+  // (the host deletes it once uploaded, as any other). A copy, not a move:
+  // the lender owns the file, and it may be the platform's own.
+  Future<PreparedMedia> _keptPastLease(
+    PreparedMedia prepared,
+    String leased,
+  ) async {
+    final directory = outputDirectory;
+    if (directory == null || !prepared.isOriginal || prepared.path != leased) {
+      return prepared;
+    }
+    final dot = leased.lastIndexOf('.');
+    final extension = dot > leased.lastIndexOf('/')
+        ? leased.substring(dot)
+        : '';
+    final kept = await File(leased).copy(
+      '$directory/kept-${DateTime.now().microsecondsSinceEpoch}-'
+      '${_kept++}$extension',
+    );
+    return PreparedMedia(
+      kind: prepared.kind,
+      path: kept.path,
+      isOriginal: false,
+      byteSize: prepared.byteSize,
+      mimeType: prepared.mimeType,
+      dimensions: prepared.dimensions,
+      duration: prepared.duration,
+      thumbnailPath: prepared.thumbnailPath,
+      thumbnail: prepared.thumbnail,
+      thumbnailDimensions: prepared.thumbnailDimensions,
+      hasAudio: prepared.hasAudio,
+      animated: prepared.animated,
+      bytes: prepared.bytes,
+    );
   }
 }

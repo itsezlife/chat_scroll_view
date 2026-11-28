@@ -1,7 +1,14 @@
+import 'package:content_assets/content_assets.dart' show MediaKeyContent;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show PlatformException;
-import 'package:mpx_core/mpx_core.dart' show TrackedTransfers;
+import 'package:flutter/services.dart' show AssetBundle, PlatformException;
+import 'package:mpx_core/mpx_core.dart'
+    show
+        AssetTransfer,
+        ContentFileLease,
+        MediaKey,
+        TrackedTransfers,
+        TransferOrigin;
 import 'package:mpx_library/mpx_library.dart';
 
 /// The example's diagnostics ops for saving media (category `save`).
@@ -81,6 +88,22 @@ abstract final class ChatSaveWiring {
   static MediaSaver platform({TrackedTransfers? transfers}) =>
       PlatformMediaSaver(transfers: transfers);
 
+  /// [transfers] as the saver reads them, with the content the app bundles
+  /// (its demo documents and photos) local through [bundle]: [pathOf] names
+  /// a bundled key's file there, null for any other key.
+  ///
+  /// The engine downloads only what it caches, and bundled content never
+  /// enters its cache: the asset pipeline reads it from the bundle. Asked to
+  /// save a bundled document, the saver would download it (the engine ends
+  /// at once, with nothing), find no file to lease, try once more and fail
+  /// `noLease`. Here its bytes answer `readBytes`, which the saver reads
+  /// before any download when no file is lent; bundled files are small.
+  static TrackedTransfers withBundled(
+    TrackedTransfers transfers, {
+    required AssetBundle bundle,
+    required String? Function(ContentKey key) pathOf,
+  }) => _BundledTransfers(transfers, bundle, pathOf);
+
   /// Reports [ChatSaveOp.saverWired] for [saver]; [transfers] says whether
   /// the composition handed it tracked transfers.
   ///
@@ -126,5 +149,43 @@ abstract final class ChatSaveWiring {
           'errorCode': ChatEvent.clip(code),
       },
     );
+  }
+}
+
+/// [ChatSaveWiring.withBundled]: bundled keys read from the bundle, every
+/// other call the engine's.
+final class _BundledTransfers implements TrackedTransfers {
+  _BundledTransfers(this._engine, this._bundle, this._pathOf);
+
+  final TrackedTransfers _engine;
+  final AssetBundle _bundle;
+  final String? Function(ContentKey key) _pathOf;
+
+  String? _bundledPath(MediaKey key) => switch (key.contentKey) {
+    final contentKey? => _pathOf(contentKey),
+    null => null,
+  };
+
+  @override
+  void download(MediaKey key, {TransferOrigin origin = TransferOrigin.user}) =>
+      _engine.download(key, origin: origin);
+
+  @override
+  ValueListenable<AssetTransfer> watch(MediaKey key) => _engine.watch(key);
+
+  @override
+  void cancel(MediaKey key) => _engine.cancel(key);
+
+  // A bundled file lives inside the app's package, not on disk: no lease.
+  @override
+  Future<ContentFileLease?> leaseFile(MediaKey key) async =>
+      _bundledPath(key) == null ? _engine.leaseFile(key) : null;
+
+  @override
+  Future<Uint8List?> readBytes(MediaKey key) async {
+    final path = _bundledPath(key);
+    if (path == null) return _engine.readBytes(key);
+    final data = await _bundle.load(path);
+    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
   }
 }

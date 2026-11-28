@@ -651,6 +651,7 @@ final class AppServices {
       // the outbox's items', and its pictures come from where each was
       // picked (the library, a capture, a file), through the routes below.
       final outgoingMedia = DemoOutgoingMedia();
+      deviceLibrary.outgoing = outgoingMedia;
       pipeline = owned(
         AssetPipeline(
           // Giphy first, then the corpus, then the bundle: each takes its own
@@ -917,8 +918,16 @@ final class AppServices {
           : null;
 
       // 7. The saver: what is not local downloads through the engine's
-      // tracked transfers before it is copied out.
-      final tracked = transfers?.tracked;
+      // tracked transfers before it is copied out; what the app bundles is
+      // read from the bundle, which the engine does not cache.
+      final tracked = switch (transfers?.tracked) {
+        final engine? => ChatSaveWiring.withBundled(
+          engine,
+          bundle: rootBundle,
+          pathOf: (key) => BundledPacks.of(key)?.assetPath,
+        ),
+        null => null,
+      };
       final saver = startSaver(transfers: tracked);
       unawaited(ChatSaveWiring.report(saver, transfers: tracked != null));
       // The save debug panel's actions (debug builds): a bundled photo to
@@ -1491,12 +1500,20 @@ final class _DeviceLibrary {
   /// The players the library's videos play on, made with the first read
   /// after the library; null without a library or a native player.
   PlayerPool? get players => switch (library) {
-    final library? => $libraryPlayers(library, captures: captures),
+    final library? => $libraryPlayers(
+      library,
+      captures: captures,
+      route: outgoing?.players,
+    ),
     null => null,
   };
 
   /// The capture cache's store, where the players read captured videos.
   IBytesStore? captures;
+
+  /// The user's outgoing media: an item's video plays from where it was
+  /// picked until the server has it.
+  DemoOutgoingMedia? outgoing;
 
   void dispose() {
     $disposeLibraryPlayers();

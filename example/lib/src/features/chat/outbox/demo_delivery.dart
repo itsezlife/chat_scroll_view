@@ -18,8 +18,8 @@ enum DemoDelivery {
   /// A peer read it: two checks.
   read,
 
-  /// It failed: the error badge beside the time, which opens Retry and
-  /// Delete.
+  /// It failed: the error badge (beside the time, or beside the bubble on
+  /// iOS), which opens Retry and Delete.
   notSent;
 
   /// The spoken status: "sending", "sent" (read is still sent) or "not

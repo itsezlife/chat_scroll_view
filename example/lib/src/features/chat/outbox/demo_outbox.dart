@@ -354,8 +354,14 @@ final class DemoOutboxChat {
       for (final item in attachItems)
         _factsOf(item, form, minted[item.id]!, prepared[item.id]),
     ];
-    for (final item in items) {
-      if (item.source case final source?) media.know(item.mediaKey, source);
+    for (final (index, item) in items.indexed) {
+      if (item.source case final source?) {
+        media.know(
+          item.mediaKey,
+          source,
+          thumbnail: prepared[attachItems[index].id]?.thumbnail,
+        );
+      }
     }
     final message = _outbox.send(
       chatId,

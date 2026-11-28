@@ -24,6 +24,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_error_badge.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_media_bubble.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -232,6 +233,45 @@ void main() {
       ),
     );
   });
+
+  testWidgets(
+    "on iOS a failed one's badge sits beside the media, level with its "
+    'bottom, and still answers in its hit order',
+    (tester) async {
+      await pump(tester);
+      server.script(chat, DemoServerScript.reject);
+      final sent = sendAlbum();
+      await settle(tester);
+      transfers.setState(
+        transfers.jobs.single.id,
+        const PublishJobState.publishing(),
+      );
+      await settle(tester);
+
+      expect(bound.isFailedAt(sent.id), isTrue);
+      final badge = find.byType(DemoErrorBadge);
+      expect(badge, findsOneWidget);
+      // The bubble's row: the bubble and the badge beside it.
+      final row = find.byType(DemoMediaBubble);
+      final bubble = tester.getRect(
+        find.descendant(
+          of: row,
+          matching: find.byType(ChatMessageSurfaceBounds),
+        ),
+      );
+      final drawn = tester.getRect(badge);
+      expect(drawn.left, bubble.right + 2);
+      expect(drawn.bottom, bubble.bottom);
+      expect(drawn.right, tester.getRect(row).right);
+      expect(
+        selection.resolveInlineHit(sent.id, drawn.center),
+        isA<ChatInlineHit$BodyPart>()
+            .having((h) => h.partId, 'part', isA<DemoErrorBadgePart>())
+            .having((h) => h.role, 'role', ChatBodyPartRole.menu),
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.iOS),
+  );
 
   testWidgets('an item dropped by its cross leaves the bubble', (tester) async {
     await pump(tester);

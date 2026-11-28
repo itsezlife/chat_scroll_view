@@ -1,12 +1,22 @@
+import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/model/journal_record.dart';
+import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:mpx_core/mpx_core.dart' show MpxDiagnostics;
+import 'package:mpx_core/mpx_core.dart'
+    show
+        AssetTransfer,
+        AssetTransfer$None,
+        MediaKey,
+        MpxDiagnostics,
+        TrackedTransfers;
+import 'package:mpx_core/testing.dart' show FakeTrackedTransfers;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 
@@ -91,6 +101,69 @@ void main() {
       ChatSaveWiring.downloads,
       const SaveDestination.downloads(subfolder: ChatSaveWiring.subfolder),
     );
+  });
+
+  group('bundled content', () {
+    late FakeTrackedTransfers engine;
+    late TrackedTransfers transfers;
+    late FakeMediaSaver saver;
+
+    setUp(() {
+      // The bundle is read through the binding's asset channel.
+      TestWidgetsFlutterBinding.ensureInitialized();
+      engine = FakeTrackedTransfers();
+      transfers = ChatSaveWiring.withBundled(
+        engine,
+        bundle: rootBundle,
+        pathOf: (key) => BundledPacks.of(key)?.assetPath,
+      );
+      saver = FakeMediaSaver(transfers: transfers);
+    });
+
+    // The engine holds no bundled file: a download of one ends at once with
+    // nothing cached, as the app's engine (which composes no downloads) ends
+    // it.
+    Future<List<SaveResult>> saveAll(List<SaveRequest> requests) async {
+      final job = saver.saveContent(requests, ChatSaveWiring.downloads);
+      for (var i = 0; i < 20; i++) {
+        await pumpEventQueue();
+        for (final (:key, origin: _) in engine.downloads) {
+          if (engine.valueOf(key) case AssetTransfer$None()) continue;
+          engine.drive(key, AssetTransfer.none);
+        }
+      }
+      return job.results;
+    }
+
+    SaveRequest requestOf(DemoDocument document) => SaveRequest(
+      document.key.mediaKey,
+      name: document.name,
+      mimeType: document.mimeType,
+      kind: SaveItemKind.file,
+    );
+
+    test('a bundled demo document saves from its bytes in the bundle, '
+        'with no download asked of the engine', () async {
+      final notes = DemoDocuments.all.singleWhere((d) => d.id == 'notes');
+
+      final results = await saveAll([requestOf(notes)]);
+
+      expect(results.single, isA<SaveResult$Saved>());
+      expect(engine.downloads, isEmpty);
+      final bundled = await rootBundle.load(notes.assetPath);
+      expect(saver.writes.single.item.bytes, bundled.buffer.asUint8List());
+    });
+
+    test("content that is not bundled is the engine's", () async {
+      const key = MediaKey.remote('peer-photo');
+      engine.setBytes(key, Uint8List.fromList([1, 2, 3]));
+
+      expect(await transfers.readBytes(key), [1, 2, 3]);
+      expect(await transfers.leaseFile(key), isNull);
+      transfers.download(key);
+      expect(engine.downloads.single.key, key);
+      expect(transfers.watch(key), same(engine.watch(key)));
+    });
   });
 
   test(

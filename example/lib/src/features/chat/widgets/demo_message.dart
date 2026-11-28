@@ -294,6 +294,11 @@ class DemoMessageBubble extends StatelessWidget {
     final isLastInRun = runLayout.isLastInSenderRun;
 
     final edited = message.updatedAt != message.createdAt;
+    final errorBadge = DemoErrorBadgeStyle.of(context);
+    final onRetry = switch (outbox) {
+      final outbox? => () => unawaited(outbox.retryAt(message.id)),
+      null => null,
+    };
     final bubble = switch ((emojiOnly, selection, host)) {
       (null, final controller?, ChatBodyHost(media: final media?))
           when message.hasMedia =>
@@ -307,6 +312,7 @@ class DemoMessageBubble extends StatelessWidget {
           edited: edited,
           layout: layout,
           delivery: delivery,
+          errorBadge: errorBadge,
         ),
       (final emoji?, final controller?, final host?) => DemoEmojiMessage(
         messageId: message.id,
@@ -332,17 +338,42 @@ class DemoMessageBubble extends StatelessWidget {
         embedResolver: host?.embedResolver,
         onSenderTap: onSenderTap,
         delivery: delivery,
-        onRetry: switch (outbox) {
-          final outbox? => () => unawaited(outbox.retryAt(message.id)),
-          null => null,
-        },
+        onRetry: onRetry,
+        errorBadge: errorBadge,
       ),
+    };
+    // A media bubble places its own badge (the media answers its hits);
+    // a text bubble's badge goes beside it here where the look says so.
+    final placed = switch ((
+      bubble,
+      delivery,
+      selection,
+      onRetry,
+      errorBadge.placement,
+    )) {
+      (
+        _Bubble(),
+        DemoDelivery.notSent,
+        final selection?,
+        final onRetry?,
+        DemoErrorBadgePlacement.besideBubble,
+      ) =>
+        DemoErrorBadgeBeside(
+          bubble: bubble,
+          badge: DemoErrorBadge(
+            messageId: message.id,
+            selection: selection,
+            onRetry: onRetry,
+            style: errorBadge,
+          ),
+        ),
+      _ => bubble,
     };
     return MessageRowFrame(
       theme: layout,
       outgoing: outgoing,
       runLayout: runLayout,
-      bubble: DemoOutgoingRowAppearance.bubble(context, bubble),
+      bubble: DemoOutgoingRowAppearance.bubble(context, placed),
       avatar: !outgoing && isLastInRun
           ? MessageAvatar(
               sender: message.sender,
@@ -371,6 +402,7 @@ extension on DemoMessageBubble {
     required bool edited,
     required ChatMessageThemeData layout,
     required DemoDelivery? delivery,
+    required DemoErrorBadgeStyle errorBadge,
   }) {
     final textStyle = demoBubbleTextStyle(outgoing: outgoing);
     final body = markdown?.markdown ?? '';
@@ -401,6 +433,7 @@ extension on DemoMessageBubble {
       ).resolve(Directionality.of(context)),
       selection: registersMedia ? selection : null,
       delivery: delivery,
+      errorBadge: errorBadge,
       onRetry: switch (outbox) {
         final outbox? => () => unawaited(outbox.retryAt(message.id)),
         null => null,
@@ -456,10 +489,15 @@ class _Bubble extends StatelessWidget {
     this.onSenderTap,
     this.delivery,
     this.onRetry,
+    this.errorBadge = const DemoErrorBadgeStyle.android(),
   });
 
   /// Stable id for body registration and selection.
   final int messageId;
+
+  /// How a failed message looks: its badge goes beside the time only where
+  /// the look puts it in the time.
+  final DemoErrorBadgeStyle errorBadge;
 
   /// What the time pill shows for the user's own message; null for
   /// another's.
@@ -606,18 +644,25 @@ class _Bubble extends StatelessWidget {
       );
       // The badge sits beside the time, outside the barrier: a click on it
       // is the badge's, and it opens the menu.
-      return switch ((delivery, selection, onRetry)) {
-        (DemoDelivery.notSent, final selection?, final onRetry?) => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            time,
-            DemoErrorBadge(
-              messageId: messageId,
-              selection: selection,
-              onRetry: onRetry,
-            ),
-          ],
-        ),
+      return switch ((delivery, selection, onRetry, errorBadge.placement)) {
+        (
+          DemoDelivery.notSent,
+          final selection?,
+          final onRetry?,
+          DemoErrorBadgePlacement.time,
+        ) =>
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              time,
+              DemoErrorBadge(
+                messageId: messageId,
+                selection: selection,
+                onRetry: onRetry,
+                style: errorBadge,
+              ),
+            ],
+          ),
         _ => time,
       };
     },
