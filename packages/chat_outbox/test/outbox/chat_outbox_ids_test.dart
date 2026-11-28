@@ -128,7 +128,7 @@ void main() {
     sendText('two');
     outbox.idStrategy(const ChatId('c1'))
       ..incoming([FakeTailMessage(101)])
-      ..retry(const ClientMessageId('cm1'));
+      ..retry(const ClientMessageId('cm1'), (p) => FakeTailMessage(p, 'cm1'));
 
     final snapshot = outbox.debugSnapshot(const ChatId('c1'));
 

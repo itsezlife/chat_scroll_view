@@ -19,7 +19,7 @@ void main() {
         restored: true,
       )
       ..incoming([FakeTailMessage(101)])
-      ..retry(const ClientMessageId('a'))
+      ..retry(const ClientMessageId('a'), (p) => FakeTailMessage(p, 'a'))
       ..remove(const ClientMessageId('b'))
       ..confirm(const ClientMessageId('a'));
 

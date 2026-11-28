@@ -146,21 +146,26 @@ void main() {
     expect(source.identityOf!(source.getMessage(history + 1)!), isNull);
   });
 
-  test('a conflict ends sent at the server id, the peer message placed '
-      'before it once', () async {
+  test('a peer the server stored first is delivered once, below the sent '
+      'message, which keeps the id it was sent at', () async {
     final bound = await openChat();
     server.script(chat, DemoServerScript.conflict);
 
     final message = bound.sendText('mine')!;
+    await pumpEventQueue();
+    await Future<void>.delayed(Duration.zero);
     await pumpEventQueue();
 
     expect(
       statusOf(bound, message.clientMessageId),
       const OutgoingStatus.sent(),
     );
-    expect(source.getMessage(history)!.sender, DemoChatServer.peerName);
-    expect(bodyAt(history + 1), contains('mine'));
+    expect(bodyAt(history), contains('mine'));
+    expect(source.getMessage(history + 1)!.sender, DemoChatServer.peerName);
     expect(source.newestKnownId, history + 1);
+    // The server numbered the peer first: the map says so.
+    expect(bound.serverIdOf(history), history + 1);
+    expect(bound.serverIdOf(history + 1), history);
   });
 
   test('a rejection leaves the message failed in the tail', () async {
@@ -200,31 +205,34 @@ void main() {
       return message;
     }
 
-    test('a new send goes below it, then is sent at the server id with the '
-        'failed row passing below it, with no twin', () async {
+    test('later sends are confirmed below it, a peer lands below them, and '
+        'it never moves; the echoes add no twin', () async {
       final bound = await openChat();
       final failed = await failedPhoto(bound);
-      expect(bodyAt(history), contains('failed photo'));
 
-      bound.sendText('next')!;
-
-      expect(bodyAt(history), contains('failed photo'));
-      expect(bodyAt(history + 1), contains('next'));
-
+      bound.sendText('next');
+      await pumpEventQueue();
+      bound.sendText('after');
+      await pumpEventQueue();
+      server.postPeer(chat);
       await pumpEventQueue();
 
-      expect(bodyAt(history), contains('next'));
-      expect(source.identityOf!(source.getMessage(history)!), isNull);
-      expect(bodyAt(history + 1), contains('failed photo'));
+      expect(bodyAt(history), contains('failed photo'));
+      expect(source.isHeld(history), isTrue);
+      expect(bodyAt(history + 1), contains('next'));
+      expect(bodyAt(history + 2), contains('after'));
+      expect(source.getMessage(history + 3)!.sender, DemoChatServer.peerName);
+      expect(source.newestKnownId, history + 3, reason: 'no twin');
       expect(
         statusOf(bound, failed.clientMessageId),
         const OutgoingStatus.failed(OutgoingFailure.network()),
       );
-      expect(source.newestKnownId, history + 1, reason: 'no twin');
-      expect(server.nextIdOf(chat), history + 1);
+      // The server never numbered the failed one.
+      expect(bound.serverIdOf(history + 1), history);
+      expect(bound.serverIdOf(history + 3), history + 2);
     });
 
-    test('a retry moves it to the end, below a send still uploading', () async {
+    test('a retry brings it back at the end, its old id left a hole', () async {
       final bound = await openChat();
       final failed = await failedPhoto(bound);
       bound.sendPlanned(
@@ -241,9 +249,67 @@ void main() {
         OutgoingRetryOutcome.retried,
       );
 
-      expect(bodyAt(history), contains('uploading photo'));
-      expect(bodyAt(history + 1), contains('failed photo'));
-      expect(source.newestKnownId, history + 1);
+      expect(source.pendingRemovalIds, {history});
+      expect(bodyAt(history + 1), contains('uploading photo'));
+      expect(bodyAt(history + 2), contains('failed photo'));
+      expect(source.newestKnownId, history + 2);
+    });
+
+    test('a delete removes it, and nothing shifts', () async {
+      final bound = await openChat();
+      final failed = await failedPhoto(bound);
+      bound.sendText('next');
+      await pumpEventQueue();
+
+      expect(bound.deleteAt(history), OutgoingCancelOutcome.cancelled);
+
+      expect(source.pendingRemovalIds, {history});
+      expect(bodyAt(history + 1), contains('next'));
+      expect(
+        demo.outbox.byClientMessageId(
+          const ChatId(chat),
+          failed.clientMessageId,
+        ),
+        isNull,
+      );
+    });
+
+    test('after a restart it comes back where it was, held', () async {
+      final storage = FakeKeyValueStore();
+      await demo.dispose();
+      demo = DemoOutbox(
+        transfers: transfers,
+        server: server,
+        sender: 'Hixie',
+        positions: OutgoingPositionStore(storage),
+      );
+      final bound = await openChat();
+      final failed = await failedPhoto(bound);
+      bound.sendText('next');
+      await pumpEventQueue();
+
+      // The next run: the host's history holds the sent message at its id,
+      // the failed one's id free; the outbox puts it back there.
+      final history2 = GeneratedChatDataSource(messageCount: history);
+      addTearDown(history2.dispose);
+      history2.insertMessage(source.getMessage(history + 1)!);
+      final restarted = DemoOutbox(
+        transfers: transfers,
+        server: server,
+        sender: 'Hixie',
+        positions: OutgoingPositionStore(storage),
+      );
+      addTearDown(restarted.dispose);
+      await restarted.chat(chat).attach(history2);
+
+      expect(
+        restarted.outbox
+            .byClientMessageId(const ChatId(chat), failed.clientMessageId)
+            ?.position,
+        history,
+      );
+      expect(history2.isHeld(history), isTrue);
+      expect(history2.newestKnownId, history + 1);
     });
   });
 
@@ -452,7 +518,7 @@ void main() {
         if (filter.matchesBesidesLevel(record)) record.op,
     ];
     expect(ops, containsAll(['accepted', 'fakeServer', 'published']));
-    expect(bound.clientMessageIdAt(history + 1), message.clientMessageId);
+    expect(bound.clientMessageIdAt(history), message.clientMessageId);
     expect(
       [for (final record in journal.records) record.fields.values].join(),
       isNot(contains('logged')),

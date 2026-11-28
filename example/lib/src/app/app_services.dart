@@ -895,6 +895,7 @@ final class AppServices {
       final outbox = DemoOutbox(
         transfers: outboxTransfers ?? OutboxTransfers.of(transfers!),
         media: outgoingMedia,
+        positions: OutgoingPositionStore(storage),
       );
       unwind.add(outbox.dispose);
       // The outbox debug panel's actions, made once so a kill asked for

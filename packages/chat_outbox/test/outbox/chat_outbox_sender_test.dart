@@ -722,44 +722,51 @@ void main() {
     );
   });
 
-  test('under local ids a send below a failed message keeps its place while '
-      'it waits and settles above the failed row, which passes below it in '
-      'one move', () async {
-    final local = outboxWith((chatId) => LocalIds(chatId: chatId, tail: tail));
-    final answer = Completer<OutgoingSendAnswer<Note>>();
-    sender.answerBy((_) => answer.future);
-    local.registerSender(sender);
-    local.send(
-      const ChatId('c1'),
-      PlannedSend.single(photo('a'), form: SendForm.media),
-      payload: const Note(text: 'photo'),
-    );
-    await pumpEventQueue();
-    transfers.setState(
-      transfers.jobs.single.id,
-      const PublishJobState.failed(
-        stage: PublishStage.upload,
-        reason: PublishFailureReason('network'),
-        retryable: true,
-      ),
-    );
-    await pumpEventQueue();
+  test(
+    'under local ids a send below a failed message is confirmed where it '
+    'sits, below the failed row, which stays in place; nothing moves',
+    () async {
+      final local = outboxWith(
+        (chatId) => LocalIds(chatId: chatId, tail: tail),
+      );
+      final answer = Completer<OutgoingSendAnswer<Note>>();
+      sender.answerBy((_) => answer.future);
+      local.registerSender(sender);
+      local.send(
+        const ChatId('c1'),
+        PlannedSend.single(photo('a'), form: SendForm.media),
+        payload: const Note(text: 'photo'),
+      );
+      await pumpEventQueue();
+      transfers.setState(
+        transfers.jobs.single.id,
+        const PublishJobState.failed(
+          stage: PublishStage.upload,
+          reason: PublishFailureReason('network'),
+          retryable: true,
+        ),
+      );
+      await pumpEventQueue();
 
-    local.sendText(
-      const ChatId('c1'),
-      const RichText.plain('two'),
-      payload: const Note(text: 'two'),
-    );
-    await pumpEventQueue();
-    expect(tail.provisional, ['cm1', 'cm2']);
-    final rebasesBefore = tail.rebases.length;
+      local.sendText(
+        const ChatId('c1'),
+        const RichText.plain('two'),
+        payload: const Note(text: 'two'),
+      );
+      await pumpEventQueue();
+      expect(tail.provisional, ['cm2']);
+      expect(tail.held, {101});
+      final rebasesBefore = tail.rebases.length;
 
-    answer.complete(const OutgoingSendAnswer.sent());
-    await pumpEventQueue();
+      answer.complete(const OutgoingSendAnswer.sent());
+      await pumpEventQueue();
 
-    expect([for (final s in sent) (s.position, s.rowAt)], [(101, 101)]);
-    expect(tail.identityAt(101), 'confirmed');
-    expect(tail.provisional, ['cm1']);
-    expect(tail.rebases.length - rebasesBefore, 1);
-  });
+      expect([for (final s in sent) (s.position, s.rowAt)], [(102, 102)]);
+      expect(tail.identityAt(101), 'cm1');
+      expect(tail.held, {101});
+      expect(tail.identityAt(102), 'confirmed');
+      expect(tail.provisional, isEmpty);
+      expect(tail.rebases.length - rebasesBefore, 0);
+    },
+  );
 }

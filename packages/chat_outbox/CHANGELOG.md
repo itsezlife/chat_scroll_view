@@ -8,16 +8,23 @@ this package is pre-1.0.
 
 ### Changed
 
-- A failed message stays in place (ADR 048, amendment of 2026-11-29).
-  Before, its row sank below every sending row and a new send appeared
-  above it; now a new send goes below it, a retried row moves to the end of
-  the tail, and a restart restores rows in creation order. When the server
-  accepts a later send, its row moves to `tip+1` above the failed rows (one
-  `rebaseTail`, reason `confirm`) and is confirmed at the server's id; the
-  row no longer moves when it starts publishing. `OutgoingIdStrategy` loses
-  `publishStart`, `fail` and `allocate`'s `failed`; the `tailRebased`
-  reasons `publishStart`, `failedSink` and `restart` become `confirm`. A
-  host's own strategy drops those members.
+- A failed message stays in place (ADR 048, amendment of 2026-11-29). Under
+  `LocalIds` for good: the row is held (`ChatDataSource.holdRow`), later
+  sends are confirmed below it in place, a retry removes it and adds it
+  again at the end, a delete removes it, and `ChatOutbox(positions:)` with
+  an `OutgoingPositionStore` puts it back at its id after a restart.
+  `OutgoingIdStrategy` gains `fail`, `held`, `allocate(at:)` and a `retry`
+  that takes the row builder; `OutgoingTailTarget` gains `isFree`,
+  `holdRow`, `releaseRow` and `removeRows`. An allocation always takes the
+  next free id and never asks for a reorder. Under `SequentialServerIds`
+  (a row the server never numbered cannot sit between two it did) the row
+  stays only until a later send is accepted, which moves to `tip+1` above
+  it (one `rebaseTail`, reason `confirm`). Before, under both, the row sank
+  below every sending row and a new send appeared above it. Restored rows
+  take positions in creation order. `OutgoingIdStrategy` loses
+  `publishStart` and `allocate`'s `failed`; the `tailRebased` reasons
+  `publishStart`, `failedSink` and `restart` become `confirm`. A host's own
+  strategy follows the new seam.
 
 ### Added
 

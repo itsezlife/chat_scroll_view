@@ -25,9 +25,12 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// in-process [server].
 ///
 /// Made once, in the composition root, with the sender registered at once;
-/// each chat is bound through [chat]. The ids are the server's: a chat's
-/// rows sit at `tip+1 …` (`SequentialServerIds`), and the server accepts a
-/// send only at its next id.
+/// each chat is bound through [chat]. The row ids are the demo's own
+/// (`LocalIds`): the server numbers its messages on its own, and each chat
+/// keeps which local id shows which server message. So a message that
+/// failed to send stays where it is for good, later sends are confirmed
+/// below it, a retry brings it back at the end and a delete removes it; with
+/// [positions], a restart puts it back where it was.
 final class DemoOutbox {
   /// An outbox making its jobs through [transfers], sending as [sender] to
   /// [server] (a new one unless given); the outgoing items' pictures are
@@ -39,6 +42,7 @@ final class DemoOutbox {
     DemoChatServer? server,
     DemoOutgoingMedia? media,
     OutgoingAppearancePolicy? appearance,
+    OutgoingPositionStore? positions,
     this.sender = 'Hixie',
   }) : server = server ?? DemoChatServer(),
        media = media ?? DemoOutgoingMedia() {
@@ -46,10 +50,7 @@ final class DemoOutbox {
       transfers: transfers,
       codec: const DemoOutgoingPayloadCodec(),
       itemOf: _itemOf,
-      idStrategyOf: (chatId) => SequentialServerIds(
-        chatId: chatId,
-        tail: OutgoingTailTarget.of(chat(chatId)._source),
-      ),
+      idStrategyOf: (chatId) => chat(chatId)._ids,
       rowOf: (message, payload) =>
           chat(message.chatId)._rowOf(message, payload),
       capabilitiesOf: (chatId) => _$chats[chatId]?._capabilities,
@@ -65,6 +66,7 @@ final class DemoOutbox {
       undecodableRowOf: (message) =>
           chat(message.chatId)._undecodableRow(message),
       appearance: appearance,
+      positions: positions,
     )..registerSender(_ServerSender(this));
   }
 
@@ -122,11 +124,12 @@ final class DemoOutbox {
     );
   }
 
-  /// [message] as the chat's row.
-  static UserChatMessage rowOfServer(DemoServerMessage message) {
+  /// [message] as the chat's row, at local id [id] (its server id unless
+  /// given).
+  static UserChatMessage rowOfServer(DemoServerMessage message, {int? id}) {
     final at = message.sentAt.toLocal();
     return UserChatMessage(
-      id: message.id,
+      id: id ?? message.id,
       sender: message.sender,
       createdAt: at,
       updatedAt: at,
@@ -192,9 +195,31 @@ final class DemoOutboxChat {
   /// lost source's file, and a second retry of one meanwhile is dropped.
   final Set<String> _$retrying = {};
 
-  /// Which client message id each sent row had, by its server id: "logs of
+  /// Which client message id each sent row had, by its local id: "logs of
   /// this message" follows a sent message by it.
   final Map<int, ClientMessageId> _$sentClientIds = {};
+
+  /// The local id showing each server message this run placed (sent or
+  /// delivered), by its server id, and the reverse. The history the source
+  /// held at [attach] is numbered as the server numbers it, so a row absent
+  /// here has its local id as its server id.
+  final Map<int, int> _$localIds = {};
+  final Map<int, int> _$serverIds = {};
+
+  void _mapIds({required int serverId, required int localId}) {
+    _$localIds[serverId] = localId;
+    _$serverIds[localId] = serverId;
+  }
+
+  /// The server id of the message at local id [id].
+  int serverIdOf(int id) => _$serverIds[id] ?? id;
+
+  /// The chat's id strategy: the demo's own ids, made for the outbox on
+  /// the chat's first send (the source is attached by then).
+  late final LocalIds _ids = LocalIds(
+    chatId: chatId,
+    tail: OutgoingTailTarget.of(_source),
+  );
 
   /// The outgoing rows, by the row objects the outbox built: a moved row
   /// keeps its object, so its identity follows it.
@@ -491,7 +516,7 @@ final class DemoOutboxChat {
   }
 
   DemoDelivery _readOrSent(int id) =>
-      (_owner.server.readUpTo(chatId).value ?? -1) >= id
+      (_owner.server.readUpTo(chatId).value ?? -1) >= serverIdOf(id)
       ? DemoDelivery.read
       : DemoDelivery.sent;
 
@@ -594,6 +619,9 @@ final class DemoOutboxChat {
 
   void _onSent(OutgoingSent<DemoOutgoingPayload> sent) {
     _$sentClientIds[sent.position] = sent.clientMessageId;
+    if (sent.serverMessageId case final serverId?) {
+      _mapIds(serverId: serverId, localId: sent.position);
+    }
     final payload = sent.payloadAsStored ?? sent.payload;
     final source = _source;
     final previous = switch (sent.rowAt) {
@@ -704,17 +732,14 @@ final class DemoOutboxChat {
             null) {
       return;
     }
-    // Already placed: a conflict's or a replay's missing messages go in
-    // before their delivery arrives.
-    if (source.getMessage(message.id) case final held?
-        when _$identities[held] == null) {
-      return;
-    }
-    final row = DemoOutbox.rowOfServer(message);
-    if (_outbox.idStrategy(chatId).incoming([row])) return;
-    if (message.id == source.nextInsertId) {
-      source.insertMessage(row, reason: 'server');
-    }
+    // Placed already.
+    if (_$localIds.containsKey(message.id)) return;
+    // The host numbers it: above the rows still sending, below every other.
+    final strategy = _ids;
+    final row = DemoOutbox.rowOfServer(message, id: strategy.nextIncomingId);
+    _mapIds(serverId: message.id, localId: row.id);
+    if (strategy.incoming([row])) return;
+    source.insertMessage(row, reason: 'server');
   }
 
   void _dispose() {

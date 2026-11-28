@@ -212,7 +212,7 @@ void main() {
       final diagnostics = RecordingDiagnostics.install();
 
       strategy
-        ..retry(const ClientMessageId('a'))
+        ..retry(const ClientMessageId('a'), (p) => FakeTailMessage(p, 'a'))
         ..confirm(const ClientMessageId('a'));
       allocate('d', restored: true);
       allocate('e');

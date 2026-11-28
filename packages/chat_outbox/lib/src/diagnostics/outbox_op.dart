@@ -69,6 +69,24 @@ enum OutboxOp implements DiagnosticOp {
   /// incoming id as the scroll id.
   incomingAppended,
 
+  /// Under local ids a failed row was held where it is, with every row above
+  /// it (debug): `held` (the rows held) and `strategy`, with the failed
+  /// row's position as the scroll id.
+  rowHeld,
+
+  /// A new row found the rows the strategy knew no longer the newest (rows
+  /// were put after them without it), so they were held where they are and
+  /// the tail started over at the new row (warning): `settled`.
+  tailSettled,
+
+  /// The held positions could not be written to the host's position store
+  /// (error): `errorType`. Tried again at the next change.
+  positionsWriteFailed,
+
+  /// The held positions could not be read back after a restart (error):
+  /// `errorType`. Every restored row goes at the end.
+  positionsReadFailed,
+
   /// An accepted send came with the picker's send origins (debug): how many
   /// items have one, and how many have none (scrolled off, or not from the
   /// picker's grid).

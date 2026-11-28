@@ -50,11 +50,21 @@ final class _Chat extends ChatDataSource {
     for (var id = from; id <= to; id++) labelAt(id),
   ];
 
+  /// What a range fetch returns, by id.
+  final Map<int, IChatMessage> serve = {};
+
+  /// The rows every rebase moved, from its mutation, since [startCounting].
+  final Map<int, int> moves = {};
+
+  void startCounting() => addMutationListener((mutation) {
+    if (mutation case RebaseTailMutation(:final moved)) moves.addAll(moved);
+  });
+
   @override
   Future<List<IChatMessage>> fetchRange({
     required int fromId,
     required int toId,
-  }) async => [];
+  }) async => [for (var id = fromId; id <= toId; id++) ?serve[id]];
 }
 
 const double _rowHeight = 60;
@@ -135,6 +145,7 @@ void main() {
       });
 
       test('rows take tip+1 … tip+k and every move lands in the rows', () {
+        if (name != 'SequentialServerIds') return;
         allocate('a');
         allocate('b');
         allocate('c');
@@ -144,7 +155,10 @@ void main() {
         expect(chat.labels(20, 23), ['server-20', 'a', 'b', 'c']);
         expect(chat.newestKnownId, 23);
 
-        strategy.retry(const ClientMessageId('a'));
+        strategy.retry(
+          const ClientMessageId('a'),
+          (p) => _Row(p, const ClientMessageId('a')),
+        );
         expect(chat.labels(21, 23), ['b', 'c', 'a']);
         for (final id in ['b', 'c', 'a']) {
           expect(chat.labelAt(strategy.positionOf(ClientMessageId(id))!), id);
@@ -181,7 +195,10 @@ void main() {
         allocate('b');
         strategy
           ..incoming([_Row(20), _Row(21)])
-          ..retry(const ClientMessageId('a'))
+          ..retry(
+            const ClientMessageId('a'),
+            (p) => _Row(p, const ClientMessageId('a')),
+          )
           ..remove(const ClientMessageId('b'));
         allocate('c');
         strategy.confirm(const ClientMessageId('c'));
@@ -190,6 +207,148 @@ void main() {
       });
     });
   }
+
+  group('LocalIds over a ChatDataSource: a failed message stays in place', () {
+    late _Chat chat;
+    late LocalIds strategy;
+
+    setUp(() {
+      chat = _Chat(20);
+      strategy = LocalIds(
+        chatId: const ChatId('c1'),
+        tail: OutgoingTailTarget.of(chat),
+      );
+    });
+
+    tearDown(() => chat.dispose());
+
+    int allocate(String id) => strategy.allocate(
+      ClientMessageId(id),
+      (p) => _Row(p, ClientMessageId(id)),
+    );
+
+    void confirm(String id) {
+      final at = strategy.confirm(ClientMessageId(id))!;
+      chat.updateMessage(_Row(at));
+    }
+
+    test('it stays at its id across later confirmed sends, an incoming '
+        'message and a range fetch; nothing moves', () async {
+      final diagnostics = RecordingDiagnostics.install();
+      allocate('f');
+      strategy.fail(const ClientMessageId('f'));
+      chat.startCounting();
+
+      for (final id in ['n1', 'n2']) {
+        allocate(id);
+        confirm(id);
+      }
+      // A peer's message, numbered by the host from the strategy.
+      chat.insertMessage(_Row(strategy.nextIncomingId));
+      allocate('n3');
+      // A range fetch over the chunk claims a message at the held id.
+      chat
+        ..serve[20] = _Row(20)
+        ..invalidate();
+      // What the viewport's poll does for the chunk on screen.
+      // ignore: invalid_use_of_internal_member
+      chat.requestChunks(0, 0);
+      await pumpEventQueue();
+
+      expect(chat.labels(20, 24), [
+        'f',
+        'server-21',
+        'server-22',
+        'server-23',
+        'n3',
+      ]);
+      expect(chat.isHeld(20), isTrue);
+      expect(chat.moves, isEmpty, reason: 'no rebase moved a row');
+      expect(diagnostics.whereOp(ChatRebaseOp.orderRejected), isEmpty);
+    });
+
+    test('a retry removes it, its id left a hole, and adds it at the end', () {
+      allocate('f');
+      strategy.fail(const ClientMessageId('f'));
+      allocate('n');
+      confirm('n');
+
+      final at = strategy.retry(
+        const ClientMessageId('f'),
+        (p) => _Row(p, const ClientMessageId('f')),
+      );
+
+      expect(at, 22);
+      expect(chat.pendingRemovalIds, {20});
+      expect(chat.labels(20, 22), [null, 'server-21', 'f']);
+      expect(chat.isHeld(20), isFalse);
+      expect(strategy.positionOf(const ClientMessageId('f')), 22);
+    });
+
+    test('a delete removes it and nothing shifts', () {
+      allocate('f');
+      strategy.fail(const ClientMessageId('f'));
+      allocate('n');
+      confirm('n');
+      allocate('m');
+
+      expect(strategy.remove(const ClientMessageId('f')), isTrue);
+
+      expect(chat.pendingRemovalIds, {20});
+      expect(chat.labels(21, 22), ['server-21', 'm']);
+      expect(strategy.positionOf(const ClientMessageId('m')), 22);
+    });
+  });
+
+  group('an allocation never asks for a reorder (device report)', () {
+    // The report: with a failed row in the tail and rows put after it
+    // without the strategy, the next send's placement asked the data source
+    // for a reorder it refused (`notProvisional`).
+    for (final (name, create) in <(String, OutgoingIdStrategy Function(_Chat))>[
+      (
+        'SequentialServerIds',
+        (chat) => SequentialServerIds(
+          chatId: const ChatId('c1'),
+          tail: OutgoingTailTarget.of(chat),
+        ),
+      ),
+      (
+        'LocalIds',
+        (chat) => LocalIds(
+          chatId: const ChatId('c1'),
+          tail: OutgoingTailTarget.of(chat),
+        ),
+      ),
+    ]) {
+      test(name, () {
+        final diagnostics = RecordingDiagnostics.install();
+        final chat = _Chat(20);
+        addTearDown(chat.dispose);
+        final strategy = create(chat);
+        void allocate(String id) => strategy.allocate(
+          ClientMessageId(id),
+          (p) => _Row(p, ClientMessageId(id)),
+        );
+        allocate('failed');
+        allocate('sent');
+        strategy.fail(const ClientMessageId('failed'));
+        final at = strategy.confirm(const ClientMessageId('sent'))!;
+        chat.updateMessage(_Row(at));
+        // A delivery the host appended past the rows (not through the
+        // strategy), so the rows the strategy knows are no longer the newest.
+        chat.insertMessage(_Row(chat.nextInsertId));
+
+        allocate('next');
+
+        expect(diagnostics.whereOp(ChatRebaseOp.orderRejected), isEmpty);
+        final next = strategy.positionOf(const ClientMessageId('next'))!;
+        expect(chat.labelAt(next), 'next');
+        expect(next, chat.newestKnownId);
+        final failed = strategy.positionOf(const ClientMessageId('failed'))!;
+        expect(chat.labelAt(failed), 'failed');
+      });
+    }
+  });
 
   group('an incoming message during an upload', () {
     testWidgets('at the tail: the outgoing row keeps its place, the incoming '

@@ -12,9 +12,16 @@ abstract final class OutgoingIdStrategyContract {
   /// [appendsIncoming] is for a strategy that appends incoming messages at
   /// the end instead of placing them before the tail: its `incoming` takes
   /// nothing and the rows above stop being moved.
+  ///
+  /// [holdsFailed] is for a strategy whose ids are the host's own
+  /// (`LocalIds`): a failed row is held where it is for good, with every row
+  /// above it, a row is confirmed where it sits, and a held row's retry is a
+  /// new row at the end. Without it a failed row moves nothing and a row is
+  /// confirmed at `tip+1` (`SequentialServerIds`).
   static void run(
     OutgoingIdStrategy Function(FakeOutgoingTail tail) create, {
     bool appendsIncoming = false,
+    bool holdsFailed = false,
   }) {
     group('OutgoingIdStrategy contract', () {
       late FakeOutgoingTail tail;
@@ -25,11 +32,26 @@ abstract final class OutgoingIdStrategyContract {
         strategy = create(tail);
       });
 
-      int allocate(String id, {bool restored = false}) => strategy.allocate(
+      int allocate(String id, {bool restored = false, int? at}) =>
+          strategy.allocate(
+            ClientMessageId(id),
+            (position) => FakeTailMessage(position, id),
+            restored: restored,
+            at: at,
+          );
+
+      int? retry(String id) => strategy.retry(
         ClientMessageId(id),
         (position) => FakeTailMessage(position, id),
-        restored: restored,
       );
+
+      /// Confirms [id] as the host does: the confirmed message replaces the
+      /// row at the position the strategy answers.
+      int? confirm(String id) {
+        final at = strategy.confirm(ClientMessageId(id));
+        if (at != null) tail.update(FakeTailMessage(at));
+        return at;
+      }
 
       /// The strategy's view and the rows agree.
       void expectTail(List<String> order) {
@@ -92,7 +114,7 @@ abstract final class OutgoingIdStrategyContract {
           allocate('b');
           allocate('c');
 
-          strategy.retry(const ClientMessageId('a'));
+          retry('a');
 
           expectTail(['b', 'c', 'a']);
           expect(tail.rebases, hasLength(1));
@@ -102,7 +124,7 @@ abstract final class OutgoingIdStrategyContract {
           allocate('a');
           allocate('b');
 
-          strategy.retry(const ClientMessageId('b'));
+          retry('b');
 
           expectTail(['a', 'b']);
           expect(tail.rebases, isEmpty);
@@ -112,9 +134,9 @@ abstract final class OutgoingIdStrategyContract {
           allocate('a');
           allocate('b');
           allocate('c');
-          strategy.retry(const ClientMessageId('a'));
+          retry('a');
 
-          strategy.retry(const ClientMessageId('b'));
+          retry('b');
 
           expectTail(['c', 'a', 'b']);
         });
@@ -220,19 +242,36 @@ abstract final class OutgoingIdStrategyContract {
           expect(strategy.positionOf(const ClientMessageId('a')), isNull);
         });
 
-        test('a row not at tip+1 moves there first: the rows above it, '
-            'still waiting, pass below it in one move', () {
-          allocate('a');
-          allocate('b');
-          allocate('c');
+        if (holdsFailed) {
+          test('a row is confirmed where it sits; the rows above it are held '
+              'there, and nothing moves', () {
+            allocate('a');
+            allocate('b');
+            allocate('c');
 
-          expect(strategy.confirm(const ClientMessageId('c')), 101);
-          tail.update(FakeTailMessage(101));
+            expect(confirm('b'), 102);
 
-          expectTail(['a', 'b']);
-          expect(tail.rebases, hasLength(1));
-          expect(strategy.positionOf(const ClientMessageId('a')), 102);
-        });
+            expect(tail.rebases, isEmpty);
+            expect(strategy.held, {'a': 101});
+            expect(tail.held, {101});
+            expectTail(['c']);
+            expect(strategy.positionOf(const ClientMessageId('c')), 103);
+          });
+        } else {
+          test('a row not at tip+1 moves there first: the rows above it, '
+              'still waiting, pass below it in one move', () {
+            allocate('a');
+            allocate('b');
+            allocate('c');
+
+            expect(strategy.confirm(const ClientMessageId('c')), 101);
+            tail.update(FakeTailMessage(101));
+
+            expectTail(['a', 'b']);
+            expect(tail.rebases, hasLength(1));
+            expect(strategy.positionOf(const ClientMessageId('a')), 102);
+          });
+        }
 
         test('the only row confirmed leaves the tail empty', () {
           allocate('a');
@@ -247,6 +286,175 @@ abstract final class OutgoingIdStrategyContract {
 
         test('answers null for a row it does not hold', () {
           expect(strategy.confirm(const ClientMessageId('nope')), isNull);
+        });
+      });
+
+      group('fail', () {
+        if (holdsFailed) {
+          test('a failed row is held where it is, with every row above it; '
+              'later rows and incoming messages go below it', () {
+            allocate('a');
+            allocate('b');
+            allocate('c');
+
+            strategy.fail(const ClientMessageId('b'));
+
+            expect(strategy.held, {'a': 101, 'b': 102});
+            expect(tail.held, {101, 102});
+            expectTail(['c']);
+            if (!appendsIncoming) {
+              expect(strategy.incoming([FakeTailMessage(103)]), isTrue);
+              expect(tail.identityAt(103), 'confirmed');
+              expectTail(['c']);
+              expect(strategy.positionOf(const ClientMessageId('c')), 104);
+            }
+            final next = allocate('d');
+            expect(tail.identityAt(next), 'd');
+            expect(strategy.positionOf(const ClientMessageId('b')), 102);
+            expect(tail.identityAt(102), 'b');
+          });
+
+          test('a held row stays at its position across several later '
+              'confirmed sends', () {
+            allocate('f');
+            strategy.fail(const ClientMessageId('f'));
+
+            for (final id in ['n1', 'n2', 'n3']) {
+              final at = allocate(id);
+              expect(confirm(id), at);
+            }
+
+            expect(strategy.positionOf(const ClientMessageId('f')), 101);
+            expect(tail.identityAt(101), 'f');
+            expect(
+              [for (var id = 102; id <= 104; id++) tail.identityAt(id)],
+              ['confirmed', 'confirmed', 'confirmed'],
+            );
+            expect(tail.rebases, isEmpty);
+          });
+
+          test('a held row retried is removed, its id left a hole, and comes '
+              'back as a new row at the end', () {
+            allocate('f');
+            strategy.fail(const ClientMessageId('f'));
+            allocate('n');
+            confirm('n');
+
+            expect(retry('f'), 103);
+
+            expect(tail.removed, [101]);
+            expect(tail.at(101), isNull);
+            expect(tail.identityAt(102), 'confirmed');
+            expect(strategy.held, isEmpty);
+            expect(tail.held, isEmpty);
+            expectTail(['f']);
+          });
+
+          test('a held row deleted is removed and nothing shifts', () {
+            allocate('f');
+            strategy.fail(const ClientMessageId('f'));
+            allocate('n');
+            confirm('n');
+            allocate('m');
+
+            expect(strategy.remove(const ClientMessageId('f')), isTrue);
+
+            expect(tail.removed, [101]);
+            expect(tail.identityAt(102), 'confirmed');
+            expect(strategy.positionOf(const ClientMessageId('m')), 103);
+            expect(strategy.positionOf(const ClientMessageId('f')), isNull);
+          });
+
+          test('held and moving rows leave together', () {
+            allocate('f');
+            strategy.fail(const ClientMessageId('f'));
+            allocate('m');
+
+            expect(
+              strategy.removeAll([
+                const ClientMessageId('f'),
+                const ClientMessageId('m'),
+              ]),
+              {'f', 'm'},
+            );
+
+            expect(tail.removed, [101]);
+            expectTail([]);
+            expect(strategy.held, isEmpty);
+          });
+
+          test('a held row confirmed is confirmed in place and released', () {
+            allocate('f');
+            strategy.fail(const ClientMessageId('f'));
+            allocate('m');
+
+            expect(confirm('f'), 101);
+
+            expect(strategy.held, isEmpty);
+            expect(tail.held, isEmpty);
+            expect(tail.identityAt(101), 'confirmed');
+            expectTail(['m']);
+          });
+
+          test('a restored row goes back at the position it was held at, '
+              'held, when that slot is free', () {
+            expect(allocate('f', restored: true, at: 99), 99);
+
+            expect(tail.identityAt(99), 'f');
+            expect(strategy.held, {'f': 99});
+            expect(tail.held, {99});
+            expect(allocate('n'), 101);
+          });
+
+          test('a restored row whose slot is taken goes to the end', () {
+            expect(allocate('f', restored: true, at: 100), 101);
+
+            expect(strategy.held, isEmpty);
+            expectTail(['f']);
+          });
+        } else {
+          test('a failed row moves nothing and holds nothing', () {
+            allocate('a');
+            allocate('b');
+
+            strategy.fail(const ClientMessageId('a'));
+
+            expectTail(['a', 'b']);
+            expect(strategy.held, isEmpty);
+            expect(tail.held, isEmpty);
+            expect(tail.rebases, isEmpty);
+          });
+
+          test(
+            'a position to restore at is ignored: the row goes to the end',
+            () {
+              expect(allocate('f', restored: true, at: 99), 101);
+              expectTail(['f']);
+            },
+          );
+        }
+      });
+
+      group('allocate after the rows moved without it', () {
+        test('a new row goes at the next free id even when the rows the '
+            'strategy knows were moved past it (a fetch), so an allocation '
+            'never asks for a reorder', () {
+          allocate('f');
+          strategy.fail(const ClientMessageId('f'));
+          // A fetch puts server rows before the tail.
+          if (tail.provisional.isNotEmpty) {
+            tail.rebaseTail(
+              order: [for (final id in tail.provisional) id],
+              insert: [FakeTailMessage(101), FakeTailMessage(102)],
+            );
+          }
+          final rebases = tail.rebases.length;
+
+          final at = allocate('n');
+
+          expect(tail.identityAt(at), 'n');
+          expect(at, tail.newest);
+          expect(tail.rebases.length, rebases);
         });
       });
 

@@ -61,13 +61,23 @@ final class SequentialServerIds implements OutgoingIdStrategy {
     ClientMessageId clientMessageId,
     IChatMessage Function(int position) row, {
     bool restored = false,
-  }) => _order.allocate(clientMessageId, row, restored: restored);
+    int? at,
+  }) => _order.allocate(clientMessageId, row, restored: restored, at: at);
 
   @override
   bool incoming(List<IChatMessage> messages) => _order.insertBefore(messages);
 
   @override
-  void retry(ClientMessageId clientMessageId) => _order.retry(clientMessageId);
+  void fail(ClientMessageId clientMessageId) => _order.fail(clientMessageId);
+
+  @override
+  int? retry(
+    ClientMessageId clientMessageId,
+    IChatMessage Function(int position) row,
+  ) => _order.retry(clientMessageId, row);
+
+  @override
+  Map<ClientMessageId, int> get held => _order.held;
 
   @override
   bool remove(ClientMessageId clientMessageId) =>

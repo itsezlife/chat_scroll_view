@@ -36,14 +36,21 @@ enum TailRebaseReason {
 /// change of the order goes to the rows through one `rebaseTail`, so the
 /// order here and the data source's provisional tail stay the same list.
 ///
-/// The rows keep the order they were placed in: a failed row stays where it
-/// is and a new row goes after every row. Two moves change it. A retried row
-/// goes to the end. A row the server accepts goes to the front first, since
-/// it is confirmed at `tip+1`: a confirmed message cannot sit below a
-/// provisional row, because the provisional tail is the run of unconfirmed
-/// rows after the newest confirmed one (and under sequential server ids the
-/// confirmed id is the server's). The order needs no failed flag: failure
-/// moves nothing.
+/// The rows keep the order they were placed in: a new row goes after every
+/// row, at the next free id, so placing one never asks for a reorder.
+///
+/// With [holdsFailed] (the host's own ids, `LocalIds`) nothing ever moves
+/// but by an incoming message: a failed row is held where it is for good,
+/// with every row above it (`holdRow`), and the moving tail starts below
+/// them; a row is confirmed where it sits, the rows above it held; a held
+/// row retried is removed (its id left a hole) and comes back as a new row
+/// at the end; a held row deleted is removed and nothing shifts (ADR 001
+/// amendment "held rows").
+///
+/// Without it (sequential server ids, where a confirmed row's id is the
+/// server's) a failure moves nothing and holds nothing; a row the server
+/// accepts goes to the front first, since it is confirmed at `tip+1`, the
+/// failed rows above it passing below it; a retried row goes to the end.
 @internal
 final class ProvisionalTailOrder {
   /// The order of [chatId]'s tail, written through [target]; [strategy] names
@@ -52,7 +59,12 @@ final class ProvisionalTailOrder {
     required this.chatId,
     required this.strategy,
     required this.target,
+    this.holdsFailed = false,
   });
+
+  /// Whether a failed row is held where it is and a row confirmed where it
+  /// sits; see the class documentation.
+  final bool holdsFailed;
 
   /// The chat.
   final ChatId chatId;
@@ -65,9 +77,13 @@ final class ProvisionalTailOrder {
 
   final List<ClientMessageId> _$rows = [];
 
-  /// Rows that left the moving tail without being confirmed (an appended
-  /// message settled them): their positions, which no longer move.
-  final Map<ClientMessageId, int> _$settled = {};
+  /// Rows that left the moving tail without being confirmed, held where they
+  /// are (a failure held them, or an appended message settled them): their
+  /// positions, which never move.
+  final Map<ClientMessageId, int> _$held = {};
+
+  /// The held rows' positions, read-only.
+  Map<ClientMessageId, int> get held => Map.unmodifiable(_$held);
 
   /// The tail's first position; null while the tail is empty, when it is
   /// read from the rows instead.
@@ -127,7 +143,7 @@ final class ProvisionalTailOrder {
   int? _positionOf(ClientMessageId clientMessageId) {
     final index = _indexOf(clientMessageId);
     if (index >= 0) return _start + index;
-    return _$settled[clientMessageId];
+    return _$held[clientMessageId];
   }
 
   /// See [OutgoingIdStrategy.allocate].
@@ -135,19 +151,43 @@ final class ProvisionalTailOrder {
     ClientMessageId clientMessageId,
     IChatMessage Function(int position) build, {
     required bool restored,
+    int? at,
   }) {
     sync();
     assert(
       _positionOf(clientMessageId) == null,
       'allocate: $clientMessageId already has a position',
     );
-    final first = _start;
-    final position = first + _$rows.length;
-    // A restored row is the user's, but no send of this run: inserted as one,
-    // it would pull a reader scrolled into history down to the tail.
-    target.insertMessage(build(position), followSelf: !restored);
-    _$start = first;
-    _$rows.add(clientMessageId);
+    final int position;
+    if (holdsFailed &&
+        restored &&
+        at != null &&
+        at < target.nextInsertId &&
+        target.isFree(at)) {
+      // Back where it was held, inside the history the host restored (a
+      // position past it would leave a gap): a restored row is no send of
+      // this run.
+      position = at;
+      target.insertMessage(build(position), followSelf: false);
+      _hold(clientMessageId, position);
+    } else {
+      // The next free id, read from the rows: past every row the data source
+      // holds, whatever moved them, so the new row is always the newest and
+      // placing it never needs a reorder.
+      position = target.nextInsertId;
+      if (_$rows.isNotEmpty && position != _start + _$rows.length) {
+        // The rows the order knows are no longer the newest (rows were put
+        // after them without it): they stay where they are, and the tail
+        // starts over at the new row.
+        _settle(OutboxOp.tailSettled);
+      }
+      // A restored row is the user's, but no send of this run: inserted as
+      // one, it would pull a reader scrolled into history down to the tail.
+      target.insertMessage(build(position), followSelf: !restored);
+      if (_$rows.isEmpty) _$start = position;
+      _$rows.add(clientMessageId);
+    }
+    final held = _$held.containsKey(clientMessageId);
     ChatDiagnostics.current.emit(
       ChatEventLevel.debug,
       ChatEventCategory.outbox,
@@ -161,9 +201,48 @@ final class ProvisionalTailOrder {
         'offsetFromTip': position - _tip,
         'strategy': strategy,
         'allocation': restored ? 'restart' : 'new',
+        if (held) 'held': true,
       },
     );
     return position;
+  }
+
+  /// Holds every row of the moving tail where it is and empties it: the rows
+  /// above a confirmed or held row no longer move. Reports [op].
+  void _settle(OutboxOp op, {int incoming = 0, int? scrollId}) {
+    final first = _start;
+    final count = _$rows.length;
+    for (final (index, row) in _$rows.indexed) {
+      _hold(row, first + index);
+    }
+    _$rows.clear();
+    _$start = null;
+    ChatDiagnostics.current.emit(
+      op == OutboxOp.tailSettled
+          ? ChatEventLevel.warning
+          : ChatEventLevel.debug,
+      ChatEventCategory.outbox,
+      op,
+      correlation: ChatCorrelation(
+        chatId: chatId,
+        scrollId: switch (scrollId) {
+          final id? => '$id',
+          null => null,
+        },
+      ),
+      fields: () => {
+        if (op == OutboxOp.incomingAppended) ...{
+          'appendIncoming': true,
+          'incoming': incoming,
+        },
+        'settled': count,
+      },
+    );
+  }
+
+  void _hold(ClientMessageId clientMessageId, int position) {
+    _$held[clientMessageId] = position;
+    target.holdRow(position);
   }
 
   /// Places [messages] before the tail; see [OutgoingIdStrategy.incoming].
@@ -186,47 +265,86 @@ final class ProvisionalTailOrder {
     return true;
   }
 
-  /// Ends the moving tail before an appended message: every row keeps its
-  /// position as settled, and the tail starts over after the message.
+  /// Ends the moving tail before an appended message: every row is held
+  /// where it is, and the tail starts over after the message.
   void settleBeforeAppend(List<IChatMessage> messages) {
     sync();
-    final first = _start;
-    for (final (index, row) in _$rows.indexed) {
-      _$settled[row] = first + index;
-    }
-    final settled = _$rows.length;
-    _$rows.clear();
-    _$start = null;
-    ChatDiagnostics.current.emit(
-      ChatEventLevel.debug,
-      ChatEventCategory.outbox,
+    if (_$rows.isEmpty) return;
+    _settle(
       OutboxOp.incomingAppended,
-      correlation: ChatCorrelation(
-        chatId: chatId,
-        scrollId: switch (messages) {
-          [final first, ...] => '${first.id}',
-          [] => null,
-        },
-      ),
-      fields: () => {
-        'appendIncoming': true,
-        'incoming': messages.length,
-        'settled': settled,
+      incoming: messages.length,
+      scrollId: switch (messages) {
+        [final first, ...] => first.id,
+        [] => null,
       },
     );
   }
 
-  /// See [OutgoingIdStrategy.retry].
-  void retry(ClientMessageId clientMessageId) {
+  /// See [OutgoingIdStrategy.fail].
+  void fail(ClientMessageId clientMessageId) {
+    if (!holdsFailed) return;
     sync();
     final index = _indexOf(clientMessageId);
     if (index < 0) return;
-    if (index == _$rows.length - 1) return;
+    final first = _start;
+    final heldRows = _$rows.sublist(0, index + 1);
+    _$rows.removeRange(0, index + 1);
+    for (final (i, row) in heldRows.indexed) {
+      _hold(row, first + i);
+    }
+    _$start = _$rows.isEmpty ? null : first + index + 1;
+    ChatDiagnostics.current.emit(
+      ChatEventLevel.debug,
+      ChatEventCategory.outbox,
+      OutboxOp.rowHeld,
+      correlation: ChatCorrelation(
+        chatId: chatId,
+        clientMessageId: clientMessageId,
+        scrollId: '${first + index}',
+      ),
+      fields: () => {'held': heldRows.length, 'strategy': strategy},
+    );
+  }
+
+  /// See [OutgoingIdStrategy.retry].
+  int? retry(
+    ClientMessageId clientMessageId,
+    IChatMessage Function(int position) build,
+  ) {
+    sync();
+    if (_$held.remove(clientMessageId) case final from?) {
+      // A held row never moves: it leaves (its id stays a hole) and the
+      // message comes back as a new row at the end.
+      target.removeRows([from]);
+      final to = allocate(clientMessageId, build, restored: false);
+      _counted(TailRebaseReason.retry);
+      ChatDiagnostics.current.emit(
+        ChatEventLevel.debug,
+        ChatEventCategory.outbox,
+        OutboxOp.tailRebased,
+        correlation: ChatCorrelation(
+          chatId: chatId,
+          clientMessageId: clientMessageId,
+          scrollId: '$to',
+        ),
+        fields: () => {
+          'reason': TailRebaseReason.retry.name,
+          'rows': _$rows.length,
+          'inserted': 0,
+          'from': from,
+        },
+      );
+      return to;
+    }
+    final index = _indexOf(clientMessageId);
+    if (index < 0) return null;
+    if (index == _$rows.length - 1) return _positionOf(clientMessageId);
     final before = _positions();
     _$rows
       ..removeAt(index)
       ..add(clientMessageId);
     _rebase(TailRebaseReason.retry, before, clientMessageId: clientMessageId);
+    return _positionOf(clientMessageId);
   }
 
   /// See [OutgoingIdStrategy.remove].
@@ -236,14 +354,16 @@ final class ProvisionalTailOrder {
   /// See [OutgoingIdStrategy.removeAll].
   Set<ClientMessageId> removeAll(List<ClientMessageId> clientMessageIds) {
     sync();
+    // A held row never moves: it leaves through a removal, its id a hole.
+    final heldLeaving = <ClientMessageId, int>{
+      for (final id in clientMessageIds) id: ?_$held.remove(id),
+    };
+    if (heldLeaving.isNotEmpty) target.removeRows([...heldLeaving.values]);
     final leaving = {
       for (final id in clientMessageIds)
         if (_indexOf(id) >= 0) id,
     };
-    for (final id in clientMessageIds) {
-      if (!leaving.contains(id)) _$settled.remove(id);
-    }
-    if (leaving.isEmpty) return leaving;
+    if (leaving.isEmpty) return {...heldLeaving.keys};
     final before = _positions();
     _$rows.removeWhere(leaving.contains);
     _rebase(
@@ -253,17 +373,30 @@ final class ProvisionalTailOrder {
       clientMessageId: leaving.length == 1 ? leaving.single : null,
     );
     if (_$rows.isEmpty) _$start = null;
-    return leaving;
+    return {...heldLeaving.keys, ...leaving};
   }
 
   /// See [OutgoingIdStrategy.confirm].
   int? confirm(ClientMessageId clientMessageId) {
     sync();
-    if (_$settled.remove(clientMessageId) case final position?) {
+    if (_$held.remove(clientMessageId) case final position?) {
+      target.releaseRow(position);
       return position;
     }
     final index = _indexOf(clientMessageId);
     if (index < 0) return null;
+    if (holdsFailed) {
+      // Confirmed where it sits: the rows above it are held there, since a
+      // confirmed row ends the moving tail below them.
+      final first = _start;
+      for (var i = 0; i < index; i++) {
+        _hold(_$rows[i], first + i);
+      }
+      final position = first + index;
+      _$rows.removeRange(0, index + 1);
+      _$start = _$rows.isEmpty ? null : position + 1;
+      return position;
+    }
     if (index > 0) {
       final before = _positions();
       _$rows

@@ -116,7 +116,7 @@ void main() {
     );
     expect(find.textContaining(clientMessageId), findsOneWidget);
     expect(find.textContaining('failed'), findsWidgets);
-    expect(find.textContaining('sequentialServerIds'), findsOneWidget);
+    expect(find.textContaining('localIds'), findsOneWidget);
     expect(find.text('file'), findsOneWidget, reason: 'the journal store');
     expect(find.text('chat.send'), findsOneWidget, reason: 'the publishers');
   });

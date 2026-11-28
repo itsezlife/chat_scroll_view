@@ -35,7 +35,8 @@ typedef FakeTailRebase = ({List<Object> order, List<int> inserted});
 ///
 /// It keeps the data source's rules that a strategy relies on: the
 /// provisional tail is the run of rows down from the newest one whose
-/// [FakeTailMessage.clientMessageId] is set; a move takes a new order of
+/// [FakeTailMessage.clientMessageId] is set and that are not held (a removed
+/// row's hole skipped); a move takes a new order of
 /// exactly those identities (a left-out one leaves) and inserts confirmed
 /// messages at or after the tail's first position, the rows following the
 /// last insert. A move that breaks a rule throws a [StateError] and changes
@@ -59,11 +60,42 @@ final class FakeOutgoingTail implements OutgoingTailTarget {
   /// rows), oldest first.
   final List<int> insertedWithoutFollow = [];
 
+  final Set<int> _$held = {};
+
+  /// The ids of the held rows.
+  Set<int> get held => Set.unmodifiable(_$held);
+
+  /// The ids removed through [removeRows], oldest first. Each stays a hole:
+  /// it is never given to a row again.
+  final List<int> removed = [];
+
   /// The id of the newest row.
   int get newest => _$newest;
 
   @override
   int get nextInsertId => _$newest + 1;
+
+  @override
+  bool isFree(int id) => _$slots[id] == null && !removed.contains(id);
+
+  @override
+  void holdRow(int id) {
+    if (_$slots[id] case FakeTailMessage(clientMessageId: _?)) _$held.add(id);
+  }
+
+  @override
+  void releaseRow(int id) => _$held.remove(id);
+
+  @override
+  void removeRows(List<int> ids) {
+    for (final id in ids) {
+      if (_$slots.remove(id) == null) {
+        throw StateError('removeRows: no row at $id');
+      }
+      _$held.remove(id);
+      removed.add(id);
+    }
+  }
 
   /// The row at [id], or null.
   IChatMessage? at(int id) => _$slots[id];
@@ -116,17 +148,19 @@ final class FakeOutgoingTail implements OutgoingTailTarget {
     _$slots[message.id] = message;
   }
 
-  /// Inserts a new row; [followSelf] false inserts it as a restored row,
+  /// Inserts a new row, after the newest one or into a free slot below it (a
+  /// restored held row); [followSelf] false inserts it as a restored row,
   /// which a reader scrolled up is not pulled down to.
   @override
   void insertMessage(IChatMessage message, {bool followSelf = true}) {
-    if (message.id <= _$newest) {
+    if (message.id <= _$newest && !isFree(message.id)) {
       throw StateError(
-        'insertMessage: ${message.id} is not after the newest ${_$newest}',
+        'insertMessage: ${message.id} is neither after the newest '
+        '${_$newest} nor free',
       );
     }
     _$slots[message.id] = message;
-    _$newest = message.id;
+    if (message.id > _$newest) _$newest = message.id;
     inserted.add(message);
     if (!followSelf) insertedWithoutFollow.add(message.id);
   }
@@ -183,6 +217,9 @@ final class FakeOutgoingTail implements OutgoingTailTarget {
   List<int> _tailPositions() {
     final positions = <int>[];
     for (var id = _$newest; ; id--) {
+      // A removed row's hole is skipped; a held row ends the tail.
+      if (removed.contains(id)) continue;
+      if (_$held.contains(id)) break;
       if (_$slots[id] case FakeTailMessage(clientMessageId: _?)) {
         positions.add(id);
       } else {
