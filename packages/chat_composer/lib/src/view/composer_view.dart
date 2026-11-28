@@ -59,9 +59,11 @@ import 'package:listen/listen.dart' as listen;
 ///   row in place of [ComposerSpec.panel] (`ComposerPanelId.forWriteAccess`),
 ///   built by [panelResolver] when it knows the id, else as a plain text
 ///   node with the host's denial text and [accessAction]. The panel takes
-///   the whole row: no action is drawn and the submit shortcut does
-///   nothing, so a draft is kept but cannot be sent
-///   (`ComposerCapabilityState.offersActions`);
+///   the whole row: no action is drawn, the header strip (a reply, edit
+///   or link preview of the draft) hides with the field and the submit
+///   shortcut does nothing, so a draft is kept but cannot be sent
+///   (`ComposerCapabilityState.offersActions`). The strip comes back with
+///   the field;
 /// - `sending.text` denied locks the field: disabled, the host's denial text
 ///   as its placeholder (after a lock on Android), still focusable and
 ///   announced as not available with that text as its hint, a tap (or
@@ -293,6 +295,11 @@ class _ComposerViewState extends State<ComposerView>
 
   ComposerSpec get _spec => widget.spec;
 
+  // The spec's header, unless a write-access panel takes the row: the strip
+  // belongs to the field it heads, so it hides and comes back with it.
+  ComposerHeader? get _header =>
+      _capabilities.offersActions ? _spec.header : null;
+
   // The countdown last heard, to tell which redraws change the row.
   var _slowState = ComposerSlowModeState.free;
 
@@ -314,12 +321,12 @@ class _ComposerViewState extends State<ComposerView>
   @override
   void initState() {
     super.initState();
-    _shownHeader = _spec.header;
+    _shownHeader = _header;
     _controller.capabilities.addListener(_onCapabilities);
     _controller.slowMode.addListener(_onSlowModeState);
     _reveal = AnimationController(
       vsync: this,
-      value: switch (_spec.header) {
+      value: switch (_header) {
         null => 0,
         _ => 1,
       },
@@ -367,7 +374,8 @@ class _ComposerViewState extends State<ComposerView>
       mounted && widget.panelResolver?.call(context, panel) != null;
 
   void _onCapabilities() {
-    if (mounted) setState(() {});
+    if (!mounted) return;
+    setState(_syncHeader);
   }
 
   // --- Slow mode ---
@@ -446,7 +454,7 @@ class _ComposerViewState extends State<ComposerView>
   // --- Header reveal ---
 
   void _syncHeader() {
-    final header = _spec.header;
+    final header = _header;
     final motion = ChromeMotionScope.of(
       context,
     ).specOf(MotionRole.headerReveal);
@@ -463,7 +471,7 @@ class _ComposerViewState extends State<ComposerView>
 
   void _onRevealStatus(AnimationStatus status) {
     if (status != AnimationStatus.dismissed) return;
-    if (_spec.header != null || _shownHeader == null) return;
+    if (_header != null || _shownHeader == null) return;
     setState(() => _shownHeader = null);
   }
 
@@ -915,11 +923,11 @@ class _DismissHeaderAction extends Action<DismissComposerHeaderIntent> {
 
   @override
   bool isEnabled(DismissComposerHeaderIntent intent) =>
-      _state._spec.header?.onDismiss != null;
+      _state._header?.onDismiss != null;
 
   @override
   Object? invoke(DismissComposerHeaderIntent intent) {
-    _state._spec.header?.onDismiss?.call();
+    _state._header?.onDismiss?.call();
     return null;
   }
 }
