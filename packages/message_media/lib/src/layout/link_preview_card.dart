@@ -5,7 +5,8 @@ import 'package:flutter/foundation.dart';
 /// How wide a link preview card is (the `cardWidth` rule).
 enum LinkPreviewCardWidth {
   /// A card with large media takes the whole budget; any other card its
-  /// widest line plus the insets, within it.
+  /// widest line plus the insets, within it. The bubble's max content
+  /// width caps the budget.
   fillBudget,
 
   /// The media's natural width caps the card; text lines and the button

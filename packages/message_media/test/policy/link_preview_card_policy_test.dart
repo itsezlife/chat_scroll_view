@@ -91,12 +91,14 @@ MediaLayoutInput _input(
   bool reactionsBelow = false,
   TextDirection direction = TextDirection.ltr,
   double width = 400,
+  double? maxContentWidth,
   double timeWidth = 0,
   List<MediaItem> items = const [],
 }) => MediaLayoutInput(
   text: _text,
   items: items,
   availableWidth: width,
+  maxContentWidth: maxContentWidth,
   displaySize: const Size(400, 900),
   captionPosition: caption,
   isOutgoing: outgoing,
@@ -549,6 +551,54 @@ void main() {
       expect(media.rect.left, closeTo(card.rect.left + 10, 1e-9));
       expect(media.rect.height, closeTo((320 - 17) * 600 / 800, 1e-9));
       expect(media.radii, const MediaCornerRadii.all(4));
+    });
+
+    test('the card stays inside a bubble narrower than the budget, less '
+        'the bubble\'s media inset a side, on every platform', () {
+      final long = _page(
+        site: 'A site name long enough to wrap',
+        title: 'A title long enough to wrap the card at any width rule',
+        description: 'A description long enough to wrap at any width ' * 3,
+      );
+      for (final policy in [_android, _ios, _desktop]) {
+        final frame = 300 - 2 * policy.corners.bubbleInset;
+        for (final (page, media) in [
+          (long, 'none'),
+          (_page(photo: _photo(width: 2000, height: 1000)), 'large'),
+          (
+            _page(
+              site: long.siteName,
+              title: long.title,
+              description: long.description.plain,
+              photo: _photo(),
+              hasLargeMedia: false,
+            ),
+            'small',
+          ),
+        ]) {
+          for (final outgoing in [false, true]) {
+            final block = _card(
+              policy,
+              _input(
+                page,
+                width: 412,
+                maxContentWidth: 300,
+                outgoing: outgoing,
+                joinedBelow: false,
+              ),
+            )!;
+            final what =
+                '${policy.family.name}, media $media, '
+                '${outgoing ? 'outgoing' : 'incoming'}';
+            expect(block.rect.right, lessThanOrEqualTo(frame), reason: what);
+            expect(
+              block.card!.rect.right,
+              lessThanOrEqualTo(frame - policy.linkPreview.metrics.outerRight),
+              reason: what,
+            );
+          }
+        }
+      }
     });
 
     test('android: an incoming tailed text bubble sets the card where its '
