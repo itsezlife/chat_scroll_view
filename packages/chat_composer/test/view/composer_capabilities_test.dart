@@ -1,6 +1,7 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_capabilities/testing.dart';
 import 'package:chat_composer/chat_composer.dart';
+import 'package:chat_composer/src/view/composer_header_strip.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:composer_editable/composer_editable.dart';
@@ -359,6 +360,36 @@ void main() {
       await tester.pumpAndSettle();
       expect(send(), findsOneWidget);
       expect(controller.text.text, 'draft');
+    });
+
+    testWidgets('a draft header hides with the row under a panel and comes '
+        'back with the field', (tester) async {
+      await tester.pumpWidget(
+        composerHarness(
+          ComposerView(
+            controller: controller,
+            capabilities: source,
+            spec: ComposerSpec(
+              header: ComposerHeader.linkPreview(
+                url: Uri.parse('https://example.com'),
+              ),
+              actions: actions(),
+            ),
+            autofocus: false,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      Finder strip() => find.byType(ComposerHeaderStrip);
+      expect(strip(), findsOneWidget);
+
+      source.update(writeAccess: const WriteAccess.readOnly());
+      await tester.pumpAndSettle();
+      expect(strip(), findsNothing);
+
+      source.update(writeAccess: const WriteAccess.canWrite());
+      await tester.pumpAndSettle();
+      expect(strip(), findsOneWidget);
     });
   });
 

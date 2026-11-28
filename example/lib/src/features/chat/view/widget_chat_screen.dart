@@ -1925,8 +1925,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                         // A fresh outgoing row appears as its platform does.
                         child: DemoRowAppearanceScope(
                           atBottom: () => _controller.isAtTail.value,
-                          child: ChatScrollView(
+                          builder: (context, rowSlide) => ChatScrollView(
                             reverse: true,
+                            rowSlide: rowSlide,
                             dataSource: _dataSource!,
                             controller: _controller,
                             selectionController: _selection,

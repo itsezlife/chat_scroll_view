@@ -132,6 +132,7 @@ import 'widgets/chat_prefetch_test.dart' as chat_prefetch_test;
 import 'widgets/chat_rebase_row_state_test.dart' as chat_rebase_row_state_test;
 import 'widgets/chat_rebase_tail_test.dart' as chat_rebase_tail_test;
 import 'widgets/chat_row_chrome_test.dart' as chat_row_chrome_test;
+import 'widgets/chat_row_slide_test.dart' as chat_row_slide_test;
 import 'widgets/chat_rtl_test.dart' as chat_rtl_test;
 import 'widgets/chat_scroll_physics_test.dart'
     as widgets_chat_scroll_physics_test;
@@ -406,6 +407,7 @@ void main() {
   );
   group('widgets/chat_rebase_tail_test.dart', chat_rebase_tail_test.main);
   group('widgets/chat_row_chrome_test.dart', chat_row_chrome_test.main);
+  group('widgets/chat_row_slide_test.dart', chat_row_slide_test.main);
   group('widgets/chat_rtl_test.dart', chat_rtl_test.main);
   group(
     'widgets/chat_scroll_physics_test.dart',

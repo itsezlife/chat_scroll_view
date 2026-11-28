@@ -68,6 +68,10 @@ _Avoid_: Bottom sheet, FAB inset (when they are not reserving the band), message
 The on-screen slice of content used as the reading-position reference after a delete.
 _Avoid_: Cache extent, build zone
 
+**Row slide**:
+A host's paint-only displacement of every message row (`ChatScrollView.rowSlide`): the rows are drawn that far below their laid-out place, as when they slide up from below while a fresh own row lands at the tail. The viewport draws, hit-tests and keeps built the rows the slide shows; it never moves the **Anchor origin**.
+_Avoid_: List shift, scroll offset, animated offset, row translation per widget
+
 **Band gap match**:
 The layout step that, while a delete is being recovered, nudges the scroll so the gap under the **visible band** matches its pre-delete gap (within 8 logical px), before and once after the boundary clamp.
 _Avoid_: Gap fix, delete nudge

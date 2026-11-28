@@ -155,6 +155,7 @@ class ChatScrollView extends RenderObjectWidget {
     this.selectionChromeBuilder,
     this.bottomPadding,
     this.topPadding,
+    this.rowSlide,
     this.dateSeparatorBuilder,
     this.groupBy,
     this.dayHeaderDelegate = const ChatFadingDayHeader(),
@@ -318,6 +319,22 @@ class ChatScrollView extends RenderObjectWidget {
   /// row is then re-placed against the new edge, so top chrome that appears
   /// before the reader first scrolls does not cover it.
   final ValueListenable<double>? topPadding;
+
+  /// How far below its laid-out place every message row is drawn, in
+  /// logical pixels: a host's motion of the whole list, such as the rows
+  /// sliding up from below as a fresh own row lands at the tail (the list
+  /// pins the row at once, every row moves up by its height, and the host
+  /// draws them that much lower and eases the value back to 0). Negative
+  /// draws the rows higher.
+  ///
+  /// The viewport draws and hit-tests the rows (their row chrome, the
+  /// highlight wash and chunk-error tiles with them) at the slide, and keeps
+  /// the rows it draws into the viewport built and painted; a frame of the
+  /// slide repaints and lays nothing out again. The floating day header,
+  /// the scrollbar and the overlay do not slide. The host may start the
+  /// slide during the fresh row's first layout; the rows then show at their
+  /// slid place from that frame.
+  final ValueListenable<double>? rowSlide;
 
   /// When non-null, enables message grouping: an inline separator above the
   /// first message of each group plus a floating header for the topmost group.
@@ -599,6 +616,7 @@ class ChatScrollView extends RenderObjectWidget {
         reverse: reverse,
         bottomPadding: bottomPadding,
         topPadding: topPadding,
+        rowSlide: rowSlide,
         groupBy: _effectiveGroupBy,
         dayHeaderDelegate: dayHeaderDelegate,
         scrollActivityTiming: scrollActivityTiming,
@@ -638,6 +656,7 @@ class ChatScrollView extends RenderObjectWidget {
       ..reverse = reverse
       ..bottomPadding = bottomPadding
       ..topPadding = topPadding
+      ..rowSlide = rowSlide
       ..groupBy = _effectiveGroupBy
       ..dayHeaderDelegate = dayHeaderDelegate
       ..scrollActivityTiming = scrollActivityTiming

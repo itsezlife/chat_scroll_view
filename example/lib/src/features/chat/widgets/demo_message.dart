@@ -231,25 +231,21 @@ class DemoMessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     // The pill of the user's own message follows its status, which may
     // change while the row stays as it is; a fresh one appears as its
-    // platform does. Every row follows the list's slide.
+    // platform does.
     if (outbox case final outbox? when _isOutgoing(message.sender)) {
-      return DemoShiftedRow(
-        child: DemoOutgoingRowAppearance(
-          outbox: outbox,
-          messageId: message.id,
-          child: ListenableBuilder(
-            listenable: outbox.deliveryChanges,
-            builder: (context, _) =>
-                _build(context, outbox.deliveryOf(message.id)),
-          ),
+      return DemoOutgoingRowAppearance(
+        outbox: outbox,
+        messageId: message.id,
+        child: ListenableBuilder(
+          listenable: outbox.deliveryChanges,
+          builder: (context, _) =>
+              _build(context, outbox.deliveryOf(message.id)),
         ),
       );
     }
-    return DemoShiftedRow(
-      child: _build(
-        context,
-        _isOutgoing(message.sender) ? DemoDelivery.read : null,
-      ),
+    return _build(
+      context,
+      _isOutgoing(message.sender) ? DemoDelivery.read : null,
     );
   }
 

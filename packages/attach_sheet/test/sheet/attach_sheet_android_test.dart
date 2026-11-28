@@ -466,6 +466,36 @@ void main() {
       expect(host.calls.last, 'restoreKeyboard');
     });
 
+    testWidgets("opened as the host's keyboard goes, the sheet springs up "
+        'from the bottom edge to its rest over the whole window', (
+      tester,
+    ) async {
+      addTearDown(tester.view.resetViewInsets);
+      void inset(double bottom) => tester.view.viewInsets = FakeViewPadding(
+        bottom: bottom * tester.view.devicePixelRatio,
+      );
+      inset(300);
+      final rig = await SheetRig.open(tester, policy: policy, settle: false);
+      // The open starts on the frame after the sheet's first layout, its
+      // whole height below the rest over the whole window.
+      await tester.pump();
+      await tester.pump();
+      expect(rig.top, closeTo(rest + 800, 1), reason: 'opens from the edge');
+      // The host's keyboard goes down over the open's first frames.
+      final tops = [rig.top];
+      for (final bottom in const <double>[240, 160, 80, 0]) {
+        inset(bottom);
+        await tester.pump(const Duration(milliseconds: 16));
+        tops.add(rig.top);
+      }
+      expect(tops.last, greaterThan(rest + 100), reason: 'still on its way');
+      for (var i = 1; i < tops.length; i++) {
+        expect(tops[i], lessThanOrEqualTo(tops[i - 1]), reason: 'frame $i');
+      }
+      await tester.pumpAndSettle();
+      expect(rig.top, closeTo(rest, 0.5));
+    });
+
     testWidgets('no keyboard at open, none after', (tester) async {
       final host = RecordingHost();
       final rig = await SheetRig.open(tester, policy: policy, host: host);
