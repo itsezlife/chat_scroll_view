@@ -1,5 +1,6 @@
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart' show PlatformException;
 import 'package:mpx_core/mpx_core.dart' show TrackedTransfers;
 import 'package:mpx_library/mpx_library.dart';
 
@@ -13,7 +14,8 @@ enum ChatSaveOp implements DiagnosticOp {
   /// could not be read): `transfers` whether `saveContent` can download
   /// through tracked transfers, `subfolder` whether the host names a
   /// sub-folder, `define` the Apple save define (`on`, `off`, `notNeeded`
-  /// elsewhere, `unknown` when the read failed).
+  /// elsewhere, `unknown` when the read failed, with the failure's
+  /// `errorType` and, for a platform error, its `errorCode`).
   saverWired,
 
   /// The maintainer saved the demo item from the save debug panel (info):
@@ -66,7 +68,7 @@ typedef MediaSaverStarter = MediaSaver Function({TrackedTransfers? transfers});
 abstract final class ChatSaveWiring {
   /// The sub-folder of Downloads (and, on Android, of the gallery's
   /// collections) the example's saves go into: the host's name, not the
-  /// package's (spec S13).
+  /// package's.
   static const String subfolder = 'Chat Scroll View';
 
   /// The example's Downloads destination, in its [subfolder].
@@ -111,12 +113,17 @@ abstract final class ChatSaveWiring {
       failure == null ? ChatEventLevel.info : ChatEventLevel.warning,
       ChatEventCategory.save,
       ChatSaveOp.saverWired,
-      error: failure,
       stackTrace: failureStack,
       fields: () => {
         'transfers': transfers,
         'subfolder': subfolder.isNotEmpty,
         'define': define,
+        // The error's type and code: a platform error's message is native
+        // text that can hold a path.
+        if (failure != null)
+          'errorType': ChatEvent.clip(failure.runtimeType.toString()),
+        if (failure case PlatformException(:final code))
+          'errorCode': ChatEvent.clip(code),
       },
     );
   }
