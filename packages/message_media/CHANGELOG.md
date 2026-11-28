@@ -58,7 +58,9 @@ their changes.
   `LinkPreviewMediaSizeRule.offersSwitch` says whether a draft may switch a
   page's media size: for any shrinkable photo on Android, and on iOS and
   desktop only for a page whose media is large by default
-  (`hasLargeMedia`).
+  (`hasLargeMedia`). The card stays inside its bubble: every width rule is
+  capped by the bubble's max content width, less the bubble's media inset
+  a side.
 
 ### The paint
 

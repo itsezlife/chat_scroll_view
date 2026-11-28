@@ -282,6 +282,8 @@ import 'widgets/emoji_selection_clear_test.dart' as emoji_selection_clear_test;
 import 'widgets/glyph_warmup_test.dart' as glyph_warmup_test;
 import 'widgets/large_emoji_limit_button_test.dart'
     as large_emoji_limit_button_test;
+import 'widgets/link_preview_card_containment_test.dart'
+    as link_preview_card_containment_test;
 import 'widgets/lottie_sticker_message_test.dart'
     as lottie_sticker_message_test;
 import 'widgets/message_emoji_packs_test.dart' as message_emoji_packs_test;
@@ -790,6 +792,10 @@ void main() {
   group('widgets/demo_emoji_message_test.dart', demo_emoji_message_test.main);
   group('widgets/chat_media_viewer_test.dart', chat_media_viewer_test.main);
   group('widgets/demo_media_bubble_test.dart', demo_media_bubble_test.main);
+  group(
+    'widgets/link_preview_card_containment_test.dart',
+    link_preview_card_containment_test.main,
+  );
   group('widgets/demo_message_bodies_test.dart', demo_message_bodies_test.main);
   group(
     'widgets/demo_message_edit_transition_test.dart',
