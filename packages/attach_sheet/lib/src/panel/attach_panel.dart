@@ -731,11 +731,15 @@ final class AttachMenuEntry {
 /// entries over a scrim, placed next to the control that opened it.
 abstract final class AttachMenu {
   /// Shows [entries] next to [anchor] (global) and runs the chosen one.
+  ///
+  /// A raised keyboard (the caption's) goes down as it opens and stays down
+  /// when it closes ([SurfaceKeyboard.closeForOpen]).
   static Future<void> show(
     BuildContext context, {
     required Rect anchor,
     required List<AttachMenuEntry> entries,
   }) async {
+    SurfaceKeyboard.closeForOpen();
     final chosen = await Navigator.of(context).push<AttachMenuEntry>(
       PageRouteBuilder<AttachMenuEntry>(
         opaque: false,

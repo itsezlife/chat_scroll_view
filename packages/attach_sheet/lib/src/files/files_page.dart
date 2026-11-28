@@ -103,6 +103,9 @@ class _FilesViewState extends State<_FilesView> {
   Future<void> _pickFromGallery() async {
     final library = widget.library;
     if (library == null) return;
+    // The gallery is a page over the files page: the caption's keyboard
+    // goes down and does not come back with the files page.
+    SurfaceKeyboard.closeForOpen();
     final send = await Navigator.of(context).push<bool>(
       PageRouteBuilder<bool>(
         pageBuilder: (context, _, _) => ChromeTextRoot(

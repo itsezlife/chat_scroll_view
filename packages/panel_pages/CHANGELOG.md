@@ -6,6 +6,13 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (keyboard across surfaces)
+
+- `PackSheet.show` closes a raised keyboard as the sheet opens, and closing
+  it gives nothing back (`SurfaceKeyboard.closeForOpen`). Before, the host's
+  field kept its focus and keyboard under the sheet. A field a panel holds
+  in the keyboard's place (`SurfaceKeyboard.holdFocus`) keeps its focus.
+
 ### Changed (content preview backdrop)
 
 - `ContentPreviewSession` draws its still and dim through chrome_foundation's

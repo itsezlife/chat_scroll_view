@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'box/attach_surface_keyboard_test.dart' as attach_surface_keyboard_test;
 import 'box/confirm_box_test.dart' as confirm_box_test;
 import 'files/files_page_test.dart' as files_page_test;
 import 'gallery/gallery_captures_test.dart' as gallery_captures_test;
@@ -31,6 +32,10 @@ import 'sheet/attach_sheet_morph_test.dart' as attach_sheet_morph_test;
 import 'sheet/attach_sheet_text_test.dart' as attach_sheet_text_test;
 
 void main() {
+  group(
+    'box/attach_surface_keyboard_test.dart',
+    attach_surface_keyboard_test.main,
+  );
   group('box/confirm_box_test.dart', confirm_box_test.main);
   group('files/files_page_test.dart', files_page_test.main);
   group('gallery/gallery_captures_test.dart', gallery_captures_test.main);

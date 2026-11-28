@@ -27,6 +27,10 @@ typedef ItemThumbnailBuilder =
 abstract final class ConfirmBox {
   /// Shows the box of [controller] and completes with its outcome: a send,
   /// or a cancel with the caption to give back to the composer.
+  ///
+  /// A raised keyboard goes down as it opens, and nothing gives it back
+  /// when it closes ([SurfaceKeyboard.closeForOpen]): the host refocuses
+  /// its field on purpose if it wants typing to go on.
   static Future<AttachOutcome> show(
     BuildContext context, {
     required ConfirmBoxController controller,
@@ -35,6 +39,7 @@ abstract final class ConfirmBox {
   }) async {
     final style = controller.style;
     final speed = ChromeMotionScope.of(context).speed;
+    SurfaceKeyboard.closeForOpen();
     final outcome = await Navigator.of(context).push<AttachOutcome>(
       PageRouteBuilder<AttachOutcome>(
         opaque: false,

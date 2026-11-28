@@ -3,7 +3,8 @@
 /// **Seam:** [PackSheet.show] over a navigator under the chrome scopes, with
 /// a host page holding a focused text field (the composer's) and a keyboard
 /// in the view insets; observed through the sheet's text style, the field's
-/// focus, where the sheet sits and whether the route is still up.
+/// focus (let go as the sheet opens, unless a panel in the keyboard's place
+/// holds it), where the sheet sits and whether the route is still up.
 library;
 
 import 'dart:async';
@@ -120,12 +121,32 @@ void main() {
         expect(style.decoration, TextDecoration.none);
       });
 
-      testWidgets('the focused field keeps focus', (tester) async {
+      testWidgets('a focused field lets go as the sheet opens, and closing '
+          'it gives nothing back', (tester) async {
         await pumpHome(tester, insets: keyboard);
         field.requestFocus();
         await tester.pump();
 
         await open(tester, arrangement);
+        expect(field.hasFocus, isFalse);
+
+        await Navigator.maybePop(home);
+        await tester.pumpAndSettle();
+        expect(field.hasFocus, isFalse);
+        expect(tester.testTextInput.isVisible, isFalse);
+      });
+
+      testWidgets('a field held by a panel in the keyboard\'s place keeps '
+          'its focus across the sheet', (tester) async {
+        await pumpHome(tester);
+        field.requestFocus();
+        await tester.pump();
+        final hold = SurfaceKeyboard.holdFocus(() => true);
+        addTearDown(hold.release);
+
+        await open(tester, arrangement);
+        await Navigator.maybePop(home);
+        await tester.pumpAndSettle();
 
         expect(field.hasFocus, isTrue);
       });

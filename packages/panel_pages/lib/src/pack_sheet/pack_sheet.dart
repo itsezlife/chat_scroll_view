@@ -144,6 +144,10 @@ abstract final class PackSheet {
   ///
   /// [layer] puts the host's own layer over the sheet's (a bulletin host):
   /// see [PackSheetLayerBuilder].
+  ///
+  /// The keyboard goes down as the sheet opens and stays down when it
+  /// closes; a field a panel holds in the keyboard's place keeps its focus
+  /// ([SurfaceKeyboard.closeForOpen]).
   static Future<void> show(
     BuildContext context, {
     required PanelArrangement arrangement,
@@ -151,6 +155,7 @@ abstract final class PackSheet {
     PackSheetLayerBuilder? layer,
   }) {
     final speed = ChromeMotionScope.maybeOf(context)?.speed;
+    SurfaceKeyboard.closeForOpen();
     return switch (arrangement) {
       PanelArrangement.touch => Navigator.of(
         context,

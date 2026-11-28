@@ -12,6 +12,7 @@ import 'app/app_binding_test.dart' as app_binding_test;
 import 'app/app_chrome_text_test.dart' as app_chrome_text_test;
 import 'app/app_platform_policy_test.dart' as app_platform_policy_test;
 import 'app/app_services_test.dart' as app_services_test;
+import 'app/app_surface_keyboard_test.dart' as app_surface_keyboard_test;
 import 'app/boot_test.dart' as boot_test;
 import 'app/cache_directory_test.dart' as cache_directory_test;
 import 'app/demo_media_loading_style_test.dart'
@@ -351,6 +352,7 @@ void main() {
   group('app/app_chrome_text_test.dart', app_chrome_text_test.main);
   group('app/app_platform_policy_test.dart', app_platform_policy_test.main);
   group('app/app_services_test.dart', app_services_test.main);
+  group('app/app_surface_keyboard_test.dart', app_surface_keyboard_test.main);
   group('app/boot_test.dart', boot_test.main);
   group(
     'app/demo_media_loading_style_test.dart',

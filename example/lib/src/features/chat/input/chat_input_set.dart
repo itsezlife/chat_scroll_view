@@ -507,6 +507,13 @@ final class ChatInputSet {
       linkPreview.dispose();
       rethrow;
     }
+    // While the panel stands in the keyboard's place the composer keeps its
+    // focus with no keyboard: a surface opened over the panel (a pack sheet,
+    // a dialog from it) leaves that focus to the panel, which gives the
+    // keyboard back by its own hand-off.
+    _focusHold = SurfaceKeyboard.holdFocus(
+      () => !_disposed && panelReplacesKeyboard && composer.hasFocus,
+    );
   }
 
   // The desktop popup: 345 wide, nine columns of 37, a solid panel with
@@ -644,6 +651,7 @@ final class ChatInputSet {
   ChatPreImeBackClaim? _backClaim;
   PanelAutoHideHold? _autoHideHold;
   var _wasVisible = false;
+  late final SurfaceKeyboardHold _focusHold;
   var _disposed = false;
   var _searchWantedFocus = false;
   ChatDraftSync? _draftSync;
@@ -1414,6 +1422,7 @@ final class ChatInputSet {
     _draftSync?.dispose();
     _draftSync = null;
     _disposed = true;
+    _focusHold.release();
     _messages?.removeMutationListener(_onMessages);
     _messages = null;
     _backClaim?.pop();

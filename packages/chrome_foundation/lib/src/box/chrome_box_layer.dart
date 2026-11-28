@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chrome_foundation/src/keyboard/surface_keyboard.dart';
 import 'package:flutter/widgets.dart';
 
 /// One modal layer that hosts a stack of boxes: one barrier and one route for
@@ -49,6 +50,9 @@ final class ChromeBoxLayer extends PopupRoute<Object?> {
 
   /// Pushes a [ChromeBoxLayer] over [context]'s navigator; completes when the
   /// layer has gone, with what its first box closed with.
+  ///
+  /// The keyboard goes down as it opens and stays down when it closes
+  /// ([SurfaceKeyboard.closeForOpen]).
   static Future<T?> open<T>(
     BuildContext context, {
     required WidgetBuilder builder,
@@ -60,6 +64,7 @@ final class ChromeBoxLayer extends PopupRoute<Object?> {
     RouteSettings? settings,
     TransitionBuilder? overlay,
   }) async {
+    SurfaceKeyboard.closeForOpen();
     final result = await Navigator.of(context).push(
       ChromeBoxLayer(
         builder: builder,
