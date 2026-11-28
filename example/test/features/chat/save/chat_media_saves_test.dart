@@ -304,6 +304,37 @@ void main() {
       ]);
     });
 
+    test('an item with a type but no name is named by its type\'s '
+        'extension', () {
+      final saves = savesOn(ChatSaveEntries.android);
+      final names = <String>[];
+      for (final (index, (kind, mimeType)) in [
+        (MediaItemKind.file, 'image/svg+xml'),
+        (MediaItemKind.video, 'video/quicktime'),
+        (MediaItemKind.video, 'video/x-matroska'),
+        (MediaItemKind.photo, 'image/jpeg; charset=binary'),
+        (MediaItemKind.file, 'audio/mpeg'),
+        (MediaItemKind.file, 'application/x-unknown-thing'),
+      ].indexed) {
+        saves.save(
+          10 + index,
+          [_item('${10 + index}.0', kind, mimeType: mimeType)],
+          ChatSaveEntries.android.file,
+          source: ChatSaveSource.menu,
+        );
+        names.add(saver.contentBatches.last.requests.single.name);
+      }
+
+      expect(names, [
+        'file.svg',
+        'video.mov',
+        'video.mkv',
+        'photo.jpg',
+        'file.mp3',
+        'file.bin',
+      ]);
+    });
+
     test('an album and a selection are one job each', () {
       final saves = savesOn(ChatSaveEntries.android);
       saves.save(

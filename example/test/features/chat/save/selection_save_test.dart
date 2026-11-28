@@ -114,6 +114,34 @@ void main() {
     });
   });
 
+  testWidgets('the bar asks for its entry when the selection changes, '
+      'never from a frame of its build', (tester) async {
+    var asked = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: SelectionAppBar(
+            selection: selection,
+            saveEntryOf: (ids) {
+              asked++;
+              return ChatSaveEntries.android.selection;
+            },
+            onSave: (_) {},
+          ),
+        ),
+      ),
+    );
+    selection.startSelection(2);
+    // The bar slides in over many frames, each a build.
+    await tester.pumpAndSettle();
+    final afterStart = asked;
+    expect(afterStart, lessThanOrEqualTo(1));
+
+    selection.replaceSelectedIds({2, 3});
+    await tester.pumpAndSettle();
+    expect(asked, afterStart + 1, reason: 'one ask per selection change');
+  });
+
   testWidgets('iOS and desktop offer no selection save', (tester) async {
     for (final entries in [ChatSaveEntries.iOS, ChatSaveEntries.desktop]) {
       await pumpBar(tester, entries);

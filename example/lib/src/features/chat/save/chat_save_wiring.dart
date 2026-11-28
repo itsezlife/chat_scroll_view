@@ -20,7 +20,7 @@ enum ChatSaveOp implements DiagnosticOp {
 
   /// The maintainer saved the demo item from the save debug panel (info):
   /// `destination`, with the save job as `jobId`; at warning, with the
-  /// error and no job, when the demo item could not be read.
+  /// error's `errorType` and no job, when the demo item could not be read.
   debugSave,
 
   /// A menu or the selection bar offers a save entry (debug): the items'
