@@ -70,40 +70,18 @@ final class FakeOutgoingIdStrategy implements OutgoingIdStrategy {
   int allocate(
     ClientMessageId clientMessageId,
     IChatMessage Function(int position) row, {
-    bool failed = false,
     bool restored = false,
   }) {
     calls.add(
-      [
-        'allocate $clientMessageId',
-        if (failed) 'failed',
-        if (restored) 'restored',
-      ].join(' '),
+      ['allocate $clientMessageId', if (restored) 'restored'].join(' '),
     );
-    return _order.allocate(
-      clientMessageId,
-      row,
-      failed: failed,
-      restored: restored,
-    );
+    return _order.allocate(clientMessageId, row, restored: restored);
   }
 
   @override
   bool incoming(List<IChatMessage> messages) {
     calls.add('incoming ${messages.map((message) => message.id).join(' ')}');
     return _order.insertBefore(messages);
-  }
-
-  @override
-  void publishStart(ClientMessageId clientMessageId) {
-    calls.add('publishStart $clientMessageId');
-    _order.publishStart(clientMessageId);
-  }
-
-  @override
-  void fail(ClientMessageId clientMessageId) {
-    calls.add('fail $clientMessageId');
-    _order.fail(clientMessageId);
   }
 
   @override

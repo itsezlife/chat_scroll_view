@@ -17,51 +17,50 @@ void main() {
     strategy = SequentialServerIds(chatId: const ChatId('c1'), tail: tail);
   });
 
-  void allocate(String id, {bool failed = false, bool restored = false}) =>
-      strategy.allocate(
-        ClientMessageId(id),
-        (position) => FakeTailMessage(position, id),
-        failed: failed,
-        restored: restored,
-      );
+  void allocate(String id, {bool restored = false}) => strategy.allocate(
+    ClientMessageId(id),
+    (position) => FakeTailMessage(position, id),
+    restored: restored,
+  );
 
   test('is named sequentialServerIds', () {
     expect(strategy.name, 'sequentialServerIds');
   });
 
   group('proposedId', () {
-    test('is tip+1, the publishing row\'s position', () {
-      allocate('a');
-      allocate('b');
-      strategy.publishStart(const ClientMessageId('b'));
+    test('is tip+1, the next server id, not the row\'s position: a new row '
+        'below the rows of failed messages still proposes tip+1', () {
+      allocate('failed1');
+      allocate('failed2');
+      allocate('c');
 
+      expect(strategy.positionOf(const ClientMessageId('c')), 103);
       expect(strategy.proposedId, 101);
-      expect(
-        strategy.positionOf(const ClientMessageId('b')),
-        strategy.proposedId,
-      );
     });
 
     test('is read at publish time: tip+1 after an incoming message', () {
       allocate('a');
       final atCreation = strategy.proposedId;
 
-      strategy
-        ..incoming([FakeTailMessage(101)])
-        ..publishStart(const ClientMessageId('a'));
+      strategy.incoming([FakeTailMessage(101)]);
 
       expect(atCreation, 101);
       expect(strategy.proposedId, 102);
       expect(strategy.positionOf(const ClientMessageId('a')), 102);
     });
 
-    test('is the accepted id once confirmed', () {
-      allocate('a');
+    test('is the id the row is confirmed at, wherever it sat: the rows '
+        'above it pass below it, so it confirms at the server\'s id', () {
+      allocate('failed');
       allocate('b');
-      strategy.publishStart(const ClientMessageId('b'));
       final proposed = strategy.proposedId;
 
       expect(strategy.confirm(const ClientMessageId('b')), proposed);
+      tail.update(FakeTailMessage(101));
+
+      expect(tail.provisional, ['failed']);
+      expect(strategy.positionOf(const ClientMessageId('failed')), 102);
+      expect(strategy.proposedId, 102);
     });
   });
 
@@ -105,9 +104,9 @@ void main() {
       },
     );
 
-    test('positionAllocated reports the position after failed rows sink', () {
+    test('positionAllocated reports a new row below every row in the '
+        'tail', () {
       allocate('a');
-      strategy.fail(const ClientMessageId('a'));
       final diagnostics = RecordingDiagnostics.install();
 
       allocate('b');
@@ -117,7 +116,7 @@ void main() {
         const ChatCorrelation(
           chatId: 'c1',
           clientMessageId: 'b',
-          scrollId: '101',
+          scrollId: '102',
         ),
       );
     });
@@ -128,7 +127,7 @@ void main() {
       allocate('c');
       final diagnostics = RecordingDiagnostics.install();
 
-      strategy.publishStart(const ClientMessageId('c'));
+      strategy.confirm(const ClientMessageId('c'));
 
       expect(diagnostics.whereOp(OutboxOp.tailRebased), [
         for (final (id, from, to) in [
@@ -145,7 +144,7 @@ void main() {
               scrollId: '$to',
             ),
             fields: {
-              'reason': 'publishStart',
+              'reason': 'confirm',
               'rows': 3,
               'inserted': 0,
               'from': from,
@@ -205,17 +204,16 @@ void main() {
       ]);
     });
 
-    test('tailRebased reasons: failedSink, retry, restart', () {
+    test('tailRebased reasons: retry and confirm; a new or restored row '
+        'moves nothing', () {
       allocate('a');
       allocate('b');
-      allocate('x');
+      allocate('c');
       final diagnostics = RecordingDiagnostics.install();
 
       strategy
-        ..fail(const ClientMessageId('a'))
-        ..fail(const ClientMessageId('b'))
-        ..retry(const ClientMessageId('b'));
-      allocate('c', failed: true);
+        ..retry(const ClientMessageId('a'))
+        ..confirm(const ClientMessageId('a'));
       allocate('d', restored: true);
       allocate('e');
 
@@ -224,7 +222,7 @@ void main() {
           for (final event in diagnostics.whereOp(OutboxOp.tailRebased))
             event.fields['reason'],
         },
-        {'failedSink', 'retry', 'restart'},
+        {'retry', 'confirm'},
       );
     });
 

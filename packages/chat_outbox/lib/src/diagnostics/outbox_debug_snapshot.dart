@@ -230,7 +230,7 @@ final class OutboxDebugCounters {
   /// Sends accepted.
   final int accepted;
 
-  /// Tail rebases by reason (`incoming`, `publishStart`, `failedSink`, …).
+  /// Tail rebases by reason (`incoming`, `confirm`, `retry`, …).
   final Map<String, int> rebases;
 
   /// Publish conflicts answered.

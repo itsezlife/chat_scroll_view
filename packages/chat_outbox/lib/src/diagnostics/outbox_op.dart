@@ -51,8 +51,8 @@ enum OutboxOp implements DiagnosticOp {
   positionAllocated,
 
   /// The provisional tail moved in one `rebaseTail` (debug), with `reason`
-  /// (`incoming`, `publishStart`, `failedSink`, `retry`, `restart`,
-  /// `removed`, `fetch`), `rows` in the tail after it and `inserted` confirmed
+  /// (`incoming`, `confirm`, `retry`, `removed`, `fetch`), `rows` in the
+  /// tail after it and `inserted` confirmed
   /// messages on every event of the move.
   ///
   /// One event per row whose position changed, with its client message id,
@@ -183,8 +183,8 @@ enum OutboxOp implements DiagnosticOp {
   /// form); the job's id in the ids, never its tag.
   foreignJob,
 
-  /// An outgoing message's job failed, and its row sank below every sending
-  /// row (warning): `reason` (`network`, `rejected`, `denied`,
+  /// An outgoing message's job failed, its row staying where it is
+  /// (warning): `reason` (`network`, `rejected`, `denied`,
   /// `sourceLost`, `tooLarge`, `unknown`; never a rejection's code),
   /// `stage` (`prepare`, `upload`, `publish`) and `itemsFailed`, the job's
   /// items that failed.

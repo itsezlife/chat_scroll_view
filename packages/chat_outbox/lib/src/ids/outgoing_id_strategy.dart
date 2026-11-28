@@ -8,10 +8,12 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 /// The provisional tail is the run of outgoing rows after the newest
 /// confirmed message, at `tip+1 … tip+k`. A row's id there is a position, not
 /// its identity: the identity is the client message id, and every method
-/// here names a row by it. Sending rows keep creation order among
-/// themselves; failed rows sit below every sending row, in creation order
-/// among themselves, so a failed message always sits at the bottom of the
-/// chat.
+/// here names a row by it. The rows keep the order they were placed in: a
+/// failed message's row stays where it is and a new row goes below every
+/// row. A retried row moves to the end. A row the server accepts is
+/// confirmed at `tip+1`, the rows still waiting above it (failed messages)
+/// passing below it: a confirmed message cannot sit below an unconfirmed
+/// row.
 ///
 /// A strategy belongs to one chat and writes through that chat's
 /// [OutgoingTailTarget]: a new row with an insert, every move with one
@@ -35,9 +37,8 @@ abstract interface class OutgoingIdStrategy {
   /// position first.
   List<ClientMessageId> get tail;
 
-  /// The moves of the tail so far by reason (`incoming`, `publishStart`,
-  /// `failedSink`, `retry`, `restart`, `removed`, `fetch`), for the debug
-  /// snapshot.
+  /// The moves of the tail so far by reason (`incoming`, `confirm`, `retry`,
+  /// `removed`, `fetch`), for the debug snapshot.
   Map<String, int> get rebases;
 
   /// The current position of the row [clientMessageId], or null when the
@@ -61,16 +62,13 @@ abstract interface class OutgoingIdStrategy {
   /// Places a new outgoing row [clientMessageId] and returns its position.
   ///
   /// [row] builds the host's message for the position the row is inserted
-  /// at; the strategy inserts it. A sending row goes after the other sending
-  /// rows, so when failed rows sit at the bottom it is inserted at the end
-  /// and they sink below it in the same frame. A [failed] row goes to the
-  /// bottom. [restored] marks a row placed again after a restart, which
-  /// takes a fresh position like a new one: the caller allocates the sending
-  /// rows first, then the failed ones, each in creation order.
+  /// at; the strategy inserts it after every row of the tail, failed ones
+  /// included, in one insert. [restored] marks a row placed again after a
+  /// restart, which takes a fresh position like a new one: the caller
+  /// allocates the restored rows in creation order, failed or not.
   int allocate(
     ClientMessageId clientMessageId,
     IChatMessage Function(int position) row, {
-    bool failed = false,
     bool restored = false,
   });
 
@@ -85,17 +83,8 @@ abstract interface class OutgoingIdStrategy {
   /// the host then inserts [messages] itself as usual.
   bool incoming(List<IChatMessage> messages);
 
-  /// The row [clientMessageId] starts publishing: it moves to `tip+1`,
-  /// above every other row, so the message the server accepts sits right
-  /// after the tip.
-  void publishStart(ClientMessageId clientMessageId);
-
-  /// The row [clientMessageId] failed: it sinks below every sending row,
-  /// among the failed rows in creation order.
-  void fail(ClientMessageId clientMessageId);
-
-  /// The failed row [clientMessageId] is retried: it joins the end of the
-  /// sending rows, above the rows still failed.
+  /// The failed row [clientMessageId] is retried: it moves to the end of the
+  /// tail, below every other row, in one `rebaseTail`.
   void retry(ClientMessageId clientMessageId);
 
   /// The row [clientMessageId] leaves (cancelled or deleted): the rows after
@@ -120,10 +109,12 @@ abstract interface class OutgoingIdStrategy {
   /// position it was confirmed at, or null when the strategy holds no such
   /// row.
   ///
-  /// A row that is not at `tip+1` moves there first, so the confirmed
-  /// message sits right after the tip. The host then replaces the row at
-  /// that position with the confirmed message (for which `identityOf`
-  /// answers null).
+  /// A row that is not at `tip+1` moves there first, in one `rebaseTail`:
+  /// the rows above it, failed messages waiting for the user, pass below it,
+  /// so the confirmed message sits right after the tip (under sequential
+  /// server ids, at the server's id). The host then replaces the row at that
+  /// position with the confirmed message (for which `identityOf` answers
+  /// null).
   int? confirm(ClientMessageId clientMessageId);
 }
 

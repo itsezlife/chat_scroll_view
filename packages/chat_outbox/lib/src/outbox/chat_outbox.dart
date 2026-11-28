@@ -40,8 +40,9 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// [OutgoingIdStrategy] places each accepted message's row in the
 /// provisional tail and moves it there.
 ///
-/// A failed message's row sinks below the sending rows; [retry] repeats
-/// only what failed and [delete] makes it Absent.
+/// A failed message's row stays where it is, and a later send goes below
+/// it; [retry] repeats only what failed and moves the row to the end, and
+/// [delete] makes it Absent.
 ///
 /// It keeps no store of its own; its view of each chat is a projection of
 /// the publish jobs, so a restart reads the same messages back. Every
@@ -1035,8 +1036,8 @@ final class ChatOutbox<M> {
   }
 
   /// [message]'s job [jobId] lost its last item and waits for the outbox:
-  /// a message with text publishes it alone, joining the end of the chat's
-  /// sending messages as the job joins the end of its ordering group; one
+  /// a message with text publishes it alone, its row moving to the end of
+  /// the tail as the job joins the end of its ordering group; one
   /// without is cancelled. Reports `awaitingOwner`.
   void _awaitingOwner(
     OutgoingMessage message,
@@ -1086,9 +1087,9 @@ final class ChatOutbox<M> {
   // --- Retry and delete ------------------------------------------------------
 
   /// Retries the failed message [clientMessageId] of [chatId] (the message
-  /// menu's Retry): its job repeats only what failed, and its row joins the
-  /// end of the sending rows, above the rows still failed, as the job joins
-  /// the end of the chat's ordering group.
+  /// menu's Retry): its job repeats only what failed, and its row moves to
+  /// the end of the tail, below every other row, as the job joins the end of
+  /// the chat's ordering group.
   ///
   /// | Failed at | Repeats |
   /// | --- | --- |
@@ -1172,7 +1173,7 @@ final class ChatOutbox<M> {
     _$retries++;
     final stage = job.stage ?? PublishStage.publish;
     // The job's stage at once, not at its next snapshot: a repeat failure
-    // then reads as a new one, and the row sinks again.
+    // then reads as a new one.
     final retried = message.withStatus(switch (stage) {
       PublishStage.prepare => const OutgoingStatus.preparing(),
       PublishStage.upload => const OutgoingStatus.uploading(),
@@ -1222,9 +1223,9 @@ final class ChatOutbox<M> {
   ///
   /// The outbox keeps nothing of its own, so the first call per chat
   /// restores the chat from the jobs under its tag prefix: each message
-  /// takes a fresh tail position from the chat's id strategy, the sending
-  /// ones first in creation order, then the failed ones below them in
-  /// creation order, and the strategy inserts the host's row for each. A
+  /// takes a fresh tail position from the chat's id strategy in creation
+  /// order, a failed one in place among the sending ones, and the strategy
+  /// inserts the host's row for each. A
   /// sending message goes on (a job waiting for its publisher waits until
   /// [registerSender]); a failed one waits for the user. A completed job is
   /// not pending: the server has its message. Later calls answer the
@@ -1281,8 +1282,9 @@ final class ChatOutbox<M> {
         .first;
     if (_$disposed) return;
     final prefix = tagPrefixOf(chatId);
-    final sending = <_Restored<M>>[];
-    final failed = <_Restored<M>>[];
+    // In creation order, failed or not: a failed message keeps its place.
+    final rows = <_Restored<M>>[];
+    var failed = 0;
     var awaitingPublisher = 0;
     for (final job in [...jobs]..sort(_byCreation)) {
       final tag = job.tag;
@@ -1305,18 +1307,18 @@ final class ChatOutbox<M> {
       if (_projection.lookup(chatId, clientMessageId) != null) continue;
       final restored = _restoredOf(chatId, clientMessageId, job);
       if (restored == null) continue;
+      rows.add(restored);
       switch (restored.message.status) {
         case OutgoingStatus$Failed():
-          failed.add(restored);
+          failed++;
         case _:
-          sending.add(restored);
           if (job.state case PublishJobState$AwaitingPublisher()) {
             awaitingPublisher++;
           }
       }
     }
     final strategy = idStrategy(chatId);
-    for (final (index, restored) in [...sending, ...failed].indexed) {
+    for (final restored in rows) {
       final _Restored(:message, :model, :job) = restored;
       final IChatMessage Function(OutgoingMessage message) rowOf;
       switch (model) {
@@ -1330,7 +1332,6 @@ final class ChatOutbox<M> {
       final position = strategy.allocate(
         message.clientMessageId,
         (position) => rowOf(message.withPosition(position)),
-        failed: index >= sending.length,
         restored: true,
       );
       _projection.put(message.withPosition(position), job: job);
@@ -1345,14 +1346,14 @@ final class ChatOutbox<M> {
       OutboxOp.restored,
       correlation: ChatCorrelation(chatId: chatId),
       fields: () => {
-        'sending': sending.length,
-        'failed': failed.length,
+        'sending': rows.length - failed,
+        'failed': failed,
         'awaitingPublisher': awaitingPublisher,
       },
     );
     _watch(chatId);
     _syncInFlight(chatId);
-    for (final restored in [...sending, ...failed]) {
+    for (final restored in rows) {
       final clientMessageId = restored.message.clientMessageId;
       _$restoreWaiters
           .remove(clientMessageId)
@@ -1723,9 +1724,8 @@ final class ChatOutbox<M> {
     }
   }
 
-  /// [message]'s job failed at [stage] for [failure]: its row sinks below
-  /// every sending row, and a retry of it may be accepted again. Reports
-  /// `failed`.
+  /// [message]'s job failed at [stage] for [failure]: its row stays where
+  /// it is, and a retry of it may be accepted again. Reports `failed`.
   void _failed(
     OutgoingMessage message,
     OutgoingFailure failure,
@@ -1734,7 +1734,6 @@ final class ChatOutbox<M> {
   ) {
     final OutgoingMessage(:chatId, :clientMessageId) = message;
     _$retriesAccepted.remove((chatId, clientMessageId));
-    _$strategies[chatId]?.fail(clientMessageId);
     ChatDiagnostics.current.emit(
       ChatEventLevel.warning,
       ChatEventCategory.outbox,

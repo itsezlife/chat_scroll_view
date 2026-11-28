@@ -215,3 +215,24 @@ Found by the chat-outbox code review and fixed with tests; replaces the rows it 
 | Appearance on the web | Replaces "a web preset is open": `OutgoingAppearancePolicy.web(compactTouch:)` (a compact window used by touch moves as Android, never a flight; any other is still); `platform()` gives it on the web whatever the system; the host passes the live one to `appearanceOf(policy:)`, read from the width class and the input class. A policy's own row motions are `OutgoingRowMotion`s, so a flight comes from a send origin only. |
 | Identifiers and feedback | Chats and messages are `ChatId` and `ClientMessageId` (nominal strings). Denial feedback is per chat (`feedbackOf(chatId)`). A send may carry its own `itemOf`. |
 | Strategy reads | `OutgoingIdStrategy` gains `sync()`: its getters only read, and the outbox brings each strategy up to its rows at its entry points; every move syncs first. |
+
+## Amendment (2026-11-29, accepted): failed messages stay in place
+
+Decided by the maintainer (feedback round of 2026-11-28, F20), against the
+sink kept above. Replaces the Ids rows *Provisional tail* and *Proposed id*,
+the first amendment's rows *Failed rows sink* and the `tailRebased` reasons
+in *Diagnostics*, and the Jobs row *Ordering* where it says where a retried
+row goes.
+
+| Area | Decision |
+| ---- | -------- |
+| Failed in place | A failed message's row stays where it is. Failure moves nothing in the tail. |
+| New send | A new row goes after every row of the tail, failed ones included, in one insert. It stays there while it uploads and publishes; a send that fails moves nothing either. |
+| Retry | A retried row moves to the end of the tail, below every other row, as its job joins the end of the ordering group. |
+| Delete | Unchanged: the row leaves in one `rebaseTail` and the rows after it move down. |
+| Proposed id | Under `SequentialServerIds` the proposal is still `tip+1`, the next server id, read at publish, wherever the row sits. Failed rows above it have no server id and ask for none, so they never make a proposal conflict (the rejected alternative was proposing the row's own position). |
+| Confirm | An accept confirms the row at the server's id while the tail starts there (`tip+1` equals the server's id): the strategy moves the row to `tip+1` in one `rebaseTail`, the failed rows above it passing below it, and the host replaces the row in place, so there is no twin and no remove and re-insert. Otherwise the row leaves and the host places the message, as the review amendment decided. The row no longer moves when it starts publishing. |
+| Why the accept moves it | A confirmed message cannot sit below an unconfirmed row: the provisional tail is the trailing run of unconfirmed rows (the engine reads it from `identityOf`), and under `SequentialServerIds` the confirmed row's id is the server's id, the one right after the tip. A failed row above it would need an id between the tip and the server's id. So under both shipped strategies a later send stays below a failed message until the server accepts it, then sits above it. Keeping it below for good needs scroll ids that are not server ids, which ADR 001 rules out for `SequentialServerIds`. |
+| Restart | Restored rows take positions in creation order, failed or not. |
+| Seam | `OutgoingIdStrategy` loses `publishStart`, `fail` and `allocate`'s `failed`; `retry` moves to the end and `confirm` moves the row to `tip+1` first. A host's own strategy is held to the revised `OutgoingIdStrategyContract`. |
+| Diagnostics | `tailRebased` reasons are `incoming`, `confirm`, `retry`, `removed` and `fetch`; `publishStart`, `failedSink` and `restart` are gone. |

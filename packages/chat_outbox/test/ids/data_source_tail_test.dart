@@ -144,11 +144,9 @@ void main() {
         expect(chat.labels(20, 23), ['server-20', 'a', 'b', 'c']);
         expect(chat.newestKnownId, 23);
 
-        strategy
-          ..fail(const ClientMessageId('a'))
-          ..publishStart(const ClientMessageId('c'));
-        expect(chat.labels(21, 23), ['c', 'b', 'a']);
-        for (final id in ['c', 'b', 'a']) {
+        strategy.retry(const ClientMessageId('a'));
+        expect(chat.labels(21, 23), ['b', 'c', 'a']);
+        for (final id in ['b', 'c', 'a']) {
           expect(chat.labelAt(strategy.positionOf(ClientMessageId(id))!), id);
         }
 
@@ -156,13 +154,14 @@ void main() {
         chat.updateMessage(_Row(confirmed));
         expect(confirmed, 21);
         expect(strategy.tip, 21);
+        expect(chat.labels(21, 23), ['server-21', 'b', 'a']);
 
         strategy.remove(const ClientMessageId('b'));
         expect(chat.labels(21, 23), ['server-21', 'a', null]);
         expect(chat.newestKnownId, 22);
         expect(strategy.positionOf(const ClientMessageId('a')), 22);
         allocate('d');
-        expect(chat.labels(22, 24), ['d', 'a', null]);
+        expect(chat.labels(22, 24), ['a', 'd', null]);
       });
 
       test('one data notification per move', () {
@@ -181,13 +180,11 @@ void main() {
         allocate('a');
         allocate('b');
         strategy
-          ..fail(const ClientMessageId('a'))
           ..incoming([_Row(20), _Row(21)])
           ..retry(const ClientMessageId('a'))
-          ..publishStart(const ClientMessageId('a'))
           ..remove(const ClientMessageId('b'));
         allocate('c');
-        strategy.confirm(const ClientMessageId('a'));
+        strategy.confirm(const ClientMessageId('c'));
 
         expect(diagnostics.whereOp(ChatRebaseOp.orderRejected), isEmpty);
       });

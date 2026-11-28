@@ -6,6 +6,19 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed
+
+- A failed message stays in place (ADR 048, amendment of 2026-11-29).
+  Before, its row sank below every sending row and a new send appeared
+  above it; now a new send goes below it, a retried row moves to the end of
+  the tail, and a restart restores rows in creation order. When the server
+  accepts a later send, its row moves to `tip+1` above the failed rows (one
+  `rebaseTail`, reason `confirm`) and is confirmed at the server's id; the
+  row no longer moves when it starts publishing. `OutgoingIdStrategy` loses
+  `publishStart`, `fail` and `allocate`'s `failed`; the `tailRebased`
+  reasons `publishStart`, `failedSink` and `restart` become `confirm`. A
+  host's own strategy drops those members.
+
 ### Added
 
 The package ([ADR 048](../../docs/adr/048-outgoing-messages.md)): outgoing
@@ -73,8 +86,8 @@ is for `testing.dart` only.
 
 **Id strategies**
 
-- `OutgoingIdStrategy` (`allocate`, `incoming`, `publishStart`, `fail`,
-  `retry`, `remove`, `removeAll`, `confirm`, `proposedId`, `positionOf`) over
+- `OutgoingIdStrategy` (`allocate`, `incoming`, `retry`, `remove`,
+  `removeAll`, `confirm`, `proposedId`, `positionOf`) over
   `OutgoingTailTarget` (`OutgoingTailTarget.of` a `ChatDataSource`), with
   `SequentialServerIds` and `LocalIds` (`nextIncomingId`, `appendIncoming`).
   Each move is one `rebaseTail`. Its getters only read; `sync()` reads the
@@ -102,10 +115,10 @@ is for `testing.dart` only.
   beat is too late. Both answer an `OutgoingCancelOutcome`; the host hears
   `onCancelled` and `onItemDropped`. A burst cancels once, and a cancelled
   client message id is never issued again.
-- A job that fails sinks its row below every sending row, the failed rows in
-  creation order. `retry(chatId, id, {sources})` repeats only what failed
-  (journaled uploads kept; a publish failure publishes again only), and the
-  row joins the end of the sending rows; `sources` gives a lost source's
+- A job that fails leaves its row where it is; a later send goes below it.
+  `retry(chatId, id, {sources})` repeats only what failed (journaled
+  uploads kept; a publish failure publishes again only), and the row moves
+  to the end of the tail; `sources` gives a lost source's
   bytes again. It answers `OutgoingRetryOutcome`; a burst retries once
   until the message fails again, and slow mode holds it as it holds a send
   (`refused`, with `onDenied(sendNow)`). `delete(chatId, id)` cancels as

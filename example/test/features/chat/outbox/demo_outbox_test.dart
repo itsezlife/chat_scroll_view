@@ -159,6 +159,75 @@ void main() {
     expect(source.identityOf!(source.getMessage(history)!), isNotNull);
   });
 
+  group('a failed message stays in place', () {
+    Future<OutgoingMessage> failedPhoto(DemoOutboxChat bound) async {
+      final message = bound
+          .sendPlanned(
+            [PlannedSend.single(AttachItems.photo('p1'), form: SendForm.media)],
+            bodies: ['failed photo'],
+            prepared: {const AttachItemId('p1'): prepared('/p1.jpg')},
+          )
+          .single!;
+      await pumpEventQueue();
+      transfers.setState(
+        transfers.jobs.single.id,
+        const PublishJobState.failed(
+          stage: PublishStage.upload,
+          reason: PublishFailureReason('network'),
+          retryable: true,
+        ),
+      );
+      await pumpEventQueue();
+      return message;
+    }
+
+    test('a new send goes below it, then is sent at the server id with the '
+        'failed row passing below it, with no twin', () async {
+      final bound = await openChat();
+      final failed = await failedPhoto(bound);
+      expect(bodyAt(history), contains('failed photo'));
+
+      bound.sendText('next')!;
+
+      expect(bodyAt(history), contains('failed photo'));
+      expect(bodyAt(history + 1), contains('next'));
+
+      await pumpEventQueue();
+
+      expect(bodyAt(history), contains('next'));
+      expect(source.identityOf!(source.getMessage(history)!), isNull);
+      expect(bodyAt(history + 1), contains('failed photo'));
+      expect(
+        statusOf(bound, failed.clientMessageId),
+        const OutgoingStatus.failed(OutgoingFailure.network()),
+      );
+      expect(source.newestKnownId, history + 1, reason: 'no twin');
+      expect(server.nextIdOf(chat), history + 1);
+    });
+
+    test('a retry moves it to the end, below a send still uploading', () async {
+      final bound = await openChat();
+      final failed = await failedPhoto(bound);
+      bound.sendPlanned(
+        [PlannedSend.single(AttachItems.photo('p2'), form: SendForm.media)],
+        bodies: ['uploading photo'],
+        prepared: {const AttachItemId('p2'): prepared('/p2.jpg')},
+      );
+      await pumpEventQueue();
+      expect(bodyAt(history), contains('failed photo'));
+      expect(bodyAt(history + 1), contains('uploading photo'));
+
+      expect(
+        await bound.retry(failed.clientMessageId),
+        OutgoingRetryOutcome.retried,
+      );
+
+      expect(bodyAt(history), contains('uploading photo'));
+      expect(bodyAt(history + 1), contains('failed photo'));
+      expect(source.newestKnownId, history + 1);
+    });
+  });
+
   test('a denial fails the message and tells the chat', () async {
     final denied = <CapabilityAction>[];
     final bound = demo.chat(chat);

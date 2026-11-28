@@ -16,22 +16,17 @@ void main() {
       ..allocate(
         const ClientMessageId('b'),
         (position) => FakeTailMessage(position, 'b'),
-        failed: true,
         restored: true,
       )
       ..incoming([FakeTailMessage(101)])
-      ..publishStart(const ClientMessageId('a'))
-      ..fail(const ClientMessageId('a'))
       ..retry(const ClientMessageId('a'))
       ..remove(const ClientMessageId('b'))
       ..confirm(const ClientMessageId('a'));
 
     expect(strategy.calls, [
       'allocate a',
-      'allocate b failed restored',
+      'allocate b restored',
       'incoming 101',
-      'publishStart a',
-      'fail a',
       'retry a',
       'remove b',
       'confirm a',

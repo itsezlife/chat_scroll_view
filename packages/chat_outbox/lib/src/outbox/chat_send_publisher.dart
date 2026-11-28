@@ -45,15 +45,18 @@ final class PublishCounters {
 /// are done, and it runs the host's sender and turns its answer into the
 /// engine's outcome.
 ///
-/// Per call: the row moves to `tip+1` (the strategy's `publishStart`), the
-/// sender gets the strategy's proposal, read now, and the message's client
-/// message id, the idempotency key of every attempt. A conflict hands the
-/// strategy the confirmed messages the sender brought, so the row moves up,
-/// and sends again within this call, at most [maxConflicts] times; nothing
-/// is uploaded or prepared again. A published answer confirms the row (or,
-/// for a replay at another id, moves it there first) and hands the host the
-/// message as stored before the engine hears `published`, so the next row's
-/// proposal already sits after it.
+/// Per call: the sender gets the strategy's proposal, read now, and the
+/// message's client message id, the idempotency key of every attempt. The
+/// row stays where it sits while the call is out (below the rows of failed
+/// messages, which wait above it), so a send that fails moves nothing. A
+/// conflict hands the strategy the confirmed messages the sender brought, so
+/// the row moves up, and sends again within this call, at most
+/// [maxConflicts] times; nothing is uploaded or prepared again. A published
+/// answer confirms the row at the server's id, the strategy moving it to
+/// `tip+1` above the failed rows (for a replay at another id, after placing
+/// what the row missed), and hands the host the message as stored before
+/// the engine hears `published`, so the next row's proposal already sits
+/// after it.
 @internal
 final class ChatSendPublisher<M> implements Publisher {
   /// The publisher over [projection], running [sender].
@@ -167,7 +170,7 @@ final class ChatSendPublisher<M> implements Publisher {
 
     var conflicts = 0;
     for (var attempt = 1; ; attempt++) {
-      strategy.publishStart(clientMessageId);
+      strategy.sync();
       final proposedId = strategy.proposedId;
       _counters._attempted(chatId, clientMessageId);
       _report(ChatEventLevel.info, OutboxOp.publishAttempt, correlation(), {
@@ -355,13 +358,16 @@ final class ChatSendPublisher<M> implements Publisher {
         );
         if (serverId > proposedId) _placeBefore(strategy, result.missing);
       }
-      // The row may not sit at the server's id even for an accept at the
-      // proposal: a peer's message delivered, or a fetch's rows, while the
-      // call was out moved the tail past it. Confirming the row where it
-      // sits would settle the message at an id the server gave another
-      // message. The row leaves instead (as for a replay at an id it cannot
-      // reach), and the host places the message at the server's id.
-      if (strategy.positionOf(clientMessageId) == serverId) {
+      // The row is confirmed at `tip+1`, the rows still waiting above it
+      // (failed messages) passing below it. That is the server's id only
+      // while the tail starts there: a peer's message delivered, or a
+      // fetch's rows, while the call was out may have moved the tail past
+      // it. Confirming the row there would settle the message at an id the
+      // server gave another message. The row leaves instead (as for a
+      // replay at an id it cannot reach), and the host places the message
+      // at the server's id.
+      if (strategy.positionOf(clientMessageId) != null &&
+          strategy.tip + 1 == serverId) {
         rowAt = strategy.confirm(clientMessageId);
       } else {
         strategy.remove(clientMessageId);

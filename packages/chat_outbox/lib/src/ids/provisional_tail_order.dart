@@ -14,17 +14,12 @@ enum TailRebaseReason {
   /// Confirmed messages took the positions before the tail.
   incoming,
 
-  /// A row started publishing and moved to `tip+1`.
-  publishStart,
+  /// A row the server accepted moved to `tip+1`, the rows above it (failed
+  /// messages, waiting for the user) passing below it.
+  confirm,
 
-  /// Failed rows sank below a sending row.
-  failedSink,
-
-  /// A retried row joined the end of the sending rows.
+  /// A retried row moved to the end of the tail.
   retry,
-
-  /// Failed rows sank below a sending row placed again after a restart.
-  restart,
 
   /// A row left the tail.
   removed,
@@ -40,9 +35,15 @@ enum TailRebaseReason {
 /// It holds the rows in their order and the tail's first position; every
 /// change of the order goes to the rows through one `rebaseTail`, so the
 /// order here and the data source's provisional tail stay the same list.
-/// The order keeps one invariant: the sending rows come first, in the order
-/// they were placed in (a publishing row moves to the front), then the failed
-/// rows in creation order.
+///
+/// The rows keep the order they were placed in: a failed row stays where it
+/// is and a new row goes after every row. Two moves change it. A retried row
+/// goes to the end. A row the server accepts goes to the front first, since
+/// it is confirmed at `tip+1`: a confirmed message cannot sit below a
+/// provisional row, because the provisional tail is the run of unconfirmed
+/// rows after the newest confirmed one (and under sequential server ids the
+/// confirmed id is the server's). The order needs no failed flag: failure
+/// moves nothing.
 @internal
 final class ProvisionalTailOrder {
   /// The order of [chatId]'s tail, written through [target]; [strategy] names
@@ -62,7 +63,7 @@ final class ProvisionalTailOrder {
   /// The chat's rows.
   final OutgoingTailTarget target;
 
-  final List<_Row> _$rows = [];
+  final List<ClientMessageId> _$rows = [];
 
   /// Rows that left the moving tail without being confirmed (an appended
   /// message settled them): their positions, which no longer move.
@@ -71,8 +72,6 @@ final class ProvisionalTailOrder {
   /// The tail's first position; null while the tail is empty, when it is
   /// read from the rows instead.
   int? _$start;
-
-  int _$created = 0;
 
   /// Moves so far, by reason.
   final Map<TailRebaseReason, int> rebases = {};
@@ -99,10 +98,7 @@ final class ProvisionalTailOrder {
   /// the tail where the order left it after each of its own moves, so it
   /// changes nothing then.
   void sync() {
-    final first = switch (_$rows) {
-      [final row, ...] => row.id,
-      [] => null,
-    };
+    final first = _$rows.firstOrNull;
     final current = _$start;
     if (first == null || current == null) return;
     final at = target.positionOf(first);
@@ -117,7 +113,7 @@ final class ProvisionalTailOrder {
   bool get isEmpty => _$rows.isEmpty;
 
   /// The client message ids in order.
-  List<ClientMessageId> get tail => [for (final row in _$rows) row.id];
+  List<ClientMessageId> get tail => List.unmodifiable(_$rows);
 
   /// [rebases] by reason name.
   Map<String, int> get rebaseCounts => {
@@ -138,7 +134,6 @@ final class ProvisionalTailOrder {
   int allocate(
     ClientMessageId clientMessageId,
     IChatMessage Function(int position) build, {
-    required bool failed,
     required bool restored,
   }) {
     sync();
@@ -147,25 +142,12 @@ final class ProvisionalTailOrder {
       'allocate: $clientMessageId already has a position',
     );
     final first = _start;
-    final row = _Row(clientMessageId, created: _$created++, failed: failed);
-    final sending = _sendingCount;
+    final position = first + _$rows.length;
     // A restored row is the user's, but no send of this run: inserted as one,
     // it would pull a reader scrolled into history down to the tail.
-    target.insertMessage(build(first + _$rows.length), followSelf: !restored);
+    target.insertMessage(build(position), followSelf: !restored);
     _$start = first;
-    _$rows.add(row);
-    final before = _positions();
-    if (!failed && sending < _$rows.length - 1) {
-      _$rows
-        ..removeLast()
-        ..insert(sending, row);
-      _rebase(
-        restored ? TailRebaseReason.restart : TailRebaseReason.failedSink,
-        before,
-        clientMessageId: clientMessageId,
-      );
-    }
-    final position = _positionOf(clientMessageId)!;
+    _$rows.add(clientMessageId);
     ChatDiagnostics.current.emit(
       ChatEventLevel.debug,
       ChatEventCategory.outbox,
@@ -210,7 +192,7 @@ final class ProvisionalTailOrder {
     sync();
     final first = _start;
     for (final (index, row) in _$rows.indexed) {
-      _$settled[row.id] = first + index;
+      _$settled[row] = first + index;
     }
     final settled = _$rows.length;
     _$rows.clear();
@@ -234,61 +216,17 @@ final class ProvisionalTailOrder {
     );
   }
 
-  /// See [OutgoingIdStrategy.publishStart].
-  void publishStart(ClientMessageId clientMessageId) {
-    sync();
-    final index = _indexOf(clientMessageId);
-    if (index < 0) return;
-    final row = _$rows[index];
-    assert(!row.failed, 'publishStart: $clientMessageId is failed');
-    if (index == 0) return;
-    final before = _positions();
-    _$rows
-      ..removeAt(index)
-      ..insert(0, row);
-    _rebase(
-      TailRebaseReason.publishStart,
-      before,
-      clientMessageId: clientMessageId,
-    );
-  }
-
-  /// See [OutgoingIdStrategy.fail].
-  void fail(ClientMessageId clientMessageId) {
-    sync();
-    final index = _indexOf(clientMessageId);
-    if (index < 0) return;
-    final before = _positions();
-    final row = _$rows.removeAt(index)..failed = true;
-    var at = _$rows.length;
-    for (var i = _sendingCount; i < _$rows.length; i++) {
-      if (_$rows[i].created > row.created) {
-        at = i;
-        break;
-      }
-    }
-    _$rows.insert(at, row);
-    if (at != index) {
-      _rebase(
-        TailRebaseReason.failedSink,
-        before,
-        clientMessageId: clientMessageId,
-      );
-    }
-  }
-
   /// See [OutgoingIdStrategy.retry].
   void retry(ClientMessageId clientMessageId) {
     sync();
     final index = _indexOf(clientMessageId);
     if (index < 0) return;
+    if (index == _$rows.length - 1) return;
     final before = _positions();
-    final row = _$rows.removeAt(index)..failed = false;
-    final at = _sendingCount;
-    _$rows.insert(at, row);
-    if (at != index) {
-      _rebase(TailRebaseReason.retry, before, clientMessageId: clientMessageId);
-    }
+    _$rows
+      ..removeAt(index)
+      ..add(clientMessageId);
+    _rebase(TailRebaseReason.retry, before, clientMessageId: clientMessageId);
   }
 
   /// See [OutgoingIdStrategy.remove].
@@ -307,7 +245,7 @@ final class ProvisionalTailOrder {
     }
     if (leaving.isEmpty) return leaving;
     final before = _positions();
-    _$rows.removeWhere((row) => leaving.contains(row.id));
+    _$rows.removeWhere(leaving.contains);
     _rebase(
       TailRebaseReason.removed,
       before,
@@ -326,29 +264,30 @@ final class ProvisionalTailOrder {
     }
     final index = _indexOf(clientMessageId);
     if (index < 0) return null;
-    if (index > 0) publishStart(clientMessageId);
+    if (index > 0) {
+      final before = _positions();
+      _$rows
+        ..removeAt(index)
+        ..insert(0, clientMessageId);
+      _rebase(
+        TailRebaseReason.confirm,
+        before,
+        clientMessageId: clientMessageId,
+      );
+    }
     final position = _start;
     _$rows.removeAt(0);
     _$start = _$rows.isEmpty ? null : position + 1;
     return position;
   }
 
-  int get _sendingCount {
-    var count = 0;
-    for (final row in _$rows) {
-      if (row.failed) break;
-      count++;
-    }
-    return count;
-  }
-
   int _indexOf(ClientMessageId clientMessageId) =>
-      _$rows.indexWhere((row) => row.id == clientMessageId);
+      _$rows.indexOf(clientMessageId);
 
   /// The positions of the rows now, by identity: what a move compares
   /// against to report the rows it moved.
   Map<ClientMessageId, int> _positions() => {
-    for (final (index, row) in _$rows.indexed) row.id: _start + index,
+    for (final (index, row) in _$rows.indexed) row: _start + index,
   };
 
   /// Writes the current order to the rows in one `rebaseTail` and reports
@@ -380,16 +319,16 @@ final class ProvisionalTailOrder {
     var triggerMoved = false;
     for (final (index, row) in _$rows.indexed) {
       final to = _start + index;
-      final from = before[row.id];
+      final from = before[row];
       if (from == null || from == to) continue;
-      if (row.id == clientMessageId) triggerMoved = true;
+      if (row == clientMessageId) triggerMoved = true;
       diagnostics.emit(
         ChatEventLevel.debug,
         ChatEventCategory.outbox,
         OutboxOp.tailRebased,
         correlation: ChatCorrelation(
           chatId: chatId,
-          clientMessageId: row.id,
+          clientMessageId: row,
           scrollId: '$to',
         ),
         fields: () => {
@@ -422,17 +361,4 @@ final class ProvisionalTailOrder {
       },
     );
   }
-}
-
-/// One row of the tail: its identity, when it was placed and whether it
-/// failed.
-final class _Row {
-  _Row(this.id, {required this.created, required this.failed});
-
-  final ClientMessageId id;
-
-  /// The row's place in creation order; failed rows sort by it.
-  final int created;
-
-  bool failed;
 }

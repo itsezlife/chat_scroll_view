@@ -108,8 +108,10 @@ Accepted with [ADR 048](048-outgoing-messages.md) (outgoing messages).
 An outgoing message is shown before the server has given it an id. It sits
 after the newest server message, at `tip+1 … tip+k`: the **provisional
 tail**. When an incoming message takes `tip+1`, the outgoing rows move up by
-one; when a row starts publishing it moves to `tip+1`; failed rows sink to
-the bottom of the tail.
+one; a failed row stays where it is and a new row goes below it; a row the
+server accepts moves to `tip+1`, the failed rows passing below it, and a
+retried row moves to the end (revised 2026-11-29, ADR 048: failed rows
+no longer sink to the bottom).
 
 - **Provisional tail slots are positions, not identity.** The id of a row in
   the provisional tail names where the row is, not which message it is.

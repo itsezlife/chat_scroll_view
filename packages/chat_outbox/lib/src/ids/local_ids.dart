@@ -16,8 +16,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 /// instead: [incoming] takes nothing (the host inserts the message at
 /// [nextIncomingId], past the rows) and the rows above it settle. A confirmed
 /// row above them ends the provisional tail, so a settled row keeps its
-/// position for good: it is no longer moved to `tip+1` at publish, does not
-/// sink when it fails, and [remove] leaves its removal to the host. Rows
+/// position for good: it is not moved to `tip+1` when confirmed nor to the
+/// end when retried, and [remove] leaves its removal to the host. Rows
 /// placed after the appended message form a new tail.
 final class LocalIds implements OutgoingIdStrategy {
   /// The strategy of [chatId], writing [tail].
@@ -71,10 +71,8 @@ final class LocalIds implements OutgoingIdStrategy {
   int allocate(
     ClientMessageId clientMessageId,
     IChatMessage Function(int position) row, {
-    bool failed = false,
     bool restored = false,
-  }) =>
-      _order.allocate(clientMessageId, row, failed: failed, restored: restored);
+  }) => _order.allocate(clientMessageId, row, restored: restored);
 
   @override
   bool incoming(List<IChatMessage> messages) {
@@ -82,13 +80,6 @@ final class LocalIds implements OutgoingIdStrategy {
     if (!_order.isEmpty) _order.settleBeforeAppend(messages);
     return false;
   }
-
-  @override
-  void publishStart(ClientMessageId clientMessageId) =>
-      _order.publishStart(clientMessageId);
-
-  @override
-  void fail(ClientMessageId clientMessageId) => _order.fail(clientMessageId);
 
   @override
   void retry(ClientMessageId clientMessageId) => _order.retry(clientMessageId);

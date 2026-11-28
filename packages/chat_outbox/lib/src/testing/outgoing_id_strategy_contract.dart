@@ -25,13 +25,11 @@ abstract final class OutgoingIdStrategyContract {
         strategy = create(tail);
       });
 
-      int allocate(String id, {bool failed = false, bool restored = false}) =>
-          strategy.allocate(
-            ClientMessageId(id),
-            (position) => FakeTailMessage(position, id),
-            failed: failed,
-            restored: restored,
-          );
+      int allocate(String id, {bool restored = false}) => strategy.allocate(
+        ClientMessageId(id),
+        (position) => FakeTailMessage(position, id),
+        restored: restored,
+      );
 
       /// The strategy's view and the rows agree.
       void expectTail(List<String> order) {
@@ -63,32 +61,24 @@ abstract final class OutgoingIdStrategyContract {
           expect(strategy.tip, 101);
         });
 
-        test('a sending row goes above the failed rows, which sink', () {
+        test('a new row goes after every row already in the tail, a row '
+            'of a failed message among them, in one insert', () {
           allocate('a');
           allocate('b');
-          strategy.fail(const ClientMessageId('a'));
 
-          expect(allocate('c'), 102);
+          expect(allocate('c'), 103);
 
-          expectTail(['b', 'c', 'a']);
+          expectTail(['a', 'b', 'c']);
+          expect(tail.rebases, isEmpty);
         });
 
-        test('a failed row goes to the bottom', () {
-          allocate('a');
-
-          expect(allocate('b', failed: true), 102);
-          expect(allocate('c'), 102);
-
-          expectTail(['a', 'c', 'b']);
-        });
-
-        test('after a restart: sending in creation order, failed below', () {
+        test('after a restart the rows take positions in the order placed', () {
           allocate('s1', restored: true);
-          allocate('f1', failed: true, restored: true);
+          allocate('f1', restored: true);
           allocate('s2', restored: true);
-          allocate('f2', failed: true, restored: true);
 
-          expectTail(['s1', 's2', 'f1', 'f2']);
+          expectTail(['s1', 'f1', 's2']);
+          expect(tail.rebases, isEmpty);
         });
 
         test('answers no position for a row it never placed', () {
@@ -96,104 +86,35 @@ abstract final class OutgoingIdStrategyContract {
         });
       });
 
-      group('publishStart', () {
-        test('the publishing row moves to tip+1 in one move', () {
+      group('retry', () {
+        test('a retried row moves to the end of the tail in one move', () {
           allocate('a');
           allocate('b');
           allocate('c');
 
-          strategy.publishStart(const ClientMessageId('c'));
+          strategy.retry(const ClientMessageId('a'));
 
-          expectTail(['c', 'a', 'b']);
-          expect(
-            strategy.positionOf(const ClientMessageId('c')),
-            strategy.tip + 1,
-          );
+          expectTail(['b', 'c', 'a']);
           expect(tail.rebases, hasLength(1));
         });
 
-        test('a row already at tip+1 does not move', () {
+        test('the last row retried does not move', () {
           allocate('a');
           allocate('b');
-
-          strategy.publishStart(const ClientMessageId('a'));
-
-          expectTail(['a', 'b']);
-          expect(tail.rebases, isEmpty);
-        });
-
-        test('failed rows stay below the publishing row', () {
-          allocate('a');
-          allocate('b');
-          allocate('c');
-          strategy.fail(const ClientMessageId('a'));
-
-          strategy.publishStart(const ClientMessageId('c'));
-
-          expectTail(['c', 'b', 'a']);
-        });
-      });
-
-      group('fail', () {
-        test('a failed row sinks below every sending row', () {
-          allocate('a');
-          allocate('b');
-          allocate('c');
-
-          strategy.fail(const ClientMessageId('a'));
-
-          expectTail(['b', 'c', 'a']);
-        });
-
-        test('failed rows keep creation order among themselves', () {
-          allocate('a');
-          allocate('b');
-          allocate('c');
-          allocate('d');
-
-          strategy
-            ..fail(const ClientMessageId('c'))
-            ..fail(const ClientMessageId('a'));
-
-          expectTail(['b', 'd', 'a', 'c']);
-        });
-
-        test('the last row failing does not move', () {
-          allocate('a');
-          allocate('b');
-
-          strategy.fail(const ClientMessageId('b'));
-
-          expectTail(['a', 'b']);
-          expect(tail.rebases, isEmpty);
-        });
-      });
-
-      group('retry', () {
-        test('a retried row joins the end of the sending rows', () {
-          allocate('a');
-          allocate('b');
-          allocate('c');
-          allocate('d');
-          strategy
-            ..fail(const ClientMessageId('a'))
-            ..fail(const ClientMessageId('b'));
 
           strategy.retry(const ClientMessageId('b'));
 
-          expectTail(['c', 'd', 'b', 'a']);
+          expectTail(['a', 'b']);
+          expect(tail.rebases, isEmpty);
         });
 
-        test('a retried row that fails again sinks back in creation order', () {
+        test('a retried row that is retried again moves to the end again', () {
           allocate('a');
           allocate('b');
           allocate('c');
-          strategy
-            ..fail(const ClientMessageId('a'))
-            ..fail(const ClientMessageId('b'))
-            ..retry(const ClientMessageId('b'));
+          strategy.retry(const ClientMessageId('a'));
 
-          strategy.fail(const ClientMessageId('b'));
+          strategy.retry(const ClientMessageId('b'));
 
           expectTail(['c', 'a', 'b']);
         });
@@ -290,7 +211,6 @@ abstract final class OutgoingIdStrategyContract {
         test('the confirmed row leaves at tip+1 and the tip advances', () {
           allocate('a');
           allocate('b');
-          strategy.publishStart(const ClientMessageId('a'));
 
           expect(strategy.confirm(const ClientMessageId('a')), 101);
           tail.update(FakeTailMessage(101));
@@ -300,14 +220,17 @@ abstract final class OutgoingIdStrategyContract {
           expect(strategy.positionOf(const ClientMessageId('a')), isNull);
         });
 
-        test('a row not at tip+1 moves there first', () {
+        test('a row not at tip+1 moves there first: the rows above it, '
+            'still waiting, pass below it in one move', () {
           allocate('a');
           allocate('b');
+          allocate('c');
 
-          expect(strategy.confirm(const ClientMessageId('b')), 101);
+          expect(strategy.confirm(const ClientMessageId('c')), 101);
           tail.update(FakeTailMessage(101));
 
-          expectTail(['a']);
+          expectTail(['a', 'b']);
+          expect(tail.rebases, hasLength(1));
           expect(strategy.positionOf(const ClientMessageId('a')), 102);
         });
 
@@ -377,30 +300,15 @@ abstract final class OutgoingIdStrategyContract {
             expect(tail.rebases.single.inserted, [101]);
           });
 
-          test('several incoming messages land above sending and failed '
-              'rows alike', () {
+          test('several incoming messages land above every row, which keep '
+              'their order', () {
             allocate('a');
             allocate('b');
-            strategy.fail(const ClientMessageId('a'));
 
             strategy.incoming([FakeTailMessage(102), FakeTailMessage(101)]);
 
             expect(strategy.tip, 102);
-            expectTail(['b', 'a']);
-          });
-
-          test('a publishing row is still at tip+1 after an incoming one', () {
-            allocate('a');
-            allocate('b');
-            strategy.publishStart(const ClientMessageId('b'));
-
-            strategy.incoming([FakeTailMessage(101)]);
-
-            expect(
-              strategy.positionOf(const ClientMessageId('b')),
-              strategy.tip + 1,
-            );
-            expectTail(['b', 'a']);
+            expectTail(['a', 'b']);
           });
         }
       });

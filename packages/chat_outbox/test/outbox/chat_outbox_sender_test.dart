@@ -129,6 +129,45 @@ void main() {
     expect(jobStateOf(0), isA<PublishJobState$Completed>());
   });
 
+  test(
+    'a send below a failed message is confirmed at the server\'s id in '
+    'its own row: the failed row passes below it in one move, no twin',
+    () async {
+      outbox.registerSender(sender);
+      outbox.send(
+        const ChatId('c1'),
+        PlannedSend.single(photo('a'), form: SendForm.media),
+        payload: const Note(text: 'photo'),
+      );
+      await pumpEventQueue();
+      transfers.setState(
+        transfers.jobs.single.id,
+        const PublishJobState.failed(
+          stage: PublishStage.upload,
+          reason: PublishFailureReason('network'),
+          retryable: true,
+        ),
+      );
+      await pumpEventQueue();
+      final rebasesBefore = tail.rebases.length;
+
+      sendText('two');
+      await pumpEventQueue();
+
+      expect(sender.requests.single.proposedId, 101);
+      expect(
+        [for (final s in sent) (s.clientMessageId, s.position, s.rowAt)],
+        [('cm2', 101, 101)],
+      );
+      expect(tail.identityAt(101), 'confirmed');
+      expect(tail.provisional, ['cm1']);
+      expect(tail.positionOf('cm1'), 102);
+      expect(tail.rebases.length - rebasesBefore, 1);
+      expect(tail.at(103), isNull, reason: 'nothing sits twice');
+      expect(outbox.idStrategy(const ChatId('c1')).proposedId, 102);
+    },
+  );
+
   group('an answer accepted at the proposal while the call was out', () {
     late Completer<OutgoingSendAnswer<Note>> answer;
 
@@ -681,5 +720,46 @@ void main() {
           .status,
       const OutgoingStatus.sent(),
     );
+  });
+
+  test('under local ids a send below a failed message keeps its place while '
+      'it waits and settles above the failed row, which passes below it in '
+      'one move', () async {
+    final local = outboxWith((chatId) => LocalIds(chatId: chatId, tail: tail));
+    final answer = Completer<OutgoingSendAnswer<Note>>();
+    sender.answerBy((_) => answer.future);
+    local.registerSender(sender);
+    local.send(
+      const ChatId('c1'),
+      PlannedSend.single(photo('a'), form: SendForm.media),
+      payload: const Note(text: 'photo'),
+    );
+    await pumpEventQueue();
+    transfers.setState(
+      transfers.jobs.single.id,
+      const PublishJobState.failed(
+        stage: PublishStage.upload,
+        reason: PublishFailureReason('network'),
+        retryable: true,
+      ),
+    );
+    await pumpEventQueue();
+
+    local.sendText(
+      const ChatId('c1'),
+      const RichText.plain('two'),
+      payload: const Note(text: 'two'),
+    );
+    await pumpEventQueue();
+    expect(tail.provisional, ['cm1', 'cm2']);
+    final rebasesBefore = tail.rebases.length;
+
+    answer.complete(const OutgoingSendAnswer.sent());
+    await pumpEventQueue();
+
+    expect([for (final s in sent) (s.position, s.rowAt)], [(101, 101)]);
+    expect(tail.identityAt(101), 'confirmed');
+    expect(tail.provisional, ['cm1']);
+    expect(tail.rebases.length - rebasesBefore, 1);
   });
 }

@@ -90,7 +90,8 @@ void main() {
   );
 
   test('pendingFor gives the messages with their status at fresh '
-      'positions: sending ones in creation order, failed ones below', () async {
+      'positions in creation order, failed ones in place among the sending '
+      'ones', () async {
     seed(const ClientMessageId('a'), state: const PublishJobState.uploading());
     seed(const ClientMessageId('b'), state: failedNetwork);
     seed(
@@ -108,8 +109,8 @@ void main() {
       ],
       [
         ('a', 101, const OutgoingStatus.uploading()),
-        ('c', 102, const OutgoingStatus.publishing()),
-        ('b', 103, const OutgoingStatus.failed(OutgoingFailure.network())),
+        ('b', 102, const OutgoingStatus.failed(OutgoingFailure.network())),
+        ('c', 103, const OutgoingStatus.publishing()),
         (
           'd',
           104,
@@ -117,12 +118,13 @@ void main() {
         ),
       ],
     );
-    expect(tail.provisional, ['a', 'c', 'b', 'd']);
+    expect(tail.provisional, ['a', 'b', 'c', 'd']);
+    expect(tail.rebases, isEmpty);
     expect(
       outbox
           .byClientMessageId(const ChatId('c1'), const ClientMessageId('b'))
           ?.position,
-      103,
+      102,
     );
   });
 
@@ -289,7 +291,7 @@ void main() {
     final garbage = Uint8List.fromList(utf8.encode('secret words, not json'));
 
     test(
-      'is failed(unknown) at the bottom, reported without its bytes',
+      'is failed(unknown) in its place, reported without its bytes',
       () async {
         final diagnostics = RecordingDiagnostics.install();
         seed(
@@ -315,8 +317,8 @@ void main() {
           ],
           [
             ('a', const OutgoingStatus.uploading()),
-            ('c', const OutgoingStatus.uploading()),
             ('b', const OutgoingStatus.failed(OutgoingFailure.unknown())),
+            ('c', const OutgoingStatus.uploading()),
           ],
         );
         expect(diagnostics.whereOp(OutboxOp.payloadDecodeFailed), [

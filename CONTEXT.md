@@ -439,7 +439,7 @@ The owner of **outgoing messages**, one facade with state per chat: it checks sl
 _Avoid_: Send queue, pending store, message sender (the sender is the host's transport behind it)
 
 **Provisional tail**:
-The run of **outgoing message** rows after the newest server message, at the next ids. Their ids are positions, not identity: when an incoming message takes the first of them, they all move up by one. Sending rows keep the order they were sent in; failed rows sink to the bottom, so a failed message always sits at the bottom of the chat.
+The run of **outgoing message** rows after the newest server message, at the next ids. Their ids are positions, not identity: when an incoming message takes the first of them, they all move up by one. The rows keep the order they were sent in: a failed message stays where it is and a new send goes below it; a retried message moves to the end. A message the server accepts takes the first of them, the failed rows above it passing below it, since a confirmed message never sits below an unconfirmed row.
 _Avoid_: Temp ids, reserved range, optimistic ids, local id block
 
 **Tail rebase**:

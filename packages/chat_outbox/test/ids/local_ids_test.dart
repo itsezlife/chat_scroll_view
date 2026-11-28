@@ -88,9 +88,7 @@ void main() {
       expect(tail.provisional, isEmpty);
       expect(strategy.tail, isEmpty);
       expect(strategy.positionOf(const ClientMessageId('a')), 101);
-      strategy
-        ..publishStart(const ClientMessageId('b'))
-        ..fail(const ClientMessageId('a'));
+      strategy.retry(const ClientMessageId('a'));
       expect(tail.rebases, isEmpty);
       expect(strategy.remove(const ClientMessageId('a')), isFalse);
       expect(strategy.positionOf(const ClientMessageId('a')), isNull);
@@ -119,7 +117,7 @@ void main() {
 
       allocate(strategy, 'b');
       allocate(strategy, 'c');
-      strategy.publishStart(const ClientMessageId('c'));
+      strategy.retry(const ClientMessageId('b'));
 
       expect(strategy.tip, 102);
       expect(tail.provisional, ['c', 'b']);
