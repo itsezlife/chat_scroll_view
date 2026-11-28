@@ -147,6 +147,7 @@ import 'features/chat/outbox/demo_transfers_test.dart'
     as outbox_demo_transfers_test;
 import 'features/chat/outbox/demo_upload_transport_test.dart'
     as outbox_demo_upload_transport_test;
+import 'features/chat/outbox/media_send_test.dart' as outbox_media_send_test;
 import 'features/chat/outbox/outbox_debug_actions_test.dart'
     as outbox_outbox_debug_actions_test;
 import 'features/chat/outbox/outbox_debug_panel_test.dart'
@@ -442,6 +443,10 @@ void main() {
   group(
     'features/chat/outbox/demo_transfers_test.dart',
     outbox_demo_transfers_test.main,
+  );
+  group(
+    'features/chat/outbox/media_send_test.dart',
+    outbox_media_send_test.main,
   );
   group(
     'features/chat/outbox/outgoing_badge_rtl_test.dart',
