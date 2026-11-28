@@ -40,7 +40,7 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: d1304096c4087e2a41404c49c08101ebd6a9b08a
+      ref: c4049c47faebe0fe2735afb403bf56e9d851ead8
 
 dev_dependencies:
   # Golden baselines are the CI runner's: compared and regenerated there only.
