@@ -4,12 +4,14 @@ library;
 
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_library/mpx_library.dart';
 
 void main() {
+  const english = ChatSaveStrings.english;
   const gallery = SaveDestination.gallery(album: ChatSaveWiring.subfolder);
   const downloads = ChatSaveWiring.downloads;
   const ask = SaveDestination.ask();
@@ -21,6 +23,7 @@ void main() {
       'Downloads', () {
     final entries = ChatSaveEntries.forPlatform(
       const AppPlatformPolicy.android(),
+      strings: english,
     );
     expect(of(entries.entryOf(MediaItemKind.photo)), (
       label: 'Save to Gallery',
@@ -46,7 +49,10 @@ void main() {
 
   test('iOS saves pictures to the gallery without an album and files to '
       'Files', () {
-    final entries = ChatSaveEntries.forPlatform(const AppPlatformPolicy.iOS());
+    final entries = ChatSaveEntries.forPlatform(
+      const AppPlatformPolicy.iOS(),
+      strings: english,
+    );
     expect(of(entries.entryOf(MediaItemKind.photo)), (
       label: 'Save Image',
       destination: const SaveDestination.gallery(),
@@ -70,7 +76,7 @@ void main() {
       const AppPlatformPolicy.desktop(),
       const AppPlatformPolicy.web(),
     ]) {
-      final entries = ChatSaveEntries.forPlatform(platform);
+      final entries = ChatSaveEntries.forPlatform(platform, strings: english);
       expect(of(entries.entryOf(MediaItemKind.photo)), (
         label: 'Save Image As…',
         destination: ask,
@@ -89,8 +95,11 @@ void main() {
       ));
     }
     expect(
-      ChatSaveEntries.forPlatform(const AppPlatformPolicy.web()).platform,
-      'web',
+      ChatSaveEntries.forPlatform(
+        const AppPlatformPolicy.web(),
+        strings: english,
+      ).platform,
+      ChatSavePlatform.web,
     );
   });
 
@@ -99,6 +108,7 @@ void main() {
       of(
         ChatSaveEntries.forPlatform(
           const AppPlatformPolicy.android(),
+          strings: english,
         ).selection!,
       ),
       (label: 'Save to Downloads', destination: downloads),
@@ -108,13 +118,17 @@ void main() {
       const AppPlatformPolicy.desktop(),
       const AppPlatformPolicy.web(),
     ]) {
-      expect(ChatSaveEntries.forPlatform(platform).selection, isNull);
+      expect(
+        ChatSaveEntries.forPlatform(platform, strings: english).selection,
+        isNull,
+      );
     }
   });
 
   test('an album offers the entry its items share, none when they differ', () {
     final entries = ChatSaveEntries.forPlatform(
       const AppPlatformPolicy.android(),
+      strings: english,
     );
     expect(
       entries.sharedEntryOf([MediaItemKind.photo, MediaItemKind.video]),
@@ -125,5 +139,19 @@ void main() {
       isNull,
     );
     expect(entries.sharedEntryOf(const []), isNull);
+  });
+
+  test('the rows speak the strings they were built in: the demo\'s for the '
+      'running app, the language of the save\'s feedback', () {
+    final demo = ChatSaveEntries.forPlatform(
+      const AppPlatformPolicy.android(),
+      strings: ChatSaveStrings.demo,
+    );
+    expect(
+      demo.photo.label,
+      ChatSaveStrings.demo.label(ChatSaveLabel.saveToGallery),
+    );
+    expect(demo.photo.label, isNot('Save to Gallery'));
+    expect(ChatSaveEntries.android.photo.label, 'Save to Gallery');
   });
 }

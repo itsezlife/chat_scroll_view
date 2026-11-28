@@ -68,13 +68,17 @@ void main() {
         );
 
         test('a read that throws reports the define unknown, with the '
-            'error, at warning', () async {
+            'error\'s type and code but never its message, at '
+            'warning', () async {
           await ChatSaveWiring.report(_ThrowingAccess(), transfers: true);
 
           final event = wired();
           expect(event.level, ChatEventLevel.warning);
-          expect(event.fields['define'], 'unknown');
-          expect(event.error, isA<PlatformException>());
+          expect(event.fields, containsPair('define', 'unknown'));
+          expect(event.fields, containsPair('errorType', 'PlatformException'));
+          expect(event.fields, containsPair('errorCode', 'boom'));
+          expect(event.error, isNull);
+          expect('$event', isNot(contains('secret')));
         });
       });
     }
@@ -130,7 +134,7 @@ void main() {
 final class _ThrowingAccess implements MediaSaver {
   @override
   Future<SaveAccess> access(SaveDestination destination) async =>
-      throw PlatformException(code: 'boom');
+      throw PlatformException(code: 'boom', message: 'at /secret/photos');
 
   @override
   Never noSuchMethod(Invocation invocation) =>

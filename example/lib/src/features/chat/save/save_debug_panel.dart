@@ -51,7 +51,7 @@ class SaveDebugPanel extends StatelessWidget {
           style: base.copyWith(fontSize: 20, fontWeight: FontWeight.w600),
         ),
       ),
-      body: ValueListenableBuilder<Map<String, String>>(
+      body: ValueListenableBuilder<Map<SaveDestination, SaveDebugOutcome>>(
         valueListenable: actions.outcomes,
         builder: (context, outcomes, _) => ListView(
           padding: const EdgeInsets.fromLTRB(16, 16, 16, 32),
@@ -72,7 +72,7 @@ class SaveDebugPanel extends StatelessWidget {
                     const SizedBox(width: 12),
                     Expanded(
                       child: Text(
-                        outcomes[destination.name] ?? '-',
+                        outcomes[destination]?.label ?? '-',
                         style: small,
                       ),
                     ),

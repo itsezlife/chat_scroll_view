@@ -3,8 +3,36 @@ import 'package:content_model/content_model.dart' show MediaItemKind;
 import 'package:flutter/foundation.dart';
 import 'package:mpx_library/mpx_library.dart' show SaveFailure;
 
-/// The words of a save's feedback: the progress dialog, the "saved"
-/// bulletins per destination, kind and count, and a failure per reason.
+/// The text of a save entry's row, as the platforms name their saves.
+enum ChatSaveLabel {
+  /// Android's picture save.
+  saveToGallery,
+
+  /// Android's save of a file or an animation.
+  saveToDownloads,
+
+  /// iOS's photo save.
+  saveImage,
+
+  /// iOS's video save.
+  saveVideo,
+
+  /// The GIF save of iOS and the desktops.
+  saveGif,
+
+  /// iOS's file save.
+  saveToFiles,
+
+  /// The desktops' photo save, which asks where.
+  saveImageAs,
+
+  /// The desktops' save of a video or a file, which asks where.
+  saveAs,
+}
+
+/// The words of saving: the save entries' rows, the progress dialog, the
+/// "saved" bulletins per destination, kind and count, and a failure per
+/// reason.
 ///
 /// [english] holds the English texts; [russian] is the demo's language, as
 /// `ChatBulletinStrings` is.
@@ -12,6 +40,7 @@ import 'package:mpx_library/mpx_library.dart' show SaveFailure;
 final class ChatSaveStrings {
   /// A set of every text.
   const ChatSaveStrings({
+    required this.label,
     required this.progressMessage,
     required this.cancel,
     required this.downloadsLink,
@@ -23,6 +52,7 @@ final class ChatSaveStrings {
 
   /// The English texts.
   static const ChatSaveStrings english = ChatSaveStrings(
+    label: _englishLabel,
     progressMessage: 'Loading…',
     cancel: 'Cancel',
     downloadsLink: 'Downloads',
@@ -33,6 +63,7 @@ final class ChatSaveStrings {
 
   /// The demo's Russian.
   static const ChatSaveStrings russian = ChatSaveStrings(
+    label: _russianLabel,
     progressMessage: 'Загрузка…',
     cancel: 'Отмена',
     downloadsLink: 'Загрузки',
@@ -43,6 +74,9 @@ final class ChatSaveStrings {
 
   /// The set the demo shows: [russian], the language of its chrome strings.
   static const ChatSaveStrings demo = russian;
+
+  /// A save entry's row text.
+  final String Function(ChatSaveLabel label) label;
 
   /// The progress dialog's text.
   final String progressMessage;
@@ -71,6 +105,17 @@ final class ChatSaveStrings {
       _savedToDownloads(kind, count);
 
   // --- English ---
+
+  static String _englishLabel(ChatSaveLabel label) => switch (label) {
+    ChatSaveLabel.saveToGallery => 'Save to Gallery',
+    ChatSaveLabel.saveToDownloads => 'Save to Downloads',
+    ChatSaveLabel.saveImage => 'Save Image',
+    ChatSaveLabel.saveVideo => 'Save Video',
+    ChatSaveLabel.saveGif => 'Save GIF',
+    ChatSaveLabel.saveToFiles => 'Save to Files',
+    ChatSaveLabel.saveImageAs => 'Save Image As…',
+    ChatSaveLabel.saveAs => 'Save As',
+  };
 
   static String _englishGallery(MediaItemKind? kind, int count) =>
       switch ((kind, count)) {
@@ -102,6 +147,17 @@ final class ChatSaveStrings {
   };
 
   // --- Russian ---
+
+  static String _russianLabel(ChatSaveLabel label) => switch (label) {
+    ChatSaveLabel.saveToGallery => 'Сохранить в галерею',
+    ChatSaveLabel.saveToDownloads => 'Сохранить в загрузки',
+    ChatSaveLabel.saveImage => 'Сохранить изображение',
+    ChatSaveLabel.saveVideo => 'Сохранить видео',
+    ChatSaveLabel.saveGif => 'Сохранить GIF',
+    ChatSaveLabel.saveToFiles => 'Сохранить в Файлы',
+    ChatSaveLabel.saveImageAs => 'Сохранить изображение как…',
+    ChatSaveLabel.saveAs => 'Сохранить как…',
+  };
 
   // The count leads after a colon, so the verb needs no agreement with it.
   static String _russianGallery(MediaItemKind? kind, int count) =>

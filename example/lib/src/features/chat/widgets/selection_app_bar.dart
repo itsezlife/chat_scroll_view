@@ -67,9 +67,10 @@ class SelectionAppBar extends StatefulWidget {
   /// Delete selected messages.
   final VoidCallback? onDelete;
 
-  /// The save entry over the selected messages, or null for none: read on
-  /// every rebuild, so an entry protection takes away goes as soon as the
-  /// selection notifies (`ChatSelectionController.reapplyCanCopy`).
+  /// The save entry over the selected messages, or null for none: read
+  /// each time the selection notifies, never from a build (the answer can
+  /// report what it offers), so an entry protection takes away goes as soon
+  /// as the selection notifies (`ChatSelectionController.reapplyCanCopy`).
   final ChatSaveEntry? Function(Iterable<int> messageIds)? saveEntryOf;
 
   /// Saves the selected messages' media with the entry [saveEntryOf] gave.
@@ -85,6 +86,9 @@ class _SelectionAppBarState extends State<SelectionAppBar>
   late final CurvedAnimation _slideCurve;
   late final Animation<Offset> _slide;
   bool _mode = false;
+
+  // The save entry over the selection, read when it notifies.
+  ChatSaveEntry? _$saveEntry;
 
   @override
   void initState() {
@@ -102,6 +106,7 @@ class _SelectionAppBarState extends State<SelectionAppBar>
     ).animate(_slideCurve);
     _t.addListener(_onTick);
     widget.selection.addListener(_onSelectionChanged);
+    _readSaveEntry();
   }
 
   @override
@@ -111,6 +116,8 @@ class _SelectionAppBarState extends State<SelectionAppBar>
       oldWidget.selection.removeListener(_onSelectionChanged);
       widget.selection.addListener(_onSelectionChanged);
       _onSelectionChanged();
+    } else if (oldWidget.saveEntryOf != widget.saveEntryOf) {
+      _readSaveEntry();
     }
     if (!identical(oldWidget.topInset, widget.topInset)) {
       _publishTopInset();
@@ -157,8 +164,14 @@ class _SelectionAppBarState extends State<SelectionAppBar>
       }
     }
     // Rebuild for the live count even when the mode itself did not change.
-    setState(() {});
+    setState(_readSaveEntry);
   }
+
+  // None while the bar slides out: the count is frozen, the selection gone.
+  void _readSaveEntry() => _$saveEntry = switch (widget.saveEntryOf) {
+    final entryOf? when _mode => entryOf(widget.selection.selectedIds),
+    _ => null,
+  };
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -193,12 +206,6 @@ class _SelectionAppBarState extends State<SelectionAppBar>
     final id = widget.selection.selectedIds.firstOrNull;
     return id == null || canEdit(id);
   }
-
-  // None while the bar slides out: the count is frozen, the selection gone.
-  ChatSaveEntry? get _saveEntry => switch (widget.saveEntryOf) {
-    final entryOf? when _mode => entryOf(widget.selection.selectedIds),
-    _ => null,
-  };
 
   bool get _mayCopy => switch (widget.canCopy) {
     final canCopy? => widget.selection.selectedIds.every(canCopy),
@@ -251,7 +258,7 @@ class _SelectionAppBarState extends State<SelectionAppBar>
                 color: scheme.onSurface,
                 onPressed: widget.onCopy,
               ),
-            if ((widget.onSave, _saveEntry) case (final onSave?, final entry?))
+            if ((widget.onSave, _$saveEntry) case (final onSave?, final entry?))
               IconButton(
                 icon: const Icon(Icons.download_outlined),
                 tooltip: entry.label,

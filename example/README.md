@@ -159,7 +159,16 @@ The entry depends on the item's kind and the platform:
 | GIF | Downloads | gallery, as an animated image | the system save dialog |
 | File | Downloads | Downloads (Files, else the export picker) | the system save dialog |
 
-The table is `ChatSaveEntries`; a host builds its own value to change it.
+On the web "the system save dialog" is the browser's save picker where it
+has one (Chromium), else a download. The browser keeps the downloaded content
+in its own storage and lends no file, so a save reads the whole content into
+memory and hands it to the browser; content not cached yet is downloaded
+once first. A saved item on the web reports no place, since the browser
+confirms nothing, and dismissing the picker cancels the rest of the save.
+
+The table is `ChatSaveEntries`, its rows in the demo's language
+(`ChatSaveStrings`, as the feedback is); a host builds its own value to
+change it. A saved item is dated as its message.
 Protection removes every save entry live, from menus, the selection bar and
 the open viewer; a save that still reaches the host is refused and reported
 as a denied `save`. A burst of taps on the same entry starts one job (600 ms).
@@ -172,8 +181,9 @@ reason. A cancelled save shows none. A save through the system dialog shows
 no progress dialog and no saved bulletin.
 
 In a debug build the chat's top chrome has a "Save debug" button. The panel
-saves the bundled demo photo to the gallery, Downloads and the save dialog,
-one button each, and shows each destination's last outcome. The `save` events
+saves the bundled demo photo (held in memory, which Apple writes to a
+temporary file for Photos) to the gallery, Downloads and the save dialog, one
+button each, and shows each destination's last outcome. The `save` events
 of the app and of mpx are in the Logs screen.
 
 What the host declares (details in the `mpx_library` README):

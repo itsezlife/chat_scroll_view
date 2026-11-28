@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
@@ -98,6 +99,7 @@ void main() {
       chatId: 'chat-1',
       entries: ChatSaveEntries.current(),
       mediaOf: (id) => source.getMessage(id)?.media ?? const [],
+      dateOf: (id) => source.getMessage(id)?.createdAt,
       allowedOf: allowedOf,
       reportDenied: (_) {},
     );
@@ -142,9 +144,9 @@ void main() {
   }
 
   for (final (platform, label) in [
-    (TargetPlatform.android, 'Save to Gallery'),
-    (TargetPlatform.iOS, 'Save Image'),
-    (TargetPlatform.macOS, 'Save Image As…'),
+    (TargetPlatform.android, _demo(ChatSaveLabel.saveToGallery)),
+    (TargetPlatform.iOS, _demo(ChatSaveLabel.saveImage)),
+    (TargetPlatform.macOS, _demo(ChatSaveLabel.saveImageAs)),
   ]) {
     testWidgets('the menu on a photo offers "$label" on ${platform.name}, '
         'which saves it', (tester) async {
@@ -169,7 +171,7 @@ void main() {
       'job', (tester) async {
     build(TargetPlatform.android);
     await open(tester, _on(null));
-    await tester.tap(find.text('Save to Gallery'));
+    await tester.tap(find.text(_demo(ChatSaveLabel.saveToGallery)));
     await tester.pumpAndSettle();
     expect(saver.contentBatches.single.requests, hasLength(2));
     await tester.pump(ChatMediaSaves.guardWindow);
@@ -182,12 +184,15 @@ void main() {
     build(TargetPlatform.android);
     await open(tester, _on(_photo));
     protection = const ChatProtection(save: false);
-    await tester.tap(find.text('Save to Gallery'));
+    await tester.tap(find.text(_demo(ChatSaveLabel.saveToGallery)));
     await tester.pumpAndSettle();
     expect(saver.contentBatches, isEmpty);
 
     await open(tester, _on(_photo));
-    expect(find.text('Save to Gallery'), findsNothing);
+    expect(find.text(_demo(ChatSaveLabel.saveToGallery)), findsNothing);
     debugDefaultTargetPlatformOverride = null;
   });
 }
+
+// The running app's entries speak the demo's strings.
+String _demo(ChatSaveLabel label) => ChatSaveStrings.demo.label(label);

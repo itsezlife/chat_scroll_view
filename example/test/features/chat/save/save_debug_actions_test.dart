@@ -84,14 +84,23 @@ void main() {
 
     final saving = actions.saveDemoTo(const SaveDestination.gallery());
     await pumpEventQueue(times: 1);
-    expect(actions.outcomes.value['gallery'], 'saving');
+    expect(
+      actions.outcomes.value[const SaveDestination.gallery()],
+      const SaveDebugOutcome$Saving(),
+    );
     await (await saving)!.results;
     await pumpEventQueue();
-    expect(actions.outcomes.value['gallery'], 'saved');
+    expect(
+      actions.outcomes.value[const SaveDestination.gallery()],
+      const SaveDebugOutcome$Saved(),
+    );
 
     await (await actions.saveDemoTo(const SaveDestination.ask()))!.results;
     await pumpEventQueue();
-    expect(actions.outcomes.value['ask'], 'failed: noSpace');
+    expect(
+      actions.outcomes.value[const SaveDestination.ask()],
+      const SaveDebugOutcome$Failed(SaveFailure.noSpace),
+    );
   });
 
   test('a burst of taps on one destination starts one job; another '
@@ -153,12 +162,16 @@ void main() {
 
       reading.saveDemoTo(const SaveDestination.gallery());
       async.flushMicrotasks();
-      expect(reading.outcomes.value['gallery'], 'failed: demoItem');
+      expect(
+        reading.outcomes.value[const SaveDestination.gallery()],
+        const SaveDebugOutcome$NoDemoItem(),
+      );
       final event = diagnostics.events.singleWhere(
         (event) => event.op == ChatSaveOp.debugSave,
       );
       expect(event.level, ChatEventLevel.warning);
-      expect(event.error, isA<StateError>());
+      expect(event.fields['errorType'], 'StateError');
+      expect(event.error, isNull);
       expect(saver.batches, isEmpty);
 
       fail = false;

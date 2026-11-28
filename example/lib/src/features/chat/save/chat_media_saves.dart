@@ -43,7 +43,8 @@ typedef ChatSaveStarted =
 ///   reports it to the chat's denial feedback.
 /// - Every save goes through `MediaSaver.saveContent`, which saves a content
 ///   already local without downloading it (its file is leased first) and
-///   downloads the rest: the chat cannot tell which is which.
+///   downloads the rest: the chat cannot tell which is which. Each item is
+///   dated as its message ([dateOf]).
 /// - A burst of taps on one entry starts one job: the same items to the
 ///   same destination are dropped for [guardWindow] after a save started.
 /// - Every job started reaches [onStarted], whatever started it, so the
@@ -57,6 +58,7 @@ final class ChatMediaSaves {
     required this.chatId,
     required this.entries,
     required List<MediaItem> Function(int messageId) mediaOf,
+    required DateTime? Function(int messageId) dateOf,
     required Set<MediaItemAction> Function(int messageId, MediaItem item)
     allowedOf,
     required void Function(int messageId) reportDenied,
@@ -64,6 +66,7 @@ final class ChatMediaSaves {
     this.onStarted,
   }) : _saver = saver,
        _mediaOf = mediaOf,
+       _dateOf = dateOf,
        _allowedOf = allowedOf,
        _reportDenied = reportDenied,
        _now = now ?? DateTime.now;
@@ -82,6 +85,7 @@ final class ChatMediaSaves {
 
   final MediaSaver _saver;
   final List<MediaItem> Function(int messageId) _mediaOf;
+  final DateTime? Function(int messageId) _dateOf;
   final Set<MediaItemAction> Function(int messageId, MediaItem item) _allowedOf;
   final void Function(int messageId) _reportDenied;
   final DateTime Function() _now;
@@ -90,7 +94,7 @@ final class ChatMediaSaves {
   // and the timer that lifts its guard. A timer rather than a clock alone,
   // so the window runs on a test's fake time.
   final Map<String, (DateTime, Timer)> _$guards = {};
-  _Offer _$selectionOffer = _Offer.none;
+  ChatSaveOffer _$selectionOffer = ChatSaveOffer.none;
   bool _$disposed = false;
 
   // Each of these saves; protection denies them all at once.
@@ -156,9 +160,9 @@ final class ChatMediaSaves {
               items.isNotEmpty && items.every((item) => !item.kind.isPicture),
         );
     final offer = switch ((entry, files)) {
-      (null, _) || (_, false) => _Offer.none,
-      _ when !_mayAllSave(selected) => _Offer.hidden,
-      _ => _Offer.offered,
+      (null, _) || (_, false) => ChatSaveOffer.none,
+      _ when !_mayAllSave(selected) => ChatSaveOffer.hidden,
+      _ => ChatSaveOffer.offered,
     };
     final previous = _$selectionOffer;
     _$selectionOffer = offer;
@@ -170,7 +174,7 @@ final class ChatMediaSaves {
       batch: 'selection',
       correlation: ChatCorrelation(chatId: chatId),
     );
-    return offer == _Offer.offered ? entry : null;
+    return offer == ChatSaveOffer.offered ? entry : null;
   }
 
   /// The media viewer's saves over the message [messageId]'s items, for as
@@ -178,12 +182,45 @@ final class ChatMediaSaves {
   ChatViewerSaves forViewer(int messageId) =>
       ChatViewerSaves._(this, messageId);
 
+  /// The entry of [item] of the message [messageId] for a chrome that asks
+  /// on every rebuild (the viewer), with what it offers now: its kind's,
+  /// or none while protection denies the save. [last] is what that chrome
+  /// offered for the item before; only a change from it is reported, and an
+  /// entry protection takes away from a chrome that showed it is hidden
+  /// `live`.
+  ({ChatSaveEntry? entry, ChatSaveOffer offer}) offerOf(
+    int messageId,
+    MediaItem item, {
+    required ChatSaveOffer last,
+  }) {
+    final entry = entries.entryOf(item.kind);
+    final offer =
+        _mayAllSave({
+          messageId: [item],
+        })
+        ? ChatSaveOffer.offered
+        : ChatSaveOffer.hidden;
+    _changed(
+      last,
+      offer,
+      entry,
+      [item],
+      batch: 'single',
+      correlation: ChatCorrelation(
+        chatId: chatId,
+        scrollId: '$messageId',
+        mediaItemId: item.id.toString(),
+      ),
+    );
+    return (entry: offer == ChatSaveOffer.offered ? entry : null, offer: offer);
+  }
+
   // Reports a change of what a chrome that re-reads its entry on every
   // rebuild (the selection bar, the viewer) offers: an entry protection
   // takes away from a chrome that showed it is hidden `live`.
   void _changed(
-    _Offer previous,
-    _Offer offer,
+    ChatSaveOffer previous,
+    ChatSaveOffer offer,
     ChatSaveEntry? entry,
     Iterable<MediaItem> items, {
     required String batch,
@@ -191,12 +228,12 @@ final class ChatMediaSaves {
   }) {
     if (offer == previous) return;
     switch ((offer, entry)) {
-      case (_Offer.offered, final entry?):
+      case (ChatSaveOffer.offered, final entry?):
         _offered(entry, items, batch: batch, correlation: correlation);
-      case (_Offer.hidden, _):
+      case (ChatSaveOffer.hidden, _):
         _hidden(
           'protection',
-          live: previous == _Offer.offered,
+          live: previous == ChatSaveOffer.offered,
           correlation: correlation,
         );
       case _:
@@ -226,7 +263,7 @@ final class ChatMediaSaves {
         [final kind] => kind,
         _ => 'mixed',
       },
-      'platform': entries.platform,
+      'platform': entries.platform.name,
       'destination': entry.destination.name,
       'batch': batch,
     },
@@ -311,7 +348,8 @@ final class ChatMediaSaves {
       Timer(guardWindow, () => _$guards.remove(guard)),
     );
     final job = _saver.saveContent([
-      for (final item in items) _requestOf(item),
+      for (final MapEntry(key: messageId, value: list) in selected.entries)
+        for (final item in list) _requestOf(item, sentAt: _dateOf(messageId)),
     ], entry.destination);
     ChatDiagnostics.current.emit(
       ChatEventLevel.info,
@@ -342,8 +380,9 @@ final class ChatMediaSaves {
 
   // The item's content with the name, type and kind it is saved as: the
   // descriptor's, else a default of its kind, since the saver guesses
-  // none of them.
-  static SaveRequest _requestOf(MediaItem item) {
+  // none of them. It is dated [sentAt], its message's date, which the
+  // gallery sorts it by.
+  static SaveRequest _requestOf(MediaItem item, {required DateTime? sentAt}) {
     final descriptor = item.descriptor;
     final kind = switch (item.kind) {
       MediaItemKind.photo => SaveItemKind.photo,
@@ -364,14 +403,32 @@ final class ChatMediaSaves {
       name: descriptor.fileName ?? '${kind.name}.${_extensionOf(mimeType)}',
       mimeType: mimeType,
       kind: kind,
+      createdAt: sentAt,
     );
   }
 
+  // The extension of a MIME type the example's chats carry; a subtype is no
+  // extension in general (`svg+xml`, `quicktime`), so a type not named here
+  // is `bin`.
   static String _extensionOf(String mimeType) =>
       switch (mimeType.split(';').first.trim().toLowerCase()) {
         'image/jpeg' => 'jpg',
-        'application/octet-stream' => 'bin',
-        final type => type.split('/').last,
+        'image/png' => 'png',
+        'image/gif' => 'gif',
+        'image/webp' => 'webp',
+        'image/heic' => 'heic',
+        'image/svg+xml' => 'svg',
+        'video/mp4' => 'mp4',
+        'video/quicktime' => 'mov',
+        'video/webm' => 'webm',
+        'video/x-matroska' => 'mkv',
+        'audio/mpeg' => 'mp3',
+        'audio/ogg' => 'ogg',
+        'audio/mp4' => 'm4a',
+        'application/pdf' => 'pdf',
+        'application/zip' => 'zip',
+        'text/plain' => 'txt',
+        _ => 'bin',
       };
 
   /// Cancels the guards. Idempotent; a job already running finishes.
@@ -403,33 +460,18 @@ final class ChatViewerSaves {
   final int messageId;
 
   // What each item's entry was the last time the chrome asked.
-  final Map<MediaItemId, _Offer> _$offers = {};
+  final Map<MediaItemId, ChatSaveOffer> _$offers = {};
 
   /// The entry of [item]: its kind's on this platform, or null while
   /// protection denies the save.
   ChatSaveEntry? entryOf(MediaItem item) {
-    final entry = _saves.entries.entryOf(item.kind);
-    final offer =
-        _saves._mayAllSave({
-          messageId: [item],
-        })
-        ? _Offer.offered
-        : _Offer.hidden;
-    final previous = _$offers[item.id] ?? _Offer.none;
-    _$offers[item.id] = offer;
-    _saves._changed(
-      previous,
-      offer,
-      entry,
-      [item],
-      batch: 'single',
-      correlation: ChatCorrelation(
-        chatId: _saves.chatId,
-        scrollId: '$messageId',
-        mediaItemId: item.id.toString(),
-      ),
+    final (:entry, :offer) = _saves.offerOf(
+      messageId,
+      item,
+      last: _$offers[item.id] ?? ChatSaveOffer.none,
     );
-    return offer == _Offer.offered ? entry : null;
+    _$offers[item.id] = offer;
+    return entry;
   }
 
   /// Saves [item] where the entry of its kind saves, as one job; answers it,
@@ -443,5 +485,15 @@ final class ChatViewerSaves {
   );
 }
 
-// What a chrome's entry was at its last rebuild.
-enum _Offer { none, offered, hidden }
+/// What a chrome that re-reads its save entry on every rebuild offered at
+/// its last one.
+enum ChatSaveOffer {
+  /// Nothing to offer (no entry for the items).
+  none,
+
+  /// The entry.
+  offered,
+
+  /// No entry, because protection denies the save.
+  hidden,
+}

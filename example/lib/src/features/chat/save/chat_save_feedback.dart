@@ -151,7 +151,7 @@ final class ChatSaveFeedback {
           close();
         });
         dismiss = _present(progress);
-        _shown(correlation, 'progressDialog', sinceStart());
+        _shown(correlation, _Form.progressDialog, sinceStart());
       }),
     };
     if (delay != null) _$timers.add(delay);
@@ -165,12 +165,13 @@ final class ChatSaveFeedback {
         }
         close();
         if (_$disposed) return;
-        switch (_bulletinOf(results, kindList, destination)) {
-          case (final bulletin, final form, final reason):
-            _bulletins.show(bulletin);
-            _shown(correlation, form, sinceStart(), reason: reason);
-          case null:
-            break;
+        if (_bulletinOf(results, kindList, destination) case (
+          :final bulletin,
+          :final form,
+          :final reason,
+        )) {
+          _bulletins.show(bulletin);
+          _shown(correlation, form, sinceStart(), reason: reason);
         }
       }),
     );
@@ -178,7 +179,7 @@ final class ChatSaveFeedback {
 
   void _shown(
     ChatCorrelation correlation,
-    String form,
+    _Form form,
     int ms, {
     SaveFailure? reason,
   }) => ChatDiagnostics.current.emit(
@@ -186,12 +187,12 @@ final class ChatSaveFeedback {
     ChatEventCategory.save,
     ChatSaveOp.feedbackShown,
     correlation: correlation,
-    fields: () => {'form': form, 'ms': ms, 'reason': ?reason?.name},
+    fields: () => {'form': form.name, 'ms': ms, 'reason': ?reason?.name},
   );
 
   // The bulletin of [results] with its form and failure, or null for none:
   // a cancel shows nothing, a failure wins over the items saved beside it.
-  (Bulletin, String, SaveFailure?)? _bulletinOf(
+  ({Bulletin bulletin, _Form form, SaveFailure? reason})? _bulletinOf(
     List<SaveResult> results,
     List<MediaItemKind> kinds,
     SaveDestination destination,
@@ -209,9 +210,9 @@ final class ChatSaveFeedback {
     }
     if (failure case final reason?) {
       return (
-        ChatBulletins.error(strings.failed(reason)),
-        'failedBulletin',
-        reason,
+        bulletin: ChatBulletins.error(strings.failed(reason)),
+        form: _Form.failedBulletin,
+        reason: reason,
       );
     }
     final kind = switch (kinds.toSet().toList()) {
@@ -231,7 +232,11 @@ final class ChatSaveFeedback {
       SaveDestination$Ask() => null,
     };
     return switch (bulletin) {
-      final bulletin? => (bulletin, 'savedBulletin', null),
+      final bulletin? => (
+        bulletin: bulletin,
+        form: _Form.savedBulletin,
+        reason: null,
+      ),
       null => null,
     };
   }
@@ -267,3 +272,6 @@ final class ChatSaveFeedback {
     _$timers.clear();
   }
 }
+
+// The form a job's feedback took, by its name in `feedbackShown`.
+enum _Form { progressDialog, savedBulletin, failedBulletin }
