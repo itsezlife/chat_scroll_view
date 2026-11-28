@@ -1,11 +1,187 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ChromeInputClass, ChromeWidthClass;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/semantics.dart' show CustomSemanticsAction;
 
-/// The error badge beside the time of a failed message.
+/// Where a failed message's error badge goes.
+enum DemoErrorBadgePlacement {
+  /// In the time, where the sent checks would be: inside the bubble, or in
+  /// the time pill over media.
+  time,
+
+  /// Outside the bubble, past its trailing edge and level with its bottom;
+  /// the bubble gives up the badge's width. The time shows no status.
+  besideBubble,
+}
+
+/// How a failed message's error badge looks on each platform, and where it
+/// goes.
+///
+/// | | Android | iOS | Desktop |
+/// | --- | --- | --- | --- |
+/// | badge | a 14 px red square, 1 px corners, white "!" | a 22 px red circle, white "!" | a 16 px red circle, white "!" |
+/// | where | in the time, in place of the checks | beside the bubble, 2 px off its trailing edge, level with its bottom | in the time |
+/// | red | `#DB3535` | `#FF3B30` (light), `#EB5545` (dark) | `#E53935` |
+/// | press area | 24 px | the badge | 24 px |
+///
+/// Every platform has a badge: a tap (a click on the desktop) on it opens
+/// the message menu. The web is not the desktop: a compact window used by
+/// touch shows Android's look, any other window the desktop's ([of]).
+@immutable
+final class DemoErrorBadgeStyle {
+  /// A look of the given values.
+  const DemoErrorBadgeStyle({
+    required this.placement,
+    this.size = 14,
+    this.hitSize = 24,
+    this.cornerRadius = 1,
+    this.glyphSize = 12,
+    this.lightColor = const Color(0xFFDB3535),
+    this.darkColor = const Color(0xFFDB3535),
+    this.gap = 0,
+  });
+
+  /// Android's.
+  const DemoErrorBadgeStyle.android()
+    : this(placement: DemoErrorBadgePlacement.time);
+
+  /// iOS's.
+  const DemoErrorBadgeStyle.ios()
+    : this(
+        placement: DemoErrorBadgePlacement.besideBubble,
+        size: 22,
+        hitSize: 22,
+        cornerRadius: 11,
+        glyphSize: 16,
+        lightColor: const Color(0xFFFF3B30),
+        darkColor: const Color(0xFFEB5545),
+        gap: 2,
+      );
+
+  /// The desktop's.
+  const DemoErrorBadgeStyle.desktop()
+    : this(
+        placement: DemoErrorBadgePlacement.time,
+        size: 16,
+        cornerRadius: 8,
+        lightColor: const Color(0xFFE53935),
+        darkColor: const Color(0xFFE53935),
+      );
+
+  /// The look of [platform] (the running app's unless given) at [context].
+  factory DemoErrorBadgeStyle.of(
+    BuildContext context, {
+    AppPlatformPolicy? platform,
+  }) => switch (platform ?? AppPlatformPolicy.current()) {
+    AppPlatformPolicy$Mobile(android: true) =>
+      const DemoErrorBadgeStyle.android(),
+    AppPlatformPolicy$Mobile(android: false) => const DemoErrorBadgeStyle.ios(),
+    AppPlatformPolicy$Desktop(web: false) =>
+      const DemoErrorBadgeStyle.desktop(),
+    AppPlatformPolicy$Desktop(web: true) =>
+      ChromeWidthClass.of(context).isCompact &&
+              ChromeInputClass.of(context).isTouch
+          ? const DemoErrorBadgeStyle.android()
+          : const DemoErrorBadgeStyle.desktop(),
+  };
+
+  /// Where the badge goes.
+  final DemoErrorBadgePlacement placement;
+
+  /// The drawn badge's side.
+  final double size;
+
+  /// The square a press finds the badge in, around the drawn badge: a
+  /// badge in the time is smaller than a finger, so its square is larger;
+  /// one beside the bubble is its own square.
+  final double hitSize;
+
+  /// The drawn badge's corner radius: half its [size] is a circle.
+  final double cornerRadius;
+
+  /// The "!" glyph's size.
+  final double glyphSize;
+
+  /// The badge's red in a light theme.
+  final Color lightColor;
+
+  /// The badge's red in a dark theme.
+  final Color darkColor;
+
+  /// The space between the bubble and a badge [besideBubble].
+  final double gap;
+
+  /// The badge's red under [brightness].
+  Color color(Brightness brightness) => switch (brightness) {
+    Brightness.light => lightColor,
+    Brightness.dark => darkColor,
+  };
+
+  @override
+  bool operator ==(Object other) =>
+      other is DemoErrorBadgeStyle &&
+      other.placement == placement &&
+      other.size == size &&
+      other.hitSize == hitSize &&
+      other.cornerRadius == cornerRadius &&
+      other.glyphSize == glyphSize &&
+      other.lightColor == lightColor &&
+      other.darkColor == darkColor &&
+      other.gap == gap;
+
+  @override
+  int get hashCode => Object.hash(
+    placement,
+    size,
+    hitSize,
+    cornerRadius,
+    glyphSize,
+    lightColor,
+    darkColor,
+    gap,
+  );
+
+  @override
+  String toString() => 'DemoErrorBadgeStyle(${placement.name}, $size)';
+}
+
+/// [bubble] with a failed message's [badge] beside it, as a
+/// [DemoErrorBadgePlacement.besideBubble] look places it: past the bubble's
+/// trailing edge, level with its bottom, [DemoErrorBadgeStyle.gap] off it.
+/// The bubble gives up the badge's width.
+class DemoErrorBadgeBeside extends StatelessWidget {
+  /// [bubble] with [badge] beside it.
+  const DemoErrorBadgeBeside({
+    required this.bubble,
+    required this.badge,
+    super.key,
+  });
+
+  /// The message's bubble.
+  final Widget bubble;
+
+  /// The badge.
+  final DemoErrorBadge badge;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    crossAxisAlignment: CrossAxisAlignment.end,
+    children: [
+      Flexible(child: bubble),
+      SizedBox(width: badge.style.gap),
+      badge,
+    ],
+  );
+}
+
+/// The error badge of a failed message, drawn as its [style] says, beside
+/// the time or beside the bubble ([DemoErrorBadgeStyle]).
 ///
 /// A tap on it (a click on desktop) opens the message's menu, Retry and
 /// Delete: the badge registers with the selection facade as a part of the
@@ -28,9 +204,13 @@ class DemoErrorBadge extends StatefulWidget {
     required this.messageId,
     required this.selection,
     required this.onRetry,
+    this.style = const DemoErrorBadgeStyle.android(),
     this.hitArea,
     super.key,
   });
+
+  /// The badge's look.
+  final DemoErrorBadgeStyle style;
 
   /// Where the badge answers its hits instead of registering a body of its
   /// own: a body that owns the message's hits (its media) asks it first.
@@ -44,16 +224,6 @@ class DemoErrorBadge extends StatefulWidget {
 
   /// Sends the message again: the retry semantics action.
   final VoidCallback onRetry;
-
-  /// The drawn circle's diameter.
-  static const double size = 16;
-
-  /// The square a press finds the badge in, around the circle: the circle
-  /// alone is smaller than a finger.
-  static const double hitSize = 24;
-
-  /// The badge's fill.
-  static const Color color = Color(0xFFE53935);
 
   @override
   State<DemoErrorBadge> createState() => _DemoErrorBadgeState();
@@ -153,39 +323,47 @@ class _DemoErrorBadgeState extends State<DemoErrorBadge>
   // --- Build ----------------------------------------------------------------
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    container: true,
-    hint: DemoOutgoingStrings.retryHint,
-    customSemanticsActions: {
-      const CustomSemanticsAction(label: DemoOutgoingStrings.retry):
-          widget.onRetry,
-    },
-    child: Listener(
-      behavior: HitTestBehavior.opaque,
-      onPointerDown: (event) => _pointerKind = event.kind,
-      child: MouseRegion(
-        cursor: SystemMouseCursors.click,
-        child: SizedBox.square(
-          key: _hitBox,
-          dimension: DemoErrorBadge.hitSize,
-          child: const Center(
-            child: SizedBox.square(
-              dimension: DemoErrorBadge.size,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: DemoErrorBadge.color,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(
-                  Icons.priority_high_rounded,
-                  size: 12,
-                  color: Color(0xFFFFFFFF),
+  Widget build(BuildContext context) {
+    final style = widget.style;
+    final red = style.color(Theme.of(context).brightness);
+    return Semantics(
+      container: true,
+      hint: DemoOutgoingStrings.retryHint,
+      customSemanticsActions: {
+        const CustomSemanticsAction(label: DemoOutgoingStrings.retry):
+            widget.onRetry,
+      },
+      child: Listener(
+        behavior: HitTestBehavior.opaque,
+        onPointerDown: (event) => _pointerKind = event.kind,
+        child: MouseRegion(
+          cursor: SystemMouseCursors.click,
+          child: SizedBox.square(
+            key: _hitBox,
+            dimension: style.hitSize,
+            child: Center(
+              child: SizedBox.square(
+                dimension: style.size,
+                child: DecoratedBox(
+                  decoration: style.cornerRadius * 2 >= style.size
+                      ? BoxDecoration(color: red, shape: BoxShape.circle)
+                      : BoxDecoration(
+                          color: red,
+                          borderRadius: BorderRadius.circular(
+                            style.cornerRadius,
+                          ),
+                        ),
+                  child: Icon(
+                    Icons.priority_high_rounded,
+                    size: style.glyphSize,
+                    color: const Color(0xFFFFFFFF),
+                  ),
                 ),
               ),
             ),
           ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
