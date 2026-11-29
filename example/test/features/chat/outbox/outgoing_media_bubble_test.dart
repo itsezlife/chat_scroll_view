@@ -478,10 +478,56 @@ void main() {
     }, variant: TargetPlatformVariant.only(platform));
   }
 
+  // The viewer left a two-minute video a minute in: long enough for every
+  // platform's rule.
+  const minuteIn = MediaWatchPosition(
+    position: Duration(minutes: 1),
+    duration: Duration(minutes: 2),
+  );
+
   testWidgets(
-    'macOS: a watched video draws no watch progress in the chat',
+    'macOS: a lone watched video draws how far along its bottom edge',
+    (tester) async {
+      tester_ = tester;
+      await pump(
+        tester,
+        policy: MessageMediaPolicy.forPlatform(TargetPlatform.macOS),
+      );
+      final message = bound
+          .sendPlanned(
+            [PlannedSend.single(AttachItems.video('v1'), form: SendForm.media)],
+            bodies: [''],
+          )
+          .single!;
+      await settle(tester);
+      final video = message.items.single.id;
+      state.setWatched(video, minuteIn);
+      await tester.pump();
+
+      final bar = barOf(video);
+      expect(bar, findsOneWidget);
+      final cell = tester.getRect(cellOf(video));
+      expect(tester.getRect(bar).bottom, cell.bottom);
+      expect(tester.getRect(bar).width, cell.width);
+      expect(
+        tester.renderObject(
+          find.descendant(of: bar, matching: find.byType(CustomPaint)).first,
+        ),
+        paints..rect(
+          rect: Rect.fromLTWH(0, cell.height - 4, cell.width, 4),
+          color: const Color(0xC7FFFFFF),
+        ),
+      );
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
+    'macOS: a watched video in an album draws no watch progress',
     (tester) async {
       final items = await watchedAlbum(tester, TargetPlatform.macOS);
+      state.setWatched(items.video, minuteIn);
+      await tester.pump();
       expect(barOf(items.video), findsNothing);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),

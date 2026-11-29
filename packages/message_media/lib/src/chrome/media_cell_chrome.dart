@@ -254,7 +254,9 @@ class _MediaCellChromeState extends State<MediaCellChrome>
     final reveal = _covers ? _reveal : kAlwaysCompleteAnimation;
     final watchBar = widget.slots.watchBar;
     final watched = switch (watchBar) {
-      final style? when widget.item.kind == MediaItemKind.video =>
+      final style?
+          when widget.item.kind == MediaItemKind.video &&
+              (style.inAlbums || widget.block.cells.length == 1) =>
         style.fractionOf(_watched),
       _ => null,
     };
