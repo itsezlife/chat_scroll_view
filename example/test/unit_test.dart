@@ -214,6 +214,7 @@ import 'features/chat/save/chat_save_wiring_test.dart'
     as save_chat_save_wiring_test;
 import 'features/chat/save/local_content_save_test.dart'
     as save_local_content_save_test;
+import 'features/chat/save/own_item_save_test.dart' as save_own_item_save_test;
 import 'features/chat/save/save_debug_actions_test.dart'
     as save_save_debug_actions_test;
 import 'features/chat/save/save_debug_panel_test.dart'
@@ -598,6 +599,10 @@ void main() {
   group(
     'features/chat/save/local_content_save_test.dart',
     save_local_content_save_test.main,
+  );
+  group(
+    'features/chat/save/own_item_save_test.dart',
+    save_own_item_save_test.main,
   );
   group(
     'features/chat/save/save_debug_actions_test.dart',

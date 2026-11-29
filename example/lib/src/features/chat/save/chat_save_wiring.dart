@@ -65,6 +65,15 @@ enum ChatSaveOp implements DiagnosticOp {
   /// (`ChatSaveFailure`) and the saver's `code`. The job is the `jobId`.
   feedbackShown,
 
+  /// A save or an open of the user's own item asked for the file it was
+  /// sent as (debug; the item's media key correlates): `from` is `sent`
+  /// (that file is read), `gone` (it was deleted) or `noneSent` (its
+  /// preparation ended with none), the last two reading the item's source;
+  /// `waitedMs` when the read waited for the item's preparation. At
+  /// warning with `from: notKept` and the `errorType` when the file could
+  /// not be kept past this run.
+  ownItemRead,
+
   /// The user cancelled a save job from its progress dialog (debug): `from`
   /// (`dialog`, `back`), the `ms` since the job started and the job's
   /// `percent` done. The job is the `jobId`.

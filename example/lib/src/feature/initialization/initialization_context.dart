@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/initializati
 import 'package:chat_scroll_view_example/src/features/chat/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_sent_files.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_transfers.dart';
 import 'package:emoji_data/emoji_data.dart' show EmojiCatalogLoader;
 import 'package:flutter/foundation.dart' show ValueNotifier;
@@ -77,6 +78,10 @@ final class InitializationContext {
   /// The debug panel's network cut, made with the outbox: the engine's
   /// network feed and the dev server's client read it.
   late final DemoNetworkCut networkCut;
+
+  /// The file each of the user's own items went out as, made with the
+  /// outbox: the saver reads it before the item's source.
+  late final DemoSentFiles sentFiles;
 
   /// Whether the fonts that draw emoji as text are there; set once the
   /// glyph probe's wait ends.
