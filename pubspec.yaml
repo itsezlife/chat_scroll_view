@@ -62,7 +62,7 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: 290b56da18854c130864d65406be808bc2e9c207
+      ref: da3eeb6816207e10b3dd800538cde4f5a596b1ef
   flutter_md:
     git:
       url: https://github.com/itsezlife/md.git

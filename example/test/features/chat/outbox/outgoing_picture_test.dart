@@ -13,6 +13,7 @@ import 'dart:typed_data';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
+import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
@@ -200,6 +201,125 @@ void main() {
             .mediaForm,
         form,
         reason: item.kind.name,
+      );
+    }
+    await dispose(tester);
+  });
+
+  // A document picked from the file system, as the files page and the file
+  // picker hand it: a file of its own type, named and typed by the picker.
+  AttachItem document(String path, {required String name, String? mime}) =>
+      AttachItem(
+        id: AttachItemId('file:$path'),
+        source: AttachSource.file(path),
+        kind: AttachKind.file,
+        facts: AttachFacts(name: name, mimeType: mime, byteSize: 1000),
+      );
+
+  // The item as its row describes it once the server keeps the message.
+  DemoOutgoingItem stored(OutgoingMessage message) {
+    final outgoing = const DemoOutgoingPayloadCodec()
+        .decode(message.payload)
+        .items
+        .single;
+    return const DemoOutgoingItemCodec().decode(
+      const DemoOutgoingItemCodec().encode(outgoing),
+    );
+  }
+
+  ContentDescriptor describedIn(OutgoingMessage message) => stored(message)
+      .toMediaItem(
+        id: message.items.single.id,
+        localKey: message.items.single.localKey,
+      )
+      .descriptor;
+
+  testWidgets('a picture picked from the file system as a document, or sent '
+      "as a file from the confirm box, draws in its row's square while it "
+      'uploads', (tester) async {
+    final path = File('assets/static_stickers/sun.png').absolute.path;
+    final bound = demo.chat(chat);
+    await tester.runAsync(
+      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+    );
+    for (final item in [
+      // The files page and the file picker: a file the picker typed.
+      document(path, name: 'sun.png', mime: 'image/png'),
+      // A picker that gives no type: the name says it.
+      document(path, name: 'sun.png'),
+      // The confirm box's "as files": a photo from disk sent as a file.
+      AttachItem(
+        id: AttachItemId('file:$path'),
+        source: AttachSource.file(path),
+        kind: AttachKind.photo,
+        facts: const AttachFacts(name: 'sun.png', mimeType: 'image/png'),
+      ),
+    ]) {
+      final message = bound
+          .sendPlanned(
+            [PlannedSend.single(item, form: SendForm.file)],
+            bodies: [''],
+          )
+          .single!;
+      final key = message.items.single.localKey.mediaKey;
+      tracked.drive(key, const AssetTransfer.sending(0, 100));
+
+      // Attached as a file row's square is (`MediaRowCell.presetOf`).
+      final binding = scope.media.attach(
+        key,
+        const AssetSpec(pixelWidth: 132, pixelHeight: 132),
+        const AssetProfile(fit: AssetFit.cover),
+        tracksTransfer: true,
+      );
+      expect(
+        await drawn(tester, binding),
+        AssetStage.full,
+        reason:
+            '${item.kind.name} ${item.facts.mimeType}: '
+            '${binding.lastError}',
+      );
+      binding.detach();
+    }
+    await dispose(tester);
+  });
+
+  testWidgets('a picture or video document keeps its picture in the copy the '
+      'server keeps; any other document names no thumbnail, so its row keeps '
+      'its icon', (tester) async {
+    final bound = demo.chat(chat);
+    await tester.runAsync(
+      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+    );
+    for (final (item, form) in [
+      (
+        document('/p/a.jpg', name: 'a.jpg', mime: 'image/jpeg'),
+        MediaForm.still,
+      ),
+      (document('/p/b.mp4', name: 'b.mp4', mime: 'video/mp4'), MediaForm.video),
+      (document('/p/c.mov', name: 'c.mov'), MediaForm.video),
+      (
+        document('/p/d.gif', name: 'd.gif', mime: 'image/gif'),
+        MediaForm.animatedImage,
+      ),
+      (
+        document('/p/e.pdf', name: 'e.pdf', mime: 'application/pdf'),
+        MediaForm.unknown,
+      ),
+    ]) {
+      final message = bound
+          .sendPlanned(
+            [PlannedSend.single(item, form: SendForm.file)],
+            bodies: [''],
+          )
+          .single!;
+      final name = item.facts.name;
+      expect(stored(message).kind, MediaItemKind.file, reason: name);
+      final descriptor = describedIn(message);
+      expect(descriptor.mediaForm, form, reason: name);
+      expect(
+        descriptor.thumbnail != null,
+        form != MediaForm.unknown,
+        reason: '$name: a thumbnail only for a picture',
       );
     }
     await dispose(tester);
