@@ -140,6 +140,7 @@ final class MessageMediaPolicy {
   /// | [linkPreview] | the family's card, fitting its media (`LinkPreviewCardWidth.fitMedia`), so large media takes the web's preview box |
   /// | [gestures] | `MediaGesturePolicy.web` |
   /// | [transition] | none: a resize, or any other change, re-lays out at once |
+  /// | [chrome] | the family's slots without the watch bar (`MediaChromeSlots.watchBar`): a video's cell draws no watch progress |
   ///
   /// A host's view of this policy reports `media` / `webClassChanged`
   /// ([isWeb]). The input to [layout] carries the window: its
@@ -160,6 +161,7 @@ final class MessageMediaPolicy {
       ),
       gestures: const MediaGesturePolicy.web(),
       transition: const MediaTransitionPolicy.none(),
+      chrome: base.chrome.copyWith(replaceWatchBar: true),
     );
   }
 

@@ -123,7 +123,10 @@ their changes.
   bottom edge, inside its corners, faded with its controls. Android: 3 high,
   a white track at 0.35, the accent watched part, for a video of 10 s or
   more left between its start and its end; iOS: 3 high, white at 0.5,
-  `#0A84FF`, for a video longer than 1 s; the desktop draws none.
+  `#0A84FF`, for a video longer than 1 s; the desktop: 4 high, white at
+  0.78, the accent watched part moving between the bottom corners, for a
+  video of a minute or more, alone in its message, left 200 ms in or later
+  and short of its end. The web's policy draws none.
 - The media viewer's source: `MessageMediaState.setViewerHidden` hides an
   item's cell (picture and overlays) while the viewer's copy stands over
   it, and `setViewerCovered` takes its overlays away while the viewer shows

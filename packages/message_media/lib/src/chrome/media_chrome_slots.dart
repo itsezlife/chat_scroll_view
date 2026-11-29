@@ -115,7 +115,7 @@ typedef MediaOptionsBuilder =
 /// | [sentCheck] | [MediaSentCheck], while an album item's upload is done and its album not yet published |
 /// | [spoiler] | [MediaSpoilerCover]: a blurred copy under moving particles, revealed as [reveal] says |
 /// | [optionsAffordance] | [MediaOptionsDots], where [options] places them |
-/// | [watchBar] | how far a video was watched, along its bottom edge ([MediaWatchBarStyle]); none on the desktop |
+/// | [watchBar] | how far a video was watched, along its bottom edge ([MediaWatchBarStyle]); on the desktop only for a video alone in its message |
 ///
 /// The status control fades in with a spoiler's reveal and takes no taps
 /// while the spoiler hides the item, since a tap there only reveals. The
@@ -161,11 +161,12 @@ final class MediaChromeSlots {
       );
 
   /// Desktop: the pill's rect inset 4, a cross-fade reveal, no options
-  /// dots, no watch bar.
+  /// dots, the watch bar on a video alone in its message.
   const MediaChromeSlots.desktop()
     : this(
         timePill: const MediaTimePillPlacement.desktop(),
         reveal: const MediaSpoilerReveal.crossFade(),
+        watchBar: MediaWatchBarStyle.$Desktop,
       );
 
   /// The defaults of [family].
