@@ -1307,7 +1307,12 @@ class _AttachSheetState extends State<AttachSheet>
 
   Widget _barLayer(Widget bar) => AnimatedBuilder(
     animation: Listenable.merge([_$top, _morphChannels]),
-    child: _MeasureHeight(extent: _$barExtent, child: bar),
+    // The bar is the sheet's surface bar too: a notice over the sheet
+    // stands above it.
+    child: _MeasureHeight(
+      extent: _$barExtent,
+      child: ChromeSurfaceBar(child: bar),
+    ),
     builder: (context, bar) => Positioned(
       key: const ValueKey('attach-sheet-bar'),
       left: 0,

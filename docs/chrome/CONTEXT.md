@@ -234,6 +234,18 @@ _Avoid_: Commit on timeout only
 What covers a surface's edges for a bulletin (the composer and its safe inset, the keyboard; a top bar), supplied by the host; the bulletin stays clear of it and follows it.
 _Avoid_: Bulletin reading the keyboard or composer itself
 
+**Surface**:
+One route's page as feedback sees it: a screen, a sheet, a viewer, a dialog, a box layer, a pushed page. Each surface that can raise feedback, or sits over one that can, has its own bulletin slot, mounted over it and clear of its own bars.
+_Avoid_: One feedback host on the main screen for every surface
+
+**Surface stack**:
+The app's live surfaces, topmost last, each with its slot (`BulletinSurfaces`). Feedback raised without a context (a denial from a callback, a job's outcome) shows on the topmost; a surface leaves it as its route starts to close and takes its notice with it. One per app, above the navigators.
+_Avoid_: Sending headless feedback to a host captured where a screen was built, or to a host by name
+
+**Surface layer**:
+What a host lays over every surface's page (`ChromeSurfaceLayer`), applied once per route by the page's surface root (every chrome text root and box layer); the host's layer mounts the surface's own bulletin host. A surface reports its bottom bar into it (`ChromeSurfaceBar`).
+_Avoid_: Mounting a host per call site, a host in the root overlay above all routes
+
 ### Composer
 
 **Composer spec**:

@@ -626,41 +626,46 @@ class _GalleryViewState extends State<GalleryView> {
   Widget _viewerSlot(BuildContext context, PickerViewerItem item) =>
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
+        // The slot's root is the viewer page's surface root, and the slot
+        // its bottom bar: a notice raised while the viewer is up shows over
+        // the viewer, above the caption.
         child: ChromeTextRoot(
-          child: _ViewerCaption(
-            key: const ValueKey('attach-viewer-slot'),
-            controller: widget.panel,
-            item: switch (item.asset) {
-              final asset? => AttachPickerSelection.itemOf(asset),
-              null => null,
-            },
-            sheetRest: _restFocus,
-            chromeShown: item.chromeShown,
-            // The camera's viewer leads its caption with add-photo, back to
-            // the camera for another shot, unless one item is all it takes.
-            addMore: switch (_$shots) {
-              final shots?
-                  when _surfaceOpen && !_selection.limits.singleSelect =>
-                () {
-                  shots.addMore();
-                  unawaited(item.close());
-                },
-              _ => null,
-            },
-            // A shown item the selection refuses (a kind the chat denied
-            // while the viewer was open) is reported and stays out, so
-            // the send that follows has nothing and is no send.
-            beforeSend: () {
-              if (_selection.isNotEmpty) return;
-              if (item.asset case final asset?) {
-                final shown = AttachPickerSelection.itemOf(asset);
-                if (_selection.toggle(shown) case AttachToggle$Refused(
-                  :final reason,
-                )) {
-                  widget.panel.refused(shown, reason);
+          child: ChromeSurfaceBar(
+            child: _ViewerCaption(
+              key: const ValueKey('attach-viewer-slot'),
+              controller: widget.panel,
+              item: switch (item.asset) {
+                final asset? => AttachPickerSelection.itemOf(asset),
+                null => null,
+              },
+              sheetRest: _restFocus,
+              chromeShown: item.chromeShown,
+              // The camera's viewer leads its caption with add-photo, back to
+              // the camera for another shot, unless one item is all it takes.
+              addMore: switch (_$shots) {
+                final shots?
+                    when _surfaceOpen && !_selection.limits.singleSelect =>
+                  () {
+                    shots.addMore();
+                    unawaited(item.close());
+                  },
+                _ => null,
+              },
+              // A shown item the selection refuses (a kind the chat denied
+              // while the viewer was open) is reported and stays out, so
+              // the send that follows has nothing and is no send.
+              beforeSend: () {
+                if (_selection.isNotEmpty) return;
+                if (item.asset case final asset?) {
+                  final shown = AttachPickerSelection.itemOf(asset);
+                  if (_selection.toggle(shown) case AttachToggle$Refused(
+                    :final reason,
+                  )) {
+                    widget.panel.refused(shown, reason);
+                  }
                 }
-              }
-            },
+              },
+            ),
           ),
         ),
       );

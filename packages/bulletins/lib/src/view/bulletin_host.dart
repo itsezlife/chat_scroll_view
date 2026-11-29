@@ -4,6 +4,8 @@ import 'dart:math' as math;
 import 'package:bulletins/src/bulletin/bulletin.dart';
 import 'package:bulletins/src/controller/bulletin_controller.dart';
 import 'package:bulletins/src/policy/bulletin_policy.dart';
+import 'package:bulletins/src/surface/bulletin_scope.dart';
+import 'package:bulletins/src/surface/bulletin_surfaces.dart';
 import 'package:bulletins/src/view/bulletin_builders.dart';
 import 'package:bulletins/src/view/bulletin_card.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -25,6 +27,14 @@ typedef BulletinAnnounce = void Function(BuildContext context, String message);
 /// its timer; runs the policy's gestures (a press holds the timer, a
 /// horizontal swipe throws it away); announces it; and closes it as
 /// [BulletinExit.surfaceGone] when it unmounts.
+///
+/// It is its surface's slot: [child] finds the controller through
+/// [BulletinScope.of]. Under an app's [BulletinSurfaces] it registers the
+/// controller as the surface of its route as it mounts, so feedback raised
+/// without a context shows here while the route is the topmost live
+/// surface. As the route starts to close it leaves the stack and the
+/// bulletin showing leaves with it ([BulletinExit.surfaceGone]); it does
+/// not move to the surface below.
 ///
 /// Requires a `ChromeThemeScope` and a `ChromeStringsScope` above it;
 /// motion follows the enclosing `ChromeMotionScope`, and an instant speed
@@ -88,6 +98,11 @@ class _BulletinHostState extends State<BulletinHost>
   EdgeInsets _$followFrom = EdgeInsets.zero;
   EdgeInsets? _$followTo;
 
+  BulletinSurfaces? _$surfaces;
+  ModalRoute<Object?>? _$route;
+  BulletinSurfaceRegistration? _$registration;
+  bool _$routeLeaving = false;
+
   BulletinPolicy get _policy => widget.controller.policy;
 
   ChromeMotionData get _motion => ChromeMotionScope.of(context);
@@ -112,6 +127,7 @@ class _BulletinHostState extends State<BulletinHost>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
+    _attachSurface();
     _followTo(_targetInsets(), jump: _$followTo == null);
     // A bulletin shown before the host mounted enters now.
     if (_$entries.isEmpty) _onCurrent();
@@ -124,6 +140,9 @@ class _BulletinHostState extends State<BulletinHost>
       old.controller.current.removeListener(_onCurrent);
       old.controller.detach();
       widget.controller.current.addListener(_onCurrent);
+      _$registration?.remove();
+      _$registration = null;
+      _register();
       _onCurrent();
     }
     if (!identical(old.obstruction, widget.obstruction)) {
@@ -135,6 +154,8 @@ class _BulletinHostState extends State<BulletinHost>
 
   @override
   void dispose() {
+    _$route?.animation?.removeStatusListener(_onRouteStatus);
+    _$registration?.remove();
     widget.controller.current.removeListener(_onCurrent);
     widget.obstruction?.removeListener(_onObstruction);
     widget.controller.detach();
@@ -143,6 +164,37 @@ class _BulletinHostState extends State<BulletinHost>
     }
     _$follow.dispose();
     super.dispose();
+  }
+
+  // --- Surface ---
+
+  void _attachSurface() {
+    final surfaces = BulletinSurfaces.maybeOf(context);
+    final route = ModalRoute.of(context);
+    if (identical(surfaces, _$surfaces) && identical(route, _$route)) return;
+    _$route?.animation?.removeStatusListener(_onRouteStatus);
+    _$registration?.remove();
+    _$registration = null;
+    _$surfaces = surfaces;
+    _$route = route;
+    _$routeLeaving = false;
+    route?.animation?.addStatusListener(_onRouteStatus);
+    _register();
+  }
+
+  void _register() {
+    if (_$routeLeaving) return;
+    _$registration = _$surfaces?.register(widget.controller, owner: _$route);
+  }
+
+  // The route closes: its surface leaves the stack, and the bulletin over
+  // it leaves with it rather than playing out on the surface below.
+  void _onRouteStatus(AnimationStatus status) {
+    if (status.isForwardOrCompleted || _$routeLeaving) return;
+    _$routeLeaving = true;
+    _$registration?.remove();
+    _$registration = null;
+    widget.controller.detach();
   }
 
   // --- Obstruction ---
@@ -330,7 +382,12 @@ class _BulletinHostState extends State<BulletinHost>
     );
     return Stack(
       children: [
-        widget.child,
+        BulletinScope(
+          controller: widget.controller,
+          surfaces: _$surfaces,
+          owner: _$route,
+          child: widget.child,
+        ),
         if (_$entries.isNotEmpty)
           Positioned.fill(
             child: AnimatedBuilder(

@@ -2,6 +2,7 @@ import 'package:chrome_foundation/src/keyboard/surface_keyboard.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_speed.dart';
 import 'package:chrome_foundation/src/sheet/chrome_sheet_pull.dart';
+import 'package:chrome_foundation/src/surface/chrome_surface.dart';
 import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
 import 'package:chrome_foundation/src/theme/chrome_typography.dart';
 import 'package:flutter/widgets.dart';
@@ -114,6 +115,11 @@ class ChromeSheetRoot extends StatelessWidget {
 /// without one still reads the chrome face. Text styles below it start
 /// from `ChromeTypography.of(context)`, never a bare `TextStyle`, so the
 /// face holds where the root is missing.
+///
+/// It is also the page's [ChromeSurfaceRoot]: under a host's
+/// [ChromeSurfaceLayer] the route's page gets the host's layer (its own
+/// feedback host) once, so a notice raised while the surface is up shows on
+/// it, not on the screen behind.
 class ChromeTextRoot extends StatelessWidget {
   /// A root above [child].
   const ChromeTextRoot({required this.child, super.key});
@@ -126,7 +132,7 @@ class ChromeTextRoot extends StatelessWidget {
     style: ChromeTypography.of(
       context,
     ).copyWith(color: ChromeThemeScope.of(context).palette.onSurface),
-    child: child,
+    child: ChromeSurfaceRoot(child: child),
   );
 }
 
