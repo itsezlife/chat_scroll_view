@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_caption_dock.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/document_embed.dart';
 import 'package:flutter/foundation.dart';
@@ -335,6 +336,14 @@ final class ChatAttach extends AttachSheetHost {
                 outputDirectory: directory,
                 cache: dependencies.captureCache,
                 systemCamera: intake,
+                // A send also puts the camera's shots into the gallery,
+                // per the attach policy; on Android in the app's folder,
+                // as the chat's own saves.
+                gallerySaver: dependencies.saver,
+                galleryAlbum:
+                    Theme.of(context).platform == TargetPlatform.android
+                    ? ChatSaveWiring.subfolder
+                    : null,
               ),
             ),
           FilesPage.create(

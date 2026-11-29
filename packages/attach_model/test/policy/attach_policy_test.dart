@@ -43,6 +43,29 @@ void main() {
     expect(const AttachPolicy.web().selectionCap, isNull);
   });
 
+  test(
+    'camera shots go to the gallery on a send on mobile: every shot of '
+    'the open on Android, the sent ones on iOS; never on desktop and web',
+    () {
+      expect(
+        const AttachPolicy.android().captureGallerySave,
+        CaptureGallerySave.everyCaptureOnCameraSend,
+      );
+      expect(
+        const AttachPolicy.ios().captureGallerySave,
+        CaptureGallerySave.sentCaptures,
+      );
+      expect(
+        const AttachPolicy.desktop().captureGallerySave,
+        CaptureGallerySave.none,
+      );
+      expect(
+        const AttachPolicy.web().captureGallerySave,
+        CaptureGallerySave.none,
+      );
+    },
+  );
+
   for (final policy in [
     const AttachPolicy.android(),
     const AttachPolicy.ios(),

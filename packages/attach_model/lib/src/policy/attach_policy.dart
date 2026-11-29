@@ -29,6 +29,22 @@ enum AttachHostPlatform {
   fuchsia,
 }
 
+/// Which camera shots a send puts into the device's gallery, besides the
+/// chat. A shot with a self-destruct timer never goes; a host whose chat
+/// keeps its media in the app (a secret chat) gives the camera no saver.
+enum CaptureGallerySave {
+  /// None.
+  none,
+
+  /// On a send made from the camera (its viewer, over the capture surface),
+  /// every shot the open still holds, sent or not. A send from the sheet
+  /// after the camera closed saves none.
+  everyCaptureOnCameraSend,
+
+  /// On any send, the shots it carries.
+  sentCaptures,
+}
+
 /// The **attach policy**: the model's rules for one platform family, as
 /// plain values.
 ///
@@ -115,6 +131,11 @@ abstract base class AttachPolicy {
 
   /// What the send option store remembers between opens.
   SendOptionPersistence get sendOptionPersistence;
+
+  // --- Camera shots ---
+
+  /// Which camera shots a send also saves to the device's gallery.
+  CaptureGallerySave get captureGallerySave => CaptureGallerySave.none;
 }
 
 // --- Stock families ---
@@ -153,6 +174,11 @@ base class AttachPolicy$Android extends AttachPolicy {
         },
         presetPerOfferedCount: true,
       );
+
+  /// Send in the camera's viewer saves every shot the open took and kept.
+  @override
+  CaptureGallerySave get captureGallerySave =>
+      CaptureGallerySave.everyCaptureOnCameraSend;
 }
 
 /// The iOS family: an in-app grid capped at 100 items.
@@ -191,6 +217,10 @@ base class AttachPolicy$IOS extends AttachPolicy {
           PersistedSendOption.videoPreset,
         },
       );
+
+  /// A send saves the shots it carries.
+  @override
+  CaptureGallerySave get captureGallerySave => CaptureGallerySave.sentCaptures;
 }
 
 /// The desktop family: a confirm box that takes any number of items and

@@ -550,29 +550,45 @@ void main() {
 
     group('the capture flow', () {
       late Directory directory;
-      late MemoryBytesCache store;
+      late IBytesStore store;
 
       // The gallery with a camera writing into a real folder, the surface
-      // open.
+      // open. A [saver] puts the shots a send carries into the gallery; it
+      // needs a store that keeps files ([onDisk]) to lease them from.
       Future<PagesRig> openCamera(
         WidgetTester tester, {
         AttachLimits limits = const AttachLimits(),
         AttachSheetHost host = const AttachSheetHost(),
+        AttachPolicy attachPolicy = const AttachPolicy.android(),
+        MediaSaver? saver,
+        bool onDisk = false,
       }) async {
         directory = (await tester.runAsync(
           () => Directory.systemTemp.createTemp('attach-flow'),
         ))!;
-        addTearDown(() => directory.deleteSync(recursive: true));
-        store = MemoryBytesCache();
+        final made = directory;
+        addTearDown(() => made.deleteSync(recursive: true));
+        store = onDisk
+            ? (await tester.runAsync(() async {
+                final dir = Directory('${directory.path}/store')..createSync();
+                return BytesCache.open(
+                  directory: dir.path,
+                  throwOnOpenFailure: true,
+                );
+              }))!
+            : MemoryBytesCache();
         final rig = await open(
           tester,
           size: const Size(1200, 900),
           limits: limits,
           host: host,
+          attachPolicy: attachPolicy,
           camera: GalleryCamera(
             sessions: FakeCameraSessions(),
             outputDirectory: directory.path,
             cache: CaptureCache(store: store),
+            gallerySaver: saver,
+            galleryAlbum: saver == null ? null : 'Shots',
           ),
         );
         await tester.tap(find.byType(CameraSlotPreview));
@@ -675,6 +691,45 @@ void main() {
         expect(viewer, findsNothing);
         expect(surface.shots!.value, hasLength(2));
         expect(surface.shotOrder!(surface.shots!.value.last), 2);
+      });
+
+      testWidgets('the counter counts the selection by kind, as it changes: '
+          'a later shot, a pick from the strip, a shot taken off it', (
+        tester,
+      ) async {
+        final rig = await openCamera(tester);
+        final counter = find.byKey(const ValueKey('mpx-capture-counter'));
+        String counted() => tester
+            .widget<Text>(
+              find.descendant(of: counter, matching: find.byType(Text)),
+            )
+            .data!;
+
+        await shoot(tester);
+        await tester.tap(addPhoto);
+        await settle(tester);
+        expect(counted(), '1 PHOTO');
+
+        await shoot(tester);
+        expect(counted(), '2 PHOTOS');
+
+        // A video from the strip's album: the counter says media.
+        final surface = tester.widget<CameraCaptureSurface>(
+          find.byType(CameraCaptureSurface),
+        );
+        final video = surface.gallery!.itemAt(3, thumbnailPixels: 80)!;
+        surface.onGalleryToggle!(video.key);
+        await tester.pump();
+        expect(rig.selection.length, 3);
+        expect(counted(), '3 MEDIA');
+
+        // A shot unticked on the strip leaves the count, not the strip.
+        surface.onShotToggle!(surface.shots!.value.first);
+        await tester.pump();
+        expect(counted(), '2 MEDIA');
+        surface.onGalleryToggle!(video.key);
+        await tester.pump();
+        expect(counted(), '1 PHOTO');
       });
 
       testWidgets("the strip lists the grid's album after the shots: its "
@@ -880,6 +935,210 @@ void main() {
           {'outcome': 'send', 'covered': 2},
           reason: 'the viewer and the camera closed with the sheet',
         );
+      });
+
+      final sendButton = find.byKey(const ValueKey('attach-send'));
+      final surfaceFinder = find.byType(CameraCaptureSurface);
+
+      testWidgets('Android: a send takes the camera away at once, not back '
+          'into its cell; the close button still morphs back', (tester) async {
+        await openCamera(tester);
+        await shoot(tester);
+        await tester.tap(sendButton.last);
+        await tester.pump();
+        await tester.pump();
+        expect(surfaceFinder, findsNothing, reason: 'cut in the frame of it');
+        expect(find.byKey(const ValueKey('mpx-capture-slide')), findsNothing);
+        await settle(tester);
+
+        // The user's close: the morph back, over 220 ms.
+        await openCamera(tester);
+        await tester.tap(find.byKey(const ValueKey('mpx-capture-close')));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(surfaceFinder, findsOneWidget, reason: 'still morphing back');
+        await settle(tester);
+        expect(surfaceFinder, findsNothing);
+      });
+
+      testWidgets('iOS: a send slides the camera down off the screen over '
+          '200 ms', (tester) async {
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        try {
+          await openCamera(tester, attachPolicy: const AttachPolicy.ios());
+          final inSurface = find.descendant(
+            of: surfaceFinder,
+            matching: find.byType(CameraPreview),
+          );
+          final shown = tester.getRect(inSurface);
+          await shoot(tester);
+          await tester.tap(sendButton.last);
+          await tester.pump();
+          await tester.pump(const Duration(milliseconds: 100));
+          expect(
+            find.byKey(const ValueKey('mpx-capture-slide')),
+            findsOneWidget,
+          );
+          final preview = tester.getRect(inSurface);
+          expect(preview.top, greaterThan(shown.top), reason: 'going down');
+          expect(preview.size, shown.size, reason: 'whole, not shrinking');
+          await tester.pump(const Duration(milliseconds: 120));
+          await tester.pump();
+          expect(surfaceFinder, findsNothing);
+          await settle(tester);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
+      });
+
+      // Closes the disk store: its work runs between the isolate and this
+      // zone, so real time passes and frames pump until it is closed.
+      Future<void> closeStore(WidgetTester tester) async {
+        var closed = false;
+        store.close().then((_) => closed = true).ignore();
+        for (var i = 0; i < 200 && !closed; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+          await tester.pump();
+        }
+        expect(closed, isTrue, reason: 'the disk store closed');
+      }
+
+      // Waits in real time for the gallery save of a send: the shots'
+      // files are leased from the disk store, then written.
+      Future<void> waitForSave(
+        WidgetTester tester,
+        content_testing.RecordingDiagnostics diagnostics,
+      ) async {
+        for (var i = 0; i < 100; i++) {
+          if (diagnostics.whereOp(AttachSendOp.capturesSaved).isNotEmpty) {
+            break;
+          }
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 10)),
+          );
+          await tester.pump(const Duration(milliseconds: 10));
+        }
+      }
+
+      testWidgets('Android: Send in the camera viewer saves every shot of the '
+          'open to the gallery, sent or not; an unsent one goes once saved, '
+          'a sent one stays for its upload', (tester) async {
+        final diagnostics = content_testing.RecordingDiagnostics.install();
+        final saver = FakeMediaSaver();
+        await openCamera(tester, saver: saver, onDisk: true);
+        await shoot(tester);
+        await tester.tap(addPhoto);
+        await settle(tester);
+        await shoot(tester);
+        final shotKeys = [for (final c in capturesOf(tester)) c.key];
+        final surface = tester.widget<CameraCaptureSurface>(surfaceFinder);
+        // The first shot unticked: kept on the strip, not sent.
+        surface.onShotToggle!(surface.shots!.value.first);
+        await tester.pump();
+        await tester.tap(find.byKey(const ValueKey('mpx-capture-counter')));
+        await settle(tester);
+        await tester.tap(sendButton.last);
+        await settle(tester);
+        await waitForSave(tester, diagnostics);
+
+        final batch = saver.batches.single;
+        expect(
+          batch.destination,
+          const SaveDestination.gallery(album: 'Shots'),
+        );
+        expect(batch.items.map((i) => i.kind), [
+          SaveItemKind.photo,
+          SaveItemKind.photo,
+        ]);
+        expect(batch.items.map((i) => i.mimeType).toSet(), {'image/jpeg'});
+        for (final item in batch.items) {
+          expect(item.isLeased, isTrue);
+          expect(item.name, matches(RegExp(r'^IMG_\d{8}_\d{6}_\d{3}\.jpg$')));
+        }
+        expect(diagnostics.whereOp(AttachSendOp.capturesSaving).single.fields, {
+          'rule': 'everyCaptureOnCameraSend',
+          'fromCamera': true,
+          'captures': 2,
+          'sent': 1,
+          'jobId': isA<String>(),
+        });
+        expect(
+          diagnostics.whereOp(AttachSendOp.capturesSaved).single.fields,
+          containsPair('saved', 2),
+        );
+        // From RAM: a read would wait on the store's work queued here.
+        bool held(MediaKey$Local key) =>
+            store.contains(CaptureCache.cacheKeyOf(key));
+        expect(held(shotKeys.first), isFalse, reason: 'unsent: gone');
+        expect(held(shotKeys.last), isTrue, reason: 'sent: kept');
+        expect(
+          diagnostics
+              .whereOp(AttachSendOp.captureReleased)
+              .map((e) => e.correlation.mediaKey),
+          [shotKeys.first.encoded],
+        );
+        await closeStore(tester);
+      });
+
+      testWidgets('Android: a send from the sheet after the camera closed '
+          'saves no shot; without a saver none is saved', (tester) async {
+        final diagnostics = content_testing.RecordingDiagnostics.install();
+        final saver = FakeMediaSaver();
+        await openCamera(tester, saver: saver, onDisk: true);
+        await shoot(tester);
+        await tester.tap(addPhoto);
+        await settle(tester);
+        await tester.tap(find.byKey(const ValueKey('mpx-capture-close')));
+        await settle(tester);
+        expect(surfaceFinder, findsNothing);
+        await tester.tap(sendButton.last);
+        await settle(tester);
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 50)),
+        );
+        expect(saver.batches, isEmpty);
+        expect(diagnostics.whereOp(AttachSendOp.capturesSaving), isEmpty);
+        await closeStore(tester);
+      });
+
+      testWidgets('iOS: a send saves the shots it carries only', (
+        tester,
+      ) async {
+        final diagnostics = content_testing.RecordingDiagnostics.install();
+        final saver = FakeMediaSaver();
+        debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+        try {
+          await openCamera(
+            tester,
+            attachPolicy: const AttachPolicy.ios(),
+            saver: saver,
+            onDisk: true,
+          );
+          await shoot(tester);
+          await tester.tap(addPhoto);
+          await settle(tester);
+          await shoot(tester);
+          final sentKey = capturesOf(tester).last.key;
+          final surface = tester.widget<CameraCaptureSurface>(surfaceFinder);
+          surface.onShotToggle!(surface.shots!.value.first);
+          await tester.pump();
+          await tester.tap(find.byKey(const ValueKey('mpx-capture-close')));
+          await settle(tester);
+          await tester.tap(sendButton.last);
+          await settle(tester);
+          await waitForSave(tester, diagnostics);
+          expect(saver.batches.single.items, hasLength(1));
+          expect(
+            diagnostics.whereOp(AttachSendOp.capturesSaving).single.fields,
+            containsPair('rule', 'sentCaptures'),
+          );
+          expect(store.contains(CaptureCache.cacheKeyOf(sentKey)), isTrue);
+          await closeStore(tester);
+        } finally {
+          debugDefaultTargetPlatformOverride = null;
+        }
       });
 
       testWidgets('back from the first shot takes it back: out of the '

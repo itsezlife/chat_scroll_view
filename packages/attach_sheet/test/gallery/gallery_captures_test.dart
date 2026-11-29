@@ -132,6 +132,95 @@ void main() {
     expect(released, [_key(1)]);
   });
 
+  group('the shots a send saves to the gallery', () {
+    AttachItem sentOf(int n, {AttachTimer? timer}) => GalleryCaptures.itemOf(
+      captures.captureOf(_key(n))!,
+    ).copyWith(timer: timer);
+
+    List<MediaKey$Local> keys(Iterable<PickerCapture> list) => [
+      for (final c in list) c.key,
+    ];
+
+    setUp(() {
+      captures
+        ..add(_shot(1))
+        ..add(_shot(2, video: true))
+        ..add(_shot(3));
+      // The third is taken off the selection: unsent, still held.
+      selection.remove(GalleryCaptures.idOf(_key(3)));
+    });
+
+    test('Android: every shot the open holds, sent or not, on a send from '
+        'the camera; none on a send from the sheet', () {
+      final sent = [sentOf(1), sentOf(2)];
+      expect(
+        keys(
+          captures.toSave(
+            CaptureGallerySave.everyCaptureOnCameraSend,
+            sent: sent,
+            fromCamera: true,
+          ),
+        ),
+        [_key(1), _key(2), _key(3)],
+      );
+      expect(
+        captures.toSave(
+          CaptureGallerySave.everyCaptureOnCameraSend,
+          sent: sent,
+          fromCamera: false,
+        ),
+        isEmpty,
+      );
+    });
+
+    test('iOS: the shots the send carries, wherever it was pressed', () {
+      for (final fromCamera in [true, false]) {
+        expect(
+          keys(
+            captures.toSave(
+              CaptureGallerySave.sentCaptures,
+              sent: [sentOf(2), AttachItems.photo('library')],
+              fromCamera: fromCamera,
+            ),
+          ),
+          [_key(2)],
+        );
+      }
+    });
+
+    test('a shot sent with a timer is never saved; none on a policy that '
+        'saves none', () {
+      final sent = [sentOf(1, timer: const AttachTimer.once()), sentOf(2)];
+      for (final rule in [
+        CaptureGallerySave.everyCaptureOnCameraSend,
+        CaptureGallerySave.sentCaptures,
+      ]) {
+        expect(
+          keys(captures.toSave(rule, sent: sent, fromCamera: true)),
+          isNot(contains(_key(1))),
+        );
+      }
+      expect(
+        captures.toSave(CaptureGallerySave.none, sent: sent, fromCamera: true),
+        isEmpty,
+      );
+    });
+
+    test('an unsent shot being saved is held past the discard and released '
+        'once its save is done', () {
+      captures.discard(
+        sent: {GalleryCaptures.idOf(_key(1))},
+        saving: {_key(3)},
+      );
+      expect(released, [_key(2)]);
+      captures.saveDone(_key(3));
+      expect(released, [_key(2), _key(3)]);
+      // A sent shot's bytes stay for its upload, saved or not.
+      captures.saveDone(_key(1));
+      expect(released, [_key(2), _key(3)]);
+    });
+  });
+
   test("the grid's selection reads a capture's key: checked, numbered, "
       'toggled', () {
     final library = FakeMediaLibrary(assets: 3);

@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (camera shots in the gallery)
+
+- `CaptureGallerySave` and `AttachPolicy.captureGallerySave`: which camera
+  shots a send also saves to the device's gallery. Android saves every shot
+  of the open on a send from the camera, iOS the shots the send carries;
+  desktop and the web none (the default for a host's own policy).
+
 ### Added (one-send mode)
 
 - `AttachLimits.oneSend` (default off, in `==`, `hashCode` and `copyWith`): one

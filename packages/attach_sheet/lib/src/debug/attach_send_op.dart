@@ -21,9 +21,22 @@ enum AttachSendOp implements DiagnosticOp {
 
   /// A capture's bytes were let go (debug): `why` (`takenBack`, back from
   /// the camera's viewer; `removed`, off the camera's strip; `unsent`, the
-  /// sheet went without it; `afterClose`, it landed after the sheet went);
-  /// the capture's key as the media key.
+  /// sheet went without it, after its gallery save when it had one;
+  /// `afterClose`, it landed after the sheet went); the capture's key as
+  /// the media key.
   captureReleased,
+
+  /// A send's camera shots started to go to the device's gallery (info):
+  /// `rule` (the policy's `CaptureGallerySave`), `fromCamera` (whether the
+  /// send was pressed while the camera was up), `captures` (how many go),
+  /// `sent` (of them, how many the send carries), `jobId` (the save job's).
+  capturesSaving,
+
+  /// The gallery save of a send's camera shots ended (info; warning when
+  /// any failed): `saved`, `cancelled`, `failed` (counts), `missing` (shots
+  /// whose bytes were gone before the save), `reason` (the first failure's
+  /// `SaveFailure` name), `jobId`.
+  capturesSaved,
 
   /// Send was pressed (info): `result` (`accepted`, `alreadySent`, `empty`,
   /// `captionTooLong`, `denied`, `oneSend`), `items` and `captures` (of
