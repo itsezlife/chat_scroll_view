@@ -68,8 +68,10 @@ Lint rules, the fake / adapter naming conventions they read, the per-package
 | `packages/viewport_scroll`               | Leaf: scroll physics (fling, edge effect) and their runtime, keyboard scroll keys; shared by the chat and the panel catalogue | fling, overscroll edge effect, arrow / page / Home / End scrolling |
 | `example/`                               | Demo host only — not the portable contract                                | wiring demos                                                                     |
 | `scripts/`                               | `scripts/check` entry + the workspace lints (`workspace_check` package)   | CI gates, dependency direction, re-export / fakes rules                          |
-| `tdesktop/`                              | Read-only Telegram Desktop reference checkout                             | desktop selection parity analysis                                                |
-| `telegram-ios/`                          | Read-only Telegram-iOS sparse checkout                                    | iOS chat / selection parity analysis                                             |
+| `tdesktop/`                              | Read-only Telegram Desktop checkout (full, with `Telegram/lib_*`)         | desktop selection parity analysis                                                |
+| `telegram-ios/`                          | Read-only Telegram-iOS checkout (full, every submodule)                   | iOS chat / selection / media parity analysis                                     |
+| `Telegram/`                              | Read-only Telegram Android checkout                                       | Android parity analysis (TMessagesProj)                                          |
+| `tweb/`                                  | Read-only Telegram Web (tweb) checkout                                    | web parity analysis — read it here, not from GitHub                              |
 
 ## Selection (load-bearing)
 
