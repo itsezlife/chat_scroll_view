@@ -6,6 +6,16 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Changed (corners)
+
+- Media at the bubble's edge follows the bubble's own radius at each
+  corner (`MediaLayoutChrome.bubbleCorners`, `bubbleOutline`), less the
+  platform's inset, where it took one radius for all four. A bubble whose
+  group pins its corners on the sender's side no longer has media rounder
+  than itself there. The resolved radii are the cells' (`MediaCell.radii`),
+  which the viewer's origin reads. A host that passes no corners keeps the
+  one `bubbleRadius`.
+
 ### Changed (file rows)
 
 - Which rows are boxes is the policy's (`MediaFileStackPolicy.box`,
