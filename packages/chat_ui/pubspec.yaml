@@ -42,17 +42,17 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: 290b56da18854c130864d65406be808bc2e9c207
+      ref: a7b23e3b801ae23921e20bef282604727451ffa8
   mpx_player:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_player
-      ref: 290b56da18854c130864d65406be808bc2e9c207
+      ref: a7b23e3b801ae23921e20bef282604727451ffa8
   mpx_ui:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_ui
-      ref: 290b56da18854c130864d65406be808bc2e9c207
+      ref: a7b23e3b801ae23921e20bef282604727451ffa8
 
 dev_dependencies:
   # The gallery's wait budget, run on a fake clock.
