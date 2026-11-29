@@ -4,6 +4,7 @@ import 'package:attach_sheet/attach_sheet.dart' show AttachMediaPreparation;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/app/environment_specific/library_players.dart';
 import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
+import 'package:chat_scroll_view_example/src/app/notification_prompt.dart';
 import 'package:chat_scroll_view_example/src/app/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/app/system_reduced_motion.dart';
 import 'package:chat_scroll_view_example/src/app/video_playback.dart';
@@ -186,6 +187,7 @@ final class AppServices {
     required RangedBytes? rangedBytes,
     required this.outbox,
     required this.transfers,
+    required this.notificationPrompt,
     required this.uploadTransport,
     required this.debugActions,
     required this.saver,
@@ -631,6 +633,11 @@ final class AppServices {
           thumbnailFile: true,
         ),
       );
+      // The OS envelope, kept to ask for its notification
+      // (`notificationPrompt`).
+      final envelope = outboxTransfers != null
+          ? null
+          : DemoTransfers.platformEnvelope();
       final transfers = outboxTransfers != null
           ? null
           : owned(
@@ -644,6 +651,7 @@ final class AppServices {
                 online: signals.network.value != NetworkClass.none,
                 store: bytes,
                 preparation: sendPreparation,
+                envelope: envelope,
                 // The journal is the outbox's truth, not a cache: the disk
                 // switch leaves it on disk.
                 directory: await transfersDirectory,
@@ -998,6 +1006,13 @@ final class AppServices {
           : null;
 
       return AppServices._(
+        notificationPrompt: switch (envelope) {
+          final envelope? => NotificationPrompt(
+            envelope: envelope,
+            store: storage,
+          ),
+          null => null,
+        },
         saver: saver,
         saveDebug: saveDebug,
         outbox: outbox,
@@ -1339,6 +1354,12 @@ final class AppServices {
   /// The transfer engine the outbox's jobs run in, for a debug panel; null
   /// when a test gave the outbox a fake.
   final Transfers? transfers;
+
+  /// The ask for the notification permission the transfer envelope's
+  /// notification needs, run when the first screen shows
+  /// (`NotificationPromptGate`); null without an envelope (desktop, the
+  /// web, a test's fake outbox).
+  final NotificationPrompt? notificationPrompt;
 
   /// The in-process upload transport the engine sends to, for the debug
   /// panel's switches; null when a test gave the outbox a fake.
