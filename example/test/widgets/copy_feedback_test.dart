@@ -393,6 +393,8 @@ void main() {
                   onPressed: () => menu.present(
                     context,
                     const ChatMessageMenuRequest(
+                      // A secondary click opens the menu on every platform.
+                      gesture: ChatMessageMenuGesture.secondaryTap,
                       messageId: 1,
                       slotGlobal: Rect.fromLTWH(0, 100, 400, 80),
                       tapGlobal: Offset(140, 130),

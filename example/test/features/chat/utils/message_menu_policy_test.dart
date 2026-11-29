@@ -2,8 +2,11 @@
 /// decision table (state × where the press landed × platform × rights),
 /// each asserting the ordered entries and whether the reaction row shows.
 ///
-/// **Seam:** `MessageMenuPolicy.answer`, pure Dart; every trigger of the
-/// chat's message menu asks it.
+/// Before them, the triggers table: what each gesture at each point does on
+/// each platform (the menu, a selection, or nothing), one case per cell.
+///
+/// **Seam:** `MessageMenuPolicy.outcomeOf` and `MessageMenuPolicy.answer`,
+/// pure Dart; every trigger of the chat's message menu asks them.
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
@@ -923,7 +926,125 @@ final List<_Cell> _cells = [
   ),
 ];
 
+// --- Triggers ---------------------------------------------------------------
+
+typedef _G = MessageMenuGesture;
+typedef _O = MessageMenuGestureOutcome;
+
+typedef _Trigger = (
+  String id,
+  MessageMenuPolicy policy,
+  MessageMenuGesture gesture,
+  MessageMenuQuery query,
+  MessageMenuGestureOutcome outcome,
+);
+
+const _selected = MessageMenuSelection.pressedSelected;
+
+final List<_Trigger> _triggers = [
+  // A tap on the bubble.
+  ('T1 Android', _android, _G.tap, _q(_ownText), _O.menu),
+  // iOS keeps Android's gestures on purpose (a tap opens the menu, a long
+  // press selects text).
+  ('T1 iOS', _iOS, _G.tap, _q(_ownText), _O.menu),
+  ('T1 desktop', _desktop, _G.tap, _q(_ownText), _O.none),
+  ('T1 web touch', _webTouch, _G.tap, _q(_ownText), _O.menu),
+  ('T1 web mouse', _webMouse, _G.tap, _q(_ownText), _O.none),
+  // A tap beside the bubble.
+  ('T2 Android', _android, _G.tap, _q(_ownText, point: _beside), _O.menu),
+  ('T2 iOS', _iOS, _G.tap, _q(_ownText, point: _beside), _O.menu),
+  ('T2 web touch', _webTouch, _G.tap, _q(_ownText, point: _beside), _O.menu),
+  // A long press on the bubble.
+  ('T3 Android', _android, _G.longPress, _q(_ownText), _O.selection),
+  ('T3 Android failed', _android, _G.longPress, _q(_failedText), _O.menu),
+  (
+    'T3 Android failed media',
+    _android,
+    _G.longPress,
+    _q(_failedMedia, point: _media),
+    _O.menu,
+  ),
+  (
+    'T3 Android failed, in a selection',
+    _android,
+    _G.longPress,
+    _q(_failedText, selection: _selected),
+    _O.selection,
+  ),
+  (
+    'T3 Android sending',
+    _android,
+    _G.longPress,
+    _q(_sendingText),
+    _O.selection,
+  ),
+  ('T3 iOS', _iOS, _G.longPress, _q(_ownText), _O.selection),
+  ('T3 iOS failed', _iOS, _G.longPress, _q(_failedText), _O.menu),
+  (
+    'T3 iOS in a selection',
+    _iOS,
+    _G.longPress,
+    _q(_ownText, selection: _selected),
+    _O.selection,
+  ),
+  ('T3 web touch', _webTouch, _G.longPress, _q(_ownText), _O.selection),
+  // A long press beside the bubble.
+  (
+    'T4 Android',
+    _android,
+    _G.longPress,
+    _q(_ownText, point: _beside),
+    _O.selection,
+  ),
+  ('T4 iOS', _iOS, _G.longPress, _q(_ownText, point: _beside), _O.selection),
+  (
+    'T4 web touch',
+    _webTouch,
+    _G.longPress,
+    _q(_ownText, point: _beside),
+    _O.selection,
+  ),
+  // The options dots of a media cell (Android draws them alone).
+  ('T5 Android', _android, _G.tap, _q(_ownMedia, point: _options), _O.menu),
+  // A secondary click on the bubble, and beside it.
+  ('T6 iOS', _iOS, _G.secondaryClick, _q(_ownText), _O.menu),
+  ('T6 desktop', _desktop, _G.secondaryClick, _q(_ownText), _O.menu),
+  ('T6 web mouse', _webMouse, _G.secondaryClick, _q(_ownText), _O.menu),
+  ('T7 iOS', _iOS, _G.secondaryClick, _q(_ownText, point: _beside), _O.menu),
+  (
+    'T7 desktop',
+    _desktop,
+    _G.secondaryClick,
+    _q(_ownText, point: _beside),
+    _O.menu,
+  ),
+  (
+    'T7 web mouse',
+    _webMouse,
+    _G.secondaryClick,
+    _q(_ownText, point: _beside),
+    _O.menu,
+  ),
+  // A tap on the failed badge.
+  ('T8 Android', _android, _G.tap, _q(_failedText, point: _badge), _O.menu),
+  ('T8 iOS', _iOS, _G.tap, _q(_failedText, point: _badge), _O.menu),
+  ('T8 desktop', _desktop, _G.tap, _q(_failedText, point: _badge), _O.none),
+  ('T8 web touch', _webTouch, _G.tap, _q(_failedText, point: _badge), _O.menu),
+  ('T8 web mouse', _webMouse, _G.tap, _q(_failedText, point: _badge), _O.none),
+];
+
 void main() {
+  for (final (id, policy, gesture, query, outcome) in _triggers) {
+    test('$id: ${gesture.name}', () {
+      expect(policy.outcomeOf(gesture, query), outcome, reason: id);
+    });
+  }
+
+  test('every trigger id is unique', () {
+    final ids = [for (final (id, _, _, _, _) in _triggers) id];
+    expect(ids.toSet(), hasLength(ids.length));
+  });
+
   for (final (id, policy, query, entries, reactions) in _cells) {
     test('$id: ${policy.runtimeType}', () {
       final answer = policy.answer(query);

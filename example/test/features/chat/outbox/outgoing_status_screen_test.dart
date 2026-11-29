@@ -241,9 +241,8 @@ void main() {
     expect(bubbleOf('not this time'), findsNothing);
   });
 
-  testWidgets('on desktop a click on the badge opens the menu, Delete only', (
-    tester,
-  ) async {
+  testWidgets('on desktop a click on the badge opens nothing; a right click '
+      'on the message opens Copy and Delete', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     final services = await pumpApp(tester);
@@ -252,14 +251,59 @@ void main() {
 
     await tester.tap(badgeOf('not this time'), kind: PointerDeviceKind.mouse);
     await settle(tester);
+    expect(find.text('Delete'), findsNothing, reason: 'no menu on a click');
+    expect(diagnostics.whereOp(DemoOutgoingOp.badgeMenuOpened), isEmpty);
 
+    await tester.tap(
+      bubbleOf('not this time'),
+      buttons: kSecondaryButton,
+      kind: PointerDeviceKind.mouse,
+      warnIfMissed: false,
+    );
+    await settle(tester);
+    expect(find.text('Copy'), findsOneWidget);
     expect(find.text('Delete'), findsOneWidget);
     expect(find.text('Retry'), findsNothing);
-    expect(
-      diagnostics.whereOp(DemoOutgoingOp.badgeMenuOpened).single.fields,
-      containsPair('pointer', 'mouse'),
-    );
     debugDefaultTargetPlatformOverride = null;
+  });
+
+  testWidgets('on Android a long press on a failed message opens its menu, '
+      'not a selection', (tester) async {
+    final services = await pumpApp(tester);
+    await sendFailed(tester, services);
+
+    await tester.longPress(bubbleOf('not this time'), warnIfMissed: false);
+    await settle(tester);
+
+    expect(find.text('Retry'), findsOneWidget);
+    expect(find.text('Delete'), findsOneWidget);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget.runtimeType.toString() == 'ComposerField',
+      ),
+      findsOneWidget,
+      reason: 'no selection bar took the composer',
+    );
+  });
+
+  testWidgets('on Android a long press on a sent message still selects it', (
+    tester,
+  ) async {
+    await pumpApp(tester);
+    await tester.longPress(
+      find.byType(DemoMessageBubble).last,
+      warnIfMissed: false,
+    );
+    await settle(tester);
+
+    expect(find.text('Retry'), findsNothing);
+    expect(
+      find.byWidgetPredicate(
+        (widget) => widget.runtimeType.toString() == 'ComposerField',
+      ),
+      findsNothing,
+      reason: 'the selection bar replaced the composer',
+    );
   });
 
   testWidgets('a send announces its start and its end only', (tester) async {

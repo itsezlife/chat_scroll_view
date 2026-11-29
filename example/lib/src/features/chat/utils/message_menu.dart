@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chat_capabilities/chat_capabilities.dart'
     show ProtectionFlags, WriteAccess;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -540,19 +542,68 @@ final class MessageMenu {
   }
 
   /// Opens a **message menu session** for [request], with the entries the
-  /// policy answers; nothing opens when it answers none. Does not clear
-  /// membership or text selection on open. Silent when a session is
-  /// already open.
+  /// policy answers; nothing opens where the platform's gesture
+  /// ([ChatMessageMenuRequest.gesture]) opens no menu
+  /// ([MessageMenuPolicy.outcomeOf]) or the policy answers no entries. Does
+  /// not clear membership or text selection on open. Silent when a session
+  /// is already open.
   Future<void> present(
     BuildContext context,
     ChatMessageMenuRequest request,
   ) async {
     if (_sessionOpen) return;
+    final menuPolicy = (policy ?? policyOf)(context);
+    final query = queryOf(request);
+    if (!_opens(menuPolicy, gestureOf(request), query)) return;
     _sessionOpen = true;
     try {
-      await _present(context, request);
+      await _present(context, request, menuPolicy, query);
     } finally {
       _sessionOpen = false;
+    }
+  }
+
+  /// Whether [request] opens a menu on the platform at [context]: its
+  /// gesture opens one there and the policy answers entries.
+  bool opensOn(BuildContext context, ChatMessageMenuRequest request) => _opens(
+    (policy ?? policyOf)(context),
+    gestureOf(request),
+    queryOf(request),
+  );
+
+  /// The policy's gesture for the viewport's [request].
+  static MessageMenuGesture gestureOf(ChatMessageMenuRequest request) =>
+      switch (request.gesture) {
+        ChatMessageMenuGesture.primaryTap => MessageMenuGesture.tap,
+        ChatMessageMenuGesture.secondaryTap =>
+          MessageMenuGesture.secondaryClick,
+        ChatMessageMenuGesture.longPress => MessageMenuGesture.longPress,
+      };
+
+  static bool _opens(
+    MessageMenuPolicy policy,
+    MessageMenuGesture gesture,
+    MessageMenuQuery query,
+  ) =>
+      policy.outcomeOf(gesture, query) == MessageMenuGestureOutcome.menu &&
+      policy.answer(query).opens;
+
+  /// Answers a long press on [request]'s message
+  /// (`ChatScrollView.onMessageLongPress`): true when the platform's long
+  /// press there is the menu, which it then opens, or nothing; false when
+  /// it is the viewport's selection.
+  bool takesLongPress(BuildContext context, ChatMessageMenuRequest request) {
+    final outcome = (policy ?? policyOf)(
+      context,
+    ).outcomeOf(gestureOf(request), queryOf(request));
+    switch (outcome) {
+      case MessageMenuGestureOutcome.selection:
+        return false;
+      case MessageMenuGestureOutcome.none:
+        return true;
+      case MessageMenuGestureOutcome.menu:
+        unawaited(present(context, request));
+        return true;
     }
   }
 
@@ -635,9 +686,10 @@ final class MessageMenu {
   Future<void> _present(
     BuildContext context,
     ChatMessageMenuRequest request,
+    MessageMenuPolicy menuPolicy,
+    MessageMenuQuery query,
   ) async {
-    final menuPolicy = (policy ?? policyOf)(context);
-    final answer = menuPolicy.answer(queryOf(request));
+    final answer = menuPolicy.answer(query);
     if (!answer.opens) return;
 
     final selectPolicy = selectionPolicy;

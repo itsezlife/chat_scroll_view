@@ -1,5 +1,20 @@
 ## Unreleased
 
+### Long press on a message
+- **ADDED**: `ChatScrollView.onMessageLongPress`
+  (`ChatMessageLongPressCallback`), asked as a long press is recognized on a
+  message before the selection span starts. A host that answers true takes
+  the press, and no span starts: its platform's long press opens the
+  message menu (on every message, or only on one that failed to send), or
+  does nothing beside the bubble. The request is the one an idle tap at that
+  point gets. Without a handler, or on false, the long press selects as
+  before.
+- **ADDED**: `ChatMessageMenuRequest.gesture` (`ChatMessageMenuGesture`): the
+  primary tap, secondary tap or long press that made the request. A click on
+  a `menu` body part reaches `onSecondaryMessageTap` under a policy with no
+  idle primary tap, and is now told apart from a right click there. Code
+  that compares requests by value sees the new field.
+
 ### Tail follow past the built rows
 - **FIXED**: several tall messages added at once while the list shows its
   newest message keep the list on the newest. Before, the newest row lay

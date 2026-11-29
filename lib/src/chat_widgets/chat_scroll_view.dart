@@ -152,6 +152,7 @@ class ChatScrollView extends RenderObjectWidget {
     this.onIdleMessageTap,
     this.onBackgroundTap,
     this.onSecondaryMessageTap,
+    this.onMessageLongPress,
     this.selectionChromeBuilder,
     this.bottomPadding,
     this.topPadding,
@@ -285,6 +286,19 @@ class ChatScrollView extends RenderObjectWidget {
   /// stays — message-menu entry is idle primary tap. Opening the menu from
   /// this request does not clear membership or text selection.
   final ChatMessageMenuRequestCallback? onSecondaryMessageTap;
+
+  /// Asked when a long press is recognized on a present message **slot**,
+  /// before the viewport starts a selection **span gesture** there: true
+  /// takes the press (no span starts), false or null leaves it to the span.
+  ///
+  /// The host's platform decides what a long press is: a selection on some,
+  /// the message menu on others, the menu for some messages only (one that
+  /// failed to send), or nothing beside the bubble. The request is the one
+  /// [onIdleMessageTap] gets for that point. A long press the host's link
+  /// handler claimed (`ChatSelectionController.handleInlineHitLongPress`)
+  /// and one that yields to text selection never get here. Only policies
+  /// with a long-press span ask (`ChatSelectionPolicy.usesTimerBasedLongPress`).
+  final ChatMessageLongPressCallback? onMessageLongPress;
 
   /// Replaces the bundled checkbox-gutter chrome. Ignored when
   /// [selectionController] is null.
@@ -634,6 +648,7 @@ class ChatScrollView extends RenderObjectWidget {
         onIdleMessageTap: onIdleMessageTap,
         onBackgroundTap: onBackgroundTap,
         onSecondaryMessageTap: onSecondaryMessageTap,
+        onMessageLongPress: onMessageLongPress,
         isSelfMessage: isSelfMessage,
         physics: _effectivePhysics,
       )
@@ -674,6 +689,7 @@ class ChatScrollView extends RenderObjectWidget {
       ..onIdleMessageTap = onIdleMessageTap
       ..onBackgroundTap = onBackgroundTap
       ..onSecondaryMessageTap = onSecondaryMessageTap
+      ..onMessageLongPress = onMessageLongPress
       ..isSelfMessage = isSelfMessage
       ..physics = _effectivePhysics
       ..overscrollSink = overscrollSink

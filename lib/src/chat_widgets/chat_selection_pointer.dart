@@ -2,6 +2,8 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart'
 import 'package:chat_scroll_view/src/chat_scroll/chat_selection_diagnostics.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_gesture_exclusion.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_metrics.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_request.dart'
+    show ChatMessageMenuGesture;
 import 'package:content_model/content_model.dart'
     show ChatCorrelation, ChatDiagnostics, ChatEventCategory, ChatEventLevel;
 import 'package:flutter/gestures.dart';
@@ -70,7 +72,8 @@ class ChatSelectionPointer {
   /// Idle message tap in viewport-local coordinates. Fired when the tap
   /// won the arena, fling-cancel does not suppress, and message selection
   /// is inactive. Null is a no-op.
-  void Function(int id, Offset localPosition)? onIdleMessageTap;
+  void Function(int id, Offset localPosition, ChatMessageMenuGesture gesture)?
+  onIdleMessageTap;
 
   /// A tap that activated nothing: not over a message slot, or over one under a
   /// policy that routes no primary tap to an idle message, or an idle message
@@ -83,10 +86,15 @@ class ChatSelectionPointer {
   /// when secondary tap won the arena and fling-cancel does not suppress.
   /// Null is a no-op — and the secondary recognizer is not armed, so
   /// per-body text context menus can win the arena.
-  void Function(int id, Offset localPosition)? get onSecondaryMessageTap =>
-      _onSecondaryMessageTap;
+  ///
+  /// Both take the gesture that opened the menu: a click on a `menu` part
+  /// reaches this one under a policy with no idle primary tap, as a
+  /// [ChatMessageMenuGesture.primaryTap].
+  void Function(int id, Offset localPosition, ChatMessageMenuGesture gesture)?
+  get onSecondaryMessageTap => _onSecondaryMessageTap;
   set onSecondaryMessageTap(
-    void Function(int id, Offset localPosition)? value,
+    void Function(int id, Offset localPosition, ChatMessageMenuGesture gesture)?
+    value,
   ) {
     if (identical(_onSecondaryMessageTap, value)) return;
     _onSecondaryMessageTap = value;
@@ -94,7 +102,13 @@ class ChatSelectionPointer {
     _tap?.onSecondaryTapUp = value == null ? null : _onSecondaryTapUp;
   }
 
-  void Function(int id, Offset localPosition)? _onSecondaryMessageTap;
+  void Function(int id, Offset localPosition, ChatMessageMenuGesture gesture)?
+  _onSecondaryMessageTap;
+
+  /// Asked as a long press is recognized on message [id], before a span
+  /// starts: true when the host took the press (no span starts). Null
+  /// leaves every long press to the span.
+  bool Function(int id, Offset localPosition)? onMessageLongPress;
 
   /// Fires when span liveness or the span pointer position changes so the
   /// viewport can start or stop origin auto-scroll.
@@ -244,6 +258,7 @@ class ChatSelectionPointer {
     onSpanSessionChanged = null;
     onIdleMessageTap = null;
     onBackgroundTap = null;
+    onMessageLongPress = null;
     _onSecondaryMessageTap = null;
     _tap?.onSecondaryTapUp = null;
     _longPress?.dispose();
@@ -355,7 +370,7 @@ class ChatSelectionPointer {
         gesture: ChatBodyPartGesture.secondaryTap,
       );
     }
-    callback(id, details.localPosition);
+    callback(id, details.localPosition, ChatMessageMenuGesture.secondaryTap);
   }
 
   void _onPanStart(DragStartDetails details) {
@@ -480,6 +495,21 @@ class ChatSelectionPointer {
       _ => null,
     };
     final inSelection = selection.isSelectionMode;
+
+    // The host's platform may make this long press its menu (or nothing)
+    // rather than a selection; then no span starts.
+    if (onMessageLongPress?.call(id, details.localPosition) ?? false) {
+      selection.abortSpanFeedback();
+      if (bodyPart != null) {
+        _reportBodyPartHit(
+          bodyPart,
+          ChatBodyPartOutcome.menu,
+          gesture: ChatBodyPartGesture.longPress,
+          inSelection: inSelection,
+        );
+      }
+      return;
+    }
 
     if (!selection.isSelectable(id)) {
       if (bodyPart != null) {
@@ -668,7 +698,7 @@ class ChatSelectionPointer {
       onBackgroundTap?.call();
       return;
     }
-    idleTap(id, local);
+    idleTap(id, local, ChatMessageMenuGesture.primaryTap);
   }
 
   // The rest of [_onTap] for a body part, in its order: the facade's
@@ -707,7 +737,7 @@ class ChatSelectionPointer {
         ? idle ?? secondary
         : secondary ?? idle;
     if (openMenu == null) return ChatBodyPartOutcome.none;
-    openMenu(id, local);
+    openMenu(id, local, ChatMessageMenuGesture.primaryTap);
     return ChatBodyPartOutcome.menu;
   }
 

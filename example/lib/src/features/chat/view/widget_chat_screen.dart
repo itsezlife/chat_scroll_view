@@ -1418,12 +1418,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     }
   }
 
-  /// Host message-menu seam for idle primary tap (mobile) and secondary tap
-  /// (desktop right-click) — [ChatScrollView] routes each per selection policy.
+  /// Host message-menu seam for a primary tap and a secondary click (the
+  /// request's gesture): the menu's policy says which of them open it on the
+  /// running platform ([MessageMenuPolicy.outcomeOf]).
   Future<void> _presentMessageMenu(ChatMessageMenuRequest request) async {
     final menu = _messageMenu;
     // One menu at a time: a burst of taps on the error badge opens it once.
     if (menu == null || !mounted || menu.isPresenting) return;
+    if (!menu.opensOn(context, request)) return;
     if (request.partId case DemoErrorBadgePart(:final pointerKind)) {
       ChatDiagnostics.current.emit(
         ChatEventLevel.debug,
@@ -1438,6 +1440,15 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       );
     }
     await menu.present(context, request);
+  }
+
+  // A long press is the menu's where the platform says so (a failed
+  // message), else the viewport's selection.
+  bool _takesMessageLongPress(ChatMessageMenuRequest request) {
+    final menu = _messageMenu;
+    if (menu == null || !mounted) return false;
+    if (menu.isPresenting) return true;
+    return menu.takesLongPress(context, request);
   }
 
   // A send's start and end, spoken by assistive technology.
@@ -1978,6 +1989,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                             selectionController: _selection,
                             onIdleMessageTap: _presentMessageMenu,
                             onSecondaryMessageTap: _presentMessageMenu,
+                            onMessageLongPress: _takesMessageLongPress,
                             isSelfMessage: _isSelfMessage,
                             bottomPadding: insets.bottomPadding,
                             topPadding: insets.topPadding,

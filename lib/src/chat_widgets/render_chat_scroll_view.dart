@@ -223,6 +223,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     ChatMessageMenuRequestCallback? onIdleMessageTap,
     VoidCallback? onBackgroundTap,
     ChatMessageMenuRequestCallback? onSecondaryMessageTap,
+    ChatMessageLongPressCallback? onMessageLongPress,
     bool Function(IChatMessage message)? isSelfMessage,
     ViewportScrollPhysics physics = const ViewportScrollPhysics.stretch(),
   }) : _motion = ViewportScrollMotion(physics),
@@ -232,6 +233,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
        _onIdleMessageTap = onIdleMessageTap,
        _onBackgroundTap = onBackgroundTap,
        _onSecondaryMessageTap = onSecondaryMessageTap,
+       _onMessageLongPress = onMessageLongPress,
        _isSelfMessage = isSelfMessage,
        _cacheExtent = cacheExtent,
        _extraBuildExtent = extraBuildExtent,
@@ -479,6 +481,15 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     _selectionPointer?.onSecondaryMessageTap = value == null
         ? null
         : _dispatchSecondaryMessageTap;
+  }
+
+  ChatMessageLongPressCallback? _onMessageLongPress;
+  set onMessageLongPress(ChatMessageLongPressCallback? value) {
+    if (identical(_onMessageLongPress, value)) return;
+    _onMessageLongPress = value;
+    _selectionPointer?.onMessageLongPress = value == null
+        ? null
+        : _dispatchMessageLongPress;
   }
 
   /// See [ChatScrollView.isSelfMessage].
@@ -1840,7 +1851,10 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
       ..onBackgroundTap = _onBackgroundTap
       ..onSecondaryMessageTap = _onSecondaryMessageTap == null
           ? null
-          : _dispatchSecondaryMessageTap;
+          : _dispatchSecondaryMessageTap
+      ..onMessageLongPress = _onMessageLongPress == null
+          ? null
+          : _dispatchMessageLongPress;
     _displayRefreshHz = _readDisplayRefreshHz();
     _seedTailNavigationOnAttach();
   }
@@ -5720,10 +5734,14 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
   /// Builds a [ChatMessageMenuRequest] for [id] at viewport-local [local] and
   /// dispatches it to the host idle-tap callback. Silent when the slot is
   /// missing or has no size.
-  void _dispatchIdleMessageTap(int id, Offset local) {
+  void _dispatchIdleMessageTap(
+    int id,
+    Offset local,
+    ChatMessageMenuGesture gesture,
+  ) {
     final callback = _onIdleMessageTap;
     if (callback == null) return;
-    final request = _messageMenuRequestAt(id, local);
+    final request = _messageMenuRequestAt(id, local, gesture);
     if (request == null) return;
     callback(request);
   }
@@ -5731,12 +5749,31 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
   /// Builds a [ChatMessageMenuRequest] for [id] at viewport-local [local] and
   /// dispatches it to the host secondary-tap callback. Silent when the slot
   /// is missing or has no size.
-  void _dispatchSecondaryMessageTap(int id, Offset local) {
+  void _dispatchSecondaryMessageTap(
+    int id,
+    Offset local,
+    ChatMessageMenuGesture gesture,
+  ) {
     final callback = _onSecondaryMessageTap;
     if (callback == null) return;
-    final request = _messageMenuRequestAt(id, local);
+    final request = _messageMenuRequestAt(id, local, gesture);
     if (request == null) return;
     callback(request);
+  }
+
+  /// Builds a [ChatMessageMenuRequest] for [id] at viewport-local [local] and
+  /// asks the host's long-press callback whether it takes the press. False
+  /// when the slot is missing or has no size: the span then goes ahead.
+  bool _dispatchMessageLongPress(int id, Offset local) {
+    final callback = _onMessageLongPress;
+    if (callback == null) return false;
+    final request = _messageMenuRequestAt(
+      id,
+      local,
+      ChatMessageMenuGesture.longPress,
+    );
+    if (request == null) return false;
+    return callback(request);
   }
 
   /// Slot, surface, and band geometry + viewport-known menu context for [id]
@@ -5747,7 +5784,11 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
   /// top / bottom padding, clamped to zero height when the pads overlap.
   /// Does not clear membership or text selection. Returns null when the
   /// present child is missing or unsized.
-  ChatMessageMenuRequest? _messageMenuRequestAt(int id, Offset local) {
+  ChatMessageMenuRequest? _messageMenuRequestAt(
+    int id,
+    Offset local,
+    ChatMessageMenuGesture gesture,
+  ) {
     final child = _children[id];
     if (child == null || !child.hasSize) return null;
     final pd = _parentData(child);
@@ -5805,6 +5846,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
       selectedTextSnapshot: selectedTextSnapshot,
       selectUpToIds: selectUpToIds,
       inlineHit: inlineHit,
+      gesture: gesture,
     );
   }
 

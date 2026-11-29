@@ -406,6 +406,7 @@ void main() {
       expect(heard, isEmpty);
       expect(idleRequests.single.messageId, 1);
       expect(idleRequests.single.partId, const _Part('m1', 'options'));
+      expect(idleRequests.single.gesture, ChatMessageMenuGesture.primaryTap);
       expect(secondaryRequests, isEmpty);
       expectHitEvent(
         part: 'options',
@@ -423,6 +424,11 @@ void main() {
       await tester.pump();
 
       expect(secondaryRequests.single.partId, const _Part('m1', 'options'));
+      expect(
+        secondaryRequests.single.gesture,
+        ChatMessageMenuGesture.primaryTap,
+        reason: 'a click, not a secondary click: the host tells them apart',
+      );
       expect(idleRequests, isEmpty);
       expect(heard, isEmpty);
     });
@@ -435,6 +441,10 @@ void main() {
       await tester.pump();
 
       expect(secondaryRequests.single.partId, const _Part('m1', 'content'));
+      expect(
+        secondaryRequests.single.gesture,
+        ChatMessageMenuGesture.secondaryTap,
+      );
       expect(heard, isEmpty);
       expectHitEvent(
         part: 'content',
