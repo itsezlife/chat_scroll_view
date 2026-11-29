@@ -337,15 +337,24 @@ void main() {
       MessageMediaPolicy.ios(),
       MessageMediaPolicy.desktop(),
     ]) {
-      testWidgets('${policy.family.name}: a single item clears to its '
-          'picture once sent: the check marks an album item waiting for the '
+      testWidgets('${policy.family.name}: a single item keeps the upload '
+          'cross over a full ring once sent, in the same control, until it '
+          'is published: the check marks an album item waiting for the '
           'rest', (tester) async {
         items.value = [_item('a')];
         await pump(tester, policy: policy);
+        await drive(tester, 'a', const AssetTransfer.sending(100, 100));
+        final control = tester.state(inCell('a', MediaStatusControl));
 
         await drive(tester, 'a', AssetTransfer.sent);
         expect(checkIn('a'), findsNothing);
+        expect(shown(tester, 'a'), const MediaStatus.progress(1, upload: true));
+        expect(tester.state(inCell('a', MediaStatusControl)), same(control));
 
+        await drive(tester, 'a', AssetTransfer.none);
+        expect(shown(tester, 'a'), MediaStatus.none);
+
+        await drive(tester, 'a', AssetTransfer.sent);
         items.value = [_item('a'), _item('b')];
         await tester.pump();
         expect(checkIn('a'), findsOneWidget);
@@ -441,6 +450,38 @@ void main() {
       await tester.pump(const Duration(milliseconds: 400));
       expect(cellOf('a'), findsNothing);
       expect(cellOf('b'), findsOneWidget);
+    });
+
+    testWidgets('the cross of a single item sent and waiting for the server '
+        'cancels it: the owner and the host hear it', (tester) async {
+      items.value = [_item('a')];
+      await pump(tester);
+      await drive(tester, 'a', AssetTransfer.sent);
+
+      await tester.tapAt(statusAt(tester, 'a'));
+      await tester.pump();
+
+      expect(tracked.cancels, [_keyOf('a')]);
+      expect(cancelled, const [MediaItemId('a')]);
+    });
+
+    testWidgets('the check of an album item does nothing on a tap', (
+      tester,
+    ) async {
+      await pump(tester);
+      await drive(tester, 'a', AssetTransfer.sent);
+      final hit = selection.resolveInlineHit(0, statusAt(tester, 'a'));
+      expect(
+        (hit! as ChatInlineHit$BodyPart).partId,
+        const MediaHitPart(MediaItemId('a'), part: MediaPart.content),
+        reason: 'no status part under the check',
+      );
+
+      await tester.tapAt(statusAt(tester, 'a'));
+      await tester.pump();
+
+      expect(tracked.cancels, isEmpty);
+      expect(cancelled, isEmpty);
     });
 
     testWidgets('a burst of taps on the cross cancels once', (tester) async {

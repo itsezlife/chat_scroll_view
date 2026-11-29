@@ -138,9 +138,12 @@ their changes.
   item's wait to send), the sent check of an album item whose upload is
   done while the rest send (`MediaSentCheck`: the same status control, its
   cross turning into the check; a tap on such an item, on its picture or
-  its check, does nothing until the album is published), the cross that
-  drops an item being sent (`onItemCancelled`) and the iOS flight from the
-  send origin.
+  its check, does nothing until the album is published;
+  `MediaSentCheck.shownIn` is that rule), the cross that drops an item
+  being sent (`onItemCancelled`) and the iOS flight from the send origin. A
+  single item that is sent keeps the upload's cross over a full ring until
+  its message is published, and the cross still cancels it
+  (`MediaGesturePolicy.actionOf(sentCheck:)` tells the two apart).
 - `MediaLayout.lerp` and the per-message clock `MessageMediaTransition`
   animate a change of the layout, jumping to the end under reduce motion.
 - `chromeHitAt` (`MediaChromeHitTest`) on `MessageMediaView`,
