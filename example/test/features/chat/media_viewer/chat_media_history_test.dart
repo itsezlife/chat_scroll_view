@@ -45,6 +45,8 @@ void main() {
 
     test('29 photos and videos and one GIF, the albums flattened; files '
         'and link previews in neither list', () async {
+      // The counts, once the whole chat is indexed.
+      await history.whenIndexed();
       final pictures = await history.around(
         first,
         MediaItemId('$first.0'),
@@ -94,6 +96,7 @@ void main() {
         ),
       );
       await pumpEventQueue();
+      await history.whenIndexed();
 
       final sent = await history.around(
         id,
