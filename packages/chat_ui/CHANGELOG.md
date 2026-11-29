@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `ChatMediaViewerContext.visibleBand`: the host says where the chat shows
+  its messages, under its header and above its composer. `ChatMediaOrigins`
+  cuts every origin to that band (`GalleryOrigin.clip`), so the flight no
+  longer draws over the bars. It is read on every frame of the flight.
 - `ChatMediaOrigins` gives the viewer each cell's corners and fit with its
   rectangle: the flight leaves a round cell round and lands on it round,
   where it started square and landed square.
