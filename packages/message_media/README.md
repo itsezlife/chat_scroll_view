@@ -132,7 +132,7 @@ the cells; each slot is replaced on its own with `copyWith`:
 | `timePill` (`MediaTimePillPlacement`) | The pill is the host's chrome. When the time sits on the media (no caption below, no card, boxes last), `MessageMediaPolicy.layout` reports its rect as `MediaLayout.timePill`, at the bottom-right per platform. |
 | `infoBadge`, `statusControl` | The loading stages' badge and the media core's status control, given to the slot as the stock part. |
 | `spoiler`, `reveal` | `MediaSpoilerCover`: a blurred copy of the picture (the same cache entry) under drifting particles, clipped to the cell. `MediaSpoilerReveal` uncovers it: a circle from the touch point (`circle`), a spot after a short delay (`spot`), or a fade (`crossFade`). |
-| `options`, `optionsAffordance` | `MediaOptionsDots` where `MediaOptionsPlacement` puts them: Android animations (GIFs) and a file stack's first row; none on iOS and desktop. Hidden in compact mode (`MediaChromeContext`), on a preview, under a hidden spoiler and on a small image; fading out as the view's `selectionProgress` rises. |
+| `options`, `optionsAffordance` | `MediaOptionsDots` where `MediaOptionsPlacement` puts them: Android videos, animations (GIFs) and a file stack's first row; none on iOS and desktop. Hidden in compact mode (`MediaChromeContext`), on a preview, under a hidden spoiler and on a small image; fading out as the view's `selectionProgress` rises. |
 
 The revealed fact is the chat's `MessageMediaState`
 (`revealSpoiler(id, at:)`), so a re-layout or a new view keeps it; the

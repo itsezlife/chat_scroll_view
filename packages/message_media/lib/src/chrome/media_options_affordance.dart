@@ -67,8 +67,9 @@ final class MediaChromeContext {
 
 /// Which cells carry the options affordance and where, per platform.
 ///
-/// On Android an animation (GIF) box has three vertical dots near its
-/// top-right corner ([boxIconOffset] from the box's top-right, [boxIconSize]),
+/// On Android a video or animation (GIF) box has three vertical dots near its
+/// top-right corner, in every state of its content (downloading, sending,
+/// ready) ([boxIconOffset] from the box's top-right, [boxIconSize]),
 /// and the first row of a file stack has them at the row's top-right
 /// ([rowIconOffset], [rowIconSize]). A tap within [hitArea] of the icon's
 /// top-left opens the message menu. iOS and desktop have none
@@ -90,9 +91,12 @@ final class MediaOptionsPlacement {
     this.hitArea = const Rect.fromLTRB(-20, -4, 20, 30),
   });
 
-  /// Animation (GIF) boxes and file rows; a video or a photo box has none.
+  /// Video and animation (GIF) boxes and file rows; a photo box has none.
   const MediaOptionsPlacement.android()
-    : this(boxKinds: const [MediaItemKind.animation], onRows: true);
+    : this(
+        boxKinds: const [MediaItemKind.video, MediaItemKind.animation],
+        onRows: true,
+      );
 
   /// No affordance on any cell: the message menu is reached the message's
   /// own way.
