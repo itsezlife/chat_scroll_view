@@ -113,6 +113,7 @@ import 'features/chat/document_embed_test.dart' as document_embed_test;
 import 'features/chat/emoji_chrome_test.dart' as emoji_chrome_test;
 import 'features/chat/emoji_service_colors_test.dart'
     as emoji_service_colors_test;
+import 'features/chat/feedback_surface_test.dart' as feedback_surface_test;
 import 'features/chat/giphy_client_test.dart' as giphy_client_test;
 import 'features/chat/giphy_content_test.dart' as giphy_content_test;
 import 'features/chat/giphy_gif_source_test.dart' as giphy_gif_source_test;
@@ -651,6 +652,7 @@ void main() {
     chat_draft_options_test.main,
   );
   group('features/chat/chat_draft_store_test.dart', chat_draft_store_test.main);
+  group('features/chat/feedback_surface_test.dart', feedback_surface_test.main);
   group(
     'features/chat/chat_received_link_preview_test.dart',
     chat_received_link_preview_test.main,

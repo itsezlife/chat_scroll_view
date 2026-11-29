@@ -61,13 +61,15 @@ final class ChatSaveProgress {
 ///   reason.
 /// - **Cancelled**: any item cancelled gives no bulletin.
 ///
-/// One per chat screen, disposed before its [BulletinController].
+/// One per chat screen. A job ends while any surface may be up (the viewer
+/// it was started from, a sheet opened since), so its bulletin shows on the
+/// topmost live surface, not on the chat behind.
 final class ChatSaveFeedback {
-  /// Feedback of the chat [chatId]'s saves, shown through [bulletins] and
-  /// [present].
+  /// Feedback of the chat [chatId]'s saves, shown on the topmost live
+  /// surface of [bulletins] and through [present].
   ChatSaveFeedback({
     required this.chatId,
-    required BulletinController bulletins,
+    required BulletinSurfaces bulletins,
     required ChatSaveProgressPresenter present,
     this.strings = ChatSaveStrings.demo,
     VoidCallback? openDownloads,
@@ -103,7 +105,7 @@ final class ChatSaveFeedback {
   /// The words of the dialog and the bulletins.
   final ChatSaveStrings strings;
 
-  final BulletinController _bulletins;
+  final BulletinSurfaces _bulletins;
   final ChatSaveProgressPresenter _present;
   final VoidCallback? _openDownloads;
   final DateTime Function() _now;

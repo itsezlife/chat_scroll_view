@@ -20,7 +20,9 @@ import 'package:listen/listen.dart' as listen;
 ///   same listenable to the composer, the picker and the Logs screen, so
 ///   each value is reported once whoever reads it.
 /// - [feedback] words every denial from [strings] and shows an attempt as a
-///   bulletin on [bulletins]: one per attempt the packages report (their
+///   bulletin on the topmost live surface of [bulletins] (a denial raised
+///   while the attach sheet or a viewer is up shows on it, not on the chat
+///   behind): one per attempt the packages report (their
 ///   input guards decide what an attempt is), a hint on the touch families
 ///   and a toast on desktop and the web. A restriction the user can lift
 ///   carries the lift as the bulletin's action.
@@ -33,8 +35,8 @@ import 'package:listen/listen.dart' as listen;
 ///
 /// Created and disposed with the chat screen.
 final class ChatCapabilitiesHost {
-  /// The host of [chatId], starting at [initial]; attempts show on
-  /// [bulletins]. [now] is the clock slow mode and dated bans are read at.
+  /// The host of [chatId], starting at [initial]; attempts show on the
+  /// topmost live surface of [bulletins]. [now] is the clock slow mode and dated bans are read at.
   ChatCapabilitiesHost({
     required this.chatId,
     required ChatCapabilities initial,
@@ -56,7 +58,7 @@ final class ChatCapabilitiesHost {
   factory ChatCapabilitiesHost.forRights(
     DemoChatRights rights, {
     required String chatId,
-    required BulletinController bulletins,
+    required BulletinSurfaces bulletins,
     ChatDenialStrings strings = ChatDenialStrings.demo,
     bool? hintBulletins,
     DateTime Function() now = DateTime.now,
@@ -72,8 +74,10 @@ final class ChatCapabilitiesHost {
   /// The chat's id: every capabilities event of the chat carries it.
   final String chatId;
 
-  /// Where an attempted denied action is shown.
-  final BulletinController bulletins;
+  /// The app's surfaces: an attempted denied action is shown on the topmost
+  /// live one. The packages report it from a callback, with no context of
+  /// the surface the attempt was on.
+  final BulletinSurfaces bulletins;
 
   /// The words of every denial.
   final ChatDenialStrings strings;
@@ -254,7 +258,7 @@ final class ChatCapabilitiesHost {
       _showDenied(action, reason);
 
   void _showDenied(CapabilityAction action, DenialReason reason) {
-    if (_disposed || bulletins.isDisposed) return;
+    if (_disposed) return;
     bulletins.show(
       ChatBulletins.denied(
         strings.text(action, reason, now: _now()),
@@ -283,7 +287,7 @@ final class ChatCapabilitiesHost {
         TargetPlatform.linux => false,
       };
 
-  /// Stops changing the value; the bulletins are the screen's.
+  /// Stops changing the value; the bulletins are the surfaces'.
   void dispose() {
     if (_disposed) return;
     _disposed = true;
