@@ -113,6 +113,7 @@ import 'features/chat/document_embed_test.dart' as document_embed_test;
 import 'features/chat/emoji_chrome_test.dart' as emoji_chrome_test;
 import 'features/chat/emoji_service_colors_test.dart'
     as emoji_service_colors_test;
+import 'features/chat/feedback_surface_test.dart' as feedback_surface_test;
 import 'features/chat/giphy_client_test.dart' as giphy_client_test;
 import 'features/chat/giphy_content_test.dart' as giphy_content_test;
 import 'features/chat/giphy_gif_source_test.dart' as giphy_gif_source_test;
@@ -220,6 +221,8 @@ import 'features/chat/sticker_interaction_stub_test.dart'
     as sticker_interaction_stub_test;
 import 'features/chat/sticker_message_body_test.dart'
     as sticker_message_body_test;
+import 'features/chat/utils/message_menu_policy_test.dart'
+    as utils_message_menu_policy_test;
 import 'features/chat/video_sticker_pack_test.dart' as video_sticker_pack_test;
 import 'features/chat/wallpaper/downloaded_pattern_test.dart'
     as downloaded_pattern_test;
@@ -576,6 +579,10 @@ void main() {
   );
   group('features/chat/save/viewer_save_test.dart', save_viewer_save_test.main);
   group(
+    'features/chat/utils/message_menu_policy_test.dart',
+    utils_message_menu_policy_test.main,
+  );
+  group(
     'features/chat/outbox/outbox_debug_actions_test.dart',
     outbox_outbox_debug_actions_test.main,
   );
@@ -663,6 +670,7 @@ void main() {
     chat_draft_options_test.main,
   );
   group('features/chat/chat_draft_store_test.dart', chat_draft_store_test.main);
+  group('features/chat/feedback_surface_test.dart', feedback_surface_test.main);
   group(
     'features/chat/chat_received_link_preview_test.dart',
     chat_received_link_preview_test.main,

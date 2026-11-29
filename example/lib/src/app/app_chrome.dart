@@ -1,9 +1,11 @@
+import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/app/demo_media_loading_style.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_surface_bulletins.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/material.dart' show Theme;
@@ -20,8 +22,12 @@ import 'package:panel_pages/panel_pages.dart';
 /// and the asset cache the content widgets look up. The chat screen adds its own
 /// nested scopes (glass source) below.
 ///
+/// It also owns the app's one bulletin stack, and lays a bulletin host over
+/// every surface a route opens (`ChatSurfaceBulletins`), so feedback shows
+/// on the surface the user is on.
+///
 /// Needs a [MediaQuery] above it; nothing here owns [AppServices.assets].
-class AppChrome extends StatelessWidget {
+class AppChrome extends StatefulWidget {
   /// Scopes [child] with what [services] provides.
   const AppChrome({required this.services, required this.child, super.key});
 
@@ -30,6 +36,15 @@ class AppChrome extends StatelessWidget {
 
   /// The app.
   final Widget child;
+
+  @override
+  State<AppChrome> createState() => _AppChromeState();
+}
+
+class _AppChromeState extends State<AppChrome> {
+  // The app's live surfaces, the topmost last: where feedback raised
+  // without a context shows.
+  final BulletinSurfaces _surfaces = BulletinSurfaces();
 
   @override
   Widget build(BuildContext context) => ChromeThemeScope(
@@ -72,9 +87,9 @@ class AppChrome extends StatelessWidget {
               // The attach sheet's grid reads its thumbnails from the media
               // cache directly.
               child: AssetCacheProvider(
-                scope: services.assets.media,
+                scope: widget.services.assets.media,
                 child: ContentAssetProvider(
-                  scope: services.assets,
+                  scope: widget.services.assets,
                   // Every route of the navigator below reads the chrome
                   // face: a route a package pushes without a text root of
                   // its own (a picker's menu, a viewer) inherits this one,
@@ -82,7 +97,10 @@ class AppChrome extends StatelessWidget {
                   // The input class follows the last pointer anywhere in
                   // the app: the web's media policy reads it.
                   child: ChromeInputClassScope(
-                    child: ChromeTextRoot(child: child),
+                    child: ChatSurfaceBulletins.scope(
+                      surfaces: _surfaces,
+                      child: ChromeTextRoot(child: widget.child),
+                    ),
                   ),
                 ),
               ),

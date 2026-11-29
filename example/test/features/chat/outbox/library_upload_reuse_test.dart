@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_d
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
+import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx/mpx.dart';
@@ -160,6 +161,113 @@ void main() {
 
     expect(transport.opens, 1);
     expect(lookups(), ['miss', 'hit']);
+  });
+
+  test('an album item sent before shows its check while its album waits for '
+      'the rest and for the server, as an item whose own upload finished '
+      'does, then clears', () async {
+    library = FakeMediaLibrary(assets: 2);
+    preparation = AttachPreparation(
+      prepare: prepare,
+      library: library,
+      outputDirectory: directory.path,
+    );
+    final sent = await open();
+    await send(sent, FakeMediaLibrary.assetAt(0));
+
+    final items = [
+      for (final index in [0, 1])
+        AttachPickerSelection.itemOf(FakeMediaLibrary.assetAt(index)),
+    ];
+    final message = sent
+        .chat(chat)
+        .sendPlanned(
+          [PlannedSend.group(items, form: SendForm.media)],
+          bodies: [''],
+          sources: {
+            for (final item in items)
+              item.id: PublishSource.prepare(
+                preparation.inputOf(item)!,
+                AttachPreparation.intentOf(item, const SendOptions()),
+              ),
+          },
+        )
+        .single!;
+    // The cell of the item sent before reads its upload by its local key.
+    final watched = transfers!.tracked.watch(
+      message.items.first.localKey.mediaKey,
+    );
+    final seen = [watched.value];
+    void heard() => seen.add(watched.value);
+    watched.addListener(heard);
+    addTearDown(() => watched.removeListener(heard));
+
+    expect(
+      await settled(sent, message.clientMessageId),
+      const OutgoingStatus.sent(),
+    );
+    expect(lookups(), ['miss', 'hit', 'miss']);
+    expect(seen, contains(AssetTransfer.sent), reason: '$seen');
+    expect(
+      seen.whereType<AssetTransfer$Sending>(),
+      isEmpty,
+      reason: 'it uploads nothing',
+    );
+    expect(watched.value, AssetTransfer.none);
+  });
+
+  test('a single item sent before shows the upload cross over a full ring '
+      'until the server answers, then clears', () async {
+    final sent = await open();
+    final asset = FakeMediaLibrary.assetAt(0);
+    await send(sent, asset);
+
+    final item = AttachPickerSelection.itemOf(asset);
+    final message = sent
+        .chat(chat)
+        .sendPlanned(
+          [PlannedSend.single(item, form: SendForm.media)],
+          bodies: [''],
+          sources: {
+            item.id: PublishSource.prepare(
+              preparation.inputOf(item)!,
+              AttachPreparation.intentOf(item, const SendOptions()),
+            ),
+          },
+        )
+        .single!;
+    final watched = transfers!.tracked.watch(
+      message.items.single.localKey.mediaKey,
+    );
+    // What the cell's status control shows for each value it reads, over
+    // the picture (the reused item's local picture is there at once).
+    MediaStatus shown(AssetTransfer transfer) =>
+        AssetLoadState(stage: AssetStage.full, transfer: transfer).status();
+    final seen = [shown(watched.value)];
+    void heard() => seen.add(shown(watched.value));
+    watched.addListener(heard);
+    addTearDown(() => watched.removeListener(heard));
+
+    expect(
+      await settled(sent, message.clientMessageId),
+      const OutgoingStatus.sent(),
+    );
+    expect(lookups(), ['miss', 'hit']);
+    expect(
+      seen,
+      contains(const MediaStatus.progress(1, upload: true)),
+      reason: '$seen',
+    );
+    expect(seen.last, MediaStatus.none, reason: 'published');
+    expect(
+      seen.sublist(0, seen.length - 1),
+      everyElement(
+        isA<MediaStatus>()
+            .having((s) => s.icon, 'icon', MediaStatusIcon.cancel)
+            .having((s) => s.upload, 'upload', isTrue),
+      ),
+      reason: 'the cross shows from the send to the server answer: $seen',
+    );
   });
 
   test(

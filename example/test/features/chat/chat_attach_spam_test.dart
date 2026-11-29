@@ -76,7 +76,7 @@ void main() {
     final attach = ChatAttach(
       services: services,
       composer: composer,
-      bulletins: bulletins,
+      bulletins: BulletinSurfaces()..register(bulletins),
       send: (_) async {},
     );
     final opens = [for (var i = 0; i < 4; i++) attach.open(home)];

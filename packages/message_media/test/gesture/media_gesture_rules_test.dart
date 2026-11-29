@@ -41,6 +41,10 @@ const _sending = AssetLoadState(
   stage: AssetStage.full,
   transfer: AssetTransfer.sending(10, 100),
 );
+const _sent = AssetLoadState(
+  stage: AssetStage.full,
+  transfer: AssetTransfer.sent,
+);
 
 void main() {
   group('actionOf', () {
@@ -121,6 +125,29 @@ void main() {
           MediaPartAction.cancel,
         );
       });
+
+      for (final (name, policy, content) in const [
+        ('android', MediaGesturePolicy.android(), MediaPartAction.none),
+        ('ios', MediaGesturePolicy.ios(), MediaPartAction.none),
+        ('desktop', MediaGesturePolicy.desktop(), MediaPartAction.cancel),
+      ]) {
+        test('$name: a single item sent and waiting for the server keeps its '
+            'cross: the picture is $content, the status control cancels; '
+            'an album item under its check does nothing', () {
+          expect(policy.actionOf(MediaPart.content, _sent), content);
+          expect(
+            policy.actionOf(MediaPart.status, _sent),
+            MediaPartAction.cancel,
+          );
+          for (final part in const [MediaPart.content, MediaPart.status]) {
+            expect(
+              policy.actionOf(part, _sent, sentCheck: true),
+              MediaPartAction.none,
+              reason: part.name,
+            );
+          }
+        });
+      }
 
       test('a finished upload opens the viewer again', () {
         expect(

@@ -6,6 +6,10 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the sheet's and the library viewer's bars are surface bars)
+
+- The sheet's bottom bar and the library viewer's caption slot report themselves as their surface's bottom bar (`ChromeSurfaceBar`). A host's notice raised while either is up then stands above that bar.
+
 ### Changed (keyboard across surfaces)
 
 - `ConfirmBox.show`, `AttachMenu.show` and the files page's gallery close a

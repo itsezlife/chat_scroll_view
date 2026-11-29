@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a host layer over every surface)
+
+- `ChromeSurfaceLayer`, `ChromeSurface`, `ChromeSurfaceRoot` and `ChromeSurfaceBar`: a host lays its own layer (a feedback host) over every route's page, once per route. A surface reports its bottom bar into it, so a notice over the surface stands above the bar.
+- `ChromeTextRoot` and the `ChromeBoxLayer` page are surface roots. Without a `ChromeSurfaceLayer` above them nothing changes.
+
 ### Added (keyboard across surfaces)
 
 - `SurfaceKeyboard`, `SurfaceKeyboardHold` and `SurfaceKeyboardObserver`: a

@@ -78,6 +78,7 @@ export 'src/strings/media_strings.dart';
 export 'src/strings/pack_sheet_strings.dart';
 export 'src/strings/panel_strings.dart';
 export 'src/strings/semantics_strings.dart';
+export 'src/surface/chrome_surface.dart';
 export 'src/theme/chrome_monospace.dart';
 export 'src/theme/chrome_theme_data.dart';
 export 'src/theme/chrome_theme_scope.dart';

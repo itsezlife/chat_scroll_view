@@ -6,6 +6,13 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (feedback on the surface the user is on)
+
+- `BulletinSurfaces` (with `BulletinSurfacesScope`): the app's surface stack. Feedback raised without a context shows on the topmost live surface through `show`, which answers null with none.
+- `BulletinScope.of(context)`: the slot of the surface a context is in. Every host puts one over its content. Once the surface starts to close, it answers the topmost live surface below.
+- `BulletinSurface`: a surface's own slot and host. It is drawn in the route's overlay above the page, from wherever in the page it sits, and keeps clear of the bars the surface reports.
+- `BulletinHost` registers its controller as the surface of its route on the stack above it. As the route starts to close it leaves the stack, and the bulletin showing closes as `surfaceGone` (an Undo commits) instead of moving to the surface below. A host with no stack above it works as before.
+
 ### Fixed (Android message wraps to two lines)
 
 - On the Android card a message alone (no title, no action) wraps to two

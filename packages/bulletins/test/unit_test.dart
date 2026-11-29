@@ -21,6 +21,7 @@ import 'desktop/desktop_toast_test.dart' as desktop_toast_test;
 import 'ios/bulletin_ios_golden_test.dart' as bulletin_ios_golden_test;
 import 'ios/bulletin_ios_test.dart' as bulletin_ios_test;
 import 'policy/bulletin_policy_test.dart' as bulletin_policy_test;
+import 'surface/bulletin_surfaces_test.dart' as bulletin_surfaces_test;
 import 'view/bulletin_host_test.dart' as bulletin_host_test;
 import 'view/bulletin_message_test.dart' as bulletin_message_test;
 
@@ -50,6 +51,7 @@ void main() {
   group('ios/bulletin_ios_golden_test.dart', bulletin_ios_golden_test.main);
   group('ios/bulletin_ios_test.dart', bulletin_ios_test.main);
   group('policy/bulletin_policy_test.dart', bulletin_policy_test.main);
+  group('surface/bulletin_surfaces_test.dart', bulletin_surfaces_test.main);
   group('view/bulletin_host_test.dart', bulletin_host_test.main);
   group('view/bulletin_message_test.dart', bulletin_message_test.main);
 }

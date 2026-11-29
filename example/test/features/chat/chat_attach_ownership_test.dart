@@ -54,7 +54,7 @@ final class _Chat {
     attach = ChatAttach(
       services: services,
       composer: composer,
-      bulletins: bulletins,
+      bulletins: BulletinSurfaces()..register(bulletins),
       send: (text) async => sent.add(text),
       yieldKeyboard: () {
         yields++;
