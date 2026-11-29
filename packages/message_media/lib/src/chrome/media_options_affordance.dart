@@ -76,8 +76,8 @@ final class MediaChromeContext {
 /// ([MediaOptionsPlacement.none]).
 ///
 /// [affordanceOf] hides it in the chat's compact mode, on a preview, on a
-/// file row below the first of its stack, under a spoiler not yet revealed
-/// and on a small image.
+/// file row below the first of its stack, under a spoiler not yet revealed,
+/// on a small image and on a cell on its way out of the layout.
 @immutable
 final class MediaOptionsPlacement {
   /// A placement on boxes of [boxKinds] and, when [onRows], on file rows.
@@ -131,15 +131,26 @@ final class MediaOptionsPlacement {
   ///
   /// [spoilerHidden] is whether a spoiler not yet revealed covers the item
   /// (a tap there only reveals); [smallImage] whether the cell is drawn as a
-  /// small image (a link preview card's thumbnail).
+  /// small image (a link preview card's thumbnail); [leaving] whether the
+  /// cell is fading out of the layout (an item removed or cancelled).
+  ///
+  /// A leaving cell is drawn alone in a block of its own, so without
+  /// [leaving] a file row below the first would read as its stack's first
+  /// row and a leaving video would keep its dots: options for an item that
+  /// is already gone.
   MediaOptionsAffordance? affordanceOf(
     MediaCell cell,
     MediaBlock block, {
     MediaChromeContext context = MediaChromeContext.none,
     bool spoilerHidden = false,
     bool smallImage = false,
+    bool leaving = false,
   }) {
-    if (context.compact || context.preview || spoilerHidden || smallImage) {
+    if (context.compact ||
+        context.preview ||
+        spoilerHidden ||
+        smallImage ||
+        leaving) {
       return null;
     }
     final (offset, size) = switch (cell.kind.isPicture) {

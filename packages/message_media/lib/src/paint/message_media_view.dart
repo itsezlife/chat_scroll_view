@@ -321,6 +321,7 @@ class MessageMediaView extends StatelessWidget {
       selectionProgress: selectionProgress,
       downloadContext: downloadContext,
       correlation: correlation,
+      leaving: layout.exiting.any((exiting) => exiting.itemId == cell.itemId),
       child: child,
     );
   }

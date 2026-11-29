@@ -220,6 +220,65 @@ void main() {
       expect(find.byType(MediaBoxCell), findsOneWidget);
     });
 
+    testWidgets('a leaving file row or video box draws no options while it '
+        'fades out; the rows that stay keep theirs', (tester) async {
+      const policy = MessageMediaPolicy.android();
+      MediaItem file(String id) => MediaItem(
+        id: MediaItemId(id),
+        kind: MediaItemKind.file,
+        descriptor: ContentDescriptor(
+          key: ContentKey.document('doc-$id'),
+          fileName: '$id.zip',
+          byteSize: 2048,
+        ),
+      );
+      Finder dotsIn(String id) => find.descendant(
+        of: find.byKey(ValueKey(MediaItemId(id))),
+        matching: find.byType(MediaOptionsDots),
+      );
+      // The second row leaves: drawn alone, it would read as a stack's
+      // first row. The first row leaves: the next one becomes the first.
+      for (final (before, after, gone, kept) in [
+        (['a', 'b'], ['a'], 'b', 'a'),
+        (['a', 'b'], ['b'], 'a', 'b'),
+      ]) {
+        await tester.pumpWidget(
+          MediaScopes.wrap(host(transition(policy, [...before.map(file)]))),
+        );
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(
+          MediaScopes.wrap(host(transition(policy, [...after.map(file)]))),
+        );
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(find.byKey(ValueKey(MediaItemId(gone))), findsOneWidget);
+        expect(dotsIn(gone), findsNothing, reason: '$gone leaving');
+        await tester.pumpAndSettle();
+        expect(dotsIn(kept), findsOneWidget, reason: '$kept stays');
+        await tester.pumpWidget(const SizedBox());
+      }
+
+      final video = MediaItem(
+        id: const MediaItemId('v'),
+        kind: MediaItemKind.video,
+        descriptor: ContentDescriptor(
+          key: ContentKey.document('doc-v'),
+          size: const ContentSize(1, 1),
+          fileName: 'v.mp4',
+        ),
+      );
+      await tester.pumpWidget(
+        MediaScopes.wrap(host(transition(policy, [_item('a'), video]))),
+      );
+      await tester.pumpAndSettle();
+      expect(dotsIn('v'), findsOneWidget);
+      await tester.pumpWidget(
+        MediaScopes.wrap(host(transition(policy, [_item('a')]))),
+      );
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(find.byKey(const ValueKey(MediaItemId('v'))), findsOneWidget);
+      expect(dotsIn('v'), findsNothing);
+    });
+
     testWidgets('the builder gets each frame and the media', (tester) async {
       const policy = MessageMediaPolicy.android();
       final progress = <double>[];
