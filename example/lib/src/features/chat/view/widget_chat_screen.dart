@@ -35,6 +35,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/demo_documents.d
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/http_open_graph_resolver.dart';
+import 'package:chat_scroll_view_example/src/features/chat/files/chat_file_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_confirm_box.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
@@ -65,6 +66,8 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/link_activation
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_editability.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart'
+    show MessageMenuMediaRows;
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart'
     show MessageMenuContent;
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_interaction_stub.dart';
@@ -337,16 +340,32 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     dateOf: (id) => _dataSource?.getMessage(id)?.createdAt,
     allowedOf: _itemActionsOf,
     reportDenied: (id) => _protection.reportDenied(CapabilityAction.save, id),
-    onStarted: (job, items, entry) => _saveFeedback.follow(
-      job,
-      kinds: items.map((item) => item.kind),
-      destination: entry.destination,
-    ),
+    onStarted: (job, items, entry) {
+      _saveFeedback.follow(
+        job,
+        kinds: items.map((item) => item.kind),
+        destination: entry.destination,
+      );
+      _files.follow(job, items, entry.destination);
+    },
+  );
+
+  /// The chat's file actions: a tap on a file row opens it with the system,
+  /// the menu's Share and Show in Folder; read from where the device holds
+  /// each file.
+  late final ChatFileActions _files = ChatFileActions(
+    chatId: widget.chatId,
+    opener: widget.dependencies.fileOpener,
+    lease: (key) async =>
+        await widget.dependencies.localContent?.leaseFile(key),
+    download: widget.dependencies.localContent?.download,
+    bulletins: _surfaces,
+    share: ChatFileShares.shareSheet,
+    closeKeyboard: () => FocusManager.instance.primaryFocus?.unfocus(),
   );
 
   /// The feedback of [_saves]' jobs: the progress dialog of a long one, and
-  /// the bulletin each earns. Opening the Downloads is a stub, as Show in
-  /// Folder is.
+  /// the bulletin each earns. Opening the Downloads is a stub.
   late final ChatSaveFeedback _saveFeedback = ChatSaveFeedback(
     chatId: widget.chatId,
     bulletins: _surfaces,
@@ -749,6 +768,19 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             _dataSource?.getMessage(messageId)?.isProtected ?? false,
       );
 
+  /// The per-item rows the message menu offers on [item]: what protection
+  /// allows ([_itemActionsOf]), and on a file only the rows of the
+  /// platform's table (`AppPlatformPolicy.fileRowActions`) that have a file
+  /// to act on.
+  Set<MediaItemAction> _menuItemActionsOf(int messageId, MediaItem item) =>
+      MessageMenuMediaRows.offeredOf(
+        item,
+        _itemActionsOf(messageId, item),
+        fileRows: AppPlatformPolicy.current().fileRowActions,
+        canShare: _files.canShare,
+        canReveal: _files.canReveal(item),
+      );
+
   /// The address of [message]'s link preview card: the page's, else the
   /// sender's options'.
   static Uri? _linkPreviewUrlOf(IChatMessage? message) => switch (message) {
@@ -799,8 +831,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }
 
   /// Opens the viewer on a tapped picture, over the chat's whole list of
-  /// its kind; a file alone has no page in it and opens elsewhere (here, a
-  /// notice).
+  /// its kind; a file alone has no page in it and opens with the system
+  /// ([ChatFileActions.open]; on the web a tap downloads it).
   void _openMediaViewer(
     BuildContext context,
     MediaViewerRequest request,
@@ -809,11 +841,21 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     final source = _dataSource;
     if (!mounted || source == null) return;
     if (!ChatMediaViewer.shows(request, items)) {
-      final name = items
-          .where((item) => item.id == request.item)
-          .map((item) => item.descriptor.fileName)
-          .firstOrNull;
-      _showNotice('Would open ${name ?? 'the file'}');
+      // A file the viewer does not page through opens with the system; a
+      // browser opens no local file, so there a tap downloads it.
+      if (items.where((item) => item.id == request.item).firstOrNull
+          case final item?) {
+        if (kIsWeb) {
+          _saves.save(
+            request.messageId,
+            [item],
+            _saves.entries.entryOf(item.kind),
+            source: ChatSaveSource.tap,
+          );
+        } else {
+          unawaited(_files.open(request.messageId, item));
+        }
+      }
       return;
     }
     // One set of viewer saves per message for the whole open, so the save
@@ -915,8 +957,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }
 
   /// A per-item row other than the save entry ([ChatMediaSaves]): Copy File
-  /// Name copies; the others (share, show in folder, copy image) show what
-  /// they would do.
+  /// Name copies; a file's Share and Show in Folder are [_files]'; the rest
+  /// (a picture's share, copy image) show what they would do.
   void _onMediaAction(int messageId, MediaItem item, MediaItemAction action) {
     switch ((action, item.descriptor.fileName)) {
       case (MediaItemAction.copyFileName, final name?):
@@ -924,6 +966,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           widget.dependencies.clipboard.write(model.RichText.plain(name)),
         );
         _showNotice('File name copied');
+      case (MediaItemAction.share, _) when !item.kind.isPicture:
+        unawaited(_files.share(messageId, item));
+      case (MediaItemAction.showInFolder, _):
+        unawaited(_files.reveal(messageId, item));
       case _:
         _showNotice('Would ${action.name} the item');
     }
@@ -949,6 +995,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _bodyPainters.clear();
     _saves.dispose();
     _saveFeedback.dispose();
+    _files.dispose();
     _protection.dispose();
     _selection.dispose();
     _spoilers.dispose();
@@ -1113,7 +1160,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         isFailed: (id) => _outboxChat?.isFailedAt(id) ?? false,
         isSending: (id) => _outboxChat?.isSendingAt(id) ?? false,
         mediaOf: (id) => backend.getMessage(id)?.media ?? const [],
-        itemActionsOf: _itemActionsOf,
+        itemActionsOf: _menuItemActionsOf,
         saveEntryOf: _saves.entryFor,
         cardMediaOf: (id) => _cardMediaOf(backend.getMessage(id)),
         linkPreviewUrlOf: (id) => _linkPreviewUrlOf(backend.getMessage(id)),

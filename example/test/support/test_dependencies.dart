@@ -68,6 +68,8 @@ InitializationEnvironment testEnvironment({
   diskCache: diskCache,
   glyphCache: () => (cache: glyphCache, artVersion: null),
   startSaver: startSaver,
+  // No test reaches the platform's open channel.
+  fileOpener: FakeFileOpener(),
   mediaLibrary: mediaLibrary,
   startLottie: startLottie,
   startVideo: startVideo,

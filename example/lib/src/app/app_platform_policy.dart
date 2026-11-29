@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_me
     show MediaMenuReach;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
+import 'package:message_media/message_media.dart' show MediaItemAction;
 import 'package:panel_shell/panel_shell.dart';
 
 /// The platform family the demo host arranges its own chrome for: a phone's
@@ -93,6 +94,19 @@ sealed class AppPlatformPolicy {
   /// Which media a message menu opened beside a message's media reaches.
   MediaMenuReach get mediaMenuReach;
 
+  /// The per-item rows a message menu offers on a file (a document, a
+  /// voice or audio file: any item that is not a picture), beside its save
+  /// entry; each also needs the chat's protection to allow it and, where it
+  /// says so, a file to act on.
+  ///
+  /// | Platform | Rows |
+  /// | --- | --- |
+  /// | Android | Share (the file on the device) |
+  /// | iOS | none: a tap previews the file, and the preview's share button offers the other apps and Files |
+  /// | Desktop | Show in Folder (once a save put the file somewhere), Copy File Name |
+  /// | Web | none |
+  Set<MediaItemAction> get fileRowActions;
+
   /// The press feedback of the platform, which also picks the message menu's
   /// chrome: the Android rows and glass for [ChromeInkKind.ripple], the
   /// pointer menu's rows and card for [ChromeInkKind.pointer].
@@ -132,6 +146,10 @@ final class AppPlatformPolicy$Mobile extends AppPlatformPolicy {
   @override
   MediaMenuReach get mediaMenuReach =>
       android ? MediaMenuReach.wholeMessage : MediaMenuReach.firstItem;
+
+  @override
+  Set<MediaItemAction> get fileRowActions =>
+      android ? const {MediaItemAction.share} : const {};
 
   @override
   ChromeInkKind get inkKind =>
@@ -186,6 +204,11 @@ final class AppPlatformPolicy$Desktop extends AppPlatformPolicy {
 
   @override
   MediaMenuReach get mediaMenuReach => MediaMenuReach.pressedItemOnly;
+
+  @override
+  Set<MediaItemAction> get fileRowActions => web
+      ? const {}
+      : const {MediaItemAction.showInFolder, MediaItemAction.copyFileName};
 
   @override
   ChromeInkKind get inkKind => ChromeInkKind.pointer;

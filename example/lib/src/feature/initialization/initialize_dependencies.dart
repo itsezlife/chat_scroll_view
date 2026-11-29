@@ -609,7 +609,10 @@ _dependencySteps = <String, _InitializationStep>{
       ),
       null => null,
     };
-    dependencies.localContent = tracked;
+    dependencies
+      ..localContent = tracked
+      ..fileOpener =
+          context.environment.fileOpener ?? PlatformFileOpener.create();
     final saver = dependencies.saver = context.environment.startSaver(
       transfers: tracked,
     );

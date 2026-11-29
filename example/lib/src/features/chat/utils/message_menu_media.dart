@@ -95,6 +95,35 @@ abstract final class MessageMenuMediaRows {
     },
   ];
 
+  /// The actions of [allowed] (what protection allows on [item]) a menu
+  /// offers as rows: every one on a picture; on a file only the save
+  /// actions and the rows of the platform's table ([fileRows],
+  /// `AppPlatformPolicy.fileRowActions`) that have something to act on:
+  /// Share when the host can share ([canShare]), Show in Folder once a save
+  /// put the file somewhere ([canReveal]).
+  static Set<MediaItemAction> offeredOf(
+    MediaItem item,
+    Set<MediaItemAction> allowed, {
+    required Set<MediaItemAction> fileRows,
+    required bool canShare,
+    required bool canReveal,
+  }) {
+    if (item.kind.isPicture) return allowed;
+    return {
+      for (final action in allowed)
+        if (switch (action) {
+          MediaItemAction.saveToGallery ||
+          MediaItemAction.saveToDownloads ||
+          MediaItemAction.saveAs => true,
+          MediaItemAction.share => fileRows.contains(action) && canShare,
+          MediaItemAction.showInFolder =>
+            fileRows.contains(action) && canReveal,
+          _ => fileRows.contains(action),
+        })
+          action,
+    };
+  }
+
   // The actions the save entry stands for: the table's destination decides
   // which one a kind has on a platform.
   static const Set<MediaItemAction> _savedByEntry = {

@@ -15,7 +15,7 @@ import 'package:glyph_atlas/glyph_atlas.dart'
     show GlyphArtVersionSource, GlyphCacheStore;
 import 'package:http/http.dart' as http;
 import 'package:mpx/mpx.dart' show IDeviceSignals;
-import 'package:mpx_library/mpx_library.dart' show MediaLibrary;
+import 'package:mpx_library/mpx_library.dart' show FileOpener, MediaLibrary;
 import 'package:rich_clipboard/rich_clipboard.dart' show SystemRichClipboard;
 
 /// Where the baked emoji pages are kept between launches, and the art
@@ -51,6 +51,7 @@ final class InitializationEnvironment {
     this.deviceSignals,
     this.outboxTransfers,
     this.startSaver = ChatSaveWiring.platform,
+    this.fileOpener,
     this.mediaLibrary,
   });
 
@@ -122,6 +123,10 @@ final class InitializationEnvironment {
   /// Makes the media saver over the engine's tracked transfers (none when
   /// [outboxTransfers] stands in for the engine).
   final MediaSaverStarter startSaver;
+
+  /// Opens files with the system: the platform's
+  /// (`PlatformFileOpener.create`) unless given.
+  final FileOpener? fileOpener;
 
   /// Makes the device library on its first use: the platform's (Android and
   /// iOS) unless given.

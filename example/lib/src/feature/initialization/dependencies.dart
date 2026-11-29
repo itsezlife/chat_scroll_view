@@ -29,7 +29,7 @@ import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart'
     show AutoDownloadPolicy, PlaybackActivity, TrackedTransfers;
-import 'package:mpx_library/mpx_library.dart' show MediaSaver;
+import 'package:mpx_library/mpx_library.dart' show FileOpener, MediaSaver;
 import 'package:mpx_transfer/mpx_transfer.dart' show Transfers;
 import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_presentation/panel_presentation.dart';
@@ -280,6 +280,10 @@ class Dependencies {
   /// downloads what is not local. The file actions lease from it too. Null
   /// without an engine.
   late final TrackedTransfers? localContent;
+
+  /// Opens a file with the system and shows a saved one in its folder: the
+  /// chat's file actions go through it.
+  late final FileOpener fileOpener;
 
   // --- Lab ---
 

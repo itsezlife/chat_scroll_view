@@ -45,7 +45,7 @@ enum ChatSaveOp implements DiagnosticOp {
   entriesHidden,
 
   /// A save entry started its job (info): the `source` (`menu`, `album`,
-  /// `selection`, `viewer`), the number of `items` and the `destination`,
+  /// `selection`, `viewer`, `tap`), the number of `items` and the `destination`,
   /// with the job as `jobId`; a single item also names its item and media
   /// key.
   saveStarted,

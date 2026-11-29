@@ -193,6 +193,87 @@ void main() {
     expect(MessageMenuMediaRows.actionOf(MessageMenuMediaRows.saveId), isNull);
   });
 
+  group('a file\'s rows follow the platform\'s table', () {
+    final all = MediaItemAction.values.toSet();
+    Set<MediaItemAction> rowsOn(
+      AppPlatformPolicy policy, {
+      MediaItem? item,
+      bool canShare = true,
+      bool canReveal = true,
+    }) =>
+        MessageMenuMediaRows.offeredOf(
+          item ?? file,
+          all,
+          fileRows: policy.fileRowActions,
+          canShare: canShare,
+          canReveal: canReveal,
+        ).difference(const {
+          MediaItemAction.saveToGallery,
+          MediaItemAction.saveToDownloads,
+          MediaItemAction.saveAs,
+        });
+
+    test('Android shares it', () {
+      expect(rowsOn(const AppPlatformPolicy.android()), {
+        MediaItemAction.share,
+      });
+      expect(
+        rowsOn(const AppPlatformPolicy.android(), canShare: false),
+        isEmpty,
+      );
+    });
+
+    test('iOS and the web offer none beside the save entry', () {
+      expect(rowsOn(const AppPlatformPolicy.iOS()), isEmpty);
+      expect(rowsOn(const AppPlatformPolicy.web()), isEmpty);
+    });
+
+    test('a desktop shows it in its folder once saved, and copies its '
+        'name', () {
+      expect(rowsOn(const AppPlatformPolicy.desktop()), {
+        MediaItemAction.showInFolder,
+        MediaItemAction.copyFileName,
+      });
+      expect(rowsOn(const AppPlatformPolicy.desktop(), canReveal: false), {
+        MediaItemAction.copyFileName,
+      });
+    });
+
+    test('the save actions always stay, and a picture keeps its rows', () {
+      for (final policy in const [
+        AppPlatformPolicy.android(),
+        AppPlatformPolicy.iOS(),
+        AppPlatformPolicy.desktop(),
+        AppPlatformPolicy.web(),
+      ]) {
+        expect(
+          MessageMenuMediaRows.offeredOf(
+            file,
+            all,
+            fileRows: policy.fileRowActions,
+            canShare: false,
+            canReveal: false,
+          ),
+          containsAll(const [
+            MediaItemAction.saveToGallery,
+            MediaItemAction.saveToDownloads,
+            MediaItemAction.saveAs,
+          ]),
+        );
+        expect(
+          MessageMenuMediaRows.offeredOf(
+            photo,
+            all,
+            fileRows: policy.fileRowActions,
+            canShare: false,
+            canReveal: false,
+          ),
+          all,
+        );
+      }
+    });
+  });
+
   test('an item inside a link preview card is reached by its part', () {
     final card = MediaItem(
       id: const MediaItemId.linkPreviewOf(
