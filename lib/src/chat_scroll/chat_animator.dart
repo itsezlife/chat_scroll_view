@@ -118,7 +118,6 @@ class ChatAnimator implements ChatScrollAnimator {
     /// this returns true.
     required bool Function(int id) isDestinationReady,
 
-
     /// Ask the host/viewport to fetch an around-target destination window
     /// for the navigation load-gate.
     required void Function(int targetId) requestDestinationWindow,
@@ -140,6 +139,7 @@ class ChatAnimator implements ChatScrollAnimator {
     /// Bake dual-translate at final progress and clear stitch capture on normal
     /// stitch completion. Render-owned.
     required void Function(StitchCancelSnapshot snapshot) onStitchComplete,
+
     /// The id a flight to [id] lands on: [id], or the known newest when [id]
     /// lies past it (the same clamp a jump gets). Read again while the
     /// load-gate waits, since the known newest can move back under a flight

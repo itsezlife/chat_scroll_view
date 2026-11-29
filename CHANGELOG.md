@@ -1,5 +1,28 @@
 ## Unreleased
 
+### The chat's end after a jump far into the history
+- **FIXED**: rows the engine wrote at the tail (sent messages placed through
+  `insertMessage` / `updateMessage`) that the source does not serve back
+  once their chunk is evicted no longer stay placeholder rows for good. A
+  fetch that asked for them after they were written is final: their
+  positions go absent, the newest known id moves back to the last row that
+  is not, and the refetch every poll is gone. Before, a jump through many
+  chunks and back showed placeholder rows at the chat's end and a scroll to
+  the newest waited on them without moving. A fetch that went out before the
+  rows were written still leaves them unloaded, as before.
+- **FIXED**: a fetch that confirms the newest position empty moves
+  `newestKnownId` back to the last position that is not confirmed absent, as
+  a removal does, so the tail pin has a row to hold.
+- **FIXED**: a navigation animated to the newest follows the newest when it
+  moves back under the flight, instead of waiting on the empty position.
+- **ADDED**: navigation diagnostics under the new `navigation` category
+  (`ChatNavigationOp`): chunk requested, served, failed and evicted with
+  their ranges, rows a source no longer serves (`rowsUnserved`, a warning),
+  placeholder rows shown, stuck (a warning after three seconds) and cleared,
+  navigations requested and settled (a warning for one to the newest that
+  did not end at the tail), and the scrollbar grab. Ids, counts and
+  durations only.
+
 ### Long press on a message
 - **ADDED**: `ChatScrollView.onMessageLongPress`
   (`ChatMessageLongPressCallback`), asked as a long press is recognized on a

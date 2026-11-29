@@ -58,7 +58,21 @@ of `chunkOf(toId)`. Verify with `ChatScrollChunk.isFullChunkRange`.
 Partial ranges corrupt absent-marking: null slots outside the partial range
 are incorrectly marked permanently absent.
 
-Post-success pass: every null slot in fetched chunks → `markAbsentSlot`.
+Post-success pass: every null slot in fetched chunks → `markAbsentSlot`,
+except the **unconfirmed tail** past the highest returned id: rows the
+engine wrote through CRUD after the request went out (the answer may predate
+them) stay unloaded. Rows written *before* the request were asked for, so
+the answer is final for them: they go absent and the unconfirmed mark
+clears. A fetch that leaves the newest position absent moves
+`newestKnownId` back to the last position not confirmed absent, as a
+removal does.
+
+Eviction keeps only the provisional tail and held rows. Every other chunk,
+including confirmed rows the host wrote through CRUD, is refetched through
+`fetchRange` on return, so the source must serve those rows (ADR 048
+amendment "confirmed rows the host placed, after eviction"). A chunk that
+comes back with fewer rows than it held when evicted is reported
+(`ChatNavigationOp.rowsUnserved`).
 
 ## Absent slots
 
