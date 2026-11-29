@@ -155,6 +155,8 @@ import 'features/chat/outbox/outbox_debug_actions_test.dart'
     as outbox_outbox_debug_actions_test;
 import 'features/chat/outbox/outbox_debug_panel_test.dart'
     as outbox_outbox_debug_panel_test;
+import 'features/chat/outbox/outgoing_album_fill_test.dart'
+    as outbox_outgoing_album_fill_test;
 import 'features/chat/outbox/outgoing_badge_rtl_test.dart'
     as outbox_outgoing_badge_rtl_test;
 import 'features/chat/outbox/outgoing_media_bubble_test.dart'
@@ -476,6 +478,10 @@ void main() {
   group(
     'features/chat/outbox/demo_status_motion_test.dart',
     outbox_demo_status_motion_test.main,
+  );
+  group(
+    'features/chat/outbox/outgoing_album_fill_test.dart',
+    outbox_outgoing_album_fill_test.main,
   );
   group(
     'features/chat/outbox/outgoing_media_bubble_test.dart',

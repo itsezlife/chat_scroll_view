@@ -67,5 +67,47 @@ void main() {
         closeTo(MediaLayoutMetrics.cellGap, 0.01),
       );
     });
+
+    // A narrow first cell beside a stack: every cell sits in the block, none
+    // overlaps another, and together they cover it (seams aside), on either
+    // side of the chat. The stack's lower cells span the full line, so they
+    // are placed right of the tall cell on both sides.
+    for (final isOut in [false, true]) {
+      for (final (name, aspects) in [
+        ('3, the stack filling the line', [0.5625, 0.4615, 1.7778]),
+        ('3, the stack narrower than the line', [0.4615, 0.4615, 0.4615]),
+        ('4, the stack narrower than the line', [0.4615, 0.6, 0.6, 0.6]),
+      ]) {
+        test('${isOut ? 'outgoing' : 'incoming'} first narrow of $name: the '
+            'cells tile the block', () {
+          final grouped = GroupedMessages.calculate(
+            members: [
+              for (final (i, aspect) in aspects.indexed)
+                GroupedMediaMember(id: MediaItemId('n$i'), aspectRatio: aspect),
+            ],
+            isOut: isOut,
+          );
+          expect(grouped.hasSibling, isTrue);
+          final mosaic = MosaicLayout.project(
+            positions: grouped.positions,
+            mosaicWidth: 300,
+          );
+          final block = Offset.zero & mosaic.size;
+          final rects = [for (final cell in mosaic.cells) cell.rect];
+          var area = 0.0;
+          for (final (i, rect) in rects.indexed) {
+            expect(block.expandToInclude(rect), block, reason: 'cell $i');
+            for (final other in rects.skip(i + 1)) {
+              expect(rect.intersect(other).isEmpty, isTrue, reason: '$i');
+            }
+            area += rect.width * rect.height;
+          }
+          final union = rects.reduce((a, b) => a.expandToInclude(b));
+          expect(union, block);
+          // Only the seams are left uncovered.
+          expect(area / (block.width * block.height), greaterThan(0.98));
+        });
+      }
+    }
   });
 }
