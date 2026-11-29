@@ -19,13 +19,12 @@ import 'package:chat_composer/src/spec/composer_panel.dart';
 import 'package:chat_composer/src/text/composer_text_controller.dart';
 import 'package:chat_composer/src/text/mention_downgrade.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
-    show ChromeHintTiming, PointerMenuTiming;
+    show ChromeHintTiming, PointerMenuTiming, ValueListenableBridge;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:flutter/widgets.dart' hide RichText;
-import 'package:chrome_foundation/chrome_foundation.dart';
 
 /// The input side of the composer: the entity-aware text, focus, selection,
 /// the field's scroll and height, the soft keyboard option, and the input

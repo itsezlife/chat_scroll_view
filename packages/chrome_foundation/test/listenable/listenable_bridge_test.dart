@@ -1,7 +1,7 @@
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
-import 'package:chrome_foundation/chrome_foundation.dart';
 
 void main() {
   group('ListenableBridge', () {

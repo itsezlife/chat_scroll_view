@@ -71,6 +71,7 @@ final class ContentPreviewController {
     _disposed = true;
     _session?.cancel();
     _session = null;
+    _open.dispose();
   }
 
   // A new preview replaces one still up (a sheet opened over the panel's).

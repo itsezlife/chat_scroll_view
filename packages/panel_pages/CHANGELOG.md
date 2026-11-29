@@ -17,6 +17,9 @@ is pre-1.0.
   as `content_model`'s `listen` values and are adapted where a builder takes
   them (`chrome_foundation`'s `ValueListenableBridge`). `ListenValueBuilder` keeps its subscription for a
   listenable equal to the last one.
+- `ContentPreviewController.dispose` disposes its `isOpen` notifier, which
+  it left alive before. Foundation notifiers report their allocation, so the
+  example's disposal checks saw it once the type moved.
 
 ### Changed (keyboard across surfaces)
 

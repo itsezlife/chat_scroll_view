@@ -3,9 +3,9 @@ import 'dart:developer' show Timeline;
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/limits/attach_op.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:chrome_foundation/chrome_foundation.dart';
 
 /// The picker's attach limits of a chat's capabilities.
 extension ChatCapabilitiesAttachLimits on ChatCapabilities {

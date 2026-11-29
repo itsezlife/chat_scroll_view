@@ -111,10 +111,7 @@ void main() {
   group('icons/chrome_icon_registry_test.dart', chrome_icon_registry_test.main);
   group('icons/chrome_icon_test.dart', chrome_icon_test.main);
   group('keyboard/surface_keyboard_test.dart', surface_keyboard_test.main);
-  group(
-    'listenable/listenable_bridge_test.dart',
-    listenable_bridge_test.main,
-  );
+  group('listenable/listenable_bridge_test.dart', listenable_bridge_test.main);
   group(
     'menu/overlay_back_button_listener_test.dart',
     overlay_back_button_listener_test.main,
