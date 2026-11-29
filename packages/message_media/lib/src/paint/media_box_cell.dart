@@ -12,7 +12,6 @@ import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/outgoing/media_sent_check.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
-import 'package:message_media/src/policy/message_media_policy.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 /// The default box cell: a photo, video or animation drawn through the
@@ -61,10 +60,10 @@ import 'package:mpx_core/mpx_core.dart';
 /// still being prepared), the ring with the bytes sent while it is
 /// `AssetTransfer.sending`, then the sent check (`MediaChromeSlots
 /// .sentCheck`) while it is `sent`, until the content is published and the
-/// transfer reads `none`: on iOS for any item, on Android and desktop only
-/// in an album, whose finished items wait for the rest; a single item
-/// clears to its picture at once. A message whose send failed shows no
-/// control.
+/// transfer reads `none`: only in an album, whose finished items wait for
+/// the rest, on every platform; a single item clears to its picture at
+/// once. The default check is the same status control, so the cross turns
+/// into it. A message whose send failed shows no control.
 ///
 /// ## Press
 ///
@@ -160,12 +159,11 @@ class MediaBoxCell extends StatelessWidget {
     );
   }
 
-  // Whether a sent upload's cell shows the check: on iOS any item's, from
-  // the upload's end to the message's; on Android and desktop only an album
-  // item's, which waits there for the rest of its album. A single item
-  // clears to its picture at once, the time pill saying the rest.
-  static bool _marksSent(MediaCellData data) =>
-      data.family == MessageMediaPlatform.ios || data.block.cells.length > 1;
+  // Whether a sent upload's cell shows the check: only an album item's,
+  // which waits there for the rest of its album, from its upload's end to
+  // the album's, on every platform. A single item clears to its picture at
+  // once, the time pill saying the rest.
+  static bool _marksSent(MediaCellData data) => data.block.cells.length > 1;
 
   /// The preset the default box of [data] attaches its picture with: a
   /// binding the view takes for the item's status uses the same, so the two

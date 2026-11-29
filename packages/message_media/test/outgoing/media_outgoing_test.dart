@@ -218,6 +218,16 @@ void main() {
     };
   }
 
+  // Item [id]'s status control while it shows the sent check.
+  Finder checkIn(String id) => find.descendant(
+    of: cellOf(id),
+    matching: find.byWidgetPredicate(
+      (widget) =>
+          widget is MediaStatusControl &&
+          widget.status == MediaSentCheck.status,
+    ),
+  );
+
   // The waiting upload ring: the arc at its least, the item's cross.
   const upload = MediaStatus.progress(0, upload: true);
 
@@ -245,7 +255,7 @@ void main() {
       expect(status.upload, isTrue);
       expect(status.icon, MediaStatusIcon.cancel);
       expect(status.progress, closeTo(0.5, 1e-9));
-      expect(inCell('a', MediaSentCheck), findsNothing);
+      expect(checkIn('a'), findsNothing);
     });
 
     for (final policy in const [
@@ -296,44 +306,51 @@ void main() {
       expect(shown(tester, 'a'), MediaStatus.none);
     });
 
-    testWidgets('sent shows the check; none after the alias takes it away '
-        'and keeps the local picture', (tester) async {
+    testWidgets('sent turns the cross into the check, in the same control; '
+        'none after the alias takes it away and keeps the local picture', (
+      tester,
+    ) async {
       await pump(tester);
       await drive(tester, 'a', const AssetTransfer.sending(100, 100));
       final picture = tester.element(inCell('a', ContentAssetView).first);
+      final control = tester.state(inCell('a', MediaStatusControl));
 
       await drive(tester, 'a', AssetTransfer.sent);
-      expect(inCell('a', MediaSentCheck), findsOneWidget);
-      expect(inCell('b', MediaSentCheck), findsNothing);
+      expect(checkIn('a'), findsOneWidget);
+      expect(checkIn('b'), findsNothing);
+      expect(
+        tester.state(inCell('a', MediaStatusControl)),
+        same(control),
+        reason: 'the cross turns into the check',
+      );
 
       await drive(tester, 'a', AssetTransfer.none);
-      expect(inCell('a', MediaSentCheck), findsNothing);
+      expect(checkIn('a'), findsNothing);
       expect(
         tester.element(inCell('a', ContentAssetView).first),
         same(picture),
       );
     });
 
-    testWidgets('a single item clears to its picture once sent on Android '
-        'and desktop: the check marks an album item waiting for the rest', (
-      tester,
-    ) async {
-      items.value = [_item('a')];
-      await pump(tester);
+    for (final policy in const [
+      MessageMediaPolicy.android(),
+      MessageMediaPolicy.ios(),
+      MessageMediaPolicy.desktop(),
+    ]) {
+      testWidgets('${policy.family.name}: a single item clears to its '
+          'picture once sent: the check marks an album item waiting for the '
+          'rest', (tester) async {
+        items.value = [_item('a')];
+        await pump(tester, policy: policy);
 
-      await drive(tester, 'a', AssetTransfer.sent);
-      expect(inCell('a', MediaSentCheck), findsNothing);
-    });
+        await drive(tester, 'a', AssetTransfer.sent);
+        expect(checkIn('a'), findsNothing);
 
-    testWidgets('on iOS a single item shows the check once sent too', (
-      tester,
-    ) async {
-      items.value = [_item('a')];
-      await pump(tester, policy: const MessageMediaPolicy.ios());
-
-      await drive(tester, 'a', AssetTransfer.sent);
-      expect(inCell('a', MediaSentCheck), findsOneWidget);
-    });
+        items.value = [_item('a'), _item('b')];
+        await tester.pump();
+        expect(checkIn('a'), findsOneWidget);
+      });
+    }
 
     testWidgets('a host sent check replaces the default', (tester) async {
       const base = MessageMediaPolicy.android();
@@ -353,7 +370,7 @@ void main() {
         find.byKey(ValueKey('host-sent-${const MediaItemId('a')}')),
         findsOneWidget,
       );
-      expect(find.byType(MediaSentCheck), findsNothing);
+      expect(checkIn('a'), findsNothing);
     });
 
     testWidgets('a failed send shows no media control and has no status '
@@ -369,7 +386,7 @@ void main() {
       );
 
       await drive(tester, 'a', AssetTransfer.sent);
-      expect(inCell('a', MediaSentCheck), findsNothing);
+      expect(checkIn('a'), findsNothing);
     });
 
     testWidgets('each change of state is reported once, with the item, its '
@@ -388,11 +405,7 @@ void main() {
         ['waiting', 'sending', 'sent', 'none'],
       );
       expect(events.first.fields, {'state': 'waiting'});
-      expect(events[1].fields, {
-        'state': 'sending',
-        'sent': 10,
-        'total': 100,
-      });
+      expect(events[1].fields, {'state': 'sending', 'sent': 10, 'total': 100});
       expect(events.first.level, ChatEventLevel.debug);
       final ids = events.first.correlation;
       expect(ids.mediaItemId, '${const MediaItemId('a')}');
