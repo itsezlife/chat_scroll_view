@@ -599,7 +599,7 @@ class _AttachSheetState extends State<AttachSheet>
   int _popAboveWhenHidden() {
     final route = ModalRoute.of(context);
     if (route == null || route.isCurrent) return 0;
-    if (TickerMode.getNotifier(context).value) return 0;
+    if (TickerMode.getValuesNotifier(context).value.enabled) return 0;
     var covered = 0;
     Navigator.of(context).popUntil((r) {
       if (identical(r, route)) return true;
