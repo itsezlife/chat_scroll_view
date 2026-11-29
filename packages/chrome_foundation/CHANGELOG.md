@@ -10,6 +10,7 @@ package is pre-1.0.
 
 - `ChromeSurfaceLayer`, `ChromeSurface`, `ChromeSurfaceRoot` and `ChromeSurfaceBar`: a host lays its own layer (a feedback host) over every route's page, once per route. A surface reports its bottom bar into it, so a notice over the surface stands above the bar.
 - `ChromeTextRoot` and the `ChromeBoxLayer` page are surface roots. Without a `ChromeSurfaceLayer` above them nothing changes.
+- `ChromeSurfaceRoot.overlay`: an overlay entry that covers the screen (a scrim, a modal box) is a surface of its own, with no route. `ChromeSurface.route` is null for it, and `ChromeSurface.closing` turns true as it starts its leave, so a layer leaves then. `ChromeSurface.route` is nullable now: code that read it unconditionally checks it.
 
 ### Added (keyboard across surfaces)
 

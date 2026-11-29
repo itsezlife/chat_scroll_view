@@ -64,8 +64,47 @@ void main() {
     await tester.pumpAndSettle();
     expect(built.map((s) => s.route).toSet(), hasLength(1));
     final surface = built.last;
-    expect(surface.route.isCurrent, isTrue);
+    expect(surface.route?.isCurrent, isTrue);
     expect(surface.bars.value, EdgeInsets.zero);
+  });
+
+  testWidgets('an overlay entry gets a surface only from an overlay root, '
+      'once, which says when it starts to close', (tester) async {
+    await pumpApp(tester);
+    final closing = ValueNotifier(false);
+    addTearDown(closing.dispose);
+    final overlay = Overlay.of(home, rootOverlay: true);
+    // A popup's ordinary text root outside a route makes none.
+    final plain = OverlayEntry(
+      builder: (_) => const ChromeTextRoot(child: SizedBox.expand()),
+    );
+    overlay.insert(plain);
+    await tester.pump();
+    expect(built, isEmpty);
+
+    final entry = OverlayEntry(
+      builder: (_) => ChromeSurfaceRoot.overlay(
+        closing: closing,
+        child: const ChromeTextRoot(child: SizedBox.expand()),
+      ),
+    );
+    overlay.insert(entry);
+    await tester.pump();
+    expect(built.toSet(), hasLength(1));
+    final surface = built.last;
+    expect(surface.route, isNull);
+    expect(surface.closing.value, isFalse);
+
+    closing.value = true;
+    expect(surface.closing.value, isTrue);
+
+    entry
+      ..remove()
+      ..dispose();
+    plain
+      ..remove()
+      ..dispose();
+    await tester.pump();
   });
 
   testWidgets('no layer, no surface', (tester) async {

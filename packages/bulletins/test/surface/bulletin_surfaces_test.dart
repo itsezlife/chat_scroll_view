@@ -224,5 +224,44 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('on top'), findsNothing);
     });
+
+    testWidgets('an overlay entry with its own surface takes the notices '
+        'raised while it is up; as it starts to close it takes its notice, '
+        'and what it raises then goes to the screen', (tester) async {
+      await pumpApp(tester);
+      final closing = ValueNotifier(false);
+      addTearDown(closing.dispose);
+      late BuildContext popup;
+      final entry = OverlayEntry(
+        builder: (_) => BulletinSurface(
+          closing: closing,
+          policy: const BulletinPolicy.android(),
+          announce: (_, _) {},
+          child: Builder(
+            builder: (context) {
+              popup = context;
+              return const ColoredBox(color: Color(0xFF101010));
+            },
+          ),
+        ),
+      );
+      Overlay.of(home, rootOverlay: true).insert(entry);
+      addTearDown(() {
+        entry
+          ..remove()
+          ..dispose();
+      });
+      await frames(tester);
+
+      final handle = stack.show(const Bulletin(message: 'on the popup'))!;
+      await frames(tester);
+      expect(screen.current.value, isNull);
+      expect(find.text('on the popup').hitTestable(), findsOneWidget);
+
+      closing.value = true;
+      expect(handle.exit, BulletinExit.surfaceGone);
+      BulletinScope.of(popup).show(const Bulletin(message: 'chosen'));
+      expect(screen.current.value?.bulletin.message, 'chosen');
+    });
   });
 }

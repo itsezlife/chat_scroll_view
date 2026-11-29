@@ -14,27 +14,39 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_composer/chat_composer.dart'
+    show
+        DraftLinkPart,
+        DraftOptionsController,
+        DraftOptionsPolicy,
+        DraftOptionsPolicy$Android;
+import 'package:chat_composer/testing.dart'
+    show FakeDraftBubbleBuilder, ManualComposerClock, RecordingDraftOptionsHost;
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatDataSource, ChatMessageMenuRequest, IChatMessage;
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_capabilities_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_confirm_box.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
-import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
-import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show ChatDataSource, ChatMessageMenuRequest, IChatMessage;
-import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart' show FakeRichClipboard;
+import 'package:content_model/content_model.dart' hide RichText;
+import 'package:content_model/content_model.dart' as model show RichText;
+import 'package:content_model/testing.dart'
+    show FakeRichClipboard, RecordingDiagnostics;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
 import 'package:mpx_core/testing.dart' show FakeAssetProducer;
+import 'package:mpx_library/mpx_library.dart' show IntakeFile, IntakeSource;
+import 'package:mpx_library/testing.dart' show FakeFileIntake;
 
 class _OneMessage extends ChatDataSource {
   _OneMessage() {
@@ -286,6 +298,81 @@ void main() {
     });
   });
 
+  // Overlay entries, which are no route: one that covers the chat (the
+  // draft options' scrim) is a surface of its own; a small popup that
+  // covers nothing (a pointer menu) is not, and its notices stay on the
+  // surface under it, which the user still sees.
+  testWidgets('the draft options overlay: a denial raised while it is up '
+      'shows on it; as it closes it takes the notice, and the chat gets '
+      'nothing', (tester) async {
+    RecordingDiagnostics.install();
+    await pumpChat(tester);
+    final clock = ManualComposerClock(DateTime(2026, 11, 29));
+    final draft = DraftOptionsController(
+      policy: const DraftOptionsPolicy$Android(),
+      host: RecordingDraftOptionsHost(),
+      bubbleBuilder: FakeDraftBubbleBuilder().call,
+      clock: clock,
+    );
+    addTearDown(draft.dispose);
+    final url = Uri.parse('https://news.example/story');
+    draft.open(
+      home,
+      value: DraftLinkPart(options: LinkPreviewOptions(url: url)),
+      page: LinkPreviewState.loaded(LinkPreview(url: url, title: 'A story')),
+      text: const model.RichText.plain('Read this'),
+      links: [url],
+    );
+    await tester.pumpAndSettle();
+    clock.advance(DraftOptionsPolicy.openGuard);
+
+    final text = denyPhoto();
+    await frames(tester);
+    expect(chat.current.value, isNull, reason: 'not on the chat behind');
+    expect(find.text(text).hitTestable(), findsOneWidget);
+
+    await tester.tapAt(const Offset(4, 4));
+    await tester.pumpAndSettle();
+    expect(draft.isOpen, isFalse);
+    expect(find.text(text), findsNothing);
+    expect(chat.current.value, isNull, reason: 'did not move below');
+  });
+
+  testWidgets('a pointer menu covers nothing: a denial raised while it is up '
+      'shows on the surface under it, and stays there when it closes', (
+    tester,
+  ) async {
+    await pumpChat(tester);
+    final menu = PointerMenu.show(
+      home,
+      globalPosition: const Offset(100, 100),
+      entries: [PointerMenuItem(id: 'copy', label: 'Copy', onSelected: () {})],
+      tokens: ChromeThemeScope.pointerMenuOf(home),
+    );
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const PointerMenuRowKey('copy')),
+      findsOneWidget,
+      reason: 'the menu is up',
+    );
+
+    final text = denyPhoto();
+    // From the popup's own context too: it has no surface of its own.
+    BulletinScope.of(
+      tester.element(find.byKey(const PointerMenuRowKey('copy'))),
+    ).show(const Bulletin(message: 'Copied'));
+    await frames(tester);
+    expect(chat.current.value?.bulletin.message, 'Copied');
+    expect(find.text('Copied'), findsOneWidget);
+
+    menu.close();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const PointerMenuRowKey('copy')), findsNothing);
+    expect(chat.current.value?.bulletin.message, 'Copied');
+    expect(find.text('Copied').hitTestable(), findsOneWidget);
+    expect(text, isNotEmpty);
+  });
+
   // Every other kind of surface the example and the packages open: each
   // page root (a chrome text root, a box layer) mounts its own host.
   final pages = <String, Future<void> Function(BuildContext home)>{
@@ -295,6 +382,27 @@ void main() {
       home,
       const ChatConfirmBox(question: 'Remove?', confirm: 'Yes', cancel: 'No'),
     ),
+    // The file confirm box (files picked, dropped or pasted).
+    'the file confirm box': (home) {
+      final box =
+          ConfirmBoxController(
+            policy: const AttachSheetPolicy.desktop(),
+            selection: AttachSelection(
+              policy: const AttachPolicy.desktop(),
+              limits: const AttachLimits(),
+            ),
+            intake: FakeFileIntake(),
+          )..addFiles([
+            const IntakeFile(
+              source: IntakeSource.path('/d/report.pdf'),
+              name: 'report.pdf',
+              size: 900,
+              mimeType: 'application/pdf',
+            ),
+          ]);
+      addTearDown(box.dispose);
+      return ConfirmBox.show(home, controller: box);
+    },
     'a chrome alert': (home) =>
         ChromeAlert.show(home, title: 'Discard?', confirm: 'Yes', cancel: 'No'),
     // The capabilities switcher, the outbox's server scripts.

@@ -242,6 +242,12 @@ final class DraftOptionsSession {
   /// Whether the session has closed: it takes no more edits.
   bool get isClosing => _closedBy != null;
 
+  /// Turns true as [close] begins, before the copy is reported: the overlay
+  /// starts its leave then, and its surface leaves with it (what the report
+  /// raises shows on the chat under it).
+  ValueListenable<bool> get closing => _closing;
+  final ValueNotifier<bool> _closing = ValueNotifier(false);
+
   bool get _live => policy.apply == DraftOptionsApply.liveApply;
 
   // The web's menu has no preview, so nothing there is ever selected.
@@ -350,6 +356,7 @@ final class DraftOptionsSession {
   /// at once); anything else discards it. Further calls do nothing.
   void close(DraftOptionsCloseTrigger trigger) {
     if (isClosing) return;
+    _closing.value = true;
     final commits =
         trigger == DraftOptionsCloseTrigger.save ||
         trigger == DraftOptionsCloseTrigger.remove;
@@ -418,6 +425,7 @@ final class DraftOptionsSession {
     _page.dispose();
     _highlight.dispose();
     _announcement.dispose();
+    _closing.dispose();
   }
 
   // The page moves to [state]; a change of its kind is announced.

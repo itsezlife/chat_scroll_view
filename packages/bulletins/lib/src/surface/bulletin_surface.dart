@@ -27,6 +27,10 @@ import 'package:flutter/widgets.dart';
 /// [BulletinScope.of]. In a route another host already holds (the screen's
 /// own, a sheet's own layer) it shows nothing, and its scope answers that
 /// host's slot.
+///
+/// In an overlay entry (no route) it is the entry's surface: given
+/// [closing], it leaves the stack as that turns true, the entry's own
+/// leave starting, and its notice goes with it.
 class BulletinSurface extends StatefulWidget {
   /// The bulletins of the surface [child] is the page of.
   const BulletinSurface({
@@ -37,8 +41,15 @@ class BulletinSurface extends StatefulWidget {
     this.builders = const BulletinBuilders(),
     this.decorate,
     this.announce,
+    this.closing,
     super.key,
   });
+
+  /// Whether the surface has started to close, for one whose route's
+  /// animation does not say it (an overlay entry's); null never. As it
+  /// turns true the slot leaves the stack and its notice closes as
+  /// `surfaceGone`: what is raised from then on shows on the surface below.
+  final ValueListenable<bool>? closing;
 
   /// What the surface's own bars cover, from each edge of the screen (at
   /// the bottom: from the screen's bottom edge to its bar's top). Null for
@@ -75,16 +86,46 @@ class _BulletinSurfaceState extends State<BulletinSurface> {
   );
   final OverlayPortalController _$portal = OverlayPortalController();
 
+  BulletinSurfaces? _$surfaces;
+  ModalRoute<Object?>? _$route;
+
   @override
   void initState() {
     super.initState();
     _$portal.show();
+    widget.closing?.addListener(_onClosing);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _$surfaces = BulletinSurfaces.maybeOf(context);
+    _$route = ModalRoute.of(context);
+  }
+
+  @override
+  void didUpdateWidget(BulletinSurface old) {
+    super.didUpdateWidget(old);
+    if (!identical(old.closing, widget.closing)) {
+      old.closing?.removeListener(_onClosing);
+      widget.closing?.addListener(_onClosing);
+      _onClosing();
+    }
   }
 
   @override
   void dispose() {
+    widget.closing?.removeListener(_onClosing);
     _$controller.dispose();
     super.dispose();
+  }
+
+  // The surface starts its own leave: its slot leaves the stack now (the
+  // host registered it for its route, or for itself outside one).
+  void _onClosing() {
+    if (widget.closing?.value ?? false) {
+      _$surfaces?.leave(_$route ?? _$controller);
+    }
   }
 
   @override

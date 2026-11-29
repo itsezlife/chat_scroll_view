@@ -552,10 +552,15 @@ class DraftOptionsOverlay extends StatelessWidget {
     if (passesPresses case final passes?) {
       overlay = _PressPassThrough(passes: passes, child: overlay);
     }
-    return ChromeTextRoot(
-      child: _DraftOptionsAnnouncer(
-        announcement: session.announcement,
-        child: overlay,
+    // The overlay covers the chat with its scrim: a surface of its own, so
+    // feedback raised while it is up shows over it.
+    return ChromeSurfaceRoot.overlay(
+      closing: session.closing,
+      child: ChromeTextRoot(
+        child: _DraftOptionsAnnouncer(
+          announcement: session.announcement,
+          child: overlay,
+        ),
       ),
     );
   }
