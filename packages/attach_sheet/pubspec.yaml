@@ -33,27 +33,27 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_capture
-      ref: ac1cf972ad64d6524c1e1ec3d24f5a379db960df
+      ref: af5c2782a204080d813e26695e1fe1549cd854a0
   mpx_core:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: ac1cf972ad64d6524c1e1ec3d24f5a379db960df
+      ref: af5c2782a204080d813e26695e1fe1549cd854a0
   mpx_library:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_library
-      ref: ac1cf972ad64d6524c1e1ec3d24f5a379db960df
+      ref: af5c2782a204080d813e26695e1fe1549cd854a0
   mpx_player:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_player
-      ref: ac1cf972ad64d6524c1e1ec3d24f5a379db960df
+      ref: af5c2782a204080d813e26695e1fe1549cd854a0
   mpx_ui:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_ui
-      ref: ac1cf972ad64d6524c1e1ec3d24f5a379db960df
+      ref: af5c2782a204080d813e26695e1fe1549cd854a0
   # The page's fling, run by the sheet between its rest and its top.
   viewport_scroll:
     path: ../viewport_scroll
@@ -69,4 +69,4 @@ dev_dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/http_bytes_cache
-      ref: ac1cf972ad64d6524c1e1ec3d24f5a379db960df
+      ref: af5c2782a204080d813e26695e1fe1549cd854a0
