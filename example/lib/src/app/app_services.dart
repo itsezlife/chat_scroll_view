@@ -405,7 +405,10 @@ final class AppServices {
       final drafts = ChatDraftStore(storage);
 
       // 3. The asset cache. Its memory pressure is shared with the glyph
-      // atlas.
+      // atlas. Its budgets follow the memory the platform grants the app
+      // (the chat's preset: a quarter of a phone's memory class for stills),
+      // read once; the web and a platform that tells nothing get fixed ones.
+      final memory = await DeviceMemory.read();
       final memoryPressure = owned(
         SystemMemoryPressure(),
         (pressure) => pressure.dispose(),
@@ -671,6 +674,10 @@ final class AppServices {
             ),
           ),
           decoders: decoders,
+          // A chat of a few hundred media messages: each content's blurred
+          // preview stays decoded (about 6 KB each, 6 MB in all), so content
+          // scrolled back to draws its preview at once, before its picture.
+          limits: const AssetPipelineLimits(decodedPreviews: 1024),
           resolver: switch (giphy) {
             final giphy? => ContentMediaResolver(
               giphy.resolver(otherwise: BundledPacks.resolver()),
@@ -703,6 +710,10 @@ final class AppServices {
       final assets = owned(
         ContentAssetScope.withMedia(
           producer: pipeline,
+          budgets: ContentAssetPresets.chatBudgets(
+            appMemoryBytes: memory.appBytes,
+            lowMemory: memory.lowRam,
+          ),
           clock: clock,
           memoryPressure: memoryPressure,
           systemFonts: PaintingBinding.instance.systemFonts,
