@@ -179,6 +179,83 @@ abstract final class ContentAssetPresets {
     profile: AssetProfile(animate: autoplay, fit: AssetFit.cover),
   );
 
+  /// A picture of a media message: a cell of [size] logical pixels showing a
+  /// picture of [pictureSize], drawn as [fit], decoded at [devicePixelRatio]
+  /// only as large as the cell draws it (`AssetPresets.picture`), and at
+  /// most [maxPixelExtent] on its longer side.
+  ///
+  /// A still unless [animate]. A chat scrolls past hundreds of these, and
+  /// every one kept for the scroll back costs its decode: a 1280 px photo is
+  /// about 5 MiB decoded whole and 0.75 MiB in a four-photo album's tile, so
+  /// a budget keeps six times as many tiles at the cell's size.
+  static AssetPreset messagePicture({
+    required Size size,
+    required double devicePixelRatio,
+    Size? pictureSize,
+    AssetFit fit = AssetFit.cover,
+    bool animate = false,
+    int maxPixelExtent = messagePictureMaxExtent,
+  }) => AssetPresets.picture(
+    size: size,
+    pictureSize: pictureSize,
+    devicePixelRatio: devicePixelRatio,
+    profile: AssetProfile(animate: animate, fit: fit),
+    maxPixelExtent: maxPixelExtent,
+  );
+
+  /// The longest side, in pixels, a [messagePicture] decodes at, whatever
+  /// its cell: the size a chat's server keeps a photo at.
+  static const int messagePictureMaxExtent = 1280;
+
+  /// The cache budgets of a chat on a device that grants an app
+  /// [appMemoryBytes] (`DeviceMemory.appBytes` in `mpx`): [chatStillScale]
+  /// and [chatAnimatedScale] of it, the floors when the device is short of
+  /// memory ([lowMemory]), and [unreadChatBudgets] where the device tells
+  /// nothing (null: the web, a platform without the native side).
+  ///
+  /// This is the reference's rule, a share of the memory class with a floor
+  /// and a ceiling, at shares for a cache that, unlike the reference's,
+  /// counts only the pictures nobody shows: a quarter of a 256 MiB class
+  /// keeps 64 MiB of stills, about 20 photo messages or 80 album tiles
+  /// decoded at their cell's size beyond the ones on screen.
+  static AssetCacheBudgets chatBudgets({
+    required int? appMemoryBytes,
+    bool lowMemory = false,
+  }) => AssetCacheBudgets.scaled(
+    memoryBytes: appMemoryBytes,
+    still: chatStillScale,
+    animated: chatAnimatedScale,
+    lowMemory: lowMemory,
+    fallback: unreadChatBudgets,
+  );
+
+  /// The still tier of [chatBudgets]: a quarter of the app's memory, 24 MiB
+  /// (the core's default) to 128 MiB.
+  static const AssetBudgetScale chatStillScale = AssetBudgetScale(
+    fraction: 1 / 4,
+    floorBytes: 24 * _mebibyte,
+    ceilingBytes: 128 * _mebibyte,
+  );
+
+  /// The animated tier of [chatBudgets]: an eighth of the app's memory,
+  /// 32 MiB (the core's default) to 64 MiB. Animations decode at one size
+  /// whatever their cell (`AssetPresets.animation`), so their entries do not
+  /// shrink with the cell and their tier grows less.
+  static const AssetBudgetScale chatAnimatedScale = AssetBudgetScale(
+    fraction: 1 / 8,
+    floorBytes: 32 * _mebibyte,
+    ceilingBytes: 64 * _mebibyte,
+  );
+
+  /// The budgets of [chatBudgets] where the device tells nothing: 48 MiB of
+  /// stills and 32 MiB of animations, the figures of a 192 MiB class.
+  static const AssetCacheBudgets unreadChatBudgets = AssetCacheBudgets(
+    stillBytes: 48 * _mebibyte,
+    animatedBytes: 32 * _mebibyte,
+  );
+
+  static const int _mebibyte = 1024 * 1024;
+
   /// Logical pixels an emoji-only item's box adds to its font size (the box is
   /// the font size plus 4 dp).
   static const double emojiOnlyBoxPadding = 4;
