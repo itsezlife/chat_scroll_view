@@ -51,7 +51,7 @@ and `example/lib/src/features/chat/outbox/`.
 | Follow a cancel | `onCancelled(cancelled)`: the row has left (a held row through `removeMessages`, its id a hole); when `rowRemoved` is false, remove the row at `message.position`. `onItemDropped(dropped)`: drop the item from the row at `message.position`. Both fire for the status control's cancel too, which reaches the outbox through the jobs. |
 | Draw the status | `onStatusChanged(message)` hears each change of a message's status after its send (the job moving on, a failure, a retry, the server's accept), with the message as it is now: the time pill and the error badge redraw on it, since a change need not move the row. A cancel is `onCancelled`'s. |
 | Animate a fresh row | As a row is first built, `appearanceOf(chatId, id, atBottom:, reduceMotion:, policy:)` answers once how it appears (see Appearance), null for a row that is not fresh; the host animates its own row with the answer's values. On the web pass the policy of the moment, `OutgoingAppearancePolicy.web(compactTouch:)` from the live width class and input class. |
-| Draw the time pill and the error badge | The pill reads the status: a clock while sending, one check on `sent`; the second check is the server's read state, which the host owns. A `failed` message shows an error badge by the time, and a tap or click on it opens the message menu through the viewport's selection facade. |
+| Draw the time pill and the error badge | The pill shows `DeliveryMark.of(status, chat:, isRead:)`, one rule for every kind of message (text, media, sticker, GIF, emoji-only): a clock while sending, one check on `sent`, two once the server's read point reached it (`isRead`, which the host owns), two at once in the chat with oneself or a bot, none on a sent channel post. A `failed` message shows an error badge by the time, and a tap or click on it opens the message menu through the viewport's selection facade. |
 | Offer Retry and Delete | For a `failed` message the menu calls `retry(chatId, id)` and `delete(chatId, id)`. Whether a denial offers Retry is the host's per-platform choice; an `undecodable` answer means only Delete helps. For `failed(sourceLost)` ask the user for the file again and pass its bytes: `retry(chatId, id, sources: {itemId: SourceBytes.blob(file)})`. A retry is one more send unit: slow mode holds it as it holds a send (`refused`, with `onDenied(sendNow)`). Delete is followed by `onCancelled`, as a cancel is. |
 | Say why a send was refused | Pass `feedbackOf: (chatId) => …` so a refusal before the job and a server denial reach that chat's `onDenied`, with the host's `denialText`, whichever chat is on screen. |
 | Answer the server | Return a conflict or a replay with the confirmed messages between the tip and the server's id in `missing` when you have them, so the row can move to the server's id; return a server denial as `denied(action, reason)`, not a rejection. |
@@ -71,13 +71,17 @@ and `example/lib/src/features/chat/outbox/`.
 | `payload` | the host's model through its codec |
 | `publisher` | `chat.send` |
 | `idempotencyKey` | the `clientMessageId` |
-| `durability`, `failurePolicy`, `orderingGroup`, `hold` | `system`, `wholeJob`, the chat id, not used |
+| `durability`, `failurePolicy`, `orderingGroup`, `hold` | `system`, `wholeJob`, none, not used |
 
 ## Publishing
 
-The outbox registers the host's sender as `chat.send`. Each call from the
-engine moves the row to `tip+1` and asks the sender, proposing `tip+1` read
-then:
+The outbox registers the host's sender as `chat.send`. A message publishes
+once it is ready: a text, an emoji or content the server holds at once, a
+media message once its uploads are done, so a text sent while an earlier
+media message uploads goes out first and the server numbers it first. The
+sender calls of one chat go out one at a time, in that order; a message
+cancelled while it waits for its turn is never sent. Each call asks the
+sender, proposing `tip+1` read then:
 
 | The sender answers | The engine hears | The outbox does |
 | --- | --- | --- |
@@ -105,7 +109,7 @@ or `publishing` by how far its items got.
 | the message (`cancel`) | cancels the job; status `cancelled`; the message is Absent and its row leaves the tail |
 | one item of an album (`cancelItem`) | the item leaves the job; the rest publish |
 | the only item, or the last one left, with no text | cancels the job, as above |
-| the last item, with text | the item leaves; the text publishes alone, after the chat's other sending messages |
+| the last item, with text | the item leaves; the text publishes alone and its row moves to the end of the tail |
 | an item's upload, from a cell's status control | reads the item's removal from the jobs and applies the rows above (a job left empty waits for the outbox, its owner) |
 
 While the server's answer to the message's publish is in flight a cancel
@@ -125,7 +129,7 @@ next message may take its row's position.
 | the server accepts the later send | `LocalIds`: confirmed where it sits, below the failed row, which never moves. `SequentialServerIds`: its row moves to `tip+1`, the failed rows passing below it in one `rebaseTail`, and is confirmed there, at the server's id (a row the server never numbered cannot sit between two it did) |
 | `retry` after a prepare or upload failure | the failed items prepare or upload again, from the parts they journaled |
 | `retry` after a publish failure | publish again only, with the same client message id |
-| `retry` | the job joins the end of the chat's ordering group, and the row moves to the end of the tail; a held row is removed (its id left a hole) and added again at the end |
+| `retry` | the job publishes once what failed is done again, and the row moves to the end of the tail; a held row is removed (its id left a hole) and added again at the end |
 | `delete` | cancels the job; the message is Absent and its row leaves the tail; a held row is removed and nothing shifts |
 
 A repeated retry changes nothing (`dropped`) until the message fails

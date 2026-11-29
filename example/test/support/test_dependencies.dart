@@ -85,6 +85,9 @@ InitializationEnvironment testEnvironment({
   // No transfer engine: the outbox's jobs are a fake's, which a test moves
   // (`FakeOutboxTransfers`).
   outboxTransfers: outboxTransfers ?? FakeOutboxTransfers(),
+  // No peer reads on a timer: a test reads on purpose (`markRead`), and no
+  // timer outlives it.
+  peerReadDelay: null,
 );
 
 /// The app's dependencies over [testEnvironment], for host-integration

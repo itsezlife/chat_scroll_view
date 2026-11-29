@@ -11,9 +11,10 @@ import 'package:meta/meta.dart';
 /// sending. [cancelled] is the outbox's own status: the publish job of a
 /// cancelled message no longer exists to report it.
 ///
-/// The host's time pill reads it: a clock while [preparing], [uploading] or
-/// [publishing], one check on [sent]. The second (read) check is the server's message status, which
-/// the outbox does not know.
+/// The host's time pill reads it through `DeliveryMark.of`: a clock while
+/// [preparing], [uploading] or [publishing], one check on [sent]. The
+/// second (read) check is the server's message status, which the outbox
+/// does not know, and the kind of chat decides whether there is one.
 ///
 /// Equal by value: two statuses of the same form are equal, and two
 /// [failed] statuses are equal when their failures are.

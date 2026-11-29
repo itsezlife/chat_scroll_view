@@ -1081,6 +1081,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           announce: _announceOutgoing,
           askForSource: _askForLostSource,
           atBottom: () => _controller.isAtTail.value,
+          delivery: widget.kind.delivery,
         );
         if (!mounted) return;
       }

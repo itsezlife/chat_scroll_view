@@ -13,8 +13,32 @@ this package is pre-1.0.
   `ChatCapabilitiesSource` (the same value as before). A host that kept the
   in-flight flag as a `listen` type keeps it as foundation's.
 
+### Added
+
+- `DeliveryMark.of(status, chat:, isRead:)`, the mark by the time of the
+  user's own message, and `DeliveryChat`, the kind of chat it weighs
+  (`peer`, `group`, `self`, `bot`, `channel`): a clock while sending, one
+  check once sent, two once read, the failed mark, or none. It takes no
+  message kind, so a text, a media message, a sticker, a GIF and an
+  emoji-only message show the same mark in the same state. A host that
+  drew one check on `sent` and its own second check draws the mark
+  instead; in the chat with oneself or a bot a sent message now shows two
+  checks at once, and a sent channel post none.
+
 ### Changed
 
+- A message publishes once it is ready, not after the chat's earlier
+  messages: the publish jobs have no ordering group, so a text, an emoji
+  or a sticker sent while a media message uploads is sent at once and the
+  server numbers it first; the media message is sent when its uploads are
+  done. Its row stays where it was under `LocalIds` and moves below the
+  later message, to its server id, under `SequentialServerIds`. The chat
+  publisher sends a chat's messages one at a time, in the order they are
+  ready (a message cancelled while it waits is never sent), and a first
+  attempt that waited reports `publishAttempt` with `waitedForTurn`.
+  Before, every message waited for the uploads of every earlier one. A
+  retried or committed job no longer joins the end of a group; its row
+  still moves to the end of the tail.
 - A pick split into several messages has a pace:
   `OutgoingAppearancePolicy.batchPace`, an `OutgoingBatchPace` whose `run`
   sends each message once the work it waits for is done (the host's: its
