@@ -389,6 +389,24 @@ void main() {
       });
     }
 
+    testWidgets('a tap on a file row that waits for the user downloads it '
+        'and opens nothing', (tester) async {
+      await pump(
+        tester,
+        itemsOf: (id) => [_item('$id-f', kind: MediaItemKind.file)],
+      );
+      attemptOf('$_last-f').awaitingUser();
+      await tester.pump();
+      final before = producer.attempts.length;
+
+      // On the row's text, away from its box.
+      final row = rectOf(tester, '$_last-f');
+      await tap(tester, row.centerRight - const Offset(60, 0));
+
+      expect(producer.attempts.length, greaterThan(before));
+      expect(opened, isEmpty);
+    });
+
     testWidgets('the status control downloads what waits for the user', (
       tester,
     ) async {

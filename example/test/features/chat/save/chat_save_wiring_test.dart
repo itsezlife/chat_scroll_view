@@ -112,10 +112,14 @@ void main() {
       // The bundle is read through the binding's asset channel.
       TestWidgetsFlutterBinding.ensureInitialized();
       engine = FakeTrackedTransfers();
-      transfers = ChatSaveWiring.withBundled(
+      transfers = ChatSaveWiring.withLocal(
         engine,
-        bundle: rootBundle,
-        pathOf: (key) => BundledPacks.of(key)?.assetPath,
+        sources: [
+          ChatSaveWiring.bundled(
+            bundle: rootBundle,
+            pathOf: (key) => BundledPacks.of(key)?.assetPath,
+          ),
+        ],
       );
       saver = FakeMediaSaver(transfers: transfers);
     });

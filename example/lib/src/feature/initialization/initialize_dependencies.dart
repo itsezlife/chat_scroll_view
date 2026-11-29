@@ -590,17 +590,29 @@ _dependencySteps = <String, _InitializationStep>{
       ..previews = previews;
   },
   // What is not local downloads through the engine's tracked transfers
-  // before it is copied out; what the app bundles is read from the
-  // bundle, which the engine does not cache.
+  // before it is copied out. What the device holds outside the engine's
+  // cache is read where it is: the user's outgoing items from their
+  // sources, the sent documents from their files, the bundled content
+  // from the bundle.
   'Start the saver': (dependencies, context) {
     final tracked = switch (dependencies.transfers?.tracked) {
-      final engine? => ChatSaveWiring.withBundled(
+      final engine? => ChatSaveWiring.withLocal(
         engine,
-        bundle: rootBundle,
-        pathOf: (key) => BundledPacks.of(key)?.assetPath,
+        sources: [
+          context.outgoingMedia,
+          dependencies.sentDocuments,
+          ChatSaveWiring.bundled(
+            bundle: rootBundle,
+            pathOf: (key) => BundledPacks.of(key)?.assetPath,
+          ),
+        ],
       ),
       null => null,
     };
+    dependencies
+      ..localContent = tracked
+      ..fileOpener =
+          context.environment.fileOpener ?? PlatformFileOpener.create();
     final saver = dependencies.saver = context.environment.startSaver(
       transfers: tracked,
     );

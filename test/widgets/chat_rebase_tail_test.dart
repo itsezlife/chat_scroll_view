@@ -239,16 +239,11 @@ void main() {
         ..rebaseTail(order: ['out-A', 'out-B'], insert: [_server(20)])
         ..server[20] = _server(20);
 
-      // The tail chunk is dropped and refetched; the server knows nothing
-      // past 20, so 21 and 22 come back empty.
-      ds
-        ..evictChunk(ChatScrollChunk.chunkOf(22))
-        ..requestChunks(0, 0);
-      await pumpEventQueue();
-
+      // The move wrote through 22: a fetch that went out before it may come
+      // back without those rows and leaves them unloaded, not absent.
+      expect(ds.navigationTailFields, containsPair('unconfirmedThrough', 22));
       expect(ds.labelAt(20), 'server-20');
-      expect(ds.statusOf(21).isAbsent, isFalse);
-      expect(ds.statusOf(22).isAbsent, isFalse);
+      expect(ds.labelAt(22), 'out-B');
     });
 
     test('an insert lands before the tail, gaps stay unloaded', () {

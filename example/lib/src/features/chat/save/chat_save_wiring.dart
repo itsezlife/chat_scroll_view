@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/local_content_source.dart';
 import 'package:content_assets/content_assets.dart' show MediaKeyContent;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -6,6 +7,9 @@ import 'package:mpx_core/mpx_core.dart'
     show
         AssetTransfer,
         ContentFileLease,
+        FetchedBytes,
+        FetchedContent,
+        FetchedFile,
         MediaKey,
         TrackedTransfers,
         TransferOrigin;
@@ -41,7 +45,7 @@ enum ChatSaveOp implements DiagnosticOp {
   entriesHidden,
 
   /// A save entry started its job (info): the `source` (`menu`, `album`,
-  /// `selection`, `viewer`), the number of `items` and the `destination`,
+  /// `selection`, `viewer`, `tap`), the number of `items` and the `destination`,
   /// with the job as `jobId`; a single item also names its item and media
   /// key.
   saveStarted,
@@ -57,7 +61,8 @@ enum ChatSaveOp implements DiagnosticOp {
 
   /// A save job's feedback showed (debug): the `form` (`progressDialog`,
   /// `savedBulletin`, `failedBulletin`) and the `ms` since the job started;
-  /// a failure also names its `reason`. The job is the `jobId`.
+  /// a failure also names its `reason`, the failure the user was `told`
+  /// (`ChatSaveFailure`) and the saver's `code`. The job is the `jobId`.
   feedbackShown,
 
   /// The user cancelled a save job from its progress dialog (debug): `from`
@@ -88,21 +93,30 @@ abstract final class ChatSaveWiring {
   static MediaSaver platform({TrackedTransfers? transfers}) =>
       PlatformMediaSaver(transfers: transfers);
 
-  /// [transfers] as the saver reads them, with the content the app bundles
-  /// (its demo documents and photos) local through [bundle]: [pathOf] names
-  /// a bundled key's file there, null for any other key.
+  /// [engine] as the saver (and the file opener) reads it: each of
+  /// [sources] answers for the content it holds on the device first, the
+  /// engine for the rest.
   ///
-  /// The engine downloads only what it caches, and bundled content never
-  /// enters its cache: the asset pipeline reads it from the bundle. Asked to
-  /// save a bundled document, the saver would download it (the engine ends
-  /// at once, with nothing), find no file to lease, try once more and fail
-  /// `noLease`. Here its bytes answer `readBytes`, which the saver reads
-  /// before any download when no file is lent; bundled files are small.
-  static TrackedTransfers withBundled(
-    TrackedTransfers transfers, {
+  /// The engine lends only what it cached. The user's own outgoing items
+  /// live in their local files, the sent documents where they were picked,
+  /// the bundled content inside the app's package: asked to save one, the
+  /// saver found no file to lease, downloaded (the engine ends at once, with
+  /// nothing), tried once more and failed `noLease`. A source's file is lent
+  /// as it is (its release gives the source's own lease back, never deletes
+  /// it); its bytes answer `readBytes`, which the saver reads when no file
+  /// is lent.
+  static TrackedTransfers withLocal(
+    TrackedTransfers engine, {
+    required List<LocalContentSource> sources,
+  }) => _LocalTransfers(engine, sources);
+
+  /// The content the app bundles (its demo documents and photos), read
+  /// through [bundle]: [pathOf] names a bundled key's asset, null for any
+  /// other key. Bundled files are small, so they are read whole.
+  static LocalContentSource bundled({
     required AssetBundle bundle,
     required String? Function(ContentKey key) pathOf,
-  }) => _BundledTransfers(transfers, bundle, pathOf);
+  }) => _BundledContent(bundle, pathOf);
 
   /// Reports [ChatSaveOp.saverWired] for [saver]; [transfers] says whether
   /// the composition handed it tracked transfers.
@@ -152,19 +166,21 @@ abstract final class ChatSaveWiring {
   }
 }
 
-/// [ChatSaveWiring.withBundled]: bundled keys read from the bundle, every
-/// other call the engine's.
-final class _BundledTransfers implements TrackedTransfers {
-  _BundledTransfers(this._engine, this._bundle, this._pathOf);
+/// [ChatSaveWiring.withLocal]: the sources' content first, every other call
+/// the engine's.
+final class _LocalTransfers implements TrackedTransfers {
+  _LocalTransfers(this._engine, this._sources);
 
   final TrackedTransfers _engine;
-  final AssetBundle _bundle;
-  final String? Function(ContentKey key) _pathOf;
+  final List<LocalContentSource> _sources;
 
-  String? _bundledPath(MediaKey key) => switch (key.contentKey) {
-    final contentKey? => _pathOf(contentKey),
-    null => null,
-  };
+  // The first source holding [key]'s content; the rest are not asked.
+  Future<FetchedContent?> _localOf(MediaKey key) async {
+    for (final source in _sources) {
+      if (await source.localContentOf(key) case final content?) return content;
+    }
+    return null;
+  }
 
   @override
   void download(MediaKey key, {TransferOrigin origin = TransferOrigin.user}) =>
@@ -176,16 +192,55 @@ final class _BundledTransfers implements TrackedTransfers {
   @override
   void cancel(MediaKey key) => _engine.cancel(key);
 
-  // A bundled file lives inside the app's package, not on disk: no lease.
   @override
-  Future<ContentFileLease?> leaseFile(MediaKey key) async =>
-      _bundledPath(key) == null ? _engine.leaseFile(key) : null;
+  Future<ContentFileLease?> leaseFile(MediaKey key) async {
+    switch (await _localOf(key)) {
+      case final FetchedFile file:
+        return ContentFileLease(
+          path: file.path,
+          onRelease: () async => file.release(),
+        );
+      // Held in memory (the bundle), or read as it plays: no file to lend;
+      // `readBytes` answers what is whole.
+      case final content?:
+        content.release();
+        return null;
+      case null:
+        return _engine.leaseFile(key);
+    }
+  }
 
   @override
   Future<Uint8List?> readBytes(MediaKey key) async {
-    final path = _bundledPath(key);
-    if (path == null) return _engine.readBytes(key);
+    switch (await _localOf(key)) {
+      case FetchedBytes(:final bytes):
+        return bytes;
+      case final content?:
+        content.release();
+        return null;
+      case null:
+        return _engine.readBytes(key);
+    }
+  }
+}
+
+/// [ChatSaveWiring.bundled]: a bundled key's asset, read whole.
+final class _BundledContent implements LocalContentSource {
+  _BundledContent(this._bundle, this._pathOf);
+
+  final AssetBundle _bundle;
+  final String? Function(ContentKey key) _pathOf;
+
+  @override
+  Future<FetchedContent?> localContentOf(MediaKey key) async {
+    final path = switch (key.contentKey) {
+      final contentKey? => _pathOf(contentKey),
+      null => null,
+    };
+    if (path == null) return null;
     final data = await _bundle.load(path);
-    return data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes);
+    return FetchedContent.bytes(
+      data.buffer.asUint8List(data.offsetInBytes, data.lengthInBytes),
+    );
   }
 }

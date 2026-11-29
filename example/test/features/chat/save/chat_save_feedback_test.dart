@@ -321,7 +321,10 @@ void main() {
         await ended(tester, job);
 
         final bulletin = bulletins.current.value?.bulletin;
-        expect(bulletin?.message, strings.failed(reason));
+        expect(
+          bulletin?.message,
+          strings.failed(ChatSaveFailure.of(SaveResult$Failed(reason))),
+        );
         expect(bulletin?.leading, isA<BulletinLeading$Icon>());
         expect(
           diagnostics.whereOp(ChatSaveOp.feedbackShown).last,
@@ -334,8 +337,8 @@ void main() {
         );
       }
       expect({
-        for (final reason in SaveFailure.values) strings.failed(reason),
-      }, hasLength(SaveFailure.values.length));
+        for (final failure in ChatSaveFailure.values) strings.failed(failure),
+      }, hasLength(ChatSaveFailure.values.length));
     });
 
     testWidgets('one failed item in a batch fails the bulletin', (
@@ -358,7 +361,38 @@ void main() {
       ], gallery);
       await ended(tester, job);
 
-      expect(shownMessage(), strings.failed(SaveFailure.noSpace));
+      expect(shownMessage(), strings.failed(ChatSaveFailure.noSpace));
+    });
+
+    testWidgets('content that could not be reached says so, the generic '
+        'text only for the rest', (tester) async {
+      final cases = {
+        const SaveResult.failed(SaveFailure.unavailable, code: 'noLease'):
+            ChatSaveFailure.notFound,
+        const SaveResult.failed(SaveFailure.unavailable, code: 'download'):
+            ChatSaveFailure.notDownloaded,
+        const SaveResult.failed(SaveFailure.unavailable, code: 'noAdapter'):
+            ChatSaveFailure.unavailable,
+      };
+      for (final MapEntry(key: result, value: told) in cases.entries) {
+        final feedback = feedbackOf(tester);
+        final job = saveOn(saverOf(Duration.zero, resultFor: (_) => result), [
+          SaveItemKind.video,
+        ], gallery);
+        follow(feedback, job, [MediaItemKind.video], gallery);
+        await ended(tester, job);
+
+        expect(shownMessage(), strings.failed(told));
+        expect(
+          diagnostics.whereOp(ChatSaveOp.feedbackShown).last,
+          isChatEvent(
+            fields: allOf(
+              containsPair('told', told.name),
+              containsPair('code', (result as SaveResult$Failed).code),
+            ),
+          ),
+        );
+      }
     });
   });
 

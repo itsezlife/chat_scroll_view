@@ -2,10 +2,13 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/src/chat_scroll/chat_data_source.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_navigation_diagnostics.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_chunk.dart';
 import 'package:chat_scroll_view/src/util/constants.dart';
 import 'package:chat_scroll_view/src/util/logger.dart';
 import 'package:chat_scroll_view/src/util/trace_section.dart';
+import 'package:content_model/content_model.dart'
+    show ChatDiagnostics, ChatEventCategory, ChatEventLevel;
 import 'package:flutter/scheduler.dart';
 
 /// Schedules lazy chunk fetching, scroll-aware polling, jump-fetch
@@ -531,15 +534,31 @@ class ChatChunkFetchScheduler {
       while (true) {
         final victim = coldest(outsideLayoutOnly: true);
         if (victim == null) break;
-        _dataSource.evictChunk(victim.index);
+        _evict(victim, pass: 'outsideLayout');
       }
     }
 
     while (_dataSource.chunkCount > maxChunks) {
       final victim = coldest(outsideLayoutOnly: false);
       if (victim == null) break;
-      _dataSource.evictChunk(victim.index);
+      _evict(victim, pass: 'overBudget');
     }
+  }
+
+  void _evict(ChatScrollChunk victim, {required String pass}) {
+    _dataSource.evictChunk(victim.index);
+    ChatDiagnostics.current.emit(
+      ChatEventLevel.debug,
+      ChatEventCategory.navigation,
+      ChatNavigationOp.chunkEvicted,
+      fields: () => {
+        'chunk': victim.index,
+        'rows': victim.messages.where((message) => message != null).length,
+        'pass': pass,
+        'layout': '$_layoutMinChunk..$_layoutMaxChunk',
+        'budget': _dataSource.maxChunks,
+      },
+    );
   }
 
   /// Arms a one-shot timer when the laid-out (or mid-scroll lookahead) range

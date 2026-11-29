@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/placed_rows.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMessageArchive;
@@ -45,6 +46,7 @@ const sizeMixRun = 60;
 /// Every message is made on demand, so it is its own [ChatMessageArchive]:
 /// a scan of the chat reads it without [fetchDelay].
 class GeneratedChatDataSource extends ChatDataSource
+    with PlacedRows
     implements ChatMessageArchive {
   /// Creates a data source with [messageCount] synthetic messages.
   GeneratedChatDataSource({
@@ -85,10 +87,6 @@ class GeneratedChatDataSource extends ChatDataSource
   /// Anchor timestamp for id `0`; each subsequent id adds one minute.
   final DateTime baseTime;
 
-  /// Messages created via [sendMessage] / [insertMessage] past [messageCount].
-  /// Survives LRU eviction so [fetchRange] can re-serve them.
-  final Map<int, IChatMessage> _tailOverrides = <int, IChatMessage>{};
-
   static const _defaultSenders = ['Alice', 'Bob', 'Charlie', 'Dana'];
 
   @override
@@ -103,8 +101,8 @@ class GeneratedChatDataSource extends ChatDataSource
   }
 
   /// The messages of `[fromId, toId]` as the chat holds them now, without
-  /// [fetchDelay]: a row the engine holds, else a send, else the generated
-  /// one.
+  /// [fetchDelay]: a row the engine holds, else one the host placed
+  /// ([PlacedRows]), else the generated one.
   @override
   Future<List<IChatMessage>> messagesBetween(int fromId, int toId) async {
     if (messageCount <= 0 && newestKnownId == null) return const [];
@@ -123,9 +121,10 @@ class GeneratedChatDataSource extends ChatDataSource
         result.add(cached);
         continue;
       }
-      final override = _tailOverrides[id];
-      if (override != null) {
-        result.add(override);
+      // A row the host placed (a send, an edit) outlives the chunk's
+      // eviction.
+      if (placedRow(id) case final placed?) {
+        result.add(placed);
         continue;
       }
       if (id < messageCount) {
@@ -155,7 +154,6 @@ class GeneratedChatDataSource extends ChatDataSource
       content: content,
       payload: payload,
     );
-    _tailOverrides[id] = message;
     insertMessage(message, reason: 'demo-send');
     return message;
   }
@@ -181,10 +179,8 @@ class GeneratedChatDataSource extends ChatDataSource
 
   /// Demo integrator: delete one or more messages via [removeMessages].
   @override
-  void removeMessages(Iterable<int> ids, {Object? reason}) {
-    ids.forEach(_tailOverrides.remove);
-    super.removeMessages(ids, reason: reason ?? 'demo-delete');
-  }
+  void removeMessages(Iterable<int> ids, {Object? reason}) =>
+      super.removeMessages(ids, reason: reason ?? 'demo-delete');
 
   bool _isLocallyRemoved(int id) => pendingRemovalIds.contains(id);
 

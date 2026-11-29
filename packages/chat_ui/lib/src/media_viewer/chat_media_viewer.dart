@@ -121,8 +121,9 @@ final class ChatMediaViewerContext {
 /// viewer closes the keyboard as it opens, and nothing gives it back when
 /// it closes. It closes on its own when the message it shows is deleted.
 abstract final class ChatMediaViewer {
-  /// Whether [request] names a picture the viewer shows (a file alone is
-  /// not one: it opens elsewhere).
+  /// Whether [request] names a picture the viewer shows: a photo, a video,
+  /// a GIF, or one of them sent as a file (`ChatMediaFilter.shownAs`). Any
+  /// other file is not one: it opens elsewhere.
   static bool shows(MediaViewerRequest request, List<MediaItem> items) =>
       _pictureIn(request, items) != null;
 
@@ -264,7 +265,7 @@ abstract final class ChatMediaViewer {
       };
 
   static bool _isPicture(MediaItem item) =>
-      ChatMediaFilter.of(item.kind) != null;
+      ChatMediaFilter.shownAs(item) != null;
 
   // The item [request] names, when it is a picture.
   static MediaItem? _pictureIn(

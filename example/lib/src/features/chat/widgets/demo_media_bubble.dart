@@ -426,6 +426,16 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
           text: widget.textStyle.color,
           outgoing: widget.isOutgoing,
         ),
+        // On the accent bubble the disc takes the text's colour and its icon
+        // the bubble's; an incoming row keeps the accent disc.
+        fileRowColors: switch ((widget.isOutgoing, widget.textStyle.color)) {
+          (true, final text?) => MediaFileRowColors(
+            disc: text,
+            discIcon: widget.color,
+            back: text.withValues(alpha: 0.15),
+          ),
+          _ => null,
+        },
       );
       final bubble = DecoratedBox(
         decoration: BoxDecoration(
