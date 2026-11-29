@@ -8,7 +8,9 @@ amendment 2026-11-29).
 ## The chat-wide media viewer
 
 A tap on a photo, video or GIF opens the viewer on the whole chat's list of
-that kind, at the item's place in it, as a media search would page it.
+that kind, at the item's place in it, as a media search would page it. It
+opens on the frame of the tap, on the item alone; the neighbours and the
+"N of M" count arrive as the history finds them, without moving the item.
 
 ```dart
 final history = ScanningChatMediaHistory(
@@ -34,10 +36,10 @@ ChatMediaViewer.open(
 
 | Type | Role |
 | --- | --- |
-| `ChatMediaHistory` | The chat's media lists as a search answers them: `around`, `before`, `after` an entry, with exact counts. A server search fits it. |
-| `ScanningChatMediaHistory` | The history read from the chat's own messages through a `ChatMessageArchive`, kept current by the data source's mutations. |
+| `ChatMediaHistory` | The chat's media lists as a search answers them: `around`, `before`, `after` an entry, with exact counts once known (null until then). A server search fits it. |
+| `ScanningChatMediaHistory` | The history read from the chat's own messages through a `ChatMessageArchive`: the entry's chunk and its two neighbours first, the rest in the background, a chunk at a time, kept and current through the data source's mutations. |
 | `ChatMessageArchive` | A chat's history by id range; `ChatMessageArchive.of(source)` is the source itself when it holds its history, else its range fetch in full chunks. |
-| `ChatMediaGallery` | The viewer's `GallerySource`: a window over one list, loading neighbours as the reader nears an edge, following the list as it changes. Pages the message alone for a message on its way, a link preview's media, or a list that is late. |
+| `ChatMediaGallery` | The viewer's `GallerySource`: a window over one list, loading neighbours as the reader nears an edge, following the list as it changes. Pages the message alone for a message on its way, a link preview's media, or a list with no place for the item. |
 | `ChatMediaOrigins` | The viewer's bridge to the chat's cells, by item id. |
 | `ChatViewerChrome` | The chrome per entry: sender, date, caption, the entry's actions, the strip of its message's pictures. |
 | `ChatMediaViewer` | The one entry a cell's tap calls. |

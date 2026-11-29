@@ -106,32 +106,46 @@ final class ChatMediaEntry {
 typedef ChatMediaEntriesOf =
     List<ChatMediaEntry> Function(IChatMessage message);
 
-/// A run of one of the chat's media lists, oldest first, with exact counts
-/// of what lies before and after it.
+/// A run of one of the chat's media lists, oldest first, with the counts
+/// of what lies before and after it once they are known.
 ///
 /// The counts are what lets the viewer's index be an item's absolute place
-/// in the list: the entry at `i` is at `skippedBefore + i`.
+/// in the list: the entry at `i` is at `skippedBefore + i`. A history that
+/// answers from what is near before it has read the whole chat (an index
+/// still being built) gives a run without them: null is "not known yet",
+/// never a guess. A count, when given, is exact.
 @immutable
 final class ChatMediaSlice {
   /// [entries] with [skippedBefore] entries before them and [skippedAfter]
-  /// after.
+  /// after; null for a count not known yet.
   const ChatMediaSlice({
     required this.entries,
     required this.skippedBefore,
     required this.skippedAfter,
-  }) : assert(skippedBefore >= 0 && skippedAfter >= 0, 'Counts are exact.');
+  }) : assert(
+         (skippedBefore ?? 0) >= 0 && (skippedAfter ?? 0) >= 0,
+         'Counts are exact.',
+       );
 
   /// The entries, oldest first.
   final List<ChatMediaEntry> entries;
 
-  /// How many entries of the list come before [entries].
-  final int skippedBefore;
+  /// How many entries of the list come before [entries]; null while not
+  /// known.
+  final int? skippedBefore;
 
-  /// How many come after.
-  final int skippedAfter;
+  /// How many come after; null while not known.
+  final int? skippedAfter;
 
-  /// How many entries the whole list has.
-  int get fullCount => skippedBefore + entries.length + skippedAfter;
+  /// Whether both counts are known: the run's place in the list is.
+  bool get counted => skippedBefore != null && skippedAfter != null;
+
+  /// How many entries the whole list has, or null while a count is not
+  /// known.
+  int? get fullCount => switch ((skippedBefore, skippedAfter)) {
+    (final before?, final after?) => before + entries.length + after,
+    _ => null,
+  };
 
   /// The place in [entries] of the entry [id], or null.
   int? indexOf(MediaItemId id) {
@@ -167,8 +181,13 @@ final class ChatMediaSlice {
 /// the message's order (an album is flattened), protected messages
 /// included; a link preview's media is not.
 ///
+/// Its answers do not wait on the whole chat: a history that has not read
+/// all of it answers from what it has near the entry asked about, with the
+/// counts it does not know yet left out ([ChatMediaSlice.counted]).
+///
 /// Listeners hear when the lists changed: an arrival, a removal, a send
-/// confirmed. A reader then asks again for what it shows.
+/// confirmed, or entries and counts the history learnt since it answered.
+/// A reader then asks again for what it shows.
 abstract interface class ChatMediaHistory implements Listenable {
   /// The [before] entries before the entry [item] of the message
   /// [messageId], the entry itself, and the [after] entries after it, in the

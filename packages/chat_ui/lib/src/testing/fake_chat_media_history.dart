@@ -20,7 +20,8 @@ typedef FakeMediaQuery = ({
 ///
 /// With [hold] set, answers wait until the test [release]s them, so a test
 /// can see what is asked while a load runs; with [failure] set, the next
-/// answers throw it. [changed] tells the listeners the lists changed.
+/// answers throw it; with [countsKnown] false the slices carry no counts.
+/// [changed] tells the listeners the lists changed.
 final class FakeChatMediaHistory
     with ChangeNotifier
     implements ChatMediaHistory {
@@ -39,6 +40,10 @@ final class FakeChatMediaHistory
 
   /// Whether answers wait for [release].
   bool hold = false;
+
+  /// Whether the answers carry the list's counts; without them a slice says
+  /// none (a history still indexing the chat).
+  bool countsKnown = true;
 
   /// What the answers throw, while set.
   Object? failure;
@@ -131,8 +136,8 @@ final class FakeChatMediaHistory
       completer.complete(
         ChatMediaSlice(
           entries: List.unmodifiable(list.sublist(start, end)),
-          skippedBefore: start,
-          skippedAfter: list.length - end,
+          skippedBefore: countsKnown ? start : null,
+          skippedAfter: countsKnown ? list.length - end : null,
         ),
       );
     }

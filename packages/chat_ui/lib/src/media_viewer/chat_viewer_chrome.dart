@@ -61,6 +61,8 @@ abstract final class ChatViewerChrome {
     },
     thumbnails: true,
     groupOf: gallery.groupOf,
+    // No counter while the list's count is not known.
+    showsCounter: (_) => gallery.counted,
     actions: switch (actionsOf) {
       final actionsOf? => (index, item) => switch (gallery.entryAt(index)) {
         final entry? => actionsOf(entry),

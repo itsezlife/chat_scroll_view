@@ -12,3 +12,14 @@
   `ChatMessageArchive`) and the gallery that windows them
   (`ChatMediaGallery`). A message on its way and a link preview's media page
   alone; the strip shows the pictures of the message shown.
+- The viewer opens at once, on the tapped item alone, with no wait for the
+  chat's list. Its neighbours and the list's count arrive as the history
+  finds them and the item shown stays where it is; the "N of M" counter
+  shows once the count is known. `ChatMediaGallery.budget` and
+  `open(budget:)` are gone. `ChatMediaSlice.skippedBefore` and
+  `skippedAfter` are null while not known (`ChatMediaSlice.counted`).
+- `ScanningChatMediaHistory` no longer reads the whole chat on the first
+  question. It reads the entry's chunk and the two beside it, answers from
+  them, then indexes the rest in the background a chunk at a time, outward
+  from the entry, and keeps the index; `whenIndexed` completes once the
+  counts are known.

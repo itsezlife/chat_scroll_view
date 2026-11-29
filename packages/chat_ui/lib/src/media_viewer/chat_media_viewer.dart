@@ -113,9 +113,11 @@ final class ChatMediaViewerContext {
 /// chat's list of the tapped item's kind (photos and videos, or GIFs), at
 /// the item's place in it, with each message's chrome.
 ///
-/// A message on its way, a link preview's media, or a list that does not
-/// answer in time pages the message's own pictures alone (the last until
-/// the list answers, when the viewer moves to the item's place in it). The
+/// It opens at once, on the tapped item alone: the list's neighbours and
+/// its count arrive as the chat's history finds them, and the "N of M"
+/// counter shows once the count is known. A message on its way, a link
+/// preview's media, or a list with no place for the item pages the
+/// message's own pictures alone. The
 /// viewer closes the keyboard as it opens, and nothing gives it back when
 /// it closes. It closes on its own when the message it shows is deleted.
 abstract final class ChatMediaViewer {
@@ -166,8 +168,10 @@ abstract final class ChatMediaViewer {
 
     gallery.addListener(closeOnRemoval);
     try {
-      await gallery.open();
-      if (!context.mounted) return;
+      // The route goes up on this frame, on the entry alone: the list's
+      // answer arrives while the viewer opens, and the viewer follows the
+      // entry it shows by id, so the picture and its morph stay put.
+      unawaited(gallery.open());
       final scope = AssetCacheProvider.maybeOf(context);
       final policy = ViewerPolicyScope.resolve(context);
       final chrome = ChatViewerChrome.of(
