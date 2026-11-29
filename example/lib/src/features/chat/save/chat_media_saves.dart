@@ -9,7 +9,7 @@ import 'package:message_media/message_media.dart'
 import 'package:mpx_library/mpx_library.dart';
 
 /// Where a save started: a message menu over one item, a menu over a whole
-/// album, the selection bar, or the media viewer.
+/// album, the selection bar, the media viewer, or a tap on a file row.
 enum ChatSaveSource {
   /// A message menu over one item.
   menu,
@@ -22,6 +22,10 @@ enum ChatSaveSource {
 
   /// The media viewer.
   viewer,
+
+  /// A tap on a file row, where the platform opens no file (the web, where
+  /// a tap downloads it).
+  tap,
 }
 
 /// Called with each job a save entry started, the [items] it saves and the

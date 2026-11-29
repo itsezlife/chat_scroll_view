@@ -116,6 +116,8 @@ import 'features/chat/emoji_chrome_test.dart' as emoji_chrome_test;
 import 'features/chat/emoji_service_colors_test.dart'
     as emoji_service_colors_test;
 import 'features/chat/feedback_surface_test.dart' as feedback_surface_test;
+import 'features/chat/files/chat_file_actions_test.dart'
+    as files_chat_file_actions_test;
 import 'features/chat/giphy_client_test.dart' as giphy_client_test;
 import 'features/chat/giphy_content_test.dart' as giphy_content_test;
 import 'features/chat/giphy_gif_source_test.dart' as giphy_gif_source_test;
@@ -208,6 +210,8 @@ import 'features/chat/save/chat_save_menu_test.dart'
     as save_chat_save_menu_test;
 import 'features/chat/save/chat_save_wiring_test.dart'
     as save_chat_save_wiring_test;
+import 'features/chat/save/local_content_save_test.dart'
+    as save_local_content_save_test;
 import 'features/chat/save/save_debug_actions_test.dart'
     as save_save_debug_actions_test;
 import 'features/chat/save/save_debug_panel_test.dart'
@@ -584,6 +588,14 @@ void main() {
   group(
     'features/chat/save/chat_save_wiring_test.dart',
     save_chat_save_wiring_test.main,
+  );
+  group(
+    'features/chat/files/chat_file_actions_test.dart',
+    files_chat_file_actions_test.main,
+  );
+  group(
+    'features/chat/save/local_content_save_test.dart',
+    save_local_content_save_test.main,
   );
   group(
     'features/chat/save/save_debug_actions_test.dart',

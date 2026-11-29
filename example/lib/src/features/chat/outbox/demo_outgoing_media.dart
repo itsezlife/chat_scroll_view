@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:typed_data';
 
+import 'package:chat_scroll_view_example/src/common/environment_specific/local_file.dart';
+import 'package:chat_scroll_view_example/src/common/local_content_source.dart';
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_player/mpx_player.dart';
@@ -91,7 +93,11 @@ final class DemoOutgoingSource$File extends DemoOutgoingSource {
 /// which the upload is tracked and the picture is cached; [route] fetches
 /// that picture from the item's real source ([know]), and [players] tells a
 /// player where its video is.
-final class DemoOutgoingMedia {
+///
+/// The item's whole content is its source's too ([localContentOf]): its
+/// bytes never enter the transfer engine's cache, so a save or an open of
+/// the user's own item reads them here.
+final class DemoOutgoingMedia implements LocalContentSource {
   /// An empty registry; [know] tells the host's asset pipeline what each
   /// item is (its descriptor) as it becomes known here, and [warmPreview]
   /// hands it an item's descriptor with the preview [readPreview] read, to
@@ -113,6 +119,7 @@ final class DemoOutgoingMedia {
   static const String thumbnailRef = 'outgoing';
 
   final Map<MediaKey, DemoOutgoingSource> _$sources = {};
+  final Map<MediaKey, MediaDescriptor> _$descriptors = {};
   final Map<MediaKey, Uint8List> _$thumbnails = {};
   final Map<MediaKey, MediaPreview> _$warmed = {};
 
@@ -145,6 +152,7 @@ final class DemoOutgoingMedia {
     _$sources[key] = source;
     if (thumbnail != null) _$thumbnails[key] = thumbnail;
     if (descriptor == null) return;
+    _$descriptors[key] = descriptor;
     // A preview read before the item's row went in ([readPreview]) stays
     // the item's: a descriptor without it would replace the one the
     // pipeline decoded it for, and the cell's first frame would be empty.
@@ -203,6 +211,44 @@ final class DemoOutgoingMedia {
     } on FetchFailure {
       // The source has no thumbnail now (gone, refused): the row does not
       // wait on it, and the cell's own fetch fails and reports it.
+    }
+  }
+
+  /// The whole content of the outgoing item [key], from its source: the
+  /// file it was picked as, in place, or its source key's content through
+  /// [route]'s fetcher (a library asset's original, a capture), released by
+  /// the caller. Null for a key [mint] did not give, a source not known or
+  /// gone, or before [route] is made.
+  @override
+  Future<FetchedContent?> localContentOf(MediaKey key) async {
+    if (!isOutgoing(key)) return null;
+    switch (_$sources[key]) {
+      case DemoOutgoingSource$File(:final path):
+        return await $isLocalFile(path) ? FetchedContent.file(path) : null;
+      case DemoOutgoingSource$Key(key: final source):
+        final route = _$route;
+        if (route == null) return null;
+        final known = _$descriptors[key] ?? MediaDescriptor(key: key);
+        try {
+          return await route._otherwise.fetch(
+            _OutgoingRoute._withKey(
+              FetchRequest(
+                descriptor: known,
+                part: FetchPart.content,
+                priority: AssetPriority.visible,
+                cancellation: CancellationToken(),
+                whole: true,
+              ),
+              source,
+            ),
+          );
+        } on FetchFailure {
+          // The source is gone (an asset deleted from the library, a
+          // capture evicted): no local content.
+          return null;
+        }
+      case null:
+        return null;
     }
   }
 

@@ -1,7 +1,8 @@
 import 'package:chat_scroll_view_example/src/common/utils/russian_plural.dart';
 import 'package:content_model/content_model.dart' show MediaItemKind;
 import 'package:flutter/foundation.dart';
-import 'package:mpx_library/mpx_library.dart' show SaveFailure;
+import 'package:mpx_library/mpx_library.dart'
+    show SaveFailure, SaveResult$Failed;
 
 /// The text of a save entry's row, as the platforms name their saves.
 enum ChatSaveLabel {
@@ -28,6 +29,45 @@ enum ChatSaveLabel {
 
   /// The desktops' save of a video or a file, which asks where.
   saveAs,
+}
+
+/// Why a save failed, as the user is told: the saver's reason, with the
+/// content that could not be reached told apart from the rest of
+/// [SaveFailure.unavailable].
+///
+/// The generic [unavailable] is the last resort: a failure the others name
+/// says what happened.
+enum ChatSaveFailure {
+  /// The user or a policy refused the access the save needs.
+  accessDenied,
+
+  /// The destination has no room.
+  noSpace,
+
+  /// The destination does not take this content.
+  unsupportedFormat,
+
+  /// The content was not on the device and its download failed.
+  notDownloaded,
+
+  /// The content is on no file the device can read any more (its local
+  /// file was deleted, its source is gone).
+  notFound,
+
+  /// Any other failure.
+  unavailable;
+
+  /// The failure the user is told of [failed]: by its reason, and for an
+  /// unavailable one by the saver's code (`download`, `noLease`).
+  static ChatSaveFailure of(SaveResult$Failed failed) =>
+      switch ((failed.reason, failed.code)) {
+        (SaveFailure.accessDenied, _) => accessDenied,
+        (SaveFailure.noSpace, _) => noSpace,
+        (SaveFailure.unsupportedFormat, _) => unsupportedFormat,
+        (SaveFailure.unavailable, 'download') => notDownloaded,
+        (SaveFailure.unavailable, 'noLease') => notFound,
+        (SaveFailure.unavailable, _) => unavailable,
+      };
 }
 
 /// The words of saving: the save entries' rows, the progress dialog, the
@@ -89,7 +129,7 @@ final class ChatSaveStrings {
   final String downloadsLink;
 
   /// Why a save failed.
-  final String Function(SaveFailure reason) failed;
+  final String Function(ChatSaveFailure failure) failed;
 
   final String Function(MediaItemKind? kind, int count) _savedToGallery;
   final String Function(MediaItemKind? kind, int count) _savedToDownloads;
@@ -139,11 +179,16 @@ final class ChatSaveStrings {
         _ => '$count files saved to Downloads.',
       };
 
-  static String _englishFailed(SaveFailure reason) => switch (reason) {
-    SaveFailure.accessDenied => 'No access to save. Allow it in Settings.',
-    SaveFailure.noSpace => 'Not enough space to save.',
-    SaveFailure.unsupportedFormat => "This file can't be saved there.",
-    SaveFailure.unavailable => "Couldn't save. Try again later.",
+  static String _englishFailed(ChatSaveFailure failure) => switch (failure) {
+    ChatSaveFailure.accessDenied =>
+      'The app needs storage access to save photos, videos and files. '
+          'Allow it in Settings.',
+    ChatSaveFailure.noSpace => 'Not enough space to save.',
+    ChatSaveFailure.unsupportedFormat => "This file can't be saved there.",
+    ChatSaveFailure.notDownloaded =>
+      "Couldn't download the file. Check the connection and try again.",
+    ChatSaveFailure.notFound => 'The file is no longer on this device.',
+    ChatSaveFailure.unavailable => "Couldn't save. Try again later.",
   };
 
   // --- Russian ---
@@ -184,11 +229,15 @@ final class ChatSaveStrings {
               '${RussianPlural.wordOf(count, 'файл', 'файла', 'файлов')}.',
       };
 
-  static String _russianFailed(SaveFailure reason) => switch (reason) {
-    SaveFailure.accessDenied =>
-      'Нет доступа для сохранения. Разрешите его в настройках.',
-    SaveFailure.noSpace => 'Недостаточно места для сохранения.',
-    SaveFailure.unsupportedFormat => 'Этот файл нельзя сохранить сюда.',
-    SaveFailure.unavailable => 'Не удалось сохранить. Попробуйте позже.',
+  static String _russianFailed(ChatSaveFailure failure) => switch (failure) {
+    ChatSaveFailure.accessDenied =>
+      'Приложению нужен доступ к хранилищу, чтобы сохранять фото, видео '
+          'и файлы. Разрешите его в настройках.',
+    ChatSaveFailure.noSpace => 'Недостаточно места для сохранения.',
+    ChatSaveFailure.unsupportedFormat => 'Этот файл нельзя сохранить сюда.',
+    ChatSaveFailure.notDownloaded =>
+      'Не удалось загрузить файл. Проверьте подключение и попробуйте снова.',
+    ChatSaveFailure.notFound => 'Файла больше нет на этом устройстве.',
+    ChatSaveFailure.unavailable => 'Не удалось сохранить. Попробуйте позже.',
   };
 }
