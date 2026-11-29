@@ -38,7 +38,11 @@ final class MosaicCellLayout {
 ///
 /// - **Horizontal:** [GroupedMessagePosition.leftSpanOffset] when set;
 ///   otherwise the furthest right edge of the overlapping cells to the
-///   left. The width is `pw / maxSizeWidth * mosaicWidth`.
+///   left (a tall cell with siblings counts as left of the stack beside
+///   it). The width is `pw / maxSizeWidth * mosaicWidth`.
+/// - **Block width:** as far as the cells reach, at most `mosaicWidth`: a
+///   narrow first cell beside a stack narrower than the line gives a
+///   narrower block, which the bubble wraps.
 /// - **Vertical:** row bands come from one-row cells' `ph` (and from
 ///   multi-row cells without siblings, split evenly).
 ///   [GroupedMessagePosition.siblingHeights] is not in row order: its
@@ -132,20 +136,33 @@ final class MosaicLayout {
     }
     final mosaicHeight = rowTops[maxRow] + rowHeights[maxRow];
 
-    final lefts = Map<GroupedMessagePosition, int>.identity();
+    // The block is as wide as its cells reach. A narrow first cell beside a
+    // stack can leave the line short of the abstract width (the stack is
+    // only as wide as its pictures allow); the reference's cells then end
+    // there, and so does the bubble, rather than leaving its fill showing
+    // past the stack.
+    final memo = Map<GroupedMessagePosition, int>.identity();
+    final lefts = [for (final pos in positions) _leftFor(pos, positions, memo)];
+    var start = maxSizeWidth.round();
+    var end = 0;
+    for (final (index, pos) in positions.indexed) {
+      start = math.min(start, lefts[index]);
+      end = math.max(end, lefts[index] + pos.pw);
+    }
     final cells = <MosaicCellLayout>[
-      for (final pos in positions)
+      for (final (index, pos) in positions.indexed)
         _cellFor(
           pos: pos,
-          left: _leftFor(pos, positions, lefts) * sx,
+          left: (lefts[index] - start) * sx,
           sx: sx,
           rowTops: rowTops,
           rowHeights: rowHeights,
           cellGap: cellGap,
         ),
     ];
+    final width = math.min(mosaicWidth, (end - start) * sx);
 
-    return MosaicLayout._(size: Size(mosaicWidth, mosaicHeight), cells: cells);
+    return MosaicLayout._(size: Size(width, mosaicHeight), cells: cells);
   }
 
   /// Outer mosaic size; the seams sit inside this box.
@@ -183,7 +200,14 @@ final class MosaicLayout {
         continue;
       }
       final yOverlap = other.maxY >= pos.minY && other.minY <= pos.maxY;
-      if (yOverlap && other.maxX < pos.minX) {
+      // A tall cell with a stack of siblings always stands first, at the
+      // left; the stack's lower cells span the whole line from column 0
+      // and off the left edge, so they too sit right of it. An incoming
+      // message names their offset ([leftSpanOffset]); an outgoing one does
+      // not, since its grid puts them at the line's end, and without this
+      // they would land on the tall cell.
+      final beside = other.siblingHeights != null && !pos.hasLeft;
+      if (yOverlap && (other.maxX < pos.minX || beside)) {
         left = math.max(left, _leftFor(other, positions, lefts) + other.pw);
       }
     }

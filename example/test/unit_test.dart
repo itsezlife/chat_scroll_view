@@ -155,6 +155,8 @@ import 'features/chat/outbox/outbox_debug_actions_test.dart'
     as outbox_outbox_debug_actions_test;
 import 'features/chat/outbox/outbox_debug_panel_test.dart'
     as outbox_outbox_debug_panel_test;
+import 'features/chat/outbox/outgoing_album_fill_test.dart'
+    as outbox_outgoing_album_fill_test;
 import 'features/chat/outbox/outgoing_badge_rtl_test.dart'
     as outbox_outgoing_badge_rtl_test;
 import 'features/chat/outbox/outgoing_media_bubble_test.dart'
@@ -287,6 +289,7 @@ import 'widgets/link_preview_card_containment_test.dart'
 import 'widgets/lottie_sticker_message_test.dart'
     as lottie_sticker_message_test;
 import 'widgets/media_containment_test.dart' as media_containment_test;
+import 'widgets/media_time_pill_test.dart' as media_time_pill_test;
 import 'widgets/message_emoji_packs_test.dart' as message_emoji_packs_test;
 import 'widgets/message_menu_media_test.dart' as message_menu_media_test;
 import 'widgets/message_menu_test.dart' as message_menu_test;
@@ -476,6 +479,10 @@ void main() {
   group(
     'features/chat/outbox/demo_status_motion_test.dart',
     outbox_demo_status_motion_test.main,
+  );
+  group(
+    'features/chat/outbox/outgoing_album_fill_test.dart',
+    outbox_outgoing_album_fill_test.main,
   );
   group(
     'features/chat/outbox/outgoing_media_bubble_test.dart',
@@ -798,6 +805,7 @@ void main() {
     link_preview_card_containment_test.main,
   );
   group('widgets/media_containment_test.dart', media_containment_test.main);
+  group('widgets/media_time_pill_test.dart', media_time_pill_test.main);
   group('widgets/demo_message_bodies_test.dart', demo_message_bodies_test.main);
   group(
     'widgets/demo_message_edit_transition_test.dart',

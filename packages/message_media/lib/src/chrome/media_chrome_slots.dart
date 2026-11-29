@@ -135,7 +135,7 @@ final class MediaChromeSlots {
   });
 
   /// Android: the pill's rect bottom-right, a circle reveal from the touch
-  /// point, the options dots on animations (GIFs) and file rows.
+  /// point, the options dots on videos, animations (GIFs) and file rows.
   const MediaChromeSlots.android()
     : this(
         timePill: const MediaTimePillPlacement.android(),

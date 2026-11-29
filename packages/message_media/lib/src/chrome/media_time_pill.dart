@@ -119,6 +119,16 @@ final class MediaTimePillPlacement {
         _ => false,
       };
 
+  /// The space on each side of the time in a pill for [chrome]:
+  /// [smallRadiusHorizontalPadding] under a bubble radius below
+  /// [smallRadiusBelow], else [horizontalPadding]. A host lays the pill's
+  /// content out from it, so the content sits where the rect left room.
+  double paddingFor(MediaLayoutChrome chrome) =>
+      switch (smallRadiusHorizontalPadding) {
+        final small? when chrome.bubbleRadius < smallRadiusBelow => small,
+        _ => horizontalPadding,
+      };
+
   /// The pill's rect over [media] (the bottom block's bounds) for the
   /// measured [chrome].
   Rect rectOf(
@@ -126,10 +136,7 @@ final class MediaTimePillPlacement {
     MediaLayoutChrome chrome, {
     required bool isOutgoing,
   }) {
-    final padding = switch (smallRadiusHorizontalPadding) {
-      final small? when chrome.bubbleRadius < smallRadiusBelow => small,
-      _ => horizontalPadding,
-    };
+    final padding = paddingFor(chrome);
     final textHeight = chrome.timeHeight > 0
         ? chrome.timeHeight
         : defaultTextHeight;
