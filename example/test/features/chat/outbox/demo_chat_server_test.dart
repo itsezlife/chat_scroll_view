@@ -282,4 +282,85 @@ void main() {
       );
     });
   });
+
+  group('kept in a store', () {
+    test('a loaded server has the chats an earlier one stored, its media '
+        'and read mark, and numbers on after them', () async {
+      final storage = FakeKeyValueStore();
+      final first = await DemoChatServer.load(storage)
+        ..open(chat, nextId: 10);
+      final answer = await first.send(
+        const DemoServerSend(
+          chatId: chat,
+          clientMessageId: 'm1',
+          sender: 'me',
+          body: 'hi',
+          itemIds: ['item:m1:0'],
+          media: {
+            'item:m1:0': {'key': 'k', 'kind': 'photo'},
+          },
+        ),
+      );
+      first
+        ..markRead(chat, 10)
+        ..dispose();
+      await pumpEventQueue();
+
+      final second = await DemoChatServer.load(storage);
+      addTearDown(second.dispose);
+      second.open(chat, nextId: 0);
+
+      expect(second.history(chat), [(answer as DemoServerAccepted).message]);
+      expect(second.history(chat).single.media.keys, ['item:m1:0']);
+      expect(second.readUpTo(chat).value, 10);
+      expect(second.nextIdOf(chat), 11);
+      // Idempotent by the client message id across the restart too.
+      final again = await second.send(sendOf('m1'));
+      expect((again as DemoServerAccepted).message.id, 10);
+    });
+
+    test('a stored value that does not decode starts it empty', () async {
+      final storage = FakeKeyValueStore();
+      await storage.write(
+        DemoChatServer.namespace,
+        'chats',
+        const StoredValue('not json', version: DemoServerStateCodec.version),
+      );
+
+      final server = await DemoChatServer.load(storage);
+      addTearDown(server.dispose);
+
+      expect(server.history(chat), isEmpty);
+    });
+
+    test('the state codec round-trips and names a bad field', () {
+      const codec = DemoServerStateCodec();
+      final state = {
+        chat: DemoServerLog(
+          nextId: 3,
+          readUpTo: 1,
+          messages: [
+            DemoServerMessage(
+              id: 2,
+              sender: 'me',
+              body: 'b',
+              sentAt: DateTime.utc(2026),
+            ),
+          ],
+        ),
+      };
+
+      expect(codec.decode(codec.encode(state)), state);
+      expect(
+        () => codec.decode('{"c1": {"nextId": "x", "messages": []}}'),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('nextId'),
+          ),
+        ),
+      );
+    });
+  });
 }

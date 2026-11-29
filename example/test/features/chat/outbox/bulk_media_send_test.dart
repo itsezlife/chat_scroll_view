@@ -61,7 +61,7 @@ void main() {
       final services = (await tester.runAsync(
         () => createTestServices(
           outboxTransfers: transfers,
-          mediaLibrary: library,
+          mediaLibrary: () => library,
         ),
       ))!;
       addTearDown(services.dispose);

@@ -8,6 +8,7 @@ import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
@@ -54,10 +55,13 @@ void main() {
       .byClientMessageId(const ChatId(chat), ClientMessageId(clientMessageId))!
       .status;
 
-  String bodyAt(int id) => switch (source.getMessage(id)) {
-    final UserChatMessage message => message.content,
-    _ => '',
-  };
+  String bodyAtOf(GeneratedChatDataSource of, int id) =>
+      switch (of.getMessage(id)) {
+        final UserChatMessage message => message.content,
+        _ => '',
+      };
+
+  String bodyAt(int id) => bodyAtOf(source, id);
 
   PreparedMedia prepared(String path) => PreparedMedia(
     kind: PreparedKind.photo,
@@ -282,22 +286,23 @@ void main() {
         server: server,
         sender: 'Hixie',
         positions: OutgoingPositionStore(storage),
+        localIds: DemoLocalIdStore(storage),
       );
       final bound = await openChat();
       final failed = await failedPhoto(bound);
       bound.sendText('next');
       await pumpEventQueue();
 
-      // The next run: the host's history holds the sent message at its id,
-      // the failed one's id free; the outbox puts it back there.
+      // The next run: the binding puts the server's message back at its
+      // local id, the failed one's id free; the outbox puts it back there.
       final history2 = GeneratedChatDataSource(messageCount: history);
       addTearDown(history2.dispose);
-      history2.insertMessage(source.getMessage(history + 1)!);
       final restarted = DemoOutbox(
         transfers: transfers,
         server: server,
         sender: 'Hixie',
         positions: OutgoingPositionStore(storage),
+        localIds: DemoLocalIdStore(storage),
       );
       addTearDown(restarted.dispose);
       await restarted.chat(chat).attach(history2);
@@ -309,6 +314,7 @@ void main() {
         history,
       );
       expect(history2.isHeld(history), isTrue);
+      expect(bodyAtOf(history2, history + 1), contains('next'));
       expect(history2.newestKnownId, history + 1);
     });
   });

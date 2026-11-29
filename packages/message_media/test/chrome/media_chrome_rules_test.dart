@@ -179,13 +179,13 @@ void main() {
     final video = _cell('v', MediaItemKind.video, box);
     final mosaic = MediaBlock.mosaic(rect: box, cells: [video]);
 
-    test('on an animation (GIF) box: dots 6 × 18 at (right − 14, top + '
-        '8.1), hit x ± 20 and y −4 to +30 around them; none on a video', () {
+    test('on a video or animation (GIF) box: dots 6 × 18 at (right − 14, '
+        'top + 8.1), hit x ± 20 and y −4 to +30 around them', () {
       const expected = MediaOptionsAffordance(
         iconRect: Rect.fromLTWH(296, 28.1, 6, 18),
         hitRect: Rect.fromLTRB(276, 24.1, 316, 58.1),
       );
-      expect(android.affordanceOf(video, mosaic), isNull);
+      expect(android.affordanceOf(video, mosaic), expected);
       final gif = _cell('g', MediaItemKind.animation, box);
       expect(
         android.affordanceOf(gif, MediaBlock.mosaic(rect: box, cells: [gif])),

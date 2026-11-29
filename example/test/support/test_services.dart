@@ -34,8 +34,8 @@ import 'package:mpx_library/testing.dart';
 /// given), so a test scripts the jobs' states.
 ///
 /// The media saver is a `FakeMediaSaver` unless [startSaver] makes another:
-/// no test reaches the platform's save channel. [mediaLibrary] (a
-/// `FakeMediaLibrary`) stands in for the device library.
+/// no test reaches the platform's save channel. The device library is the
+/// one [mediaLibrary] makes, the platform's unless given.
 Future<AppServices> createTestServices({
   FakeKeyValueStore? storage,
   EmojiAssetLoader? loader,
@@ -46,10 +46,10 @@ Future<AppServices> createTestServices({
   CorpusStickerPack corpus = CorpusStickerPack.none,
   FakeOutboxTransfers? outboxTransfers,
   MediaSaverStarter startSaver = _fakeSaver,
-  MediaLibrary? mediaLibrary,
+  MediaLibrary? Function()? mediaLibrary,
 }) => AppServices.create(
-  mediaLibrary: mediaLibrary,
   startSaver: startSaver,
+  mediaLibrary: mediaLibrary,
   startLottie: startLottie,
   startVideo: startVideo,
   giphyApiKey: giphyApiKey,
