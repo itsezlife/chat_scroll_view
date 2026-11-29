@@ -1,0 +1,59 @@
+name: chat_ui
+description: >
+  The chat's own UI over its packages, starting with the media viewer that
+  pages through a whole chat's photos, videos and GIFs.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+  flutter: '>=3.32.0'
+
+dependencies:
+  # ChatDataSource and its mutations: the history the chat's media list is
+  # read from (ADR 020 amendment, "UI packages converge into one").
+  chat_scroll_view:
+    path: ../..
+  # The viewer's page starts from the chrome's text root.
+  chrome_foundation:
+    path: ../chrome_foundation
+  # The ContentKey to MediaKey mapping a gallery item is keyed by.
+  content_assets:
+    path: ../content_assets
+  # MediaItem and its id, and ChatDiagnostics.
+  content_model:
+    path: ../content_model
+  # The cell's viewer request, and the chat's media state the viewer hides
+  # its item in.
+  message_media:
+    path: ../message_media
+  # The gallery controller's state and handlers.
+  control: 1.0.0-dev.1
+  equatable: ^2.0.7
+  flutter:
+    sdk: flutter
+  meta: ^1.17.0
+  # The viewer and its seams; mpx is consumed from git, pinned to one commit
+  # (see the root pubspec).
+  mpx_core:
+    git:
+      url: https://github.com/itsezlife/mpx.git
+      path: packages/mpx_core
+      ref: a7b23e3b801ae23921e20bef282604727451ffa8
+  mpx_player:
+    git:
+      url: https://github.com/itsezlife/mpx.git
+      path: packages/mpx_player
+      ref: a7b23e3b801ae23921e20bef282604727451ffa8
+  mpx_ui:
+    git:
+      url: https://github.com/itsezlife/mpx.git
+      path: packages/mpx_ui
+      ref: a7b23e3b801ae23921e20bef282604727451ffa8
+
+dev_dependencies:
+  # The gallery's wait budget, run on a fake clock.
+  fake_async: ^1.3.3
+  flutter_test:
+    sdk: flutter

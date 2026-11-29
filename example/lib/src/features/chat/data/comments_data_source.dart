@@ -6,9 +6,9 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/environment_specific/asset_text.dart'
     as environment_specific;
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/chat_message_search.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatMessageArchive;
 import 'package:flutter/foundation.dart' show compute;
 
 /// Manifest for asset-based chat data.
@@ -59,7 +59,11 @@ class CommentsManifest {
 /// there (host-invoked, never on paint — ADR 017). [sendMessage] and
 /// [editMessage] take the body the composer already detected and encoded
 /// ([ChatBodyMarkdown.send]) and store it as given.
-class CommentsDataSource extends ChatDataSource {
+///
+/// It holds its whole history, so it is its own [ChatMessageArchive]: a scan
+/// of the chat (search, the media lists) reads it without the latency
+/// [fetchRange] adds for the viewport.
+class CommentsDataSource extends ChatDataSource implements ChatMessageArchive {
   CommentsDataSource._({
     required this.manifest,
     required this.assetPrefix,
@@ -157,7 +161,22 @@ class CommentsDataSource extends ChatDataSource {
   }) async {
     // Simulate network delay.
     await Future<void>.delayed(fetchDelay);
+    return _read(fromId, toId);
+  }
 
+  /// The messages of `[fromId, toId]` as the chat holds them now: a row the
+  /// engine holds (edited, sent) before its asset or send record.
+  @override
+  Future<List<IChatMessage>> messagesBetween(int fromId, int toId) =>
+      _read(fromId, toId, preferHeld: true);
+
+  // The messages of `[fromId, toId]` from the asset chunks and the sends;
+  // with [preferHeld] a row the engine holds wins over its asset.
+  Future<List<IChatMessage>> _read(
+    int fromId,
+    int toId, {
+    bool preferHeld = false,
+  }) async {
     final upper =
         newestKnownId ??
         (manifest.totalMessages > 0 ? manifest.totalMessages - 1 : -1);
@@ -182,7 +201,7 @@ class CommentsDataSource extends ChatDataSource {
         for (final msg in messages) {
           if (msg.id < assetLo || msg.id > assetHi) continue;
           if (_isLocallyRemoved(msg.id)) continue;
-          result.add(msg);
+          result.add(preferHeld ? getMessage(msg.id) ?? msg : msg);
         }
       }
     }
@@ -283,32 +302,6 @@ class CommentsDataSource extends ChatDataSource {
   }
 
   bool _isLocallyRemoved(int id) => pendingRemovalIds.contains(id);
-
-  /// Scans every asset chunk for [query] (already lower-cased) without the
-  /// artificial [fetchDelay] used by [fetchRange].
-  Future<List<int>> searchAllMessageIds(
-    String query, {
-    required bool Function() isCancelled,
-  }) async {
-    if (manifest.totalMessages <= 0 || query.isEmpty) return const [];
-
-    final hits = <int>[];
-    for (var ac = 0; ac < manifest.chunks.length; ac++) {
-      if (isCancelled()) return hits;
-      final messages = await _loadAssetChunk(ac);
-      for (final message in messages) {
-        if (chatMessageMatchesQuery(message, query)) {
-          hits.add(message.id);
-        }
-      }
-      // Yield between chunks so a newer submit can supersede this scan.
-      await Future<void>.delayed(Duration.zero);
-    }
-    for (final message in _tailOverrides.values) {
-      if (chatMessageMatchesQuery(message, query)) hits.add(message.id);
-    }
-    return hits;
-  }
 }
 
 /// The messages of a chunk file's [raw] JSON, bodies detected and parsed;

@@ -141,3 +141,38 @@ Rules added:
 `MediaItemKind`), so the outbox and the picker name items without
 `message_media`; no edge changes for it. `message_media` takes
 `content_assets` because its cells draw through `ContentAssetView`.
+
+## Amendment (2026-11-29, maintainer): `chat_ui`, and UI packages converge into one
+
+The chat's UI keeps landing as one more single-purpose package, or as
+headless behaviour left in the example host. The maintainer's direction
+(example-restructure proposal, decisions Q4 and Q5): **the chat's UI
+packages converge into one package, mpx-like** (as `mpx_ui` holds mpx's
+viewer, feed, library grid and picker). `chat_ui` starts it, with the
+chat-wide media viewer. The headless behaviour the example still holds (the
+message menu's row catalogue, the scroll-to-bottom control, the unread
+boundary, the outbox binding, the history scan) moves into it as its tickets
+come. Existing packages are not merged into it now; that is a later spec,
+with its own amendment here.
+
+| Package | Role | Depends on |
+| ------- | ---- | ---------- |
+| `chat_ui` | The chat's own UI over its packages, by mechanism (`src/media_viewer/` first): the chat's media lists (`ChatMediaHistory`, `ScanningChatMediaHistory` over a `ChatMessageArchive`), the gallery the viewer pages (`ChatMediaGallery`), its bridge to the chat's cells, its chrome and the one entry a cell calls (`ChatMediaViewer.open`); fakes in `testing.dart` | `chat_scroll_view` (root), `message_media`, `content_model`, `content_assets`, `chrome_foundation`, `mpx_ui`, `mpx_player`, `mpx_core` (git); `control`, `equatable`, `meta` |
+
+Rules added, held by convention (the dependency lint is not extended):
+
+13. `chat_ui` sits above the display packages: it may depend on the root
+    `chat_scroll_view` and on `message_media`, and nothing in the workspace
+    depends on it but the example. No package that `chat_ui` depends on
+    ever depends back.
+14. A new piece of chat UI, or headless chat behaviour a host would want,
+    lands in `chat_ui` unless it needs a boundary of its own (a native
+    plugin, a fork, a pure-Dart leaf); a new single-purpose UI package
+    needs an amendment here saying why.
+15. `chat_ui` is a Flutter package: its change signals are Flutter
+    foundation's (`Listenable`, `ValueListenable`, `ChangeNotifier`,
+    `ValueNotifier`), and it never depends on `listen`. `listen` (the
+    2026-10-16 amendment, [ADR 023](023-data-layering-and-persistence.md)) is
+    for the pure-Dart packages (`content_model`, `chat_capabilities`). A
+    `listen` signal crossing into `chat_ui` is adapted at that boundary, by
+    the host or by one private adapter, and no `chat_ui` type names it.

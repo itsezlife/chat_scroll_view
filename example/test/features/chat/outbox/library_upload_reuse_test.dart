@@ -216,6 +216,60 @@ void main() {
     expect(watched.value, AssetTransfer.none);
   });
 
+  test('a single item sent before shows the upload cross over a full ring '
+      'until the server answers, then clears', () async {
+    final sent = await open();
+    final asset = FakeMediaLibrary.assetAt(0);
+    await send(sent, asset);
+
+    final item = AttachPickerSelection.itemOf(asset);
+    final message = sent
+        .chat(chat)
+        .sendPlanned(
+          [PlannedSend.single(item, form: SendForm.media)],
+          bodies: [''],
+          sources: {
+            item.id: PublishSource.prepare(
+              preparation.inputOf(item)!,
+              AttachPreparation.intentOf(item, const SendOptions()),
+            ),
+          },
+        )
+        .single!;
+    final watched = transfers!.tracked.watch(
+      message.items.single.localKey.mediaKey,
+    );
+    // What the cell's status control shows for each value it reads, over
+    // the picture (the reused item's local picture is there at once).
+    MediaStatus shown(AssetTransfer transfer) =>
+        AssetLoadState(stage: AssetStage.full, transfer: transfer).status();
+    final seen = [shown(watched.value)];
+    void heard() => seen.add(shown(watched.value));
+    watched.addListener(heard);
+    addTearDown(() => watched.removeListener(heard));
+
+    expect(
+      await settled(sent, message.clientMessageId),
+      const OutgoingStatus.sent(),
+    );
+    expect(lookups(), ['miss', 'hit']);
+    expect(
+      seen,
+      contains(const MediaStatus.progress(1, upload: true)),
+      reason: '$seen',
+    );
+    expect(seen.last, MediaStatus.none, reason: 'published');
+    expect(
+      seen.sublist(0, seen.length - 1),
+      everyElement(
+        isA<MediaStatus>()
+            .having((s) => s.icon, 'icon', MediaStatusIcon.cancel)
+            .having((s) => s.upload, 'upload', isTrue),
+      ),
+      reason: 'the cross shows from the send to the server answer: $seen',
+    );
+  });
+
   test(
     'an item whose content changed since it was sent uploads again',
     () async {

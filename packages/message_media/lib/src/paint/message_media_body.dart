@@ -23,6 +23,7 @@ import 'package:message_media/src/layout/link_preview_card.dart';
 import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/message_media_hit_part.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
+import 'package:message_media/src/outgoing/media_sent_check.dart';
 import 'package:message_media/src/paint/link_preview_card_view.dart';
 import 'package:message_media/src/paint/media_box_cell.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
@@ -442,6 +443,15 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   Rect _toGlobal(RenderBox box, Rect local) =>
       MatrixUtils.transformRect(box.getTransformTo(null), local);
 
+  // Whether item [id] shows the sent check in place of its status control
+  // once it is sent: an album's item does, a single item keeps its cross.
+  bool _showsSentCheck(MediaItemId id) {
+    for (final (block, cell) in _cells) {
+      if (cell.itemId == id) return MediaSentCheck.shownIn(block);
+    }
+    return false;
+  }
+
   Rect? _rectOf(MediaItemId id) {
     final box = _box;
     if (box == null) return null;
@@ -463,7 +473,12 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   /// offers a download or a cancel; null otherwise.
   Rect? _statusRectOf(MediaBlock block, MediaCell cell) {
     if (widget.sendState == MediaSendState.failed) return null;
-    final icon = _loadOf(cell.itemId).status().icon;
+    final load = _loadOf(cell.itemId);
+    // The check stands where the control was and has no action.
+    if (load.transfer is AssetTransfer$Sent && MediaSentCheck.shownIn(block)) {
+      return null;
+    }
+    final icon = load.status().icon;
     if (icon != MediaStatusIcon.download && icon != MediaStatusIcon.cancel) {
       return null;
     }
@@ -667,7 +682,12 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   void _activate(MediaHitPart part, Rect? rect) {
     if (!_accept(part.part.name, part.itemId)) return;
     final id = part.itemId;
-    switch (_gestures.actionOf(part.part, _loadOf(id), pointer: _pointer)) {
+    switch (_gestures.actionOf(
+      part.part,
+      _loadOf(id),
+      pointer: _pointer,
+      sentCheck: _showsSentCheck(id),
+    )) {
       case MediaPartAction.reveal:
         widget.state.revealSpoiler(id, at: _revealOrigin(id));
         _emitOutcome(part, MediaHitOutcome.reveal);

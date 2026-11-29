@@ -1,0 +1,31 @@
+/// Every test file of the package, run as one: one compile and one process
+/// instead of one per file. `scripts/check` runs this file, and a new
+/// `*_test.dart` is imported and grouped here (the workspace lints report
+/// one that is not). Each file is a group of its own, so its `setUp` and
+/// `tearDown` stay with its tests; the files share the process, so a test
+/// that changes global state restores it.
+library;
+
+import 'package:flutter_test/flutter_test.dart';
+
+import 'media_viewer/chat_media_gallery_test.dart'
+    as media_viewer_chat_media_gallery_test;
+import 'media_viewer/chat_media_viewer_surface_test.dart'
+    as media_viewer_chat_media_viewer_surface_test;
+import 'media_viewer/scanning_chat_media_history_test.dart'
+    as media_viewer_scanning_chat_media_history_test;
+
+void main() {
+  group(
+    'media_viewer_chat_media_gallery_test',
+    media_viewer_chat_media_gallery_test.main,
+  );
+  group(
+    'media_viewer_chat_media_viewer_surface_test',
+    media_viewer_chat_media_viewer_surface_test.main,
+  );
+  group(
+    'media_viewer_scanning_chat_media_history_test',
+    media_viewer_scanning_chat_media_history_test.main,
+  );
+}

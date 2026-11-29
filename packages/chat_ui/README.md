@@ -1,0 +1,45 @@
+# chat_ui
+
+The chat's own UI over its packages, in one package. It starts with the
+chat-wide media viewer; the chat's other UI and the headless behaviour a host
+would want join it over time ([ADR 020](../../docs/adr/020-package-topology.md),
+amendment 2026-11-29).
+
+## The chat-wide media viewer
+
+A tap on a photo, video or GIF opens the viewer on the whole chat's list of
+that kind, at the item's place in it, as a media search would page it.
+
+```dart
+final history = ScanningChatMediaHistory(
+  source: dataSource,
+  entriesOf: (message) => [/* one ChatMediaEntry per media item */],
+);
+
+// In the media host's onOpenViewer:
+ChatMediaViewer.open(
+  context,
+  request,
+  items,
+  chat: ChatMediaViewerContext.forSource(
+    dataSource,
+    chatId: chatId,
+    entriesOf: entriesOf,
+    history: history,
+    state: mediaState,
+    actionsOf: (entry) => [/* the entry's ViewerActions */],
+  ),
+);
+```
+
+| Type | Role |
+| --- | --- |
+| `ChatMediaHistory` | The chat's media lists as a search answers them: `around`, `before`, `after` an entry, with exact counts. A server search fits it. |
+| `ScanningChatMediaHistory` | The history read from the chat's own messages through a `ChatMessageArchive`, kept current by the data source's mutations. |
+| `ChatMessageArchive` | A chat's history by id range; `ChatMessageArchive.of(source)` is the source itself when it holds its history, else its range fetch in full chunks. |
+| `ChatMediaGallery` | The viewer's `GallerySource`: a window over one list, loading neighbours as the reader nears an edge, following the list as it changes. Pages the message alone for a message on its way, a link preview's media, or a list that is late. |
+| `ChatMediaOrigins` | The viewer's bridge to the chat's cells, by item id. |
+| `ChatViewerChrome` | The chrome per entry: sender, date, caption, the entry's actions, the strip of its message's pictures. |
+| `ChatMediaViewer` | The one entry a cell's tap calls. |
+
+Fakes: `FakeChatMediaHistory` in `testing.dart`.

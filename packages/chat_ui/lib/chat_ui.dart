@@ -1,0 +1,19 @@
+/// The chat's own UI over its packages, one package for all of it.
+///
+/// Its first part is the chat-wide media viewer: the chat's media lists
+/// (`ChatMediaHistory`, read from the chat's history by
+/// `ScanningChatMediaHistory` over a `ChatMessageArchive`), the gallery the
+/// viewer pages through (`ChatMediaGallery`), its link to the chat's cells
+/// (`ChatMediaOrigins`), and the one entry a cell's tap calls
+/// (`ChatMediaViewer.open`).
+library;
+
+export 'src/media_viewer/chat_media_gallery.dart';
+export 'src/media_viewer/chat_media_gallery_state.dart';
+export 'src/media_viewer/chat_media_history.dart';
+export 'src/media_viewer/chat_media_origins.dart';
+export 'src/media_viewer/chat_media_viewer.dart';
+export 'src/media_viewer/chat_media_viewer_op.dart';
+export 'src/media_viewer/chat_message_archive.dart';
+export 'src/media_viewer/chat_viewer_chrome.dart';
+export 'src/media_viewer/scanning_chat_media_history.dart';
