@@ -78,7 +78,7 @@ void main() {
     final attach = ChatAttach(
       services: services,
       composer: composer,
-      bulletins: bulletins,
+      bulletins: BulletinSurfaces()..register(bulletins),
       send: (_) async {},
     );
     final opened = attach.open(home);

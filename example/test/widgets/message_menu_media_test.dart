@@ -8,10 +8,13 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_photos.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
@@ -225,21 +228,34 @@ void main() {
   });
 
   test('a menu on a link preview card offers Copy link, which protection '
-      'takes away with the other copy rows', () {
-    final items = MessageMenuCatalog.itemsFor(
-      _onPart(const LinkPreviewHitPart(3, zone: LinkPreviewZone.body)),
-      const ChatSelectionPolicy.mobile(),
+      'leaves in place; the options of an item are no link', () {
+    final source = GeneratedChatDataSource(messageCount: 3);
+    addTearDown(source.dispose);
+    final menu = MessageMenu(
+      dataSource: source,
+      actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
+      clipboard: FakeRichClipboard(),
+      protectionOf: (_) => ProtectionFlags.copy,
     );
-    expect(idsOf(items), contains(MessageMenuActionId.copyLink));
-    expect(
-      MessageMenuCatalog.protectedActionIds(ProtectionFlags.copy),
-      contains(MessageMenuActionId.copyLink),
-    );
+    const android = MessageMenuPolicy.android();
 
-    final onMedia = MessageMenuCatalog.itemsFor(
-      _onPart(MediaHitPart(photo.id, part: MediaPart.options)),
-      const ChatSelectionPolicy.mobile(),
+    final onCard = menu.queryOf(
+      _onPart(const LinkPreviewHitPart(3, zone: LinkPreviewZone.body)),
     );
-    expect(idsOf(onMedia), isNot(contains(MessageMenuActionId.copyLink)));
+    expect(onCard.hit, MessageMenuInlineHit.link);
+    expect(onCard.point, MessageMenuPoint.bubble);
+    final entries = android.answer(onCard).entries;
+    expect(entries, contains(MessageMenuEntry.copyLink));
+    expect(entries, isNot(contains(MessageMenuEntry.copy)));
+
+    final onOptions = menu.queryOf(
+      _onPart(MediaHitPart(photo.id, part: MediaPart.options)),
+    );
+    expect(onOptions.hit, MessageMenuInlineHit.none);
+    expect(onOptions.point, MessageMenuPoint.options);
+    expect(
+      android.answer(onOptions).entries,
+      isNot(contains(MessageMenuEntry.copyLink)),
+    );
   });
 }

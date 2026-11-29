@@ -66,6 +66,7 @@ void main() {
         onDelete: (_) {},
         onEdit: (_) {},
         onCancelSending: (id, item) => bound.cancelItemAt(id, item.id),
+        onDeleteUnsent: (id) => bound.deleteAt(id),
       ),
       isSending: bound.isSendingAt,
       mediaOf: mediaOf,
@@ -100,18 +101,27 @@ void main() {
     );
   }
 
-  Future<void> open(WidgetTester tester, int id, MediaItemId item) async {
-    final request = ChatMessageMenuRequest(
-      messageId: id,
-      slotGlobal: const Rect.fromLTWH(0, 100, 400, 300),
-      tapGlobal: const Offset(380, 110),
-      inlineHit: ChatInlineHit.bodyPart(
+  // The options of [item], or a tap beside the bubble without one.
+  Future<void> open(WidgetTester tester, int id, [MediaItemId? item]) async {
+    final request = switch (item) {
+      final item? => ChatMessageMenuRequest(
         messageId: id,
-        partId: MediaHitPart(item, part: MediaPart.options),
-        role: ChatBodyPartRole.menu,
-        rect: const Rect.fromLTWH(360, 100, 40, 40),
+        slotGlobal: const Rect.fromLTWH(0, 100, 400, 300),
+        tapGlobal: const Offset(380, 110),
+        inlineHit: ChatInlineHit.bodyPart(
+          messageId: id,
+          partId: MediaHitPart(item, part: MediaPart.options),
+          role: ChatBodyPartRole.menu,
+          rect: const Rect.fromLTWH(360, 100, 40, 40),
+        ),
       ),
-    );
+      null => ChatMessageMenuRequest(
+        messageId: id,
+        slotGlobal: const Rect.fromLTWH(0, 100, 400, 300),
+        tapGlobal: const Offset(20, 200),
+        pointState: ChatMessageMenuPointState.outside,
+      ),
+    };
     await tester.pumpWidget(
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
@@ -169,6 +179,36 @@ void main() {
     ]);
     expect(transfers.cancelled, isEmpty);
     expect([for (final item in mediaOf(sent.id)) item.id], [sent.items.last]);
+    await tester.runAsync(demo.dispose);
+  }, variant: _android);
+
+  testWidgets('a tap beside a sending message offers Copy and Cancel '
+      'sending alone, with no reactions', (tester) async {
+    final sent = await sendAlbum(tester, body: 'caption');
+    await open(tester, sent.id);
+
+    expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('Cancel sending'), findsOneWidget);
+    for (final other in ['Reply', 'Forward', 'Pin', 'Edit', 'Delete']) {
+      expect(find.text(other), findsNothing, reason: other);
+    }
+    expect(find.text(MessageMenuCatalog.mobileReactions.first), findsNothing);
+    await tester.runAsync(demo.dispose);
+  }, variant: _android);
+
+  testWidgets('Cancel sending from beside the bubble cancels the whole '
+      'message', (tester) async {
+    final sent = await sendAlbum(tester);
+    final job = transfers.jobs.single.id;
+    await open(tester, sent.id);
+
+    await tester.tap(find.text('Cancel sending'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(pumpEventQueue);
+
+    expect(transfers.cancelled, [job]);
+    expect(transfers.removedItems, isEmpty);
+    expect(source.getMessage(sent.id), isNot(isA<UserChatMessage>()));
     await tester.runAsync(demo.dispose);
   }, variant: _android);
 }

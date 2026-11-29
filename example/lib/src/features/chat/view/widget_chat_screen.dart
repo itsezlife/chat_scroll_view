@@ -64,6 +64,8 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/link_activation
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_editability.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart'
+    show MessageMenuContent;
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_interaction_stub.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/unread_boundary_sender_run_layout.dart';
@@ -316,7 +318,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   late final ChatCapabilitiesHost _rights = ChatCapabilitiesHost.forRights(
     widget.rights ?? DemoChatRights.forKind(widget.kind),
     chatId: widget.chatId,
-    bulletins: _bulletins,
+    bulletins: _surfaces,
   );
 
   /// The chat's protection over [_selection]: the copy hook, the rows it
@@ -345,7 +347,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// Folder is.
   late final ChatSaveFeedback _saveFeedback = ChatSaveFeedback(
     chatId: widget.chatId,
-    bulletins: _bulletins,
+    bulletins: _surfaces,
     present: (progress) =>
         mounted ? SaveProgressDialog.show(context, progress) : () {},
     openDownloads: () => _showNotice('Would open Downloads'),
@@ -375,7 +377,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   late final ChatAttach _attach = ChatAttach(
     services: widget.services,
     composer: _input.composer,
-    bulletins: _bulletins,
+    bulletins: _surfaces,
     send: _sendInChat,
     sendPlanned: _sendPlanned,
     chatTitle: widget.title,
@@ -388,8 +390,17 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     picker: widget.attachPicker,
   );
 
+  /// The app's live surfaces (`AppChrome`'s), or the screen's own where it
+  /// is mounted without the app's chrome: feedback raised without a context
+  /// (a denial, a save's outcome, a notice from a callback) shows on the
+  /// topmost, which is the chat's host while nothing is over the chat, and
+  /// a sheet, a viewer or a box while one is up. Read once: the stack lives
+  /// as long as the app.
+  late final BulletinSurfaces _surfaces =
+      BulletinSurfaces.maybeOf(context) ?? BulletinSurfaces();
+
   /// The chat's bulletins: one slot for the screen, on the policy of the
-  /// platform. A pack sheet over it shows its own while it is up
+  /// platform. Feedback the chat's own UI raises shows here directly. A pack sheet over it shows its own while it is up
   /// (`ChatSheetBulletins`). Mounted over the chat region; disposed with the
   /// screen, which commits an Undo still showing.
   final BulletinController _bulletins = BulletinController();
@@ -1059,7 +1070,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                 _ => CapabilityAction.copy,
               }, messageId),
         ),
-        deniedActionsOf: _protection.deniedMenuActions,
+        protectionOf: _protection.flagsOfAll,
+        writeAccess: () => _rights.capabilities.value.writeAccess,
         isFailed: (id) => _outboxChat?.isFailedAt(id) ?? false,
         isSending: (id) => _outboxChat?.isSendingAt(id) ?? false,
         mediaOf: (id) => backend.getMessage(id)?.media ?? const [],
@@ -1355,7 +1367,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           await ds.sendMessage(text);
         } on BackendConnectionException catch (error) {
           if (!mounted) return;
-          _bulletins.show(ChatBulletins.error(error.message));
+          _surfaces.show(ChatBulletins.error(error.message));
           rethrow;
         }
       case _:
@@ -1689,9 +1701,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }
 
   // A demo label: what the screen would do, where the demo does nothing.
+  //
+  // Raised from callbacks of whatever surface is up (the viewer's actions,
+  // a menu's), with no context of theirs: on the topmost live surface.
   void _showNotice(String text) {
     if (!mounted) return;
-    _bulletins.show(ChatBulletins.notice(text));
+    _surfaces.show(ChatBulletins.notice(text));
   }
 
   void _copySelected() {
@@ -1718,7 +1733,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => BulletinSurfacesScope(
+    // The chat's host registers on the screen's stack: the app's, or the
+    // screen's own without one.
+    surfaces: _surfaces,
+    child: Builder(builder: _buildScreen),
+  );
+
+  Widget _buildScreen(BuildContext context) {
     final chat = _buildChat(context);
     final drop = _attach.dropSource;
     if (drop == null || _loading || _dataSource == null) return chat;

@@ -1075,6 +1075,55 @@ void main() {
     );
   });
 
+  testWidgets('the sheet and the viewer over it are each a surface of the '
+      "host's layer, each reporting its bottom bar, so a notice raised "
+      'while either is up stands over it above that bar', (tester) async {
+    final surfaces = <ChromeSurface>[];
+    final rig = await PagesRig.open(
+      tester,
+      size: const Size(800, 1200),
+      policy: const AttachSheetPolicy.android(),
+      attachPolicy: const AttachPolicy.android(),
+      limits: const AttachLimits(),
+      wrap: (app) => ChromeSurfaceLayer(
+        builder: (context, surface, child) {
+          if (!surfaces.contains(surface)) surfaces.add(surface);
+          return child;
+        },
+        child: AssetCacheProvider(scope: scope, child: app),
+      ),
+      pages: [
+        GalleryPage.create(
+          library: library,
+          label: 'Gallery',
+          icon: const SizedBox(width: 24, height: 24),
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    rig.selection.toggle(AttachItems.photo('p'));
+    await tester.pumpAndSettle();
+    final sheet = surfaces.single;
+    final bar = find.byKey(const ValueKey('attach-sheet-bar'));
+    expect(
+      sheet.bars.value.bottom,
+      moreOrLessEquals(1200 - tester.getTopLeft(bar).dy, epsilon: 1),
+    );
+
+    await tester.tap(cell(1));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final viewer = surfaces.last;
+    expect(viewer, isNot(same(sheet)));
+    expect(viewer.route.isCurrent, isTrue);
+    final slot = find.byKey(const ValueKey('attach-viewer-slot'));
+    expect(
+      viewer.bars.value.bottom,
+      moreOrLessEquals(1200 - tester.getTopLeft(slot).dy, epsilon: 1),
+    );
+  });
+
   testWidgets('the viewer carries the caption and sends the item shown when '
       'nothing is selected', (tester) async {
     final rig = await open(tester, size: const Size(800, 1200));

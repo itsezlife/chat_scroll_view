@@ -118,7 +118,7 @@ void main() {
       final made = ChatCapabilitiesHost.forRights(
         rights,
         chatId: 'chat-7',
-        bulletins: bulletins,
+        bulletins: BulletinSurfaces()..register(bulletins),
         strings: _strings,
         hintBulletins: hint,
         now: () => now,
