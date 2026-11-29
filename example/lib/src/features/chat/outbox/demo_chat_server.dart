@@ -5,6 +5,7 @@ import 'package:collection/collection.dart' show DeepCollectionEquality;
 
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
+import 'package:l/l.dart';
 
 /// The operation of the `outbox` diagnostics event the demo's fake server
 /// emits.
@@ -52,6 +53,7 @@ final class DemoServerMessage {
     required this.sentAt,
     this.extras = const {},
     this.clientMessageId,
+    this.media = const {},
   });
 
   /// Its id in the chat: the server's sequential counter.
@@ -73,6 +75,11 @@ final class DemoServerMessage {
   /// When the server stored it.
   final DateTime sentAt;
 
+  /// The media the client attached, by item id, each in the client's own
+  /// form: the server keeps it with the message and hands it back, and
+  /// never reads it. Empty for a message without media.
+  final Map<String, Map<String, Object?>> media;
+
   @override
   bool operator ==(Object other) =>
       other is DemoServerMessage &&
@@ -81,7 +88,8 @@ final class DemoServerMessage {
       other.body == body &&
       other.clientMessageId == clientMessageId &&
       other.sentAt == sentAt &&
-      _$extrasEquality.equals(other.extras, extras);
+      _$extrasEquality.equals(other.extras, extras) &&
+      _$extrasEquality.equals(other.media, media);
 
   @override
   int get hashCode => Object.hash(
@@ -91,9 +99,10 @@ final class DemoServerMessage {
     clientMessageId,
     sentAt,
     _$extrasEquality.hash(extras),
+    _$extrasEquality.hash(media),
   );
 
-  // The extras are JSON values: nested maps and lists compare by value,
+  // The extras and the media are JSON values: nested maps and lists compare by value,
   // whatever order their keys were written in.
   static const DeepCollectionEquality _$extrasEquality =
       DeepCollectionEquality();
@@ -117,6 +126,7 @@ final class DemoServerMessage {
 /// | `sentAt` | [DemoServerMessage.sentAt], microseconds since the epoch, UTC |
 /// | `extras` | [DemoServerMessage.extras], a map; left out when empty |
 /// | `clientMessageId` | [DemoServerMessage.clientMessageId]; left out when null |
+/// | `media` | [DemoServerMessage.media], an object of objects by item id; left out when empty |
 ///
 /// A row missing a field, or holding a value of the wrong type, throws a
 /// [FormatException] naming the field.
@@ -141,6 +151,7 @@ abstract final class _Key {
   static const String sentAt = 'sentAt';
   static const String extras = 'extras';
   static const String clientMessageId = 'clientMessageId';
+  static const String media = 'media';
 }
 
 final class _RowEncoder
@@ -155,6 +166,7 @@ final class _RowEncoder
     _Key.sentAt: input.sentAt.toUtc().microsecondsSinceEpoch,
     if (input.extras.isNotEmpty) _Key.extras: input.extras,
     _Key.clientMessageId: ?input.clientMessageId,
+    if (input.media.isNotEmpty) _Key.media: input.media,
   };
 }
 
@@ -185,12 +197,168 @@ final class _RowDecoder
         'Stored message field "${_Key.clientMessageId}" is not a string',
       ),
     },
+    media: switch (input[_Key.media]) {
+      null => const {},
+      final Map<String, Object?> media => {
+        for (final MapEntry(:key, :value) in media.entries)
+          key: switch (value) {
+            final Map<String, Object?> item => item,
+            _ => throw FormatException(
+              'Stored message field "${_Key.media}" item $key is not a map',
+            ),
+          },
+      },
+      _ => throw const FormatException(
+        'Stored message field "${_Key.media}" is not a map',
+      ),
+    },
   );
 
   static T _read<T>(Map<String, Object?> map, String key) => switch (map[key]) {
     final T value => value,
     null => throw FormatException('Stored message field "$key" is missing'),
     _ => throw FormatException('Stored message field "$key" is not a $T'),
+  };
+}
+
+/// One chat of the fake server as a store keeps it: its counter, how far a
+/// peer has read it, and its messages.
+@immutable
+final class DemoServerLog {
+  /// A chat whose next message takes [nextId].
+  const DemoServerLog({
+    required this.nextId,
+    this.readUpTo,
+    this.messages = const [],
+  });
+
+  /// The id the chat's next message takes.
+  final int nextId;
+
+  /// The id up to which a peer has read the chat; null before any read.
+  final int? readUpTo;
+
+  /// The stored messages, oldest first.
+  final List<DemoServerMessage> messages;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DemoServerLog &&
+      other.nextId == nextId &&
+      other.readUpTo == readUpTo &&
+      listEquals(other.messages, messages);
+
+  @override
+  int get hashCode => Object.hash(nextId, readUpTo, Object.hashAll(messages));
+}
+
+/// The fake server's chats, by chat id, to the text a store keeps, and
+/// back.
+///
+/// ## Format
+///
+/// One JSON object, a key per chat id, each chat an object:
+///
+/// | Key | Value |
+/// |---|---|
+/// | `nextId` | [DemoServerLog.nextId], an int |
+/// | `readUpTo` | [DemoServerLog.readUpTo], an int; left out when null |
+/// | `messages` | [DemoServerLog.messages], a list of [DemoServerMessageCodec] objects |
+///
+/// Text that is not that shape throws a [FormatException] naming the
+/// field.
+final class DemoServerStateCodec
+    extends Codec<Map<String, DemoServerLog>, String> {
+  /// The codec.
+  const DemoServerStateCodec();
+
+  /// The version a written value carries.
+  static const int version = 1;
+
+  @override
+  Converter<Map<String, DemoServerLog>, String> get encoder =>
+      const _StateEncoder();
+
+  @override
+  Converter<String, Map<String, DemoServerLog>> get decoder =>
+      const _StateDecoder();
+}
+
+abstract final class _LogKey {
+  static const String nextId = 'nextId';
+  static const String readUpTo = 'readUpTo';
+  static const String messages = 'messages';
+}
+
+final class _StateEncoder
+    extends Converter<Map<String, DemoServerLog>, String> {
+  const _StateEncoder();
+
+  @override
+  String convert(Map<String, DemoServerLog> input) => jsonEncode({
+    for (final MapEntry(:key, :value) in input.entries)
+      key: {
+        _LogKey.nextId: value.nextId,
+        _LogKey.readUpTo: ?value.readUpTo,
+        _LogKey.messages: [
+          for (final message in value.messages)
+            const DemoServerMessageCodec().encode(message),
+        ],
+      },
+  });
+}
+
+final class _StateDecoder
+    extends Converter<String, Map<String, DemoServerLog>> {
+  const _StateDecoder();
+
+  @override
+  Map<String, DemoServerLog> convert(String input) {
+    final Object? json;
+    try {
+      json = jsonDecode(input);
+    } on FormatException catch (error) {
+      throw FormatException('Server state is not JSON (${error.message})');
+    }
+    final chats = switch (json) {
+      final Map<String, Object?> chats => chats,
+      _ => throw const FormatException('Server state is not an object'),
+    };
+    return {
+      for (final MapEntry(:key, :value) in chats.entries) key: _log(key, value),
+    };
+  }
+
+  static DemoServerLog _log(String chatId, Object? value) => switch (value) {
+    {
+      _LogKey.nextId: final int nextId,
+      _LogKey.messages: final List<Object?> messages,
+    } =>
+      DemoServerLog(
+        nextId: nextId,
+        readUpTo: switch (value[_LogKey.readUpTo]) {
+          null => null,
+          final int id => id,
+          _ => throw FormatException(
+            'Server chat $chatId "${_LogKey.readUpTo}" is not an int',
+          ),
+        },
+        messages: [
+          for (final message in messages)
+            switch (message) {
+              final Map<String, Object?> row =>
+                const DemoServerMessageCodec().decode(row),
+              _ => throw FormatException(
+                'Server chat $chatId "${_LogKey.messages}" holds a '
+                'non-object',
+              ),
+            },
+        ],
+      ),
+    _ => throw FormatException(
+      'Server chat $chatId needs an int "${_LogKey.nextId}" and a list '
+      '"${_LogKey.messages}"',
+    ),
   };
 }
 
@@ -206,6 +374,7 @@ final class DemoServerSend {
     this.proposedId,
     this.extras = const {},
     this.itemIds = const [],
+    this.media = const {},
   });
 
   /// The chat.
@@ -228,6 +397,10 @@ final class DemoServerSend {
 
   /// The ids of the items the send carries, as uploaded.
   final List<String> itemIds;
+
+  /// What the client says each item is, by item id, in its own form: kept
+  /// with the stored message ([DemoServerMessage.media]).
+  final Map<String, Map<String, Object?>> media;
 }
 
 /// What the fake server answers a send.
@@ -300,15 +473,81 @@ final class DemoServerReupload extends DemoServerAnswer {
 /// null leaves it unread until [markRead].
 ///
 /// Example only: it keeps its rows in memory, in their stored form
-/// ([DemoServerMessageCodec]), for the app's run.
+/// ([DemoServerMessageCodec]). Made by [load] over a [KeyValueStore], it
+/// keeps every chat there too (as [DemoServerStateCodec] writes it), so its
+/// history outlives the app's run as a real server's does: what the user
+/// sent is still there after a restart, under the same ids.
 final class DemoChatServer {
-  /// A server with no chats.
+  /// A server with no chats, kept in memory only.
   DemoChatServer({
     this.deliveryDelay = Duration.zero,
     this.peerDelay = const Duration(milliseconds: 400),
     this.readDelay,
     DateTime Function() now = DateTime.now,
-  }) : _now = now;
+  }) : _now = now,
+       _storage = null;
+
+  DemoChatServer._stored(
+    KeyValueStore store,
+    Map<String, DemoServerLog> logs, {
+    required this.deliveryDelay,
+    required this.peerDelay,
+    required this.readDelay,
+    required DateTime Function() now,
+  }) : _now = now,
+       _storage = store {
+    for (final MapEntry(:key, :value) in logs.entries) {
+      _$chats[key] = _ChatLog.of(value);
+    }
+  }
+
+  /// A server whose chats are the ones [store] keeps, written back there
+  /// on each change. A value of another version, or one that does not
+  /// decode, starts it with no chats (reported as `outbox` /
+  /// `fakeServer`, event `stateUnreadable`).
+  static Future<DemoChatServer> load(
+    KeyValueStore store, {
+    Duration deliveryDelay = Duration.zero,
+    Duration peerDelay = const Duration(milliseconds: 400),
+    Duration? readDelay,
+    DateTime Function() now = DateTime.now,
+  }) async {
+    var logs = const <String, DemoServerLog>{};
+    final stored = await store.read(namespace, _stateKey);
+    if (stored != null) {
+      try {
+        if (stored.version != DemoServerStateCodec.version) {
+          throw FormatException('Unknown version ${stored.version}');
+        }
+        logs = const DemoServerStateCodec().decode(stored.value);
+      } on FormatException {
+        ChatDiagnostics.current.emit(
+          ChatEventLevel.warning,
+          ChatEventCategory.outbox,
+          DemoServerOp.fakeServer,
+          fields: () => {'event': 'stateUnreadable'},
+        );
+      }
+    }
+    return DemoChatServer._stored(
+      store,
+      logs,
+      deliveryDelay: deliveryDelay,
+      peerDelay: peerDelay,
+      readDelay: readDelay,
+      now: now,
+    );
+  }
+
+  /// The store namespace a [load]ed server keeps its chats under.
+  static const String namespace = 'demo_server';
+  static const String _stateKey = 'chats';
+
+  final KeyValueStore? _storage;
+
+  // Each write waits for the one before it, so the store ends with the
+  // latest state whatever order the platform would finish them in.
+  Future<void> _$written = Future.value();
 
   /// How long a stored message takes to reach the chat's clients.
   final Duration deliveryDelay;
@@ -333,7 +572,36 @@ final class DemoChatServer {
   /// Opens [chatId] with its counter at [nextId], the id after the history
   /// the client already holds; a chat already open keeps its counter.
   void open(String chatId, {required int nextId}) {
-    _$chats.putIfAbsent(chatId, () => _ChatLog(nextId));
+    if (_$chats.containsKey(chatId)) return;
+    _$chats[chatId] = _ChatLog(nextId);
+    _persist();
+  }
+
+  /// Every message [chatId] stores, oldest first: the chat's history as a
+  /// client fetches it. Empty for a chat not open.
+  List<DemoServerMessage> history(String chatId) => switch (_$chats[chatId]) {
+    final chat? => chat.messages,
+    null => const [],
+  };
+
+  // The whole state, after a change; nothing without a store.
+  void _persist() {
+    final store = _storage;
+    if (store == null || _$disposed) return;
+    final value = StoredValue(
+      const DemoServerStateCodec().encode({
+        for (final MapEntry(:key, :value) in _$chats.entries)
+          key: value.toLog(),
+      }),
+      version: DemoServerStateCodec.version,
+    );
+    // A failed write loses this change for the next run only; the next one
+    // writes the whole state again.
+    _$written = _$written
+        .then((_) => store.write(namespace, _stateKey, value))
+        .onError<Object>(
+          (error, stack) => l.w('The demo server was not kept: $error', stack),
+        );
   }
 
   _ChatLog _chat(String chatId) =>
@@ -354,7 +622,9 @@ final class DemoChatServer {
   /// Marks the chat read up to [id].
   void markRead(String chatId, int id) {
     final read = _chat(chatId).readUpTo;
-    if ((read.value ?? -1) < id) read.value = id;
+    if ((read.value ?? -1) >= id) return;
+    read.value = id;
+    _persist();
   }
 
   /// Arms [script] for the chat's next send; a later arm replaces it.
@@ -458,6 +728,7 @@ final class DemoChatServer {
       body: send.body,
       extras: send.extras,
       clientMessageId: send.clientMessageId,
+      media: send.media,
     );
     if (readDelay case final delay?) {
       final chatId = send.chatId;
@@ -475,6 +746,7 @@ final class DemoChatServer {
     required String body,
     Map<String, Object?> extras = const {},
     String? clientMessageId,
+    Map<String, Map<String, Object?>> media = const {},
   }) {
     final message = DemoServerMessage(
       id: chat.nextId,
@@ -482,11 +754,11 @@ final class DemoChatServer {
       body: body,
       extras: extras,
       clientMessageId: clientMessageId,
+      media: media,
       sentAt: _now().toUtc(),
     );
-    chat.rows[message.id] = _$codec.encode(message);
-    if (clientMessageId != null) chat.byClientId[clientMessageId] = message.id;
-    chat.nextId++;
+    chat.add(message);
+    _persist();
     return message;
   }
 
@@ -532,15 +804,41 @@ final class DemoChatServer {
 
 /// One chat on the fake server: its rows by id, in their stored form.
 final class _ChatLog {
-  _ChatLog(this.nextId);
+  _ChatLog(this.nextId, {int? readUpTo}) : readUpTo = ValueNotifier(readUpTo);
+
+  /// The chat as [log] kept it.
+  factory _ChatLog.of(DemoServerLog log) {
+    final chat = _ChatLog(log.nextId, readUpTo: log.readUpTo);
+    log.messages.forEach(chat.add);
+    return chat;
+  }
 
   int nextId;
   final Map<int, Map<String, Object?>> rows = {};
   final Map<String, int> byClientId = {};
   final StreamController<DemoServerMessage> deliveries =
       StreamController.broadcast();
-  final ValueNotifier<int?> readUpTo = ValueNotifier(null);
+  final ValueNotifier<int?> readUpTo;
   DemoServerScript? armed;
+
+  /// Stores [message] at its id, the counter after it.
+  void add(DemoServerMessage message) {
+    rows[message.id] = DemoChatServer._$codec.encode(message);
+    if (message.clientMessageId case final id?) byClientId[id] = message.id;
+    if (message.id >= nextId) nextId = message.id + 1;
+  }
+
+  /// Every stored message, oldest first.
+  List<DemoServerMessage> get messages => [
+    for (final id in rows.keys.toList()..sort()) message(id),
+  ];
+
+  /// The chat as a store keeps it.
+  DemoServerLog toLog() => DemoServerLog(
+    nextId: nextId,
+    readUpTo: readUpTo.value,
+    messages: messages,
+  );
 
   void close() {
     unawaited(deliveries.close());

@@ -31,6 +31,8 @@ import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.d
 import 'package:chat_scroll_view_example/src/features/chat/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_transfers.dart';
@@ -381,6 +383,7 @@ final class AppServices {
         dockWidths,
         largeEmoji,
         packSeed,
+        chatServer,
       ) = await (
         KeyValueRecentsStore.load(
           storage,
@@ -400,6 +403,8 @@ final class AppServices {
           storage,
         ).then((setting) => owned(setting, (setting) => setting.dispose())),
         ShippedPacksSeed.load(storage),
+        // The demo server's chats, which an earlier run's sends are in.
+        DemoChatServer.load(storage),
       ).wait;
       final centerBands = ChatCenterBandStore(storage);
       final drafts = ChatDraftStore(storage);
@@ -894,11 +899,16 @@ final class AppServices {
       );
 
       // 6. The outbox over the engine, its sender registered now: a job of
-      // an earlier run publishes once its chat is opened again.
+      // an earlier run publishes once its chat is opened again. The demo
+      // server and the local ids it is shown at live in the key-value
+      // store, as a real server's history and a client's own ids outlive
+      // the app: after a restart a sent message is still sent, where it was.
       final outbox = DemoOutbox(
         transfers: outboxTransfers ?? OutboxTransfers.of(transfers!),
+        server: chatServer,
         media: outgoingMedia,
         positions: OutgoingPositionStore(storage),
+        localIds: DemoLocalIdStore(storage),
       );
       unwind.add(outbox.dispose);
       // The outbox debug panel's actions, made once so a kill asked for

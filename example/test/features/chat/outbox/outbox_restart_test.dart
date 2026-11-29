@@ -1,0 +1,180 @@
+/// The app's outbox across a restart, as a hot restart makes it: the app's
+/// composition is made again over the same stores (the transfer engine's
+/// journal and publish table, the outbox's position store, the key-value
+/// store) and the same demo server state, and the chat opens again on its
+/// bundled history.
+///
+/// **Seam:** `AppServices.create` twice over one `FakeKeyValueStore` and
+/// one `FakeOutboxTransfers` (the engine's jobs, which outlive the run),
+/// each chat bound as the chat screen binds it (`DemoOutbox.chat(...)
+/// .attach`).
+library;
+
+import 'package:attach_model/attach_model.dart';
+import 'package:attach_model/testing.dart';
+import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_transfer/mpx_transfer.dart';
+
+import '../../../support/test_services.dart';
+
+void main() {
+  const chat = 'c1';
+  const history = 20;
+
+  late FakeKeyValueStore storage;
+  late FakeOutboxTransfers transfers;
+
+  setUp(() {
+    storage = FakeKeyValueStore();
+    transfers = FakeOutboxTransfers();
+  });
+
+  // One run of the app: its services over the stores, the chat bound to
+  // its bundled history as the chat screen binds it.
+  Future<(AppServices, DemoOutboxChat, GeneratedChatDataSource)> boot(
+    WidgetTester tester,
+  ) async {
+    final services = (await tester.runAsync(
+      () => createTestServices(storage: storage, outboxTransfers: transfers),
+    ))!;
+    final source = GeneratedChatDataSource(messageCount: history);
+    final bound = services.outbox.chat(chat);
+    await tester.runAsync(() => bound.attach(source));
+    return (services, bound, source);
+  }
+
+  // The outbox's work runs on the test's clock, the stores' on real time.
+  Future<void> settle(WidgetTester tester) async {
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 10));
+      await tester.runAsync(() => pumpEventQueue(times: 20));
+    }
+  }
+
+  String bodyAt(GeneratedChatDataSource source, int id) =>
+      switch (source.getMessage(id)) {
+        final UserChatMessage message => message.content,
+        _ => '<none>',
+      };
+
+  List<MediaItem> mediaAt(GeneratedChatDataSource source, int id) =>
+      switch (source.getMessage(id)) {
+        final UserChatMessage message => message.media,
+        _ => const [],
+      };
+
+  PreparedMedia prepared(String path) => PreparedMedia(
+    kind: PreparedKind.photo,
+    path: path,
+    isOriginal: false,
+    byteSize: 100,
+  );
+
+  // A failed photo, a sent text and a sent album, in that order.
+  Future<void> sendThree(WidgetTester tester, DemoOutboxChat bound) async {
+    bound.sendPlanned(
+      [PlannedSend.single(AttachItems.photo('p0'), form: SendForm.media)],
+      bodies: ['failed photo'],
+      prepared: {const AttachItemId('p0'): prepared('/p0.jpg')},
+    );
+    await settle(tester);
+    transfers.setState(
+      transfers.jobs.single.id,
+      const PublishJobState.failed(
+        stage: PublishStage.upload,
+        reason: PublishFailureReason('sourceLost'),
+        retryable: true,
+      ),
+    );
+    await settle(tester);
+    bound.sendText('sent text');
+    await settle(tester);
+    bound.sendPlanned(
+      [
+        PlannedSend.group([
+          AttachItems.photo('p1', width: 400, height: 300),
+          AttachItems.photo('p2'),
+        ], form: SendForm.media),
+      ],
+      bodies: ['sent album'],
+      prepared: {
+        const AttachItemId('p1'): prepared('/p1.jpg'),
+        const AttachItemId('p2'): prepared('/p2.jpg'),
+      },
+    );
+    await settle(tester);
+    transfers.setState(
+      transfers.jobs.last.id,
+      const PublishJobState.publishing(),
+    );
+    await settle(tester);
+  }
+
+  testWidgets('a sent message stays sent across a restart, at its id, and '
+      'the failed one comes back failed where it was', (tester) async {
+    final (first, bound, source) = await boot(tester);
+    await sendThree(tester, bound);
+    expect(bodyAt(source, history), contains('failed photo'));
+    expect(bodyAt(source, history + 1), contains('sent text'));
+    expect(bodyAt(source, history + 2), contains('sent album'));
+    expect(bound.deliveryOf(history + 1), isNot(DemoDelivery.notSent));
+    expect(bound.deliveryOf(history + 2), isNot(DemoDelivery.notSent));
+    first.dispose();
+    await settle(tester);
+
+    final (second, restarted, history2) = await boot(tester);
+    addTearDown(second.dispose);
+
+    expect(bodyAt(history2, history), contains('failed photo'));
+    expect(bodyAt(history2, history + 1), contains('sent text'));
+    expect(bodyAt(history2, history + 2), contains('sent album'));
+    expect(mediaAt(history2, history + 2), hasLength(2));
+    expect(history2.newestKnownId, history + 2, reason: 'no twin');
+    expect(
+      [
+        for (var id = history; id <= history + 2; id++)
+          if (restarted.isFailedAt(id)) id,
+      ],
+      [history],
+      reason: 'a restore never marks a confirmed row failed',
+    );
+    expect(restarted.deliveryOf(history + 1), isNot(DemoDelivery.sending));
+    expect(restarted.deliveryOf(history + 2), isNot(DemoDelivery.sending));
+    expect(history2.isHeld(history), isTrue);
+  });
+
+  testWidgets('a send after the restart takes the next server id: the '
+      "server's history and the chat's ids go on", (tester) async {
+    final (first, bound, _) = await boot(tester);
+    await sendThree(tester, bound);
+    final serverIds = [
+      bound.serverIdOf(history + 1),
+      bound.serverIdOf(history + 2),
+    ];
+    first.dispose();
+    await settle(tester);
+
+    final (second, restarted, history2) = await boot(tester);
+    addTearDown(second.dispose);
+    expect([
+      restarted.serverIdOf(history + 1),
+      restarted.serverIdOf(history + 2),
+    ], serverIds);
+
+    restarted.sendText('after the restart');
+    await settle(tester);
+
+    expect(bodyAt(history2, history + 3), contains('after the restart'));
+    expect(restarted.serverIdOf(history + 3), serverIds.last + 1);
+    expect(restarted.isFailedAt(history + 3), isFalse);
+  });
+}
