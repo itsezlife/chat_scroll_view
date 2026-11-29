@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_status_motion.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_error_badge.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
@@ -215,6 +216,36 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
     return width;
   }
 
+  // The time pill's content width: the meta as it lays out (the time, and
+  // "edited" when shown) and its status. A placement that keeps a slot of
+  // its own for an outgoing message's status
+  // (`MediaTimePillPlacement.outgoingExtraWidth`) has the glyph, or a
+  // failed message's [badge], drawn in that slot; otherwise the glyph is in
+  // the meta and the badge follows it at its drawn size. The badge's
+  // larger press square never widens the pill.
+  double _timeWidthOf(BuildContext context, {DemoErrorBadgeStyle? badge}) {
+    final meta = DemoMessageMeta.sizeOf(
+      context,
+      createdAt: widget.createdAt,
+      delivery: widget.delivery,
+      edited: widget.edited,
+    );
+    final slot = widget.isOutgoing
+        ? widget.host.policy.chrome.timePill.outgoingExtraWidth
+        : 0.0;
+    if (slot > 0) {
+      return meta.width -
+          (DemoMessageMeta.showsStatus(widget.delivery)
+              ? DemoMessageMeta.statusWidth
+              : 0);
+    }
+    return meta.width +
+        switch (badge) {
+          final badge? => DemoMessageMeta.statusGap + badge.size,
+          null => 0,
+        };
+  }
+
   // The layout of [input], laid out again only when the input changes.
   MediaLayout _layoutOf(MediaLayoutInput input) {
     if (_layout case final layout? when input == _input) return layout;
@@ -267,6 +298,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
           rowWidth - errorBadge.gap - errorBadge.hitSize,
         _ => rowWidth,
       };
+      final card = _cardOf(direction);
       final input = composition.inputFor(
         MediaLayoutInput(
           text: MediaLayoutText.of(context),
@@ -276,15 +308,21 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
           widthClass: ChromeWidthClass.of(context),
           maxContentWidth: maxWidth,
           captionWidth: _captionWidthOf(maxWidth),
-          linkPreview: _cardOf(direction),
+          linkPreview: card,
           isOutgoing: widget.isOutgoing,
           showsAvatar: !widget.isOutgoing,
           chrome: MediaLayoutChrome(
-            // A failed message's badge takes its square beside the time.
-            timeWidth:
-                (widget.isOutgoing ? 48 : 32) +
-                (badge == null ? 0 : errorBadge.hitSize + 4),
-            timeHeight: 13,
+            timeWidth: _timeWidthOf(
+              context,
+              badge: switch (badge) {
+                _? => errorBadge,
+                null => null,
+              },
+            ),
+            // Under a card the time is the meta's own line; over media its
+            // pill is as tall as the platform's (the placement's default
+            // text height), not the meta's.
+            timeHeight: card == null ? 0 : 13,
             bubbleRadius: widget.borderRadius.topLeft.x,
           ),
           correlation: correlation,
@@ -310,7 +348,10 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         createdAt: widget.createdAt,
         delivery: widget.delivery,
         edited: widget.edited,
+        look: _TimePillLook.of(widget.host.policy.family),
+        padding: widget.host.policy.chrome.timePill.paddingFor(input.chrome),
         badge: badge,
+        badgeSize: errorBadge.size,
       );
       final caption = switch ((widget.caption, placement)) {
         (final caption?, MediaBubbleTime.inText) => Column(
@@ -429,47 +470,112 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
   );
 }
 
+/// The fill and corners of the time pill over media, per platform.
+///
+/// | | Fill | Corners |
+/// | --- | --- | --- |
+/// | Android | black at 0.24 | 8 |
+/// | iOS | black at 0.3 | 9 |
+/// | Desktop | black at 0.33 | half the pill's height |
+@immutable
+final class _TimePillLook {
+  const _TimePillLook({required this.fill, this.radius});
+
+  factory _TimePillLook.of(MessageMediaPlatform family) => switch (family) {
+    // The media time fill (0x66 black) painted at 0.6 of its alpha; corners
+    // at most 8, which the media's bottom corners always reach in a bubble.
+    MessageMediaPlatform.android => const _TimePillLook(
+      fill: Color(0x3D000000),
+      radius: 8,
+    ),
+    // A stretchable 18 pt circle of the media status fill.
+    MessageMediaPlatform.ios => const _TimePillLook(
+      fill: Color(0x4D000000),
+      radius: 9,
+    ),
+    // The date-over-image fill, a full pill.
+    MessageMediaPlatform.desktop => const _TimePillLook(
+      fill: Color(0x54000000),
+    ),
+  };
+
+  final Color fill;
+
+  /// The corners; null rounds them to half the pill's height.
+  final double? radius;
+}
+
 /// The time over the media: the meta on a dark pill, laid out in the rect
-/// the layout reports, with a failed message's [badge] beside it.
+/// the layout reports, [padding] in from its start, with a failed message's
+/// [badge] after it.
 class _TimePill extends StatelessWidget {
   const _TimePill({
     required this.createdAt,
     required this.delivery,
     required this.edited,
+    required this.look,
+    required this.padding,
+    required this.badgeSize,
     this.badge,
   });
 
   final DateTime createdAt;
   final DemoDelivery? delivery;
   final bool edited;
+  final _TimePillLook look;
+  final double padding;
   final Widget? badge;
 
+  /// The badge's drawn side: the room it takes in the row. Its press square
+  /// is larger and spills around it, so it does not widen the pill.
+  final double badgeSize;
+
   @override
-  Widget build(BuildContext context) => DecoratedBox(
-    decoration: BoxDecoration(
-      color: const Color(0x80000000),
-      borderRadius: BorderRadius.circular(10),
-    ),
-    child: Center(
-      // The pill's width follows the layout's transition when the badge
-      // comes or goes: its content shrinks to fit until the pill has grown.
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            // The time is status chrome: a click on it is no tap of the row.
-            // The badge is outside the barrier: a click on it is its own.
-            ChatMessageTapBarrier(
-              child: DemoDeliveryMeta(
-                createdAt: createdAt,
-                color: const Color(0xFFFFFFFF),
-                delivery: delivery,
-                edited: edited,
-              ),
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) => DecoratedBox(
+      decoration: BoxDecoration(
+        color: look.fill,
+        borderRadius: BorderRadius.circular(
+          look.radius ?? constraints.maxHeight / 2,
+        ),
+      ),
+      child: Padding(
+        padding: EdgeInsetsDirectional.symmetric(horizontal: padding),
+        child: Align(
+          alignment: AlignmentDirectional.centerStart,
+          // The pill's width follows the layout's transition when the badge
+          // comes or goes: its content shrinks to fit until the pill has
+          // grown.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                // The time is status chrome: a click on it is no tap of the
+                // row. The badge is outside the barrier: a click on it is
+                // its own.
+                ChatMessageTapBarrier(
+                  child: DemoDeliveryMeta(
+                    createdAt: createdAt,
+                    color: const Color(0xFFFFFFFF),
+                    delivery: delivery,
+                    edited: edited,
+                  ),
+                ),
+                if (badge case final badge?) ...[
+                  const SizedBox(width: DemoMessageMeta.statusGap),
+                  SizedBox.square(
+                    dimension: badgeSize,
+                    child: OverflowBox(
+                      maxWidth: double.infinity,
+                      maxHeight: double.infinity,
+                      child: badge,
+                    ),
+                  ),
+                ],
+              ],
             ),
-            ?badge,
-          ],
+          ),
         ),
       ),
     ),
