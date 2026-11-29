@@ -17,7 +17,9 @@ their changes.
   (`MediaLayoutStep`, the default `MediaLayoutPolicy`), the file rows
   (`fileStack`) and the link preview card (`linkPreview`), which every step
   is handed and the cells draw by, the corners (`MediaCornerPolicy`), the
-  autoplay flag (`MediaAutoplayPolicy`), the cell builders
+  autoplay flag (`MediaAutoplayPolicy`: on Android and desktop a video
+  alone or spanning its album row plays, the rest offer play; on iOS every
+  video plays), the cell builders
   (`MediaCellBuilders`), the chrome slots (`MediaChromeSlots`), the layout
   transition (`MediaTransitionPolicy`), the send flight
   (`MediaSendFlightPolicy`) and the gestures (`MediaGesturePolicy`).
