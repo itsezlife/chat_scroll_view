@@ -167,19 +167,22 @@ final class DemoOutgoingItem {
     null => null,
   };
 
+  // What the item's content is as a picture: [form], else its kind's.
+  MediaForm get _mediaForm =>
+      form ??
+      switch (kind) {
+        MediaItemKind.video => MediaForm.video,
+        MediaItemKind.animation => MediaForm.animatedImage,
+        MediaItemKind.photo => MediaForm.still,
+        MediaItemKind.file => MediaForm.unknown,
+        // `MediaItemKind` is an open set: a custom kind, which the demo's
+        // picker never makes, has no form of its own.
+        MediaItemKind() => MediaForm.unknown,
+      };
+
   ContentDescriptor _describedAs(ContentKey localKey) => ContentDescriptor(
     key: localKey,
-    mediaForm:
-        form ??
-        switch (kind) {
-          MediaItemKind.video => MediaForm.video,
-          MediaItemKind.animation => MediaForm.animatedImage,
-          MediaItemKind.photo => MediaForm.still,
-          MediaItemKind.file => MediaForm.unknown,
-          // `MediaItemKind` is an open set: a custom kind, which the demo's
-          // picker never makes, has no form of its own.
-          MediaItemKind() => MediaForm.unknown,
-        },
+    mediaForm: _mediaForm,
     animated: kind == MediaItemKind.animation,
     size: switch ((width, height)) {
       (final w?, final h?) when w > 0 && h > 0 => ContentSize(w, h),
@@ -188,9 +191,12 @@ final class DemoOutgoingItem {
     byteSize: byteSize,
     duration: duration,
     fileName: fileName,
-    thumbnail: switch (source) {
-      _? => const ThumbnailRef(DemoOutgoingMedia.thumbnailRef),
-      null => null,
+    // Only a picture has one: a file row draws a square for a descriptor
+    // that names a thumbnail, which a document that is no picture would
+    // leave empty in place of its icon.
+    thumbnail: switch ((source, _mediaForm)) {
+      (null, _) || (_, MediaForm.unknown) => null,
+      _ => const ThumbnailRef(DemoOutgoingMedia.thumbnailRef),
     },
   );
 
