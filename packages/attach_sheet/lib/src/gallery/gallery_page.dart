@@ -291,7 +291,23 @@ class _GalleryViewState extends State<GalleryView> {
       // A picked cell draws its picture smaller, centred in the cell.
       scale: policy.selectedImageScale,
       scaled: () => widget.panel.selection.contains(item.id),
-      child: _deniedMark(context, asset) ?? const SizedBox.expand(),
+      child: _deniedTap(item, _deniedMark(context, asset)),
+    );
+  }
+
+  // A picture of a kind the chat denies opens no viewer: a tap on it
+  // reports the denial (the host's `onDenied`, once per guard window), as
+  // a tap on its check does. The mark lies over the picture and under the
+  // check, so it takes the picture's tap and leaves the check its own.
+  Widget _deniedTap(AttachItem item, Widget? mark) {
+    final child = mark ?? const SizedBox.expand();
+    final gate = widget.panel.capabilities;
+    if (gate == null || !gate.denies(item.kind)) return child;
+    return GestureDetector(
+      key: ValueKey('attach-gallery-denied-tap-${item.id}'),
+      behavior: HitTestBehavior.opaque,
+      onTap: () => widget.panel.refused(item, AttachRefusal.kindNotAllowed),
+      child: child,
     );
   }
 
@@ -631,10 +647,18 @@ class _GalleryViewState extends State<GalleryView> {
                 },
               _ => null,
             },
+            // A shown item the selection refuses (a kind the chat denied
+            // while the viewer was open) is reported and stays out, so
+            // the send that follows has nothing and is no send.
             beforeSend: () {
               if (_selection.isNotEmpty) return;
               if (item.asset case final asset?) {
-                _selection.toggle(AttachPickerSelection.itemOf(asset));
+                final shown = AttachPickerSelection.itemOf(asset);
+                if (_selection.toggle(shown) case AttachToggle$Refused(
+                  :final reason,
+                )) {
+                  widget.panel.refused(shown, reason);
+                }
               }
             },
           ),

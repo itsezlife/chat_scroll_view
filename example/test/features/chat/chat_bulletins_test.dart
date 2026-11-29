@@ -6,6 +6,7 @@
 /// expected texts of their own.
 library;
 
+import 'package:attach_model/attach_model.dart' show SendRejection;
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_copy_feedback.dart';
@@ -178,6 +179,48 @@ void main() {
       ),
     );
     expect(bulletin.effectiveDuration, BulletinDuration.short);
+  });
+
+  test('a send the plan refuses says why in words, as an error, never '
+      "the reason's name", () {
+    final english = {
+      for (final rejection in SendRejection.values)
+        rejection: ChatBulletins.notSent(rejection, strings),
+    };
+    expect(english[SendRejection.empty]!.message, 'Not sent: nothing to send');
+    expect(
+      english[SendRejection.captionTooLong]!.message,
+      'Not sent: the caption is too long',
+    );
+    expect(
+      english[SendRejection.timerWithSchedule]!.message,
+      'Not sent: media with a timer cannot be scheduled',
+    );
+    expect(
+      english[SendRejection.scheduleNotAllowed]!.message,
+      'Not sent: scheduled messages are not available here',
+    );
+    for (final set in [strings, ChatBulletinStrings.russian]) {
+      for (final rejection in SendRejection.values) {
+        final bulletin = ChatBulletins.notSent(rejection, set);
+        expect(bulletin.message, isNot(contains(rejection.name)));
+        expect(
+          bulletin.leading,
+          isA<BulletinLeading$Icon>().having(
+            (l) => l.icon,
+            'icon',
+            ChatBulletins.infoIcon,
+          ),
+        );
+      }
+    }
+    expect(
+      ChatBulletins.notSent(
+        SendRejection.empty,
+        ChatBulletinStrings.russian,
+      ).message,
+      'Не отправлено: нечего отправлять',
+    );
   });
 
   test('the Russian set says the same', () {
