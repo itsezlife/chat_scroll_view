@@ -3,21 +3,21 @@
 /// host's chrome (title, date, caption, strip, actions) with the chat's
 /// actions as protection allows them.
 ///
-/// **Seam:** `ChatMediaViewer` (its origin bridge, its actions, and the
-/// viewer it pushes), over a `ContentAssetScope` with a `FakeAssetProducer`
-/// and a `PlayerPool` over a `FakePlayerBackend`.
+/// **Seam:** `ChatMediaViewer.open` with a `ChatMediaViewerContext` (no
+/// history: the message pages alone), its `ChatMediaOrigins` and
+/// `ChatViewerChrome.actionsFor`, over a `ContentAssetScope` with a
+/// `FakeAssetProducer` and a `PlayerPool` over a `FakePlayerBackend`.
 library;
 
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_photos.dart';
-import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
+import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
 import 'package:mpx_core/testing.dart';
@@ -40,6 +40,14 @@ void main() {
     kind: MediaItemKind.file,
   );
 
+  ChatMediaEntry entryOf(MediaItem item) => ChatMediaEntry(
+    messageId: 7,
+    item: item,
+    sender: 'Ada',
+    date: DateTime(2026, 1, 1, 12),
+    caption: 'Two of them',
+  );
+
   MediaViewerRequest requestOf(List<MediaItem> items, int index) =>
       MediaViewerRequest(
         messageId: 7,
@@ -59,14 +67,21 @@ void main() {
 
     test('the bridge hides and covers the item the viewer shows, by its id, '
         'and the hidden one follows the page', () {
-      final bridge = ChatMediaViewer.bridgeOf(
-        requestOf([photo, file, second], 0),
-        [photo, file, second],
+      // The file is not a page: the gallery holds the two pictures.
+      final gallery = ChatMediaGallery(
+        chatId: 'chat-1',
+        anchor: entryOf(photo),
+        message: [entryOf(photo), entryOf(second)],
+      );
+      addTearDown(gallery.dispose);
+      final bridge = ChatMediaOrigins(
+        gallery: gallery,
         state: state,
+        request: requestOf([photo, file, second], 0),
       )..setHidden(0, hidden: true);
       expect(state.isViewerHidden(photo.id), isTrue);
 
-      // The viewer pages to the second picture (the file is not a page).
+      // The viewer pages to the second picture.
       bridge
         ..setHidden(0, hidden: false)
         ..setHidden(1, hidden: true)
@@ -92,7 +107,7 @@ void main() {
         'protection allows, forward and delete what the chat allows; each '
         'reaches the host with its item', () {
       final chosen = <(MediaItem, ChatViewerAction)>[];
-      final open = ChatMediaViewer.actionsFor(
+      final open = ChatViewerChrome.actionsFor(
         photo,
         allowed: const {MediaItemAction.saveToGallery, MediaItemAction.share},
         saveLabel: 'Save Image As…',
@@ -122,7 +137,7 @@ void main() {
       );
       expect(chosen.last, (photo, ChatViewerAction.save));
 
-      final protectedActions = ChatMediaViewer.actionsFor(
+      final protectedActions = ChatViewerChrome.actionsFor(
         photo,
         allowed: const {},
         canForward: false,
@@ -171,13 +186,13 @@ void main() {
           context,
           requestOf(items, 1),
           items,
-          players: players,
-          details: ChatViewerDetails(
-            title: 'Ada',
-            subtitle: 'today at 12:00',
-            caption: 'Two of them',
-            actionsOf: (item) => ChatMediaViewer.actionsFor(
-              item,
+          chat: ChatMediaViewerContext(
+            chatId: 'chat-1',
+            entriesOf: (_) => [entryOf(photo), entryOf(second)],
+            players: players,
+            dateOf: (_) => 'today at 12:00',
+            actionsOf: (entry) => ChatViewerChrome.actionsFor(
+              entry.item,
               allowed: const {MediaItemAction.saveToGallery},
               saveLabel: 'Save to Gallery',
               canForward: true,
@@ -194,6 +209,7 @@ void main() {
       expect(viewer.initialIndex, 1);
       final chrome = viewer.chrome!;
       expect(chrome.thumbnails, isTrue);
+      expect(chrome.groupOf!(1), const GalleryGroup(start: 0, length: 2));
       final gallery = GalleryItem(second.descriptor.key.mediaKey);
       final at = tester.element(find.byType(MediaViewer));
       expect((chrome.title!(at, 1, gallery)! as Text).data, 'Ada');
@@ -248,8 +264,12 @@ void main() {
             context,
             requestOf(items, 1),
             items,
-            players: players,
-            state: state,
+            chat: ChatMediaViewerContext(
+              chatId: 'chat-1',
+              entriesOf: (_) => [entryOf(photo), entryOf(video)],
+              players: players,
+              state: state,
+            ),
           ),
         );
         await tester.pump();
@@ -308,7 +328,7 @@ void main() {
           ),
         ),
       );
-      final changes = listen.ValueNotifier(0);
+      final changes = ValueNotifier(0);
       addTearDown(changes.dispose);
       var saveAllowed = true;
       final items = [photo];
@@ -317,12 +337,13 @@ void main() {
           context,
           requestOf(items, 0),
           items,
-          players: players,
-          changes: changes,
-          details: ChatViewerDetails(
-            title: 'Ada',
-            actionsOf: (item) => ChatMediaViewer.actionsFor(
-              item,
+          chat: ChatMediaViewerContext(
+            chatId: 'chat-1',
+            entriesOf: (_) => [entryOf(photo)],
+            players: players,
+            changes: changes,
+            actionsOf: (entry) => ChatViewerChrome.actionsFor(
+              entry.item,
               allowed: const {},
               saveLabel: saveAllowed ? 'Save to Gallery' : null,
               canForward: false,

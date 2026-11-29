@@ -1,0 +1,181 @@
+import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
+import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show Listenable, listEquals;
+import 'package:meta/meta.dart';
+
+/// Which of the chat's media lists an item belongs to: the viewer opened on
+/// an item pages through the list of its kind, as a media search filters
+/// them.
+enum ChatMediaFilter {
+  /// Photos and videos, in one list.
+  pictures,
+
+  /// GIFs, a list of their own.
+  animations;
+
+  /// The list [kind] opens, or null for a kind the viewer does not show (a
+  /// file, a voice note, a sticker): those open elsewhere.
+  static ChatMediaFilter? of(MediaItemKind kind) => switch (kind) {
+    MediaItemKind.photo || MediaItemKind.video => pictures,
+    MediaItemKind.animation => animations,
+    _ => null,
+  };
+
+  /// Whether an item of [kind] is in this list.
+  bool admits(MediaItemKind kind) => of(kind) == this;
+}
+
+/// One picture of the chat, with what the viewer's chrome says about it.
+@immutable
+final class ChatMediaEntry {
+  /// The [item] of the message [messageId].
+  const ChatMediaEntry({
+    required this.messageId,
+    required this.item,
+    required this.sender,
+    required this.date,
+    this.caption,
+    this.messageProtected = false,
+  });
+
+  /// The engine's id of the message the item is in.
+  final int messageId;
+
+  /// The item.
+  final MediaItem item;
+
+  /// Who sent the message, as the chrome's title says it.
+  final String sender;
+
+  /// When the message was sent.
+  final DateTime date;
+
+  /// The message's text, under the picture; null for none.
+  final String? caption;
+
+  /// Whether the message itself is protected: the chrome offers no save,
+  /// share or forward for it, whatever the chat allows.
+  final bool messageProtected;
+
+  /// The item's id, unique in the chat.
+  MediaItemId get id => item.id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatMediaEntry &&
+      other.messageId == messageId &&
+      other.item == item &&
+      other.sender == sender &&
+      other.date == date &&
+      other.caption == caption &&
+      other.messageProtected == messageProtected;
+
+  @override
+  int get hashCode =>
+      Object.hash(messageId, item, sender, date, caption, messageProtected);
+
+  @override
+  String toString() => 'ChatMediaEntry($messageId, ${item.id})';
+}
+
+/// The entries of [message], every media item it carries in its order, or
+/// none for a message that carries none (a system message). The host's
+/// mapping from its message type: the history filters them by list.
+typedef ChatMediaEntriesOf =
+    List<ChatMediaEntry> Function(IChatMessage message);
+
+/// A run of one of the chat's media lists, oldest first, with exact counts
+/// of what lies before and after it.
+///
+/// The counts are what lets the viewer's index be an item's absolute place
+/// in the list: the entry at `i` is at `skippedBefore + i`.
+@immutable
+final class ChatMediaSlice {
+  /// [entries] with [skippedBefore] entries before them and [skippedAfter]
+  /// after.
+  const ChatMediaSlice({
+    required this.entries,
+    required this.skippedBefore,
+    required this.skippedAfter,
+  }) : assert(skippedBefore >= 0 && skippedAfter >= 0, 'Counts are exact.');
+
+  /// The entries, oldest first.
+  final List<ChatMediaEntry> entries;
+
+  /// How many entries of the list come before [entries].
+  final int skippedBefore;
+
+  /// How many come after.
+  final int skippedAfter;
+
+  /// How many entries the whole list has.
+  int get fullCount => skippedBefore + entries.length + skippedAfter;
+
+  /// The place in [entries] of the entry [id], or null.
+  int? indexOf(MediaItemId id) {
+    for (var i = 0; i < entries.length; i++) {
+      if (entries[i].id == id) return i;
+    }
+    return null;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatMediaSlice &&
+      other.skippedBefore == skippedBefore &&
+      other.skippedAfter == skippedAfter &&
+      listEquals(other.entries, entries);
+
+  @override
+  int get hashCode =>
+      Object.hash(Object.hashAll(entries), skippedBefore, skippedAfter);
+
+  @override
+  String toString() =>
+      'ChatMediaSlice($skippedBefore + ${entries.length} + $skippedAfter)';
+}
+
+/// The chat's media lists, read as a media search answers: around an entry,
+/// before it and after it, with exact counts.
+///
+/// A server's filtered search with an offset and a count fits it, and so
+/// does a scan of the chat's history held in memory
+/// (`ScanningChatMediaHistory`). What is in a list: each media item of the
+/// list's kind of every confirmed message (a provisional row is not), in
+/// the message's order (an album is flattened), protected messages
+/// included; a link preview's media is not.
+///
+/// Listeners hear when the lists changed: an arrival, a removal, a send
+/// confirmed. A reader then asks again for what it shows.
+abstract interface class ChatMediaHistory implements Listenable {
+  /// The [before] entries before the entry [item] of the message
+  /// [messageId], the entry itself, and the [after] entries after it, in the
+  /// list [filter] names; null when the entry is not in that list (a
+  /// provisional row, a link preview's media, an item of another kind, an
+  /// entry removed).
+  Future<ChatMediaSlice?> around(
+    int messageId,
+    MediaItemId item, {
+    required ChatMediaFilter filter,
+    int before,
+    int after,
+  });
+
+  /// Up to [limit] entries just before the entry [item] of [messageId],
+  /// without it; null when the entry is not in the list.
+  Future<ChatMediaSlice?> before(
+    int messageId,
+    MediaItemId item, {
+    required ChatMediaFilter filter,
+    int limit,
+  });
+
+  /// Up to [limit] entries just after the entry [item] of [messageId],
+  /// without it; null when the entry is not in the list.
+  Future<ChatMediaSlice?> after(
+    int messageId,
+    MediaItemId item, {
+    required ChatMediaFilter filter,
+    int limit,
+  });
+}

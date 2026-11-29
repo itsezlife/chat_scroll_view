@@ -1,0 +1,107 @@
+import 'dart:ui' as ui show Image;
+import 'dart:ui' show Rect;
+
+import 'package:chat_ui/src/media_viewer/chat_media_gallery.dart';
+import 'package:content_model/content_model.dart';
+import 'package:message_media/message_media.dart';
+import 'package:mpx_ui/mpx_ui.dart';
+
+/// The viewer's link to the chat for a [ChatMediaGallery]: each page's
+/// origin is its entry's cell wherever in the chat it is mounted, and the
+/// entry the viewer shows is hidden and covered in the chat's media state,
+/// by its item's id.
+///
+/// The viewer's indexes are the gallery's at the moment of each call, so an
+/// index is resolved to its entry when it is asked about; across a change
+/// of the gallery the viewer tells the old indexes shown and the new ones
+/// hidden, and both resolve right.
+///
+/// - [originOf] asks the chat's media state, which every mounted view of
+///   the chat answers for, then the request the cell opened with; the
+///   tapped item falls back to its rectangle at the tap. An entry whose
+///   cell is not mounted has no origin: the viewer fades out on it.
+/// - [reveal] does nothing: closing never scrolls the chat.
+final class ChatMediaOrigins implements OriginBridge {
+  /// The origins of [gallery]'s entries in the chat whose media state is
+  /// [state], with [request] (the cell's) as the fallback.
+  ChatMediaOrigins({
+    required ChatMediaGallery gallery,
+    MessageMediaState? state,
+    MediaViewerRequest? request,
+  }) : _gallery = gallery,
+       _state = state,
+       _request = request;
+
+  final ChatMediaGallery _gallery;
+  final MessageMediaState? _state;
+  final MediaViewerRequest? _request;
+
+  // Every item this bridge hid or covered, so [release] gives each back
+  // even when its entry has left the gallery.
+  final Set<MediaItemId> _$hidden = {};
+  final Set<MediaItemId> _$covered = {};
+
+  MediaItemId? _idAt(int index) => _gallery.entryAt(index)?.id;
+
+  @override
+  GalleryOrigin? originOf(int index) {
+    final id = _idAt(index);
+    if (id == null) return null;
+    final request = _request;
+    final rect = _state?.rectOf(id) ?? _requestRectOf(request, id);
+    return switch (rect) {
+      final rect? => GalleryOrigin(rect: rect),
+      null => null,
+    };
+  }
+
+  static Rect? _requestRectOf(MediaViewerRequest? request, MediaItemId id) {
+    if (request == null) return null;
+    return request.rectOf(id) ??
+        (id == request.item ? request.originRect : null);
+  }
+
+  @override
+  Future<void> reveal(int index) => Future.value();
+
+  @override
+  void setHidden(int index, {required bool hidden}) {
+    final id = _idAt(index);
+    if (id == null) return;
+    if (hidden ? _$hidden.add(id) : _$hidden.remove(id)) {
+      _state?.setViewerHidden(id, hidden: hidden);
+    }
+  }
+
+  @override
+  void setCovered(int index, {required bool covered}) {
+    final id = _idAt(index);
+    if (id == null) return;
+    if (covered ? _$covered.add(id) : _$covered.remove(id)) {
+      _state?.setViewerCovered(id, covered: covered);
+    }
+  }
+
+  @override
+  void handBack(int index, Duration position) {}
+
+  @override
+  ui.Image? frameOf(int index) => null;
+
+  /// Shows every item this bridge hid or covered again: the viewer is gone.
+  /// A viewer that closed shows them itself; one whose entry left the
+  /// gallery meanwhile cannot name it by index.
+  void release() {
+    final state = _state;
+    if (state == null) return;
+    // A state the chat disposed meanwhile ignores these.
+    for (final id in _$hidden) {
+      state.setViewerHidden(id, hidden: false);
+    }
+    for (final id in _$covered) {
+      state.setViewerCovered(id, covered: false);
+    }
+    _$hidden.clear();
+    _$covered.clear();
+  }
+}

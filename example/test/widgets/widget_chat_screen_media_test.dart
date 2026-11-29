@@ -1,6 +1,7 @@
 /// The chat screen's media wiring: the per-chat media state above the
 /// list (spoilers hide again when the chat is opened again) and the viewer
-/// a tap on a picture opens under a chrome text root.
+/// a tap on a picture opens on the chat's pictures, under a chrome text
+/// root.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -117,8 +118,8 @@ void main() {
     expect(stateOf(tester).isSpoilerRevealed(spoiler), isFalse);
   });
 
-  testWidgets('a tap on a picture opens the viewer on it, under a chrome text '
-      'root', (tester) async {
+  testWidgets('a tap on a picture opens the viewer on the chat\'s pictures '
+      'at it, under a chrome text root', (tester) async {
     await pumpApp(tester);
 
     await tester.tapAt(
@@ -128,11 +129,12 @@ void main() {
 
     final viewer = find.byType(MediaViewer);
     expect(viewer, findsOneWidget);
-    expect(tester.widget<MediaViewer>(viewer).initialIndex, 0);
+    // The spoiler photo of the message before is the chat's first picture.
+    expect(tester.widget<MediaViewer>(viewer).initialIndex, 1);
     expect(
       find.ancestor(of: viewer, matching: find.byType(ChromeTextRoot)),
       findsWidgets,
     );
-    expect(tester.widget<MediaViewer>(viewer).source.count, 1);
+    expect(tester.widget<MediaViewer>(viewer).source.count, 2);
   });
 }

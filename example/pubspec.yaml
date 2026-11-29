@@ -26,6 +26,9 @@ dependencies:
     path: ../packages/chat_outbox
   chat_scroll_view:
     path: ../
+  # The chat's own UI: the chat-wide media viewer.
+  chat_ui:
+    path: ../packages/chat_ui
   keyboard_insets:
     path: packages/keyboard_insets
   l: ^5.0.1

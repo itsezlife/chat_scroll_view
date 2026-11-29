@@ -131,6 +131,10 @@ import 'features/chat/lottie_sticker_pack_test.dart'
     as lottie_sticker_pack_test;
 import 'features/chat/lottie_sticker_pipeline_test.dart'
     as lottie_sticker_pipeline_test;
+import 'features/chat/media_viewer/chat_media_history_test.dart'
+    as media_viewer_chat_media_history_test;
+import 'features/chat/media_viewer/chat_wide_viewer_test.dart'
+    as media_viewer_chat_wide_viewer_test;
 import 'features/chat/message_editability_test.dart'
     as message_editability_test;
 import 'features/chat/outbox/bulk_media_send_test.dart'
@@ -652,6 +656,14 @@ void main() {
   group(
     'features/chat/chat_data_source_bodies_test.dart',
     chat_data_source_bodies_test.main,
+  );
+  group(
+    'features/chat/media_viewer/chat_media_history_test.dart',
+    media_viewer_chat_media_history_test.main,
+  );
+  group(
+    'features/chat/media_viewer/chat_wide_viewer_test.dart',
+    media_viewer_chat_wide_viewer_test.main,
   );
   group(
     'features/chat/chat_draft_options_test.dart',

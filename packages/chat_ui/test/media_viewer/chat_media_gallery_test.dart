@@ -1,0 +1,291 @@
+/// The gallery the viewer pages through: a window over the chat's media
+/// list around the entry opened, its index an entry's place in the whole
+/// list, loading neighbours as the reader nears an edge, and following the
+/// list as it changes.
+///
+/// **Seam:** `ChatMediaGallery` (its `GallerySource` face and its state)
+/// over a `FakeChatMediaHistory`, events through `RecordingDiagnostics`.
+library;
+
+import 'package:chat_ui/chat_ui.dart';
+import 'package:chat_ui/testing.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:fake_async/fake_async.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import 'chat_media_support.dart';
+
+// One photo per message, message i holding entry 'i.0'.
+List<ChatMediaEntry> _list(int count) => [
+  for (var i = 0; i < count; i++) _entry(i),
+];
+
+ChatMediaEntry _entry(int messageId, [int item = 0]) => ChatMediaEntry(
+  messageId: messageId,
+  item: photo('$messageId.$item'),
+  sender: 'sender $messageId',
+  date: DateTime(2026),
+);
+
+void main() {
+  late FakeChatMediaHistory history;
+  late RecordingDiagnostics diagnostics;
+
+  setUp(() {
+    diagnostics = RecordingDiagnostics.install();
+  });
+
+  ChatMediaGallery galleryAt(
+    int anchor, {
+    int count = 300,
+    bool withHistory = true,
+  }) {
+    history = FakeChatMediaHistory({ChatMediaFilter.pictures: _list(count)});
+    final gallery = ChatMediaGallery(
+      chatId: 'chat-1',
+      anchor: _entry(anchor),
+      message: [_entry(anchor)],
+      history: withHistory ? history : null,
+    );
+    addTearDown(gallery.dispose);
+    return gallery;
+  }
+
+  group('the first window', () {
+    test('48 each side of the entry opened; the index is its place in the '
+        'whole list', () async {
+      final gallery = galleryAt(150);
+      await gallery.open();
+
+      expect(history.queries.single.kind, 'around');
+      expect(history.queries.single.before, 48);
+      expect(history.queries.single.after, 48);
+      expect(gallery.count, 300);
+      expect(gallery.state.data.anchorIndex, 150);
+      expect(gallery.state.data.paging, isTrue);
+      expect(gallery.itemAt(150)?.id, const MediaItemId('150.0'));
+      expect(gallery.indexOf(const MediaItemId('150.0')), 150);
+      expect(gallery.state, isA<ChatMediaGalleryState$Idle>());
+
+      final event = diagnostics.whereOp(ChatMediaViewerOp.viewerWindow).single;
+      expect(event.correlation.chatId, 'chat-1');
+      expect(event.correlation.scrollId, '150');
+      expect(event.fields, {
+        'filter': 'pictures',
+        'load': 'around',
+        'skippedBefore': 102,
+        'loaded': 97,
+        'skippedAfter': 101,
+      });
+    });
+
+    test('entries not loaded answer null, a placeholder', () async {
+      final gallery = galleryAt(150);
+      await gallery.open();
+
+      expect(gallery.itemAt(101), isNull);
+      expect(gallery.itemAt(102), isNotNull);
+      expect(gallery.itemAt(198), isNotNull);
+      expect(gallery.itemAt(199), isNull);
+    });
+
+    test('a list not there within the budget: the message pages alone, and '
+        'the list takes over when it comes (a late anchor)', () {
+      fakeAsync((async) {
+        final gallery = galleryAt(150);
+        history.hold = true;
+        var opened = false;
+        gallery.open().then((_) => opened = true);
+        async.elapse(const Duration(milliseconds: 299));
+        expect(opened, isFalse);
+        async.elapse(const Duration(milliseconds: 1));
+        expect(opened, isTrue);
+
+        expect(gallery.state.data.paging, isFalse);
+        expect(gallery.count, 1);
+        expect(gallery.itemAt(0)?.id, const MediaItemId('150.0'));
+
+        history.release();
+        async.flushMicrotasks();
+        expect(gallery.state.data.paging, isTrue);
+        expect(gallery.count, 300);
+        expect(gallery.indexOf(const MediaItemId('150.0')), 150);
+      });
+    });
+
+    test('a list that fails: the message pages alone', () async {
+      final gallery = galleryAt(150);
+      history.failure = StateError('offline');
+      await gallery.open();
+
+      expect(gallery.state, isA<ChatMediaGalleryState$Failed>());
+      expect(
+        gallery.state.message,
+        'Failed to load the media around message 150 of chat chat-1',
+      );
+      expect(gallery.state.data.paging, isFalse);
+      expect(gallery.count, 1);
+    });
+
+    test('without a history the message pages alone, asking nothing', () async {
+      final gallery = galleryAt(150, withHistory: false);
+      await gallery.open();
+
+      expect(history.queries, isEmpty);
+      expect(gallery.count, 1);
+      expect(gallery.state.data.paging, isFalse);
+    });
+  });
+
+  group('neighbours', () {
+    test('within 28 of an edge, 48 more on that side; the two sides load '
+        'at once, and a side that is busy drops the ask', () async {
+      final gallery = galleryAt(150);
+      await gallery.open();
+      history.hold = true;
+
+      gallery.loadAround(125); // 23 from the older edge (102)
+      gallery.loadAround(175); // 23 from the newer edge (198)
+      gallery.loadAround(124); // older is busy: dropped
+      gallery.loadAround(176); // newer is busy: dropped
+      expect(
+        [for (final q in history.queries.skip(1)) q.kind],
+        ['before', 'after'],
+      );
+      expect(history.queries[1].item, const MediaItemId('102.0'));
+      expect(history.queries[1].before, 48);
+      expect(history.queries[2].item, const MediaItemId('198.0'));
+
+      history.release();
+      await pumpEventQueue();
+      expect(gallery.itemAt(54), isNotNull);
+      expect(gallery.itemAt(53), isNull);
+      expect(gallery.itemAt(246), isNotNull);
+      expect(gallery.itemAt(247), isNull);
+      expect(gallery.count, 300);
+      // Indexes did not move: an entry is where it was.
+      expect(gallery.indexOf(const MediaItemId('150.0')), 150);
+    });
+
+    test('far from an edge, nothing loads', () async {
+      final gallery = galleryAt(150);
+      await gallery.open();
+      gallery.loadAround(150);
+      expect(history.queries, hasLength(1));
+    });
+
+    test('an exhausted side asks nothing', () async {
+      final gallery = galleryAt(30, count: 60);
+      await gallery.open();
+      gallery
+        ..loadAround(0)
+        ..loadAround(59);
+      expect(history.queries, hasLength(1));
+      expect(gallery.state.data.skippedBefore, 0);
+      expect(gallery.state.data.skippedAfter, 0);
+    });
+  });
+
+  group('live changes', () {
+    test(
+      'an arrival after the newest raises the count; the indexes stay',
+      () async {
+        final gallery = galleryAt(150);
+        await gallery.open();
+        var told = 0;
+        gallery.addListener(() => told++);
+
+        history.lists[ChatMediaFilter.pictures]!.add(_entry(300));
+        history.changed();
+        await pumpEventQueue();
+
+        expect(told, greaterThan(0));
+        expect(gallery.count, 301);
+        expect(gallery.indexOf(const MediaItemId('150.0')), 150);
+      },
+    );
+
+    test('an arrival inside the window moves what is after it', () async {
+      final gallery = galleryAt(150);
+      await gallery.open();
+
+      history.lists[ChatMediaFilter.pictures]!.insert(140, _entry(139, 1));
+      history.changed();
+      await pumpEventQueue();
+
+      expect(gallery.count, 301);
+      expect(gallery.indexOf(const MediaItemId('150.0')), 151);
+      expect(gallery.indexOf(const MediaItemId('139.1')), 140);
+    });
+
+    test('the entry shown removed is reported, so the viewer closes', () async {
+      final gallery = galleryAt(150);
+      await gallery.open();
+      gallery.loadAround(160);
+
+      history.lists[ChatMediaFilter.pictures]!.removeAt(160);
+      history.changed();
+      await pumpEventQueue();
+
+      expect(gallery.state.data.shownRemoved, isTrue);
+    });
+
+    test('another entry removed: the count falls, nothing closes', () async {
+      final gallery = galleryAt(150);
+      await gallery.open();
+
+      history.lists[ChatMediaFilter.pictures]!.removeAt(10);
+      history.changed();
+      await pumpEventQueue();
+
+      expect(gallery.count, 299);
+      expect(gallery.state.data.shownRemoved, isFalse);
+      expect(gallery.indexOf(const MediaItemId('150.0')), 149);
+    });
+  });
+
+  test('the strip group is the held entries of one message', () async {
+    history = FakeChatMediaHistory({
+      ChatMediaFilter.pictures: [
+        _entry(0),
+        _entry(1),
+        _entry(1, 1),
+        _entry(1, 2),
+        _entry(2),
+      ],
+    });
+    final gallery = ChatMediaGallery(
+      chatId: 'chat-1',
+      anchor: _entry(1, 1),
+      message: [_entry(1), _entry(1, 1), _entry(1, 2)],
+      history: history,
+    );
+    addTearDown(gallery.dispose);
+    await gallery.open();
+
+    expect(gallery.state.data.groupOf(2), isNotNull);
+    expect(gallery.state.data.groupOf(2)!.start, 1);
+    expect(gallery.state.data.groupOf(2)!.length, 3);
+    expect(gallery.state.data.groupOf(0)!.length, 1);
+  });
+
+  test('disposed while a load runs: its answer changes nothing and throws '
+      'nothing', () async {
+    history = FakeChatMediaHistory({ChatMediaFilter.pictures: _list(10)});
+    final gallery = ChatMediaGallery(
+      chatId: 'chat-1',
+      anchor: _entry(5),
+      message: [_entry(5)],
+      history: history,
+    );
+    history.hold = true;
+    final opening = gallery.open(budget: Duration.zero);
+    await opening;
+    gallery.dispose();
+
+    history.release();
+    await pumpEventQueue();
+    expect(gallery.state.data.paging, isTrue);
+  });
+}
