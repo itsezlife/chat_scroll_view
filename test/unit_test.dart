@@ -172,6 +172,7 @@ import 'widgets/chat_spoiler_selection_test.dart'
 import 'widgets/chat_stitch_animate_test.dart' as chat_stitch_animate_test;
 import 'widgets/chat_streaming_body_test.dart' as chat_streaming_body_test;
 import 'widgets/chat_tail_fold_test.dart' as chat_tail_fold_test;
+import 'widgets/chat_tail_refetch_test.dart' as chat_tail_refetch_test;
 import 'widgets/chat_tap_dismiss_toggle_regression_test.dart'
     as chat_tap_dismiss_toggle_regression_test;
 import 'widgets/chat_tap_highlight_test.dart' as chat_tap_highlight_test;
@@ -485,6 +486,7 @@ void main() {
   );
   group('widgets/chat_tap_highlight_test.dart', chat_tap_highlight_test.main);
   group('widgets/chat_tail_fold_test.dart', chat_tail_fold_test.main);
+  group('widgets/chat_tail_refetch_test.dart', chat_tail_refetch_test.main);
   group(
     'widgets/chat_tap_highlight_text_selection_test.dart',
     chat_tap_highlight_text_selection_test.main,

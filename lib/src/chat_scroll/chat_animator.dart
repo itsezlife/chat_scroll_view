@@ -118,6 +118,7 @@ class ChatAnimator implements ChatScrollAnimator {
     /// this returns true.
     required bool Function(int id) isDestinationReady,
 
+
     /// Ask the host/viewport to fetch an around-target destination window
     /// for the navigation load-gate.
     required void Function(int targetId) requestDestinationWindow,
@@ -139,6 +140,11 @@ class ChatAnimator implements ChatScrollAnimator {
     /// Bake dual-translate at final progress and clear stitch capture on normal
     /// stitch completion. Render-owned.
     required void Function(StitchCancelSnapshot snapshot) onStitchComplete,
+    /// The id a flight to [id] lands on: [id], or the known newest when [id]
+    /// lies past it (the same clamp a jump gets). Read again while the
+    /// load-gate waits, since the known newest can move back under a flight
+    /// (a fetch confirms the newest positions empty).
+    int Function(int id)? clampTarget,
     Duration highlightDuration = const Duration(
       milliseconds: highlightHoldDurationMs,
     ),
@@ -155,6 +161,7 @@ class ChatAnimator implements ChatScrollAnimator {
        _isHighlightReady = isHighlightReady,
        _shouldDropPendingHighlight = shouldDropPendingHighlight,
        _isDestinationReady = isDestinationReady,
+       _clampTarget = clampTarget,
        _requestDestinationWindow = requestDestinationWindow,
        _clearDestinationWindow = clearDestinationWindow,
        _markNeedsPaint = markNeedsPaint,
@@ -217,6 +224,7 @@ class ChatAnimator implements ChatScrollAnimator {
   final bool Function(int id) _isHighlightReady;
   final bool Function(int id) _shouldDropPendingHighlight;
   final bool Function(int id) _isDestinationReady;
+  final int Function(int id)? _clampTarget;
   final void Function(int targetId) _requestDestinationWindow;
   final VoidCallback _clearDestinationWindow;
   final VoidCallback _markNeedsPaint;
@@ -653,6 +661,7 @@ class ChatAnimator implements ChatScrollAnimator {
     if (animateCompleter == null || !loadGateWaiting || _pathStarted) {
       return;
     }
+    _retargetPastTail();
 
     if (!_isDestinationReady(animateTargetId)) {
       Log.fine(.animate, 'path.loadGate.stillUnready', {
@@ -742,7 +751,28 @@ class ChatAnimator implements ChatScrollAnimator {
   /// built.
   bool _shouldUseClosePath(double? offsetToTarget) => offsetToTarget != null;
 
+  /// Moves the flight onto the known newest when its target lies past it
+  /// ([clampTarget]). Returns whether the target changed.
+  ///
+  /// A flight to the newest can outlive the newest: the gate fetches the
+  /// tail, the fetch confirms its last positions empty (rows the source no
+  /// longer serves) and the known newest moves back. Waiting on the empty
+  /// position left a scroll to the bottom that never moved.
+  bool _retargetPastTail() {
+    final clamped = _clampTarget?.call(animateTargetId);
+    if (clamped == null || clamped == animateTargetId) return false;
+    Log.fine(.animate, 'path.pastTail', {
+      'target': animateTargetId,
+      'newest': clamped,
+    });
+    animateTargetId = clamped;
+    _controller.syncNavigationPlacementTarget(clamped);
+    if (loadGateWaiting) _requestDestinationWindow(clamped);
+    return true;
+  }
+
   void _tryBeginPath() {
+    _retargetPastTail();
     if (!_isDestinationReady(animateTargetId)) {
       Log.fine(.animate, 'path.loadGate.wait', {
         'target': animateTargetId,
@@ -968,6 +998,7 @@ class ChatAnimator implements ChatScrollAnimator {
     if (animateCompleter == null) return 0;
 
     if (loadGateWaiting) {
+      _retargetPastTail();
       if (!_isDestinationReady(animateTargetId)) {
         // Still unready — do **not** markNeedsLayout every tick (that makes
         // pumpAndSettle hang forever). Data notify schedules layout.

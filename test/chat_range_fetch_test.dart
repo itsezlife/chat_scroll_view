@@ -346,7 +346,9 @@ void main() {
     test('does not tombstone trailing nulls past highest returned id', () {
       fakeAsync((async) {
         final chunks = <int, ChatScrollChunk>{};
-        // Chunk 0: ids 0..63. Return only through 40; leave 41..50 as live tail.
+        // Chunk 0: ids 0..63. Return only through 40; 41..50 are written
+        // while the request is out, so its answer predates them.
+        int? unconfirmedThrough;
         final fetch = ChatRangeFetch(
           chunks: () => chunks,
           fetchRange: ({required fromId, required toId}) async =>
@@ -355,10 +357,11 @@ void main() {
               ],
           notifyDataChanged: () {},
           isDisposed: () => false,
-          unconfirmedTailThroughId: () => 50,
+          unconfirmedTailThroughId: () => unconfirmedThrough,
         );
 
         fetch.requestChunks(0, 0);
+        unconfirmedThrough = 50;
         async.elapse(Duration.zero);
 
         final chunk = chunks[0]!;
@@ -375,6 +378,38 @@ void main() {
         expect(chunk.isAbsentSlot(50), isFalse);
       });
     });
+
+    test(
+      'an answer to a request sent after the rows were written is final',
+      () {
+        fakeAsync((async) {
+          final chunks = <int, ChatScrollChunk>{};
+          int? answeredThrough;
+          // The engine wrote through 50 before the request; the source
+          // returns only through 40 (it does not serve the rest).
+          final fetch = ChatRangeFetch(
+            chunks: () => chunks,
+            fetchRange: ({required fromId, required toId}) async =>
+                <IChatMessage>[
+                  for (var id = fromId; id <= 40; id++) _StubMessage(id),
+                ],
+            notifyDataChanged: () {},
+            isDisposed: () => false,
+            unconfirmedTailThroughId: () => 50,
+            onFetchSuccess: (maxReturned, {answeredThroughId}) =>
+                answeredThrough = answeredThroughId,
+          );
+
+          fetch.requestChunks(0, 0);
+          async.elapse(Duration.zero);
+
+          final chunk = chunks[0]!;
+          expect(chunk.isAbsentSlot(45), isTrue);
+          expect(chunk.isAbsentSlot(50), isTrue);
+          expect(answeredThrough, 50);
+        });
+      },
+    );
 
     test('still marks interior deletes below maxReturned as absent', () {
       fakeAsync((async) {

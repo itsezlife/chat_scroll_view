@@ -98,8 +98,9 @@ abstract class ChatDataSource {
   bool _reachedNewest = false;
 
   /// Highest id advanced by [insertMessage] / [insertMessages] that a later
-  /// range fetch may still omit (stale backend / race). Absent-marking must
-  /// not tombstone `(maxReturned, through]` while this is set.
+  /// range fetch may still omit (stale backend / race). Absent-marking spares
+  /// `(maxReturned, through]` only for a fetch that went out before the
+  /// rows were written; a fetch that asked for them confirms this mark.
   int? _unconfirmedTailThroughId;
 
   /// Lowest message id the data source has seen so far. `null` until the
@@ -288,6 +289,30 @@ abstract class ChatDataSource {
     );
   }
 
+  /// The tail's fields of a navigation event (`ChatNavigationOp`): the
+  /// newest known position and whether its message is loaded, the chunks
+  /// held, the rows the host owns there (the provisional rows, [identityOf],
+  /// with the first one's position, and the held rows, [holdRow]), and the
+  /// newest row the engine wrote that no fetch has confirmed yet. Ids and
+  /// counts only.
+  @internal
+  Map<String, Object> get navigationTailFields {
+    final newest = _newestKnownId;
+    final identity = identityOf;
+    final positions = identity == null
+        ? const <int>[]
+        : _provisionalTail(identity, emptyStart: 0).positions;
+    return {
+      'newestId': ?newest,
+      'newestLoaded': newest != null && getMessage(newest) != null,
+      'chunksHeld': _chunks.length,
+      'provisional': positions.length,
+      if (positions.isNotEmpty) 'firstProvisionalId': positions.first,
+      'held': _$held.length,
+      'unconfirmedThrough': ?_unconfirmedTailThroughId,
+    };
+  }
+
   /// Whether eviction keeps the chunk at [index]: it holds the provisional
   /// tail ([provisionalChunks]) or a held row ([holdRow]). Either exists only
   /// here, and a refetch could not bring it back.
@@ -307,7 +332,21 @@ abstract class ChatDataSource {
 
   /// Drops the chunk at [index] from the cache (LRU eviction).
   @internal
-  void evictChunk(int index) => _chunks.remove(index);
+  void evictChunk(int index) {
+    final chunk = _chunks.remove(index);
+    if (chunk == null) return;
+    var rows = 0;
+    for (final message in chunk.messages) {
+      if (message != null) rows++;
+    }
+    if (rows > 0) _$evictedRows[index] = rows;
+  }
+
+  /// The rows each evicted chunk held, by chunk index, until a fetch of it
+  /// lands: a source that serves fewer back lost rows the chat showed, which
+  /// the fetch reports (`ChatNavigationOp.rowsUnserved`). One count per
+  /// chunk a session evicts, so it stays small.
+  final Map<int, int> _$evictedRows = <int, int>{};
 
   /// Stores [chunk] at [index], replacing any chunk held there.
   ///
@@ -740,12 +779,32 @@ abstract class ChatDataSource {
     }
   }
 
-  void _onRangeFetchSuccess(int? maxReturnedId) {
+  // A fetch confirms the unconfirmed tail when it returns its newest row, or
+  // when it asked for that row after the row was written
+  // ([answeredThroughId]) and no row was written since: the source's answer
+  // is then final for every row up to it, whether it returned them or not.
+  void _onRangeFetchSuccess(int? maxReturnedId, {int? answeredThroughId}) {
     final through = _unconfirmedTailThroughId;
-    if (through == null) return;
-    if (maxReturnedId != null && maxReturnedId >= through) {
+    if (through != null &&
+        ((maxReturnedId != null && maxReturnedId >= through) ||
+            (answeredThroughId != null && answeredThroughId >= through))) {
       _unconfirmedTailThroughId = null;
     }
+    _retractNewestPastAbsentTip();
+  }
+
+  // A fetch that confirms the newest position empty (rows the engine wrote
+  // that the source does not serve, or a tip deleted at the source) moves
+  // the newest back to the last position that is not confirmed absent, as a
+  // removal does. Left in place, the known tail ends past every row: the
+  // tail pin has no newest row to hold, the viewport never reads as at the
+  // tail, and a scroll to the newest aims at nothing.
+  void _retractNewestPastAbsentTip() {
+    final newest = _newestKnownId;
+    if (newest == null || !_isConfirmedAbsent(newest)) return;
+    final present = _previousPresentId(newest);
+    if (present == null) return;
+    seedBoundaries(newestKnownId: present);
   }
 
   bool _isConfirmedAbsent(int id) {
@@ -1242,6 +1301,7 @@ abstract class ChatDataSource {
     // A held row exists only here: a fetch never writes its slot.
     skipFetchUpsert: (id) => _isConfirmedAbsent(id) || _$held.contains(id),
     applyInsideTail: _applyFetchedInsideTail,
+    takeEvictedRowCount: _$evictedRows.remove,
   );
 
   /// Check visible chunk range and fetch missing/dirty data.
@@ -1541,6 +1601,7 @@ abstract class ChatDataSource {
     _mutationListeners.clear();
     _removalStaging.clear();
     _chunks.clear();
+    _$evictedRows.clear();
     _disposed = true;
   }
 }

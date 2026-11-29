@@ -2,8 +2,11 @@ import 'dart:async';
 import 'dart:developer' as dev;
 import 'dart:math' as math;
 
+import 'package:chat_scroll_view/src/chat_scroll/chat_navigation_diagnostics.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_chunk.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_common.dart';
+import 'package:content_model/content_model.dart'
+    show ChatCorrelation, ChatDiagnostics, ChatEventCategory, ChatEventLevel;
 import 'package:flutter/foundation.dart';
 
 /// Range-fetch state machine for [ChatDataSource].
@@ -25,9 +28,10 @@ class ChatRangeFetch {
     required VoidCallback notifyDataChanged,
     required bool Function() isDisposed,
     int? Function()? unconfirmedTailThroughId,
-    void Function(int? maxReturnedId)? onFetchSuccess,
+    void Function(int? maxReturnedId, {int? answeredThroughId})? onFetchSuccess,
     bool Function(int id)? skipFetchUpsert,
     List<IChatMessage> Function(List<IChatMessage> messages)? applyInsideTail,
+    int? Function(int chunkIndex)? takeEvictedRowCount,
   }) : _chunks = chunks,
        _fetchRange = fetchRange,
        _notifyDataChanged = notifyDataChanged,
@@ -35,7 +39,8 @@ class ChatRangeFetch {
        _unconfirmedTailThroughId = unconfirmedTailThroughId,
        _onFetchSuccess = onFetchSuccess,
        _skipFetchUpsert = skipFetchUpsert,
-       _applyInsideTail = applyInsideTail;
+       _applyInsideTail = applyInsideTail,
+       _takeEvictedRowCount = takeEvictedRowCount;
 
   static final math.Random _rnd = math.Random();
 
@@ -48,7 +53,8 @@ class ChatRangeFetch {
   final VoidCallback _notifyDataChanged;
   final bool Function() _isDisposed;
   final int? Function()? _unconfirmedTailThroughId;
-  final void Function(int? maxReturnedId)? _onFetchSuccess;
+  final void Function(int? maxReturnedId, {int? answeredThroughId})?
+  _onFetchSuccess;
   final bool Function(int id)? _skipFetchUpsert;
 
   /// Applies the returned rows that land inside the provisional tail through
@@ -57,6 +63,11 @@ class ChatRangeFetch {
   /// an outgoing row the server does not know yet.
   final List<IChatMessage> Function(List<IChatMessage> messages)?
   _applyInsideTail;
+
+  /// The rows the chunk at an index held when it was evicted, taken (read
+  /// and forgotten) when a fetch of it lands: fewer rows back is a warning,
+  /// since the source no longer serves rows the chat showed.
+  final int? Function(int chunkIndex)? _takeEvictedRowCount;
 
   Object? _fetchToken;
   int _fetchRetryStep = 0;
@@ -260,6 +271,12 @@ class ChatRangeFetch {
     final chunks = _chunks();
     final token = Object();
     _fetchToken = token;
+    // The newest row the engine wrote that no fetch has returned yet, as of
+    // this request: the source is asked for it, so its answer is final for
+    // every unconfirmed row up to here. Only rows written after the request
+    // went out may be missing from a stale answer.
+    final askedThrough = _unconfirmedTailThroughId?.call();
+    final startedAt = Stopwatch()..start();
     // Compute the network range before notifying listeners — a synchronous
     // listener that calls `cancelFetch()` / `invalidate()` resets the range,
     // and we must not dispatch a request derived from the post-cancel state.
@@ -308,6 +325,19 @@ class ChatRangeFetch {
       'absent-slot marking. See fetchRange doc and ChatScrollChunk.isFullChunkRange.',
     );
 
+    ChatDiagnostics.current.emit(
+      ChatEventLevel.debug,
+      ChatEventCategory.navigation,
+      ChatNavigationOp.chunkRequested,
+      fields: () => {
+        'fromId': fromId,
+        'toId': toId,
+        'chunks': fetchingChunks.length,
+        'attempt': _fetchRetryStep,
+        'unconfirmedThrough': ?askedThrough,
+      },
+    );
+
     request.then(
       (messages) {
         if (_fetchToken != token) return; // cancelled or replaced
@@ -341,9 +371,15 @@ class ChatRangeFetch {
         // The full-chunk boundary invariant (fromId aligned to a chunk
         // boundary) guarantees the server was given the opportunity to return
         // every ID in [fromId, toId]. Any null slot was not returned and
-        // therefore does not exist — except for the unconfirmed live tail
-        // past the highest returned id (recent inserts whose refetch may still
-        // be stale). Those stay unloaded so scroll-to-newest can refill.
+        // therefore does not exist — except for rows of the unconfirmed live
+        // tail past the highest returned id that were written after this
+        // request went out (the answer may predate them). Those stay
+        // unloaded so scroll-to-newest can refill. A row the engine wrote
+        // before the request (an insert whose chunk was evicted since) was
+        // asked for, and an answer without it is final: sparing it too left
+        // it unloaded for good and refetched on every poll, a run of
+        // placeholder rows at the tail that never resolved and a scroll to
+        // the newest that waited on them forever.
         //
         // `upsertMessage` / `upsertMessages` call `clearAbsentSlot` when
         // writing a slot, so a realtime insert at a previously-absent ID
@@ -352,28 +388,78 @@ class ChatRangeFetch {
             ? null
             : messages.map((m) => m.id).reduce(math.max);
         final unconfirmedThrough = _unconfirmedTailThroughId?.call();
+        final returnedPerChunk = <int, int>{};
+        for (final msg in messages) {
+          final ci = ChatScrollChunk.chunkOf(msg.id);
+          returnedPerChunk[ci] = (returnedPerChunk[ci] ?? 0) + 1;
+        }
+        var absent = 0;
         for (final ci in fetchingChunks) {
           final chunk = chunks[ci];
           if (chunk == null) continue;
+          var unconfirmedMissing = 0;
+          int? firstMissing;
           for (var slot = 0; slot < ChatScrollChunk.kSize; slot++) {
             if (chunk.messages[slot] != null) continue;
             final id = chunk.firstId + slot;
             if (id < fromId || id > toId) continue;
+            final pastReturned = maxReturned == null || id > maxReturned;
             if (unconfirmedThrough != null &&
-                maxReturned != null &&
-                id > maxReturned &&
-                id <= unconfirmedThrough) {
+                id <= unconfirmedThrough &&
+                pastReturned &&
+                (askedThrough == null || id > askedThrough)) {
               continue;
             }
-            if (unconfirmedThrough != null &&
-                maxReturned == null &&
-                id <= unconfirmedThrough) {
-              continue;
+            if (askedThrough != null && id <= askedThrough && pastReturned) {
+              unconfirmedMissing++;
+              firstMissing ??= id;
             }
+            if (!chunk.isAbsentSlot(slot)) absent++;
             chunk.markAbsentSlot(slot);
           }
+          final returned = returnedPerChunk[ci] ?? 0;
+          final heldBefore = _takeEvictedRowCount?.call(ci);
+          if (unconfirmedMissing > 0 ||
+              (heldBefore != null && returned < heldBefore)) {
+            ChatDiagnostics.current.emit(
+              ChatEventLevel.warning,
+              ChatEventCategory.navigation,
+              ChatNavigationOp.rowsUnserved,
+              correlation: switch (firstMissing) {
+                final id? => ChatCorrelation(scrollId: '$id'),
+                null => ChatCorrelation.none,
+              },
+              fields: () => {
+                'chunk': ci,
+                'returned': returned,
+                'heldBeforeEviction': ?heldBefore,
+                'unconfirmedMissing': unconfirmedMissing,
+                'unconfirmedThrough': ?askedThrough,
+              },
+            );
+          }
         }
-        _onFetchSuccess?.call(maxReturned);
+        _onFetchSuccess?.call(
+          maxReturned,
+          answeredThroughId:
+              askedThrough != null &&
+                  askedThrough >= fromId &&
+                  askedThrough <= toId
+              ? askedThrough
+              : null,
+        );
+        ChatDiagnostics.current.emit(
+          ChatEventLevel.debug,
+          ChatEventCategory.navigation,
+          ChatNavigationOp.chunkServed,
+          fields: () => {
+            'fromId': fromId,
+            'toId': toId,
+            'rows': messages.length,
+            'absent': absent,
+            'durationMs': startedAt.elapsedMilliseconds,
+          },
+        );
 
         for (final ci in fetchingChunks) {
           final chunk = chunks[ci];
@@ -414,6 +500,18 @@ class ChatRangeFetch {
 
         // Retry with backoff.
         final delay = nextRetryDelay(_fetchRetryStep);
+        ChatDiagnostics.current.emit(
+          ChatEventLevel.warning,
+          ChatEventCategory.navigation,
+          ChatNavigationOp.chunkFailed,
+          fields: () => {
+            'fromId': fromId,
+            'toId': toId,
+            'attempt': _fetchRetryStep,
+            'retryInMs': delay.inMilliseconds,
+            'error': error.runtimeType.toString(),
+          },
+        );
         _fetchRetryStep++;
         _retryTimer = Timer(delay, _executeFetch);
       },

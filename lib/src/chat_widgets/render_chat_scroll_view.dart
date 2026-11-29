@@ -12,6 +12,7 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_data_source.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_day_header_delegate.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_floating_header_controller.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_mutations.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_navigation_diagnostics.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_overscroll_sink.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_rebase_diagnostics.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_row_chrome_delegate.dart';
@@ -275,6 +276,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
         return status.isAbsent || status.isError;
       },
       isDestinationReady: (id) => _dataSource.getMessage(id) != null,
+      clampTarget: _clampJumpTarget,
       requestDestinationWindow: (id) {
         final prev = _chunkFetchScheduler.navigationDestinationChunk;
         _chunkFetchScheduler.setNavigationDestinationId(id);
@@ -1011,6 +1013,22 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
         anchorChunkIndex: () =>
             ChatScrollChunk.chunkOf(_controller.anchorMessageId),
       );
+
+  /// Reports placeholder rows on screen to the navigation diagnostics: when
+  /// they come, when a run of them stays, when they go.
+  final ChatPlaceholderWatch _placeholderWatch = ChatPlaceholderWatch();
+
+  /// Seats the scrollbar grab made since it started, for its end event.
+  int _scrollbarGrabJumps = 0;
+
+  void _watchPlaceholders() {
+    final range = _controller.visibleRange.value;
+    _placeholderWatch.afterLayout(
+      _dataSource,
+      firstId: range?.firstId,
+      lastId: range?.lastId,
+    );
+  }
 
   /// Floating day-header state, scan, and divider fade math —
   /// [ChatFloatingHeaderController]. The render object owns the header
@@ -1918,6 +1936,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
       _rowChromeTransitions?.dispose();
       _rowChromeTransitions = null;
       _chunkFetchScheduler.onDetach();
+      _placeholderWatch.stop();
       _pinTailOnJump = false;
       _pendingTailPinUntilSettled = false;
       _userPreemptedTailSettle = false;
@@ -3280,6 +3299,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     Trace.begin(TraceSection.layoutPublish);
     _updateScrollSemantics();
     _publishControllerState();
+    _watchPlaceholders();
     _updateFloatingHeader();
     _animator.tryArmPendingHighlight();
 
@@ -3417,6 +3437,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     _chunkFetchScheduler.onLayoutCleared();
     _updateScrollSemantics();
     _publishControllerState();
+    _watchPlaceholders();
   }
 
   /// Build + lay out + position children fanning out from the anchor, in a
@@ -5998,6 +6019,17 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
         if (scrollbar.tryStartGrab(event) case final press?) {
           _cancelFling();
           _controller.releaseNavigationPlacement();
+          _scrollbarGrabJumps = 0;
+          ChatDiagnostics.current.emit(
+            ChatEventLevel.debug,
+            ChatEventCategory.navigation,
+            ChatNavigationOp.scrollbarGrab,
+            fields: () => {
+              'phase': 'start',
+              'press': press.name,
+              'anchorId': _controller.anchorMessageId,
+            },
+          );
           _ensureTicker();
           markNeedsPaint();
           if (press == ChatScrollbarPress.track) {
@@ -6700,6 +6732,18 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     if (!_scrollbarRuntime.isGrabbing) return;
     _scrollbarRuntime.endGrab();
     _controller.releaseNavigationPlacement();
+    final jumps = _scrollbarGrabJumps;
+    ChatDiagnostics.current.emit(
+      ChatEventLevel.debug,
+      ChatEventCategory.navigation,
+      ChatNavigationOp.scrollbarGrab,
+      fields: () => {
+        'phase': 'end',
+        'anchorId': _controller.anchorMessageId,
+        'jumps': jumps,
+        ..._dataSource.navigationTailFields,
+      },
+    );
     _ensureTicker();
     markNeedsPaint();
   }
@@ -6736,6 +6780,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
   /// the inverse of the thumb-progress mapping of [_scrollbarBandMetrics],
   /// so the pointer and the painted thumb agree.
   void _dragScrollbarTo(ChatScrollbarGrabPosition position) {
+    _scrollbarGrabJumps++;
     if (LogCategory.scrollbar.enabled) {
       final current = _computeScrollbarProgress();
       _scrollbarEvent('drag', {
@@ -7542,6 +7587,7 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     _ticker?.dispose();
     _ticker = null;
     _chunkFetchScheduler.dispose();
+    _placeholderWatch.stop();
     _drag?.dispose();
     _handoff.disposeOverlayDrag();
     _drag = null;
