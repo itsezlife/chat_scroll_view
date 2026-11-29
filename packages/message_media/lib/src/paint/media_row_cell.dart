@@ -2,6 +2,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
+import 'package:message_media/src/chrome/media_viewer_fade.dart';
 import 'package:message_media/src/layout/media_corner_radii.dart';
 import 'package:message_media/src/layout/media_file_row.dart';
 import 'package:message_media/src/layout/media_layout.dart';
@@ -25,9 +26,14 @@ import 'package:mpx_core/mpx_core.dart';
 ///
 /// | Row | Picture drawn | Box |
 /// | --- | --- | --- |
-/// | no picture | — | the disc, the control over it in the disc's colours |
-/// | picture | not yet, or never (no decoder for its form) | the box fill in the thumbnail's corners, the disc centred on it, the control in the disc's colours |
-/// | picture | a preview or more | the picture, the stock control over it |
+/// | not boxed | — | the disc, the control over it in the disc's colours |
+/// | boxed | not yet, never (no decoder for its form), or none to draw (a type that is no picture) | the box fill in the thumbnail's corners where the policy fills an empty box, the disc centred on it, the control in the disc's colours |
+/// | boxed, a picture | a preview or more | the picture, the stock control over it |
+///
+/// Which rows are boxed is the policy's (`MediaFileStackPolicy.box`):
+/// every row on Android, so a file with nothing to show sits in a box as
+/// large as a thumbnail; the desktop leaves an empty box unfilled, so such
+/// a row shows its disc alone.
 ///
 /// The control in the disc's colours is filled with the disc's colour and
 /// draws its icon and arc in the disc's icon colour, so the disc's file
@@ -36,6 +42,14 @@ import 'package:mpx_core/mpx_core.dart';
 /// comes would draw an empty square, and the stock control's dark disc
 /// would dim the file disc. The colours are the host's for the message's
 /// side ([MediaFileRowColors]).
+///
+/// ## Under the viewer
+///
+/// While the media viewer stands over the row's item, the box alone is
+/// hidden ([MediaViewerSourceScope]): the viewer's flight starts from the
+/// box and lands on it, and the name, the info line and the caption stay
+/// drawn through the open and the close. A host's own row cell reads the
+/// same scope.
 ///
 /// ## Drawing
 ///
@@ -175,16 +189,10 @@ class MediaRowCell extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final mirrored =
-        row.mirrorsInRtl && Directionality.of(context) == TextDirection.rtl;
-    Rect place(Rect rect) => mirrored
-        ? Rect.fromLTWH(
-            size.width - rect.right,
-            rect.top,
-            rect.width,
-            rect.height,
-          )
-        : rect;
+    final direction = Directionality.of(context);
+    final mirrored = row.mirrorsInRtl && direction == TextDirection.rtl;
+    Rect place(Rect rect) =>
+        row.placed(rect, width: size.width, direction: direction);
     final type = MediaLayoutText.of(context);
     final base = type.style;
     final strings = type.strings;
@@ -215,7 +223,13 @@ class MediaRowCell extends StatelessWidget {
                         mirrored: mirrored,
                       )
                     : BorderRadius.circular(row.leading.shortestSide / 2),
-                child: _box(context, preset),
+                // The viewer's copy stands over the box alone: the
+                // name, the info and the link lines stay drawn beside it.
+                child: Opacity(
+                  key: const ValueKey('viewer-source'),
+                  opacity: MediaViewerSourceScope.hiddenOf(context) ? 0 : 1,
+                  child: _box(context, preset),
+                ),
               ),
             ),
             Positioned.fromRect(
@@ -297,11 +311,16 @@ class MediaRowCell extends StatelessWidget {
       scope: ContentAssetProvider.maybeOf(context)?.media,
       downloadContext: downloadContext,
       builder: (context, state, _) {
-        final drawn = row.hasThumbnail && state.stage != AssetStage.none;
+        // A box draws a picture only for a file that has one: a type that
+        // is no picture keeps its disc, however much of it is here.
+        final drawn =
+            row.hasThumbnail &&
+            MediaFileStackPolicy.hasThumbnail(item) &&
+            state.stage != AssetStage.none;
         return Stack(
           fit: StackFit.expand,
           children: [
-            if (row.hasThumbnail && !drawn)
+            if (row.hasThumbnail && !drawn && policy.box.fillsEmptyBox)
               ColoredBox(
                 key: const ValueKey('file-box'),
                 color: boxColor ?? disc.withValues(alpha: 0.15),

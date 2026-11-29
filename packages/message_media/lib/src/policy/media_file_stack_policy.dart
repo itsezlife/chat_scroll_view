@@ -470,6 +470,45 @@ final class MediaFileTimeGrowth {
   int get hashCode => Object.hash(reserve, wrapGrowth, inlineGrowth);
 }
 
+// --- Row box ---
+
+/// Which file rows draw their box (a square as large as a thumbnail, the
+/// disc centred in it) and whether the box is filled while no picture is
+/// drawn in it.
+///
+/// | Rule | Boxed rows | Box while no picture is drawn |
+/// | --- | --- | --- |
+/// | [everyRow] | every row, a file with nothing to show too | filled, the disc on it |
+/// | [pictures] | a picture file (`image/*`, `video/mp4`) or one carrying a thumbnail | filled, the disc on it |
+/// | [thumbnails] | a file carrying a thumbnail | not filled: the disc alone |
+///
+/// A row that is not boxed is its disc alone, at the plain row's insets.
+enum MediaFileRowBox {
+  /// Every row is boxed, the Android preset: a stack's rows are boxes that
+  /// touch, whatever their files are.
+  everyRow(fillsEmptyBox: true),
+
+  /// A picture file or one carrying a thumbnail is boxed, the iOS preset.
+  pictures(fillsEmptyBox: true),
+
+  /// Only a file carrying a thumbnail is boxed and the box draws nothing
+  /// under a picture not drawn yet, the desktop preset: a row with nothing
+  /// to show is its disc.
+  thumbnails(fillsEmptyBox: false);
+
+  const MediaFileRowBox({required this.fillsEmptyBox});
+
+  /// Whether a boxed row fills its box while no picture is drawn in it.
+  final bool fillsEmptyBox;
+
+  /// Whether the row of [item] is boxed.
+  bool boxes(MediaItem item) => switch (this) {
+    everyRow => true,
+    pictures => MediaFileStackPolicy.hasThumbnail(item),
+    thumbnails => item.descriptor.thumbnail != null,
+  };
+}
+
 // --- Policy ---
 
 /// How a platform lays files out: one row per file in a vertical stack,
@@ -494,8 +533,10 @@ final class MediaFileTimeGrowth {
 /// | Time | last row + 12 or + 4 | — | — |
 /// | RTL | not mirrored | not mirrored | mirrored |
 ///
-/// A file has a thumbnail when its mime type is `image/*` or `video/mp4`, or
-/// its descriptor carries one ([hasThumbnail]).
+/// Which rows are boxes, as large as a thumbnail with the disc centred,
+/// is the policy's [box]: every row on Android, a picture file or one
+/// carrying a thumbnail on iOS ([hasThumbnail]), a file carrying a
+/// thumbnail on desktop.
 @immutable
 final class MediaFileStackPolicy {
   /// A policy of the given parts.
@@ -519,6 +560,7 @@ final class MediaFileStackPolicy {
     this.infoShowsExtension = false,
     this.tooltipWhenElided = false,
     this.mirrorsInRtl = false,
+    this.box = MediaFileRowBox.pictures,
   });
 
   /// The Android family's file rows.
@@ -577,6 +619,7 @@ final class MediaFileStackPolicy {
         nameMaxLinesWithThumbnail: 2,
         timeGrowth: const MediaFileTimeGrowth(),
         infoShowsExtension: true,
+        box: MediaFileRowBox.everyRow,
       );
 
   /// The iOS family's file rows.
@@ -657,6 +700,7 @@ final class MediaFileStackPolicy {
         footerLineHeight: 13,
         tooltipWhenElided: true,
         mirrorsInRtl: true,
+        box: MediaFileRowBox.thumbnails,
       );
 
   /// The bubble's width rule.
@@ -719,6 +763,9 @@ final class MediaFileStackPolicy {
 
   /// The thumbnail's corners.
   final MediaFileThumbCorners thumbCorners;
+
+  /// Which rows draw their box, and whether an empty box is filled.
+  final MediaFileRowBox box;
 
   /// Whether [item] draws a thumbnail: an `image/*` or `video/mp4` file, or
   /// one whose descriptor carries a thumbnail.
@@ -814,7 +861,7 @@ final class MediaFileStackPolicy {
       for (final item in items)
         (
           item: item,
-          thumbnail: hasThumbnail(item),
+          thumbnail: box.boxes(item),
           name: item.descriptor.fileName ?? '',
           info: infoTextOf(item, type.strings),
         ),
@@ -1013,6 +1060,7 @@ final class MediaFileStackPolicy {
     bool? mirrorsInRtl,
     MediaFileText? text,
     MediaFileThumbCorners? thumbCorners,
+    MediaFileRowBox? box,
   }) => MediaFileStackPolicy(
     width: width ?? this.width,
     plain: plain ?? this.plain,
@@ -1035,6 +1083,7 @@ final class MediaFileStackPolicy {
     mirrorsInRtl: mirrorsInRtl ?? this.mirrorsInRtl,
     text: text ?? this.text,
     thumbCorners: thumbCorners ?? this.thumbCorners,
+    box: box ?? this.box,
   );
 
   @override
@@ -1058,7 +1107,8 @@ final class MediaFileStackPolicy {
       other.tooltipWhenElided == tooltipWhenElided &&
       other.mirrorsInRtl == mirrorsInRtl &&
       other.text == text &&
-      other.thumbCorners == thumbCorners;
+      other.thumbCorners == thumbCorners &&
+      other.box == box;
 
   @override
   int get hashCode => Object.hashAll([
@@ -1081,5 +1131,6 @@ final class MediaFileStackPolicy {
     mirrorsInRtl,
     text,
     thumbCorners,
+    box,
   ]);
 }
