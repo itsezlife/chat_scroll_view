@@ -260,9 +260,9 @@ void main() {
       final video = MediaItem(
         id: const MediaItemId('v'),
         kind: MediaItemKind.video,
-        descriptor: ContentDescriptor(
+        descriptor: const ContentDescriptor(
           key: ContentKey.document('doc-v'),
-          size: const ContentSize(1, 1),
+          size: ContentSize(1, 1),
           fileName: 'v.mp4',
         ),
       );

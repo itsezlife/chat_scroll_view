@@ -478,9 +478,9 @@ final class MediaFileTimeGrowth {
 /// | Part | Android | iOS | Desktop |
 /// | --- | --- | --- | --- |
 /// | [width] | single: max text width, widened; stack: `min(list − 50 − avatar, 300)`; both ≤ content width | text + control area, ≤ content width | 268 to 430 |
-/// | [plain] | 56 high, 44 control at (14, 6), text at 67, name + 4, info + 27 | 65 high (insets 15, 9, 15, 12), 44 control at (18, 9), text at 70, centred | 60 high, padding (12, 8, 10, 8), 44 thumb, skip 11, name 12, status 34 |
-/// | [thumbnail] | 86 thumb at (4, 0), text at 100, name 8, info under it + 13 | 74 thumb at (14, 2), control area 86 | 84 high, padding (6, 6, 10, 6), 72 thumb, skip 14, name 11, status 31, link 55 |
-/// | [groupedPlain] / [groupedThumbnail] | 54 high, control at (14, 7) / 90 high, thumb at (4, 2) | as alone | padding (12, 5, 10, 5) / (6, 3, 10, 3), name 9 / 8, status 31 / 28, link 52 |
+/// | [plain] | 56 high, 44 control at (10, 6) (12 from the bubble's edge), text at 63, name + 4, info + 27 | 65 high (insets 15, 9, 15, 12), 44 control at (18, 9), text at 70, centred | 60 high, padding (12, 8, 10, 8), 44 thumb, skip 11, name 12, status 34 |
+/// | [thumbnail] | 86 thumb at (0, 0) (2 from the bubble's edge), text at 96, name 8, info under it + 13 | 74 thumb at (14, 2), control area 86 | 84 high, padding (6, 6, 10, 6), 72 thumb, skip 14, name 11, status 31, link 55 |
+/// | [groupedPlain] / [groupedThumbnail] | 54 high, control at (10, 7) / 86 high, thumbnails touching | as alone | padding (12, 5, 10, 5) / (6, 3, 10, 3), name 9 / 8, status 31 / 28, link 52 |
 /// | Name | 15, 2 lines, middle ellipsis, + 16 per extra line | 16, 1 line (2 with a thumbnail) | 13 semibold, 1 line, tooltip when elided |
 /// | Info | `"<size> <EXT>"`, 12 | size, 13, monospaced digits | size, 12 |
 /// | [thumbCorners] | leading from the cell, trailing 4 | 8 | 4 small / 12 large |
@@ -525,10 +525,15 @@ final class MediaFileStackPolicy {
   const MediaFileStackPolicy.android()
     : this(
         width: const MediaFileStackWidth.android(),
+        // The disc 12 from the bubble's edge and the text 53 after it; a
+        // thumbnail 2 from the edge (the media's own inset, so its outer
+        // corners are concentric with the bubble's), the text 10 after it.
+        // Horizontal values count from the media block, which sits at the
+        // corner policy's 2 inset.
         plain: const MediaFileRowMetrics(
           height: 56,
-          leading: Rect.fromLTWH(14, 6, 44, 44),
-          textLeft: 67,
+          leading: Rect.fromLTWH(10, 6, 44, 44),
+          textLeft: 63,
           trailingPadding: 41,
           nameTop: 10,
           infoTop: 33,
@@ -537,20 +542,20 @@ final class MediaFileStackPolicy {
         ),
         thumbnail: const MediaFileRowMetrics(
           height: 86,
-          leading: Rect.fromLTWH(4, 0, 86, 86),
-          textLeft: 100,
+          leading: Rect.fromLTWH(0, 0, 86, 86),
+          textLeft: 96,
           trailingPadding: 38,
           nameTop: 8,
           infoTop: 37,
           extraNameLineHeight: 16,
         ),
-        // A row inside a stack gives up 6 (3 with a thumbnail) at each side
-        // it shares with another row: the control or thumbnail keeps its
-        // size and the row stays around it.
+        // A row without a thumbnail inside a stack gives up 6 at each side
+        // it shares with another row: the disc keeps its size and the row
+        // stays around it. Thumbnails of a stack touch: each is its row.
         groupedPlain: const MediaFileRowMetrics(
           height: 54,
-          leading: Rect.fromLTWH(14, 7, 44, 44),
-          textLeft: 67,
+          leading: Rect.fromLTWH(10, 7, 44, 44),
+          textLeft: 63,
           trailingPadding: 41,
           nameTop: 11,
           infoTop: 34,
@@ -558,12 +563,12 @@ final class MediaFileStackPolicy {
           heightGrowsWithNameLines: true,
         ),
         groupedThumbnail: const MediaFileRowMetrics(
-          height: 90,
-          leading: Rect.fromLTWH(4, 2, 86, 86),
-          textLeft: 100,
+          height: 86,
+          leading: Rect.fromLTWH(0, 0, 86, 86),
+          textLeft: 96,
           trailingPadding: 38,
-          nameTop: 10,
-          infoTop: 39,
+          nameTop: 8,
+          infoTop: 37,
           extraNameLineHeight: 16,
         ),
         text: const MediaFileText(nameSize: 15, infoSize: 12),

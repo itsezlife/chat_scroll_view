@@ -14,10 +14,28 @@ import 'package:message_media/src/paint/middle_elided_text.dart';
 import 'package:message_media/src/policy/media_file_stack_policy.dart';
 import 'package:mpx_core/mpx_core.dart';
 
-/// The default file row cell: the file disc ([MediaFileDisc]) under the
-/// status control, or the thumbnail with the control centred on it, the name, the info line and, where the platform
-/// draws one, the link line, each where the file stack laid it out
-/// ([MediaFileRow]).
+/// The default file row cell: its box (the file disc ([MediaFileDisc])
+/// under the status control, or the thumbnail with the control centred on
+/// it), the name, the info line and, where the platform draws one, the link
+/// line, each where the file stack laid it out ([MediaFileRow]).
+///
+/// ## The box
+///
+/// Every row draws its box, whatever its file is and wherever it stands:
+///
+/// | Row | Picture drawn | Box |
+/// | --- | --- | --- |
+/// | no picture | — | the disc, the control over it in the disc's colours |
+/// | picture | not yet, or never (no decoder for its form) | the box fill in the thumbnail's corners, the disc centred on it, the control in the disc's colours |
+/// | picture | a preview or more | the picture, the stock control over it |
+///
+/// The control in the disc's colours is filled with the disc's colour and
+/// draws its icon and arc in the disc's icon colour, so the disc's file
+/// glyph shows only while the control shows nothing (the file is here, or
+/// was sent). Without it a picture row whose picture is late or never
+/// comes would draw an empty square, and the stock control's dark disc
+/// would dim the file disc. The colours are the host's for the message's
+/// side ([MediaFileRowColors]).
 ///
 /// ## Drawing
 ///
@@ -50,6 +68,8 @@ class MediaRowCell extends StatelessWidget {
     this.infoColor,
     this.linkColor,
     this.discColor,
+    this.discIconColor,
+    this.boxColor,
     this.skin,
     super.key,
   });
@@ -67,6 +87,9 @@ class MediaRowCell extends StatelessWidget {
         radii: data.cell.radii,
         neighbours: data.cell.neighbours,
         downloadContext: data.downloadContext,
+        discColor: data.fileRowColors?.disc,
+        discIconColor: data.fileRowColors?.discIcon,
+        boxColor: data.fileRowColors?.back,
         skin: MediaBoxCell.skinOf(data),
       );
 
@@ -123,9 +146,17 @@ class MediaRowCell extends StatelessWidget {
   /// The link line's colour; null is the name's.
   final Color? linkColor;
 
-  /// The fill of the file disc a row without a picture draws
-  /// ([MediaFileDisc]); null is the chrome palette's accent.
+  /// The fill of the file disc ([MediaFileDisc]) and of the status control
+  /// drawn on it; null is the chrome palette's accent.
   final Color? discColor;
+
+  /// The disc's file glyph and the control's icon and arc on the disc; null
+  /// is white.
+  final Color? discIconColor;
+
+  /// The fill of a picture row's box while no picture is drawn; null is the
+  /// disc's colour at 15 %.
+  final Color? boxColor;
 
   /// The look of the row's status control (the policy's chrome slots, the
   /// sent check, none on a failed send); null keeps the loading style's.
@@ -184,31 +215,7 @@ class MediaRowCell extends StatelessWidget {
                         mirrored: mirrored,
                       )
                     : BorderRadius.circular(row.leading.shortestSide / 2),
-                child: Stack(
-                  fit: StackFit.expand,
-                  children: [
-                    // A file without a picture shows the file disc, the
-                    // control over it while the bytes are not here.
-                    if (!row.hasThumbnail)
-                      MediaFileDisc(
-                        color:
-                            discColor ??
-                            ChromeThemeScope.paletteOf(context).accent,
-                      ),
-                    // The control takes no pointer: its taps are the view's
-                    // body part hits (`MediaPart.status`), arbitrated by the
-                    // viewport.
-                    IgnorePointer(
-                      child: ContentAssetView(
-                        content: item.descriptor.key,
-                        preset: preset,
-                        status: const MediaStatusMode.control(),
-                        downloadContext: downloadContext,
-                        skin: skin,
-                      ),
-                    ),
-                  ],
-                ),
+                child: _box(context, preset),
               ),
             ),
             Positioned.fromRect(
@@ -266,6 +273,70 @@ class MediaRowCell extends StatelessWidget {
     );
   }
 
+  /// The row's box: the picture with the stock control once a picture is
+  /// drawn; otherwise the box fill (a picture row), the disc, and the
+  /// control in the disc's colours (see the class's table).
+  Widget _box(BuildContext context, AssetPreset preset) {
+    final disc = discColor ?? ChromeThemeScope.paletteOf(context).accent;
+    final icon = discIconColor ?? const Color(0xFFFFFFFF);
+    final outer = MediaLoadingStyleScope.resolve(context);
+    final outerSkin = MediaLoadingStyleScope.skinOf(context);
+    final onDisc = outer.copyWith(
+      status: outer.status.copyWith(
+        discColor: disc,
+        iconColor: icon,
+        arcColor: icon,
+      ),
+    );
+    // The control within the box: the whole box for a disc row, centred on
+    // the thumbnail for a picture row.
+    final control = row.control.shift(-row.leading.topLeft);
+    return AssetLoadStateBuilder(
+      content: item.descriptor.key.mediaKey,
+      preset: preset,
+      scope: ContentAssetProvider.maybeOf(context)?.media,
+      downloadContext: downloadContext,
+      builder: (context, state, _) {
+        final drawn = row.hasThumbnail && state.stage != AssetStage.none;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            if (row.hasThumbnail && !drawn)
+              ColoredBox(
+                key: const ValueKey('file-box'),
+                color: boxColor ?? disc.withValues(alpha: 0.15),
+              ),
+            if (!drawn)
+              Positioned.fromRect(
+                key: const ValueKey('file-disc'),
+                rect: control,
+                child: MediaFileDisc(color: disc, iconColor: icon),
+              ),
+            // The control takes no pointer: its taps are the view's body
+            // part hits (`MediaPart.status`), arbitrated by the viewport.
+            // Its scope is always there (the style changes, not the tree),
+            // so the view keeps its element and binding when the picture
+            // arrives.
+            IgnorePointer(
+              key: const ValueKey('file-view'),
+              child: MediaLoadingStyleScope(
+                style: (_) => drawn ? outer : onDisc,
+                skin: outerSkin,
+                child: ContentAssetView(
+                  content: item.descriptor.key,
+                  preset: preset,
+                  status: const MediaStatusMode.control(),
+                  downloadContext: downloadContext,
+                  skin: skin,
+                ),
+              ),
+            ),
+          ],
+        );
+      },
+    );
+  }
+
   /// The info line: the bytes received of the total while they arrive, the
   /// row's resting text otherwise.
   String _infoOf(AssetLoadState state, MediaStrings strings) =>
@@ -298,4 +369,40 @@ class MediaRowCell extends StatelessWidget {
           bottomLeft: Radius.circular(radii.bottomLeft),
           bottomRight: Radius.circular(radii.bottomRight),
         );
+}
+
+/// The colours of a file row's box for one side of the conversation: the
+/// disc, its icon (the file glyph, and the status control's icon and arc on
+/// the disc), and the box fill a picture row shows while no picture is
+/// drawn.
+///
+/// The reference fills an incoming disc with the accent and draws its icon
+/// white; on an outgoing bubble in the accent, the disc takes the bubble's
+/// text colour and its icon the bubble's colour, and the box fill is the
+/// disc's colour faint over the bubble. A null colour keeps the row's
+/// default ([MediaRowCell.discColor], [MediaRowCell.discIconColor],
+/// [MediaRowCell.boxColor]).
+@immutable
+final class MediaFileRowColors {
+  /// Colours of the given parts.
+  const MediaFileRowColors({this.disc, this.discIcon, this.back});
+
+  /// The disc's fill and the control's on it.
+  final Color? disc;
+
+  /// The file glyph's colour and the control's icon and arc on the disc.
+  final Color? discIcon;
+
+  /// A picture row's box fill while no picture is drawn.
+  final Color? back;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaFileRowColors &&
+      other.disc == disc &&
+      other.discIcon == discIcon &&
+      other.back == back;
+
+  @override
+  int get hashCode => Object.hash(disc, discIcon, back);
 }

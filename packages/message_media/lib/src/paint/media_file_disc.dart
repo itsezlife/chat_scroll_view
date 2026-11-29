@@ -1,7 +1,8 @@
 import 'package:flutter/widgets.dart';
 
-/// The disc a file row without a picture draws in its control slot: a
-/// filled circle of [color] with a document glyph in [iconColor].
+/// The disc a file row draws in its box while it shows no picture: a
+/// filled circle of [color] with a filled document glyph, its corner
+/// folded, in [iconColor].
 ///
 /// It is the file's picture: the status control (download, progress,
 /// cancel) draws over it while the file is not on the device, and it shows
@@ -37,36 +38,37 @@ class _DiscPainter extends CustomPainter {
     final centre = size.center(Offset.zero);
     final radius = size.shortestSide / 2;
     canvas.drawCircle(centre, radius, Paint()..color = color);
-    // A page with a folded corner, 0.36 of the disc wide and 0.46 high.
-    final w = size.shortestSide * 0.36;
-    final h = size.shortestSide * 0.46;
-    final fold = w * 0.38;
-    final page = Rect.fromCenter(center: centre, width: w, height: h);
-    final r = w * 0.12;
-    final outline = Path()
-      ..moveTo(page.left + r, page.top)
-      ..lineTo(page.right - fold, page.top)
-      ..lineTo(page.right, page.top + fold)
-      ..lineTo(page.right, page.bottom - r)
-      ..quadraticBezierTo(page.right, page.bottom, page.right - r, page.bottom)
-      ..lineTo(page.left + r, page.bottom)
-      ..quadraticBezierTo(page.left, page.bottom, page.left, page.bottom - r)
-      ..lineTo(page.left, page.top + r)
-      ..quadraticBezierTo(page.left, page.top, page.left + r, page.top)
-      ..close();
-    final corner = Path()
-      ..moveTo(page.right - fold, page.top)
-      ..lineTo(page.right - fold, page.top + fold)
-      ..lineTo(page.right, page.top + fold);
-    final stroke = Paint()
-      ..color = iconColor
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = size.shortestSide * 0.045
-      ..strokeJoin = StrokeJoin.round
-      ..strokeCap = StrokeCap.round;
+    // A filled page with its top-right corner folded, on a 24 grid centred
+    // on a 44 disc (scaled with the disc): the page spans 5..21 across and
+    // 3..21 down, the fold cuts 7 off its corner, and the fold's own
+    // triangle is cut back out in the disc's colour. A stroked outline at
+    // this size read as no icon on a bubble of a near colour.
+    final unit = size.shortestSide / 44;
     canvas
-      ..drawPath(outline, stroke)
-      ..drawPath(corner, stroke);
+      ..save()
+      ..translate(centre.dx - 12 * unit, centre.dy - 12 * unit)
+      ..scale(unit);
+    const r = 2.0;
+    final page = Path()
+      ..moveTo(7, 3)
+      ..lineTo(14, 3)
+      ..lineTo(21, 10)
+      ..lineTo(21, 19)
+      ..arcToPoint(const Offset(19, 21), radius: const Radius.circular(r))
+      ..lineTo(7, 21)
+      ..arcToPoint(const Offset(5, 19), radius: const Radius.circular(r))
+      ..lineTo(5, 5)
+      ..arcToPoint(const Offset(7, 3), radius: const Radius.circular(r))
+      ..close();
+    final fold = Path()
+      ..moveTo(14, 5)
+      ..lineTo(19, 10)
+      ..lineTo(14, 10)
+      ..close();
+    canvas
+      ..drawPath(page, Paint()..color = iconColor)
+      ..drawPath(fold, Paint()..color = color)
+      ..restore();
   }
 
   @override

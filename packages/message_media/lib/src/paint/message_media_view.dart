@@ -16,6 +16,7 @@ import 'package:message_media/src/outgoing/media_send_flight.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/paint/link_preview_card_view.dart';
 import 'package:message_media/src/paint/media_cell_builders.dart';
+import 'package:message_media/src/paint/media_row_cell.dart';
 import 'package:message_media/src/paint/message_media_body.dart';
 import 'package:message_media/src/policy/message_media_policy.dart';
 import 'package:message_media/src/state/message_media_state.dart';
@@ -120,6 +121,7 @@ class MessageMediaView extends StatelessWidget {
     this.onItemMenu,
     this.onLinkPreview,
     this.linkPreviewColors,
+    this.fileRowColors,
     this.cardOpacity = 1,
     this.leavingCard,
     this.leavingCardOpacity = 0,
@@ -192,6 +194,12 @@ class MessageMediaView extends StatelessWidget {
   /// message, the bubble's accent on an outgoing one; null draws in the
   /// chrome palette's accent (`LinkPreviewCardColors.of`).
   final LinkPreviewCardColors? linkPreviewColors;
+
+  /// The colours of the file rows' boxes for the message's side (on an
+  /// outgoing message the reference fills the disc with the bubble's text
+  /// colour and draws its icon in the bubble's colour); null draws the
+  /// rows' defaults (`MediaFileRowColors`).
+  final MediaFileRowColors? fileRowColors;
 
   /// The card's opacity while a transition fades it in.
   final double cardOpacity;
@@ -373,6 +381,7 @@ class MessageMediaView extends StatelessWidget {
       chrome: policy.chrome,
       correlation: correlation,
       sendState: sendState,
+      fileRowColors: isRow ? fileRowColors : null,
     );
   }
 }

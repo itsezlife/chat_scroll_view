@@ -26,6 +26,7 @@ final class MediaCellData {
     this.chrome,
     this.correlation = ChatCorrelation.none,
     this.sendState = MediaSendState.none,
+    this.fileRowColors,
   });
 
   /// The cell: rect, fit, neighbours and resolved corner radii.
@@ -68,6 +69,10 @@ final class MediaCellData {
   /// status control.
   final MediaSendState sendState;
 
+  /// The colours of a file row's box (its disc, the disc's icon, the box
+  /// fill) for the message's side; null keeps the row's defaults.
+  final MediaFileRowColors? fileRowColors;
+
   @override
   bool operator ==(Object other) =>
       other is MediaCellData &&
@@ -81,7 +86,8 @@ final class MediaCellData {
       other.fileStack == fileStack &&
       other.chrome == chrome &&
       other.correlation == correlation &&
-      other.sendState == sendState;
+      other.sendState == sendState &&
+      other.fileRowColors == fileRowColors;
 
   @override
   int get hashCode => Object.hash(
@@ -96,6 +102,7 @@ final class MediaCellData {
     chrome,
     correlation,
     sendState,
+    fileRowColors,
   );
 }
 
