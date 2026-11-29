@@ -300,8 +300,8 @@ void main() {
     MediaFileDisc discOf(String id) => tester.widget<MediaFileDisc>(
       find.descendant(of: cellOf(id), matching: find.byType(MediaFileDisc)),
     );
-    final file = (
-      descriptor: const ContentDescriptor(
+    const file = (
+      descriptor: ContentDescriptor(
         key: ContentKey.document('notes'),
         fileName: 'notes.txt',
         byteSize: 120,
@@ -310,7 +310,7 @@ void main() {
       spoiler: false,
     );
     await pump(tester, [
-      DemoMediaMessage(parts: [file]),
+      const DemoMediaMessage(parts: [file]),
     ], sender: 'gnprice');
     final bubble = tester.widget<DemoMediaBubble>(find.byType(DemoMediaBubble));
     expect(bubble.isOutgoing, isTrue);
@@ -318,7 +318,7 @@ void main() {
     expect(discOf('0.0').iconColor, bubble.color);
 
     await pump(tester, [
-      DemoMediaMessage(parts: [file]),
+      const DemoMediaMessage(parts: [file]),
     ]);
     expect(discOf('0.0').color, const ChromePalette.dark().accent);
     expect(discOf('0.0').iconColor, const Color(0xFFFFFFFF));
