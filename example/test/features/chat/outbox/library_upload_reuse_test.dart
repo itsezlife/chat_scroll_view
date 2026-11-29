@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_d
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
+import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx/mpx.dart';
@@ -160,6 +161,59 @@ void main() {
 
     expect(transport.opens, 1);
     expect(lookups(), ['miss', 'hit']);
+  });
+
+  test('an album item sent before shows its check while its album waits for '
+      'the rest and for the server, as an item whose own upload finished '
+      'does, then clears', () async {
+    library = FakeMediaLibrary(assets: 2);
+    preparation = AttachPreparation(
+      prepare: prepare,
+      library: library,
+      outputDirectory: directory.path,
+    );
+    final sent = await open();
+    await send(sent, FakeMediaLibrary.assetAt(0));
+
+    final items = [
+      for (final index in [0, 1])
+        AttachPickerSelection.itemOf(FakeMediaLibrary.assetAt(index)),
+    ];
+    final message = sent
+        .chat(chat)
+        .sendPlanned(
+          [PlannedSend.group(items, form: SendForm.media)],
+          bodies: [''],
+          sources: {
+            for (final item in items)
+              item.id: PublishSource.prepare(
+                preparation.inputOf(item)!,
+                AttachPreparation.intentOf(item, const SendOptions()),
+              ),
+          },
+        )
+        .single!;
+    // The cell of the item sent before reads its upload by its local key.
+    final watched = transfers!.tracked.watch(
+      message.items.first.localKey.mediaKey,
+    );
+    final seen = [watched.value];
+    void heard() => seen.add(watched.value);
+    watched.addListener(heard);
+    addTearDown(() => watched.removeListener(heard));
+
+    expect(
+      await settled(sent, message.clientMessageId),
+      const OutgoingStatus.sent(),
+    );
+    expect(lookups(), ['miss', 'hit', 'miss']);
+    expect(seen, contains(AssetTransfer.sent), reason: '$seen');
+    expect(
+      seen.whereType<AssetTransfer$Sending>(),
+      isEmpty,
+      reason: 'it uploads nothing',
+    );
+    expect(watched.value, AssetTransfer.none);
   });
 
   test(
