@@ -13,23 +13,24 @@ import 'package:mpx_ui/mpx_ui.dart';
 
 /// The gallery a viewer opened from a chat's cell pages through: a window
 /// over the chat's media list of the opened item's kind, indexed by an
-/// entry's place in the whole list.
+/// entry's place in the whole list once that is known.
 ///
-/// It starts as the message's own pictures ([open] has not answered yet,
-/// or there is no list for the item). [open] asks the history for the
-/// [window] entries each side of the entry opened; once they arrive the
-/// gallery is that run of the list, with exact counts, so the viewer's
-/// "N of M" and its index are the list's. An answer later than the budget
-/// arrives while the viewer is open, which then moves to the entry's place
-/// (`GallerySource.indexOf`). An answer that fails leaves the message alone.
+/// It starts as the entry opened alone ([ChatMediaGalleryStateEntity
+/// .finding]), so the viewer opens on it at once, with no wait for the
+/// chat's list and no counter. [open] asks the history for the [window]
+/// entries each side; they arrive as the history finds them (what is near
+/// first, the counts once it has read the chat), and the viewer follows the
+/// entry it shows by id (`GallerySource.indexOf`): neighbours and the count
+/// move indexes, never the picture. A list with no place for the entry, or
+/// one that fails, leaves the message's own pictures alone.
 ///
 /// As the reader nears a loaded edge ([nearEdge]), [loadAround] loads
 /// [window] more on that side. Each side is a lane of its own: a side that
 /// is busy drops the ask, and the two sides never wait on each other. When
-/// the history changes (an arrival, a removal, a send confirmed) the window
-/// is read again around the entry shown, so indexes follow the list; the
-/// entry shown gone is [ChatMediaGalleryStateEntity.shownRemoved], and the
-/// viewer closes.
+/// the history changes (an arrival, a removal, a send confirmed, entries or
+/// counts it learnt) the window is read again around the entry shown, so
+/// indexes follow the list; the entry shown gone is
+/// [ChatMediaGalleryStateEntity.shownRemoved], and the viewer closes.
 ///
 /// One per open viewer, disposed when it closes.
 final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
@@ -45,39 +46,51 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
     this.downloadContext,
   }) : _history = history,
        _filter = ChatMediaFilter.of(anchor.item.kind),
+       _message = List.unmodifiable(message),
        _shown = anchor.id,
        super(
          initialState: ChatMediaGalleryState.initial(
-           data: ChatMediaGalleryStateEntity(
-             chatId: chatId,
-             anchor: anchor,
-             entries: List.unmodifiable(message),
-           ),
+           data: switch ((history, ChatMediaFilter.of(anchor.item.kind))) {
+             (_?, _?) => ChatMediaGalleryStateEntity(
+               chatId: chatId,
+               anchor: anchor,
+               entries: List.unmodifiable([anchor]),
+               finding: true,
+             ),
+             _ => ChatMediaGalleryStateEntity(
+               chatId: chatId,
+               anchor: anchor,
+               entries: List.unmodifiable(message),
+             ),
+           },
            message: 'Media of message ${anchor.messageId} of chat $chatId',
          ),
        );
 
   /// How many entries each side of the entry opened the first window holds,
-  /// and how many more a side loads.
+  /// how many more a side loads, and how many each side a read of the list
+  /// asks for at least.
   static const int window = 48;
 
   /// How close to a loaded edge, in entries, the reader is when that side
   /// loads more.
   static const int nearEdge = 28;
 
-  /// How long [open] waits for the first window before the viewer opens on
-  /// the message alone.
-  static const Duration budget = Duration(milliseconds: 300);
-
   /// Where the gallery shows, for the cache's auto-download policy.
   final AutoDownloadContext? downloadContext;
 
   final ChatMediaHistory? _history;
   final ChatMediaFilter? _filter;
+  // The message's own pictures: what pages alone when the list has no
+  // place for the entry, or fails.
+  final List<ChatMediaEntry> _message;
   final Mutex _older = Mutex();
   final Mutex _newer = Mutex();
   final Mutex _refreshes = Mutex();
   bool _refreshAgain = false;
+  // A change heard while the first window was asked: read again once it
+  // is placed.
+  bool _changedWhileFinding = false;
   bool _opened = false;
 
   // The entry the viewer shows: where the window is read again around when
@@ -94,10 +107,10 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
 
   // --- Opening --------------------------------------------------------------
 
-  /// Asks for the first window; completes when it arrived, or failed, or
-  /// [budget] ran out, whichever comes first. The window may still arrive
-  /// after that, while the viewer is open.
-  Future<void> open({Duration budget = ChatMediaGallery.budget}) {
+  /// Asks for the first window; completes when it is placed, or the
+  /// message pages alone (no list, no place in it, a failure). The viewer
+  /// does not wait for it: it opens on the entry alone.
+  Future<void> open() {
     final history = _history;
     final filter = _filter;
     if (_opened) return Future.value();
@@ -107,19 +120,7 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
       return Future.value();
     }
     history.addListener(_onHistory);
-    final answered = Completer<void>();
-    final timer = Timer(budget, () {
-      if (answered.isCompleted) return;
-      _reportAlone('budget');
-      answered.complete();
-    });
-    unawaited(
-      _around(history, filter).whenComplete(() {
-        timer.cancel();
-        if (!answered.isCompleted) answered.complete();
-      }),
-    );
-    return answered.future;
+    return _around(history, filter);
   }
 
   Future<void> _around(ChatMediaHistory history, ChatMediaFilter filter) {
@@ -145,7 +146,7 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
           _reportAlone('noList');
           setState(
             ChatMediaGalleryState.idle(
-              data: state.data,
+              data: _alone(),
               message:
                   'Message ${anchor.messageId} of chat $_chatId is in no '
                   'media list: it pages alone',
@@ -154,12 +155,16 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
           return;
         }
         _place(slice, load: 'around', around: anchor);
+        if (_changedWhileFinding) {
+          _changedWhileFinding = false;
+          _onHistory();
+        }
       },
       error: (error, stackTrace) async {
         _reportAlone('failed');
         setState(
           ChatMediaGalleryState.failed(
-            data: state.data,
+            data: _alone(),
             message:
                 'Failed to load the media around message '
                 '${anchor.messageId} of chat $_chatId',
@@ -173,6 +178,16 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
     );
   }
 
+  // The message's own pictures, counted as they are: the gallery pages
+  // them alone.
+  ChatMediaGalleryStateEntity _alone() => state.data.copyWith(
+    entries: _message,
+    skippedBefore: (0,),
+    skippedAfter: (0,),
+    paging: false,
+    finding: false,
+  );
+
   // --- Neighbours -----------------------------------------------------------
 
   @override
@@ -180,10 +195,15 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
     final data = state.data;
     if (data.entryAt(index) case final entry?) _shown = entry.id;
     if (!data.paging || data.entries.isEmpty) return;
-    final first = data.skippedBefore;
+    final first = data.indexOf(data.entries.first.id)!;
     final last = first + data.entries.length - 1;
-    if (data.skippedBefore > 0 && index - first < nearEdge) _loadOlder();
-    if (data.skippedAfter > 0 && last - index < nearEdge) _loadNewer();
+    // A side whose count is not known yet may have more.
+    if ((data.skippedBefore ?? 1) > 0 && index - first < nearEdge) {
+      _loadOlder();
+    }
+    if ((data.skippedAfter ?? 1) > 0 && last - index < nearEdge) {
+      _loadNewer();
+    }
   }
 
   void _loadOlder() {
@@ -225,7 +245,7 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
                     ...slice.entries,
                     ...data.entries,
                   ]),
-                  skippedBefore: slice.skippedBefore,
+                  skippedBefore: (slice.skippedBefore,),
                 ),
                 message:
                     'Loaded ${slice.entries.length} older media of chat '
@@ -280,7 +300,7 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
                     ...data.entries,
                     ...slice.entries,
                   ]),
-                  skippedAfter: slice.skippedAfter,
+                  skippedAfter: (slice.skippedAfter,),
                 ),
                 message:
                     'Loaded ${slice.entries.length} newer media of chat '
@@ -316,6 +336,10 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
   // runs reads again once it ends.
   void _onHistory() {
     if (isDisposed) return;
+    if (state.data.finding) {
+      _changedWhileFinding = true;
+      return;
+    }
     if (_refreshes.locked) {
       _refreshAgain = true;
       return;
@@ -334,22 +358,26 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
     final history = _history;
     final filter = _filter;
     final data = state.data;
-    // Before the first window, that window reads the list as it is.
+    // Paging alone, there is no list to follow.
     if (history == null || filter == null || !data.paging) {
       return Future.value();
     }
     final at = data.indexOf(_shown) ?? data.anchorIndex;
     final shown = data.entryAt(at) ?? data.anchor;
-    final before = at - data.skippedBefore;
-    final after = data.skippedBefore + data.entries.length - 1 - at;
+    final first = data.indexOf(data.entries.first.id)!;
+    final before = at - first;
+    final after = first + data.entries.length - 1 - at;
     return handle(
       () async {
+        // As wide as the window is, and at least [window] each side: a
+        // window the history answered narrow (what it had near) grows as
+        // it learns more.
         final slice = await history.around(
           shown.messageId,
           shown.id,
           filter: filter,
-          before: before < 0 ? 0 : before,
-          after: after < 0 ? 0 : after,
+          before: before < window ? window : before,
+          after: after < window ? window : after,
         );
         if (slice == null) {
           setState(
@@ -389,6 +417,9 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
 
   /// The entry at the gallery [index], or null while it is not loaded.
   ChatMediaEntry? entryAt(int index) => state.data.entryAt(index);
+
+  /// Whether the viewer's "N of M" counter shows: once the count is known.
+  bool get counted => state.data.counted;
 
   /// The message's run of held entries the entry at [index] is in, for the
   /// viewer's strip.
@@ -435,13 +466,15 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
       ChatMediaGalleryState.idle(
         data: state.data.copyWith(
           entries: slice.entries,
-          skippedBefore: slice.skippedBefore,
-          skippedAfter: slice.skippedAfter,
+          skippedBefore: (slice.skippedBefore,),
+          skippedAfter: (slice.skippedAfter,),
           paging: true,
+          finding: false,
         ),
         message:
             'Media around message ${around.messageId} of chat $_chatId: '
-            '${slice.entries.length} of ${slice.fullCount} held',
+            '${slice.entries.length} of '
+            '${slice.fullCount ?? 'a count not known yet'} held',
       ),
     );
     _reportWindow(load, around);
@@ -487,9 +520,9 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
       fields: () => {
         'filter': ?_filter?.name,
         'load': load,
-        'skippedBefore': data.skippedBefore,
+        'skippedBefore': ?data.skippedBefore,
         'loaded': data.entries.length,
-        'skippedAfter': data.skippedAfter,
+        'skippedAfter': ?data.skippedAfter,
       },
     );
   }

@@ -165,5 +165,5 @@ and 03). No category is added.
 
 | Operation | Level | Fields | Correlation |
 | --------- | ----- | ------ | ----------- |
-| `viewerWindow` | debug | `load` (`around`, `older`, `newer`, `refresh`), `filter` (`pictures`, `animations`), `skippedBefore`, `loaded`, `skippedAfter` | `chatId`, scroll id and `MediaItemId` of the entry the load was asked around |
-| `viewerAlone` | debug | `why` (`budget`, `failed`, `noList`), `items` (the message's pictures) | `chatId`, scroll id and `MediaItemId` of the entry opened |
+| `viewerWindow` | debug | `load` (`around`, `older`, `newer`, `refresh`), `filter` (`pictures`, `animations`), `skippedBefore` and `skippedAfter` (each left out while the history does not know it yet), `loaded` | `chatId`, scroll id and `MediaItemId` of the entry the load was asked around |
+| `viewerAlone` | debug | `why` (`failed`, `noList`), `items` (the message's pictures) | `chatId`, scroll id and `MediaItemId` of the entry opened |

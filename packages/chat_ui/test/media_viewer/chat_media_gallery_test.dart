@@ -7,11 +7,12 @@
 /// over a `FakeChatMediaHistory`, events through `RecordingDiagnostics`.
 library;
 
+import 'dart:async';
+
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chat_ui/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
-import 'package:fake_async/fake_async.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'chat_media_support.dart';
@@ -90,28 +91,79 @@ void main() {
       expect(gallery.itemAt(199), isNull);
     });
 
-    test('a list not there within the budget: the message pages alone, and '
-        'the list takes over when it comes (a late anchor)', () {
-      fakeAsync((async) {
+    test('while the list is asked, the gallery is the entry opened alone, '
+        'with no counter; the list takes over when it answers', () async {
+      final gallery = galleryAt(150);
+      history.hold = true;
+      final opening = gallery.open();
+
+      expect(gallery.state.data.finding, isTrue);
+      expect(gallery.counted, isFalse);
+      expect(gallery.count, 1);
+      expect(gallery.itemAt(0)?.id, const MediaItemId('150.0'));
+
+      history.release();
+      await opening;
+      expect(gallery.state.data.finding, isFalse);
+      expect(gallery.state.data.paging, isTrue);
+      expect(gallery.counted, isTrue);
+      expect(gallery.count, 300);
+      expect(gallery.indexOf(const MediaItemId('150.0')), 150);
+    });
+
+    test('neighbours without the counts: indexed from the first held, no '
+        'counter; the counts arrive on a change and the index is the '
+        "entry's place", () async {
+      final gallery = galleryAt(150);
+      history.countsKnown = false;
+      await gallery.open();
+
+      expect(gallery.state.data.paging, isTrue);
+      expect(gallery.counted, isFalse);
+      expect(gallery.count, 97);
+      expect(gallery.indexOf(const MediaItemId('150.0')), 48);
+
+      history
+        ..countsKnown = true
+        ..changed();
+      await pumpEventQueue();
+      expect(gallery.counted, isTrue);
+      expect(gallery.count, 300);
+      expect(gallery.indexOf(const MediaItemId('150.0')), 150);
+    });
+
+    test(
+      'without the counts, a side is not taken as exhausted: the reader '
+      'near an edge loads more, and the index moves with what arrives',
+      () async {
         final gallery = galleryAt(150);
-        history.hold = true;
-        var opened = false;
-        gallery.open().then((_) => opened = true);
-        async.elapse(const Duration(milliseconds: 299));
-        expect(opened, isFalse);
-        async.elapse(const Duration(milliseconds: 1));
-        expect(opened, isTrue);
+        history.countsKnown = false;
+        await gallery.open();
 
-        expect(gallery.state.data.paging, isFalse);
-        expect(gallery.count, 1);
-        expect(gallery.itemAt(0)?.id, const MediaItemId('150.0'));
+        gallery.loadAround(gallery.indexOf(const MediaItemId('102.0'))!);
+        await pumpEventQueue();
+        expect([for (final q in history.queries) q.kind], ['around', 'before']);
+        expect(gallery.indexOf(const MediaItemId('150.0')), 96);
+        expect(gallery.counted, isFalse);
+      },
+    );
 
-        history.release();
-        async.flushMicrotasks();
-        expect(gallery.state.data.paging, isTrue);
-        expect(gallery.count, 300);
-        expect(gallery.indexOf(const MediaItemId('150.0')), 150);
-      });
+    test('a list with no place for the entry: the message pages alone, '
+        'counted', () async {
+      history = FakeChatMediaHistory();
+      final gallery = ChatMediaGallery(
+        chatId: 'chat-1',
+        anchor: _entry(7, 1),
+        message: [_entry(7), _entry(7, 1)],
+        history: history,
+      );
+      addTearDown(gallery.dispose);
+      await gallery.open();
+
+      expect(gallery.state.data.paging, isFalse);
+      expect(gallery.counted, isTrue);
+      expect(gallery.count, 2);
+      expect(gallery.indexOf(const MediaItemId('7.1')), 1);
     });
 
     test('a list that fails: the message pages alone', () async {
@@ -280,8 +332,7 @@ void main() {
       history: history,
     );
     history.hold = true;
-    final opening = gallery.open(budget: Duration.zero);
-    await opening;
+    unawaited(gallery.open());
     gallery.dispose();
 
     history.release();

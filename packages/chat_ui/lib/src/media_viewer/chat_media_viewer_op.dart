@@ -9,12 +9,12 @@ import 'package:content_model/content_model.dart';
 enum ChatMediaViewerOp implements DiagnosticOp {
   /// The gallery's window over the chat's media list changed (debug): which
   /// load (`around`, `older`, `newer`, `refresh`), the list, and the counts
-  /// before, in and after the window. Correlated by chat, the message the
+  /// before (left out while not known), in and after the window. Correlated by chat, the message the
   /// load was asked around, and its item.
   viewerWindow,
 
-  /// The gallery pages the message alone (debug): `why` is `budget` (the
-  /// list was not there in time; it may still take over), `failed`, or
-  /// `noList` (a message on its way, a link preview's media).
+  /// The gallery pages the message alone (debug): `why` is `failed`, or
+  /// `noList` (a message on its way, a link preview's media, an entry the
+  /// list has no place for).
   viewerAlone,
 }

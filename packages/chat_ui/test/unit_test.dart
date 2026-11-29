@@ -10,6 +10,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'media_viewer/chat_media_gallery_test.dart'
     as media_viewer_chat_media_gallery_test;
+import 'media_viewer/chat_media_viewer_open_test.dart'
+    as media_viewer_chat_media_viewer_open_test;
 import 'media_viewer/chat_media_viewer_surface_test.dart'
     as media_viewer_chat_media_viewer_surface_test;
 import 'media_viewer/scanning_chat_media_history_test.dart'
@@ -19,6 +21,10 @@ void main() {
   group(
     'media_viewer_chat_media_gallery_test',
     media_viewer_chat_media_gallery_test.main,
+  );
+  group(
+    'media_viewer_chat_media_viewer_open_test',
+    media_viewer_chat_media_viewer_open_test.main,
   );
   group(
     'media_viewer_chat_media_viewer_surface_test',

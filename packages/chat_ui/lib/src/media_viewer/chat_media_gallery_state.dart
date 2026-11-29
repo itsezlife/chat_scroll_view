@@ -6,8 +6,9 @@ import 'package:mpx_ui/mpx_ui.dart' show GalleryGroup;
 
 /// {@template chat_media_gallery_state_entity}
 /// What a [ChatMediaGalleryState] carries: the run of the chat's media list
-/// the gallery holds, with exact counts around it, or the message's own
-/// pictures when it pages alone.
+/// the gallery holds, with the counts around it once they are known, or the
+/// message's own pictures when it pages alone, or the entry opened alone
+/// while its place in the list is being found.
 /// {@endtemplate}
 class ChatMediaGalleryStateEntity extends Equatable {
   /// {@macro chat_media_gallery_state_entity}
@@ -18,6 +19,7 @@ class ChatMediaGalleryStateEntity extends Equatable {
     this.skippedBefore = 0,
     this.skippedAfter = 0,
     this.paging = false,
+    this.finding = false,
     this.shownRemoved = false,
   });
 
@@ -28,31 +30,51 @@ class ChatMediaGalleryStateEntity extends Equatable {
   final ChatMediaEntry anchor;
 
   /// The entries held, oldest first: a run of the chat's list while
-  /// [paging], else the message's own pictures.
+  /// [paging], the entry opened alone while [finding], else the message's
+  /// own pictures.
   final List<ChatMediaEntry> entries;
 
-  /// How many entries of the list come before [entries]; exact.
-  final int skippedBefore;
+  /// How many entries of the list come before [entries]; exact, or null
+  /// while the history does not know it yet.
+  final int? skippedBefore;
 
-  /// How many come after; exact.
-  final int skippedAfter;
+  /// How many come after; exact, or null while not known.
+  final int? skippedAfter;
 
   /// Whether [entries] are a run of the chat's list; false while the
   /// gallery pages the message alone (a message on its way, a link
-  /// preview's media, a list not there yet or failed).
+  /// preview's media, a list that failed or has no place for it) or is
+  /// still [finding].
   final bool paging;
+
+  /// Whether the gallery holds the entry opened alone while the chat's list
+  /// is asked where it stands: the viewer is open on it, and no counter
+  /// shows.
+  final bool finding;
 
   /// Whether the entry the viewer shows left the chat (its message was
   /// deleted): the viewer closes.
   final bool shownRemoved;
 
-  /// How many items the gallery has: the whole list while paging.
-  int get count => skippedBefore + entries.length + skippedAfter;
+  /// Whether the "N of M" counter can show: the count is the list's, both
+  /// sides known, or the message's own when it pages alone. Not while
+  /// [finding], nor while a side of the list is not counted yet.
+  bool get counted =>
+      !finding && (!paging || (skippedBefore != null && skippedAfter != null));
+
+  // The gallery index of the first entry held: its place in the list once
+  // the count before it is known, else 0 (indexes then run from the first
+  // entry held, and move when older ones or the count arrive).
+  int get _first => skippedBefore ?? 0;
+
+  /// How many items the gallery has: the whole list while paging and
+  /// counted, else what is known of it.
+  int get count => _first + entries.length + (skippedAfter ?? 0);
 
   /// The gallery index of the entry [id], or null when it is not held.
   int? indexOf(MediaItemId id) {
     for (var i = 0; i < entries.length; i++) {
-      if (entries[i].id == id) return skippedBefore + i;
+      if (entries[i].id == id) return _first + i;
     }
     return null;
   }
@@ -63,7 +85,7 @@ class ChatMediaGalleryStateEntity extends Equatable {
 
   /// The entry at the gallery [index], or null while it is not loaded.
   ChatMediaEntry? entryAt(int index) {
-    final local = index - skippedBefore;
+    final local = index - _first;
     if (local < 0 || local >= entries.length) return null;
     return entries[local];
   }
@@ -73,7 +95,7 @@ class ChatMediaGalleryStateEntity extends Equatable {
   /// viewer's strip. Only held entries count; a window edge inside an album
   /// cuts it until the rest loads.
   GalleryGroup? groupOf(int index) {
-    final local = index - skippedBefore;
+    final local = index - _first;
     if (local < 0 || local >= entries.length) return null;
     final messageId = entries[local].messageId;
     var first = local;
@@ -85,23 +107,32 @@ class ChatMediaGalleryStateEntity extends Equatable {
         entries[last + 1].messageId == messageId) {
       last++;
     }
-    return GalleryGroup(start: skippedBefore + first, length: last - first + 1);
+    return GalleryGroup(start: _first + first, length: last - first + 1);
   }
 
-  /// Copies the entity with the given fields.
+  /// Copies the entity with the given fields; a count given as `(null,)`
+  /// becomes not known.
   ChatMediaGalleryStateEntity copyWith({
     List<ChatMediaEntry>? entries,
-    int? skippedBefore,
-    int? skippedAfter,
+    (int?,)? skippedBefore,
+    (int?,)? skippedAfter,
     bool? paging,
+    bool? finding,
     bool? shownRemoved,
   }) => ChatMediaGalleryStateEntity(
     chatId: chatId,
     anchor: anchor,
     entries: entries ?? this.entries,
-    skippedBefore: skippedBefore ?? this.skippedBefore,
-    skippedAfter: skippedAfter ?? this.skippedAfter,
+    skippedBefore: switch (skippedBefore) {
+      (final count,) => count,
+      null => this.skippedBefore,
+    },
+    skippedAfter: switch (skippedAfter) {
+      (final count,) => count,
+      null => this.skippedAfter,
+    },
     paging: paging ?? this.paging,
+    finding: finding ?? this.finding,
     shownRemoved: shownRemoved ?? this.shownRemoved,
   );
 
@@ -113,6 +144,7 @@ class ChatMediaGalleryStateEntity extends Equatable {
     skippedBefore,
     skippedAfter,
     paging,
+    finding,
     shownRemoved,
   ];
 }

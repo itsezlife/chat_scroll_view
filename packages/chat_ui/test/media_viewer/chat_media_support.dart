@@ -92,12 +92,18 @@ final class TestChatSource extends ChatDataSource
     required int toId,
   }) async => messagesBetween(fromId, toId);
 
+  /// Every range the archive was read for: `(fromId, toId)`.
+  final List<(int, int)> read = [];
+
   @override
-  Future<List<IChatMessage>> messagesBetween(int fromId, int toId) async => [
-    for (var id = fromId; id <= toId; id++)
-      if (getMessage(id) ?? _messages[id] case final message?)
-        if (!pendingRemovalIds.contains(id)) message,
-  ];
+  Future<List<IChatMessage>> messagesBetween(int fromId, int toId) async {
+    read.add((fromId, toId));
+    return [
+      for (var id = fromId; id <= toId; id++)
+        if (getMessage(id) ?? _messages[id] case final message?)
+          if (!pendingRemovalIds.contains(id)) message,
+    ];
+  }
 }
 
 /// A chat that only answers range fetches, recording each.

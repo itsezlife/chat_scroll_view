@@ -1,6 +1,8 @@
 /// The chat's media lists read from its history: which pictures come
-/// before and after an entry, with exact counts, kept current as messages
-/// arrive, go, and are confirmed.
+/// before and after an entry, with exact counts once the history has read
+/// the chat, kept current as messages arrive, go, and are confirmed. In a
+/// long chat it answers from the entry's chunk and the ones beside it first,
+/// and indexes the rest in the background, chunk by chunk, once.
 ///
 /// **Seam:** `ScanningChatMediaHistory` over a `ChatDataSource`, once one
 /// that is a `ChatMessageArchive` (held in memory) and once one that only
@@ -347,6 +349,112 @@ void main() {
         expect(from % 64, 0, reason: 'a fetch starts a chunk');
         expect((to + 1) % 64, 0, reason: 'and ends one');
       }
+    });
+  });
+
+  group('a long chat', () {
+    // 2000 messages, a photo in every tenth: chunks of 64 ids, 32 of them.
+    late TestChatSource long;
+    late ScanningChatMediaHistory scanned;
+
+    setUp(() {
+      long = TestChatSource([
+        for (var id = 0; id < 2000; id++)
+          TestMessage(id, media: [if (id % 10 == 0) photo('$id.0')]),
+      ]);
+      addTearDown(long.dispose);
+      scanned = ScanningChatMediaHistory(
+        source: long,
+        entriesOf: TestMessage.entriesOf,
+      );
+      addTearDown(scanned.dispose);
+    });
+
+    test("around answers from the entry's chunk and the two beside it, "
+        'before the rest is read, with no counts yet', () async {
+      final slice = await scanned.around(
+        1000,
+        const MediaItemId('1000.0'),
+        filter: ChatMediaFilter.pictures,
+      );
+
+      // Message 1000 is in chunk 15 (960 to 1023): 14 to 16 were read; the
+      // background read has only begun.
+      expect(long.read.take(3), [(896, 959), (960, 1023), (1024, 1087)]);
+      expect(long.read.length, lessThan(5));
+      expect(idsOf(slice).first, 'item:900.0');
+      expect(idsOf(slice).last, 'item:1080.0');
+      expect(slice!.skippedBefore, isNull);
+      expect(slice.skippedAfter, isNull);
+      expect(slice.counted, isFalse);
+    });
+
+    test('the rest is indexed in the background, a chunk at a time, outward '
+        'from the entry; then the listeners hear and the counts are '
+        'exact', () async {
+      var told = 0;
+      scanned.addListener(() => told++);
+      await scanned.around(
+        1000,
+        const MediaItemId('1000.0'),
+        filter: ChatMediaFilter.pictures,
+      );
+      await scanned.whenIndexed();
+
+      expect(long.read, hasLength(32), reason: 'each chunk read once');
+      for (final (from, to) in long.read) {
+        expect(to - from, lessThanOrEqualTo(63), reason: 'a chunk at a time');
+      }
+      // Outward: the next reads are beside the first three.
+      expect(long.read.skip(3).take(2).toSet(), {(832, 895), (1088, 1151)});
+      expect(told, greaterThan(0));
+
+      final slice = await scanned.around(
+        1000,
+        const MediaItemId('1000.0'),
+        filter: ChatMediaFilter.pictures,
+        before: 2,
+        after: 2,
+      );
+      expect(slice!.skippedBefore, 98);
+      expect(slice.skippedAfter, 97);
+      expect(slice.fullCount, 200);
+    });
+
+    test('the index is kept: another open reads nothing again', () async {
+      await scanned.whenIndexed();
+      final reads = long.read.length;
+
+      final slice = await scanned.around(
+        10,
+        const MediaItemId('10.0'),
+        filter: ChatMediaFilter.pictures,
+        before: 0,
+      );
+      expect(long.read, hasLength(reads));
+      expect(slice!.skippedBefore, 1);
+    });
+
+    test('an arrival in a chunk not read yet is counted once the index '
+        'reaches it', () async {
+      await scanned.around(
+        1000,
+        const MediaItemId('1000.0'),
+        filter: ChatMediaFilter.pictures,
+      );
+      long.insertMessage(TestMessage(2000, media: [photo('2000.0')]));
+      await pumpEventQueue();
+      await scanned.whenIndexed();
+
+      final last = await scanned.around(
+        2000,
+        const MediaItemId('2000.0'),
+        filter: ChatMediaFilter.pictures,
+        before: 0,
+        after: 0,
+      );
+      expect(last!.skippedBefore, 200);
+      expect(last.skippedAfter, 0);
     });
   });
 }
