@@ -3,7 +3,10 @@ import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/src/debug/attach_send_op.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
+import 'package:content_model/content_model.dart'
+    show ChatCorrelation, ChatDiagnostics, ChatEventCategory, ChatEventLevel;
 import 'package:flutter/foundation.dart';
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_core/mpx_core.dart'
@@ -225,12 +228,31 @@ final class AttachPreparation {
         return _prepareLibrary(asset, intent);
       }
       if ((key, capturedFile) case (final MediaKey$Local key, final leaseOf?)) {
-        if (await leaseOf(key) case final file?) {
-          return _prepareLeased(input, intent, file);
-        }
+        final file = await leaseOf(key);
+        _resolved('capture', file == null ? 'missing' : 'leased', key: key);
+        if (file != null) return _prepareLeased(input, intent, file);
+        // Not in the capture cache: a pasted item's key, read as it is;
+        // a capture's bytes let go before its job read them fail there.
+        return prepare(input, intent);
       }
     }
+    _resolved('other', 'asIs');
     return prepare(input, intent);
+  }
+
+  // Reports where an item's source was read from for its preparation.
+  static void _resolved(String source, String result, {MediaKey? key}) {
+    final gone = result == 'missing' || result == 'noLibrary';
+    ChatDiagnostics.current.emit(
+      gone ? ChatEventLevel.warning : ChatEventLevel.debug,
+      ChatEventCategory.attach,
+      AttachSendOp.sourceResolved,
+      correlation: switch (key) {
+        final MediaKey$Local key => ChatCorrelation(mediaKey: key.encoded),
+        _ => ChatCorrelation.none,
+      },
+      fields: () => {'source': source, 'result': result},
+    );
   }
 
   Future<PreparedMedia?> _prepareLibrary(
@@ -238,13 +260,18 @@ final class AttachPreparation {
     PreparationIntent intent,
   ) async {
     final library = this.library;
-    if (library == null) return null;
+    if (library == null) {
+      _resolved('library', 'noLibrary');
+      return null;
+    }
     final LibraryFileLease lease;
     try {
       lease = await library.original(asset);
     } on LibraryException {
+      _resolved('library', 'missing');
       return null;
     }
+    _resolved('library', 'leased');
     try {
       return await _keptPastLease(
         await prepare(

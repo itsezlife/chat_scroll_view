@@ -103,6 +103,7 @@ void main() {
         'overlay',
         'diagnostics',
         'navigation',
+        'attach',
       ]);
       expect(diagnostics.isEnabled(ChatEventLevel.trace), isTrue);
       diagnostics.report(_event(category: ChatEventCategory.overlay));

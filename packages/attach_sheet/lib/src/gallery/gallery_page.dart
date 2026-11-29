@@ -543,9 +543,10 @@ class _GalleryViewState extends State<GalleryView> {
     unawaited(picker.openCaptures());
   }
 
-  // A viewer closed: the camera's may take its lone shot back.
+  // A viewer closed: the camera's may take its lone shot back, unless it
+  // closed with a send (the sheet closes it), which carries the shot.
   void _viewerClosed() {
-    if (_surfaceOpen) _$shots?.viewerClosed();
+    if (_surfaceOpen && widget.panel.sent == null) _$shots?.viewerClosed();
   }
 
   // A recording's poster (the first frame the platform wrote beside it)

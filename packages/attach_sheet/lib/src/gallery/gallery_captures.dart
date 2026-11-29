@@ -1,6 +1,8 @@
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_log.dart';
+import 'package:attach_sheet/src/debug/attach_send_op.dart';
 import 'package:attach_sheet/src/panel/attach_interaction.dart';
+import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:meta/meta.dart';
 import 'package:mpx_capture/mpx_capture.dart';
@@ -121,7 +123,9 @@ final class GalleryCaptures {
     final cancel = _cancelTakingPhotos;
     _cancelTakingPhotos = false;
     if (!cancel) return;
-    [..._session].forEach(remove);
+    for (final shot in [..._session]) {
+      _remove(shot, 'takenBack');
+    }
     _session.clear();
   }
 
@@ -181,7 +185,7 @@ final class GalleryCaptures {
       }
       _waiting--;
       if (_closed) {
-        release(shot.key!);
+        _release(shot.key!, 'afterClose');
         if (kept != null) release(kept);
         return;
       }
@@ -203,6 +207,15 @@ final class GalleryCaptures {
       thumbnail: poster,
     );
     list.value = [...list.value, capture];
+    _emit(
+      AttachSendOp.captureStored,
+      key,
+      () => {
+        'kind': shot.isVideo ? 'video' : 'photo',
+        'poster': poster != null,
+        'captures': list.value.length,
+      },
+    );
     _session.add(shot);
     // On the strip once it shows; until then the session keeps it.
     if (shots.value.isNotEmpty) {
@@ -212,16 +225,32 @@ final class GalleryCaptures {
     }
     // The open's first capture opens the viewer on it.
     if (list.value.length == 1) _cancelTakingPhotos = true;
-    if (selection.toggle(itemOf(capture)) case AttachToggle$Refused(
-      :final reason,
-    )) {
+    final toggle = selection.toggle(itemOf(capture));
+    _emit(
+      AttachSendOp.captureSelected,
+      key,
+      () => {
+        ...switch (toggle) {
+          AttachToggle$Refused(:final reason) => {
+            'result': 'refused',
+            'reason': reason.name,
+          },
+          AttachToggle$Selected() => {'result': 'selected'},
+          AttachToggle$Deselected() => {'result': 'deselected'},
+        },
+        'selected': selection.length,
+      },
+    );
+    if (toggle case AttachToggle$Refused(:final reason)) {
       onRefused?.call(AttachInteraction.refused(reason));
     }
   }
 
   /// The shot [shot] was removed from the camera's results strip: it leaves
   /// the list and the selection, and its bytes go.
-  void remove(CameraShot shot) {
+  void remove(CameraShot shot) => _remove(shot, 'removed');
+
+  void _remove(CameraShot shot, String why) {
     final key = shot.key;
     if (key == null) return;
     final before = list.value;
@@ -238,7 +267,7 @@ final class GalleryCaptures {
     _hidden.removeWhere((s) => s.key == key);
     _session.removeWhere((s) => s.key == key);
     selection.remove(idOf(key));
-    release(key);
+    _release(key, why);
     if (_posters.remove(key) case final poster?) release(poster);
   }
 
@@ -247,7 +276,7 @@ final class GalleryCaptures {
   void discard({Set<AttachItemId> sent = const {}}) {
     _closed = true;
     for (final capture in list.value) {
-      if (!sent.contains(idOf(capture.key))) release(capture.key);
+      if (!sent.contains(idOf(capture.key))) _release(capture.key, 'unsent');
     }
     // The posters only drew the grid: they go whatever was sent.
     _posters.values.forEach(release);
@@ -258,6 +287,24 @@ final class GalleryCaptures {
     _session.clear();
     _cancelTakingPhotos = false;
   }
+
+  // Lets [key]'s bytes go, saying [why].
+  void _release(MediaKey$Local key, String why) {
+    _emit(AttachSendOp.captureReleased, key, () => {'why': why});
+    release(key);
+  }
+
+  static void _emit(
+    AttachSendOp op,
+    MediaKey$Local key,
+    Map<String, Object> Function() fields,
+  ) => ChatDiagnostics.current.emit(
+    ChatEventLevel.debug,
+    ChatEventCategory.attach,
+    op,
+    correlation: ChatCorrelation(mediaKey: key.encoded),
+    fields: fields,
+  );
 
   /// Releases the lists.
   void dispose() {

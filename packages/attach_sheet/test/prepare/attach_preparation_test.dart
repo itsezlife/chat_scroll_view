@@ -4,6 +4,7 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/testing.dart';
@@ -82,5 +83,50 @@ void main() {
     final prepared = await preparation.prepareAll(request());
 
     expect(prepared[idAt(1)]!.isOriginal, isTrue);
+  });
+
+  test("a capture's source is told: leased from the capture cache, or "
+      'missing as a warning when its bytes are gone', () async {
+    final diagnostics = RecordingDiagnostics.install();
+    final held = MediaKey.local('00000000-0000-4000-8000-000000000001');
+    final gone = MediaKey.local('00000000-0000-4000-8000-000000000002');
+    final shot = File('${output.path}/shot.mp4')..writeAsStringSync('video');
+    final read = <String>[];
+    final preparation = AttachPreparation(
+      prepare: (input, intent) async {
+        read.add(input.path);
+        return PreparedMedia(
+          kind: PreparedKind.video,
+          path: input.path,
+          isOriginal: false,
+          byteSize: 5,
+        );
+      },
+      capturedFile: (key) async =>
+          key == held ? (path: shot.path, release: () async {}) : null,
+    );
+
+    await preparation.prepareInput(
+      PreparationInput(held.encoded),
+      const PreparationIntent.video(),
+    );
+    await preparation.prepareInput(
+      PreparationInput(gone.encoded),
+      const PreparationIntent.video(),
+    );
+
+    expect(read.first, shot.path);
+    final events = diagnostics.whereOp(AttachSendOp.sourceResolved);
+    expect(
+      [
+        for (final e in events)
+          (e.level, e.correlation.mediaKey, e.fields['result']),
+      ],
+      [
+        (ChatEventLevel.debug, held.encoded, 'leased'),
+        (ChatEventLevel.warning, gone.encoded, 'missing'),
+      ],
+    );
+    expect(events.every((e) => e.category == ChatEventCategory.attach), isTrue);
   });
 }

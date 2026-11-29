@@ -11,6 +11,7 @@ import 'package:chat_composer/chat_composer.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' as content;
+import 'package:content_model/testing.dart' as content_testing;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
@@ -816,6 +817,68 @@ void main() {
               .fold<int>(0, math.max),
           greaterThan(300),
           reason: 'the full picture, not a cell',
+        );
+      });
+
+      testWidgets("Send in the camera's viewer sends the shot at once: the "
+          'viewer, the camera and the sheet close together, and the shot '
+          'is kept in the cache for its upload', (tester) async {
+        final diagnostics = content_testing.RecordingDiagnostics.install();
+        final rig = await openCamera(tester);
+        await shoot(tester);
+        final key = capturesOf(tester).single.key;
+        await tester.tap(find.byKey(const ValueKey('attach-send')).last);
+        await settle(tester);
+        expect(viewer, findsNothing);
+        expect(find.byType(CameraCaptureSurface), findsNothing);
+        expect(
+          tester.testTextInput.isVisible,
+          isFalse,
+          reason: 'no keyboard comes back as the surfaces close',
+        );
+        final outcome = rig.outcome;
+        expect(outcome, isA<AttachOutcome$Send>());
+        expect(
+          (outcome! as AttachOutcome$Send).request.items.single.source,
+          AttachSource.captured(key.encoded),
+        );
+        expect(
+          await tester.runAsync(() => store.read(CaptureCache.cacheKeyOf(key))),
+          isNotNull,
+          reason: "the sent shot's bytes stay for its publish job",
+        );
+        // The journal follows the shot from the camera to the send.
+        expect(
+          [
+            for (final e in diagnostics.whereCategory(
+              content.ChatEventCategory.attach,
+            ))
+              (e.op, e.fields['result'] ?? e.fields['outcome']),
+          ],
+          [
+            (AttachSendOp.captureStored, null),
+            (AttachSendOp.captureSelected, 'selected'),
+            (AttachSendOp.sendPressed, 'accepted'),
+            (AttachSendOp.sheetClosing, 'send'),
+          ],
+        );
+        expect(
+          diagnostics
+              .whereOp(AttachSendOp.captureStored)
+              .single
+              .correlation
+              .mediaKey,
+          key.encoded,
+        );
+        expect(diagnostics.whereOp(AttachSendOp.sendPressed).single.fields, {
+          'result': 'accepted',
+          'items': 1,
+          'captures': 1,
+        });
+        expect(
+          diagnostics.whereOp(AttachSendOp.sheetClosing).single.fields,
+          {'outcome': 'send', 'covered': 2},
+          reason: 'the viewer and the camera closed with the sheet',
         );
       });
 

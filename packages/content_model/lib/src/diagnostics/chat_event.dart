@@ -57,6 +57,11 @@ enum ChatEventCategory {
   /// and evictions, placeholder rows on screen, navigations and where they
   /// landed, the scrollbar grab.
   navigation,
+
+  /// The attach sheet's way to a send: captures stored, selected and let
+  /// go, Send pressed and what it answered, the sheet's close, and each
+  /// item's source read at preparation.
+  attach,
 }
 
 /// What happened, as one value of an emitting package's closed operation
