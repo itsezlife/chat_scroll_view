@@ -1500,7 +1500,7 @@ not use the hover-open toggle region.
 | Video decoder probe and start (VM and web forks) | `example/lib/src/app/video_playback.dart`, `environment_specific/video_playback.dart`, `video_playback_vm.dart`, `video_playback_js.dart` |
 | Lottie decoder probe and start, the frame cache and its folder (VM and web forks) | `example/lib/src/app/lottie_playback.dart`, `environment_specific/lottie_playback.dart`, `lottie_playback_vm.dart`, `lottie_playback_js.dart`, `cache_directory_vm.dart`, `cache_directory_js.dart` |
 | Bundled packs: one lookup, fetcher and resolver, the packs the pack source serves, one collection source, the authored Lottie and static stickers | `example/lib/src/features/chat/data/bundled_packs.dart`, `bundled_pack_source.dart`, `lottie_sticker_pack.dart`, `static_sticker_pack.dart` |
-| `Listenable.onError` policy, installed at boot | `example/lib/src/app/listener_errors.dart`, `example/lib/src/app/boot.dart` |
+| `Listenable.onError` policy, installed at boot | `example/lib/src/feature/initialization/listener_errors.dart`, `example/lib/src/feature/initialization/initialization.dart` |
 | App scopes | `example/lib/src/app/app_chrome.dart` |
 | Per-chat controller set, event handler, back, hand-off | `example/lib/src/features/chat/input/chat_input_set.dart` |
 | Emoji page composition (atlas host factory, planner) | `example/lib/src/features/chat/input/emoji_panel_page.dart` |

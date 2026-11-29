@@ -3,8 +3,8 @@
 /// at the first listener that throws.
 library;
 
-import 'package:chat_scroll_view_example/src/app/boot.dart';
-import 'package:chat_scroll_view_example/src/app/listener_errors.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/listener_errors.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;

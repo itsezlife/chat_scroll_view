@@ -1,6 +1,6 @@
 import 'dart:async';
 import 'package:chat_scroll_view_example/src/app/app_services.dart';
-import 'package:chat_scroll_view_example/src/app/listener_errors.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/listener_errors.dart';
 import 'package:flutter/material.dart';
 
 /// Builds the app's services and runs the app over them, or, when that

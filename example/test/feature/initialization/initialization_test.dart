@@ -1,12 +1,12 @@
 /// What a failed boot shows, and that a good one is unchanged.
 library;
 
-import 'package:chat_scroll_view_example/src/app/boot.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
 
-import '../support/test_services.dart';
+import '../../support/test_services.dart';
 
 void main() {
   // Booting installs the process-wide listener error handler; the other test

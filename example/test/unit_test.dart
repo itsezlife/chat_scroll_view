@@ -13,12 +13,9 @@ import 'app/app_chrome_text_test.dart' as app_chrome_text_test;
 import 'app/app_platform_policy_test.dart' as app_platform_policy_test;
 import 'app/app_services_test.dart' as app_services_test;
 import 'app/app_surface_keyboard_test.dart' as app_surface_keyboard_test;
-import 'app/boot_test.dart' as boot_test;
 import 'app/cache_directory_test.dart' as cache_directory_test;
 import 'app/demo_media_loading_style_test.dart'
     as demo_media_loading_style_test;
-import 'app/error_log_test.dart' as error_log_test;
-import 'app/listener_errors_test.dart' as listener_errors_test;
 import 'app/lottie_playback_cache_test.dart' as lottie_playback_cache_test;
 import 'app/lottie_playback_pixel_test.dart' as lottie_playback_pixel_test;
 import 'app/lottie_playback_test.dart' as lottie_playback_test;
@@ -67,6 +64,10 @@ import 'common/mouse_back_button_test.dart' as mouse_back_button_test;
 import 'common/pointer_tape_test.dart' as pointer_tape_test;
 import 'common/russian_plural_test.dart' as russian_plural_test;
 import 'common/scroll_lab_glass_test.dart' as scroll_lab_glass_test;
+import 'feature/initialization/error_log_test.dart' as error_log_test;
+import 'feature/initialization/initialization_test.dart' as boot_test;
+import 'feature/initialization/listener_errors_test.dart'
+    as listener_errors_test;
 import 'features/chat/animated_emoji_pack_test.dart'
     as animated_emoji_pack_test;
 import 'features/chat/bundled_packs_test.dart' as bundled_packs_test;
@@ -386,14 +387,17 @@ void main() {
   group('app/app_platform_policy_test.dart', app_platform_policy_test.main);
   group('app/app_services_test.dart', app_services_test.main);
   group('app/app_surface_keyboard_test.dart', app_surface_keyboard_test.main);
-  group('app/boot_test.dart', boot_test.main);
+  group('feature/initialization/initialization_test.dart', boot_test.main);
   group(
     'app/demo_media_loading_style_test.dart',
     demo_media_loading_style_test.main,
   );
   group('app/cache_directory_test.dart', cache_directory_test.main);
-  group('app/error_log_test.dart', error_log_test.main);
-  group('app/listener_errors_test.dart', listener_errors_test.main);
+  group('feature/initialization/error_log_test.dart', error_log_test.main);
+  group(
+    'feature/initialization/listener_errors_test.dart',
+    listener_errors_test.main,
+  );
   group('app/lottie_playback_cache_test.dart', lottie_playback_cache_test.main);
   group('app/lottie_playback_pixel_test.dart', lottie_playback_pixel_test.main);
   group('app/lottie_playback_test.dart', lottie_playback_test.main);
