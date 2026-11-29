@@ -327,7 +327,10 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       final id = cell.itemId;
       live.add(id);
       final preset = cell.kind.isPicture
-          ? MediaBoxCell.presetFor(data)
+          ? MediaBoxCell.presetFor(
+              data,
+              devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+            )
           : MediaRowCell.presetOf(MediaRowCell.rowOf(context, data));
       if (_presets[id]?.spec == preset.spec && _bindings.containsKey(id)) {
         continue;

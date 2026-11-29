@@ -416,7 +416,10 @@ final class AppServices {
       final drafts = ChatDraftStore(storage);
 
       // 3. The asset cache. Its memory pressure is shared with the glyph
-      // atlas.
+      // atlas. Its budgets follow the memory the platform grants the app
+      // (the chat's preset: a quarter of a phone's memory class for stills),
+      // read once (below, once the scope exists); the web and a platform
+      // that tells nothing keep fixed ones.
       final memoryPressure = owned(
         SystemMemoryPressure(),
         (pressure) => pressure.dispose(),
@@ -695,6 +698,10 @@ final class AppServices {
             ),
           ),
           decoders: decoders,
+          // A chat of a few hundred media messages: each content's blurred
+          // preview stays decoded (about 6 KB each, 6 MB in all), so content
+          // scrolled back to draws its preview at once, before its picture.
+          limits: const AssetPipelineLimits(decodedPreviews: 1024),
           resolver: switch (giphy) {
             final giphy? => ContentMediaResolver(
               giphy.resolver(otherwise: BundledPacks.resolver()),
@@ -727,6 +734,7 @@ final class AppServices {
       final assets = owned(
         ContentAssetScope.withMedia(
           producer: pipeline,
+          budgets: ContentAssetPresets.unreadChatBudgets,
           clock: clock,
           memoryPressure: memoryPressure,
           systemFonts: PaintingBinding.instance.systemFonts,
@@ -736,6 +744,16 @@ final class AppServices {
           tracked: transfers?.tracked,
         ),
         (scope) => scope.dispose(),
+      );
+      // The device's memory arrives over a channel; start-up does not wait
+      // for it, and nothing is decoded yet when it lands.
+      unawaited(
+        DeviceMemory.read().then(
+          (memory) => assets.media.budgets = ContentAssetPresets.chatBudgets(
+            appMemoryBytes: memory.appBytes,
+            lowMemory: memory.lowRam,
+          ),
+        ),
       );
       // The pause policies (ADR 022): one object turns what the app and the
       // platform report into layers of the clock the chat and the panel share.

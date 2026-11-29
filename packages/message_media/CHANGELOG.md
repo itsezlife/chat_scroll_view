@@ -75,6 +75,10 @@ their changes.
   `ContentAssetView`, with the chrome slots over them: the time pill's rect,
   the info badge, the status control, the sent check, the spoiler
   (`MediaSpoilerCover`, `MediaSpoilerReveal`) and the options affordance.
+- A box decodes its photo only as large as it draws it
+  (`ContentAssetPresets.messagePicture`, at most `MediaBoxCell.decodeExtent`),
+  not at the photo's own size; `MediaBoxCell.presetFor` and `presetOf` take
+  the `devicePixelRatio`. The bars behind a whole picture use its decode.
 - A file row cuts its name in the middle (`MiddleElidedText`), with the full
   name in the chrome tooltip on the desktop; its words come from the host's
   media strings. A row without a picture draws the file disc

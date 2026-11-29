@@ -2,6 +2,14 @@
 
 ## Unreleased
 
+- `ContentAssetPresets.messagePicture`: a media message's picture decoded
+  only as large as its cell draws it (covering it, on the core's size
+  ladder, at most 1280 px), not at the photo's own size.
+- `ContentAssetPresets.chatBudgets`: the chat's cache budgets scaled to the
+  memory the device grants the app (a quarter for stills, 24 to 128 MiB; an
+  eighth for animations, 32 to 64 MiB; the floors on a low-memory device;
+  `unreadChatBudgets`, 48 and 32 MiB, where the device tells nothing, as on
+  the web).
 - `ContentAssetScope.withMedia(tracked:)`: the host's `TrackedTransfers`,
   handed to its media scope, so surfaces with a status control download in
   tracked jobs and show an upload of the content they draw.

@@ -1,4 +1,3 @@
-import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:content_assets/content_assets.dart';
@@ -35,10 +34,14 @@ import 'package:mpx_core/mpx_core.dart';
 ///
 /// ## Binding
 ///
-/// The decode does not follow the cell's size: a photo decodes at its own
-/// size fitted into [decodeExtent], a video or animation at the core's
-/// animation size. A cell that moves or resizes keeps its binding; only
-/// another item does not.
+/// A photo decodes only as large as the cell draws it
+/// (`ContentAssetPresets.messagePicture`: covering a cropped cell, fitted
+/// in one with bars, on the core's size ladder, at most [decodeExtent]),
+/// so a long chat keeps many times more of them decoded for the scroll
+/// back than at the photo's own size. A video or animation decodes at the
+/// core's animation size, whatever the cell. A cell that moves keeps its
+/// binding; one that grows past a rung of the ladder attaches the larger
+/// decode, and one that shrinks draws the decode it has.
 ///
 /// ## Chrome
 ///
@@ -165,18 +168,26 @@ class MediaBoxCell extends StatelessWidget {
   /// The preset the default box of [data] attaches its picture with: a
   /// binding the view takes for the item's status uses the same, so the two
   /// share one cache entry.
-  static AssetPreset presetFor(MediaCellData data) {
+  static AssetPreset presetFor(
+    MediaCellData data, {
+    required double devicePixelRatio,
+  }) {
     final cell = MediaBoxCell(
       item: data.item,
       size: data.cell.rect.size,
       fit: data.cell.fit ?? const MediaFit.crop(),
       autoplay: data.autoplay,
     );
-    return cell.presetOf(cell._assetFit, animate: cell._animates);
+    return cell.presetOf(
+      cell._assetFit,
+      animate: cell._animates,
+      devicePixelRatio: devicePixelRatio,
+    );
   }
 
-  /// The longest side, in pixels, a photo is decoded at.
-  static const int decodeExtent = 1280;
+  /// The longest side, in pixels, a photo is decoded at, however large its
+  /// cell.
+  static const int decodeExtent = ContentAssetPresets.messagePictureMaxExtent;
 
   /// The item drawn.
   final MediaItem item;
@@ -221,33 +232,40 @@ class MediaBoxCell extends StatelessWidget {
     MediaFitDraw.blurredBars => AssetFit.contain,
   };
 
-  /// The preset the picture attaches with, drawn as [assetFit].
-  AssetPreset presetOf(AssetFit assetFit, {required bool animate}) {
+  /// The preset the picture attaches with at [devicePixelRatio], drawn as
+  /// [assetFit].
+  ///
+  /// The decode is the one the cell's own fit needs, whatever [assetFit]
+  /// asks: the bars behind a picture drawn whole cover the cell with the
+  /// picture's own decode, blurred, so the two are one cache entry.
+  AssetPreset presetOf(
+    AssetFit assetFit, {
+    required bool animate,
+    required double devicePixelRatio,
+  }) {
     final profile = AssetProfile(animate: animate, fit: assetFit);
     if (_plays) return AssetPresets.animation(size: size, profile: profile);
-    final picture = pictureSize;
-    final spec = switch (picture) {
-      final picture? when !picture.isEmpty => _specOf(picture),
-      _ => const AssetSpec(pixelWidth: decodeExtent, pixelHeight: decodeExtent),
-    };
-    return AssetPreset(size: size, spec: spec, profile: profile);
-  }
-
-  static AssetSpec _specOf(Size picture) {
-    final scale = math.min(1, decodeExtent / picture.longestSide);
-    return AssetSpec(
-      pixelWidth: math.max(1, (picture.width * scale).round()),
-      pixelHeight: math.max(1, (picture.height * scale).round()),
+    final decode = ContentAssetPresets.messagePicture(
+      size: size,
+      pictureSize: pictureSize,
+      devicePixelRatio: devicePixelRatio,
+      fit: _assetFit,
     );
+    return AssetPreset(size: size, spec: decode.spec, profile: profile);
   }
 
   @override
   Widget build(BuildContext context) {
     final draw = fit.drawIn(size, pictureSize);
     final key = item.descriptor.key;
+    final devicePixelRatio = MediaQuery.devicePixelRatioOf(context);
     final picture = ContentAssetView(
       content: key,
-      preset: presetOf(_assetFit, animate: _animates),
+      preset: presetOf(
+        _assetFit,
+        animate: _animates,
+        devicePixelRatio: devicePixelRatio,
+      ),
       status: MediaStatusMode.control(
         playAction: item.kind == MediaItemKind.video && !autoplay,
       ),
@@ -280,7 +298,11 @@ class MediaBoxCell extends StatelessWidget {
                   ),
                   child: ContentAssetView(
                     content: key,
-                    preset: presetOf(AssetFit.cover, animate: false),
+                    preset: presetOf(
+                      AssetFit.cover,
+                      animate: false,
+                      devicePixelRatio: devicePixelRatio,
+                    ),
                     downloadContext: downloadContext,
                   ),
                 ),
