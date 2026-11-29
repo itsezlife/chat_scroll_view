@@ -8,6 +8,7 @@ import 'package:attach_sheet/src/files/intake_items.dart';
 import 'package:attach_sheet/src/gallery/attach_picker_selection.dart';
 import 'package:attach_sheet/src/gallery/gallery_captures.dart';
 import 'package:attach_sheet/src/gallery/gallery_fast_scroll.dart';
+import 'package:attach_sheet/src/gallery/gallery_shot_save.dart';
 import 'package:attach_sheet/src/gallery/gallery_strip_album.dart';
 import 'package:attach_sheet/src/header/attach_selection_header_view.dart';
 import 'package:attach_sheet/src/host/attach_caption_dock.dart';
@@ -44,7 +45,20 @@ final class GalleryCamera {
     required this.outputDirectory,
     required this.cache,
     this.systemCamera,
+    this.gallerySaver,
+    this.galleryAlbum,
   });
+
+  /// Saves the camera's shots to the device's gallery on a send, as the
+  /// attach policy's `captureGallerySave` says; null saves none (a chat
+  /// whose media stays in the app). It asks for the gallery's access itself
+  /// the first time; a refusal or a failure is journaled and shown nowhere,
+  /// since the send went through.
+  final MediaSaver? gallerySaver;
+
+  /// The gallery album (Apple) or sub-folder (Android) the shots go to;
+  /// null for the gallery itself.
+  final String? galleryAlbum;
 
   /// Where each shot is kept under a `MediaKey.local`: the bytes store the
   /// host's asset cache reads (for the grid's and the viewer's thumbnails)
@@ -378,15 +392,41 @@ class _GalleryViewState extends State<GalleryView> {
     _$lookup.dispose();
     _$ownController?.dispose();
     unawaited(_$session?.dispose());
-    // Shots the sheet did not send go with it.
-    _$shots
-      ?..discard(
-        sent: {
-          for (final item in widget.panel.sent?.items ?? const <AttachItem>[])
-            item.id,
-        },
-      )
-      ..dispose();
+    final sent = widget.panel.sent?.items ?? const <AttachItem>[];
+    final sentIds = {for (final item in sent) item.id};
+    // The shots the send puts into the gallery too, and the shots the sheet
+    // did not send, which go with it (once saved, when they are).
+    if (_$shots case final shots?) {
+      final rule = _selection.policy.captureGallerySave;
+      final saving = switch ((widget.camera?.gallerySaver, widget.panel.sent)) {
+        (_?, _?) => shots.toSave(rule, sent: sent, fromCamera: _sentFromCamera),
+        _ => const <PickerCapture>[],
+      };
+      shots
+        ..discard(sent: sentIds, saving: {for (final c in saving) c.key})
+        ..dispose();
+      if ((widget.camera, widget.camera?.gallerySaver) case (
+        final camera?,
+        final saver?,
+      ) when saving.isNotEmpty) {
+        unawaited(
+          GalleryShotSave(
+            camera: camera,
+            saver: saver,
+            shots: shots,
+            captures: saving,
+            fields: {
+              'rule': rule.name,
+              'fromCamera': _sentFromCamera,
+              'captures': saving.length,
+              'sent': saving
+                  .where((c) => sentIds.contains(GalleryCaptures.idOf(c.key)))
+                  .length,
+            },
+          ).run(),
+        );
+      }
+    }
     super.dispose();
   }
 
@@ -440,10 +480,16 @@ class _GalleryViewState extends State<GalleryView> {
     try {
       await _showSurface(camera, session, kinds, strings, box);
     } finally {
+      // A send closes the camera: it was pressed while the camera was up.
+      if (widget.panel.sent != null) _sentFromCamera = true;
       _surfaceOpen = false;
       _$shots?.cameraClosed();
     }
   }
+
+  // Whether the send was pressed while the camera was up (its viewer):
+  // which shots go to the gallery may hang on it.
+  bool _sentFromCamera = false;
 
   Future<void> _showSurface(
     GalleryCamera camera,
@@ -473,6 +519,7 @@ class _GalleryViewState extends State<GalleryView> {
     GalleryStripAlbum? album,
   ) async {
     final shots = _$shots;
+    final policy = CaptureSurfacePolicy.forPlatform(Theme.of(context).platform);
     await CameraCaptureSurface.show(
       context,
       session: session,
@@ -491,7 +538,13 @@ class _GalleryViewState extends State<GalleryView> {
       from: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
       // The platform's surface: Android's shutter, or iOS's modes, lenses
       // and results strip.
-      policy: CaptureSurfacePolicy.forPlatform(Theme.of(context).platform),
+      policy: policy,
+      // A send pops the camera with the sheet: it goes the platform's way
+      // for a send (at once, or slid down), not back into its cell as the
+      // user's close does.
+      exit: () => widget.panel.sent == null
+          ? CaptureSurfaceExit.morph
+          : policy.sendExit,
       onCaptured: (shot) => shots?.add(shot),
       // The strip and the counter show the shots this open keeps; the
       // counter opens the viewer over them, at the newest.
@@ -506,6 +559,9 @@ class _GalleryViewState extends State<GalleryView> {
         if (shot.key case final key?) _$picker.toggle(key);
       },
       shotSelection: _$picker,
+      // The counter counts the whole selection by kind, the shots and the
+      // strip's picks alike, as it changes.
+      counted: _countedMedia,
       gallery: album,
       galleryOrder: _$picker.orderOf,
       onGalleryToggle: (key) => _$picker.toggle(key),
@@ -519,6 +575,21 @@ class _GalleryViewState extends State<GalleryView> {
         }),
       ),
     );
+  }
+
+  // The selection's media by kind, for the shots counter: a video is a
+  // video, any other medium a photo; files are not counted.
+  ({int photos, int videos}) _countedMedia() {
+    var photos = 0;
+    var videos = 0;
+    for (final item in _selection.items) {
+      if (item.kind == AttachKind.video) {
+        videos++;
+      } else if (item.kind.isMedia) {
+        photos++;
+      }
+    }
+    return (photos: photos, videos: videos);
   }
 
   /// The shots counter's words: so many photos, videos, or media of both,

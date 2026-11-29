@@ -271,12 +271,56 @@ final class GalleryCaptures {
     if (_posters.remove(key) case final poster?) release(poster);
   }
 
+  /// The captures a send saves to the device's gallery under [rule]: the
+  /// open's, or those [sent] carries, as the rule says; never one sent with
+  /// a timer. [fromCamera] is whether the send was pressed while the camera
+  /// was up.
+  List<PickerCapture> toSave(
+    CaptureGallerySave rule, {
+    required List<AttachItem> sent,
+    required bool fromCamera,
+  }) {
+    final timed = {
+      for (final item in sent)
+        if (item.timer != null) item.id,
+    };
+    final carried = {for (final item in sent) item.id};
+    bool saves(PickerCapture capture) => switch (rule) {
+      CaptureGallerySave.none => false,
+      CaptureGallerySave.everyCaptureOnCameraSend => fromCamera,
+      CaptureGallerySave.sentCaptures => carried.contains(idOf(capture.key)),
+    };
+    return [
+      for (final capture in list.value)
+        if (saves(capture) && !timed.contains(idOf(capture.key))) capture,
+    ];
+  }
+
+  // Unsent captures whose gallery save runs past the discard: released
+  // when it is done ([saveDone]).
+  final Set<MediaKey$Local> _held = {};
+
+  /// The gallery save of [key] is done, however it ended: an unsent capture
+  /// held for it is let go now; a sent one stays for its upload.
+  void saveDone(MediaKey$Local key) {
+    if (_held.remove(key)) _release(key, 'unsent');
+  }
+
   /// The sheet is going: releases every capture but those [sent] carries,
-  /// and clears the list.
-  void discard({Set<AttachItemId> sent = const {}}) {
+  /// and clears the list. An unsent capture in [saving] is held until its
+  /// [saveDone].
+  void discard({
+    Set<AttachItemId> sent = const {},
+    Set<MediaKey$Local> saving = const {},
+  }) {
     _closed = true;
     for (final capture in list.value) {
-      if (!sent.contains(idOf(capture.key))) _release(capture.key, 'unsent');
+      if (sent.contains(idOf(capture.key))) continue;
+      if (saving.contains(capture.key)) {
+        _held.add(capture.key);
+      } else {
+        _release(capture.key, 'unsent');
+      }
     }
     // The posters only drew the grid: they go whatever was sent.
     _posters.values.forEach(release);

@@ -6,6 +6,28 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (the camera page)
+
+- A send from the camera no longer plays the camera's morph back into its
+  cell: the camera goes the platform's way for a send
+  (`CaptureSurfacePolicy.sendExit`), at once on Android, slid down on iOS.
+  The close button still morphs back.
+- The shots counter above the shutter counts the attach selection by kind,
+  the shots and the strip's album picks alike, and changes with it. Before,
+  it counted the kept shots only, so a pick from the strip changed nothing.
+
+### Added (camera shots in the gallery)
+
+- `GalleryCamera.gallerySaver` and `galleryAlbum`: a send also saves the
+  camera's shots to the device's gallery, as the attach policy's
+  `captureGallerySave` says (every shot of the open on a send from the
+  camera on Android, the shots the send carries on iOS, none elsewhere),
+  never a shot sent with a timer. Each shot's file is leased from the
+  capture cache; an unsent shot's bytes go once its save is done. No
+  saver, no save: a host whose chat keeps its media in the app passes
+  none. A failure is journaled (`capturesSaving`, `capturesSaved` in the
+  `attach` category), never shown: the send went through.
+
 ### Fixed (a send from the camera's viewer)
 
 - Send in the viewer the camera opens on its shot now sends at once: the
