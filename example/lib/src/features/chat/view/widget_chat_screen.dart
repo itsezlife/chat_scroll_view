@@ -127,7 +127,6 @@ import 'package:flutter_md/flutter_md.dart'
         MarkdownSpoilerController;
 import 'package:http/http.dart' as http;
 import 'package:listen/listen.dart' as listen;
-import 'package:listen_bridge/listen_bridge.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart'
     show MediaLoadingStyleScope, MediaStageStyle, PreparedMedia;

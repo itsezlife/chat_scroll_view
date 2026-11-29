@@ -11,7 +11,6 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_suggesti
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart' hide RichText;
-import 'package:listen_bridge/listen_bridge.dart';
 
 /// The chat's composer island: a [ComposerView] over the chat's
 /// [ChatInputSet].

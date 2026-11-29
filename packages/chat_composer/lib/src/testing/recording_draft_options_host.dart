@@ -1,7 +1,7 @@
 import 'package:chat_composer/chat_composer.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:listen_bridge/listen_bridge.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 
 /// A [DraftOptionsHost] that keeps every report, for tests of what the
 /// draft options overlay hands its host.

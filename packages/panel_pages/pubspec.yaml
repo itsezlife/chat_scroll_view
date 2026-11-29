@@ -25,10 +25,6 @@ dependencies:
   # The host side of the glyph atlas (GlyphAtlasHost).
   glyph_atlas:
     path: ../glyph_atlas
-  # The library's pack lists and a source's collections, seen as foundation
-  # values where a builder takes them (ADR 020 rule 15).
-  listen_bridge:
-    path: ../listen_bridge
   meta: ^1.17.0
   mpx_core:
     git:

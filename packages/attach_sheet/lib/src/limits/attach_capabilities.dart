@@ -6,7 +6,7 @@ import 'package:attach_sheet/src/limits/derive_attach_limits.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:listen_bridge/listen_bridge.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 
 /// What the picker of one chat reads its rights from: the chat's
 /// capabilities, the host's denial feedback and the chat's id for the

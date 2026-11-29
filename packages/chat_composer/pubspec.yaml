@@ -28,10 +28,6 @@ dependencies:
     path: ../content_model
   flutter:
     sdk: flutter
-  # The capabilities' selections and a link lookup, seen as foundation
-  # values (ADR 020 rule 15).
-  listen_bridge:
-    path: ../listen_bridge
   meta: ^1.17.0
 
 dev_dependencies:

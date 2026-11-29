@@ -15,7 +15,7 @@ is pre-1.0.
   types; a host that passed or read them as `listen` types uses foundation's.
   The content library's pack lists and a source's collections still arrive
   as `content_model`'s `listen` values and are adapted where a builder takes
-  them (`listen_bridge`). `ListenValueBuilder` keeps its subscription for a
+  them (`chrome_foundation`'s `ValueListenableBridge`). `ListenValueBuilder` keeps its subscription for a
   listenable equal to the last one.
 
 ### Changed (keyboard across surfaces)

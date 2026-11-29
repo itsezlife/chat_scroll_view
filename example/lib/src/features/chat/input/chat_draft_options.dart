@@ -6,7 +6,6 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' hide RichText;
-import 'package:listen_bridge/listen_bridge.dart';
 import 'package:message_media/message_media.dart';
 
 /// The operations of the `overlay` diagnostics events the chat's wiring of

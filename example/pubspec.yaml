@@ -54,10 +54,6 @@ dependencies:
     path: ../packages/glyph_atlas
   kv_shared_preferences:
     path: ../packages/kv_shared_preferences
-  # A pure-Dart seam's signal seen as a Flutter one where a builder or a
-  # package takes it.
-  listen_bridge:
-    path: ../packages/listen_bridge
   # The chat's media messages and link preview cards: layout, cells, hits.
   message_media:
     path: ../packages/message_media

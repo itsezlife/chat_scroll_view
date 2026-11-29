@@ -11,7 +11,6 @@ import 'package:attach_sheet/src/panel/attach_send_controller.dart';
 import 'package:attach_sheet/src/policy/attach_sheet_policy.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen_bridge/listen_bridge.dart';
 import 'package:mpx_library/mpx_library.dart';
 
 /// Where the Files page's recent files come from: the host's (the files the

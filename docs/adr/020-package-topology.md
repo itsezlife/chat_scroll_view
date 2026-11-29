@@ -20,7 +20,7 @@ API.
 **Amended**: 2026-11-09 — a `bulletins` package: transient notices over a surface ([ADR 045](045-bulletins.md)), depending on `chrome_foundation` only; held by convention (the dependency lint is not extended for it)  
 **Amended**: 2026-11-12 (native-media tickets 218, 220) — a `viewport_scroll` leaf: the scroll physics (value, fling runner, edge-effect seam and strategies, formerly the root package's `ChatScrollPhysics` family, renamed `ViewportScrollPhysics`) and the keyboard scroll keys, depended on by the root package and `panel_catalog` (the panel catalogue scrolls as the chat does) and by `panel_pages` (its keys); held by convention (the dependency lint is not extended for it)
 **Amended**: 2026-11-13 (media-pipeline ticket 08) — the media packages moved to mpx (github.com/itsezlife/mpx), consumed by git dependencies pinned to one commit: `catalog_assets`' core, `image_decoder` and `frame_texture` are `mpx_core`; `lottie_native` + `lottie_decoder` are `mpx_lottie`; `video_native` + `video_decoder` are `mpx_video_decoder`. What stayed in the chat is two packages: `glyph_atlas` (over `mpx_core`) and `content_assets` (content by `ContentKey` over `mpx_core`'s cache: the glyph route, embeds, chat presets, the `ContentKey` / `MediaKey` mapping). Rule 8 is retired here: native code and its rules are mpx's (mpx ADR 0001). Rows changed below  
-**Amended**: 2026-11-29 (feedback ticket M14) — rule 15 holds for every Flutter package, not only `chat_ui`; a `listen_bridge` leaf adapts a pure-Dart seam's `listen` signal to Flutter foundation, and is the only Flutter package that depends on `listen` in `dependencies:` (see the amendment at the end)  
+**Amended**: 2026-11-29 (feedback ticket M14) — rule 15 holds for every Flutter package, not only `chat_ui`; `chrome_foundation` holds the one adapter from a pure-Dart seam's `listen` signal to Flutter foundation, and is the only Flutter package that declares `listen` in `dependencies:`, the example host aside (see the amendment at the end)  
 **Relates to**: [ADR 006](006-panel-catalog-viewport.md) (package list in its Decided table is replaced by this one), [ADR 007](007-keyboard-panel-controller.md), [ADR 012](012-cross-platform-selection-policies.md)
 
 ## Decided
@@ -188,27 +188,27 @@ packages (`content_model`, `chat_capabilities`, `attach_model`, `emoji_data`).
 A Flutter package that consumes a pure-Dart seam's signal calls it as it is
 (`addListener`, `value`, `select`) without importing `listen`, and adapts it
 where it needs a foundation one (a builder, `Listenable.merge`, its own API)
-through one shared adapter:
+through one shared adapter in `chrome_foundation`: `ListenableBridge` and
+`ValueListenableBridge<T>`, a `listen` signal seen as a foundation
+`Listenable` / `ValueListenable`, forwarding listeners, equal per source.
 
-| Package | Role | Depends on |
-| ------- | ---- | ---------- |
-| `listen_bridge` | Leaf. `ListenableBridge` and `ValueListenableBridge<T>`: a `listen` signal seen as a foundation `Listenable` / `ValueListenable`, forwarding listeners, equal per source | none (`flutter`, `listen`) |
-
-Why a package of its own: the adapter needs both Flutter and `listen`, so no
-pure-Dart package can hold it, and no existing Flutter package is depended on
-by all of its consumers (`chat_composer`, `attach_sheet`, `panel_pages`, the
-example) without an edge it has no other reason for; it had three copies
-already (the example's `ListenableBridge`, `attach_sheet`'s
-`SelectionListenable` and the panel's builders). Its surface is two types, no
-library-scope functions, and it exports nothing of `listen`'s: a caller hands
-it a seam's signal without naming the type. Rule 14 does not apply: it is
-not chat UI.
+Why there: the adapter needs both Flutter and `listen`, so no pure-Dart
+package can hold it; it had three copies already (the example's
+`ListenableBridge`, `attach_sheet`'s `SelectionListenable` and the panel's
+builders), and every consumer (`chat_composer`, `attach_sheet`,
+`panel_pages`, the example) already depends on `chrome_foundation`, so no
+edge is added. A package of its own was considered and declined by the
+maintainer (no more small single-purpose packages). `chrome_foundation` stays
+a leaf: `listen` is an external package, not a workspace edge. Its surface is
+two types, no library-scope functions, and it exports nothing of `listen`'s:
+a caller hands it a seam's signal without naming the type.
 
 Rules added, held by convention (the dependency lint is not extended):
 
 16. A Flutter package declares `listen` under `dev_dependencies:` only, and
     only for a test that implements a pure-Dart seam (whose signal type it
-    must name). Under `dependencies:`, `listen_bridge` and the example host
+    must name). Under `dependencies:`, `chrome_foundation` (for the bridge
+    only) and the example host
     (which builds pure-Dart seams' values, a chat's capabilities) are the
     exceptions.
 17. A pure-Dart seam whose signal is itself the seam (a chat's capabilities)

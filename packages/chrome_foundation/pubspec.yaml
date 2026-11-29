@@ -15,6 +15,10 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # Only the listenable bridge imports it: a pure-Dart seam's signal is seen
+  # as Flutter foundation's there, so its consumers never import listen
+  # (ADR 020 rule 15). It is not a workspace package; the leaf stays a leaf.
+  listen: ^1.0.1
   meta: ^1.17.0
   # Icon morph transitions. Only the icon registry imports it, so a host never
   # names morphnext and swapping it touches one directory.

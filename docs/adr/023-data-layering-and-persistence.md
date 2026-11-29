@@ -65,7 +65,7 @@ one is adapted at that boundary.
 
 (2026-11-29, feedback ticket M14) Done for every Flutter package, here and in
 mpx: their own signals are foundation's, and a pure-Dart seam's signal is
-adapted where a Flutter one is needed by `listen_bridge`'s
+adapted where a Flutter one is needed by `chrome_foundation`'s
 `ListenableBridge` / `ValueListenableBridge`, which replace the example's own
 `ListenableBridge` ([ADR 020](020-package-topology.md), amendment of that
 date). The *Reactivity* row and the table below describe the pure-Dart
@@ -108,7 +108,7 @@ adapter; each is handled where the state is owned.
   listen` and writes `listen.ValueListenable<T>`; a pure-Dart file imports it
   unprefixed. A `package:listen` type is not accepted where Flutter's is
   expected (`ListenableBuilder`, `Listenable.merge` of Flutter): the consumer
-  adapts at the boundary (`listen_bridge`).
+  adapts at the boundary (`chrome_foundation`'s `ListenableBridge`).
 
 **Typed events** (scroll events, panel events, scroll activity, result
 counts) are synchronous broadcast `Stream`s, not listenables: `listen`

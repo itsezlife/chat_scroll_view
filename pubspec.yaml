@@ -24,7 +24,6 @@ workspace:
   - packages/glyph_atlas
   - packages/golden_baseline
   - packages/kv_shared_preferences
-  - packages/listen_bridge
   - packages/message_media
   - packages/panel_catalog
   - packages/panel_pages

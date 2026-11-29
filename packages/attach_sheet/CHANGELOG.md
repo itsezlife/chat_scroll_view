@@ -14,7 +14,7 @@ package is pre-1.0.
   `ValueListenable<AttachLimits>`. Code that kept the limits as a `listen`
   type keeps them as foundation's; a host passing its capabilities changes
   nothing. The selection's changes reach the files page through
-  `listen_bridge`'s `ListenableBridge`, which replaces the internal
+  `chrome_foundation`'s `ListenableBridge`, which replaces the internal
   `SelectionListenable`.
 
 ### Added (the sheet's and the library viewer's bars are surface bars)

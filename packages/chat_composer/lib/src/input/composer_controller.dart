@@ -25,7 +25,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:flutter/widgets.dart' hide RichText;
-import 'package:listen_bridge/listen_bridge.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 
 /// The input side of the composer: the entity-aware text, focus, selection,
 /// the field's scroll and height, the soft keyboard option, and the input

@@ -3,7 +3,6 @@ import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/capabilities_switcher.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:listen_bridge/listen_bridge.dart';
 
 /// The debug switcher: a sheet of the chat's rights, each flipped live
 /// through a [CapabilitiesSwitcher].

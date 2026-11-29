@@ -18,7 +18,6 @@ void main() {
       'content_model',
       'characters',
       'flutter',
-      'listen_bridge',
       'meta',
     };
     final pattern = RegExp('''^(?:import|export) 'package:([a-z_]+)/''');

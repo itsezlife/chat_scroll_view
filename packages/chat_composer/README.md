@@ -9,10 +9,10 @@ suggestion panels a host builds.
 
 It depends on `content_model` (the `RichText` value, `InlineContentRef`),
 `chat_capabilities` (the chat's rights, taken as a `ChatCapabilitiesSource`),
-`listen_bridge` (the capabilities' selections seen as Flutter values; its
-own signals, `softKeyboard`, `fieldHeight`, `extent` and `query`, are Flutter
-foundation `ValueListenable`s),
-`chrome_foundation` (theme tokens, glass, motion, strings, icons) and `content_assets` (inline content in the field is drawn by
+`chrome_foundation` (theme tokens, glass, motion, strings, icons, and the
+bridge that shows the capabilities' selections as Flutter values; the
+composer's own signals, `softKeyboard`, `fieldHeight`, `extent` and `query`,
+are Flutter foundation `ValueListenable`s) and `content_assets` (inline content in the field is drawn by
 `AssetView`), and knows no panel, inset or presentation type
 ([ADR 026](../../docs/adr/026-composer-model.md),
 [ADR 020](../../docs/adr/020-package-topology.md)).
