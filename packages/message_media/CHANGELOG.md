@@ -115,8 +115,15 @@ their changes.
 - `MediaItemAction.allowedItemActions`: the per-item actions an item allows
   under the chat's protection.
 - `MessageMediaState`: what a chat's items remember while it is open (a
-  revealed spoiler, the media viewer standing over an item), the send
-  origin and the mounted views' rects (`MediaItemRect`).
+  revealed spoiler, the media viewer standing over an item, how far a video
+  was watched: `setWatched` with a `MediaWatchPosition`), the send origin
+  and the mounted views' rects (`MediaItemRect`).
+- The watch bar (`MediaChromeSlots.watchBar`, `MediaWatchBarStyle`,
+  `MediaWatchBar`): a video's cell draws how far it was watched along its
+  bottom edge, inside its corners, faded with its controls. Android: 3 high,
+  a white track at 0.35, the accent watched part, for a video of 10 s or
+  more left between its start and its end; iOS: 3 high, white at 0.5,
+  `#0A84FF`, for a video longer than 1 s; the desktop draws none.
 - The media viewer's source: `MessageMediaState.setViewerHidden` hides an
   item's cell (picture and overlays) while the viewer's copy stands over
   it, and `setViewerCovered` takes its overlays away while the viewer shows
@@ -127,8 +134,10 @@ their changes.
 - Outgoing media: `MediaSendState`, uploads on the status control (from an
   item's wait to send), the sent check of an album item whose upload is
   done while the rest send (`MediaSentCheck`: the same status control, its
-  cross turning into the check), the cross that drops an item being sent
-  (`onItemCancelled`) and the iOS flight from the send origin.
+  cross turning into the check; a tap on such an item, on its picture or
+  its check, does nothing until the album is published), the cross that
+  drops an item being sent (`onItemCancelled`) and the iOS flight from the
+  send origin.
 - `MediaLayout.lerp` and the per-message clock `MessageMediaTransition`
   animate a change of the layout, jumping to the end under reduce motion.
 - `chromeHitAt` (`MediaChromeHitTest`) on `MessageMediaView`,

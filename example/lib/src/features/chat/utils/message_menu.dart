@@ -15,7 +15,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:message_media/message_media.dart'
-    show LinkPreviewHitPart, MediaHitPart, MediaItemAction;
+    show LinkPreviewHitPart, MediaHitPart, MediaItemAction, MediaPart;
 
 /// Builds rows for a [ChatMessageMenuRequest] under a **selection policy**.
 typedef MessageMenuItemsBuilder =
@@ -148,6 +148,10 @@ abstract final class MessageMenuActionId {
   /// Delete a failed message: its send is cancelled and its row goes
   /// ([MessageMenuActions.onDeleteUnsent]).
   static const deleteUnsent = 'delete_unsent';
+
+  /// Cancel the sending of the one item whose options opened the menu of a
+  /// message on its way ([MessageMenuActions.onCancelSending]).
+  static const cancelSending = 'cancel_sending';
 }
 
 /// Policy- and hit-aware row / reaction catalogs driven by a
@@ -267,6 +271,20 @@ abstract final class MessageMenuCatalog {
     label: 'Delete',
     icon: Icons.delete_outline,
   );
+  static const ChatMessageMenuItem _cancelSending = ChatMessageMenuItem(
+    id: MessageMenuActionId.cancelSending,
+    label: 'Cancel sending',
+    icon: Icons.delete_outline,
+  );
+
+  /// The rows of the options of one item of a message on its way: Copy,
+  /// when the message has text to copy ([hasText]), and Cancel sending,
+  /// which drops that item. Nothing else applies to a message the server
+  /// does not have yet, and it takes no reactions.
+  static List<ChatMessageMenuItem> sendingItemsFor({required bool hasText}) => [
+    if (hasText) _copy,
+    _cancelSending,
+  ];
 
   /// The rows of a failed message's menu under [policy]: Retry and Delete;
   /// Delete alone on desktop, which offers no Retry of a failed message.
@@ -563,7 +581,12 @@ final class MessageMenuActions {
     this.onMediaSave,
     this.onRetry,
     this.onDeleteUnsent,
+    this.onCancelSending,
   });
+
+  /// Cancels the sending of [item] of the message with the given id, which
+  /// is on its way ([MessageMenuActionId.cancelSending]).
+  final void Function(int messageId, MediaItem item)? onCancelSending;
 
   /// Sends the failed message with the given id again
   /// ([MessageMenuActionId.retry]).
@@ -686,6 +709,7 @@ final class MessageMenu {
     this.cardMediaOf,
     this.linkPreviewUrlOf,
     this.isFailed,
+    this.isSending,
   }) : itemsFor = itemsFor ?? MessageMenuCatalog.itemsFor,
        _reactionsOverride = reactions;
 
@@ -761,6 +785,12 @@ final class MessageMenu {
   /// no reactions. Null fails none.
   final bool Function(int messageId)? isFailed;
 
+  /// Whether the message with the given id is the user's own on its way;
+  /// the options of one of its items ([MediaPart.options]) then open
+  /// [MessageMenuCatalog.sendingItemsFor], with no reactions. Null sends
+  /// none.
+  final bool Function(int messageId)? isSending;
+
   final List<String>? _reactionsOverride;
 
   var _sessionOpen = false;
@@ -787,6 +817,13 @@ final class MessageMenu {
           (isFailed?.call(request.messageId) ?? false)) {
         await _presentFailed(context, request);
         return;
+      }
+      if (request.membership == ChatMessageMenuMembership.idle &&
+          (isSending?.call(request.messageId) ?? false)) {
+        if (_optionsItemOf(request) case final item?) {
+          await _presentSending(context, request, item);
+          return;
+        }
       }
       final policy = selectionPolicy;
       final selectedSnapshot = request.overSelection
@@ -1088,7 +1125,9 @@ final class MessageMenu {
   /// Opens the per-item rows of the item [part] names in the message
   /// [messageId] over [rect], the item's global rect: the options
   /// affordance's semantics action, which has no menu request of the
-  /// viewport's. Silent when a session is open or the item allows nothing.
+  /// viewport's. On a message on its way it opens the item's sending rows
+  /// ([MessageMenuCatalog.sendingItemsFor]), as [present] does. Silent when
+  /// a session is open or the item allows nothing.
   Future<void> presentItem(
     BuildContext context,
     int messageId,
@@ -1096,6 +1135,28 @@ final class MessageMenu {
     Rect rect,
   ) async {
     if (_sessionOpen) return;
+    if (isSending?.call(messageId) ?? false) {
+      final item = switch (mediaOf) {
+        final of? => MessageMenuMediaRows.itemOfPart(part, of(messageId)),
+        null => null,
+      };
+      if (item == null) return;
+      _sessionOpen = true;
+      try {
+        await _presentSending(
+          context,
+          ChatMessageMenuRequest(
+            messageId: messageId,
+            slotGlobal: rect,
+            tapGlobal: rect.center,
+          ),
+          item,
+        );
+      } finally {
+        _sessionOpen = false;
+      }
+      return;
+    }
     final item = switch (mediaOf) {
       final of? => MessageMenuMediaRows.itemOfPart(part, [
         ...of(messageId),
@@ -1192,6 +1253,71 @@ final class MessageMenu {
         case MessageMenuActionId.messageLogs:
           actions.onMessageLogs?.call(request.messageId);
       }
+    }
+  }
+
+  // The item whose options opened [request], or null for a request opened
+  // anywhere else.
+  MediaItem? _optionsItemOf(ChatMessageMenuRequest request) =>
+      switch ((request.partId, mediaOf)) {
+        (final MediaHitPart part, final of?)
+            when part.part == MediaPart.options =>
+          MessageMenuMediaRows.itemOfPart(part, of(request.messageId)),
+        _ => null,
+      };
+
+  // The options of [item] of a message on its way: Copy (when it has text)
+  // and Cancel sending, no reactions. The session is [present]'s.
+  Future<void> _presentSending(
+    BuildContext context,
+    ChatMessageMenuRequest request,
+    MediaItem item,
+  ) async {
+    final policy = selectionPolicy;
+    final presentation = AppPlatformPolicy.current().messageMenuPresentationFor(
+      policy,
+    );
+    final hasText = ChatCopiedMessage.of([
+      request.messageId,
+    ], dataSource).any((message) => message.markdown.trim().isNotEmpty);
+    final row = dataSource.rowPresence(request.messageId);
+    final result = await ChatMessageMenu.show(
+      context: context,
+      presentation: presentation,
+      messageRect: request.slotGlobal,
+      tapGlobal: request.tapGlobal,
+      surfaceRect: request.surfaceGlobal,
+      surfaceShape: request.surfaceShape,
+      visibleRect: request.bandGlobal,
+      items: MessageMenuCatalog.excluding(
+        MessageMenuCatalog.sendingItemsFor(hasText: hasText),
+        deniedActionsOf?.call([request.messageId]),
+      ),
+      reactions: const <String>[],
+      selectionPolicy: policy,
+      itemBuilder: MessageMenuChrome.itemBuilderFor(presentation),
+      surfaceBuilder: MessageMenuChrome.surfaceBuilderFor(presentation),
+      transitionBuilder: MessageMenuChrome.transition,
+      presence: row,
+      isPresent: () => row.isPresent,
+    );
+    if (!context.mounted) return;
+    switch (result) {
+      case ChatMessageMenuItemResult(itemId: MessageMenuActionId.cancelSending):
+        actions.onCancelSending?.call(request.messageId, item);
+      case final ChatMessageMenuItemResult copy:
+        await _dispatch(
+          context: context,
+          request: request,
+          result: copy,
+          selectedSnapshot: const [],
+          emojiPacks: const [],
+          content: null,
+          mediaTargets: const [],
+          saveEntry: null,
+        );
+      case _:
+        break;
     }
   }
 

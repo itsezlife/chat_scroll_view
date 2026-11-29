@@ -4,6 +4,7 @@ import 'package:listen/listen.dart' show ValueListenable;
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
 import 'package:message_media/src/chrome/media_options_affordance.dart';
 import 'package:message_media/src/chrome/media_viewer_fade.dart';
+import 'package:message_media/src/chrome/media_watch_bar.dart';
 import 'package:message_media/src/diagnostics/media_build_guard.dart';
 import 'package:message_media/src/diagnostics/media_op.dart';
 import 'package:message_media/src/layout/media_layout.dart';
@@ -115,6 +116,7 @@ class _MediaCellChromeState extends State<MediaCellChrome>
   late Animation<double> _reveal = _controller;
   late ValueListenable<MediaItemState> _itemState;
   Offset? _origin;
+  MediaWatchPosition? _watched;
 
   bool get _covers => MediaChromeSlots.coversSpoiler(widget.item, widget.cell);
 
@@ -130,6 +132,7 @@ class _MediaCellChromeState extends State<MediaCellChrome>
 
   void _subscribe() {
     _itemState = widget.state.of(widget.item.id)..addListener(_onState);
+    _watched = _itemState.value.watched;
   }
 
   @override
@@ -161,6 +164,9 @@ class _MediaCellChromeState extends State<MediaCellChrome>
   }
 
   void _onState() {
+    if (_watched != _itemState.value.watched) {
+      setState(() => _watched = _itemState.value.watched);
+    }
     if (!_covers || _controller.value >= 1 || _controller.isAnimating) return;
     if (!widget.state.isSpoilerRevealed(widget.item.id)) return;
     _startReveal();
@@ -246,6 +252,12 @@ class _MediaCellChromeState extends State<MediaCellChrome>
       },
     );
     final reveal = _covers ? _reveal : kAlwaysCompleteAnimation;
+    final watchBar = widget.slots.watchBar;
+    final watched = switch (watchBar) {
+      final style? when widget.item.kind == MediaItemKind.video =>
+        style.fractionOf(_watched),
+      _ => null,
+    };
     return MediaViewerFade(
       state: widget.state,
       items: [widget.item.id],
@@ -267,6 +279,18 @@ class _MediaCellChromeState extends State<MediaCellChrome>
                 ),
               ),
             ),
+            if ((watchBar, watched) case (final style?, final fraction?))
+              Positioned.fill(
+                key: const ValueKey('watched'),
+                child: _ControlsOpacity(
+                  controls: controls,
+                  child: MediaWatchBar(
+                    fraction: fraction,
+                    style: style,
+                    radii: widget.cell.radii,
+                  ),
+                ),
+              ),
             if (covered)
               Positioned.fill(
                 key: const ValueKey('spoiler'),
@@ -330,6 +354,23 @@ class _OptionsFade extends StatelessWidget {
       opacity: (controls.value * (1 - (selection?.value ?? 0))).clamp(0, 1),
       child: child,
     ),
+    child: child,
+  );
+}
+
+// [child] at the controls' opacity: it fades in with a reveal and goes while
+// the viewer stands over the item.
+class _ControlsOpacity extends StatelessWidget {
+  const _ControlsOpacity({required this.controls, required this.child});
+
+  final Animation<double> controls;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: controls,
+    builder: (context, child) =>
+        Opacity(opacity: controls.value.clamp(0, 1), child: child),
     child: child,
   );
 }

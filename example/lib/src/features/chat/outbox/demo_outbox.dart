@@ -685,8 +685,9 @@ final class DemoOutboxChat {
     items: items,
   );
 
-  // What [item] is, for its row: sent as a file it is one; its size the
-  // prepared file's, else the picker's.
+  // What [item] is, for its row: sent as a file it is one, its picture
+  // still described as the picture it is; its size the prepared file's,
+  // else the picker's.
   static DemoOutgoingItem _factsOf(
     AttachItem item,
     SendForm form,
@@ -708,6 +709,14 @@ final class DemoOutboxChat {
       byteSize: prepared?.byteSize ?? facts.byteSize,
       duration: facts.duration,
       fileName: facts.name,
+      // A picture sent as a file is still that picture: its row's square
+      // draws it, which needs its form.
+      form: switch ((form, item.kind)) {
+        (SendForm.file, AttachKind.photo) => MediaForm.still,
+        (SendForm.file, AttachKind.video) => MediaForm.video,
+        (SendForm.file, AttachKind.animation) => MediaForm.animatedImage,
+        _ => null,
+      },
       source: switch (item.source) {
         AttachSource$Library(:final assetId) => DemoOutgoingSource.key(
           LibraryKeys.keyOf(LibraryAssetId(assetId)),
@@ -781,6 +790,25 @@ final class DemoOutboxChat {
   /// Whether the row at [id] is an outgoing message that failed: its menu
   /// is Retry and Delete.
   bool isFailedAt(int id) => deliveryOf(id) == DemoDelivery.notSent;
+
+  /// Whether the row at [id] is an outgoing message on its way (preparing,
+  /// uploading or publishing): the options of one of its items offer only
+  /// Cancel sending.
+  bool isSendingAt(int id) => deliveryOf(id) == DemoDelivery.sending;
+
+  /// Cancels item [item] of the outgoing message whose row is at [id] (the
+  /// Cancel sending of the item's options), as `ChatOutbox.cancelItem`
+  /// does: the item drops and the rest send, or the message is cancelled
+  /// when it was its only content. Null for a row that is not one.
+  OutgoingCancelOutcome? cancelItemAt(int id, MediaItemId item) =>
+      switch (_outgoingAt(id)) {
+        final clientMessageId? => _outbox.cancelItem(
+          chatId,
+          clientMessageId,
+          item,
+        ),
+        null => null,
+      };
 
   /// What the time pill of the user's own message at [id] shows; null for
   /// a row the chat does not hold.

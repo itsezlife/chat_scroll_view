@@ -54,6 +54,7 @@ void main() {
   late FakeTrackedTransfers tracked;
   late FakeAssetProducer producer;
   late List<MediaViewerRequest> opened;
+  late WidgetTester tester_;
 
   setUp(() {
     tracked = FakeTrackedTransfers();
@@ -386,6 +387,181 @@ void main() {
 
       expect(opened, isEmpty);
       expect(tracked.cancels, cancels ? [sent.keys.first] : isEmpty);
+    });
+  }
+
+  // An album of a video (12 s) and a photo, sent; the viewer left the video
+  // at half way.
+  Future<({MediaItemId video, MediaItemId photo})> watchedAlbum(
+    WidgetTester tester,
+    TargetPlatform platform,
+  ) async {
+    await pump(tester, policy: MessageMediaPolicy.forPlatform(platform));
+    final message = bound
+        .sendPlanned(
+          [
+            PlannedSend.group([
+              AttachItems.video('v1'),
+              AttachItems.photo('p1', width: 400, height: 300),
+            ], form: SendForm.media),
+          ],
+          bodies: [''],
+        )
+        .single!;
+    await settle(tester);
+    final (video, photo) = (message.items.first.id, message.items.last.id);
+    for (final id in [video, photo]) {
+      state.setWatched(
+        id,
+        const MediaWatchPosition(
+          position: Duration(seconds: 6),
+          duration: Duration(seconds: 12),
+        ),
+      );
+    }
+    await tester.pump();
+    return (video: video, photo: photo);
+  }
+
+  Finder barOf(MediaItemId item) =>
+      find.descendant(of: cellOf(item), matching: find.byType(MediaWatchBar));
+
+  for (final (platform, track, fill, height) in [
+    (
+      TargetPlatform.android,
+      const Color(0xFFFFFFFF).withValues(alpha: 0.35),
+      null,
+      3.0,
+    ),
+    (
+      TargetPlatform.iOS,
+      const Color(0xFFFFFFFF).withValues(alpha: 0.5),
+      const Color(0xFF0A84FF),
+      3.0,
+    ),
+  ]) {
+    testWidgets('${platform.name}: a video watched half way draws how far '
+        'along its bottom edge; a photo draws none', (tester) async {
+      tester_ = tester;
+      final items = await watchedAlbum(tester, platform);
+
+      expect(barOf(items.photo), findsNothing);
+      final bar = barOf(items.video);
+      expect(bar, findsOneWidget);
+      final cell = tester.getRect(cellOf(items.video));
+      expect(tester.getRect(bar).bottom, cell.bottom);
+      expect(tester.getRect(bar).width, cell.width);
+      final painter = find.descendant(
+        of: bar,
+        matching: find.byType(CustomPaint),
+      );
+      final width = cell.width;
+      expect(
+        tester.renderObject(painter.first),
+        paints
+          ..rect(
+            rect: Rect.fromLTWH(0, cell.height - height, width, height),
+            color: track,
+          )
+          ..something(
+            (method, arguments) => switch (arguments) {
+              // The watched part: to half way, in the platform's colour
+              // (a paint keeps its colour in floats: compare the ARGB).
+              [final Rect rect, final Paint paint] ||
+              [RRect(outerRect: final rect), final Paint paint] =>
+                (rect.right - width / 2).abs() < 0.01 &&
+                    (fill == null || paint.color.toARGB32() == fill.toARGB32()),
+              _ => false,
+            },
+          ),
+      );
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  testWidgets(
+    'macOS: a watched video draws no watch progress in the chat',
+    (tester) async {
+      final items = await watchedAlbum(tester, TargetPlatform.macOS);
+      expect(barOf(items.video), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  // The painter of the status control in [item]'s cell.
+  RenderObject controlPaintOf(MediaItemId item) => tester_.renderObject(
+    find
+        .descendant(
+          of: find.descendant(
+            of: cellOf(item),
+            matching: find.byType(MediaStatusControl),
+          ),
+          matching: find.byType(CustomPaint),
+        )
+        .first,
+  );
+
+  for (final (platform, at, alpha) in [
+    // Held to a quarter of the 360 ms change, gone by its half.
+    (TargetPlatform.android, 135, 0.5),
+    (TargetPlatform.android, 60, 1.0),
+    // Faded linearly over the 350 ms change.
+    (TargetPlatform.macOS, 175, 0.5),
+  ]) {
+    testWidgets("${platform.name}: an album item's ring fades out as its "
+        'cross turns into the check: at ${at}ms it is at $alpha', (
+      tester,
+    ) async {
+      tester_ = tester;
+      final sent = await uploading(
+        tester,
+        policy: MessageMediaPolicy.forPlatform(platform),
+      );
+      tracked.drive(sent.keys.first, const AssetTransfer.sending(100, 100));
+      await settle(tester);
+
+      tracked.drive(sent.keys.first, AssetTransfer.sent);
+      await tester.pump();
+      await tester.pump(Duration(milliseconds: at));
+
+      expect(
+        controlPaintOf(sent.items.first),
+        paints
+          ..circle()
+          ..arc(color: const Color(0xFFFFFFFF).withValues(alpha: alpha)),
+      );
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  for (final (name, policy, kind) in [
+    ('android', const MessageMediaPolicy.android(), PointerDeviceKind.touch),
+    ('ios', const MessageMediaPolicy.ios(), PointerDeviceKind.touch),
+    ('desktop', const MessageMediaPolicy.desktop(), PointerDeviceKind.mouse),
+    (
+      'web with a mouse',
+      MessageMediaPolicy.web(platform: TargetPlatform.macOS),
+      PointerDeviceKind.mouse,
+    ),
+  ]) {
+    testWidgets('$name: a tap on an album item whose own upload finished '
+        'while the album sends does nothing, on its picture or its check', (
+      tester,
+    ) async {
+      final sent = await uploading(tester, policy: policy);
+      tracked.drive(sent.keys.first, AssetTransfer.sent);
+      await settle(tester);
+
+      final cell = cellOf(sent.items.first);
+      await tester.tapAt(
+        tester.getRect(cell).topLeft + const Offset(12, 40),
+        kind: kind,
+      );
+      await tester.pump(const Duration(milliseconds: 500));
+      await tester.tapAt(tester.getCenter(cell), kind: kind);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(opened, isEmpty);
+      expect(tracked.cancels, isEmpty);
+      expect(cellOf(sent.items.first), findsOneWidget);
     });
   }
 

@@ -118,6 +118,7 @@ final class DemoOutgoingItem {
     this.duration,
     this.fileName,
     this.source,
+    this.form,
   });
 
   /// The key the item's upload is tracked and its picture cached under.
@@ -145,6 +146,11 @@ final class DemoOutgoingItem {
   /// holds it (a web blob).
   final DemoOutgoingSource? source;
 
+  /// What the item's content is as a picture when [kind] does not say it: a
+  /// photo or video sent as a file is a file row whose square draws its
+  /// picture, which only a picture's form decodes. Null takes [kind]'s form.
+  final MediaForm? form;
+
   /// The item as the chat's media cells take it, as [id] and under
   /// [localKey] (the outbox's).
   MediaItem toMediaItem({
@@ -163,15 +169,17 @@ final class DemoOutgoingItem {
 
   ContentDescriptor _describedAs(ContentKey localKey) => ContentDescriptor(
     key: localKey,
-    mediaForm: switch (kind) {
-      MediaItemKind.video => MediaForm.video,
-      MediaItemKind.animation => MediaForm.animatedImage,
-      MediaItemKind.photo => MediaForm.still,
-      MediaItemKind.file => MediaForm.unknown,
-      // `MediaItemKind` is an open set: a custom kind, which the demo's
-      // picker never makes, has no form of its own.
-      MediaItemKind() => MediaForm.unknown,
-    },
+    mediaForm:
+        form ??
+        switch (kind) {
+          MediaItemKind.video => MediaForm.video,
+          MediaItemKind.animation => MediaForm.animatedImage,
+          MediaItemKind.photo => MediaForm.still,
+          MediaItemKind.file => MediaForm.unknown,
+          // `MediaItemKind` is an open set: a custom kind, which the demo's
+          // picker never makes, has no form of its own.
+          MediaItemKind() => MediaForm.unknown,
+        },
     animated: kind == MediaItemKind.animation,
     size: switch ((width, height)) {
       (final w?, final h?) when w > 0 && h > 0 => ContentSize(w, h),
@@ -196,7 +204,8 @@ final class DemoOutgoingItem {
       other.byteSize == byteSize &&
       other.duration == duration &&
       other.fileName == fileName &&
-      other.source == source;
+      other.source == source &&
+      other.form == form;
 
   @override
   int get hashCode => Object.hash(
@@ -208,6 +217,7 @@ final class DemoOutgoingItem {
     duration,
     fileName,
     source,
+    form,
   );
 
   @override
@@ -348,6 +358,7 @@ final class _Decoder extends Converter<Uint8List, DemoOutgoingPayload> {
 /// | `ms` | the duration in milliseconds, an integer; left out when unknown |
 /// | `name` | the file name, a string; left out when unknown |
 /// | `source` | [DemoOutgoingSource.encoded], a string; left out when none |
+/// | `form` | [DemoOutgoingItem.form]'s `MediaForm` name, a string; left out when none |
 ///
 /// A missing field, or a value of the wrong type, throws a
 /// [FormatException] naming the field.
@@ -374,6 +385,7 @@ abstract final class _ItemKey {
   static const String duration = 'ms';
   static const String name = 'name';
   static const String source = 'source';
+  static const String form = 'form';
 }
 
 final class _ItemEncoder
@@ -390,6 +402,7 @@ final class _ItemEncoder
     _ItemKey.duration: ?input.duration?.inMilliseconds,
     _ItemKey.name: ?input.fileName,
     _ItemKey.source: ?input.source?.encoded,
+    _ItemKey.form: ?input.form?.name,
   };
 }
 
@@ -429,6 +442,15 @@ final class _ItemDecoder
         final source? => _parsed(
           () => DemoOutgoingSource.parse(source),
           _ItemKey.source,
+        ),
+        null => null,
+      },
+      form: switch (optionalText(_ItemKey.form)) {
+        final name? => _parsed(
+          () =>
+              MediaForm.values.asNameMap()[name] ??
+              (throw FormatException('Unknown form', name)),
+          _ItemKey.form,
         ),
         null => null,
       },

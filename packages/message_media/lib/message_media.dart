@@ -8,7 +8,8 @@
 /// its paint step ([MessageMediaView] and the replaceable
 /// [MediaCellBuilders], drawing through the asset pipeline, and the
 /// [MediaChromeSlots] over them: the time pill's rect, the info badge, the
-/// status control, the spoiler and its reveal, the options affordance), the
+/// status control, the spoiler and its reveal, the options affordance, the
+/// watch bar [MediaWatchBarStyle]), the
 /// geometry
 /// under it (the single box size
 /// [SingleMediaLayout.compute], the default mosaic [GroupedMessages] and
@@ -37,6 +38,7 @@ export 'src/chrome/media_spoiler_cover.dart';
 export 'src/chrome/media_spoiler_reveal.dart';
 export 'src/chrome/media_time_pill.dart';
 export 'src/chrome/media_viewer_fade.dart';
+export 'src/chrome/media_watch_bar.dart';
 export 'src/diagnostics/link_preview_card_op.dart';
 export 'src/diagnostics/media_op.dart';
 export 'src/gesture/media_gesture_policy.dart';

@@ -208,6 +208,84 @@ void main() {
       );
     });
 
+    testWidgets('it records in the chat where it left a video, for the '
+        "cell's watch progress, and starts the video where it was left", (
+      tester,
+    ) async {
+      final state = MessageMediaState();
+      addTearDown(state.dispose);
+      final video = MediaItem(
+        id: const MediaItemId('7.3'),
+        kind: MediaItemKind.video,
+        descriptor: const ContentDescriptor(
+          key: ContentKey.document('clip'),
+          mediaForm: MediaForm.video,
+          duration: Duration(seconds: 40),
+        ),
+      );
+      late BuildContext context;
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => ChromeThemeScope(
+            palette: const ChromePalette.dark(),
+            child: child!,
+          ),
+          home: AssetCacheProvider(
+            scope: scope.media,
+            child: Builder(
+              builder: (c) {
+                context = c;
+                return const SizedBox.expand();
+              },
+            ),
+          ),
+        ),
+      );
+      final items = [photo, video];
+      Future<void> open() async {
+        unawaited(
+          ChatMediaViewer.open(
+            context,
+            requestOf(items, 1),
+            items,
+            players: players,
+            state: state,
+          ),
+        );
+        await tester.pump();
+      }
+
+      await open();
+      var viewer = tester.widget<MediaViewer>(find.byType(MediaViewer));
+      final gallery = GalleryItem(video.descriptor.key.mediaKey);
+      expect(viewer.videoStartOf!(1, gallery), isNull);
+      viewer.onVideoLeft!(1, gallery, const Duration(seconds: 10));
+
+      expect(
+        state.watchedOf(video.id),
+        const MediaWatchPosition(
+          position: Duration(seconds: 10),
+          duration: Duration(seconds: 40),
+        ),
+      );
+      Navigator.of(context).pop();
+      await tester.pump();
+
+      // The close reported where the player stood: at the start, here.
+      expect(state.watchedOf(video.id)?.position, Duration.zero);
+
+      await open();
+      viewer = tester.widget<MediaViewer>(find.byType(MediaViewer));
+      expect(viewer.videoStartOf!(1, gallery), isNull);
+      viewer.onVideoLeft!(1, gallery, const Duration(seconds: 10));
+      expect(viewer.videoStartOf!(1, gallery), const Duration(seconds: 10));
+      // A video left at its end starts from its start again.
+      viewer.onVideoLeft!(1, gallery, const Duration(seconds: 40));
+      expect(viewer.videoStartOf!(1, gallery), isNull);
+      Navigator.of(context).pop();
+      await tester.pump();
+    });
+
     testWidgets('the open viewer reads its actions again when the host says '
         'they changed: a save protection takes away leaves its menu live', (
       tester,

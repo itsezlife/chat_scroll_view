@@ -18,7 +18,9 @@ import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_d
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
 import 'package:content_assets/content_assets.dart';
+import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
@@ -123,6 +125,83 @@ void main() {
       reason: '${binding.lastError}',
     );
     binding.detach();
+    await dispose(tester);
+  });
+
+  testWidgets("a picked photo sent as a file draws its picture in its row's "
+      'square while it uploads', (tester) async {
+    final bound = demo.chat(chat);
+    await tester.runAsync(
+      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+    );
+    final message = bound
+        .sendPlanned(
+          [
+            PlannedSend.single(
+              AttachItems.photo('p1', width: 400, height: 300),
+              form: SendForm.file,
+            ),
+          ],
+          bodies: [''],
+        )
+        .single!;
+    final key = message.items.single.localKey.mediaKey;
+    tracked.drive(key, const AssetTransfer.sending(0, 100));
+
+    // Attached as a file row's square is (`MediaRowCell.presetOf`).
+    final binding = scope.media.attach(
+      key,
+      const AssetSpec(pixelWidth: 132, pixelHeight: 132),
+      const AssetProfile(fit: AssetFit.cover),
+      tracksTransfer: true,
+    );
+
+    expect(
+      await drawn(tester, binding),
+      AssetStage.full,
+      reason: '${binding.lastError}',
+    );
+    binding.detach();
+    await dispose(tester);
+  });
+
+  testWidgets('a picked photo or video sent as a file is still described as '
+      'its picture in the copy the server keeps, so the row keeps it after '
+      'the send', (tester) async {
+    final bound = demo.chat(chat);
+    await tester.runAsync(
+      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+    );
+    for (final (item, form) in [
+      (AttachItems.photo('p1', width: 400, height: 300), MediaForm.still),
+      (AttachItems.video('v1'), MediaForm.video),
+    ]) {
+      final message = bound
+          .sendPlanned(
+            [PlannedSend.single(item, form: SendForm.file)],
+            bodies: [''],
+          )
+          .single!;
+      final outgoing = const DemoOutgoingPayloadCodec()
+          .decode(message.payload)
+          .items
+          .single;
+      final stored = const DemoOutgoingItemCodec().decode(
+        const DemoOutgoingItemCodec().encode(outgoing),
+      );
+      expect(stored.kind, MediaItemKind.file, reason: item.kind.name);
+      expect(
+        stored
+            .toMediaItem(
+              id: message.items.single.id,
+              localKey: message.items.single.localKey,
+            )
+            .descriptor
+            .mediaForm,
+        form,
+        reason: item.kind.name,
+      );
+    }
     await dispose(tester);
   });
 
