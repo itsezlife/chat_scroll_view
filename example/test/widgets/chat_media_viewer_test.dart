@@ -217,10 +217,10 @@ void main() {
       final video = MediaItem(
         id: const MediaItemId('7.3'),
         kind: MediaItemKind.video,
-        descriptor: ContentDescriptor(
+        descriptor: const ContentDescriptor(
           key: ContentKey.document('clip'),
           mediaForm: MediaForm.video,
-          duration: const Duration(seconds: 40),
+          duration: Duration(seconds: 40),
         ),
       );
       late BuildContext context;
