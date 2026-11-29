@@ -5,8 +5,10 @@ import 'package:chat_ui/src/media_viewer/chat_media_gallery.dart';
 import 'package:chat_ui/src/media_viewer/chat_media_history.dart';
 import 'package:chat_ui/src/media_viewer/chat_media_origins.dart';
 import 'package:chat_ui/src/media_viewer/chat_viewer_chrome.dart';
-import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTextRoot;
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ChromeSurfaceBar, ChromeTextRoot;
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:message_media/message_media.dart';
@@ -180,38 +182,44 @@ abstract final class ChatMediaViewer {
           transitionDuration: Duration.zero,
           reverseTransitionDuration: Duration.zero,
           pageBuilder: (routeContext, _, _) => ChromeTextRoot(
-            child: _LiveViewer(
-              changes: chat.changes,
-              // The source and the bridge are made once: a viewer handed
-              // new ones reloads its pages and moves the chat's hidden cell.
-              builder: () => MediaViewer(
-                source: gallery,
-                initialIndex: gallery.state.data.anchorIndex,
-                bridge: bridge,
-                policy: policy,
-                scope: scope,
-                players: chat.players,
-                chrome: chrome,
-                controller: controller,
-                videoStartOf: switch (state) {
-                  final state? => (index, _) => switch (gallery.entryAt(
-                    index,
-                  )) {
-                    final entry? => startOf(state, entry.item),
-                    null => null,
-                  },
-                  null => null,
-                },
-                onVideoLeft: switch (state) {
-                  final state? => (index, _, position) {
-                    if (gallery.entryAt(index) case final entry?) {
-                      noteLeft(state, entry.item, position);
-                    }
-                  },
-                  null => null,
-                },
-                onClosed: () => Navigator.of(routeContext).pop(),
-              ),
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                _LiveViewer(
+                  changes: chat.changes,
+                  // The source and the bridge are made once: a viewer handed
+                  // new ones reloads its pages and moves the chat's hidden cell.
+                  builder: () => MediaViewer(
+                    source: gallery,
+                    initialIndex: gallery.state.data.anchorIndex,
+                    bridge: bridge,
+                    policy: policy,
+                    scope: scope,
+                    players: chat.players,
+                    chrome: chrome,
+                    controller: controller,
+                    videoStartOf: switch (state) {
+                      final state? => (index, _) => switch (gallery.entryAt(
+                        index,
+                      )) {
+                        final entry? => startOf(state, entry.item),
+                        null => null,
+                      },
+                      null => null,
+                    },
+                    onVideoLeft: switch (state) {
+                      final state? => (index, _, position) {
+                        if (gallery.entryAt(index) case final entry?) {
+                          noteLeft(state, entry.item, position);
+                        }
+                      },
+                      null => null,
+                    },
+                    onClosed: () => Navigator.of(routeContext).pop(),
+                  ),
+                ),
+                _BottomBar(extent: controller.bottomBar),
+              ],
             ),
           ),
         ),
@@ -293,6 +301,31 @@ abstract final class ChatMediaViewer {
               ),
     ];
   }
+}
+
+// The viewer's bottom controls as the surface's bottom bar: a box as tall
+// as they reach, at the bottom, so a notice the host lays over the viewer
+// stands above them. None while they hide.
+final class _BottomBar extends StatelessWidget {
+  const _BottomBar({required this.extent});
+
+  final ValueListenable<double> extent;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder<double>(
+    valueListenable: extent,
+    builder: (context, extent, _) => extent <= 0
+        ? const SizedBox.shrink()
+        : Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: extent,
+            child: const IgnorePointer(
+              child: ChromeSurfaceBar(child: SizedBox.expand()),
+            ),
+          ),
+  );
 }
 
 // Builds the viewer again whenever [changes] notifies, so its chrome asks
