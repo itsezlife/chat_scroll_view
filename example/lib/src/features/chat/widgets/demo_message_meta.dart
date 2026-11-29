@@ -60,8 +60,40 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   }
 
   static const double _editedGap = 4;
-  static const double _ticksGap = 3;
-  static const double _ticksSize = 14;
+
+  /// The gap between the time and the status glyph after it.
+  static const double statusGap = 3;
+
+  /// The side of the status glyph's square box.
+  static const double statusSize = 14;
+
+  /// The width the status glyph adds after the time: its gap and its box.
+  static const double statusWidth = statusGap + statusSize;
+
+  /// The size a meta of these values lays out at under [context], measured
+  /// with the labels it paints: a host sizes the chrome around it (a time
+  /// pill) to what it shows rather than to a guess.
+  static Size sizeOf(
+    BuildContext context, {
+    required DateTime createdAt,
+    required DemoDelivery? delivery,
+    required bool edited,
+  }) => DemoMessageMeta(
+    createdAt: createdAt,
+    // The colour picks no metric; white is the pill's, so the labels are
+    // the ones the pill's meta caches.
+    color: const Color(0xFFFFFFFF),
+    delivery: delivery,
+    edited: edited,
+  )._labels(context).size;
+
+  /// Whether a meta of [delivery] shows a status glyph after its time: the
+  /// user's own message on its way, sent or read. A failed one's badge is
+  /// beside the meta, not in it.
+  static bool showsStatus(DemoDelivery? delivery) => switch (delivery) {
+    DemoDelivery.sending || DemoDelivery.sent || DemoDelivery.read => true,
+    DemoDelivery.notSent || null => false,
+  };
 
   _MetaLabels _labels(BuildContext context) {
     final scaler = MediaQuery.textScalerOf(context);
@@ -81,7 +113,7 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
         inherit: false,
         color: color,
         // The clock's face fills its box; the checks' strokes do not.
-        fontSize: icon == Icons.schedule ? _ticksSize - 2 : _ticksSize,
+        fontSize: icon == Icons.schedule ? statusSize - 2 : statusSize,
         fontFamily: icon.fontFamily,
         package: icon.fontPackage,
         height: 1,
@@ -159,6 +191,21 @@ class _MetaLabels {
 
   /// The glyph at rest: none for a failed message (its badge is beside).
   TextPainter? get ticks => glyphs[delivery];
+
+  /// The row's size: the labels side by side, as tall as the tallest of
+  /// them and the ticks' square box.
+  Size get size {
+    var width = time.width;
+    if (edited case final edited?) {
+      width += edited.width + DemoMessageMeta._editedGap;
+    }
+    if (ticks != null) width += DemoMessageMeta.statusWidth;
+    final height = math.max(
+      math.max(time.height, edited?.height ?? 0),
+      ticks == null ? 0.0 : DemoMessageMeta.statusSize,
+    );
+    return Size(width, height);
+  }
 
   bool sameAs(_MetaLabels other) =>
       direction == other.direction &&
@@ -239,22 +286,9 @@ class _RenderDemoMessageMeta extends RenderBox {
   double _timeX = 0;
   double _ticksX = 0;
 
-  /// Height of the tallest item: the labels, and the ticks' square box.
-  double get _rowHeight => math.max(
-    math.max(_labels.time.height, _labels.edited?.height ?? 0),
-    _labels.ticks == null ? 0 : DemoMessageMeta._ticksSize,
-  );
+  double get _rowHeight => _labels.size.height;
 
-  double get _rowWidth {
-    var width = _labels.time.width;
-    if (_labels.edited case final edited?) {
-      width += edited.width + DemoMessageMeta._editedGap;
-    }
-    if (_labels.ticks != null) {
-      width += DemoMessageMeta._ticksGap + DemoMessageMeta._ticksSize;
-    }
-    return width;
-  }
+  double get _rowWidth => _labels.size.width;
 
   @override
   Size computeDryLayout(covariant BoxConstraints constraints) =>
@@ -269,7 +303,7 @@ class _RenderDemoMessageMeta extends RenderBox {
       x += edited.width + DemoMessageMeta._editedGap;
     }
     _timeX = x;
-    x += _labels.time.width + DemoMessageMeta._ticksGap;
+    x += _labels.time.width + DemoMessageMeta.statusGap;
     _ticksX = x;
   }
 
@@ -316,7 +350,7 @@ class _RenderDemoMessageMeta extends RenderBox {
     }
     label(context.canvas, offset, _labels.time, _timeX);
     if (_labels.delivery != null) {
-      const box = DemoMessageMeta._ticksSize;
+      const box = DemoMessageMeta.statusSize;
       _paintStatus(
         context.canvas,
         offset +
@@ -446,7 +480,7 @@ class _RenderDemoMessageMeta extends RenderBox {
     Offset center,
     DemoStatusMotion motion,
   ) {
-    const radius = (DemoMessageMeta._ticksSize - 2) * 0.4;
+    const radius = (DemoMessageMeta.statusSize - 2) * 0.4;
     final stroke = Paint()
       ..color = _labels.color
       ..style = PaintingStyle.stroke

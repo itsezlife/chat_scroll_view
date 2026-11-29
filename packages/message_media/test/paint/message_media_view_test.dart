@@ -450,7 +450,7 @@ void main() {
         const MessageMediaPolicy.desktop().autoplay,
         const MediaAutoplayPolicy(
           animations: true,
-          video: MediaVideoAutoplay.never,
+          video: MediaVideoAutoplay.singleOrFullWidth,
         ),
       );
     });

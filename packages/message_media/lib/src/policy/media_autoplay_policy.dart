@@ -24,7 +24,11 @@ enum MediaVideoAutoplay {
 /// | | Android | iOS | Desktop |
 /// | --- | --- | --- | --- |
 /// | [animations] | yes | yes | yes |
-/// | [video] | single or full width | always (the host maps its energy setting) | never |
+/// | [video] | single or full width | always (the host maps its energy setting) | single or full width |
+///
+/// A video that does not play shows its still and the play action; one
+/// that plays shows none. So in an album on Android and desktop only a cell
+/// spanning its row plays, and every cell beside another offers play.
 @immutable
 final class MediaAutoplayPolicy {
   /// Autoplay of [animations] and [video].
@@ -40,7 +44,7 @@ final class MediaAutoplayPolicy {
 
   /// The desktop family.
   const MediaAutoplayPolicy.desktop()
-    : this(animations: true, video: MediaVideoAutoplay.never);
+    : this(animations: true, video: MediaVideoAutoplay.singleOrFullWidth);
 
   /// Nothing plays inline.
   static const off = MediaAutoplayPolicy(

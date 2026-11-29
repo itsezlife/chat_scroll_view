@@ -31,6 +31,8 @@ import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.d
 import 'package:chat_scroll_view_example/src/features/chat/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_transfers.dart';
@@ -294,6 +296,9 @@ final class AppServices {
   /// (none when [outboxTransfers] stands in for the engine): the platform's
   /// unless a test passes its own.
   ///
+  /// [mediaLibrary] makes the device library, on its first use: the
+  /// platform's (Android and iOS) unless a test passes its own.
+  ///
   /// [outboxTransfers] is what the outbox makes its publish jobs through:
   /// the transfer engine unless a test passes a fake, and then no engine is
   /// opened. The engine journals in [transfersDirectory], whatever
@@ -319,6 +324,7 @@ final class AppServices {
     OutboxTransfers? outboxTransfers,
     Future<String?>? transfersDirectory,
     MediaSaverStarter startSaver = ChatSaveWiring.platform,
+    MediaLibrary? Function()? mediaLibrary,
   }) async {
     if (!diskCache) {
       l.i(
@@ -381,6 +387,7 @@ final class AppServices {
         dockWidths,
         largeEmoji,
         packSeed,
+        chatServer,
       ) = await (
         KeyValueRecentsStore.load(
           storage,
@@ -400,6 +407,8 @@ final class AppServices {
           storage,
         ).then((setting) => owned(setting, (setting) => setting.dispose())),
         ShippedPacksSeed.load(storage),
+        // The demo server's chats, which an earlier run's sends are in.
+        DemoChatServer.load(storage),
       ).wait;
       final centerBands = ChatCenterBandStore(storage);
       final drafts = ChatDraftStore(storage);
@@ -634,7 +643,8 @@ final class AppServices {
       // The device library for the attach sheet's Gallery, made on its first
       // use (Android and iOS have adapters); its thumbnails go through the
       // pipeline below.
-      final deviceLibrary = _DeviceLibrary()..captures = bytes;
+      final deviceLibrary = _DeviceLibrary(make: mediaLibrary)
+        ..captures = bytes;
       // The camera's captures are kept in the bytes store under local keys:
       // the pipeline reads their pictures from there.
       final captureClient =
@@ -905,11 +915,16 @@ final class AppServices {
       );
 
       // 6. The outbox over the engine, its sender registered now: a job of
-      // an earlier run publishes once its chat is opened again.
+      // an earlier run publishes once its chat is opened again. The demo
+      // server and the local ids it is shown at live in the key-value
+      // store, as a real server's history and a client's own ids outlive
+      // the app: after a restart a sent message is still sent, where it was.
       final outbox = DemoOutbox(
         transfers: outboxTransfers ?? OutboxTransfers.of(transfers!),
+        server: chatServer,
         media: outgoingMedia,
         positions: OutgoingPositionStore(storage),
+        localIds: DemoLocalIdStore(storage),
       );
       unwind.add(outbox.dispose);
       // The outbox debug panel's actions, made once so a kill asked for
@@ -1493,16 +1508,23 @@ final class AppServices {
 
 /// The device library, made on first use where an adapter exists.
 final class _DeviceLibrary {
+  /// A library [make] makes (the platform's where it has one, unless
+  /// given).
+  _DeviceLibrary({MediaLibrary? Function()? make}) : _make = make ?? _platform;
+
+  final MediaLibrary? Function() _make;
   MediaLibrary? _$library;
   bool _$made = false;
 
-  static bool get _supported =>
+  static MediaLibrary? _platform() =>
       !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)
+      ? PlatformMediaLibrary()
+      : null;
 
   MediaLibrary? get library {
-    if (!_$made && _supported) _$library = PlatformMediaLibrary();
+    if (!_$made) _$library = _make();
     _$made = true;
     return _$library;
   }
@@ -1541,23 +1563,26 @@ final class _LibraryRoute implements ContentFetcher {
   final _DeviceLibrary _device;
   final ContentFetcher _otherwise;
 
-  LibraryFetcher? get _library => switch (_device.made) {
-    final library? => LibraryFetcher(library),
-    null => null,
-  };
+  // A library key's picture is a use of the library: it is made here if
+  // nothing made it yet. Waiting for the attach sheet or a player to make
+  // it left every picked item of a message restored after a restart
+  // without its picture (its preview alone) until one of them did.
+  LibraryFetcher? _libraryFor(MediaKey key) =>
+      switch (LibraryFetcher.handles(key) ? _device.library : null) {
+        final library? => LibraryFetcher(library),
+        null => null,
+      };
 
   @override
-  Future<FetchedContent> fetch(FetchRequest request) => switch (_library) {
-    final library? when LibraryFetcher.handles(request.descriptor.key) =>
-      library.fetch(request),
-    _ => _otherwise.fetch(request),
-  };
+  Future<FetchedContent> fetch(FetchRequest request) =>
+      switch (_libraryFor(request.descriptor.key)) {
+        final library? => library.fetch(request),
+        null => _otherwise.fetch(request),
+      };
 
   @override
-  bool needsDownload(MediaKey key) => switch (_library) {
-    final library? when LibraryFetcher.handles(key) => library.needsDownload(
-      key,
-    ),
-    _ => _otherwise.needsDownload(key),
+  bool needsDownload(MediaKey key) => switch (_libraryFor(key)) {
+    final library? => library.needsDownload(key),
+    null => _otherwise.needsDownload(key),
   };
 }
