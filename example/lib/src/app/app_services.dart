@@ -416,8 +416,8 @@ final class AppServices {
       // 3. The asset cache. Its memory pressure is shared with the glyph
       // atlas. Its budgets follow the memory the platform grants the app
       // (the chat's preset: a quarter of a phone's memory class for stills),
-      // read once; the web and a platform that tells nothing get fixed ones.
-      final memory = await DeviceMemory.read();
+      // read once (below, once the scope exists); the web and a platform
+      // that tells nothing keep fixed ones.
       final memoryPressure = owned(
         SystemMemoryPressure(),
         (pressure) => pressure.dispose(),
@@ -720,10 +720,7 @@ final class AppServices {
       final assets = owned(
         ContentAssetScope.withMedia(
           producer: pipeline,
-          budgets: ContentAssetPresets.chatBudgets(
-            appMemoryBytes: memory.appBytes,
-            lowMemory: memory.lowRam,
-          ),
+          budgets: ContentAssetPresets.unreadChatBudgets,
           clock: clock,
           memoryPressure: memoryPressure,
           systemFonts: PaintingBinding.instance.systemFonts,
@@ -733,6 +730,16 @@ final class AppServices {
           tracked: transfers?.tracked,
         ),
         (scope) => scope.dispose(),
+      );
+      // The device's memory arrives over a channel; start-up does not wait
+      // for it, and nothing is decoded yet when it lands.
+      unawaited(
+        DeviceMemory.read().then(
+          (memory) => assets.media.budgets = ContentAssetPresets.chatBudgets(
+            appMemoryBytes: memory.appBytes,
+            lowMemory: memory.lowRam,
+          ),
+        ),
       );
       // The pause policies (ADR 022): one object turns what the app and the
       // platform report into layers of the clock the chat and the panel share.
