@@ -111,14 +111,16 @@ typedef MediaOptionsBuilder =
 /// | [timePill] | host chrome; the rect is reported as `MediaLayout.timePill` |
 /// | [infoBadge] | the loading stages' badge (duration, size, GIF label) |
 /// | [statusControl] | the core's status control (download, cancel, play; an upload's ring and cancel) |
-/// | [sentCheck] | [MediaSentCheck], while an item's upload is done and its message not yet published |
+/// | [sentCheck] | [MediaSentCheck], while an album item's upload is done and its album not yet published |
 /// | [spoiler] | [MediaSpoilerCover]: a blurred copy under moving particles, revealed as [reveal] says |
 /// | [optionsAffordance] | [MediaOptionsDots], where [options] places them |
 ///
 /// The status control fades in with a spoiler's reveal and takes no taps
 /// while the spoiler hides the item, since a tap there only reveals. The
-/// sent check stands in the status control's place, faded with it; on a
-/// message whose send failed neither shows (`MediaSendState.failed`).
+/// sent check stands in the status control's place, faded with it (the
+/// default is the same control, so the upload's cross turns into the
+/// check); on a message whose send failed neither shows
+/// (`MediaSendState.failed`).
 @immutable
 final class MediaChromeSlots {
   /// The given slots; each builder defaults to the package's own.
@@ -187,8 +189,10 @@ final class MediaChromeSlots {
   /// upload).
   final MediaLoadSlotBuilder statusControl;
 
-  /// Builds the per-item sent check, given the stock control (which shows
-  /// nothing for a sent upload).
+  /// Builds the per-item sent check of an album item, given the stock
+  /// control (which shows nothing for a sent upload). A builder that
+  /// returns a `MediaStatusControl` keeps the control's state, so the
+  /// cross turns into what it shows; any other widget replaces it.
   final MediaLoadSlotBuilder sentCheck;
 
   /// Builds a spoiler's cover.

@@ -189,6 +189,8 @@ final class MediaGesturePolicy {
     MediaPart.status => switch (state.status().icon) {
       MediaStatusIcon.download => MediaPartAction.download,
       MediaStatusIcon.cancel => MediaPartAction.cancel,
+      // The sent check has no action.
+      MediaStatusIcon.check => MediaPartAction.none,
       MediaStatusIcon.play ||
       MediaStatusIcon.pause ||
       MediaStatusIcon.none => MediaPartAction.openViewer,

@@ -194,8 +194,9 @@ media key (its `ContentKey` mapped by `content_assets`):
 
 | Upload | Cell |
 | --- | --- |
+| `AssetTransfer.waitingToSend(total)` (queued, or still being prepared) | the ring at its least and an upload's cancel, over the local picture too |
 | `AssetTransfer.sending(sent, total)` | the ring with the bytes sent and an upload's cancel |
-| `AssetTransfer.sent` | the sent check (`MediaChromeSlots.sentCheck`, default `MediaSentCheck`) |
+| `AssetTransfer.sent` | in an album, the sent check (`MediaChromeSlots.sentCheck`, default `MediaSentCheck`: the cross turns into a check); a single item clears to its picture |
 | `AssetTransfer.none` (published) | nothing; the local picture stays |
 
 The cancel on an item of a message being sent is its cross: it goes to the
@@ -333,7 +334,7 @@ revealed a spoiler or cancelled a download, `activationDropped` (debug)
 for a tap the input guard dropped, `viewerOpened` (info) and
 `originRectMissing` (warning, at open or close: `MediaViewerMoment`); `hit`
 also reports a card's `open` and `action` (`MediaHitOutcome`). For an outgoing message, `uploadState`
-(debug) names each change of an item's upload (`sending`, `sent`, `none`)
+(debug) names each change of an item's upload (`waiting`, `sending`, `sent`, `none`)
 with its media key, `itemCancelled` (info) the album's size before and after
 a cross, and `sendOriginFlight` (debug) whether a cell given an origin flew. `linkPreview` / `cardShown` (debug,
 `LinkPreviewCardOp`) names a shown card's media size, width rule and appear

@@ -58,7 +58,8 @@ enum MediaOp implements DiagnosticOp {
   originRectMissing,
 
   /// An item's upload changed what its cell shows (debug): the transfer
-  /// `state` (`sending`, `sent`, or `none` once published), with the
+  /// `state` (`waiting` to send, `sending`, `sent`, or `none` once
+  /// published), with the
   /// `sent` and `total` bytes while sending. Reported on a change of state,
   /// not of bytes.
   uploadState,

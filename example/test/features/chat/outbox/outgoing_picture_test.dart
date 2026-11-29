@@ -49,7 +49,10 @@ void main() {
   setUp(() {
     final png = File('assets/static_stickers/sun.png').readAsBytesSync();
     late final AssetPipeline known;
-    media = DemoOutgoingMedia(know: (descriptor) => known.know(descriptor));
+    media = DemoOutgoingMedia(
+      know: (descriptor) => known.know(descriptor),
+      warmPreview: (descriptor) => known.warmPreview(descriptor),
+    );
     known = pipeline = AssetPipeline(
       fetcher: media.route(_Library(png)),
       decoders: DecoderRegistry()
@@ -118,6 +121,42 @@ void main() {
       await drawn(tester, binding),
       AssetStage.full,
       reason: '${binding.lastError}',
+    );
+    binding.detach();
+    await dispose(tester);
+  });
+
+  testWidgets("a picked photo's row goes in with its picture: the cell's "
+      'first frame draws its preview, never a flat fill', (tester) async {
+    final bound = demo.chat(chat);
+    await tester.runAsync(
+      () => bound.attach(GeneratedChatDataSource(messageCount: 3)),
+    );
+    final messages = (await tester.runAsync(
+      () => bound.sendPlannedInTurn(
+        [
+          PlannedSend.single(
+            AttachItems.photo('p1', width: 400, height: 300),
+            form: SendForm.media,
+          ),
+        ],
+        bodies: [''],
+      ),
+    ))!;
+    final key = messages.single!.items.single.localKey.mediaKey;
+
+    // Attached as the row's cell is, in the frame the row goes in.
+    final binding = scope.media.attach(
+      key,
+      const AssetSpec(pixelWidth: 400, pixelHeight: 300),
+      const AssetProfile(),
+      tracksTransfer: true,
+    );
+
+    expect(
+      binding.readiness.stage.index,
+      greaterThanOrEqualTo(AssetStage.preview.index),
+      reason: 'the first frame has a picture',
     );
     binding.detach();
     await dispose(tester);
