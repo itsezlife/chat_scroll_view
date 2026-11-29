@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chrome_foundation/src/keyboard/surface_keyboard.dart';
+import 'package:chrome_foundation/src/surface/chrome_surface.dart';
 import 'package:flutter/widgets.dart';
 
 /// One modal layer that hosts a stack of boxes: one barrier and one route for
@@ -242,24 +243,28 @@ final class ChromeBoxLayer extends PopupRoute<Object?> {
     BuildContext context,
     Animation<double> animation,
     Animation<double> secondaryAnimation,
-  ) => ValueListenableBuilder(
-    valueListenable: _boxes,
-    builder: (context, boxes, _) => Center(
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          for (final (index, box) in boxes.indexed)
-            Visibility(
-              key: ObjectKey(box),
-              visible: index == boxes.length - 1,
-              maintainState: true,
-              child: _BoxScope(
-                layer: this,
-                box: box,
-                child: Builder(builder: box.builder),
+  ) => ChromeSurfaceRoot(
+    // The layer is one surface, whichever box shows: a notice raised while
+    // it is up shows over it, not on the screen under its barrier.
+    child: ValueListenableBuilder(
+      valueListenable: _boxes,
+      builder: (context, boxes, _) => Center(
+        child: Stack(
+          alignment: Alignment.center,
+          children: [
+            for (final (index, box) in boxes.indexed)
+              Visibility(
+                key: ObjectKey(box),
+                visible: index == boxes.length - 1,
+                maintainState: true,
+                child: _BoxScope(
+                  layer: this,
+                  box: box,
+                  child: Builder(builder: box.builder),
+                ),
               ),
-            ),
-        ],
+          ],
+        ),
       ),
     ),
   );

@@ -15,6 +15,7 @@ are builders the host picks, so they land without changing the core.
 **Amended**: 2026-11-10 (native-media tickets 173, 174) — the desktop toast's leading slot is as tall as its icon, centred with 2 px above and below, and never makes the toast taller than its text; under the desktop policy the host says no library edit in a bulletin (see *Desktop values*)  
 **Amended**: 2026-11-11 (native-media ticket 199) — a host may track the obstruction (`tracksObstruction`): the bulletin sits at its value on the frame it changes, without the follow spring, so it moves with content laid out against the same animated inset (the chat's bottom padding while the keyboard slides) instead of trailing it (see *Host mount*)  
 **Amended**: 2026-11-12 (native-media ticket 212) — a bulletin raised while a bottom sheet is up shows over the sheet, above its bottom bar, as the reference Android client's `BulletinFactory` puts it in a visible sheet's container: `PackSheet.show` and `ChromeBoxLayer` take a host `layer` / `overlay` over the whole sheet layer (with the sheet's bottom bar as a listenable), where the host mounts a `BulletinHost` with a controller of the sheet's own; as the sheet starts to close that bulletin leaves (an Undo commits, the reference's `hideAfterBottomSheet`), and what the sheet raises as it closes (the button's edit, a pack not found) shows on the screen. The sheet's button applies its edit once the sheet has started to go  
+**Amended**: 2026-11-29 (feedback ticket M12) — feedback goes to the surface the user is on, by structure: every route page's surface root (each `ChromeTextRoot`, each `ChromeBoxLayer`) lays the host's `ChromeSurfaceLayer` over its page, where the host mounts a `BulletinSurface` (a slot of the surface's own, drawn in the route's overlay above the page and clear of the bar it reports with `ChromeSurfaceBar`); hosts register on one app-wide surface stack (`BulletinSurfaces`); code with a context shows through `BulletinScope.of`, code without one on the topmost live surface; a route that starts to close leaves the stack and its notice leaves as `surfaceGone` (see *Surfaces*)  
 **Relates to**: [ADR 012](012-cross-platform-selection-policies.md) (policy shape), [ADR 020](020-package-topology.md) (amended: new leaf above `chrome_foundation`), [ADR 027](027-foundation-theme-glass-motion.md) (token group and motion roles added), [ADR 030](030-testing-policy.md) (fake clock and contract suite), [ADR 031](031-localization-accessibility-and-input.md) (strings group, announcement), [ADR 044](044-content-library-packs-and-preview.md) (an `AppliedEdit` behind an Undo bulletin)
 
 Items marked **[confirm]** are defaults chosen without the maintainer and
@@ -71,6 +72,41 @@ the host's ([AGENTS.md](../../AGENTS.md) invariant; [ADR 044](044-content-librar
 | `BulletinHost` | A widget over the surface's content: `BulletinHost(controller:, obstruction:, builders:, child:)`. It lays the bulletin out in the area the policy and the obstruction leave, plays the enter and exit (the outgoing bulletin finishes its exit while the new one enters), runs the policy's gestures, announces the bulletin to assistive technology on show through an `announce` seam (default: the platform service; Android announces, B:276; iOS relies on its nodes) and closes the current one as `surfaceGone` when it unmounts. It reads the policy from the controller. |
 | Bottom obstruction | `obstruction`: a `ValueListenable<EdgeInsets>` of what covers the surface's edges (at the bottom the composer, its safe inset and the keyboard; at the top a bar). The bulletin keeps clear of it and follows a change with the policy's follow spring (Android: stiffness 900, no bounce, B:299-303). Null: the view padding and keyboard inset of the `MediaQuery` (Android's window-inset fallback). Where the policy clips at the obstruction, the bulletin enters from behind the bottom edge rather than over the composer (B:1222-1229). `tracksObstruction: true` (ticket 199) skips the spring: the host lays the bulletin out at the obstruction's value in the build of the frame it changes, for an obstruction that is already animated. The chat surface passes its viewport bottom padding (composer extent plus presentation occupancy, which follows the keyboard reading by reading) and tracks it; with the spring on top, the bulletin trailed the composer by the spring's settling time on every keyboard move. |
 | Builders | `BulletinBuilders`: `frame` (the surface behind the content: shape, fill, glass or blur), `content` (the whole body; default lays out leading, title, message and action), `leading` (per leading kind, so the host resolves `animation` and `thumbnail`) and `action`. Each defaults to a stock builder (`BulletinBuilders.stockFrame`, `stockContent`, `stockLeading`, `stockAction`) that paints with the token group and the policy's metrics, plain and flat; a host builder can wrap a stock one. `BulletinCard` puts frame and content together with the bulletin's semantics (a live region, its spoken label, a dismiss custom action). Tickets 130-132 add per-platform builder sets (Android glass card, iOS blur, desktop toast) as more stock values; the host chooses one or its own. |
+
+### Surfaces (amendment M12)
+
+The rule (think `dart-flutter` §10.3): a notice is useful only where the
+user's eyes are. Amendment 212 put a sheet's bulletins over the sheet once,
+per sheet, by a layer the host passed; every other surface (the attach
+sheet and its library viewer, the media viewer, the confirm box, dialogs,
+debug pages) still showed what it raised on the chat's host behind it,
+because the host captured the chat's controller at build and every
+headless path (`onDenied`, save jobs, notices from callbacks) used it. The
+fix makes the per-surface host and the routing structural, not per call
+site.
+
+| Area | Decision |
+| ---- | -------- |
+| Surface stack | `BulletinSurfaces`: the app's live surfaces, topmost last, one per app above its navigators (`BulletinSurfacesScope`). `show` goes to the topmost live surface and answers null with none. One surface per route: the first slot registered for a route holds it, a later one there (a popup's host inside the route that opened it) is not registered. A slot for no route is registered under itself. Plain Dart, testable without widgets. |
+| Registration | A `BulletinHost` registers its controller as the surface of its `ModalRoute` on the stack above it as it mounts, and leaves the stack as the route's animation turns to reverse (the route starts to close) or as it unmounts; the bulletin showing then closes as `surfaceGone` (an Undo commits) and does not move to the surface below. No stack in context: nothing registers (a host without the stack behaves as before). |
+| Context lookup | `BulletinScope.of(context)`, put by every host over its content: the surface's own slot while it is live; once it has started to close, the topmost live surface's (what a sheet raises as it goes shows on the screen it uncovers, as amendment 212 decided); in a route another host holds, that host's. Without a stack, the host's own. UI code (a tap, a menu action, a viewer's button) uses it; headless code uses the stack. Never a controller captured where a screen was built. |
+| Per-surface host | `BulletinSurface`: a slot of the surface's own and a `BulletinHost` drawn through an `OverlayPortal`, so it covers the whole route from wherever in the page it sits (the page root, or a viewer's bottom slot a package fills), neither moves nor fades with the page's transition, and stays under any route pushed later. It keeps clear of the surface's reported bars, the view padding and a raised keyboard. |
+| Where it mounts | `chrome_foundation` gains the **surface layer** (`ChromeSurfaceLayer`, a host builder above the navigator) and the **surface root** (`ChromeSurfaceRoot`), which calls the builder once per route. `ChromeTextRoot`, already required at the root of every route, overlay and popup a package pushes, and the `ChromeBoxLayer` page are surface roots, so every surface that keeps the text-root rule gets a host without its package knowing bulletins. A root outside a route (above the navigator, in an `OverlayEntry`) or below another root of the same route mounts none. |
+| Bars | A surface reports what covers its bottom with `ChromeSurfaceBar` around its bar: the distance from the view's bottom edge to the bar's top, after each frame it paints (the attach sheet's bar, the library viewer's caption slot). Reported after the frame because a bar that goes goes mid-build. |
+| Host | The example's `AppChrome` owns the stack and lays `ChatSurfaceBulletins.layer` (a `BulletinSurface` in the chat's look, the plain Android card) over every surface. The chat keeps its own host over the chat region (its glass card samples the chat); it holds the chat route. Pack sheets keep amendment 212's layer host, which now also registers for the sheet's route. Capability denials, save outcomes, the attach host's refusals and the chat's demo notices go to the stack. |
+| Where reported below on purpose | A send that closes the attach sheet or the confirm box reports its outcome (a plan's refusal) after the close, on the chat: the outcome is carried in the result. Message menus pushed as routes (the root package, no `chrome_foundation`) have no surface: each of their actions closes them and reports on the chat, as the reference's popup menus do. |
+
+Rejected: a root overlay above all routes (ignores each surface's bars and
+the keyboard, and draws over later routes); inserting an overlay entry per
+route from a navigator observer (the navigator moves foreign entries above
+every route on its next rearrange); a dependency of each package on
+`bulletins` (a layer seam keeps them unaware, as amendment 212 did for pack
+sheets); a host per call site (it is forgotten on the next surface).
+
+Follow-up: the media viewer (mpx `MediaViewer`) does not report its bottom
+controls, so its notices keep clear of the safe inset and keyboard only and
+may sit over the controls; mpx needs a bottom-extent report the host can
+put in a `ChromeSurfaceBar`.
 
 ### Presentation policy (layout and motion values)
 
@@ -154,6 +190,7 @@ surface's height, which a leading slot that took the whole height caused.
 | `BulletinPolicy` | `BulletinPolicyContract.run`: timeouts ordered short ≤ long ≤ prolonged and `untilDismissed` untimed, `exactly` passed through, positive metrics, swipe thresholds present when swipe is on. Run over the three stock policies; a host runs it over its own. |
 | Controller | Behaviour tests over the manual clock: one slot, every exit once, commit on leave per exit, undo never commits, timer after enter, pause and resume, dispose. |
 | `BulletinHost` | Widget tests: placement over the obstruction, follow, exit on unmount, swipe and press per policy, announcement, builders override. |
+| `BulletinSurfaces`, `BulletinSurface`, `BulletinScope` | Stack semantics as plain Dart; in routes: a headless bulletin on the pushed surface above its bar and not on the screen, a context's bulletin on its surface, a closing surface takes its notice (`surfaceGone`) and what its page raises while it goes shows on the screen. Each surface a host or package opens: open it, raise each feedback (UI and headless), assert it on that surface above its bars, close it, assert it did not move below. |
 
 ## Why
 

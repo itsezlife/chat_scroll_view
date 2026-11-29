@@ -56,7 +56,7 @@ void main() {
   }) {
     final feedback = ChatSaveFeedback(
       chatId: 'chat-1',
-      bulletins: bulletins,
+      bulletins: BulletinSurfaces()..register(bulletins),
       strings: strings,
       present:
           present ??

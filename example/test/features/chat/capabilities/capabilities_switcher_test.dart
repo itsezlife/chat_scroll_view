@@ -41,7 +41,7 @@ void main() {
     host = ChatCapabilitiesHost.forRights(
       DemoChatRights.member,
       chatId: 'chat-1',
-      bulletins: bulletins,
+      bulletins: BulletinSurfaces()..register(bulletins),
       strings: ChatDenialStrings.english,
       now: () => now,
     );

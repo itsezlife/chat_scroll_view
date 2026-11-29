@@ -152,8 +152,10 @@ final class ChatAttach extends AttachSheetHost {
   /// The chat's composer, whose text moves into the caption.
   final ComposerController composer;
 
-  /// Where refusals are told.
-  final BulletinController bulletins;
+  /// The app's surfaces: a refusal is told on the topmost live one (the
+  /// sheet or the box while it is up; the chat once a send closed it, as
+  /// the send's outcome).
+  final BulletinSurfaces bulletins;
 
   /// Posts one message.
   final Future<void> Function(String text) send;
