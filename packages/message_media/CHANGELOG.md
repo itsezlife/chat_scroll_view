@@ -12,6 +12,7 @@ this package is pre-1.0.
   drawn now with its corners, each its own (an album tile's, a file row
   box's), scaled as the surface is drawn, and whether its box shows it whole.
   `rectOf` answers its rectangle as before.
+
 ### Changed (corners)
 
 - Media at the bubble's edge follows the bubble's own radius at each
