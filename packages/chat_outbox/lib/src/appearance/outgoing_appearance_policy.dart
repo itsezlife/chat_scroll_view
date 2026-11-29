@@ -41,6 +41,12 @@ enum OutgoingRowMotion {
 /// | off the bottom | [OutgoingAppearanceForm.fadeScale]: opacity 0 → 1 and scale 0.9 → 1 around the bubble centre, 250 ms, after up to 100 ms ([OutgoingAppearance$FadeScale.delayAt]) | the same flight; without an origin, as Android | none |
 /// | a text-only message | as media, never a flight | as media, never a flight | none |
 ///
+/// Several messages sent at once (a pick split into albums) appear in the
+/// same frame, with no delay between them: the rows added together slide
+/// as one by their summed height, and a row added while the rows slide
+/// starts them again from where they are drawn, plus its height. The list
+/// keeps its newest message on the bottom edge throughout.
+///
 /// The web is not the desktop: a page takes its form from its window and
 /// its input, live, not from the system it runs on ([web]).
 ///

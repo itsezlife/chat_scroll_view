@@ -120,9 +120,27 @@ void main() {
       final ids = [for (var i = 0; i < albums.length; i++) history + i];
       expect(rowBuilt(ids.first), findsOneWidget);
 
-      // The rows come in, the list on its newest message all the while.
+      // Every row appears in that frame, sliding in at the bottom: the
+      // rows that arrive together are added in one pass and move as one by
+      // their summed height (no delay between them), in order from the
+      // oldest at the top to the newest on the bottom edge.
+      expect([
+        for (final event in diagnostics.whereOp(OutboxOp.rowAppeared))
+          (
+            event.correlation.scrollId,
+            event.fields['form'],
+            event.fields['atBottom'],
+          ),
+      ], unorderedEquals([for (final id in ids) ('$id', 'slideUp', true)]));
+      final tops = [for (final id in ids) tester.getRect(rowBuilt(id)).top];
+      expect(tops, orderedEquals([...tops]..sort()), reason: 'in order');
+
+      // The rows come in, the list on its newest message all the while,
+      // drawn as one block rising onto the bottom edge.
       final pageDown = <Duration>[];
       final offTail = <Duration>[];
+      final gaps = <String>[];
+      final newestBottoms = <double>[];
       var elapsed = Duration.zero;
       const frame = Duration(milliseconds: 16);
       while (elapsed < const Duration(seconds: 2)) {
@@ -132,15 +150,37 @@ void main() {
         if (find.byKey(chatScrollToBottomVisibleKey).evaluate().isNotEmpty) {
           pageDown.add(elapsed);
         }
+        newestBottoms.add(tester.getRect(rowBuilt(ids.last)).bottom);
+        for (var i = 1; i < ids.length; i++) {
+          final (above, below) = (rowBuilt(ids[i - 1]), rowBuilt(ids[i]));
+          if (above.evaluate().isEmpty || below.evaluate().isEmpty) continue;
+          final gap = tester.getRect(below).top - tester.getRect(above).bottom;
+          if (gap.abs() > 40) gaps.add('${ids[i]} at $elapsed: $gap');
+        }
       }
       expect(offTail, isEmpty, reason: 'the list left its newest message');
       expect(pageDown, isEmpty, reason: 'the page-down button showed');
-      expect(controller.anchorMessageId, ids.last);
-      final appeared = diagnostics.whereOp(OutboxOp.rowAppeared);
+      expect(gaps, isEmpty, reason: 'the rows moved apart');
       expect(
-        {for (final event in appeared) event.correlation.scrollId},
-        {for (final id in ids) '$id'},
-        reason: 'every row appears',
+        newestBottoms,
+        orderedEquals(
+          List<double>.of(newestBottoms)..sort((a, b) => b.compareTo(a)),
+        ),
+        reason: 'the newest rises, never back down',
+      );
+      final settled = newestBottoms.last;
+      const slide = OutgoingAppearancePolicy.android();
+      expect(
+        newestBottoms[slide.slideDuration.inMilliseconds ~/
+            frame.inMilliseconds],
+        moreOrLessEquals(settled, epsilon: 0.5),
+        reason: 'at rest once the slide is over',
+      );
+      expect(controller.anchorMessageId, ids.last);
+      expect(
+        diagnostics.whereOp(OutboxOp.rowAppeared),
+        hasLength(ids.length),
+        reason: 'no row appears twice',
       );
 
       // The previews read the slow originals one after another: the app
