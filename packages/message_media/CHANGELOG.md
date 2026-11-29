@@ -127,8 +127,10 @@ their changes.
 - Outgoing media: `MediaSendState`, uploads on the status control (from an
   item's wait to send), the sent check of an album item whose upload is
   done while the rest send (`MediaSentCheck`: the same status control, its
-  cross turning into the check), the cross that drops an item being sent
-  (`onItemCancelled`) and the iOS flight from the send origin.
+  cross turning into the check; a tap on such an item, on its picture or
+  its check, does nothing until the album is published), the cross that
+  drops an item being sent (`onItemCancelled`) and the iOS flight from the
+  send origin.
 - `MediaLayout.lerp` and the per-message clock `MessageMediaTransition`
   animate a change of the layout, jumping to the end under reduce motion.
 - `chromeHitAt` (`MediaChromeHitTest`) on `MessageMediaView`,
