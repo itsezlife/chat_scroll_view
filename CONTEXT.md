@@ -454,6 +454,10 @@ _Avoid_: Temp ids, reserved range, optimistic ids, local id block
 The one sanctioned move of the **provisional tail**: in a single atomic write the outgoing rows take a new order (a reorder, not only a shift) and any incoming messages take the positions before them. A row left out of the new order leaves the tail in the same write. Message selection, highlight and a running change transition move with each row; a text selection on a moved row is cleared and an open menu on it closes (for a menu the host watches through the data source's row presence). A reader who scrolled up is not pulled to the tail. Server rows a fetch returns inside the tail are placed through the same move, never written over a provisional row.
 _Avoid_: Renumber, rename, re-insert, remove and insert
 
+**Delivery mark**:
+The mark by the time of the user's own message: a clock while it is on its way, one check once sent, two once read, the failed mark when it was not sent, or none. One rule for every kind of message (text, media, sticker, GIF, emoji-only), weighed by the kind of chat: read means the chat's read point for the user's messages reached it (in a group, any member read up to it); the chat with oneself and a bot show two checks at once; a sent channel post shows none. Only where and how it is drawn differs by kind.
+_Avoid_: Ticks (in prose), read receipt, seen status (a per-member list is a different thing)
+
 **Send origin**:
 Where each sent media item was on screen when the user sent it (its thumbnail's rectangle in the picker), handed with the send, by the item's order in it, so the item can fly from there into its cell once on first paint. The **outbox** re-keys the rectangles by the items' ids and hands each out once. Without one, the platform's default appearance applies.
 _Avoid_: Hero tag, source frame, transition anchor (the viewer origin frame of a media hit is a different thing)

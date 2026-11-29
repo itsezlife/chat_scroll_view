@@ -216,7 +216,11 @@ _dependencySteps = <String, _InitializationStep>{
     final storage = dependencies.keyValueStore =
         context.environment.keyValueStore ??
         await SharedPreferencesKeyValueStore.open();
-    final stores = await AppStores.load(storage, context.teardowns);
+    final stores = await AppStores.load(
+      storage,
+      context.teardowns,
+      peerReadDelay: context.environment.peerReadDelay,
+    );
     dependencies
       ..recents = stores.recents
       ..library = stores.library

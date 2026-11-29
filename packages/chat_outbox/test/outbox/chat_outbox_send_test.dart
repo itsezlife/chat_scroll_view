@@ -56,7 +56,6 @@ void main() {
           payload: bytesOf(const Note(text: 'look')),
           publisher: 'chat.send',
           idempotencyKey: 'cm1',
-          orderingGroup: 'c1',
         ),
       ]);
       // The defaults the chat relies on, named.
@@ -120,7 +119,6 @@ void main() {
           payload: bytesOf(const Note(text: 'hello')),
           publisher: 'chat.send',
           idempotencyKey: 'cm1',
-          orderingGroup: 'c1',
         ),
       ]);
     });
@@ -250,7 +248,7 @@ void main() {
   });
 
   test('a row builder that throws leaves no job behind to hold the chat\'s '
-      'ordering group', () async {
+      'sender calls', () async {
     final transfers = FakeOutboxTransfers();
     final sender = RecordingOutgoingSender<Note>();
     var failRow = true;

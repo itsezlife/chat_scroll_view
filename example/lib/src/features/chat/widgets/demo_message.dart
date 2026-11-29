@@ -16,6 +16,8 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_error_ba
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_media_bubble.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_row_appearance.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_chrome.dart'
+    show EmojiSendState;
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_row_hover.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_row_frame.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTypography;
@@ -269,8 +271,12 @@ class DemoMessageBubble extends StatelessWidget {
             // The time of an emoji-only message follows the pointer over the
             // whole row, so the region is the row's, outside its padding.
             child: EmojiRowHover(
-              builder: (context, {required hovered}) =>
-                  _row(context, emojiOnly: emojiOnly, hovered: hovered),
+              builder: (context, {required hovered}) => _row(
+                context,
+                emojiOnly: emojiOnly,
+                hovered: hovered,
+                delivery: delivery,
+              ),
             ),
           );
         },
@@ -323,6 +329,14 @@ class DemoMessageBubble extends StatelessWidget {
         isOutgoing: outgoing,
         edited: edited,
         hovered: hovered,
+        // The same mark as a bubble's, drawn on the pill.
+        sendState: switch (delivery) {
+          DemoDelivery.sending => EmojiSendState.sending,
+          DemoDelivery.sent => EmojiSendState.sent,
+          DemoDelivery.read => EmojiSendState.read,
+          DemoDelivery.notSent => EmojiSendState.error,
+          null => EmojiSendState.none,
+        },
       ),
       _ => _Bubble(
         messageId: message.id,

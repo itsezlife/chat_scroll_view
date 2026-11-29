@@ -50,11 +50,13 @@ abstract final class AppStores {
   /// The recents are the emoji's, by frequency; the content library holds
   /// the recent and favourite stickers, the saved GIFs and the installed
   /// packs (ADR 044); the demo server's chats are the ones an earlier run's
-  /// sends are in.
+  /// sends are in, its peer reading what the user sent [peerReadDelay]
+  /// after it is stored (never, when null).
   static Future<LoadedStores> load(
     KeyValueStore storage,
-    TeardownStack teardowns,
-  ) async {
+    TeardownStack teardowns, {
+    Duration? peerReadDelay,
+  }) async {
     final (
       recents,
       library,
@@ -86,7 +88,7 @@ abstract final class AppStores {
         (setting) => teardowns.own(setting, (setting) => setting.dispose()),
       ),
       ShippedPacksSeed.load(storage),
-      DemoChatServer.load(storage),
+      DemoChatServer.load(storage, readDelay: peerReadDelay),
     ).wait;
     return (
       recents: recents,

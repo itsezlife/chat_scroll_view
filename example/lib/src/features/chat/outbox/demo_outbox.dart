@@ -376,7 +376,9 @@ final class DemoOutboxChat {
   /// send's start and end to assistive technology; [askForSource] asks the
   /// user for the file of an item whose upload source was lost, for a
   /// retry; [atBottom] reads whether the chat list shows its newest message
-  /// (for a fresh row's appearance, as it was at the send).
+  /// (for a fresh row's appearance, as it was at the send). [delivery] is
+  /// the kind of chat the marks of the user's messages follow
+  /// ([deliveryOf]).
   ///
   /// The server's counter starts after the history the source holds, and
   /// that history counts as read by the chat's peers. On the first open
@@ -392,10 +394,12 @@ final class DemoOutboxChat {
     void Function(String announcement)? announce,
     Future<SourceBytes?> Function(MediaItemId item)? askForSource,
     bool Function()? atBottom,
+    DeliveryChat delivery = DeliveryChat.group,
   }) async {
     if (_$source case final held? when !identical(held, source)) {
       throw StateError('Chat $chatId is bound to another message source.');
     }
+    _$delivery = delivery;
     _capabilities = capabilities;
     _denialText = denialText;
     _onDenied = onDenied;
@@ -826,32 +830,31 @@ final class DemoOutboxChat {
         null => null,
       };
 
-  /// What the time pill of the user's own message at [id] shows; null for
-  /// a row the chat does not hold.
+  /// What the time pill of the user's own message at [id] shows, whatever
+  /// kind of message it is (`DeliveryMark.of` for the chat's [attach]ed
+  /// kind); null for a row the chat does not hold, or a mark of none.
   ///
-  /// A message on its way or failed reads the outbox's status. A sent one
-  /// reads the server's: read once a peer read up to it, else one check.
+  /// A message on its way or failed reads the outbox's status; one the
+  /// outbox no longer holds is sent. Whether it is read is the server's:
+  /// once the chat's peers read up to it.
   DemoDelivery? deliveryOf(int id) {
     final row = _$source?.getMessage(id);
     if (row == null) return null;
-    if (_$identities[row] case final clientMessageId?) {
-      return switch (_$statuses[clientMessageId]) {
-        OutgoingStatus$Failed() => DemoDelivery.notSent,
-        OutgoingStatus$Sent() => _readOrSent(id),
-        OutgoingStatus$Preparing() ||
-        OutgoingStatus$Uploading() ||
-        OutgoingStatus$Publishing() ||
-        OutgoingStatus$Cancelled() ||
-        null => DemoDelivery.sending,
-      };
-    }
-    return _readOrSent(id);
+    final status = switch (_$identities[row]) {
+      // A row the outbox placed and has not reported on yet is on its way.
+      final clientMessageId? =>
+        _$statuses[clientMessageId] ?? const OutgoingStatus.preparing(),
+      null => const OutgoingStatus.sent(),
+    };
+    final isRead =
+        (_owner.server.readUpTo(chatId).value ?? -1) >= serverIdOf(id);
+    return DemoDelivery.of(
+      DeliveryMark.of(status, chat: _$delivery, isRead: isRead),
+    );
   }
 
-  DemoDelivery _readOrSent(int id) =>
-      (_owner.server.readUpTo(chatId).value ?? -1) >= serverIdOf(id)
-      ? DemoDelivery.read
-      : DemoDelivery.sent;
+  /// The kind of chat the marks follow, as [attach] was told.
+  DeliveryChat _$delivery = DeliveryChat.group;
 
   /// Notifies when what [deliveryOf] answers may have changed: an outgoing
   /// message's status, or how far the chat's peers have read. A status

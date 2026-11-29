@@ -112,4 +112,70 @@ void main() {
       expect(origin.fit, BoxFit.cover);
     }
   });
+
+  testWidgets('each origin is cut to the visible band of the chat, read as the '
+      'viewer asks: the flight shows only where the chat shows its cell', (
+    tester,
+  ) async {
+    const policy = MessageMediaPolicy.android();
+    final items = [photo('a'), photo('b')];
+    final strings = ChromeStringsPresets.english;
+    final layout = policy.layout(
+      MediaLayoutInput(
+        text: MediaLayoutText(
+          style: const TextStyle(),
+          scaler: TextScaler.noScaling,
+          strings: strings.media,
+        ),
+        items: items,
+        availableWidth: 300,
+        displaySize: const Size(400, 640),
+      ),
+    );
+    await tester.pumpWidget(
+      ChromeStringsScope(
+        strings: strings,
+        child: ChromeThemeScope(
+          palette: const ChromePalette.light(),
+          child: Directionality(
+            textDirection: TextDirection.ltr,
+            child: ContentAssetProvider(
+              scope: scope,
+              child: MessageMediaStateScope(
+                state: state,
+                child: Center(
+                  child: MessageMediaView(
+                    layout: layout,
+                    items: items,
+                    policy: policy,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final gallery = ChatMediaGallery(
+      chatId: 'chat-1',
+      anchor: entryOf(items.first),
+      message: [for (final item in items) entryOf(item)],
+    );
+    addTearDown(gallery.dispose);
+    var band = const Rect.fromLTRB(0, 80, 800, 500);
+    final origins = ChatMediaOrigins(
+      gallery: gallery,
+      state: state,
+      visibleBand: () => band,
+    );
+    expect(origins.originOf(0)!.clip, band);
+    // The composer grew: the next frame's read has the new band.
+    band = const Rect.fromLTRB(0, 80, 800, 420);
+    expect(origins.originOf(1)!.clip, band);
+    // Without a band nothing cuts the flight.
+    expect(
+      ChatMediaOrigins(gallery: gallery, state: state).originOf(0)!.clip,
+      isNull,
+    );
+  });
 }

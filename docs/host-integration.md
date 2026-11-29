@@ -1233,6 +1233,7 @@ the package README has every duty). In order:
 4. In the chat's rows: settle a published row in `onSent` (required, and in
    the call; a row that left the tail is placed at the server's id), follow
    `onCancelled` and `onItemDropped`, draw the time pill and the error badge
+   (the mark `DeliveryMark.of` gives, the same for every kind of message)
    from `onStatusChanged`, animate a fresh row with `appearanceOf` (on the
    web with the policy the live width and input class pick), close an
    open message menu through `ChatDataSource.rowPresence`, and wire
@@ -1525,7 +1526,7 @@ not use the hover-open toggle region.
 | Large-emoji setting and gate | `example/lib/src/features/chat/data/large_emoji_setting.dart`, `utils/large_emoji_policy.dart` |
 | Emoji-only message chrome | `example/lib/src/features/chat/widgets/demo_emoji_message.dart` and `emoji_message/` (placement per platform: `emoji_chrome.dart`) |
 | Message bodies, interaction handlers | `example/lib/src/features/chat/widgets/demo_message.dart`, `view/widget_chat_screen.dart` |
-| The chat-wide media viewer: a cell's tap opens `chat_ui`'s `ChatMediaViewer` over the chat's lists (`ScanningChatMediaHistory` per screen), the demo's messages read as entries, and the archive search and the media lists share | `example/lib/src/features/chat/view/widget_chat_screen.dart` (`_openMediaViewer`), `data/chat_media_entries.dart`, `data/chat_message_search.dart`; the media host the bodies take stays in `utils/chat_media_host.dart` |
+| The chat-wide media viewer: a cell's tap opens `chat_ui`'s `ChatMediaViewer` over the chat's lists (`ScanningChatMediaHistory` per screen), the demo's messages read as entries, and the archive search and the media lists share; the flight is cut to the list's visible band (`ChatMediaViewerContext.visibleBand`: the list's box less its top and bottom reserves, as drawn), and the list alone is the viewer's `ViewerBackdropZoom` content layer, inside the screen's surface one | `example/lib/src/features/chat/view/widget_chat_screen.dart` (`_openMediaViewer`), `data/chat_media_entries.dart`, `data/chat_message_search.dart`; the media host the bodies take stays in `utils/chat_media_host.dart` |
 | Showcase conversation (`--dart-define=CHAT_SOURCE=showcase`) | `example/lib/src/features/chat/data/showcase_bodies.dart` |
 | Popup anchor, composer view, apply-formatting toast | `example/lib/src/features/chat/widgets/chat_composer.dart` |
 | Link prompt dialog, notes field with lists | `example/lib/src/features/chat/widgets/link_url_dialog.dart`, `example/lib/src/features/chat/widgets/notes_dialog.dart` |

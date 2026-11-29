@@ -265,6 +265,69 @@ void main() {
     expect(tail.provisional, ['cm1']);
   });
 
+  group('one sender call of a chat at a time, in the order the messages '
+      'are ready', () {
+    test('a later message waits for the answer to the call before it, and '
+        'proposes the id after it', () async {
+      final first = Completer<OutgoingSendAnswer<Note>>();
+      sender.answerBy((_) => first.future);
+      outbox.registerSender(sender);
+
+      sendText('one');
+      sendText('two');
+      await pumpEventQueue();
+      expect([for (final r in sender.requests) r.payload.text], ['one']);
+
+      first.complete(const OutgoingSendAnswer.sent(serverMessageId: 101));
+      await pumpEventQueue();
+
+      expect([for (final r in sender.requests) r.proposedId], [101, 102]);
+      expect(
+        statusOf(const ClientMessageId('cm2')),
+        const OutgoingStatus.sent(),
+      );
+    });
+
+    test('another chat does not wait', () async {
+      final first = Completer<OutgoingSendAnswer<Note>>();
+      sender.answerBy((_) => first.future);
+      outbox.registerSender(sender);
+
+      sendText('one');
+      outbox.sendText(
+        const ChatId('c2'),
+        const RichText.plain('elsewhere'),
+        payload: const Note(text: 'elsewhere'),
+      );
+      await pumpEventQueue();
+
+      expect([for (final r in sender.requests) r.chatId], ['c1', 'c2']);
+      first.complete(const OutgoingSendAnswer.sent(serverMessageId: 101));
+    });
+
+    test(
+      'a message cancelled while it waits for its turn is never sent',
+      () async {
+        final first = Completer<OutgoingSendAnswer<Note>>();
+        sender.answerBy((_) => first.future);
+        outbox.registerSender(sender);
+
+        sendText('one');
+        final two = sendText('two');
+        await pumpEventQueue();
+        outbox.cancel(const ChatId('c1'), two.clientMessageId);
+        first.complete(const OutgoingSendAnswer.sent(serverMessageId: 101));
+        await pumpEventQueue();
+
+        expect([for (final r in sender.requests) r.payload.text], ['one']);
+        expect(
+          outbox.byClientMessageId(const ChatId('c1'), two.clientMessageId),
+          isNull,
+        );
+      },
+    );
+  });
+
   test('proposedId is tip+1 after an incoming message', () async {
     sendText('one');
     outbox.idStrategy(const ChatId('c1')).incoming([FakeTailMessage(101)]);

@@ -17,6 +17,7 @@ import 'diagnostics/outbox_debug_snapshot_test.dart'
 import 'ids/data_source_tail_test.dart' as ids_data_source_tail_test;
 import 'ids/local_ids_test.dart' as ids_local_ids_test;
 import 'ids/sequential_server_ids_test.dart' as ids_sequential_server_ids_test;
+import 'message/delivery_mark_test.dart' as message_delivery_mark_test;
 import 'message/outgoing_message_test.dart' as message_outgoing_message_test;
 import 'message/outgoing_payload_codec_test.dart'
     as message_outgoing_payload_codec_test;
@@ -67,6 +68,7 @@ void main() {
     'ids/sequential_server_ids_test.dart',
     ids_sequential_server_ids_test.main,
   );
+  group('message/delivery_mark_test.dart', message_delivery_mark_test.main);
   group(
     'message/outgoing_message_test.dart',
     message_outgoing_message_test.main,

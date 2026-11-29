@@ -278,3 +278,46 @@ the first eviction.
 | Empty tip | A fetch that confirms the newest position absent moves `newestKnownId` back to the last position not confirmed absent, as a removal does. |
 | Flight to the newest | A flight whose target ends up past the known newest lands on the known newest (the clamp a jump gets). |
 | Rejected | Keeping every chunk with an engine-written row from eviction: it papers over a source that does not serve its rows, grows with every chunk a session writes into, and still loses the rows once a refetch has confirmed them. |
+
+## Amendment (2026-11-30, proposed): send order and delivery marks
+
+Found on device feedback R1 and R2 (`.scratch/feedback-2026-11-28/`), with
+the reference traced in `.scratch/delivery-ticks/table.md`. Replaces the
+Jobs row *Ordering* and the job tag row's "ordering group the chat id", and
+the States row *Time pill*.
+
+**Send order.** In every reference client a text sent after a media message
+that is still uploading goes to the server at once; nothing waits for an
+upload but the media message itself. Android and desktop also send a
+sticker, a GIF from the server or an emoji at once (iOS holds any media,
+those included, until earlier media in the chat stop uploading, and sends
+text at once). The final send requests of a chat are chained so the server
+receives them in the order they are ready (Android's invoke-after flag,
+iOS's request dependency on in-flight sends, desktop's `afterRequest`).
+When the media message completes after a later text the server gives it
+the next id, after the text's. Its row stays above the text on Android
+(updated in place until the chat is reopened, then sorted by date and id)
+and on desktop (history blocks keep insertion order); iOS re-sorts it below
+the text at once (the message index sorts by the server's timestamp).
+
+| Area | Decision |
+| ---- | -------- |
+| Jobs | A publish job has no ordering group: a message publishes once it is ready (a text, an emoji, content the server holds at once; a media message once its uploads are done). |
+| Sender calls | The chat publisher runs one sender call per chat at a time, in the order the engine hands the messages over, so the server stores a chat's messages in ready order and two calls never propose the same `tip+1`. A message cancelled while it waits for its turn is answered as cancelled and never sent. A first attempt that waited reports `publishAttempt` with `waitedForTurn`. |
+| Rows | Already as the reference: under `LocalIds` a message confirmed below a row still sending holds that row, which stays above for good (Android, desktop); under `SequentialServerIds` the confirmed row moves to `tip+1`, the sending rows passing below it, so the rows follow the server's order (iOS). |
+| Retry, commit | A retried job, or one committed after its last item was cancelled, publishes once ready; its row still moves to the end of the tail. |
+| Not taken | iOS's hold of a media send until earlier media stop uploading: Android and desktop do not have it, and it is upload scheduling, the engine's. mpx is unchanged: the group stays an engine option the chat no longer sets. |
+
+**Delivery marks.** All three clients compute one outgoing status per
+message and draw it with the same flags for every kind of message (a text
+bubble, media, a sticker, a GIF, an emoji-only or round message); only the
+drawable and its place differ. Read means the chat's one outbox read point
+(`read_outbox_max_id`) reached the message: in a group, any member read up
+to it.
+
+| Area | Decision |
+| ---- | -------- |
+| Policy | `DeliveryMark.of(status, chat:, isRead:)` in `chat_outbox`, with `DeliveryChat` (`peer`, `group`, `self`, `bot`, `channel`): `none`, `clock`, `sent`, `read`, `failed`. It takes no message kind. |
+| Rules | Sending: `clock` in every chat. Failed: `failed`. Cancelled: `none`. Sent: `read` once `isRead` in a `peer` or `group` chat, else `sent`; `read` at once in `self` (Android and desktop force it; iOS leaves it to the server's read point) and `bot`; `none` on a channel post (views stand there). |
+| Host | `isRead` is the server's read point, owned by the host; a message the chat holds from the server is `sent`. Scheduled messages (one check, never read) are out of scope until the chat has them. |
+| Demo | The example's chat kinds map to `DeliveryChat` (a Saved Messages chat added); its server reads what the user sent after `DemoChatServer.peerReadDelay`. Before, an emoji-only, sticker or GIF message always showed two checks and every other message one. |

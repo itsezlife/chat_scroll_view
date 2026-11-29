@@ -76,7 +76,7 @@ void main() {
   }
 
   // Taps message 150's photo; the open runs on in the background.
-  void tap() {
+  void tap({Rect? band}) {
     final item = photo('150.0');
     unawaited(
       ChatMediaViewer.open(
@@ -94,6 +94,10 @@ void main() {
           entriesOf: (id) => [_entry(id)],
           history: history,
           state: state,
+          visibleBand: switch (band) {
+            final band? => () => band,
+            null => null,
+          },
         ),
       ),
     );
@@ -112,6 +116,30 @@ void main() {
     unawaited(viewer(tester).close());
     await settle(tester);
   }
+
+  testWidgets('the flight starts cut to the visible band of the chat: the '
+      'bottom of the cell under the composer does not show', (tester) async {
+    await host(tester);
+    // The cell runs to 590; the composer starts at 560.
+    const band = Rect.fromLTRB(0, 60, 400, 560);
+    tap(band: band);
+    await tester.pump();
+    await tester.pump();
+    final clip = find
+        .descendant(of: morph, matching: find.byType(ClipRect))
+        .first;
+    final box = tester.getRect(clip);
+    final shown = tester
+        .widget<ClipRect>(clip)
+        .clipper!
+        .getClip(box.size)
+        .shift(box.topLeft)
+        .intersect(tester.getRect(morph));
+    expect(shown.bottom, closeTo(560, 0.5));
+    expect(shown.top, closeTo(500, 0.5));
+    await settle(tester);
+    await closeViewer(tester);
+  });
 
   testWidgets('the route is up on the tap\'s frame, while the list has not '
       'answered', (tester) async {

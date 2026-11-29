@@ -40,6 +40,7 @@ final class ChatMediaViewerContext {
     this.dateOf,
     this.actionsOf,
     this.changes,
+    this.visibleBand,
   });
 
   /// The context of the chat over [source], whose messages [entriesOf]
@@ -56,6 +57,7 @@ final class ChatMediaViewerContext {
     String Function(DateTime date)? dateOf,
     List<ViewerAction> Function(ChatMediaEntry entry)? actionsOf,
     Listenable? changes,
+    Rect? Function()? visibleBand,
   }) => ChatMediaViewerContext(
     chatId: chatId,
     entriesOf: (id) => switch (source.getMessage(id)) {
@@ -73,6 +75,7 @@ final class ChatMediaViewerContext {
     dateOf: dateOf,
     actionsOf: actionsOf,
     changes: changes,
+    visibleBand: visibleBand,
   );
 
   /// The chat.
@@ -107,6 +110,13 @@ final class ChatMediaViewerContext {
   /// Notifies when what [actionsOf] answers may have changed (the chat's
   /// protection): the open viewer asks again.
   final Listenable? changes;
+
+  /// Where the chat shows its messages now: the part of its list under its
+  /// header and above its composer, in global coordinates as drawn (zoomed
+  /// with the chat behind the viewer). The flight is cut to it, as the
+  /// chat's bars would cut its cells, and it is read on every frame of the
+  /// flight; nothing cuts the flight when null.
+  final Rect? Function()? visibleBand;
 }
 
 /// The chat's media viewer, opened from a cell: it pages through the whole
@@ -160,6 +170,7 @@ abstract final class ChatMediaViewer {
       gallery: gallery,
       state: chat.state,
       request: request,
+      visibleBand: chat.visibleBand,
     );
     // The message shown was deleted: the viewer closes, as it has nothing
     // to stand on.

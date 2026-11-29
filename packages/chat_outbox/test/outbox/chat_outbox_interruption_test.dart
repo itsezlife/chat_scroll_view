@@ -312,7 +312,8 @@ void main() {
     });
 
     test('a message whose server answer is in flight waits for it: an '
-        'accept keeps it sent, any other answer deletes it', () async {
+        'accept keeps it sent, any other answer deletes it; one waiting for '
+        'its turn is deleted at once and never sent', () async {
       final diagnostics = RecordingDiagnostics.install();
       final outbox = outboxWith();
       final sender = RecordingOutgoingSender<Note>();
@@ -326,7 +327,8 @@ void main() {
       await pumpEventQueue();
       sendText(outbox, 'two');
       await pumpEventQueue();
-      expect(sender.requests, hasLength(2));
+      // The chat's calls go out one at a time: 'two' waits for its turn.
+      expect(sender.requests, hasLength(1));
 
       transfers
         ..remove(jobOf(const ClientMessageId('cm1')))
@@ -334,12 +336,9 @@ void main() {
       await pumpEventQueue();
 
       expect(diagnostics.whereOp(OutboxOp.envelopeCancelAll), [
-        isChatEvent(fields: {'deleted': 0, 'pending': 2}),
+        isChatEvent(fields: {'deleted': 1, 'pending': 1}),
       ]);
       accept.complete(const OutgoingSendAnswer.sent(serverMessageId: 101));
-      reject.complete(
-        const OutgoingSendAnswer.rejected('spam', retryable: true),
-      );
       await pumpEventQueue();
 
       expect(
@@ -348,6 +347,7 @@ void main() {
             ?.status,
         const OutgoingStatus.sent(),
       );
+      expect(sender.requests, hasLength(1));
       expect(
         outbox.byClientMessageId(
           const ChatId('c1'),
@@ -355,7 +355,28 @@ void main() {
         ),
         isNull,
       );
-      expect([for (final c in cancelled) c.message.clientMessageId], ['cm2']);
+
+      sendText(outbox, 'three');
+      await pumpEventQueue();
+      expect(sender.requests, hasLength(2));
+      transfers.remove(jobOf(const ClientMessageId('cm3')));
+      await pumpEventQueue();
+      reject.complete(
+        const OutgoingSendAnswer.rejected('spam', retryable: true),
+      );
+      await pumpEventQueue();
+
+      expect(
+        outbox.byClientMessageId(
+          const ChatId('c1'),
+          const ClientMessageId('cm3'),
+        ),
+        isNull,
+      );
+      expect(
+        [for (final c in cancelled) c.message.clientMessageId],
+        ['cm2', 'cm3'],
+      );
     });
   });
 

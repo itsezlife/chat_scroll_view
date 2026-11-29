@@ -1,9 +1,11 @@
+import 'package:chat_outbox/chat_outbox.dart' show DeliveryMark;
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show PointerDeviceKind;
 
-/// What the time pill of the user's own message shows.
+/// What the time pill of the user's own message shows: the glyph of its
+/// [DeliveryMark], the one rule every kind of message follows.
 ///
 /// The outbox says how far a message on its way got; once the server has
 /// it, only the server knows whether a peer read it, so [read] is the
@@ -21,6 +23,15 @@ enum DemoDelivery {
   /// It failed: the error badge (beside the time, or beside the bubble on
   /// iOS), which opens Retry and Delete.
   notSent;
+
+  /// The glyph of [mark]; null for [DeliveryMark.none], which shows none.
+  static DemoDelivery? of(DeliveryMark mark) => switch (mark) {
+    DeliveryMark.none => null,
+    DeliveryMark.clock => sending,
+    DeliveryMark.sent => sent,
+    DeliveryMark.read => read,
+    DeliveryMark.failed => notSent,
+  };
 
   /// The spoken status: "sending", "sent" (read is still sent) or "not
   /// sent".

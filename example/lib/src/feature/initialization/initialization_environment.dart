@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/emoji_glyph_cache.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/giphy_client.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:content_model/content_model.dart'
     show KeyValueStore, RichClipboard;
@@ -50,6 +51,7 @@ final class InitializationEnvironment {
     this.corpus,
     this.deviceSignals,
     this.outboxTransfers,
+    this.peerReadDelay = DemoChatServer.peerReadDelay,
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,
     this.mediaLibrary,
@@ -119,6 +121,11 @@ final class InitializationEnvironment {
   /// What the outbox makes its publish jobs through: the transfer engine
   /// unless a test passes a fake, and then no engine is opened.
   final OutboxTransfers? outboxTransfers;
+
+  /// How long after the user's message is stored the demo server's peer
+  /// reads it (the second check); null leaves it unread, for a test that
+  /// reads it on purpose (`DemoChatServer.markRead`).
+  final Duration? peerReadDelay;
 
   /// Makes the media saver over the engine's tracked transfers (none when
   /// [outboxTransfers] stands in for the engine).

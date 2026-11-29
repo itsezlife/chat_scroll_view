@@ -191,6 +191,7 @@ import 'features/chat/outbox/outgoing_row_appearance_test.dart'
     as outbox_outgoing_row_appearance_test;
 import 'features/chat/outbox/outgoing_status_screen_test.dart'
     as outbox_outgoing_status_screen_test;
+import 'features/chat/outbox/send_order_test.dart' as outbox_send_order_test;
 import 'features/chat/outbox/sending_item_menu_test.dart'
     as outbox_sending_item_menu_test;
 import 'features/chat/outbox/source_lost_prompt_test.dart'
@@ -519,6 +520,10 @@ void main() {
   group(
     'features/chat/outbox/library_upload_reuse_test.dart',
     outbox_library_upload_reuse_test.main,
+  );
+  group(
+    'features/chat/outbox/send_order_test.dart',
+    outbox_send_order_test.main,
   );
   group(
     'features/chat/outbox/media_send_test.dart',

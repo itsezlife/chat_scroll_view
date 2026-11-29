@@ -135,6 +135,8 @@ import 'package:mpx_core/mpx_core.dart'
     show MediaLoadingStyleScope, MediaStageStyle, PreparedMedia;
 import 'package:mpx_library/mpx_library.dart' show PlatformIntake;
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource, SourceBytes;
+import 'package:mpx_ui/mpx_ui.dart'
+    show ViewerBackdropLayer, ViewerBackdropZoom;
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:viewport_scroll/viewport_scroll.dart' show ViewportScrollRouter;
 
@@ -279,6 +281,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   static const int _demoEffectCount = 3;
   final GlobalKey _composerGlassKey = GlobalKey(debugLabel: 'ComposerGlass');
   final GlobalKey _presentationSpace = GlobalKey(debugLabel: 'PanelSpace');
+  // The box the chat's list fills, under its header and composer.
+  final GlobalKey _history = GlobalKey(debugLabel: 'History');
 
   /// The per-chat input set; created with the first dependencies (it needs
   /// the view) and disposed with the screen.
@@ -879,6 +883,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           changes: ListenableBridge(
             _rights.capabilities.select((c) => c.protection),
           ),
+          visibleBand: _visibleBand,
           actionsOf: (entry) {
             final viewerSaves = saves[entry.messageId] ??= _saves.forViewer(
               entry.messageId,
@@ -1081,6 +1086,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           announce: _announceOutgoing,
           askForSource: _askForLostSource,
           atBottom: () => _controller.isAtTail.value,
+          delivery: widget.kind.delivery,
         );
         if (!mounted) return;
       }
@@ -2052,6 +2058,27 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     );
   }
 
+  /// Where the chat shows its messages now, for the viewer's flight: the
+  /// list's box less what it reserves for the header and the composer, in
+  /// global coordinates as drawn (a viewer's zoom of the whole screen
+  /// included). Null while the list is not laid out.
+  Rect? _visibleBand() {
+    final object = _history.currentContext?.findRenderObject();
+    if (object case final RenderBox box when box.attached && box.hasSize) {
+      final insets = _input.insets;
+      final top = insets.topPadding.value;
+      final bottom = box.size.height - insets.bottomPadding.value;
+      final band = Rect.fromLTRB(
+        0,
+        top,
+        box.size.width,
+        bottom < top ? top : bottom,
+      );
+      return MatrixUtils.transformRect(box.getTransformTo(null), band);
+    }
+    return null;
+  }
+
   /// On a desktop a click in the history is inside the composer's field for
   /// its focus, as in the reference desktop client, where the history never
   /// takes the focus from the field: typing goes on after it. A text or
@@ -2076,6 +2103,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       children: <Widget>[
         // Chat fills the screen; the composer is stacked over its bottom.
         Positioned.fill(
+          key: _history,
           child: GlassSource(
             child: DemoChatWallpaper(
               child: MarkdownPainterCacheScope(
@@ -2097,35 +2125,41 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                         // A fresh outgoing row appears as its platform does.
                         child: DemoRowAppearanceScope(
                           atBottom: () => _controller.isAtTail.value,
-                          builder: (context, rowSlide) => ChatScrollView(
-                            reverse: true,
-                            rowSlide: rowSlide,
-                            dataSource: _dataSource!,
-                            controller: _controller,
-                            selectionController: _selection,
-                            onIdleMessageTap: _presentMessageMenu,
-                            onSecondaryMessageTap: _presentMessageMenu,
-                            onMessageLongPress: _takesMessageLongPress,
-                            isSelfMessage: _isSelfMessage,
-                            bottomPadding: insets.bottomPadding,
-                            topPadding: insets.topPadding,
-                            messageBuilder: _buildMessage,
-                            chunkErrorBuilder: _buildChunkError,
-                            emptyBuilder: _buildEmpty,
-                            loadingBuilder: _buildInitialSkeleton,
-                            scrollActivityTiming:
-                                const ChatScrollActivityTiming(),
-                            dayHeaderDelegate: const ChatPushingDayHeader(),
-                            dateSeparatorBuilder: (context, bucket, date) =>
-                                DateSeparator(date: date),
-                            unreadBoundary: _unreadBoundary,
-                            unreadSeparatorBuilder: _buildUnreadSeparator,
-                            senderRunLayout: switch (_unreadBoundary) {
-                              final boundary? => UnreadBoundarySenderRunLayout(
-                                boundary: boundary,
-                              ),
-                              null => DefaultChatSenderRunLayout.instance,
-                            },
+                          // The list alone, under the bars: the part a
+                          // viewer's policy may scale as content.
+                          builder: (context, rowSlide) => ViewerBackdropZoom(
+                            layer: ViewerBackdropLayer.content,
+                            child: ChatScrollView(
+                              reverse: true,
+                              rowSlide: rowSlide,
+                              dataSource: _dataSource!,
+                              controller: _controller,
+                              selectionController: _selection,
+                              onIdleMessageTap: _presentMessageMenu,
+                              onSecondaryMessageTap: _presentMessageMenu,
+                              onMessageLongPress: _takesMessageLongPress,
+                              isSelfMessage: _isSelfMessage,
+                              bottomPadding: insets.bottomPadding,
+                              topPadding: insets.topPadding,
+                              messageBuilder: _buildMessage,
+                              chunkErrorBuilder: _buildChunkError,
+                              emptyBuilder: _buildEmpty,
+                              loadingBuilder: _buildInitialSkeleton,
+                              scrollActivityTiming:
+                                  const ChatScrollActivityTiming(),
+                              dayHeaderDelegate: const ChatPushingDayHeader(),
+                              dateSeparatorBuilder: (context, bucket, date) =>
+                                  DateSeparator(date: date),
+                              unreadBoundary: _unreadBoundary,
+                              unreadSeparatorBuilder: _buildUnreadSeparator,
+                              senderRunLayout: switch (_unreadBoundary) {
+                                final boundary? =>
+                                  UnreadBoundarySenderRunLayout(
+                                    boundary: boundary,
+                                  ),
+                                null => DefaultChatSenderRunLayout.instance,
+                              },
+                            ),
                           ),
                         ),
                       ),

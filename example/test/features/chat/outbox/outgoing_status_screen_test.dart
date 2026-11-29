@@ -11,12 +11,16 @@ import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_message_body.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_emoji_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_error_badge.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_chrome.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -149,6 +153,49 @@ void main() {
     expect(deliveryOf(tester, 'on its way'), DemoDelivery.read);
     semantics.dispose();
   });
+
+  // What the pill of a message of each kind shows, read from the widget
+  // that draws it: the meta of a bubble, the pill of a message without one.
+  EmojiSendState markOf(WidgetTester tester, String body) {
+    final emoji = find.descendant(
+      of: bubbleOf(body),
+      matching: find.byType(DemoEmojiMessage),
+    );
+    if (emoji.evaluate().isNotEmpty) {
+      return tester.widget<DemoEmojiMessage>(emoji).sendState ??
+          EmojiSendState.read;
+    }
+    return switch (deliveryOf(tester, body)) {
+      DemoDelivery.sending => EmojiSendState.sending,
+      DemoDelivery.sent => EmojiSendState.sent,
+      DemoDelivery.read => EmojiSendState.read,
+      DemoDelivery.notSent => EmojiSendState.error,
+      null => EmojiSendState.none,
+    };
+  }
+
+  for (final (kind, body) in [
+    ('a text', 'every kind the same'),
+    ('an emoji-only message', '😀'),
+    ('a sticker', StickerMessageBody.of(StaticStickerPack.stickers.first)),
+  ]) {
+    testWidgets('$kind shows the clock while sending, one check once sent '
+        'and two once read', (tester) async {
+      final dependencies = await pumpApp(tester);
+      final outbox = dependencies.outbox.chat(chat);
+
+      outbox.sendText(body);
+      await tester.pump();
+      expect(markOf(tester, body), EmojiSendState.sending);
+
+      await settle(tester);
+      expect(markOf(tester, body), EmojiSendState.sent);
+
+      dependencies.outbox.server.markRead(chat, history);
+      await tester.pump();
+      expect(markOf(tester, body), EmojiSendState.read);
+    });
+  }
 
   testWidgets('a failed message shows the error badge beside its time, '
       'labelled not sent, with a retry action and hint', (tester) async {
