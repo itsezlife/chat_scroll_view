@@ -1294,14 +1294,25 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }) {
     if (_outboxChat case final chat?) {
       // An outbox row shows its items as media: its text is the caption.
-      final messages = chat.sendPlanned(
-        sends,
-        bodies: [for (final send in sends) ChatAttachMessages.captionOf(send)],
-        prepared: prepared,
-        sources: sources,
-        origins: origins,
+      // The messages go in at the platform's pace, each once its previews
+      // are read; the first accepted starts slow mode's wait.
+      var started = false;
+      unawaited(
+        chat.sendPlannedInTurn(
+          sends,
+          bodies: [
+            for (final send in sends) ChatAttachMessages.captionOf(send),
+          ],
+          prepared: prepared,
+          sources: sources,
+          origins: origins,
+          onAccepted: (_) {
+            if (started || !mounted) return;
+            started = true;
+            _sent(true);
+          },
+        ),
       );
-      _sent(messages.any((message) => message != null));
       return;
     }
     unawaited(() async {
