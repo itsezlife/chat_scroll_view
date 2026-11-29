@@ -129,6 +129,8 @@ import 'features/chat/lottie_sticker_pipeline_test.dart'
     as lottie_sticker_pipeline_test;
 import 'features/chat/message_editability_test.dart'
     as message_editability_test;
+import 'features/chat/outbox/bulk_media_send_test.dart'
+    as outbox_bulk_media_send_test;
 import 'features/chat/outbox/chat_outbox_screen_test.dart'
     as outbox_chat_outbox_screen_test;
 import 'features/chat/outbox/demo_chat_server_test.dart'
@@ -545,6 +547,10 @@ void main() {
   group(
     'features/chat/outbox/source_lost_prompt_test.dart',
     outbox_source_lost_prompt_test.main,
+  );
+  group(
+    'features/chat/outbox/bulk_media_send_test.dart',
+    outbox_bulk_media_send_test.main,
   );
   group(
     'features/chat/outbox/chat_outbox_screen_test.dart',

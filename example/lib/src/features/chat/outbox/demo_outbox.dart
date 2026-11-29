@@ -101,15 +101,17 @@ final class DemoOutbox {
 
   static const String _legacyLocalPrefix = 'local:';
 
-  // An item is uploaded from its prepared file ([prepared], the send's),
-  // under a key the chat can name ([DemoOutgoingMedia]; [minted], the one
-  // the send's payload names, else a new one). One the host could not
-  // prepare (no work folder, as on the web) has no file the engine can
-  // read: the demo sends it by its key alone, as content the server holds.
+  // An item is uploaded from its prepared file ([prepared], the send's), or
+  // prepared in its publish job from its source ([sources]), under a key
+  // the chat can name ([DemoOutgoingMedia]; [minted], the one the send's
+  // payload names, else a new one). One the host could not prepare (no
+  // work folder, as on the web) has no file the engine can read: the demo
+  // sends it by its key alone, as content the server holds.
   OutgoingSendItem _itemOf(
     AttachItem item,
     SendForm form, {
     Map<AttachItemId, PreparedMedia> prepared = const {},
+    Map<AttachItemId, PublishSource> sources = const {},
     Map<AttachItemId, MediaKey> minted = const {},
   }) {
     final mediaKey = minted[item.id] ?? media.mint();
@@ -118,7 +120,7 @@ final class DemoOutbox {
       mediaKey: mediaKey,
       source: switch (prepared[item.id]) {
         final prepared? => PublishSource.prepared(prepared),
-        null => const PublishSource.remote(),
+        null => sources[item.id] ?? const PublishSource.remote(),
       },
       fileName: item.facts.name,
     );
@@ -319,13 +321,17 @@ final class DemoOutboxChat {
   );
 
   /// Sends each of [sends], a send plan's, with the body the demo shows for
-  /// it ([bodies], one per send) and the items' [prepared] files and send
-  /// [origins] (the picker's, by planned send). Answers each message, or
-  /// null for one the chat's capabilities refused.
+  /// it ([bodies], one per send), the items' [prepared] files, the
+  /// [sources] each item not prepared yet is prepared from in its publish
+  /// job (`PublishSource.prepare`; the message's row and its local
+  /// preview show meanwhile) and send [origins] (the picker's, by planned
+  /// send). Answers each message, or null for one the chat's capabilities
+  /// refused.
   List<OutgoingMessage?> sendPlanned(
     List<PlannedSend> sends, {
     required List<String> bodies,
     Map<AttachItemId, PreparedMedia> prepared = const {},
+    Map<AttachItemId, PublishSource> sources = const {},
     List<List<Rect?>>? origins,
   }) {
     if (bodies.length != sends.length) {
@@ -333,7 +339,7 @@ final class DemoOutboxChat {
     }
     return [
       for (final (index, send) in sends.indexed)
-        _sendOne(send, bodies[index], origins?[index], prepared),
+        _sendOne(send, bodies[index], origins?[index], prepared, sources),
     ];
   }
 
@@ -342,6 +348,7 @@ final class DemoOutboxChat {
     String body,
     List<Rect?>? origins,
     Map<AttachItemId, PreparedMedia> prepared,
+    Map<AttachItemId, PublishSource> sources,
   ) {
     final (attachItems, form) = switch (send) {
       PlannedSend$Single(:final item, :final form) => ([item], form),
@@ -369,8 +376,13 @@ final class DemoOutboxChat {
       send,
       payload: _payloadOf(body, const {}, items: items),
       origins: origins,
-      itemOf: (item, form) =>
-          _owner._itemOf(item, form, prepared: prepared, minted: minted),
+      itemOf: (item, form) => _owner._itemOf(
+        item,
+        form,
+        prepared: prepared,
+        sources: sources,
+        minted: minted,
+      ),
     );
     _accepted(message);
     // The server shows the chat's peers that media is on its way.

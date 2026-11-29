@@ -24,6 +24,8 @@ import 'page/attach_page_test.dart' as attach_page_test;
 import 'page/attach_tab_bar_test.dart' as attach_tab_bar_test;
 import 'panel/attach_panel_test.dart' as attach_panel_test;
 import 'policy/attach_sheet_policy_test.dart' as attach_sheet_policy_test;
+import 'prepare/attach_media_preparation_test.dart'
+    as attach_media_preparation_test;
 import 'prepare/attach_preparation_test.dart' as attach_preparation_test;
 import 'sheet/attach_sheet_android_test.dart' as attach_sheet_android_test;
 import 'sheet/attach_sheet_glass_test.dart' as attach_sheet_glass_test;
@@ -59,6 +61,10 @@ void main() {
   group('page/attach_tab_bar_test.dart', attach_tab_bar_test.main);
   group('panel/attach_panel_test.dart', attach_panel_test.main);
   group('policy/attach_sheet_policy_test.dart', attach_sheet_policy_test.main);
+  group(
+    'prepare/attach_media_preparation_test.dart',
+    attach_media_preparation_test.main,
+  );
   group('prepare/attach_preparation_test.dart', attach_preparation_test.main);
   group('sheet/attach_sheet_android_test.dart', attach_sheet_android_test.main);
   group('sheet/attach_sheet_glass_test.dart', attach_sheet_glass_test.main);

@@ -28,6 +28,8 @@ import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_so
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/showcase_bodies.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart'
+    show AttachPicker;
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
@@ -201,8 +203,13 @@ class ChatDemoApp extends StatefulWidget {
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
     this.start = DemoStart.chat,
+    this.attachPicker,
     super.key,
   });
+
+  /// Stands in for the attach sheet and box; see
+  /// [WidgetChatScreen.attachPicker]. The app leaves this null.
+  final AttachPicker? attachPicker;
 
   /// The page the app opens on.
   final DemoStart start;
@@ -324,6 +331,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       title: title,
       chatId: chatId,
       rights: rights,
+      attachPicker: widget.attachPicker,
     ),
   );
 }

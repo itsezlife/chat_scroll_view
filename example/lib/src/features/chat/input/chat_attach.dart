@@ -20,6 +20,7 @@ import 'package:flutter/material.dart';
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
 import 'package:mpx_library/mpx_library.dart';
+import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 
 /// Turns a send plan into the demo chat's messages: one message per planned
 /// send, a send group as one message listing its items, the caption on the
@@ -94,8 +95,13 @@ typedef AttachPlanSender =
       List<PlannedSend> sends, {
       required List<String> bodies,
       required Map<AttachItemId, PreparedMedia> prepared,
+      required Map<AttachItemId, PublishSource> sources,
       required List<List<Rect?>> origins,
     });
+
+/// Picks what to send in place of the attach sheet or the confirm box: a
+/// harness's picker, answering the outcome a surface would close with.
+typedef AttachPicker = Future<AttachOutcome> Function(BuildContext context);
 
 /// Takes a back press for the keyboard when one is up over [view]: the
 /// focused field lets go, which takes the keyboard down. False with no
@@ -127,7 +133,13 @@ final class ChatAttach extends AttachSheetHost {
     this.keyboardUp,
     this.ownKeyboard,
     this.capabilities,
+    this.picker,
   });
+
+  /// Stands in for the sheet and the box: the attach button takes what it
+  /// answers as the outcome a surface closed with. The app leaves this
+  /// null.
+  final AttachPicker? picker;
 
   /// The chat's rights over the picker: the kinds it lets join, slow mode's
   /// one send and the chat's caption, file and album limits, applied over
@@ -148,8 +160,10 @@ final class ChatAttach extends AttachSheetHost {
 
   /// Sends a plan's messages through the chat's outbox, one per planned
   /// send: each with the text the demo shows for it ([bodies]), the items'
-  /// prepared files and the picker's send origins (by planned send, each
-  /// by item order). Null posts each text through [send] instead.
+  /// prepared files, the sources the items not prepared yet are prepared
+  /// from in their publish jobs, and the picker's send origins (by planned
+  /// send, each by item order). Null posts each text through [send]
+  /// instead.
   final AttachPlanSender? sendPlanned;
 
   /// The chat's name: the picker viewer's title.
@@ -214,7 +228,7 @@ final class ChatAttach extends AttachSheetHost {
       _$selection = AttachSelection(policy: attachPolicy, limits: limits);
 
   late final Future<FileIntake> _$intake = PlatformIntake.fileIntake();
-  late final Future<String> _$work = _workDirectory();
+  late final Future<String> _$work = workDirectory();
   final IntakeItems _$items = IntakeItems();
   ConfirmBoxController? _$box;
   bool _keyboardWasUp = false;
@@ -228,7 +242,9 @@ final class ChatAttach extends AttachSheetHost {
       ? null
       : PlatformIntake.dropSource();
 
-  static Future<String> _workDirectory() async =>
+  /// The attach work folder, where prepared items are written; empty where
+  /// there are no files (the web).
+  static Future<String> workDirectory() async =>
       await $appCacheDirectory('attach') ?? '';
 
   SendOptionStore get _store =>
@@ -242,6 +258,12 @@ final class ChatAttach extends AttachSheetHost {
     _$opening = true;
     try {
       _$context = context;
+      if (picker case final pick?) {
+        return await _finish(
+          await pick(context),
+          library: services.mediaLibrary,
+        );
+      }
       if (policy.confirmBox != null) {
         final files = await (await _$intake).pickFiles();
         if (files.isEmpty || !context.mounted) return;
@@ -365,7 +387,31 @@ final class ChatAttach extends AttachSheetHost {
     box.dispose();
   }
 
-  AttachPreparation? _preparation(String directory, MediaLibrary? library) {
+  AttachPreparation? _preparation(String directory, MediaLibrary? library) =>
+      preparationIn(
+        directory,
+        library: library,
+        items: _$items,
+        captures: services.captureCache,
+      );
+
+  /// The app's media preparation, writing into [directory] (the attach
+  /// work folder, [workDirectory]): the platform's preparer, two items at
+  /// a time, library assets read from [library], picked files' blobs from
+  /// [items] and camera shots from their files in [captures]. Null without
+  /// a folder (the web), where nothing is prepared.
+  ///
+  /// The attach host prepares through it before a post, and the transfer
+  /// engine's publish jobs through it after an outbox send (with
+  /// [thumbnailFile], so the job's journal names the thumbnail), so an
+  /// item is prepared the same way either way.
+  static AttachPreparation? preparationIn(
+    String directory, {
+    MediaLibrary? library,
+    IntakeItems? items,
+    CaptureCache? captures,
+    bool thumbnailFile = false,
+  }) {
     if (directory.isEmpty) return null;
     return AttachPreparation.withPreparer(
       MediaPreparer(
@@ -375,10 +421,10 @@ final class ChatAttach extends AttachSheetHost {
       ),
       PreparationPolicy.forPlatform(defaultTargetPlatform),
       library: library,
-      items: _$items,
-      // Camera shots are prepared from their files in the capture cache.
-      captures: services.captureCache,
+      items: items,
+      captures: captures,
       concurrency: 2,
+      thumbnailFile: thumbnailFile,
     );
   }
 
@@ -404,12 +450,28 @@ final class ChatAttach extends AttachSheetHost {
           return;
         }
         var outputs = prepared;
+        var sources = const <AttachItemId, PublishSource>{};
         if (outputs.isEmpty) {
-          // The sheet hands the request over unprepared: prepare here,
-          // two at a time.
+          // The sheet hands the request over unprepared. Through the outbox
+          // the messages go at once, each item prepared in its publish job
+          // behind the row's local preview (the engine's preparation is the
+          // same as this one); waiting here for every item showed nothing
+          // for seconds with tens of them. Posted as texts, the items are
+          // prepared here first, two at a time.
           final preparation = _preparation(await _$work, library);
           if (preparation != null) {
-            outputs = await preparation.prepareAll(request);
+            if (sendPlanned != null) {
+              sources = {
+                for (final item in request.items)
+                  if (preparation.inputOf(item) case final input?)
+                    item.id: PublishSource.prepare(
+                      input,
+                      AttachPreparation.intentOf(item, request.options),
+                    ),
+              };
+            } else {
+              outputs = await preparation.prepareAll(request);
+            }
           }
         }
         final ready = plan as SendPlan$Ready;
@@ -423,6 +485,7 @@ final class ChatAttach extends AttachSheetHost {
             ready.sends,
             bodies: bodies,
             prepared: outputs,
+            sources: sources,
             origins: [
               for (final planned in ready.sends) outcome.originsOf(planned),
             ],

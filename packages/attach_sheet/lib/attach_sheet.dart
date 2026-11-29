@@ -34,6 +34,7 @@ export 'src/policy/attach_selection_header_style.dart';
 export 'src/policy/attach_sheet_policy.dart';
 export 'src/policy/attach_tab_bar_style.dart';
 export 'src/policy/confirm_box_style.dart';
+export 'src/prepare/attach_media_preparation.dart';
 export 'src/prepare/attach_preparation.dart';
 export 'src/sheet/attach_outcome.dart';
 export 'src/sheet/attach_sheet.dart';

@@ -15,7 +15,8 @@ abstract final class DemoTransfers {
   /// Opens the engine over [store], with its journal in [directory] (in
   /// memory without one), told of the app's visibility by [lifecycle];
   /// [online] is the device's connectivity now, which [followNetwork]
-  /// keeps feeding.
+  /// keeps feeding. An item sent unprepared is prepared through
+  /// [preparation] in its publish job.
   static Future<Transfers> open({
     required PlaybackLifecycleSource lifecycle,
     required List<UploadTransport> transports,
@@ -23,6 +24,7 @@ abstract final class DemoTransfers {
     IBytesStore? store,
     String? directory,
     HttpBytesClient? client,
+    MediaPreparation? preparation,
   }) => Transfers.open(
     cache: TransferBytesCache(keyOf: MpxStack.cacheKeyOf, store: store),
     lifecycle: lifecycle,
@@ -37,6 +39,7 @@ abstract final class DemoTransfers {
     transports: transports,
     client: client,
     online: online,
+    preparation: preparation,
   );
 
   /// The development upload server, from

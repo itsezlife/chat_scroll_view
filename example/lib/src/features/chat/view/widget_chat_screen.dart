@@ -127,7 +127,7 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart'
     show MediaLoadingStyleScope, MediaStageStyle, PreparedMedia;
 import 'package:mpx_library/mpx_library.dart' show PlatformIntake;
-import 'package:mpx_transfer/mpx_transfer.dart' show SourceBytes;
+import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource, SourceBytes;
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:viewport_scroll/viewport_scroll.dart' show ViewportScrollRouter;
 
@@ -151,8 +151,14 @@ class WidgetChatScreen extends StatefulWidget {
     this.title = 'Chat',
     this.chatId = 'chat',
     this.rights,
+    this.attachPicker,
     super.key,
   });
+
+  /// Picks what to send in place of the attach sheet and the confirm box
+  /// ([ChatAttach.picker]), so a harness sends through the real attach flow
+  /// without a device library's grid. The app leaves this null.
+  final AttachPicker? attachPicker;
 
   /// The app's long-lived services; the screen disposes none of them.
   final AppServices services;
@@ -379,6 +385,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     holdChatPlayback: () => _input.holdChatPlayback().release,
     keyboardUp: () => _input.keyboardUp,
     ownKeyboard: (owned) => _input.surfaceOwnsKeyboard = owned,
+    picker: widget.attachPicker,
   );
 
   /// The chat's bulletins: one slot for the screen, on the policy of the
@@ -1282,6 +1289,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     List<PlannedSend> sends, {
     required List<String> bodies,
     required Map<AttachItemId, PreparedMedia> prepared,
+    required Map<AttachItemId, PublishSource> sources,
     required List<List<Rect?>> origins,
   }) {
     if (_outboxChat case final chat?) {
@@ -1290,6 +1298,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         sends,
         bodies: [for (final send in sends) ChatAttachMessages.captionOf(send)],
         prepared: prepared,
+        sources: sources,
         origins: origins,
       );
       _sent(messages.any((message) => message != null));

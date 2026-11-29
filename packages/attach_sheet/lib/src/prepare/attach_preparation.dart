@@ -58,7 +58,10 @@ final class AttachPreparation {
     this.concurrency = 10,
   });
 
-  /// A preparation over [preparer] under [policy].
+  /// A preparation over [preparer] under [policy]. With [thumbnailFile] a
+  /// thumbnail the preparer makes is written beside the output too
+  /// (`PreparedMedia.thumbnailPath`), for a journal that keeps the prepared
+  /// item past a restart (a publish job's).
   factory AttachPreparation.withPreparer(
     MediaPreparer preparer,
     PreparationPolicy policy, {
@@ -66,8 +69,11 @@ final class AttachPreparation {
     IntakeItems? items,
     CaptureCache? captures,
     int concurrency = 10,
+    bool thumbnailFile = false,
   }) => AttachPreparation(
-    prepare: (input, intent) => preparer.prepare(input, intent, policy).result,
+    prepare: (input, intent) => preparer
+        .prepare(input, intent, policy, thumbnailFile: thumbnailFile)
+        .result,
     library: library,
     items: items,
     capturedFile: switch (captures) {
@@ -158,70 +164,112 @@ final class AttachPreparation {
   Future<PreparedMedia?> _prepareOne(
     AttachItem item,
     SendOptions options,
+  ) async => switch (inputOf(item)) {
+    final input? => prepareInput(input, intentOf(item, options)),
+    null => null,
+  };
+
+  /// What [item] is prepared from, named without reading it: a library
+  /// asset by its media key (`LibraryKeys`), a capture or a pasted item by
+  /// its local key, a file by its path, a browser blob by its handle (null
+  /// for a blob [items] does not hold). [prepareInput] reads it; a publish
+  /// job keeps it in its journal and prepares it later, through
+  /// [AttachMediaPreparation].
+  PreparationInput? inputOf(AttachItem item) {
+    final facts = item.facts;
+    return switch (item.source) {
+      AttachSource$Library(:final assetId) => PreparationInput(
+        LibraryKeys.keyOf(LibraryAssetId(assetId)).encoded,
+        mimeType: facts.mimeType,
+        byteSize: facts.byteSize,
+      ),
+      AttachSource$Captured(:final localKey) => PreparationInput(
+        localKey,
+        mimeType: facts.mimeType,
+        byteSize: facts.byteSize,
+      ),
+      AttachSource$Pasted(:final localKey) => PreparationInput(localKey),
+      AttachSource$File(:final path) => PreparationInput(
+        path,
+        mimeType: facts.mimeType,
+        byteSize: facts.byteSize,
+      ),
+      AttachSource$Blob() => switch (items?.fileOf(item.id)) {
+        IntakeFile(
+          source: IntakeSource$Blob(:final handle),
+          :final mimeType,
+          :final size,
+        ) =>
+          PreparationInput('$handle', mimeType: mimeType, byteSize: size),
+        _ => null,
+      },
+    };
+  }
+
+  /// Prepares the item [input] names ([inputOf]) as [intent] says: a
+  /// library asset through a lease of its original, a capture the cache
+  /// holds through a lease of its file, anything else (a file, a pasted
+  /// item, a blob) handed to [prepare] as it is. Null when the source
+  /// cannot be read: no [library] for a library asset, or the library no
+  /// longer lends it.
+  Future<PreparedMedia?> prepareInput(
+    PreparationInput input,
+    PreparationIntent intent,
   ) async {
-    final intent = intentOf(item, options);
-    switch (item.source) {
-      case AttachSource$Library(:final assetId):
-        final library = this.library;
-        if (library == null) return null;
-        final lease = await library.original(LibraryAssetId(assetId));
-        try {
-          return await _keptPastLease(
-            await prepare(
-              PreparationInput(lease.path, mimeType: lease.mimeType),
-              intent,
-            ),
-            lease.path,
-          );
-        } finally {
-          await lease.release();
+    final key = MediaKey.tryParse(input.path);
+    if (key != null) {
+      if (LibraryKeys.read(key) case LibraryKeyTarget(
+        :final asset,
+        isThumbnail: false,
+      )) {
+        return _prepareLibrary(asset, intent);
+      }
+      if ((key, capturedFile) case (final MediaKey$Local key, final leaseOf?)) {
+        if (await leaseOf(key) case final file?) {
+          return _prepareLeased(input, intent, file);
         }
-      case AttachSource$Captured(:final localKey):
-        final (key, leaseOf) = (MediaKey.tryParse(localKey), capturedFile);
-        if ((key, leaseOf) case (final MediaKey$Local key, final leaseOf?)) {
-          return _prepareCaptured(item, intent, await leaseOf(key));
-        }
-        return null;
-      case AttachSource$File(:final path):
-        return prepare(
-          PreparationInput(
-            path,
-            mimeType: item.facts.mimeType,
-            byteSize: item.facts.byteSize,
-          ),
+      }
+    }
+    return prepare(input, intent);
+  }
+
+  Future<PreparedMedia?> _prepareLibrary(
+    LibraryAssetId asset,
+    PreparationIntent intent,
+  ) async {
+    final library = this.library;
+    if (library == null) return null;
+    final LibraryFileLease lease;
+    try {
+      lease = await library.original(asset);
+    } on LibraryException {
+      return null;
+    }
+    try {
+      return await _keptPastLease(
+        await prepare(
+          PreparationInput(lease.path, mimeType: lease.mimeType),
           intent,
-        );
-      case AttachSource$Blob():
-        final file = items?.fileOf(item.id);
-        if (file case IntakeFile(source: IntakeSource$Blob(:final handle))) {
-          return prepare(
-            PreparationInput(
-              '$handle',
-              mimeType: file.mimeType,
-              byteSize: file.size,
-            ),
-            intent,
-          );
-        }
-        return null;
-      case AttachSource$Pasted(:final localKey):
-        return prepare(PreparationInput(localKey), intent);
+        ),
+        lease.path,
+      );
+    } finally {
+      await lease.release();
     }
   }
 
-  Future<PreparedMedia?> _prepareCaptured(
-    AttachItem item,
+  Future<PreparedMedia> _prepareLeased(
+    PreparationInput input,
     PreparationIntent intent,
-    CapturedFile? file,
+    CapturedFile file,
   ) async {
-    if (file == null) return null;
     try {
       return await _keptPastLease(
         await prepare(
           PreparationInput(
             file.path,
-            mimeType: item.facts.mimeType,
-            byteSize: item.facts.byteSize,
+            mimeType: input.mimeType,
+            byteSize: input.byteSize,
           ),
           intent,
         ),
