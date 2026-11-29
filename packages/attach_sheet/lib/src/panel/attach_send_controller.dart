@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_log.dart';
+import 'package:attach_sheet/src/debug/attach_send_op.dart';
 import 'package:attach_sheet/src/header/attach_selection_header.dart';
 import 'package:attach_sheet/src/host/attach_caption_dock.dart';
 import 'package:attach_sheet/src/host/attach_sheet_host.dart';
@@ -291,17 +292,20 @@ final class AttachSendController {
   bool send([SendOptions Function(SendOptions options)? change]) {
     // One send per open: a second press (a spammed Send, the send menu
     // after Send) is ignored.
-    if (_$disposed || this.sent != null) return false;
+    if (_$disposed) return false;
+    if (this.sent != null) return _pressed('alreadySent');
     final over = caption.length - captionLimit;
     if (over > 0) {
       _refuse();
       host.interaction(AttachInteraction.captionTooLong(over: over));
-      return false;
+      return _pressed('captionTooLong');
     }
-    if (selection.isEmpty && caption.richText.isEmpty) return false;
+    if (selection.isEmpty && caption.richText.isEmpty) {
+      return _pressed('empty');
+    }
     if (capabilities?.refusesSend(selection.items) ?? false) {
       _refuse();
-      return false;
+      return _pressed('denied');
     }
     final sent = change == null ? options.value : change(options.value);
     final request = SendRequest(
@@ -312,15 +316,42 @@ final class AttachSendController {
     if (selection.limits.oneSend && !_isOneUnit(request)) {
       _refuse();
       host.interaction(const AttachInteraction.oneSendRefused());
-      return false;
+      return _pressed('oneSend');
     }
     if (store case final store?) unawaited(store.save(sent));
     this.sent = request;
     // Read before the sheet starts to close: the thumbnails are still
     // where the user saw them.
     sentOrigins = Map.unmodifiable(origins.originsOf(request.items));
+    _pressed('accepted');
     onSend(request);
     return true;
+  }
+
+  // Reports a press of Send that ended in [result]; answers whether it was
+  // sent.
+  bool _pressed(String result) {
+    ChatDiagnostics.current.emit(
+      ChatEventLevel.info,
+      ChatEventCategory.attach,
+      AttachSendOp.sendPressed,
+      fields: () {
+        final items = selection.items;
+        return {
+          'result': result,
+          'items': items.length,
+          'captures': items
+              .where(
+                (item) => switch (item.source) {
+                  AttachSource$Captured() => true,
+                  _ => false,
+                },
+              )
+              .length,
+        };
+      },
+    );
+    return result == 'accepted';
   }
 
   void _refuse() {

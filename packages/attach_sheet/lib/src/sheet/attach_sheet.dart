@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_log.dart';
+import 'package:attach_sheet/src/debug/attach_send_op.dart';
 import 'package:attach_sheet/src/host/attach_sheet_host.dart';
 import 'package:attach_sheet/src/limits/attach_capabilities.dart';
 import 'package:attach_sheet/src/page/attach_page.dart';
@@ -536,6 +537,26 @@ class _AttachSheetState extends State<AttachSheet>
   Future<void> close(AttachOutcome outcome, {double velocity = 0}) async {
     if (_closing) return;
     _closing = true;
+    // A close asked from under a surface that hides the sheet (a send in
+    // the camera's viewer, over the full-screen camera) closes the surfaces
+    // over it first: hidden, the sheet's motion does not tick, so its close
+    // would wait for the user to leave them by hand, and the send with it.
+    // A surface the sheet shows through (the library's viewer) stays while
+    // the sheet closes under it, and goes with the sheet's route.
+    final covered = _popAboveWhenHidden();
+    ChatDiagnostics.current.emit(
+      ChatEventLevel.debug,
+      ChatEventCategory.attach,
+      AttachSendOp.sheetClosing,
+      fields: () => {
+        'outcome': switch (outcome) {
+          AttachOutcome$Send() => 'send',
+          AttachOutcome$Cancelled() => 'cancelled',
+          AttachOutcome$Custom() => 'custom',
+        },
+        'covered': covered,
+      },
+    );
     // Every close takes the keyboard down as it starts (a focused caption
     // in the sheet's route).
     FocusScope.of(context).unfocus();
@@ -571,6 +592,21 @@ class _AttachSheetState extends State<AttachSheet>
       Timer(delay, host.restoreKeyboard);
     }
     widget.onClosed(outcome);
+  }
+
+  // Pops every route over the sheet's own while one of them hides it (its
+  // tickers are off); answers how many it popped.
+  int _popAboveWhenHidden() {
+    final route = ModalRoute.of(context);
+    if (route == null || route.isCurrent) return 0;
+    if (TickerMode.getNotifier(context).value) return 0;
+    var covered = 0;
+    Navigator.of(context).popUntil((r) {
+      if (identical(r, route)) return true;
+      covered++;
+      return false;
+    });
+    return covered;
   }
 
   // --- Motion ---

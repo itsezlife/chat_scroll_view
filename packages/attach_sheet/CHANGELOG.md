@@ -6,6 +6,27 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (a send from the camera's viewer)
+
+- Send in the viewer the camera opens on its shot now sends at once: the
+  viewer, the camera and the sheet close together. Before, the sheet's close
+  waited under the full-screen camera, where its motion does not tick, so
+  Send seemed to do nothing. Back out of the viewer then took the shot back
+  and deleted its bytes, and the send that went through when the camera
+  closed carried a shot that could no longer be read. A close asked while a
+  surface hides the sheet now closes the surfaces over it first, and a
+  viewer that closes with a send no longer takes the camera's shots back.
+
+### Added (the `attach` diagnostics events)
+
+- `AttachSendOp`, the operations of the `attach` category
+  ([ADR 050](../../docs/adr/050-diagnostics-events.md) amendment): a
+  capture stored, selected and released, Send pressed and its result, the
+  sheet's close (with how many surfaces it closed over it), and each sent
+  item's source read at preparation (a warning when a capture's bytes are
+  gone). Kinds, counts and outcomes only; a capture is correlated by its
+  local key.
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency. `AttachCapabilities.capabilities`

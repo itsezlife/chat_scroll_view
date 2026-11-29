@@ -192,3 +192,23 @@ enum `ChatNavigationOp`. Ids, chunk indices, counts and durations only.
 
 Tail fields: `newestId`, `newestLoaded`, `chunksHeld`, `provisional`,
 `firstProvisionalId`, `held`, `unconfirmedThrough`.
+
+## Amendment (2026-11-30, proposed): the `attach` category
+
+Found on device feedback P7 (a camera shot sent from the attach sheet's
+camera viewer did nothing, and closing the sheet then showed a failed message
+with no media): nothing recorded the sheet's way from a capture to a send, so
+a journal could not show where it stopped. `attach_sheet` emits it under a new
+category with its own closed enum `AttachSendOp`. Kinds, counts and outcomes
+only; a capture is correlated by its local key (a random id), never a path or
+a library id. What follows an accepted send stays the outbox's (`accepted`,
+`jobCreated`, `failed`) and the transfer engine's (`itemStage`).
+
+| Operation | Level | Fields | Correlation |
+| --------- | ----- | ------ | ----------- |
+| `captureStored` | debug | `kind` (`photo`, `video`), `poster`, `captures` | the capture's media key |
+| `captureSelected` | debug | `result` (`selected`, `deselected`, `refused`), `reason`, `selected` | the capture's media key |
+| `captureReleased` | debug | `why` (`takenBack`, `removed`, `unsent`, `afterClose`) | the capture's media key |
+| `sendPressed` | info | `result` (`accepted`, `alreadySent`, `empty`, `captionTooLong`, `denied`, `oneSend`), `items`, `captures` | none |
+| `sheetClosing` | debug | `outcome` (`send`, `cancelled`, `custom`), `covered` (surfaces over the sheet closed first) | none |
+| `sourceResolved` | debug; warning when the source is gone | `source` (`library`, `capture`, `other`), `result` (`leased`, `missing`, `noLibrary`, `asIs`) | a capture's media key |

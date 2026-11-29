@@ -8,6 +8,12 @@ package is pre-1.0.
 
 ### Added
 
+- `ChatEventCategory.attach`: the attach sheet's way to a send (captures
+  stored, selected and let go, Send, the sheet's close, each item's source
+  read at preparation;
+  [ADR 050](../../docs/adr/050-diagnostics-events.md) amendment). A host
+  that switches over the categories handles one more.
+
 - `ChatEventCategory.navigation`: the chat viewport's chunk fetches and
   evictions, placeholder rows on screen, navigations and the scrollbar grab
   ([ADR 050](../../docs/adr/050-diagnostics-events.md) amendment). A host
