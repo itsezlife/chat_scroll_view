@@ -7,7 +7,6 @@
 /// scripted preparer and a fake library; held to `MediaPreparationContract`.
 library;
 
-import 'dart:async';
 import 'dart:io';
 
 import 'package:attach_model/attach_model.dart';
@@ -92,19 +91,31 @@ void main() {
       originalDelay: const Duration(milliseconds: 20),
     );
     addTearDown(slow.dispose);
+    // Counted where an item is read, not by polling: a lease is open for
+    // well under a millisecond, and a periodic sample under load missed it
+    // (most stayed 0). Each item holds its turn for a while, so items let
+    // in together would be seen together.
+    var reading = 0;
+    var most = 0;
+    var mostLeases = 0;
     final preparation = AttachMediaPreparation(
       () => AttachPreparation(
-        prepare: prepare,
+        prepare: (input, intent) async {
+          reading++;
+          if (reading > most) most = reading;
+          if (slow.openLeases > mostLeases) mostLeases = slow.openLeases;
+          try {
+            await Future<void>.delayed(const Duration(milliseconds: 5));
+            return await prepare(input, intent);
+          } finally {
+            reading--;
+          }
+        },
         library: slow,
         outputDirectory: output.path,
         concurrency: 1,
       ),
     );
-    var most = 0;
-    final timer = Timer.periodic(const Duration(milliseconds: 1), (_) {
-      if (slow.openLeases > most) most = slow.openLeases;
-    });
-    addTearDown(timer.cancel);
 
     await Future.wait([
       for (var i = 0; i < 3; i++)
@@ -118,7 +129,8 @@ void main() {
             .result,
     ]);
 
-    expect(most, 1);
+    expect(most, 1, reason: 'one item read at a time');
+    expect(mostLeases, 1, reason: 'one original leased at a time');
   });
 
   test('a file item is named by its path', () {
