@@ -18,6 +18,37 @@ import 'package:meta/meta.dart';
 /// line and neither package depends on the other.
 typedef MediaItemRect = Rect? Function(MediaItemId id);
 
+/// How far a video was watched: where its player stood as the viewer left
+/// it, out of its running time.
+@immutable
+final class MediaWatchPosition {
+  /// A video left at [position] of [duration].
+  const MediaWatchPosition({required this.position, required this.duration});
+
+  /// Where the player stood.
+  final Duration position;
+
+  /// The video's running time.
+  final Duration duration;
+
+  /// The share watched, 0 to 1; 0 for a video of no running time.
+  double get fraction => duration <= Duration.zero
+      ? 0
+      : (position.inMicroseconds / duration.inMicroseconds).clamp(0.0, 1.0);
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaWatchPosition &&
+      other.position == position &&
+      other.duration == duration;
+
+  @override
+  int get hashCode => Object.hash(MediaWatchPosition, position, duration);
+
+  @override
+  String toString() => 'MediaWatchPosition($position of $duration)';
+}
+
 /// What the chat remembers about one media item.
 @immutable
 final class MediaItemState {
@@ -27,6 +58,7 @@ final class MediaItemState {
     this.spoilerRevealed = false,
     this.viewerHidden = false,
     this.viewerCovered = false,
+    this.watched,
   });
 
   /// Whether the viewer revealed the item's spoiler.
@@ -42,6 +74,11 @@ final class MediaItemState {
   /// may stay.
   final bool viewerCovered;
 
+  /// How far the item was watched in the viewer, or null when it was not
+  /// (or is no video); a video's cell draws it along its bottom edge where
+  /// the platform does (`MediaChromeSlots.watchBar`).
+  final MediaWatchPosition? watched;
+
   /// Whether the cell's overlays show: the item is neither hidden nor
   /// covered by the viewer.
   bool get overlaysShown => !viewerHidden && !viewerCovered;
@@ -55,6 +92,7 @@ final class MediaItemState {
     spoilerRevealed: spoilerRevealed ?? this.spoilerRevealed,
     viewerHidden: viewerHidden ?? this.viewerHidden,
     viewerCovered: viewerCovered ?? this.viewerCovered,
+    watched: watched,
   );
 
   @override
@@ -62,15 +100,22 @@ final class MediaItemState {
       other is MediaItemState &&
       other.spoilerRevealed == spoilerRevealed &&
       other.viewerHidden == viewerHidden &&
-      other.viewerCovered == viewerCovered;
+      other.viewerCovered == viewerCovered &&
+      other.watched == watched;
 
   @override
-  int get hashCode =>
-      Object.hash(MediaItemState, spoilerRevealed, viewerHidden, viewerCovered);
+  int get hashCode => Object.hash(
+    MediaItemState,
+    spoilerRevealed,
+    viewerHidden,
+    viewerCovered,
+    watched,
+  );
 }
 
 /// What a chat's media items remember while it is open: `MediaItemId` to
-/// [MediaItemState].
+/// [MediaItemState] (a spoiler revealed, the viewer over an item, how far a
+/// video was watched).
 ///
 /// Headless and not persisted: a new state starts with every spoiler hidden,
 /// so re-entering a chat hides them again. The host owns one per chat and
@@ -145,6 +190,28 @@ final class MessageMediaState {
     if (_disposed) return;
     final notifier = _notifier(id);
     notifier.value = notifier.value.copyWith(viewerCovered: covered);
+  }
+
+  /// How far [id] was watched, or null when it was not.
+  MediaWatchPosition? watchedOf(MediaItemId id) {
+    _assertAlive();
+    return _items[id]?.value.watched;
+  }
+
+  /// Records how far [id] was watched (null forgets it): the host's viewer
+  /// calls it as it leaves a video, and the item's cell redraws its watch
+  /// progress. Kept while the chat is open, as the rest of the state; on a
+  /// disposed state (a viewer that outlived the chat) it does nothing.
+  void setWatched(MediaItemId id, MediaWatchPosition? watched) {
+    if (_disposed) return;
+    final notifier = _notifier(id);
+    final value = notifier.value;
+    notifier.value = MediaItemState(
+      spoilerRevealed: value.spoilerRevealed,
+      viewerHidden: value.viewerHidden,
+      viewerCovered: value.viewerCovered,
+      watched: watched,
+    );
   }
 
   /// Hands out the origin [revealSpoiler] was given for [id] once, or null.

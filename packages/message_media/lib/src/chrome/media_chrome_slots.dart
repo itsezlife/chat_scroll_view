@@ -4,6 +4,7 @@ import 'package:message_media/src/chrome/media_options_affordance.dart';
 import 'package:message_media/src/chrome/media_spoiler_cover.dart';
 import 'package:message_media/src/chrome/media_spoiler_reveal.dart';
 import 'package:message_media/src/chrome/media_time_pill.dart';
+import 'package:message_media/src/chrome/media_watch_bar.dart';
 import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/outgoing/media_sent_check.dart';
 import 'package:message_media/src/policy/message_media_policy.dart';
@@ -114,6 +115,7 @@ typedef MediaOptionsBuilder =
 /// | [sentCheck] | [MediaSentCheck], while an album item's upload is done and its album not yet published |
 /// | [spoiler] | [MediaSpoilerCover]: a blurred copy under moving particles, revealed as [reveal] says |
 /// | [optionsAffordance] | [MediaOptionsDots], where [options] places them |
+/// | [watchBar] | how far a video was watched, along its bottom edge ([MediaWatchBarStyle]); none on the desktop |
 ///
 /// The status control fades in with a spoiler's reveal and takes no taps
 /// while the spoiler hides the item, since a tap there only reveals. The
@@ -134,28 +136,32 @@ final class MediaChromeSlots {
     this.sentCheck = MediaSentCheck.builder,
     this.spoiler = MediaSpoilerCover.builder,
     this.optionsAffordance = defaultOptions,
+    this.watchBar,
   });
 
   /// Android: the pill's rect bottom-right, a circle reveal from the touch
-  /// point, the options dots on videos, animations (GIFs) and file rows.
+  /// point, the options dots on videos, animations (GIFs) and file rows, the
+  /// watch bar.
   const MediaChromeSlots.android()
     : this(
         timePill: const MediaTimePillPlacement.android(),
         reveal: const MediaSpoilerReveal.circle(),
         options: const MediaOptionsPlacement.android(),
+        watchBar: MediaWatchBarStyle.$Android,
       );
 
   /// iOS: the pill's rect inset (6, 6), a spot reveal from the touch point,
-  /// no pinch under a spoiler, no options dots.
+  /// no pinch under a spoiler, no options dots, the watch bar.
   const MediaChromeSlots.ios()
     : this(
         timePill: const MediaTimePillPlacement.ios(),
         reveal: const MediaSpoilerReveal.spot(),
         spoilerBlocksPinch: true,
+        watchBar: MediaWatchBarStyle.$IOS,
       );
 
   /// Desktop: the pill's rect inset 4, a cross-fade reveal, no options
-  /// dots.
+  /// dots, no watch bar.
   const MediaChromeSlots.desktop()
     : this(
         timePill: const MediaTimePillPlacement.desktop(),
@@ -201,6 +207,10 @@ final class MediaChromeSlots {
   /// Builds the options affordance.
   final MediaOptionsBuilder optionsAffordance;
 
+  /// How a video's cell draws how far it was watched, or null for not at
+  /// all.
+  final MediaWatchBarStyle? watchBar;
+
   /// The [MediaLoadSlotBuilder] that keeps the stock part.
   static Widget stockPart(
     BuildContext context,
@@ -226,7 +236,8 @@ final class MediaChromeSlots {
     required bool revealed,
   }) => coversSpoiler(item, cell) && !revealed ? cell.rect : null;
 
-  /// A copy with the given slots replaced.
+  /// A copy with the given slots replaced; [watchBar] is replaced only when
+  /// [replaceWatchBar] is set, so it can be cleared.
   MediaChromeSlots copyWith({
     MediaTimePillPlacement? timePill,
     MediaSpoilerReveal? reveal,
@@ -237,6 +248,8 @@ final class MediaChromeSlots {
     MediaLoadSlotBuilder? sentCheck,
     MediaSpoilerBuilder? spoiler,
     MediaOptionsBuilder? optionsAffordance,
+    MediaWatchBarStyle? watchBar,
+    bool replaceWatchBar = false,
   }) => MediaChromeSlots(
     timePill: timePill ?? this.timePill,
     reveal: reveal ?? this.reveal,
@@ -247,6 +260,7 @@ final class MediaChromeSlots {
     sentCheck: sentCheck ?? this.sentCheck,
     spoiler: spoiler ?? this.spoiler,
     optionsAffordance: optionsAffordance ?? this.optionsAffordance,
+    watchBar: replaceWatchBar || watchBar != null ? watchBar : this.watchBar,
   );
 
   @override
@@ -260,7 +274,8 @@ final class MediaChromeSlots {
       other.statusControl == statusControl &&
       other.sentCheck == sentCheck &&
       other.spoiler == spoiler &&
-      other.optionsAffordance == optionsAffordance;
+      other.optionsAffordance == optionsAffordance &&
+      other.watchBar == watchBar;
 
   @override
   int get hashCode => Object.hash(
@@ -273,5 +288,6 @@ final class MediaChromeSlots {
     sentCheck,
     spoiler,
     optionsAffordance,
+    watchBar,
   );
 }

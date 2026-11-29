@@ -390,6 +390,103 @@ void main() {
     });
   }
 
+  // An album of a video (12 s) and a photo, sent; the viewer left the video
+  // at half way.
+  Future<({MediaItemId video, MediaItemId photo})> watchedAlbum(
+    WidgetTester tester,
+    TargetPlatform platform,
+  ) async {
+    await pump(tester, policy: MessageMediaPolicy.forPlatform(platform));
+    final message = bound
+        .sendPlanned(
+          [
+            PlannedSend.group([
+              AttachItems.video('v1'),
+              AttachItems.photo('p1', width: 400, height: 300),
+            ], form: SendForm.media),
+          ],
+          bodies: [''],
+        )
+        .single!;
+    await settle(tester);
+    final (video, photo) = (message.items.first.id, message.items.last.id);
+    for (final id in [video, photo]) {
+      state.setWatched(
+        id,
+        const MediaWatchPosition(
+          position: Duration(seconds: 6),
+          duration: Duration(seconds: 12),
+        ),
+      );
+    }
+    await tester.pump();
+    return (video: video, photo: photo);
+  }
+
+  Finder barOf(MediaItemId item) =>
+      find.descendant(of: cellOf(item), matching: find.byType(MediaWatchBar));
+
+  for (final (platform, track, fill, height) in [
+    (
+      TargetPlatform.android,
+      const Color(0xFFFFFFFF).withValues(alpha: 0.35),
+      null,
+      3.0,
+    ),
+    (
+      TargetPlatform.iOS,
+      const Color(0xFFFFFFFF).withValues(alpha: 0.5),
+      const Color(0xFF0A84FF),
+      3.0,
+    ),
+  ]) {
+    testWidgets('${platform.name}: a video watched half way draws how far '
+        'along its bottom edge; a photo draws none', (tester) async {
+      tester_ = tester;
+      final items = await watchedAlbum(tester, platform);
+
+      expect(barOf(items.photo), findsNothing);
+      final bar = barOf(items.video);
+      expect(bar, findsOneWidget);
+      final cell = tester.getRect(cellOf(items.video));
+      expect(tester.getRect(bar).bottom, cell.bottom);
+      expect(tester.getRect(bar).width, cell.width);
+      final painter = find.descendant(
+        of: bar,
+        matching: find.byType(CustomPaint),
+      );
+      final width = cell.width;
+      expect(
+        tester.renderObject(painter.first),
+        paints
+          ..rect(
+            rect: Rect.fromLTWH(0, cell.height - height, width, height),
+            color: track,
+          )
+          ..something(
+            (method, arguments) => switch (arguments) {
+              // The watched part: to half way, in the platform's colour
+              // (a paint keeps its colour in floats: compare the ARGB).
+              [final Rect rect, final Paint paint] ||
+              [RRect(outerRect: final rect), final Paint paint] =>
+                (rect.right - width / 2).abs() < 0.01 &&
+                    (fill == null || paint.color.toARGB32() == fill.toARGB32()),
+              _ => false,
+            },
+          ),
+      );
+    }, variant: TargetPlatformVariant.only(platform));
+  }
+
+  testWidgets(
+    'macOS: a watched video draws no watch progress in the chat',
+    (tester) async {
+      final items = await watchedAlbum(tester, TargetPlatform.macOS);
+      expect(barOf(items.video), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
   // The painter of the status control in [item]'s cell.
   RenderObject controlPaintOf(MediaItemId item) => tester_.renderObject(
     find

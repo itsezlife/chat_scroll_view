@@ -15,6 +15,7 @@ import 'bubble/message_media_bubble_layout_test.dart'
 import 'chrome/media_cell_chrome_test.dart' as chrome_media_cell_chrome_test;
 import 'chrome/media_cell_states_test.dart' as chrome_media_cell_states_test;
 import 'chrome/media_chrome_rules_test.dart' as chrome_media_chrome_rules_test;
+import 'chrome/media_watch_bar_test.dart' as chrome_media_watch_bar_test;
 import 'diagnostics/media_trace_test.dart' as diagnostics_media_trace_test;
 import 'gesture/media_gesture_rules_test.dart'
     as gesture_media_gesture_rules_test;
@@ -69,6 +70,7 @@ void main() {
     bubble_message_media_bubble_layout_test.main,
   );
   group('chrome/media_cell_chrome_test', chrome_media_cell_chrome_test.main);
+  group('chrome/media_watch_bar_test', chrome_media_watch_bar_test.main);
   group('chrome/media_cell_states_test', chrome_media_cell_states_test.main);
   group('chrome/media_chrome_rules_test', chrome_media_chrome_rules_test.main);
   group('diagnostics/media_trace_test', diagnostics_media_trace_test.main);

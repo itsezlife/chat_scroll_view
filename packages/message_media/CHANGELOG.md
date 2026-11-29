@@ -115,8 +115,15 @@ their changes.
 - `MediaItemAction.allowedItemActions`: the per-item actions an item allows
   under the chat's protection.
 - `MessageMediaState`: what a chat's items remember while it is open (a
-  revealed spoiler, the media viewer standing over an item), the send
-  origin and the mounted views' rects (`MediaItemRect`).
+  revealed spoiler, the media viewer standing over an item, how far a video
+  was watched: `setWatched` with a `MediaWatchPosition`), the send origin
+  and the mounted views' rects (`MediaItemRect`).
+- The watch bar (`MediaChromeSlots.watchBar`, `MediaWatchBarStyle`,
+  `MediaWatchBar`): a video's cell draws how far it was watched along its
+  bottom edge, inside its corners, faded with its controls. Android: 3 high,
+  a white track at 0.35, the accent watched part, for a video of 10 s or
+  more left between its start and its end; iOS: 3 high, white at 0.5,
+  `#0A84FF`, for a video longer than 1 s; the desktop draws none.
 - The media viewer's source: `MessageMediaState.setViewerHidden` hides an
   item's cell (picture and overlays) while the viewer's copy stands over
   it, and `setViewerCovered` takes its overlays away while the viewer shows

@@ -278,6 +278,18 @@ abstract final class ChatMediaViewer {
               scope: scope,
               players: players,
               chrome: chrome,
+              videoStartOf: switch (state) {
+                final state? => (index, _) => startOf(state, shown[index]),
+                null => null,
+              },
+              onVideoLeft: switch (state) {
+                final state? => (index, _, position) => noteLeft(
+                  state,
+                  shown[index],
+                  position,
+                ),
+                null => null,
+              },
               onClosed: () => Navigator.of(routeContext).pop(),
             ),
           ),
@@ -285,6 +297,34 @@ abstract final class ChatMediaViewer {
       ),
     );
   }
+
+  /// Records in the chat's [state] that the viewer left the video [item]
+  /// at [position], for its cell's watch progress (`MediaChromeSlots
+  /// .watchBar`) and the next open ([startOf]). A video whose running time
+  /// is not known records nothing.
+  static void noteLeft(
+    MessageMediaState state,
+    MediaItem item,
+    Duration position,
+  ) {
+    if (item.kind != MediaItemKind.video) return;
+    final duration = item.descriptor.duration;
+    if (duration == null || duration <= Duration.zero) return;
+    state.setWatched(
+      item.id,
+      MediaWatchPosition(position: position, duration: duration),
+    );
+  }
+
+  /// Where the viewer starts the video [item]: where it last left it, or
+  /// null (the policy's start) when it never did, or left it at its start
+  /// or its end.
+  static Duration? startOf(MessageMediaState state, MediaItem item) =>
+      switch (state.watchedOf(item.id)) {
+        final watched? when watched.fraction > 0 && watched.fraction < 0.999 =>
+          watched.position,
+        _ => null,
+      };
 
   static ViewerChrome _chromeOf(
     ChatViewerDetails details,
