@@ -64,6 +64,8 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/link_activation
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_editability.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart'
+    show MessageMenuContent;
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_interaction_stub.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/unread_boundary_sender_run_layout.dart';
@@ -1059,7 +1061,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                 _ => CapabilityAction.copy,
               }, messageId),
         ),
-        deniedActionsOf: _protection.deniedMenuActions,
+        protectionOf: _protection.flagsOfAll,
+        writeAccess: () => _rights.capabilities.value.writeAccess,
         isFailed: (id) => _outboxChat?.isFailedAt(id) ?? false,
         isSending: (id) => _outboxChat?.isSendingAt(id) ?? false,
         mediaOf: (id) => backend.getMessage(id)?.media ?? const [],

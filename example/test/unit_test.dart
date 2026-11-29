@@ -216,6 +216,8 @@ import 'features/chat/sticker_interaction_stub_test.dart'
     as sticker_interaction_stub_test;
 import 'features/chat/sticker_message_body_test.dart'
     as sticker_message_body_test;
+import 'features/chat/utils/message_menu_policy_test.dart'
+    as utils_message_menu_policy_test;
 import 'features/chat/video_sticker_pack_test.dart' as video_sticker_pack_test;
 import 'features/chat/wallpaper/downloaded_pattern_test.dart'
     as downloaded_pattern_test;
@@ -571,6 +573,10 @@ void main() {
     save_save_debug_panel_test.main,
   );
   group('features/chat/save/viewer_save_test.dart', save_viewer_save_test.main);
+  group(
+    'features/chat/utils/message_menu_policy_test.dart',
+    utils_message_menu_policy_test.main,
+  );
   group(
     'features/chat/outbox/outbox_debug_actions_test.dart',
     outbox_outbox_debug_actions_test.main,
