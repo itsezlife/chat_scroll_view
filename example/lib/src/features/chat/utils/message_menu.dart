@@ -17,7 +17,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeInputClass;
 import 'package:content_model/content_model.dart' as model show RichText;
 import 'package:content_model/content_model.dart'
-    show LibraryEdit, MediaItem, PackId, RichClipboard;
+    show LibraryEdit, MediaItem, MediaItemKind, PackId, RichClipboard;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -101,6 +101,14 @@ abstract final class MessageMenuActionId {
   /// Cancel the sending of the whole message on its way
   /// ([MessageMenuActions.onDeleteUnsent]).
   static const cancelSendingMessage = 'cancel_sending_message';
+
+  /// Forward the one item of an album the press was on
+  /// ([MessageMenuActions.onForwardItem]).
+  static const forwardItem = 'forward_item';
+
+  /// Delete the one item of an album the press was on
+  /// ([MessageMenuActions.onDeleteItem]).
+  static const deleteItem = 'delete_item';
 }
 
 /// The rows of the message menu's entries: each [MessageMenuEntry] as the
@@ -138,6 +146,8 @@ abstract final class MessageMenuCatalog {
     MessageMenuEntry.pin => MessageMenuActionId.pin,
     MessageMenuEntry.forward ||
     MessageMenuEntry.forwardSelected => MessageMenuActionId.forward,
+    MessageMenuEntry.forwardItem => MessageMenuActionId.forwardItem,
+    MessageMenuEntry.deleteItem => MessageMenuActionId.deleteItem,
     MessageMenuEntry.cancelSending => MessageMenuActionId.cancelSendingMessage,
     MessageMenuEntry.cancelSendingItem => MessageMenuActionId.cancelSending,
     MessageMenuEntry.deleteUnsent => MessageMenuActionId.deleteUnsent,
@@ -214,7 +224,8 @@ abstract final class MessageMenuCatalog {
     MessageMenuEntry.media => ('', Icons.perm_media_outlined),
     MessageMenuEntry.edit => ('Edit', Icons.edit_outlined),
     MessageMenuEntry.pin => ('Pin', Icons.push_pin_outlined),
-    MessageMenuEntry.forward => ('Forward', Icons.shortcut_outlined),
+    MessageMenuEntry.forward ||
+    MessageMenuEntry.forwardItem => ('Forward', Icons.shortcut_outlined),
     MessageMenuEntry.forwardSelected => (
       'Forward Selected',
       Icons.shortcut_outlined,
@@ -229,7 +240,8 @@ abstract final class MessageMenuCatalog {
       Icons.delete_outline,
     ),
     MessageMenuEntry.deleteUnsent ||
-    MessageMenuEntry.delete => ('Delete', Icons.delete_outline),
+    MessageMenuEntry.delete ||
+    MessageMenuEntry.deleteItem => ('Delete', Icons.delete_outline),
     MessageMenuEntry.deleteSelected => (
       'Delete Selected',
       Icons.delete_outline,
@@ -301,7 +313,18 @@ final class MessageMenuActions {
     this.onRetry,
     this.onDeleteUnsent,
     this.onCancelSending,
+    this.onForwardItem,
+    this.onDeleteItem,
   });
+
+  /// Forwards [item] alone of the album with the given id: the item the
+  /// press was on ([MessageMenuActionId.forwardItem]). Null shows the
+  /// default notice.
+  final void Function(int messageId, MediaItem item)? onForwardItem;
+
+  /// Deletes [item] alone of the album with the given id, which keeps its
+  /// other items ([MessageMenuActionId.deleteItem]).
+  final void Function(int messageId, MediaItem item)? onDeleteItem;
 
   /// Cancels the sending of [item] of the message with the given id, which
   /// is on its way: the item the press was on
@@ -634,6 +657,7 @@ final class MessageMenu {
   /// The question [request] asks the policy.
   MessageMenuQuery queryOf(ChatMessageMenuRequest request) {
     final id = request.messageId;
+    final media = mediaOf?.call(id) ?? const <MediaItem>[];
     final idle = request.membership == ChatMessageMenuMembership.idle;
     return MessageMenuQuery(
       subject: MessageMenuSubject(
@@ -641,7 +665,8 @@ final class MessageMenu {
         hasText: ChatCopiedMessage.of([
           id,
         ], dataSource).any((message) => message.markdown.trim().isNotEmpty),
-        hasMedia: mediaOf?.call(id).isNotEmpty ?? false,
+        hasMedia: media.isNotEmpty,
+        album: media.length > 1,
         editable: canEdit?.call(id) ?? true,
         content: idle ? contentOf?.call(id) : null,
       ),
@@ -680,6 +705,10 @@ final class MessageMenu {
           protectionOf?.call(_targetsOf(request, _selectedOf(request))) ??
           ProtectionFlags.none,
       writeAccess: writeAccess?.call() ?? const WriteAccess.canWrite(),
+      pressedPhoto: switch (MessageMenuMediaRows.itemOf(request, media)) {
+        MediaItem(kind: MediaItemKind.photo) => true,
+        _ => false,
+      },
     );
   }
 
@@ -885,6 +914,18 @@ final class MessageMenu {
           case MessageMenuActionId.cancelSending:
             if (_pressedItemOf(request) case final item?) {
               actions.onCancelSending?.call(request.messageId, item);
+            }
+          case MessageMenuActionId.forwardItem:
+            if (_pressedItemOf(request) case final item?) {
+              if (actions.onForwardItem case final onForwardItem?) {
+                onForwardItem(request.messageId, item);
+                return;
+              }
+              actions.onNotice?.call(MessageMenuActionId.forwardItem);
+            }
+          case MessageMenuActionId.deleteItem:
+            if (_pressedItemOf(request) case final item?) {
+              actions.onDeleteItem?.call(request.messageId, item);
             }
           case MessageMenuActionId.copySelected:
             final text = request.selectedTextSnapshot;

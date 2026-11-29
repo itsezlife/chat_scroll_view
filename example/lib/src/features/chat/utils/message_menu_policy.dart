@@ -65,6 +65,9 @@ enum MessageMenuEntry {
   /// Forward the message.
   forward,
 
+  /// Forward the one item of an album the press was on.
+  forwardItem,
+
   /// Forward the selected messages.
   forwardSelected,
 
@@ -80,6 +83,9 @@ enum MessageMenuEntry {
 
   /// Delete the message.
   delete,
+
+  /// Delete the one item of an album the press was on; the rest stays.
+  deleteItem,
 
   /// Delete the selected messages.
   deleteSelected,
@@ -243,6 +249,7 @@ final class MessageMenuSubject {
     this.delivery = MessageMenuDelivery.sent,
     this.hasText = false,
     this.hasMedia = false,
+    this.album = false,
     this.editable = false,
     this.content,
   });
@@ -255,6 +262,10 @@ final class MessageMenuSubject {
 
   /// Whether it carries media items.
   final bool hasMedia;
+
+  /// Whether it carries more than one media item (an album, a file stack),
+  /// so a press on one item may act on that item alone.
+  final bool album;
 
   /// Whether the user may edit it: the host's rule (whose it is, what it
   /// is, how old). Only a sent message is ever edited.
@@ -278,6 +289,7 @@ final class MessageMenuQuery {
     this.textSelection = MessageMenuTextSelection.none,
     this.protection = ProtectionFlags.none,
     this.writeAccess = const WriteAccess.canWrite(),
+    this.pressedPhoto = false,
   });
 
   /// The message.
@@ -304,6 +316,10 @@ final class MessageMenuQuery {
 
   /// Whether the user may write in the chat.
   final WriteAccess writeAccess;
+
+  /// Whether the item the press was on ([MessageMenuPoint.media] or
+  /// [MessageMenuPoint.options]) is a photo.
+  final bool pressedPhoto;
 }
 
 /// The policy's answer: the ordered [entries] (none: no menu opens) and
@@ -386,8 +402,11 @@ sealed class MessageMenuPolicy {
         MessageMenuEntry.copySelectedText ||
         MessageMenuEntry.copySelectedMessages ||
         MessageMenuEntry.copyCode => flags.contains(ProtectionFlags.copy),
-        MessageMenuEntry.forward || MessageMenuEntry.forwardSelected =>
-          flags.contains(ProtectionFlags.forward),
+        MessageMenuEntry.forward ||
+        MessageMenuEntry.forwardItem ||
+        MessageMenuEntry.forwardSelected => flags.contains(
+          ProtectionFlags.forward,
+        ),
         MessageMenuEntry.saveGif => flags.contains(ProtectionFlags.save),
         _ => false,
       };
@@ -446,10 +465,18 @@ final class MessageMenuPolicy$Android extends MessageMenuPolicy {
           MessageMenuContent$Gif() => [MessageMenuEntry.saveGif],
           null => const <MessageMenuEntry>[],
         },
-        MessageMenuEntry.forward,
+        // An item's options act on that item (its own message in the
+        // album); anywhere else on the whole album.
+        if (ask.onAlbumOptions)
+          MessageMenuEntry.forwardItem
+        else
+          MessageMenuEntry.forward,
         MessageMenuEntry.pin,
         if (ask.subject.editable) MessageMenuEntry.edit,
-        MessageMenuEntry.delete,
+        if (ask.onAlbumOptions)
+          MessageMenuEntry.deleteItem
+        else
+          MessageMenuEntry.delete,
       ], reactions: true),
     };
   }
@@ -514,8 +541,16 @@ final class MessageMenuPolicy$IOS extends MessageMenuPolicy {
           MessageMenuContent$Gif() => [MessageMenuEntry.saveGif],
           null => const <MessageMenuEntry>[],
         },
-        MessageMenuEntry.forward,
-        MessageMenuEntry.delete,
+        // On an album's item: Delete takes that item, Forward too unless
+        // it is a photo, which forwards the whole album.
+        if (ask.onAlbumItem && !ask.query.pressedPhoto)
+          MessageMenuEntry.forwardItem
+        else
+          MessageMenuEntry.forward,
+        if (ask.onAlbumItem)
+          MessageMenuEntry.deleteItem
+        else
+          MessageMenuEntry.delete,
         MessageMenuEntry.select,
       ], reactions: true),
     };
@@ -606,11 +641,18 @@ final class MessageMenuPolicy$Desktop extends MessageMenuPolicy {
       if (ask.subject.editable) MessageMenuEntry.edit,
       MessageMenuEntry.pin,
     ];
+    // On an album's item, Forward and Delete act on that item.
     final tail = [
       if (query.hit == MessageMenuInlineHit.link && !onItem)
         MessageMenuEntry.copyLink,
-      MessageMenuEntry.forward,
-      MessageMenuEntry.delete,
+      if (ask.onAlbumItem)
+        MessageMenuEntry.forwardItem
+      else
+        MessageMenuEntry.forward,
+      if (ask.onAlbumItem)
+        MessageMenuEntry.deleteItem
+      else
+        MessageMenuEntry.delete,
       ...ask.selectEntries,
     ];
     // A press on the media: its rows, and no Copy.
@@ -715,9 +757,16 @@ final class MessageMenuPolicy$Web extends MessageMenuPolicy {
         if (query.hit == MessageMenuInlineHit.code) MessageMenuEntry.copyCode,
         MessageMenuEntry.pin,
         if (ask.subject.hasMedia) MessageMenuEntry.media,
-        MessageMenuEntry.forward,
+        // On an album's item, Forward and Delete act on that item.
+        if (ask.onAlbumItem)
+          MessageMenuEntry.forwardItem
+        else
+          MessageMenuEntry.forward,
         MessageMenuEntry.select,
-        MessageMenuEntry.delete,
+        if (ask.onAlbumItem)
+          MessageMenuEntry.deleteItem
+        else
+          MessageMenuEntry.delete,
       ], reactions: true),
     };
   }
@@ -734,6 +783,18 @@ final class _Ask {
   bool get sent => subject.delivery == MessageMenuDelivery.sent;
 
   bool get inSelection => query.selection != MessageMenuSelection.none;
+
+  // Whether the press was on one item of an album: its media or its options.
+  bool get onAlbumItem =>
+      subject.album &&
+      switch (query.point) {
+        MessageMenuPoint.media || MessageMenuPoint.options => true,
+        _ => false,
+      };
+
+  // Whether the press was on the options of one item of an album.
+  bool get onAlbumOptions =>
+      subject.album && query.point == MessageMenuPoint.options;
 
   bool get noTextSelection =>
       query.textSelection == MessageMenuTextSelection.none;

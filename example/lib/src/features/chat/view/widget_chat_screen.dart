@@ -1063,6 +1063,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onDeleteUnsent: (messageId) => _outboxChat?.deleteAt(messageId),
           onCancelSending: (messageId, item) =>
               _outboxChat?.cancelItemAt(messageId, item.id),
+          onForwardItem: (_, _) => _showNotice('forward 1 item'),
+          onDeleteItem: _deleteMediaItem,
           onDenied: (actionId, messageId) =>
               _protection.reportDenied(switch (actionId) {
                 MessageMenuActionId.forward => CapabilityAction.forward,
@@ -1381,6 +1383,34 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     final ds = _dataSource;
     ds?.removeMessages(toDelete);
     _selection.clear();
+  }
+
+  // Takes [item] out of the album [messageId]; its other items and its
+  // caption stay.
+  void _deleteMediaItem(int messageId, MediaItem item) {
+    final ds = _dataSource;
+    if (ds?.getMessage(messageId) case final UserChatMessage message?) {
+      final rest = [
+        for (final kept in message.media)
+          if (kept.id != item.id) kept,
+      ];
+      if (rest.isEmpty) {
+        _handleDeleteSelected([messageId]);
+        return;
+      }
+      ds!.updateMessage(
+        UserChatMessage.preParsed(
+          id: message.id,
+          sender: message.sender,
+          createdAt: message.createdAt,
+          updatedAt: DateTime.now(),
+          body: message.body,
+          isProtected: message.isProtected,
+          media: rest,
+          payload: message.payload,
+        ),
+      );
+    }
   }
 
   Future<void> _handleEditSelected(int messageId, String text) async {

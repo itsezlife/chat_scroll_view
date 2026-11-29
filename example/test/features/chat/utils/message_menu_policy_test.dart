@@ -48,6 +48,11 @@ const _failedMedia = MessageMenuSubject(
   hasMedia: true,
 );
 const _ownMedia = MessageMenuSubject(hasMedia: true, editable: true);
+const _album = MessageMenuSubject(
+  hasMedia: true,
+  album: true,
+  editable: true,
+);
 const _ownCaptioned = MessageMenuSubject(
   hasText: true,
   hasMedia: true,
@@ -92,9 +97,11 @@ MessageMenuQuery _q(
   MessageMenuTextSelection text = MessageMenuTextSelection.none,
   ProtectionFlags protection = ProtectionFlags.none,
   WriteAccess writeAccess = const WriteAccess.canWrite(),
+  bool pressedPhoto = false,
 }) => MessageMenuQuery(
   subject: subject,
   point: point,
+  pressedPhoto: pressedPhoto,
   hit: hit,
   selection: selection,
   canSelectUpTo: canSelectUpTo,
@@ -474,6 +481,84 @@ final List<_Cell> _cells = [
     [
       _E.reply, _E.copy, _E.media, _E.edit, _E.pin, _E.forward, //
       _E.delete, _E.select,
+    ],
+    true,
+  ),
+  // F. An album: the whole album, or the pressed item (Forward and Delete
+  // act on it where the platform says so).
+  (
+    'F1 album',
+    _android,
+    _q(_album, point: _beside),
+    [
+      _E.reply, _E.media, _E.forward, _E.pin, _E.edit, _E.delete, //
+    ],
+    true,
+  ),
+  (
+    'F2 album',
+    _android,
+    _q(_album, point: _options),
+    [
+      _E.reply, _E.media, _E.forwardItem, _E.pin, _E.edit, _E.deleteItem, //
+    ],
+    true,
+  ),
+  (
+    'F3 album photo',
+    _iOS,
+    _q(_album, point: _media, pressedPhoto: true),
+    [
+      _E.reply, _E.media, _E.edit, _E.pin, _E.forward, _E.deleteItem, //
+      _E.select,
+    ],
+    true,
+  ),
+  (
+    'F3 album video',
+    _iOS,
+    _q(_album, point: _media),
+    [
+      _E.reply, _E.media, _E.edit, _E.pin, _E.forwardItem, _E.deleteItem, //
+      _E.select,
+    ],
+    true,
+  ),
+  (
+    'F3 album bubble',
+    _iOS,
+    _q(_album),
+    [
+      _E.reply, _E.media, _E.edit, _E.pin, _E.forward, _E.delete, _E.select, //
+    ],
+    true,
+  ),
+  (
+    'F4 album',
+    _desktop,
+    _q(_album, point: _media),
+    [
+      _E.reply, _E.edit, _E.pin, _E.media, _E.forwardItem, _E.deleteItem, //
+      _E.select,
+    ],
+    true,
+  ),
+  (
+    'F5 album',
+    _webMouse,
+    _q(_album, point: _media),
+    [
+      _E.reply, _E.edit, _E.pin, _E.media, _E.forwardItem, _E.select, //
+      _E.deleteItem,
+    ],
+    true,
+  ),
+  (
+    'F5 album bubble',
+    _webMouse,
+    _q(_album),
+    [
+      _E.reply, _E.edit, _E.pin, _E.media, _E.forward, _E.select, _E.delete, //
     ],
     true,
   ),
@@ -1073,6 +1158,7 @@ void main() {
         _E.copyCode,
         _E.saveGif,
         _E.forward,
+        _E.forwardItem,
         _E.forwardSelected,
       ],
     );
