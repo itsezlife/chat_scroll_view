@@ -101,6 +101,7 @@ import 'widgets/chat_markdown_body_painter_ownership_test.dart'
     as chat_markdown_body_painter_ownership_test;
 import 'widgets/chat_markdown_body_theme_test.dart'
     as chat_markdown_body_theme_test;
+import 'widgets/chat_media_prefetch_test.dart' as chat_media_prefetch_test;
 import 'widgets/chat_message_body_layout_test.dart'
     as chat_message_body_layout_test;
 import 'widgets/chat_message_body_test.dart' as chat_message_body_test;
@@ -400,6 +401,7 @@ void main() {
     chat_overscroll_sink_test.main,
   );
   group('widgets/chat_overscroll_test.dart', chat_overscroll_test.main);
+  group('widgets/chat_media_prefetch_test.dart', chat_media_prefetch_test.main);
   group('widgets/chat_prefetch_test.dart', chat_prefetch_test.main);
   group(
     'widgets/chat_rebase_row_state_test.dart',
