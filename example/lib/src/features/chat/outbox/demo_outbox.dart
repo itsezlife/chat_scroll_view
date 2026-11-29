@@ -9,12 +9,14 @@ import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
 import 'package:content_assets/content_assets.dart'
     show ContentKeyMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
+import 'package:l/l.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart' show LibraryAssetId, LibraryKeys;
@@ -31,21 +33,31 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// failed to send stays where it is for good, later sends are confirmed
 /// below it, a retry brings it back at the end and a delete removes it; with
 /// [positions], a restart puts it back where it was.
+///
+/// With a server that outlives the run (`DemoChatServer.load`) and
+/// [localIds], a chat opened after a restart gets its history back first:
+/// each message the server stores, at the local id it had, its media known
+/// to the app's pipeline again. Only then are the outbox's own messages
+/// restored, the failed ones in the holes between.
 final class DemoOutbox {
   /// An outbox making its jobs through [transfers], sending as [sender] to
   /// [server] (a new one unless given); the outgoing items' pictures are
   /// [media]'s (a registry of its own unless given: the app passes the one
   /// its media fetcher routes through). A fresh row appears as [appearance]
-  /// says, the running platform's preset unless given.
+  /// says, the running platform's preset unless given. [localIds] keeps
+  /// which local id shows each server message, for the history after a
+  /// restart; without it the map lasts the run.
   DemoOutbox({
     required OutboxTransfers transfers,
     DemoChatServer? server,
     DemoOutgoingMedia? media,
     OutgoingAppearancePolicy? appearance,
     OutgoingPositionStore? positions,
+    DemoLocalIdStore? localIds,
     this.sender = 'Hixie',
   }) : server = server ?? DemoChatServer(),
-       media = media ?? DemoOutgoingMedia() {
+       media = media ?? DemoOutgoingMedia(),
+       _localIds = localIds {
     outbox = ChatOutbox<DemoOutgoingPayload>(
       transfers: transfers,
       codec: const DemoOutgoingPayloadCodec(),
@@ -78,6 +90,8 @@ final class DemoOutbox {
 
   /// The user the demo sends as.
   final String sender;
+
+  final DemoLocalIdStore? _localIds;
 
   /// The outbox itself: statuses, lookups, cancel, retry and delete.
   late final ChatOutbox<DemoOutgoingPayload> outbox;
@@ -125,8 +139,12 @@ final class DemoOutbox {
   }
 
   /// [message] as the chat's row, at local id [id] (its server id unless
-  /// given).
-  static UserChatMessage rowOfServer(DemoServerMessage message, {int? id}) {
+  /// given), showing [media].
+  static UserChatMessage rowOfServer(
+    DemoServerMessage message, {
+    int? id,
+    List<MediaItem> media = const [],
+  }) {
     final at = message.sentAt.toLocal();
     return UserChatMessage(
       id: id ?? message.id,
@@ -135,7 +153,51 @@ final class DemoOutbox {
       updatedAt: at,
       content: message.body,
       payload: message.extras,
+      media: media,
     );
+  }
+
+  /// What the server keeps of [payload]'s items, by item id, for the
+  /// [items] a send carries (by item id, their local keys): each one the
+  /// payload describes, in its stored form ([DemoOutgoingItemCodec]). An
+  /// item dropped from the message is not among [items], so it is not kept.
+  static Map<String, Map<String, Object?>> mediaOf(
+    DemoOutgoingPayload payload,
+    Map<MediaItemId, MediaKey> items,
+  ) {
+    final facts = {for (final item in payload.items) item.mediaKey: item};
+    return {
+      for (final MapEntry(:key, :value) in items.entries)
+        if (facts[value] case final fact?)
+          '$key': const DemoOutgoingItemCodec().encode(fact),
+    };
+  }
+
+  // The media a stored message carries, each item known to the app's
+  // pipeline and route again (a restart forgot them); an item the codec
+  // cannot read is left out.
+  List<MediaItem> _mediaOfServer(DemoServerMessage message) => [
+    for (final MapEntry(:key, :value) in message.media.entries)
+      if ((MediaItemId.tryParse(key), _storedItem(value)) case (
+        final id?,
+        final item?,
+      ))
+        _known(item).toMediaItem(id: id, localKey: localKeyOf(item.mediaKey)),
+  ];
+
+  static DemoOutgoingItem? _storedItem(Map<String, Object?> stored) {
+    try {
+      return const DemoOutgoingItemCodec().decode(stored);
+    } on FormatException {
+      return null;
+    }
+  }
+
+  DemoOutgoingItem _known(DemoOutgoingItem item) {
+    if (item.source case final source?) {
+      media.know(item.mediaKey, source, descriptor: item.mediaDescriptor);
+    }
+    return item;
   }
 
   /// Stops the outbox and the server, and frees the chats' message sources;
@@ -206,10 +268,36 @@ final class DemoOutboxChat {
   final Map<int, int> _$localIds = {};
   final Map<int, int> _$serverIds = {};
 
-  void _mapIds({required int serverId, required int localId}) {
+  void _mapIds({
+    required int serverId,
+    required int localId,
+    bool persist = true,
+  }) {
     _$localIds[serverId] = localId;
     _$serverIds[localId] = serverId;
+    if (persist) _persistIds();
   }
+
+  // Each write waits for the one before it, so the store ends with the
+  // latest map whatever order the platform would finish them in.
+  Future<void> _$idsWritten = Future.value();
+
+  void _persistIds() {
+    final store = _owner._localIds;
+    if (store == null) return;
+    final ids = Map<int, int>.of(_$localIds);
+    // A failed write loses this map for the next run only (its messages
+    // then come back at the end); the next change writes it whole again.
+    _$idsWritten = _$idsWritten
+        .then((_) => store.write('$chatId', ids))
+        .onError<Object>(
+          (error, stack) => l.w('The local ids were not kept: $error', stack),
+        );
+  }
+
+  /// The chat's history put back after a restart, once per binding: the
+  /// stored messages it found no local id for.
+  Future<List<DemoServerMessage>>? _$history;
 
   /// The server id of the message at local id [id].
   int serverIdOf(int id) => _$serverIds[id] ?? id;
@@ -254,7 +342,11 @@ final class DemoOutboxChat {
   /// (for a fresh row's appearance, as it was at the send).
   ///
   /// The server's counter starts after the history the source holds, and
-  /// that history counts as read by the chat's peers.
+  /// that history counts as read by the chat's peers. On the first open
+  /// the messages the server already stores (an earlier run's) go into
+  /// [source] first, each at the local id it had, before the outbox puts
+  /// its own messages back: a sent message stays sent where it was, and a
+  /// failed one comes back in its hole between them.
   Future<void> attach(
     ChatDataSource source, {
     listen.ValueListenable<ChatCapabilities>? capabilities,
@@ -286,9 +378,78 @@ final class DemoOutboxChat {
         server.readUpTo(chatId),
       ]);
     }
+    final unplaced = await (_$history ??= _restoreHistory(source));
     for (final message in await _outbox.pendingFor(chatId)) {
       _$statuses.putIfAbsent(message.clientMessageId, () => message.status);
     }
+    unplaced.forEach(_placeStored);
+  }
+
+  // The messages the server stores, each back at the local id it had,
+  // inserted as one batch that pulls no reader down. Answers the ones that
+  // have none (the app went between the server's answer and the row's
+  // confirm), which go in once the outbox's own messages are back.
+  Future<List<DemoServerMessage>> _restoreHistory(ChatDataSource source) async {
+    final history = _owner.server.history('$chatId');
+    if (history.isEmpty) return const [];
+    final stored = await _owner._localIds?.read('$chatId') ?? const {};
+    final rows = <IChatMessage>[];
+    final unplaced = <DemoServerMessage>[];
+    for (final message in history) {
+      // A message this run placed already (a delivery while the read was
+      // out) keeps its row.
+      if (_$localIds.containsKey(message.id)) continue;
+      final localId = stored[message.id];
+      if (localId == null || source.getMessage(localId) != null) {
+        unplaced.add(message);
+        continue;
+      }
+      _mapIds(serverId: message.id, localId: localId, persist: false);
+      if (message.clientMessageId case final clientMessageId?) {
+        _$sentClientIds[localId] = ClientMessageId(clientMessageId);
+      }
+      rows.add(
+        DemoOutbox.rowOfServer(
+          message,
+          id: localId,
+          media: _owner._mediaOfServer(message),
+        ),
+      );
+    }
+    source.insertMessages(rows, reason: 'history', followSelf: false);
+    return unplaced;
+  }
+
+  // A stored message the chat has no row for: the user's own one settles
+  // the outbox's message (its restored row leaves) and takes the next id,
+  // as a delivery would.
+  void _placeStored(DemoServerMessage message) {
+    // Placed by an earlier open.
+    if (_$localIds.containsKey(message.id)) return;
+    if (message.clientMessageId case final clientMessageId?) {
+      final id = ClientMessageId(clientMessageId);
+      _outbox.settleFromHistory(chatId, id, serverId: message.id);
+      final row = _place(message);
+      _$sentClientIds[row.id] = id;
+    } else {
+      _place(message);
+    }
+  }
+
+  // [message] at the id the host numbers it: above the rows still sending,
+  // below every other.
+  IChatMessage _place(DemoServerMessage message) {
+    final strategy = _ids;
+    final row = DemoOutbox.rowOfServer(
+      message,
+      id: strategy.nextIncomingId,
+      media: _owner._mediaOfServer(message),
+    );
+    _mapIds(serverId: message.id, localId: row.id);
+    if (!strategy.incoming([row])) {
+      _source.insertMessage(row, reason: 'server', followSelf: false);
+    }
+    return row;
   }
 
   /// The screen went: the outbox no longer reads its capabilities or shows
@@ -648,8 +809,9 @@ final class DemoOutboxChat {
       updatedAt: sentAt,
       content: payload.body,
       payload: payload.extras,
-      // The server keeps no items in the demo: the row keeps what it showed,
-      // under the local keys its pictures are cached under.
+      // The server answers no server keys in the demo: the row keeps what
+      // it showed, under the local keys its pictures are cached under (the
+      // stored copy names the same keys, for the history after a restart).
       media: switch (previous) {
         final UserChatMessage row => row.media,
         _ => const [],
@@ -743,12 +905,7 @@ final class DemoOutboxChat {
     }
     // Placed already.
     if (_$localIds.containsKey(message.id)) return;
-    // The host numbers it: above the rows still sending, below every other.
-    final strategy = _ids;
-    final row = DemoOutbox.rowOfServer(message, id: strategy.nextIncomingId);
-    _mapIds(serverId: message.id, localId: row.id);
-    if (strategy.incoming([row])) return;
-    source.insertMessage(row, reason: 'server');
+    _place(message);
   }
 
   void _dispose() {
@@ -781,6 +938,10 @@ final class _ServerSender
         body: payload.body,
         extras: payload.extras,
         itemIds: [for (final id in request.items.keys) '$id'],
+        media: DemoOutbox.mediaOf(payload, {
+          for (final MapEntry(:key, :value) in request.items.entries)
+            key: value.key,
+        }),
       ),
     );
     List<IChatMessage> rows(List<DemoServerMessage> messages) => [

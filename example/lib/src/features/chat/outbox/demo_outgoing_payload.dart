@@ -228,17 +228,7 @@ final class DemoOutgoingItem {
 /// | `extras` | [DemoOutgoingPayload.linkPreview] and [DemoOutgoingPayload.invertMedia] in `LinkPreviewWire`'s form, an object; left out when both say nothing |
 /// | `items` | [DemoOutgoingPayload.items], a list of objects; left out when empty, and read as none when absent |
 ///
-/// Each item:
-///
-/// | Key | Value |
-/// |---|---|
-/// | `key` | [DemoOutgoingItem.mediaKey]'s stable form, a string |
-/// | `kind` | [DemoOutgoingItem.kind]'s value, a string |
-/// | `w`, `h` | the pixel size, integers; each left out when unknown |
-/// | `bytes` | the byte size, an integer; left out when unknown |
-/// | `ms` | the duration in milliseconds, an integer; left out when unknown |
-/// | `name` | the file name, a string; left out when unknown |
-/// | `source` | [DemoOutgoingSource.encoded], a string; left out when none |
+/// Each item is an object as [DemoOutgoingItemCodec] writes it.
 ///
 /// The bytes outlive the app (the transfer journal keeps them across a
 /// restart), so a decode of another version, of a value of the wrong type
@@ -267,17 +257,6 @@ abstract final class _Key {
   static const String items = 'items';
 }
 
-abstract final class _ItemKey {
-  static const String key = 'key';
-  static const String kind = 'kind';
-  static const String width = 'w';
-  static const String height = 'h';
-  static const String byteSize = 'bytes';
-  static const String duration = 'ms';
-  static const String name = 'name';
-  static const String source = 'source';
-}
-
 final class _Encoder extends Converter<DemoOutgoingPayload, Uint8List> {
   const _Encoder();
 
@@ -290,20 +269,12 @@ final class _Encoder extends Converter<DemoOutgoingPayload, Uint8List> {
       if (input.extras case final extras when extras.isNotEmpty)
         _Key.extras: extras,
       if (input.items.isNotEmpty)
-        _Key.items: [for (final item in input.items) _item(item)],
+        _Key.items: [
+          for (final item in input.items)
+            const DemoOutgoingItemCodec().encode(item),
+        ],
     }),
   );
-
-  static Map<String, Object?> _item(DemoOutgoingItem item) => {
-    _ItemKey.key: item.mediaKey.encoded,
-    _ItemKey.kind: item.kind.value,
-    _ItemKey.width: ?item.width,
-    _ItemKey.height: ?item.height,
-    _ItemKey.byteSize: ?item.byteSize,
-    _ItemKey.duration: ?item.duration?.inMilliseconds,
-    _ItemKey.name: ?item.fileName,
-    _ItemKey.source: ?item.source?.encoded,
-  };
 }
 
 final class _Decoder extends Converter<Uint8List, DemoOutgoingPayload> {
@@ -342,43 +313,109 @@ final class _Decoder extends Converter<Uint8List, DemoOutgoingPayload> {
     );
   }
 
-  // A value whose own parse fails names the field it was read from.
-  static T _parsed<T>(T Function() parse, int index, String key) {
-    try {
-      return parse();
-    } on FormatException catch (error) {
-      throw FormatException(
-        'Payload item $index "$key" is not readable: ${error.message}',
-      );
-    }
-  }
-
+  // An item's own error names its index in the list.
   static DemoOutgoingItem _item(Object? value, int index) {
     final map = switch (value) {
       final Map<String, Object?> map => map,
       _ => throw FormatException('Payload item $index is not an object'),
     };
-    String text(String key) => switch (map[key]) {
+    try {
+      return const DemoOutgoingItemCodec().decode(map);
+    } on FormatException catch (error) {
+      throw FormatException('Payload item $index: ${error.message}');
+    }
+  }
+
+  static String _string(Map<String, Object?> map, String key) =>
+      switch (map[key]) {
+        final String value => value,
+        null => throw FormatException('Payload field "$key" is missing'),
+        _ => throw FormatException('Payload field "$key" is not a string'),
+      };
+}
+
+/// [DemoOutgoingItem] to the JSON object a payload, and the demo server's
+/// copy of a sent message, keep it in, and back.
+///
+/// ## Format
+///
+/// | Key | Value |
+/// |---|---|
+/// | `key` | [DemoOutgoingItem.mediaKey]'s stable form, a string |
+/// | `kind` | [DemoOutgoingItem.kind]'s value, a string |
+/// | `w`, `h` | the pixel size, integers; each left out when unknown |
+/// | `bytes` | the byte size, an integer; left out when unknown |
+/// | `ms` | the duration in milliseconds, an integer; left out when unknown |
+/// | `name` | the file name, a string; left out when unknown |
+/// | `source` | [DemoOutgoingSource.encoded], a string; left out when none |
+///
+/// A missing field, or a value of the wrong type, throws a
+/// [FormatException] naming the field.
+final class DemoOutgoingItemCodec
+    extends Codec<DemoOutgoingItem, Map<String, Object?>> {
+  /// The codec.
+  const DemoOutgoingItemCodec();
+
+  @override
+  Converter<DemoOutgoingItem, Map<String, Object?>> get encoder =>
+      const _ItemEncoder();
+
+  @override
+  Converter<Map<String, Object?>, DemoOutgoingItem> get decoder =>
+      const _ItemDecoder();
+}
+
+abstract final class _ItemKey {
+  static const String key = 'key';
+  static const String kind = 'kind';
+  static const String width = 'w';
+  static const String height = 'h';
+  static const String byteSize = 'bytes';
+  static const String duration = 'ms';
+  static const String name = 'name';
+  static const String source = 'source';
+}
+
+final class _ItemEncoder
+    extends Converter<DemoOutgoingItem, Map<String, Object?>> {
+  const _ItemEncoder();
+
+  @override
+  Map<String, Object?> convert(DemoOutgoingItem input) => {
+    _ItemKey.key: input.mediaKey.encoded,
+    _ItemKey.kind: input.kind.value,
+    _ItemKey.width: ?input.width,
+    _ItemKey.height: ?input.height,
+    _ItemKey.byteSize: ?input.byteSize,
+    _ItemKey.duration: ?input.duration?.inMilliseconds,
+    _ItemKey.name: ?input.fileName,
+    _ItemKey.source: ?input.source?.encoded,
+  };
+}
+
+final class _ItemDecoder
+    extends Converter<Map<String, Object?>, DemoOutgoingItem> {
+  const _ItemDecoder();
+
+  @override
+  DemoOutgoingItem convert(Map<String, Object?> input) {
+    String text(String key) => switch (input[key]) {
       final String value => value,
-      null => throw FormatException('Payload item $index has no "$key"'),
-      _ => throw FormatException('Payload item $index "$key" is not a string'),
+      null => throw FormatException('Item has no "$key"'),
+      _ => throw FormatException('Item "$key" is not a string'),
     };
-    int? integer(String key) => switch (map[key]) {
+    int? integer(String key) => switch (input[key]) {
       null => null,
       final int value => value,
-      _ => throw FormatException('Payload item $index "$key" is not an int'),
+      _ => throw FormatException('Item "$key" is not an int'),
     };
-    String? optionalText(String key) => switch (map[key]) {
+    String? optionalText(String key) => switch (input[key]) {
       null => null,
       final String value => value,
-      _ => throw FormatException('Payload item $index "$key" is not a string'),
+      _ => throw FormatException('Item "$key" is not a string'),
     };
     return DemoOutgoingItem(
-      mediaKey: _parsed(
-        () => MediaKey.parse(text(_ItemKey.key)),
-        index,
-        _ItemKey.key,
-      ),
+      mediaKey: _parsed(() => MediaKey.parse(text(_ItemKey.key)), _ItemKey.key),
       kind: MediaItemKind.fromValue(text(_ItemKey.kind)),
       width: integer(_ItemKey.width),
       height: integer(_ItemKey.height),
@@ -391,7 +428,6 @@ final class _Decoder extends Converter<Uint8List, DemoOutgoingPayload> {
       source: switch (optionalText(_ItemKey.source)) {
         final source? => _parsed(
           () => DemoOutgoingSource.parse(source),
-          index,
           _ItemKey.source,
         ),
         null => null,
@@ -399,10 +435,12 @@ final class _Decoder extends Converter<Uint8List, DemoOutgoingPayload> {
     );
   }
 
-  static String _string(Map<String, Object?> map, String key) =>
-      switch (map[key]) {
-        final String value => value,
-        null => throw FormatException('Payload field "$key" is missing'),
-        _ => throw FormatException('Payload field "$key" is not a string'),
-      };
+  // A value whose own parse fails names the field it was read from.
+  static T _parsed<T>(T Function() parse, String key) {
+    try {
+      return parse();
+    } on FormatException catch (error) {
+      throw FormatException('Item "$key" is not readable: ${error.message}');
+    }
+  }
 }
