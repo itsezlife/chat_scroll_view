@@ -223,7 +223,10 @@ class LinkPreviewCardViewState extends State<LinkPreviewCardView> {
     BuildContext context,
     LinkPreviewCardPiece piece,
   ) => TextPainter(
-    text: _span(context, LinkPreviewCardPart.description),
+    text: MediaTextSize.elide(
+      _span(context, LinkPreviewCardPart.description),
+      piece.cut,
+    ),
     textDirection: Directionality.of(context),
     textScaler: _text(context).scaler,
     maxLines: piece.maxLines,
@@ -322,7 +325,9 @@ class LinkPreviewCardViewState extends State<LinkPreviewCardView> {
                 // The card's node speaks the text (the body's semantics).
                 child: ExcludeSemantics(
                   child: Text.rich(
-                    _span(context, piece.part),
+                    // A piece cut at a line break draws its ellipsis
+                    // itself; the painter adds one only to a wrapped line.
+                    MediaTextSize.elide(_span(context, piece.part), piece.cut),
                     // The base style and scaler the layout measured with;
                     // the ambient style (its line height) never reaches it.
                     style: _base(context),

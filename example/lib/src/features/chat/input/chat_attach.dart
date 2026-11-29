@@ -445,7 +445,7 @@ final class ChatAttach extends AttachSheetHost {
         );
         if (plan case SendPlan$Rejected(:final rejection)) {
           bulletins.show(
-            ChatBulletins.error('Не отправлено: ${rejection.name}'),
+            ChatBulletins.notSent(rejection, ChatBulletinStrings.demo),
           );
           return;
         }

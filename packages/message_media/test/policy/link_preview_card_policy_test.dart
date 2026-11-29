@@ -948,4 +948,76 @@ void main() {
       expect(removed.frameAt(Duration.zero).leavingCard, isNotNull);
     });
   });
+
+  group('a cut line ends in an ellipsis', () {
+    const measure = MediaTextMeasure.painter();
+    MediaTextSize measured(
+      String text, {
+      double maxWidth = 400,
+      int maxLines = 2,
+      bool ellipsis = true,
+    }) => measure.measure(
+      TextSpan(text: text),
+      scaler: TextScaler.noScaling,
+      maxWidth: maxWidth,
+      maxLines: maxLines,
+      ellipsis: ellipsis,
+    );
+
+    test('a last line that ends at a line break, more text after it, is cut '
+        'there for the paint to end with the ellipsis', () {
+      const text = 'aaaa\nbbbb\ncccc';
+      final size = measured(text);
+      expect(size.cut, 9);
+      expect(size.lines, 2);
+      expect(
+        MediaTextSize.elide(const TextSpan(text: text), size.cut).toPlainText(),
+        'aaaa\nbbbb…',
+      );
+    });
+
+    test('a soft cut is the painter\'s own ellipsis; text that fits, or no '
+        'ellipsis asked, is not cut', () {
+      expect(measured('aaaa bbbb cccc dddd', maxWidth: 100).cut, isNull);
+      expect(measured('aaaa\nbbbb').cut, isNull);
+      expect(measured('aaaa\nbbbb\n').cut, isNull);
+      expect(measured('aaaa\nbbbb\ncccc', ellipsis: false).cut, isNull);
+      const span = TextSpan(text: 'aaaa');
+      expect(MediaTextSize.elide(span, null), same(span));
+    });
+
+    test('the ellipsis goes on the run the cut ends in, keeping its style', () {
+      const bold = TextStyle(fontWeight: FontWeight.w600);
+      const span = TextSpan(
+        children: [
+          TextSpan(text: 'aaaa\n'),
+          TextSpan(text: 'bb', style: bold),
+          TextSpan(text: 'bb\ncccc'),
+        ],
+      );
+      final elided = MediaTextSize.elide(span, 7) as TextSpan;
+      expect(elided.toPlainText(), 'aaaa\nbb…');
+      final last = elided.children!.last as TextSpan;
+      expect(last.text, 'bb…');
+      expect(last.style, bold);
+    });
+
+    test('every platform: the site name, the title and the description cut '
+        'at a line break say where', () {
+      final lines = [for (var i = 0; i < 14; i++) 'line $i'].join('\n');
+      for (final (name, policy) in [
+        ('android', _android),
+        ('ios', _ios),
+        ('desktop', _desktop),
+      ]) {
+        final input = _input(
+          _page(site: lines, title: lines, description: lines),
+        ).copyWith(text: MediaScopes.text);
+        final card = _card(policy, input)!.card!;
+        for (final piece in card.texts) {
+          expect(piece.cut, isNotNull, reason: '$name ${piece.part.name}');
+        }
+      }
+    });
+  });
 }

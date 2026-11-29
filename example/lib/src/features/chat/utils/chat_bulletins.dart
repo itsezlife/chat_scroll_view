@@ -1,3 +1,4 @@
+import 'package:attach_model/attach_model.dart' show SendRejection;
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_scroll_view_example/src/common/utils/russian_plural.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_copy_feedback.dart';
@@ -31,6 +32,7 @@ final class ChatBulletinStrings {
     required this.codeCopied,
     required this.linkCopied,
     required this.formatOffer,
+    required this.notSent,
   });
 
   /// The English texts.
@@ -48,6 +50,7 @@ final class ChatBulletinStrings {
     codeCopied: 'Code copied to clipboard',
     linkCopied: 'Link copied to clipboard',
     formatOffer: 'Apply formatting',
+    notSent: _englishNotSent,
   );
 
   /// The demo's Russian.
@@ -65,6 +68,7 @@ final class ChatBulletinStrings {
     codeCopied: 'Код скопирован в буфер обмена',
     linkCopied: 'Ссылка скопирована в буфер обмена',
     formatOffer: 'Применить форматирование',
+    notSent: _russianNotSent,
   );
 
   /// The set the demo shows: [russian], the language of its chrome strings.
@@ -108,6 +112,9 @@ final class ChatBulletinStrings {
 
   /// The offer to apply the formatting of a plain paste.
   final String formatOffer;
+
+  /// A send the plan refused, saying why.
+  final String Function(SendRejection rejection) notSent;
 }
 
 String _englishFavouritesLimit(int limit) => 'Limit of $limit Stickers Reached';
@@ -118,6 +125,24 @@ String _russianFavouritesLimit(int limit) =>
     'Достигнут лимит в $limit ${RussianPlural.wordOf(limit, 'стикер', 'стикера', 'стикеров')}';
 
 String _russianGifsLimit(int limit) => 'Достигнут лимит в $limit GIF';
+
+String _englishNotSent(SendRejection rejection) => switch (rejection) {
+  SendRejection.empty => 'Not sent: nothing to send',
+  SendRejection.captionTooLong => 'Not sent: the caption is too long',
+  SendRejection.timerWithSchedule =>
+    'Not sent: media with a timer cannot be scheduled',
+  SendRejection.scheduleNotAllowed =>
+    'Not sent: scheduled messages are not available here',
+};
+
+String _russianNotSent(SendRejection rejection) => switch (rejection) {
+  SendRejection.empty => 'Не отправлено: нечего отправлять',
+  SendRejection.captionTooLong => 'Не отправлено: подпись слишком длинная',
+  SendRejection.timerWithSchedule =>
+    'Не отправлено: медиа с таймером нельзя запланировать',
+  SendRejection.scheduleNotAllowed =>
+    'Не отправлено: отложенная отправка здесь недоступна',
+};
 
 /// The chat's bulletins: what each says, what leads it, and how long it
 /// stays. Values only; the chat screen shows them through its
@@ -243,6 +268,13 @@ abstract final class ChatBulletins {
     leading: const BulletinLeading.icon(infoIcon),
     duration: BulletinDuration.short,
   );
+
+  /// A send the plan refused for [rejection]: an [error] in [strings]'
+  /// words, never the reason's name.
+  static Bulletin notSent(
+    SendRejection rejection,
+    ChatBulletinStrings strings,
+  ) => error(strings.notSent(rejection));
 
   /// A plain notice; the factory's length rule picks its duration.
   static Bulletin notice(String message) => Bulletin(message: message);
