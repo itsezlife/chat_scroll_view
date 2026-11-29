@@ -21,21 +21,32 @@ import 'package:mpx_ui/mpx_ui.dart';
 ///   the chat answers for, then the request the cell opened with; the
 ///   tapped item falls back to its rectangle at the tap. An entry whose
 ///   cell is not mounted has no origin: the viewer fades out on it.
+/// - Each origin is cut to the chat's visible band ([visibleBand]), so the
+///   flight shows only where the chat shows its cells: under its header and
+///   above its composer.
 /// - [reveal] does nothing: closing never scrolls the chat.
 final class ChatMediaOrigins implements OriginBridge {
   /// The origins of [gallery]'s entries in the chat whose media state is
-  /// [state], with [request] (the cell's) as the fallback.
+  /// [state], with [request] (the cell's) as the fallback, each cut to
+  /// [visibleBand] when the host gives one.
   ChatMediaOrigins({
     required ChatMediaGallery gallery,
     MessageMediaState? state,
     MediaViewerRequest? request,
+    Rect? Function()? visibleBand,
   }) : _gallery = gallery,
        _state = state,
-       _request = request;
+       _request = request,
+       _visibleBand = visibleBand;
 
   final ChatMediaGallery _gallery;
   final MessageMediaState? _state;
   final MediaViewerRequest? _request;
+
+  /// Where the chat shows its messages now, in global coordinates as drawn
+  /// (under its header, above its composer, zoomed with the chat), read on
+  /// every frame of the flight; nothing cuts the flight when null.
+  final Rect? Function()? _visibleBand;
 
   // Every item this bridge hid or covered, so [release] gives each back
   // even when its entry has left the gallery.
@@ -48,9 +59,10 @@ final class ChatMediaOrigins implements OriginBridge {
   GalleryOrigin? originOf(int index) {
     final id = _idAt(index);
     if (id == null) return null;
-    if (_state?.placeOf(id) case final place?) return _originAt(place);
+    final clip = _visibleBand?.call();
+    if (_state?.placeOf(id) case final place?) return _originAt(place, clip);
     return switch (_requestRectOf(_request, id)) {
-      final rect? => GalleryOrigin(rect: rect),
+      final rect? => GalleryOrigin(rect: rect, clip: clip),
       null => null,
     };
   }
@@ -58,10 +70,11 @@ final class ChatMediaOrigins implements OriginBridge {
   // The cell as the flight leaves and lands on it: its corners, each its
   // own, and whether it crops the picture or shows it whole. Without them
   // the flight starts square over a round cell and lands square on it.
-  static GalleryOrigin _originAt(MediaItemPlace place) {
+  static GalleryOrigin _originAt(MediaItemPlace place, Rect? clip) {
     final radii = place.radii;
     return GalleryOrigin(
       rect: place.rect,
+      clip: clip,
       radius: BorderRadius.only(
         topLeft: Radius.circular(radii.topLeft),
         topRight: Radius.circular(radii.topRight),
