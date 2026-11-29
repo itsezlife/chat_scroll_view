@@ -15,7 +15,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
-import '../../support/test_services.dart';
+import '../../support/test_dependencies.dart';
 
 const _metrics = InlineEmbedMetrics(
   fontSize: 15,
@@ -198,12 +198,12 @@ void main() {
     });
   });
 
-  testWidgets('through the app\'s services the SVG document draws its own '
+  testWidgets('through the app\'s dependencies the SVG document draws its own '
       'picture, from the bundle, with nothing downloaded', (tester) async {
-    final services = (await tester.runAsync(createTestServices))!;
-    addTearDown(services.dispose);
+    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
     final host = ChatBodyHost(
-      assets: services.assets,
+      assets: dependencies.assets,
       policy: ValueNotifier(const LargeEmojiPolicy(enabled: true)),
     );
 

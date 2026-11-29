@@ -6,10 +6,10 @@ library;
 
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/main.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
@@ -26,7 +26,7 @@ import 'package:flutter/semantics.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
-import '../../../support/test_services.dart';
+import '../../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -54,20 +54,21 @@ void main() {
     }
   }
 
-  Future<AppServices> pumpApp(WidgetTester tester) async {
-    final services = (await tester.runAsync(
-      () => createTestServices(outboxTransfers: transfers),
+  Future<Dependencies> pumpApp(WidgetTester tester) async {
+    final dependencies = (await tester.runAsync(
+      () => createTestDependencies(outboxTransfers: transfers),
     ))!;
-    addTearDown(services.dispose);
+    addTearDown(dependencies.dispose);
     await tester.pumpWidget(
-      ChatDemoApp(
-        services: services,
-        softKeyboard: keyboard,
-        chatDataSourceLoader: () async => source,
+      dependencies.inject(
+        ChatDemoApp(
+          softKeyboard: keyboard,
+          chatDataSourceLoader: () async => source,
+        ),
       ),
     );
     await settle(tester);
-    return services;
+    return dependencies;
   }
 
   Future<void> sendFromComposer(WidgetTester tester, String text) async {
@@ -108,16 +109,19 @@ void main() {
   DemoDelivery? deliveryOf(WidgetTester tester, String text) =>
       tester.widget<DemoMessageMeta>(metaOf(text)).delivery;
 
-  Future<void> sendFailed(WidgetTester tester, AppServices services) async {
-    services.outbox.server.script(chat, DemoServerScript.reject);
+  Future<void> sendFailed(
+    WidgetTester tester,
+    Dependencies dependencies,
+  ) async {
+    dependencies.outbox.server.script(chat, DemoServerScript.reject);
     await sendFromComposer(tester, 'not this time');
   }
 
   testWidgets('the pill shows a clock while sending, one check once sent and '
       'the second only when the server says it was read', (tester) async {
     final semantics = tester.ensureSemantics();
-    final services = await pumpApp(tester);
-    final outbox = services.outbox.chat(chat);
+    final dependencies = await pumpApp(tester);
+    final outbox = dependencies.outbox.chat(chat);
 
     final message = outbox.sendText('on its way')!;
     await tester.pump();
@@ -129,7 +133,7 @@ void main() {
 
     await settle(tester);
     expect(
-      services.outbox.outbox
+      dependencies.outbox.outbox
           .byClientMessageId(const ChatId(chat), message.clientMessageId)
           ?.status,
       const OutgoingStatus.sent(),
@@ -140,7 +144,7 @@ void main() {
       contains(DemoOutgoingStrings.sent),
     );
 
-    services.outbox.server.markRead(chat, history);
+    dependencies.outbox.server.markRead(chat, history);
     await tester.pump();
     expect(deliveryOf(tester, 'on its way'), DemoDelivery.read);
     semantics.dispose();
@@ -149,9 +153,9 @@ void main() {
   testWidgets('a failed message shows the error badge beside its time, '
       'labelled not sent, with a retry action and hint', (tester) async {
     final semantics = tester.ensureSemantics();
-    final services = await pumpApp(tester);
+    final dependencies = await pumpApp(tester);
 
-    await sendFailed(tester, services);
+    await sendFailed(tester, dependencies);
 
     expect(badgeOf('not this time'), findsOneWidget);
     expect(deliveryOf(tester, 'not this time'), DemoDelivery.notSent);
@@ -180,8 +184,8 @@ void main() {
 
   testWidgets('a tap on the badge opens the menu as a menu interaction, with '
       'Retry and Delete, reported once for a burst', (tester) async {
-    final services = await pumpApp(tester);
-    await sendFailed(tester, services);
+    final dependencies = await pumpApp(tester);
+    await sendFailed(tester, dependencies);
     final diagnostics = RecordingDiagnostics.install();
 
     for (var i = 0; i < 5; i++) {
@@ -210,8 +214,8 @@ void main() {
   testWidgets('a burst of taps on Retry repeats the message once', (
     tester,
   ) async {
-    final services = await pumpApp(tester);
-    await sendFailed(tester, services);
+    final dependencies = await pumpApp(tester);
+    await sendFailed(tester, dependencies);
     await tester.tap(badgeOf('not this time'));
     await settle(tester);
 
@@ -227,8 +231,8 @@ void main() {
   testWidgets('a burst of taps on Delete takes the message away once', (
     tester,
   ) async {
-    final services = await pumpApp(tester);
-    await sendFailed(tester, services);
+    final dependencies = await pumpApp(tester);
+    await sendFailed(tester, dependencies);
     await tester.tap(badgeOf('not this time'));
     await settle(tester);
 
@@ -245,8 +249,8 @@ void main() {
       'on the message opens Copy and Delete', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
-    final services = await pumpApp(tester);
-    await sendFailed(tester, services);
+    final dependencies = await pumpApp(tester);
+    await sendFailed(tester, dependencies);
     final diagnostics = RecordingDiagnostics.install();
 
     await tester.tap(badgeOf('not this time'), kind: PointerDeviceKind.mouse);
@@ -269,8 +273,8 @@ void main() {
 
   testWidgets('on Android a long press on a failed message opens its menu, '
       'not a selection', (tester) async {
-    final services = await pumpApp(tester);
-    await sendFailed(tester, services);
+    final dependencies = await pumpApp(tester);
+    await sendFailed(tester, dependencies);
 
     await tester.longPress(bubbleOf('not this time'), warnIfMissed: false);
     await settle(tester);
@@ -307,10 +311,10 @@ void main() {
   });
 
   testWidgets('a send announces its start and its end only', (tester) async {
-    final services = await pumpApp(tester);
+    final dependencies = await pumpApp(tester);
     tester.takeAnnouncements();
 
-    services.outbox.chat(chat).sendText('announced');
+    dependencies.outbox.chat(chat).sendText('announced');
     await settle(tester);
 
     expect(

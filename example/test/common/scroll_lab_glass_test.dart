@@ -6,18 +6,18 @@
 library;
 
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
-Future<AppServices> _services(WidgetTester tester) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
-  return services;
+Future<Dependencies> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
+  return dependencies;
 }
 
 void main() {
@@ -32,12 +32,12 @@ void main() {
 
   testWidgets('liquid on lets the app glass refract', (tester) async {
     addTearDown(() => ScrollLab.liquid.value = false);
-    final services = await _services(tester);
+    final dependencies = await _services(tester);
     late BuildContext context;
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) =>
-            AppChrome(services: services, child: child!),
+            AppChrome(dependencies: dependencies, child: child!),
         home: Builder(
           builder: (c) {
             context = c;
@@ -59,12 +59,12 @@ void main() {
 
   testWidgets('glass off puts the app glass in lite mode', (tester) async {
     addTearDown(() => ScrollLab.glass.value = true);
-    final services = await _services(tester);
+    final dependencies = await _services(tester);
     late BuildContext context;
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) =>
-            AppChrome(services: services, child: child!),
+            AppChrome(dependencies: dependencies, child: child!),
         home: Builder(
           builder: (c) {
             context = c;

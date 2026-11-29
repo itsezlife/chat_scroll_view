@@ -26,7 +26,7 @@ import 'package:message_media/message_media.dart' show MessageMediaPolicy;
 
 import '../../support/fake_soft_keyboard.dart';
 import '../../support/input_harness.dart';
-import '../../support/test_services.dart';
+import '../../support/test_dependencies.dart';
 
 final _a = Uri.parse('https://a.example/one');
 final _b = Uri.parse('https://b.example/two');
@@ -50,11 +50,11 @@ Future<InputRig> _pumpRig(
   FakeChatCapabilitiesSource? capabilities,
   FakeSoftKeyboard? keyboard,
 }) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
   return InputRig.pump(
     tester,
-    services: services,
+    dependencies: dependencies,
     linkPreviewResolver: resolver,
     capabilities: capabilities,
     keyboard: keyboard,

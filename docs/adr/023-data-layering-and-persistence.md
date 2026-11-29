@@ -96,7 +96,7 @@ adapter; each is handled where the state is owned.
 - **A throwing listener goes to the static `Listenable.onError`.** Its default
   rethrows, which aborts the notification at that listener and leaves the
   notifier's dispatch state behind. **The host sets it, once, at startup**
-  (the example's `reportListenerErrors`, installed by `bootApp`, reports to
+  (the example's `reportListenerErrors`, installed by an initialization step, reports to
   `FlutterError.reportError` and does not rethrow). Library code never
   assigns it; it may call it (`CancellationToken` does for a callback added
   after cancellation).

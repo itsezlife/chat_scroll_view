@@ -1,0 +1,129 @@
+import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
+import 'package:chat_scroll_view_example/src/app/environment_specific/cache_directory.dart'
+    as environment_specific;
+import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
+import 'package:chat_scroll_view_example/src/app/video_playback.dart';
+import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
+import 'package:chat_scroll_view_example/src/common/emoji_glyph_cache.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/giphy_client.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
+import 'package:content_model/content_model.dart'
+    show KeyValueStore, RichClipboard;
+import 'package:emoji_data/emoji_data.dart' show EmojiAssetLoader;
+import 'package:glyph_atlas/glyph_atlas.dart'
+    show GlyphArtVersionSource, GlyphCacheStore;
+import 'package:http/http.dart' as http;
+import 'package:mpx/mpx.dart' show IDeviceSignals;
+import 'package:mpx_library/mpx_library.dart' show MediaLibrary;
+import 'package:rich_clipboard/rich_clipboard.dart' show SystemRichClipboard;
+
+/// Where the baked emoji pages are kept between launches, and the art
+/// version in their key; a null cache bakes in memory every launch, a null
+/// version is the glyph probe's.
+typedef GlyphCacheSource =
+    ({GlyphCacheStore? cache, GlyphArtVersionSource? artVersion}) Function();
+
+/// What the initialization takes from outside the app: the process it runs
+/// in, and the platform's adapters, folders and starters, or a test's
+/// stand-ins for them.
+///
+/// The default is the app's own start. A test composes the same steps over
+/// fakes, keeps everything in memory, and leaves the process as the test
+/// binding set it up. What is handed in here stays the caller's: the steps
+/// use it and never close it.
+final class InitializationEnvironment {
+  /// The environment of the app's start, or of a test that replaces parts.
+  const InitializationEnvironment({
+    this.ownsProcess = true,
+    this.cacheDirectory = environment_specific.$appCacheDirectory,
+    this.diskCache = DemoConfig.diskCache,
+    this.keyValueStore,
+    this.assetLoader,
+    this.glyphCache = createExampleEmojiGlyphCache,
+    this.languages = const <String>['ru', 'en'],
+    this.clipboard = const SystemRichClipboard(),
+    this.startLottie = LottiePlayback.start,
+    this.startVideo = VideoPlayback.start,
+    this.giphyApiKey = GiphyClient.apiKeyDefine,
+    this.giphyHttpClient,
+    this.corpus,
+    this.deviceSignals,
+    this.outboxTransfers,
+    this.startSaver = ChatSaveWiring.platform,
+    this.mediaLibrary,
+  });
+
+  /// Whether this run is the process's start, and so installs what is the
+  /// process's alone: the error routing, the listener error policy, the
+  /// controller observer, the input hooks, and the diagnostics journal on
+  /// disk as the destination of every diagnostics policy.
+  ///
+  /// False in a test: those are the test binding's, and a test that changed
+  /// them would leak into the tests after it. The journal is then in memory
+  /// and freed with the rest.
+  final bool ownsProcess;
+
+  /// The folder named `name` of the app's cache, or null where there are no
+  /// files (the web); null itself keeps everything in memory, as in a test.
+  /// The bytes store, the Lottie frames, the transfer engine's journal and
+  /// the diagnostics journal each have a folder.
+  final Future<String?> Function(String name)? cacheDirectory;
+
+  /// The one switch over every disk tier (see [DemoConfig.diskCache]):
+  /// false keeps the glyph pages, the Lottie frames and the bytes store in
+  /// memory for this launch only. The transfer engine's journal is the
+  /// outbox's truth, not a cache, and stays on disk.
+  final bool diskCache;
+
+  /// The adapter every store writes through; the platform's
+  /// (`shared_preferences`) unless given.
+  final KeyValueStore? keyValueStore;
+
+  /// Reads the bundled emoji catalogue; the app bundle unless given.
+  final EmojiAssetLoader? assetLoader;
+
+  /// Where baked emoji pages are kept between launches (see
+  /// `createExampleEmojiGlyphCache`).
+  final GlyphCacheSource glyphCache;
+
+  /// The ordered language set of emoji search, the app language first.
+  final List<String> languages;
+
+  /// The clipboard every copy and paste goes through.
+  final RichClipboard clipboard;
+
+  /// Starts the Lottie decoder; it answers null where there is none, and
+  /// then nothing is registered.
+  final LottiePlaybackStarter startLottie;
+
+  /// Starts the video decoder; null where there is none.
+  final VideoPlaybackStarter startVideo;
+
+  /// Turns the GIF page's Giphy source on (see [GiphyClient.apiKeyDefine]);
+  /// empty leaves the page with the saved GIFs alone.
+  final String giphyApiKey;
+
+  /// The transport Giphy sends through; one is made (and closed) when null.
+  final http.Client? giphyHttpClient;
+
+  /// The local sticker corpus; null looks for one in the app bundle and in
+  /// the `CHAT_CORPUS_DIR` directory.
+  final CorpusStickerPack? corpus;
+
+  /// What the auto-download policy reads the network class from; the
+  /// platform's (made and freed here) unless given.
+  final IDeviceSignals? deviceSignals;
+
+  /// What the outbox makes its publish jobs through: the transfer engine
+  /// unless a test passes a fake, and then no engine is opened.
+  final OutboxTransfers? outboxTransfers;
+
+  /// Makes the media saver over the engine's tracked transfers (none when
+  /// [outboxTransfers] stands in for the engine).
+  final MediaSaverStarter startSaver;
+
+  /// Makes the device library on its first use: the platform's (Android and
+  /// iOS) unless given.
+  final MediaLibrary? Function()? mediaLibrary;
+}

@@ -8,7 +8,7 @@
 /// which a suite that shares a process with other panel tests does not get.
 library;
 
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:content_model/content_model.dart' hide RichText;
 import 'package:flutter/gestures.dart';
@@ -19,21 +19,21 @@ import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 const _thumbsUp = '\u{1F44D}';
 
 void main() {
   group('a menu over the desktop popup', () {
     Future<(InputRig, TestGesture)> openPopup(WidgetTester tester) async {
-      final services = await _services(tester);
-      await services.recents.record(
+      final dependencies = await _services(tester);
+      await dependencies.recents.record(
         emojiKey(_thumbsUp),
         kind: SemanticKind.unicodeEmoji,
       );
       final rig = await InputRig.pump(
         tester,
-        services: services,
+        dependencies: dependencies,
         policy: const PanelPresentationPolicy$Desktop(),
         size: const Size(1000, 800),
       );
@@ -97,7 +97,10 @@ void main() {
       await tester.tap(find.text('Очистить недавние'));
       await rig.settle(tester);
       expect(rig.clearAsked, [SemanticKind.unicodeEmoji]);
-      expect(rig.services.recents.recents(SemanticKind.unicodeEmoji), isEmpty);
+      expect(
+        rig.dependencies.recents.recents(SemanticKind.unicodeEmoji),
+        isEmpty,
+      );
       expect(find.byType(CatalogContextMenuPanel), findsNothing);
 
       // Closed, the hold is let go: the popup follows the pointer again.
@@ -109,8 +112,8 @@ void main() {
   });
 }
 
-Future<AppServices> _services(WidgetTester tester) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
-  return services;
+Future<Dependencies> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
+  return dependencies;
 }

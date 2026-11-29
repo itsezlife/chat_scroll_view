@@ -4,7 +4,7 @@ library;
 
 import 'dart:ui' show ErrorCallback, PlatformDispatcher;
 
-import 'package:chat_scroll_view_example/src/app/error_log.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/error_log.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 

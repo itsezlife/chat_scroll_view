@@ -3,16 +3,17 @@
 /// and Giphy, never the bundled demo packs.
 ///
 /// **Seam:** the chat's `ChatInputSet` under the input harness with the app's
-/// services, the panel opened and a page selected by the shell, a cell
+/// dependencies, the panel opened and a page selected by the shell, a cell
 /// tapped through its semantics; observed through what the chat is told to
 /// send, the recents and the panel.
 library;
 
 import 'dart:io';
 
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/giphy_client.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
@@ -26,18 +27,20 @@ import 'package:http/testing.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 Future<InputRig> _openOn(
   WidgetTester tester,
   String pageId, {
-  Future<AppServices> Function()? create,
+  Future<Dependencies> Function()? create,
 }) async {
-  final services = (await tester.runAsync(create ?? createTestServices))!;
-  addTearDown(services.dispose);
+  final dependencies = (await tester.runAsync(
+    create ?? createTestDependencies,
+  ))!;
+  addTearDown(dependencies.dispose);
   final rig = await InputRig.pump(
     tester,
-    services: services,
+    dependencies: dependencies,
     policy: const PanelPresentationPolicy$Mobile(),
   );
   await rig.tapAction(tester, ChatComposerActions.panel);
@@ -84,7 +87,7 @@ void main() {
     final rig = await _openOn(
       tester,
       'stickers',
-      create: () => createTestServices(corpus: corpus),
+      create: () => createTestDependencies(corpus: corpus),
     );
     // Picked by folder: a developer may have linked corpus files into the
     // (gitignored) bundled assets folder, which add packs.
@@ -128,9 +131,9 @@ void main() {
       tester,
       'stickers',
       create: () async {
-        final services = await createTestServices();
-        services.library.apply(LibraryEdit.addRecentSticker(sticker.key));
-        return services;
+        final dependencies = await createTestDependencies();
+        dependencies.library.apply(LibraryEdit.addRecentSticker(sticker.key));
+        return dependencies;
       },
     );
 
@@ -152,11 +155,11 @@ void main() {
       tester,
       'stickers',
       create: () async {
-        final services = await createTestServices();
-        services.library
+        final dependencies = await createTestDependencies();
+        dependencies.library
           ..apply(LibraryEdit.addRecentSticker(recent.key))
           ..apply(LibraryEdit.favouriteSticker(favourite.key));
-        return services;
+        return dependencies;
       },
     );
     final panel = demoChromeStrings.panel;
@@ -170,7 +173,7 @@ void main() {
     await tester.pump();
 
     expect(rig.sent, [StickerMessageBody.of(favourite)]);
-    expect(rig.services.library.recentStickers.value, [
+    expect(rig.dependencies.library.recentStickers.value, [
       favourite.key,
       recent.key,
     ]);
@@ -197,7 +200,7 @@ void main() {
         _openOn(
           tester,
           'gif',
-          create: () => createTestServices(
+          create: () => createTestDependencies(
             giphyApiKey: 'test-key',
             giphyHttpClient: client ?? giphy(),
           ),
@@ -209,12 +212,12 @@ void main() {
       final semantics = tester.ensureSemantics();
       final rig = await openGif(tester);
 
-      expect(find.text(AppServices.giphyAttribution), findsOneWidget);
+      expect(find.text(GiphyClient.attribution), findsOneWidget);
       tester.semantics.tap(find.semantics.byLabel('happy cat'));
       await tester.pump();
 
       expect(rig.sent, ['![happy cat](document:giphy:abc123)']);
-      expect(rig.services.library.savedGifs.value, [
+      expect(rig.dependencies.library.savedGifs.value, [
         const ContentKey.document('giphy:abc123'),
       ]);
       for (final label in _demoLabels) {
@@ -252,7 +255,7 @@ void main() {
     final semantics = tester.ensureSemantics();
     final rig = await _openOn(tester, 'gif');
 
-    expect(find.text(AppServices.giphyAttribution), findsNothing);
+    expect(find.text(GiphyClient.attribution), findsNothing);
     for (final label in _demoLabels) {
       expect(_has(label), isFalse, reason: label);
     }

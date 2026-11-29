@@ -56,7 +56,7 @@ class _OneMessageSource extends ChatDataSource {
 /// message registered with the selection facade, which is what the viewport
 /// copies into the request. Dispose it with the test.
 final class EmojiMenuRig {
-  /// Creates the rig and its services.
+  /// Creates the rig and its dependencies.
   EmojiMenuRig({this.stickerFor, this.reactions, this.excludeActionIds})
     : _assets = ContentAssetScope.withMedia(producer: FakeAssetProducer()),
       _policy = ValueNotifier(const LargeEmojiPolicy(enabled: true)),
@@ -199,7 +199,7 @@ final class EmojiMenuRig {
     await tester.pump(const Duration(milliseconds: 350));
   }
 
-  /// Disposes the services.
+  /// Disposes the dependencies.
   void dispose() {
     selection.dispose();
     _dataSource.dispose();

@@ -22,14 +22,14 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 Future<InputRig> _rig(WidgetTester tester) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
   return InputRig.pump(
     tester,
-    services: services,
+    dependencies: dependencies,
     policy: const PanelPresentationPolicy$Mobile(),
     navigatorObservers: [AppSurfaceKeyboard.observer()],
   );

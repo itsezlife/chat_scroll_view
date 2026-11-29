@@ -6,15 +6,15 @@
 ///   messages or of selected text ends the selection.
 ///
 /// **Seam:** the whole screen on a given platform, driven by real key events
-/// and taps; the clipboard is the services' `FakeRichClipboard`, read back, so
+/// and taps; the clipboard is the dependencies' `FakeRichClipboard`, read back, so
 /// a test also proves the content did not change with the feedback. A real
 /// device or desktop cannot be run here.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/main.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_copy_feedback.dart';
@@ -29,7 +29,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_soft_keyboard.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 class _TwoMessages extends ChatDataSource {
   _TwoMessages() {
@@ -55,7 +55,7 @@ class _TwoMessages extends ChatDataSource {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late AppServices services;
+  late Dependencies dependencies;
   late FakeSoftKeyboard keyboard;
   late GeneratedChatDataSource source;
 
@@ -89,17 +89,18 @@ void main() {
         ..physicalSize = const Size(900, 12000)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      services = (await tester.runAsync(createTestServices))!;
-      addTearDown(services.dispose);
+      dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
       source = GeneratedChatDataSource(
         messageCount: ShowcaseBodies.all.length,
         style: GeneratedMessageStyle.showcase,
       );
       await tester.pumpWidget(
-        ChatDemoApp(
-          services: services,
-          softKeyboard: keyboard,
-          chatDataSourceLoader: () async => source,
+        dependencies.inject(
+          ChatDemoApp(
+            softKeyboard: keyboard,
+            chatDataSourceLoader: () async => source,
+          ),
         ),
       );
       for (var i = 0; i < 20; i++) {
@@ -114,7 +115,7 @@ void main() {
     }
   });
 
-  FakeRichClipboard clipboard() => services.clipboard as FakeRichClipboard;
+  FakeRichClipboard clipboard() => dependencies.clipboard as FakeRichClipboard;
 
   Future<void> copyShortcut(
     WidgetTester tester, {

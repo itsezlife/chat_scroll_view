@@ -11,15 +11,15 @@ import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 const _toast = 'Применить форматирование';
 
 Future<(InputRig, FakeRichClipboard)> _pumpRig(WidgetTester tester) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
-  final rig = await InputRig.pump(tester, services: services);
-  return (rig, services.clipboard as FakeRichClipboard);
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
+  final rig = await InputRig.pump(tester, dependencies: dependencies);
+  return (rig, dependencies.clipboard as FakeRichClipboard);
 }
 
 Future<void> _paste(

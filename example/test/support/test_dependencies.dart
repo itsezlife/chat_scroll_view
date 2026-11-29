@@ -1,0 +1,131 @@
+import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
+import 'package:chat_scroll_view_example/src/app/video_playback.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
+import 'package:content_model/content_model.dart'
+    show KeyValueStore, RichClipboard;
+import 'package:content_model/testing.dart';
+import 'package:emoji_data/emoji_data.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
+import 'package:glyph_atlas/glyph_atlas.dart' show GlyphCacheStore;
+import 'package:http/http.dart' as http;
+import 'package:http_bytes_cache/http_bytes_cache.dart';
+import 'package:mpx/mpx.dart' show IDeviceSignals;
+import 'package:mpx/testing.dart' show FakeDeviceSignals;
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
+import 'package:mpx_library/testing.dart';
+
+/// The environment of a test: nothing on disk, no process policy touched,
+/// and every platform part a stand-in.
+///
+/// [storage] is the key-value store a test may pre-fill and read back;
+/// [loader] replaces the bundle read (to observe it). The clipboard is a
+/// `FakeRichClipboard` unless [clipboard] is given, which a test reads back.
+///
+/// Neither Giphy nor a local sticker corpus is on unless [giphyApiKey] (with a
+/// fake [giphyHttpClient]) or [corpus] says so: a test never sends a request,
+/// and never lists files a maintainer keeps on their machine.
+///
+/// Lottie and video playback are off unless [startLottie] or [startVideo]
+/// say otherwise: the platform without the library, which every host must
+/// handle, and no render isolate in the many tests that do not draw
+/// stickers.
+///
+/// The outbox makes its jobs through [outboxTransfers] (a new fake unless
+/// given), so a test scripts the jobs' states and no engine journals on
+/// disk. The media saver is a `FakeMediaSaver` unless [startSaver] makes
+/// another: no test reaches the platform's save channel. The device library
+/// is the one [mediaLibrary] makes, the platform's unless given.
+///
+/// [cacheDirectory] gives the disk tiers folders (none: everything in
+/// memory), [diskCache] is their switch and [glyphCache] keeps the baked
+/// pages.
+InitializationEnvironment testEnvironment({
+  KeyValueStore? storage,
+  EmojiAssetLoader? loader,
+  RichClipboard? clipboard,
+  LottiePlaybackStarter startLottie = _noLottie,
+  VideoPlaybackStarter startVideo = _noVideo,
+  String giphyApiKey = '',
+  http.Client? giphyHttpClient,
+  CorpusStickerPack corpus = CorpusStickerPack.none,
+  IDeviceSignals? deviceSignals,
+  FakeOutboxTransfers? outboxTransfers,
+  MediaSaverStarter startSaver = _fakeSaver,
+  MediaLibrary? Function()? mediaLibrary,
+  Future<String?> Function(String name)? cacheDirectory,
+  bool diskCache = true,
+  GlyphCacheStore? glyphCache,
+}) => InitializationEnvironment(
+  ownsProcess: false,
+  cacheDirectory: cacheDirectory,
+  diskCache: diskCache,
+  glyphCache: () => (cache: glyphCache, artVersion: null),
+  startSaver: startSaver,
+  mediaLibrary: mediaLibrary,
+  startLottie: startLottie,
+  startVideo: startVideo,
+  giphyApiKey: giphyApiKey,
+  giphyHttpClient: giphyHttpClient,
+  corpus: corpus,
+  keyValueStore: storage ?? FakeKeyValueStore(),
+  // The platform's signals have no plugin under test: their channel's
+  // missing-plugin error lands asynchronously in whichever test runs then.
+  deviceSignals: deviceSignals ?? FakeDeviceSignals(),
+  assetLoader: loader ?? rootBundle.loadString,
+  clipboard: clipboard ?? FakeRichClipboard(),
+  // No transfer engine: the outbox's jobs are a fake's, which a test moves
+  // (`FakeOutboxTransfers`).
+  outboxTransfers: outboxTransfers ?? FakeOutboxTransfers(),
+);
+
+/// The app's dependencies over [testEnvironment], for host-integration
+/// tests; see there for what each part is.
+Future<Dependencies> createTestDependencies({
+  FakeKeyValueStore? storage,
+  EmojiAssetLoader? loader,
+  LottiePlaybackStarter startLottie = _noLottie,
+  VideoPlaybackStarter startVideo = _noVideo,
+  String giphyApiKey = '',
+  http.Client? giphyHttpClient,
+  CorpusStickerPack corpus = CorpusStickerPack.none,
+  FakeOutboxTransfers? outboxTransfers,
+  MediaSaverStarter startSaver = _fakeSaver,
+  MediaLibrary? Function()? mediaLibrary,
+}) => $initializeDependencies(
+  environment: testEnvironment(
+    storage: storage,
+    loader: loader,
+    startLottie: startLottie,
+    startVideo: startVideo,
+    giphyApiKey: giphyApiKey,
+    giphyHttpClient: giphyHttpClient,
+    corpus: corpus,
+    outboxTransfers: outboxTransfers,
+    startSaver: startSaver,
+    mediaLibrary: mediaLibrary,
+  ),
+);
+
+MediaSaver _fakeSaver({TrackedTransfers? transfers}) =>
+    FakeMediaSaver(transfers: transfers);
+
+Future<LottiePlayback?> _noLottie({
+  required PlaybackClock clock,
+  required Listenable memoryPressure,
+  FrameTexturePool? textures,
+  String? cacheDirectory,
+  IBytesStore? bytesStore,
+}) async => null;
+
+Future<VideoPlayback?> _noVideo({
+  required PlaybackClock clock,
+  required Listenable memoryPressure,
+  FrameTexturePool? textures,
+}) async => null;

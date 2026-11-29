@@ -1,0 +1,236 @@
+import 'package:chat_composer/chat_composer.dart' show ComposerView;
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
+import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/app/app_surface_keyboard.dart';
+import 'package:chat_scroll_view_example/src/app/notification_prompt_gate.dart';
+import 'package:chat_scroll_view_example/src/app/overlay_pause_observer.dart';
+import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
+import 'package:chat_scroll_view_example/src/common/glyph_warmup.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
+import 'package:chat_scroll_view_example/src/common/mouse_back_button.dart';
+import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
+import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/showcase_bodies.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart'
+    show AttachPicker;
+import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
+import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_chat_theme.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_markdown_theme.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/unread_separator.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show BackdropSnapshotSource, GlassSource, SurfaceKeyboardObserver;
+import 'package:flutter/material.dart';
+import 'package:mpx_ui/mpx_ui.dart'
+    show ViewerBackdropScope, ViewerBackdropZoom;
+import 'package:panel_presentation/panel_presentation.dart';
+import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
+
+/// {@template chat_demo_app}
+/// App hosting the chat viewport demo.
+///
+/// The app owns nothing: it reads the [Dependencies] above it, which the
+/// initialization (or a test) made and frees.
+/// {@endtemplate}
+class ChatDemoApp extends StatefulWidget {
+  /// {@macro chat_demo_app}
+  const ChatDemoApp({
+    this.chatDataSourceLoader,
+    this.softKeyboard = const PlatformSoftKeyboard(),
+    this.presentationPolicy,
+    this.start = DemoStart.chat,
+    this.attachPicker,
+    super.key,
+  });
+
+  /// The app as the build's `--dart-define`s configure it: the page it
+  /// starts on (`START_AT`) and the messages its chat opens (`CHAT_SOURCE`).
+  factory ChatDemoApp.configured() => ChatDemoApp(
+    start: switch (DemoConfig.startAt) {
+      'chat' => DemoStart.chat,
+      _ => DemoStart.chatList,
+    },
+    chatDataSourceLoader: switch (DemoConfig.chatSource) {
+      'showcase' => _loadShowcase,
+      'comments+showcase' => _loadCommentsWithShowcase,
+      'sizes' => _loadSizeMix,
+      'backend' => _loadBackend,
+      _ => null,
+    },
+  );
+
+  /// Stands in for the attach sheet and box; see
+  /// [WidgetChatScreen.attachPicker]. The app leaves this null.
+  final AttachPicker? attachPicker;
+
+  /// The page the app opens on.
+  final DemoStart start;
+
+  /// Replaces the bundled message source; see
+  /// [WidgetChatScreen.dataSourceLoader]. The app leaves this null.
+  final ChatDataSourceLoader? chatDataSourceLoader;
+
+  /// The soft keyboard's readings and commands; a test passes a fake.
+  final SoftKeyboardPort softKeyboard;
+
+  /// Where the panel appears; null for the policy of the platform.
+  final PanelPresentationPolicy? presentationPolicy;
+
+  @override
+  State<ChatDemoApp> createState() => _ChatDemoAppState();
+}
+
+class _ChatDemoAppState extends State<ChatDemoApp> {
+  // The container is fixed for the process.
+  late final Dependencies _dependencies = Dependencies.of(context);
+
+  // Holds the animations still under every dialog, sheet and page opened over
+  // the chat. One per app, so the navigator keeps the same observer across
+  // rebuilds.
+  late final PlaybackOverlayPauseObserver _overlays =
+      PlaybackOverlayPauseObserver(
+        _dependencies.activity,
+        // The chat list pushes the chat as a ChatPageRoute: that page is the
+        // chat, not an overlay laid over it.
+        isChat: (route) => route is ChatPageRoute<dynamic>,
+      );
+
+  // Closes the keyboard for every surface opened on the navigator; one per
+  // app, as the playback observer.
+  late final SurfaceKeyboardObserver _keyboard = AppSurfaceKeyboard.observer();
+
+  @override
+  void initState() {
+    super.initState();
+    // While the first page shows, not in the frame the first composer mounts
+    // in: the query blocks the UI thread on Android.
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => ComposerView.prefetchTextActions(),
+    );
+  }
+
+  @override
+  void dispose() {
+    _overlays.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => MaterialApp(
+    title: 'Chat Scroll View',
+    theme: ThemeData(
+      colorScheme: ColorScheme.fromSeed(
+        seedColor: Colors.blue,
+        brightness: Brightness.dark,
+      ),
+      extensions: const <ThemeExtension<dynamic>>[UnreadSeparatorColors.dark],
+    ),
+    // Above the navigator, as a product mounts them: every chat shares the
+    // wallpaper's motion, rasters and last composite.
+    builder: (context, child) {
+      final app = GlyphWarmupLayer(
+        // The chat's text, and the chat as the glass captures it.
+        scales: const [1, GlassSource.captureScale],
+        child: AppChrome(
+          dependencies: _dependencies,
+          child: DemoWallpaperScope(
+            wallpaper: DemoWallpaper.configured,
+            artwork: _dependencies.wallpaperArtwork,
+            child: DemoMarkdownTheme(child: DemoChatTheme(child: child!)),
+          ),
+        ),
+      );
+      // The window a content preview's menu blurs a still of: everything
+      // but the lab's own overlay.
+      // A viewer's backdrop scale, shared with the pages under it: the
+      // chat and the attach sheet zoom as a viewer opens over them.
+      final backed = ViewerBackdropScope(
+        child: MouseBackButton(child: BackdropSnapshotSource(child: app)),
+      );
+      return DemoConfig.scrollLab ? ScrollLabOverlay(child: backed) : backed;
+    },
+    navigatorObservers: [_overlays, _keyboard],
+    debugShowCheckedModeBanner: false,
+    showPerformanceOverlay: false,
+    // The first screen asks for the notification permission once it
+    // shows, as the chat list does in a product.
+    home: NotificationPromptGate(
+      prompt: _dependencies.notificationPrompt,
+      child: switch (widget.start) {
+        DemoStart.chat => _chat(context),
+        DemoStart.chatList => ChatListScreen(
+          journal: _dependencies.journal,
+          chat: (context, entry) => _chat(
+            context,
+            kind: entry.kind,
+            title: entry.title,
+            chatId: entry.id,
+            rights: entry.rights,
+          ),
+        ),
+      },
+    ),
+  );
+
+  Widget _chat(
+    BuildContext context, {
+    ChatKind kind = ChatKind.standard,
+    String title = 'Chat',
+    String chatId = 'chat',
+    DemoChatRights? rights,
+  }) => ViewerBackdropZoom(
+    child: WidgetChatScreen(
+      dependencies: _dependencies,
+      dataSourceLoader: widget.chatDataSourceLoader,
+      softKeyboard: widget.softKeyboard,
+      presentationPolicy: widget.presentationPolicy,
+      kind: kind,
+      title: title,
+      chatId: chatId,
+      rights: rights,
+      attachPicker: widget.attachPicker,
+    ),
+  );
+}
+
+/// The page [ChatDemoApp] opens on.
+enum DemoStart {
+  /// The chat list; a row pushes the chat, as a product opens one.
+  chatList,
+
+  /// The chat itself, as the root page.
+  chat,
+}
+
+// Four rounds of the showcase bodies: custom emoji in the text, spoilers,
+// mentions and the emoji-only layouts.
+Future<ChatDataSource> _loadShowcase() async => GeneratedChatDataSource(
+  messageCount: ShowcaseBodies.all.length * 4,
+  style: GeneratedMessageStyle.showcase,
+);
+
+// Runs of one-line, medium and long messages in every mix.
+Future<ChatDataSource> _loadSizeMix() async => GeneratedChatDataSource(
+  messageCount: sizeMixRun * 5 * 20,
+  style: GeneratedMessageStyle.sizeMix,
+);
+
+// The bundled comments, then one round of the showcase bodies, then the media
+// messages as the newest.
+Future<ChatDataSource> _loadCommentsWithShowcase() => CommentsDataSource.load(
+  tailBodies: ShowcaseBodies.all,
+  tailMedia: DemoMediaMessages.all,
+);
+
+// The demo backend's chat, over the client its initialization step started
+// (only with CHAT_SOURCE=backend).
+Future<ChatDataSource> _loadBackend() =>
+    BackendChatDataSource.connect(client: Supabase.instance.client);

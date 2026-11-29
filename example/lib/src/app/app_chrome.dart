@@ -1,10 +1,10 @@
 import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/app/demo_media_loading_style.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_surface_bulletins.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -26,13 +26,13 @@ import 'package:panel_pages/panel_pages.dart';
 /// every surface a route opens (`ChatSurfaceBulletins`), so feedback shows
 /// on the surface the user is on.
 ///
-/// Needs a [MediaQuery] above it; nothing here owns [AppServices.assets].
+/// Needs a [MediaQuery] above it; nothing here owns [Dependencies.assets].
 class AppChrome extends StatefulWidget {
-  /// Scopes [child] with what [services] provides.
-  const AppChrome({required this.services, required this.child, super.key});
+  /// Scopes [child] with what [dependencies] provides.
+  const AppChrome({required this.dependencies, required this.child, super.key});
 
   /// Where the asset cache comes from.
-  final AppServices services;
+  final Dependencies dependencies;
 
   /// The app.
   final Widget child;
@@ -87,9 +87,9 @@ class _AppChromeState extends State<AppChrome> {
               // The attach sheet's grid reads its thumbnails from the media
               // cache directly.
               child: AssetCacheProvider(
-                scope: widget.services.assets.media,
+                scope: widget.dependencies.assets.media,
                 child: ContentAssetProvider(
-                  scope: widget.services.assets,
+                  scope: widget.dependencies.assets,
                   // Every route of the navigator below reads the chrome
                   // face: a route a package pushes without a text root of
                   // its own (a picker's menu, a viewer) inherits this one,

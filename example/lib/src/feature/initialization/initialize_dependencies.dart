@@ -1,0 +1,720 @@
+import 'dart:async';
+
+import 'package:chat_scroll_view_example/src/app/scrolling_surfaces.dart';
+import 'package:chat_scroll_view_example/src/app/system_reduced_motion.dart';
+import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
+import 'package:chat_scroll_view_example/src/common/emoji_glyph_probe.dart';
+import 'package:chat_scroll_view_example/src/common/frame_rate_boost.dart';
+import 'package:chat_scroll_view_example/src/common/lab_media_trace.dart';
+import 'package:chat_scroll_view_example/src/common/pointer_tape.dart';
+import 'package:chat_scroll_view_example/src/common/pre_ime_back.dart';
+import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
+import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/controller_observer.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/error_log.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_context.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_metrics.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/listener_errors.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_setup.dart';
+import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_setup.dart';
+import 'package:chat_scroll_view_example/src/feature/packs/data/packs_setup.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
+import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
+import 'package:chat_scroll_view_example/src/features/logs/data/journal_store.dart';
+import 'package:content_assets/content_assets.dart';
+import 'package:content_model/content_model.dart';
+import 'package:control/control.dart';
+import 'package:emoji_data/emoji_data.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter/widgets.dart' show PaintingBinding;
+import 'package:glyph_atlas/glyph_atlas.dart';
+import 'package:http_bytes_cache/http_bytes_cache.dart' show BytesDiagnostics;
+import 'package:kv_shared_preferences/kv_shared_preferences.dart';
+import 'package:l/l.dart';
+import 'package:mpx/mpx.dart';
+import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_library/mpx_library.dart';
+import 'package:panel_pages/panel_pages.dart';
+import 'package:supabase_flutter/supabase_flutter.dart';
+
+/// Initializes the app and returns its [Dependencies].
+///
+/// Runs the steps in order, each over the container the earlier ones filled:
+/// first the process's own steps when [environment] owns the process, then
+/// the app's. Each step registers what it makes on the run's teardowns as it
+/// makes it. A step that throws ends the run: what the steps before it made
+/// is freed, in reverse, and the failure is rethrown, naming the step, once
+/// every close has settled. On success the teardowns are what
+/// [Dependencies.dispose] frees.
+///
+/// [beforeStep] is called with each step's name before it runs; a test
+/// throws from it to fail the run at that step.
+Future<Dependencies> $initializeDependencies({
+  InitializationEnvironment environment = const InitializationEnvironment(),
+  void Function(int progress, String message)? onProgress,
+  @visibleForTesting void Function(String step)? beforeStep,
+}) async {
+  final dependencies = Dependencies();
+  final context = InitializationContext(environment);
+  final steps = <String, _InitializationStep>{
+    if (environment.ownsProcess) ..._processSteps,
+    ..._dependencySteps,
+  };
+  final totalSteps = steps.length;
+  var currentStep = 0;
+  final stepMetrics = <InitializationStepMetric>[];
+  final overall = Stopwatch()..start();
+  for (final step in steps.entries) {
+    final stepWatch = Stopwatch()..start();
+    try {
+      currentStep++;
+      final percent = (currentStep * 100 ~/ totalSteps).clamp(0, 100);
+      onProgress?.call(percent, step.key);
+      l.v6(
+        'Initialization '
+        '| ${currentStep.toString().padLeft(2, '0')}/'
+        '${totalSteps.toString().padLeft(2, '0')} '
+        '($percent%) | "${step.key}"',
+      );
+      beforeStep?.call(step.key);
+      await step.value(dependencies, context);
+      stepWatch.stop();
+      stepMetrics.add(
+        InitializationStepMetric(name: step.key, elapsed: stepWatch.elapsed),
+      );
+      l.v6(
+        'Initialization | benchmark | "${step.key}" | '
+        '${stepWatch.elapsedMilliseconds} ms',
+      );
+    } on Object catch (error, stackTrace) {
+      stepWatch.stop();
+      l.e('Initialization failed at step "${step.key}": $error', stackTrace);
+      // A failed start must not leave a lifecycle listener or a pressure
+      // signal behind: everything made so far is freed before the error
+      // goes up.
+      await context.teardowns.unwind();
+      Error.throwWithStackTrace(
+        InitializationStepError(step: step.key, error: error),
+        stackTrace,
+      );
+    }
+  }
+  overall.stop();
+  l.v6(
+    'Initialization | benchmark | total | ${overall.elapsedMilliseconds} ms',
+  );
+  dependencies
+    ..teardowns = context.teardowns
+    ..initializationMetrics = InitializationMetrics(
+      steps: List.unmodifiable(stepMetrics),
+      completedAt: DateTime.now(),
+    );
+  return dependencies;
+}
+
+/// A step of the initialization failed: [step] names it, [error] is why.
+final class InitializationStepError extends Error {
+  /// The failure of [step] with [error].
+  InitializationStepError({required this.step, required this.error});
+
+  /// The step's name, as the steps declare it.
+  final String step;
+
+  /// What the step threw.
+  final Object error;
+
+  @override
+  String toString() => 'Initialization failed at step "$step": $error';
+}
+
+typedef _InitializationStep =
+    FutureOr<void> Function(
+      Dependencies dependencies,
+      InitializationContext context,
+    );
+
+// What only the process's start sets: process-wide policies a test leaves as
+// the test binding set them. Errors first, so every later failure is logged
+// in full.
+final Map<String, _InitializationStep> _processSteps =
+    <String, _InitializationStep>{
+      'Route errors to the log': (_, _) => logEveryError(),
+      // Before anything that notifies exists: the packages leave the policy
+      // to the host.
+      'Report listener errors': (_, _) => reportListenerErrors(),
+      'Observe controllers': (_, _) {
+        Controller.observer = const ControllerObserver();
+      },
+      'Install the input hooks': (_, _) {
+        if (DemoConfig.scrollLab) ScrollLab.install();
+        FrameRateBoost.install();
+        // In a browser a right-click opens the browser's own menu over the
+        // app's (message menus, the composer's, the panel's) unless the app
+        // takes it over.
+        if (kIsWeb) unawaited(BrowserContextMenu.disableContextMenu());
+        bindExamplePreImeBack(
+          onBack: DemoConfig.scrollLab
+              ? () => PointerTape.note(TapeSystemEvent.backPreIme)
+              : null,
+        );
+      },
+    };
+
+// The order is the dependency order: each step reads what the ones above it
+// made. The stores and the emoji catalogue are loaded before the first
+// frame, so the panel's last page and the recents are there when it first
+// paints.
+final Map<String, _InitializationStep>
+_dependencySteps = <String, _InitializationStep>{
+  // First, so every later step's events are in it.
+  'Open the diagnostics journal': (dependencies, context) async {
+    dependencies.journal = context.environment.ownsProcess
+        ? await _openProcessJournal(context.environment)
+        : context.teardowns.own(
+            DiagnosticsJournal.memory(),
+            (journal) => journal.dispose(),
+          );
+  },
+  // Only a chat that reads the backend needs it (CHAT_SOURCE=backend).
+  'Connect the backend': (_, _) async {
+    if (DemoConfig.chatSource != 'backend') return;
+    await Supabase.initialize(
+      url: DemoConfig.supabaseUrl,
+      publishableKey: DemoConfig.supabasePublishableKey,
+    );
+  },
+  'Open the bytes store': (_, context) async {
+    final environment = context.environment;
+    if (!environment.diskCache) {
+      l.i(
+        'Disk caches are off (--dart-define=DISK_CACHE=false): glyph '
+        'pages, Lottie frames and Giphy files are kept in memory only',
+      );
+    }
+    context.bytes = context.teardowns.ownAsync(
+      await MediaStackSetup.openBytes(
+        directory: await _cacheDirectory(environment, 'http_bytes'),
+        routed: environment.ownsProcess,
+      ),
+      (store) => store.close(),
+      what: 'the bytes store',
+      // Its last writes land before it closes.
+      afterDependents: true,
+    );
+  },
+  'Load the stores': (dependencies, context) async {
+    final storage = dependencies.keyValueStore =
+        context.environment.keyValueStore ??
+        await SharedPreferencesKeyValueStore.open();
+    final stores = await AppStores.load(storage, context.teardowns);
+    dependencies
+      ..recents = stores.recents
+      ..library = stores.library
+      ..preferences = stores.preferences
+      ..keyboardHeights = stores.keyboardHeights
+      ..dockWidths = stores.dockWidths
+      ..largeEmoji = stores.largeEmoji
+      ..centerBands = stores.centerBands
+      ..drafts = stores.drafts
+      ..clipboard = context.environment.clipboard;
+    context
+      ..chatServer = stores.chatServer
+      ..packSeed = stores.packSeed;
+  },
+  // The memory pressure is shared with the glyph atlas. The texture host
+  // (ADR 043) is behind its switch: off, or where the platform has none,
+  // there is no pool and every playing asset keeps its page slot. The
+  // decoders write into its textures, so it exists before them, and it
+  // outlives the scope, giving its idle textures back on memory pressure
+  // through it.
+  'Start the media decoders': (dependencies, context) async {
+    final teardowns = context.teardowns;
+    final memoryPressure = dependencies.memoryPressure = teardowns.own(
+      SystemMemoryPressure(),
+      (pressure) => pressure.dispose(),
+    );
+    final clock = context.clock = teardowns.own(
+      PlaybackClock(),
+      (clock) => clock.dispose(),
+    );
+    final scrolling = dependencies.scrolling = teardowns.own(
+      ScrollingSurfaces(),
+      (scrolling) => scrolling.dispose(),
+    );
+    final platformTextureHost = DemoConfig.frameTextures
+        ? PlatformFrameTextureHost.forPlatform()
+        : null;
+    // The lab counts the textures made while a surface scrolls.
+    final textureHost = DemoConfig.scrollLab && platformTextureHost != null
+        ? ScrollLab.textureHost = LabTextureHost(platformTextureHost, scrolling)
+        : platformTextureHost;
+    final textures = context.textures = switch (textureHost) {
+      final host? => teardowns.own<FrameTexturePool>(
+        FrameTexturePool(host: host, scrolling: scrolling),
+        (pool) => pool.dispose(),
+      ),
+      null => null,
+    };
+    if (DemoConfig.scrollLab) {
+      ScrollLab.texturePool = textures;
+      LabMediaTrace.pool = textures;
+    }
+    final environment = context.environment;
+    // Each is probed by starting its engine. None (no library here)
+    // leaves its content at its placeholder. Closed after the scope and
+    // the pipeline: dropping their entries frees what the decoder made.
+    final lottie = context.lottiePlayback = await environment.startLottie(
+      clock: clock,
+      memoryPressure: memoryPressure,
+      textures: textures,
+      cacheDirectory: switch (await _cacheDirectory(environment, 'media')) {
+        final root? => '$root/lottie_frames',
+        null => null,
+      },
+      bytesStore: context.bytes,
+    );
+    if (lottie != null) {
+      teardowns.ownAsync(
+        lottie,
+        (playback) => playback.close(),
+        what: 'the Lottie playback',
+      );
+    }
+    final video = context.videoPlayback = await environment.startVideo(
+      clock: clock,
+      memoryPressure: memoryPressure,
+      textures: textures,
+    );
+    if (video != null) {
+      teardowns.ownAsync(
+        video,
+        (playback) => playback.close(),
+        what: 'the video playback',
+      );
+    }
+    context.decoders = MediaStackSetup.decoders(lottie: lottie, video: video);
+  },
+  // Content that is not bundled: the local corpus, and Giphy, only with
+  // a key.
+  'Load the corpus and Giphy': (dependencies, context) async {
+    final environment = context.environment;
+    dependencies.corpus = environment.corpus ?? await PacksSetup.corpus();
+    final giphy = PacksSetup.giphy(
+      apiKey: environment.giphyApiKey,
+      client: environment.giphyHttpClient,
+      bytes: context.bytes,
+      teardowns: context.teardowns,
+    );
+    dependencies.giphy = giphy?.giphy;
+    context.bytesClient = giphy?.bytesClient;
+  },
+  // What the media reads of the device: the network class the
+  // auto-download policy weighs, and the app's visibility the pause
+  // policies and the engine read.
+  'Follow the device': (dependencies, context) {
+    final teardowns = context.teardowns;
+    final signals = context.signals =
+        context.environment.deviceSignals ??
+        teardowns.own<IDeviceSignals>(
+          DeviceSignals(),
+          (signals) => signals.dispose(),
+        );
+    final policy = teardowns.own(
+      MediaStackSetup.autoDownload(signals),
+      (policy) => policy.dispose(),
+    );
+    // An SVG document's preview is drawn only from bytes already here:
+    // its tag never downloads (the user's download of the file still
+    // does).
+    dependencies.autoDownload = SvgDocumentPreview.localOnly(policy);
+    context.lifecycle = teardowns.own(
+      WidgetsPlaybackLifecycleSource(),
+      (source) => source.dispose(),
+    );
+  },
+  'Compose the media pipeline': (dependencies, context) {
+    final teardowns = context.teardowns;
+    // The device library for the attach sheet's Gallery, made on its
+    // first use; its thumbnails go through the pipeline.
+    final deviceLibrary = dependencies.deviceLibrary = teardowns.own(
+      DeviceLibrary(make: context.environment.mediaLibrary),
+      (library) => library.dispose(),
+    );
+    final media = MediaPipelineSetup.compose(
+      teardowns: teardowns,
+      deviceLibrary: deviceLibrary,
+      bytes: context.bytes,
+      bytesClient: context.bytesClient,
+      decoders: context.decoders,
+      giphy: dependencies.giphy,
+      corpus: dependencies.corpus,
+    );
+    dependencies
+      ..sentDocuments = media.sentDocuments
+      ..captureCache = CaptureCache(store: context.bytes);
+    context
+      ..outgoingMedia = media.outgoingMedia
+      ..pipeline = media.pipeline;
+  },
+  // Before the asset cache: a cell's status control shows the engine's
+  // uploads through the scope's tracked transfers.
+  'Open the outbox': (dependencies, context) async {
+    final environment = context.environment;
+    final outbox = await OutboxSetup.open(
+      teardowns: context.teardowns,
+      storage: dependencies.keyValueStore,
+      server: context.chatServer,
+      bytes: context.bytes,
+      deviceLibrary: dependencies.deviceLibrary,
+      outgoingMedia: context.outgoingMedia,
+      lifecycle: context.lifecycle,
+      network: context.signals.network,
+      transfers: environment.outboxTransfers,
+      // The journal is the outbox's truth, not a cache: the disk switch
+      // leaves it on disk.
+      directory: switch (environment.cacheDirectory) {
+        final directory? => await directory('transfers'),
+        null => null,
+      },
+    );
+    dependencies
+      ..outbox = outbox.outbox
+      ..transfers = outbox.transfers
+      ..uploadTransport = outbox.uploadTransport
+      ..notificationPrompt = outbox.notificationPrompt;
+    context.networkCut = outbox.networkCut;
+  },
+  // Its budgets follow the memory the platform grants the app (the
+  // chat's preset: a quarter of a phone's memory class for stills), read
+  // once the scope exists; the web and a platform that tells nothing
+  // keep fixed ones.
+  'Open the asset cache': (dependencies, context) {
+    final teardowns = context.teardowns;
+    // Whether the fonts that draw emoji as text are there: on the web the
+    // emoji font downloads, and the grid shows placeholders, not
+    // missing-glyph boxes, until it is (set once the probe's wait ends).
+    final glyphFontsReady = context.glyphFontsReady = teardowns.own(
+      ValueNotifier<bool>(!kIsWeb),
+      (ready) => ready.dispose(),
+    );
+    final assets = dependencies.assets = teardowns.own(
+      ContentAssetScope.withMedia(
+        producer: context.pipeline,
+        budgets: ContentAssetPresets.unreadChatBudgets,
+        clock: context.clock,
+        memoryPressure: dependencies.memoryPressure,
+        systemFonts: PaintingBinding.instance.systemFonts,
+        textGlyphsReady: glyphFontsReady,
+        textures: context.textures,
+        autoDownload: dependencies.autoDownload,
+        tracked: dependencies.transfers?.tracked,
+      ),
+      // It leaves its texture pool to its owner.
+      (scope) => scope.dispose(),
+    );
+    // The device's memory arrives over a channel; start-up does not wait
+    // for it, and nothing is decoded yet when it lands.
+    unawaited(
+      DeviceMemory.read().then(
+        (memory) => assets.media.budgets = ContentAssetPresets.chatBudgets(
+          appMemoryBytes: memory.appBytes,
+          lowMemory: memory.lowRam,
+        ),
+      ),
+    );
+  },
+  // The pause policies (ADR 022): one object turns what the app and the
+  // platform report into layers of the clock the chat and the panel
+  // share. Dust and emoji alike stop when the app is hidden or
+  // minimised, is covered by a dialog, or the switch says power is
+  // short, and on desktop and the web when the window loses focus; a
+  // phone's system sheet over the app (the shade, a permission dialog)
+  // leaves them be. The switch is a stub: nothing here detects the
+  // system's battery saver (the packages take no battery plugin). A host
+  // feeds it from its own detection; here a test or a debug panel flips
+  // it.
+  'Follow the pause policies': (dependencies, context) {
+    final teardowns = context.teardowns;
+    final lowPower = dependencies.lowPower = teardowns.own(
+      ValueNotifier<bool>(false),
+      (value) => value.dispose(),
+    );
+    final reducedMotion = teardowns.own(
+      SystemReducedMotion(),
+      (setting) => setting.dispose(),
+    );
+    // Disposed first of the three: it clears the layers it set on the
+    // clock.
+    dependencies.activity = teardowns.own(
+      PlaybackActivity(
+        clock: dependencies.assets.clock,
+        lifecycle: context.lifecycle,
+        lowPower: lowPower,
+        reducedMotion: reducedMotion,
+      ),
+      (activity) => activity.dispose(),
+    );
+  },
+  'Load the emoji catalogue': (dependencies, context) async {
+    final loader = context.emojiLoader = EmojiCatalogLoader(
+      context.environment.assetLoader ?? rootBundle.loadString,
+    );
+    dependencies
+      ..catalog = EmojiCatalog(await loader.structure())
+      ..keywords = BundledKeywordSource(loader);
+  },
+  // The probe's verdicts and the atlas plan are over the same glyphs:
+  // the catalogue's, unfiltered.
+  'Probe the glyphs': (dependencies, context) {
+    final environment = context.environment;
+    final teardowns = context.teardowns;
+    final probe = wireSystemEmojiGlyphProbe(
+      glyphs: [
+        for (final entry in dependencies.catalog.entries) entry.base.sequence,
+      ],
+      store: dependencies.keyValueStore,
+    );
+    teardowns.own(probe.probe, (probe) => probe.dispose());
+    final glyphCache = environment.glyphCache();
+    dependencies
+      ..glyphProbe = probe.probe
+      ..glyphBakeObserver = probe.bakeObserver
+      ..glyphArtVersion = glyphCache.artVersion ?? probe.artVersion
+      ..glyphCache = environment.diskCache ? glyphCache.cache : null;
+    final assets = dependencies.assets;
+    final webPass = kIsWeb
+        ? teardowns.own(
+            _webProbePass(
+              probe.probe,
+              isPaused: () => assets.clock.pausedLayers.contains(
+                PlaybackPauseLayer.surfaceHidden,
+              ),
+            ),
+            (pass) => pass.cancel(),
+          )
+        : null;
+    // Started now, the emoji font downloads while the app starts. Glyphs
+    // drawn as text show once it came, or once the wait gave up (text
+    // then, not placeholders for good). The web probe pass runs only
+    // over the font: without it there is nothing to judge the glyphs by.
+    unawaited(
+      probe.fontsSettled().then((arrived) {
+        if (teardowns.isClosed) return;
+        context.glyphFontsReady.value = true;
+        if (arrived && webPass != null) unawaited(webPass.run());
+      }),
+    );
+  },
+  // What the panel lists is a view that catches up with the store when
+  // the panel opens and when search ends, not on every pick.
+  'Make the emoji sources': (dependencies, context) {
+    final teardowns = context.teardowns;
+    final environment = context.environment;
+    final loader = context.emojiLoader;
+    final recentsShown = dependencies.recentsShown = teardowns.own(
+      DeferredRecentsStore(dependencies.recents),
+      (view) => view.dispose(),
+    );
+    dependencies
+      ..emojiSource = teardowns.own(
+        EmojiCollectionSource(
+          catalog: dependencies.catalog,
+          recents: recentsShown,
+          preferences: dependencies.preferences,
+          glyphSupport: dependencies.glyphProbe,
+          keywords: dependencies.keywords,
+          // The codes the pointer arrangement's tooltip shows.
+          shortcodes: loader.shortcodes,
+          // The recents hold the pack's emoji too, picked on the same
+          // page.
+          resolver: BundledPacks.resolver(),
+          languages: environment.languages,
+        ),
+        (source) => source.dispose(),
+      )
+      ..emojiSearch = teardowns.own(
+        EmojiSearchSource(
+          catalog: dependencies.catalog,
+          keywords: dependencies.keywords,
+          languages: environment.languages,
+          recents: recentsShown,
+          preferences: dependencies.preferences,
+          glyphSupport: dependencies.glyphProbe,
+          shortcodes: loader.shortcodes,
+        ),
+        (source) => source.dispose(),
+      );
+  },
+  'Make the panel sources': (dependencies, context) async {
+    final teardowns = context.teardowns;
+    final panel = await PacksSetup.panel(
+      teardowns: teardowns,
+      library: dependencies.library,
+      seed: context.packSeed,
+      corpus: dependencies.corpus,
+      giphy: dependencies.giphy,
+      emojiSource: dependencies.emojiSource,
+    );
+    final previews = teardowns.own(
+      ContentPreviewController(library: dependencies.library),
+      (previews) => previews.dispose(),
+    );
+    if (DemoConfig.scrollLab) {
+      // The lab's `preview_blur` switch: off, a preview's menu is over
+      // the dim alone, the ceiling a blur is measured against.
+      void applyBlur() =>
+          previews.blursBackground = ScrollLab.previewBlur.value;
+      applyBlur();
+      ScrollLab.previewBlur.addListener(applyBlur);
+      teardowns.add(() => ScrollLab.previewBlur.removeListener(applyBlur));
+    }
+    dependencies
+      ..packs = panel.packs
+      ..describe = panel.describe
+      ..emojiPageSource = panel.emojiPageSource
+      ..libraryShown = panel.libraryShown
+      ..stickerPageSource = panel.stickerPageSource
+      ..gifPageSource = panel.gifPageSource
+      ..gifSearch = panel.gifSearch
+      ..gifSuggestions = panel.gifSuggestions
+      ..previews = previews;
+  },
+  // What is not local downloads through the engine's tracked transfers
+  // before it is copied out; what the app bundles is read from the
+  // bundle, which the engine does not cache.
+  'Start the saver': (dependencies, context) {
+    final tracked = switch (dependencies.transfers?.tracked) {
+      final engine? => ChatSaveWiring.withBundled(
+        engine,
+        bundle: rootBundle,
+        pathOf: (key) => BundledPacks.of(key)?.assetPath,
+      ),
+      null => null,
+    };
+    final saver = dependencies.saver = context.environment.startSaver(
+      transfers: tracked,
+    );
+    unawaited(ChatSaveWiring.report(saver, transfers: tracked != null));
+  },
+  'Prepare the wallpaper artwork': (dependencies, context) {
+    dependencies.wallpaperArtwork = DemoWallpaper.artworkOf(context.bytes);
+  },
+  // The debug panels' actions, made once so a kill asked for outlives
+  // the panel; debug builds only, like the panels.
+  'Install the lab tools': (dependencies, context) {
+    final teardowns = context.teardowns;
+    dependencies
+      ..debugActions = kDebugMode
+          ? teardowns.own<OutboxDebugActions>(
+              OutboxDebugActions(
+                engine: switch (dependencies.transfers) {
+                  final transfers? => TransferDebugHooks.engine(
+                    transfers,
+                    cut: context.networkCut,
+                    transport: dependencies.uploadTransport,
+                  ),
+                  null => null,
+                },
+              ),
+              (actions) => actions.dispose(),
+            )
+          : null
+      // A bundled photo to each destination, for the device checks.
+      ..saveDebug = kDebugMode
+          ? teardowns.own<SaveDebugActions>(
+              SaveDebugActions(
+                saver: dependencies.saver,
+                demoItem: () async => SaveItem.bytes(
+                  (await rootBundle.load(_saveDemoAsset)).buffer.asUint8List(),
+                  name: 'harbour.jpg',
+                  mimeType: 'image/jpeg',
+                  kind: SaveItemKind.photo,
+                ),
+              ),
+              (actions) => actions.dispose(),
+            )
+          : null;
+  },
+  // Last, once everything the collections read exists: everything is in
+  // memory, so the first open lays every section out at its size, not a row
+  // of placeholders that then jumps.
+  "Load the panel's collections": (dependencies, _) {
+    final page = dependencies.emojiPageSource;
+    for (final collection in page.collections.value) {
+      unawaited(page.load(collection.id));
+    }
+  },
+};
+
+/// The bundled photo the save debug panel saves.
+const String _saveDemoAsset = 'assets/media_photos/harbour.jpg';
+
+// The folder [name] of the app's cache when the disk tiers are on; null
+// keeps the tier in memory.
+Future<String?> _cacheDirectory(
+  InitializationEnvironment environment,
+  String name,
+) async => switch (environment.cacheDirectory) {
+  final directory? when environment.diskCache => await directory(name),
+  _ => null,
+};
+
+// The diagnostics journal of the process: every chat package's events
+// through `ChatDiagnostics.current`, the media side's through
+// `MpxDiagnostics.current` as `JournalSource.media` records, and the bytes
+// cache's bridged into the media side's (`CacheDiagnosticsBridge`, category
+// `cache`). It lives as long as the process and is never freed.
+//
+// A store that cannot open leaves the journal in memory for this run: the
+// logs are a tool, and a full disk must not stop the app starting.
+Future<DiagnosticsJournal> _openProcessJournal(
+  InitializationEnvironment environment,
+) async {
+  JournalStore store;
+  try {
+    store = await JournalStore.open(
+      directory: switch (environment.cacheDirectory) {
+        final directory? => await directory('diagnostics_journal'),
+        null => null,
+      },
+      capBytes: DiagnosticsJournal.defaultCapBytes,
+    );
+  } on Object catch (error, stackTrace) {
+    l.w('The diagnostics journal stays in memory: $error', stackTrace);
+    store = MemoryJournalStore();
+  }
+  final journal = DiagnosticsJournal(store: store);
+  ChatDiagnostics.current = journal.chatDiagnostics;
+  MpxDiagnostics.current = journal.mediaDiagnostics;
+  BytesDiagnostics.current = CacheDiagnosticsBridge.policy;
+  // Restored behind the start: what arrives meanwhile goes after it.
+  unawaited(journal.restore());
+  return journal;
+}
+
+// The web bakes nothing, so the probe has no bake to share: it draws its own
+// cells, a few a frame, once the engine has the fonts that draw them (the
+// probe also distrusts a pass in which every cell is flagged).
+PacedGlyphProbePass _webProbePass(
+  MissingGlyphProbe probe, {
+  required bool Function() isPaused,
+}) {
+  final reader = GlyphPixelReader(ParagraphGlyphRasteriser());
+  return PacedGlyphProbePass(
+    probe: probe,
+    cellOf: reader.pixelsOf,
+    nextFrame: () => SchedulerBinding.instance.endOfFrame,
+    isPaused: isPaused,
+    glyphsPerFrame: () => 8,
+  );
+}

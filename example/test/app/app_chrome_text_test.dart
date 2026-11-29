@@ -11,20 +11,20 @@ import 'package:chrome_foundation/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 void main() {
   testWidgets('a bare route over the app reads the chrome face', (
     tester,
   ) async {
-    final services = (await tester.runAsync(createTestServices))!;
-    addTearDown(services.dispose);
+    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
     final navigator = GlobalKey<NavigatorState>();
     await tester.pumpWidget(
       MaterialApp(
         navigatorKey: navigator,
         builder: (context, child) =>
-            AppChrome(services: services, child: child!),
+            AppChrome(dependencies: dependencies, child: child!),
         home: const SizedBox.expand(),
       ),
     );

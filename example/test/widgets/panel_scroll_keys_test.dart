@@ -18,7 +18,7 @@ import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 final _macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
 
@@ -27,8 +27,8 @@ void main() {
       'under the mouse, not the chat; the composer keeps its keys', (
     tester,
   ) async {
-    final services = (await tester.runAsync(createTestServices))!;
-    addTearDown(services.dispose);
+    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
     final chat = ChatScrollController();
     addTearDown(chat.dispose);
     final chatScrolls = <double>[];
@@ -39,7 +39,7 @@ void main() {
     });
     final rig = await InputRig.pump(
       tester,
-      services: services,
+      dependencies: dependencies,
       policy: const PanelPresentationPolicy$Desktop(),
       size: const Size(1000, 800),
       chat: ChatKeyboardShortcuts(

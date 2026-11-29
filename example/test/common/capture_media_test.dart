@@ -5,10 +5,8 @@ library;
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/capture_media.dart';
-import 'package:content_model/testing.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -18,6 +16,8 @@ import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_ui/mpx_ui.dart';
+
+import '../support/test_dependencies.dart';
 
 final _key = MediaKey$Local('00000000-0000-4000-8000-000000000001');
 
@@ -92,23 +92,18 @@ void main() {
       "capture cache, through the app's own pipeline", (tester) async {
     final signals = FakeDeviceSignals();
     addTearDown(signals.dispose);
-    final services = (await tester.runAsync(
-      () => AppServices.create(
-        // No transfer engine: it journals on disk, which a test has not.
-        outboxTransfers: FakeOutboxTransfers(),
-        keyValueStore: FakeKeyValueStore(),
-        assetLoader: rootBundle.loadString,
-        clipboard: FakeRichClipboard(),
-        deviceSignals: signals,
+    final dependencies = (await tester.runAsync(
+      () => $initializeDependencies(
+        environment: testEnvironment(deviceSignals: signals),
       ),
     ))!;
-    addTearDown(services.dispose);
+    addTearDown(dependencies.dispose);
     // A 64x48 PNG shot, put the way the capture surface puts one.
     final directory = (await tester.runAsync(
       () => Directory.systemTemp.createTemp('capture-viewer'),
     ))!;
     addTearDown(() => directory.deleteSync(recursive: true));
-    final key = services.captureCache.mintKey();
+    final key = dependencies.captureCache.mintKey();
     await tester.runAsync(() async {
       final recorder = ui.PictureRecorder();
       Canvas(recorder).drawRect(
@@ -120,7 +115,7 @@ void main() {
       image.dispose();
       final file = File('${directory.path}/shot.png');
       await file.writeAsBytes(png!.buffer.asUint8List());
-      await services.captureCache.put(
+      await dependencies.captureCache.put(
         key,
         CaptureOutput(
           path: file.path,
@@ -145,7 +140,7 @@ void main() {
     );
     expect(descriptor.key, key);
     expect(descriptor.thumbnail, isNull);
-    final scope = services.assets.media..know(descriptor);
+    final scope = dependencies.assets.media..know(descriptor);
     final preset = AssetPresets.media(
       size: const Size(400, 800),
       devicePixelRatio: 1,

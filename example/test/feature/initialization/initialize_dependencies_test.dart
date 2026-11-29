@@ -1,12 +1,15 @@
 /// The composition root: what it builds, in which order, and who frees what.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
-import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/app/video_playback.dart';
+import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/giphy_client.dart';
@@ -14,6 +17,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/giphy_gif_source
 import 'package:chat_scroll_view_example/src/features/chat/data/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -33,8 +37,8 @@ import 'package:mpx_core/testing.dart' hide RecordingDiagnostics;
 import 'package:mpx_library/testing.dart';
 import 'package:panel_catalog/panel_catalog.dart' show PanelCatalogViewport;
 
-import '../support/disposal_watch.dart';
-import '../support/test_services.dart';
+import '../../support/disposal_watch.dart';
+import '../../support/test_dependencies.dart';
 
 /// A key-value store that logs each read into [log] with the others' reads.
 final class _LoggingStore implements KeyValueStore {
@@ -71,16 +75,48 @@ final class _FailingStore implements KeyValueStore {
   Future<void> remove(String namespace, String key) async {}
 }
 
+/// The app's steps, in their order: a run that does not own the process runs
+/// these and nothing else.
+const _steps = [
+  'Open the diagnostics journal',
+  'Connect the backend',
+  'Open the bytes store',
+  'Load the stores',
+  'Start the media decoders',
+  'Load the corpus and Giphy',
+  'Follow the device',
+  'Compose the media pipeline',
+  'Open the outbox',
+  'Open the asset cache',
+  'Follow the pause policies',
+  'Load the emoji catalogue',
+  'Probe the glyphs',
+  'Make the emoji sources',
+  'Make the panel sources',
+  'Start the saver',
+  'Prepare the wallpaper artwork',
+  'Install the lab tools',
+  "Load the panel's collections",
+];
+
+/// The run failed at [step] (any, without one) with an error [error]
+/// matches.
+Matcher _failsWith(Matcher error, {String? step}) => throwsA(
+  isA<InitializationStepError>()
+      .having((failure) => failure.error, 'error', error)
+      .having((failure) => failure.step, 'step', step ?? anything),
+);
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   test('the panel\'s collections are loaded before it first opens', () async {
     // Loaded on the first open, every section showed a row of placeholders
     // and then jumped to its size.
-    final services = await createTestServices();
-    addTearDown(services.dispose);
+    final dependencies = await createTestDependencies();
+    addTearDown(dependencies.dispose);
 
-    final source = services.emojiPageSource;
+    final source = dependencies.emojiPageSource;
     expect(source.collections.value, isNotEmpty);
     for (final collection in source.collections.value) {
       expect(
@@ -108,16 +144,16 @@ void main() {
         'catalogue', () async {
       final log = <String>[];
 
-      final services = await AppServices.create(
-        // No transfer engine: it journals on disk, which a test has not.
-        outboxTransfers: FakeOutboxTransfers(),
-        keyValueStore: _LoggingStore(log),
-        assetLoader: (key) {
-          log.add('asset:${key.split('/').last}');
-          return rootBundle.loadString(key);
-        },
+      final dependencies = await $initializeDependencies(
+        environment: testEnvironment(
+          storage: _LoggingStore(log),
+          loader: (key) {
+            log.add('asset:${key.split('/').last}');
+            return rootBundle.loadString(key);
+          },
+        ),
       );
-      addTearDown(services.dispose);
+      addTearDown(dependencies.dispose);
 
       final firstAsset = log.indexWhere((entry) => entry.startsWith('asset:'));
       final lastRead = log.lastIndexWhere((entry) => entry.startsWith('kv:'));
@@ -126,9 +162,9 @@ void main() {
       expect(
         log.where((entry) => entry.startsWith('kv:')).toSet(),
         containsAll(<String>{
-          'kv:${AppServices.recentsNamespace}',
-          'kv:${AppServices.libraryNamespace}',
-          'kv:${AppServices.preferencesNamespace}',
+          'kv:${AppStores.recentsNamespace}',
+          'kv:${AppStores.libraryNamespace}',
+          'kv:${AppStores.preferencesNamespace}',
           'kv:panel_presentation',
         }),
       );
@@ -137,14 +173,14 @@ void main() {
     test('the stores arrive loaded: what an earlier launch saved is there '
         'when the sources are', () async {
       final storage = FakeKeyValueStore();
-      final first = await createTestServices(storage: storage);
+      final first = await createTestDependencies(storage: storage);
       await first.recents.record(
         const ContentKey.unicode('\u{1F44D}'),
         kind: SemanticKind.unicodeEmoji,
       );
       first.dispose();
 
-      final second = await createTestServices(storage: storage);
+      final second = await createTestDependencies(storage: storage);
       addTearDown(second.dispose);
 
       expect(second.recents.recents(SemanticKind.unicodeEmoji), [
@@ -162,11 +198,11 @@ void main() {
   group('the content library', () {
     test('keeps the host\'s limits: 5 favourite stickers, 200 saved GIFs, '
         '30 recent stickers', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
 
       expect(
-        services.library.limits,
+        dependencies.library.limits,
         const LibraryLimits(
           favouriteStickers: 5,
           savedGifs: 200,
@@ -177,7 +213,7 @@ void main() {
 
     test('arrives loaded: what an earlier launch kept is there', () async {
       final storage = FakeKeyValueStore();
-      final first = await createTestServices(storage: storage);
+      final first = await createTestDependencies(storage: storage);
       final sticker = LottieStickerPack.stickers.first.key;
       final gif = VideoStickerPack.gifs.first.key;
       final outcomes = [
@@ -190,7 +226,7 @@ void main() {
       ]);
       first.dispose();
 
-      final second = await createTestServices(storage: storage);
+      final second = await createTestDependencies(storage: storage);
       addTearDown(second.dispose);
 
       expect(second.library.favouriteStickers.value, [sticker]);
@@ -200,11 +236,11 @@ void main() {
 
   group('the pack source', () {
     test('serves a bundled pack by the id its stickers name', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
       final sticker = LottieStickerPack.stickers.first;
 
-      final lookup = await services.packs.lookup(sticker.descriptor.pack!);
+      final lookup = await dependencies.packs.lookup(sticker.descriptor.pack!);
 
       expect(lookup, PackLookup.found(LottieStickerPack.pack));
     });
@@ -218,11 +254,11 @@ void main() {
         bundle: rootBundle,
         directory: dir.path,
       );
-      final services = await createTestServices(corpus: corpus);
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies(corpus: corpus);
+      addTearDown(dependencies.dispose);
       final fox = corpus.packs.singleWhere((pack) => pack.folder == 'fox');
 
-      final lookup = await services.packs.lookup(
+      final lookup = await dependencies.packs.lookup(
         fox.stickers.single.descriptor.pack!,
       );
 
@@ -230,11 +266,11 @@ void main() {
     });
 
     test('answers not found for an id no source has', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
 
       expect(
-        await services.packs.lookup(const PackId('nowhere')),
+        await dependencies.packs.lookup(const PackId('nowhere')),
         PackLookup.notFound,
       );
     });
@@ -270,33 +306,37 @@ void main() {
       givenPressure = null;
     });
 
-    Future<AppServices> create({
+    // The app's cache in [root] when given; in memory without one.
+    Future<Dependencies> create({
       LottiePlaybackStarter? startLottie,
-      String? framesDirectory,
+      String? root,
       bool diskCache = true,
-    }) => AppServices.create(
-      // No transfer engine: it journals on disk, which a test has not.
-      outboxTransfers: FakeOutboxTransfers(),
-      keyValueStore: FakeKeyValueStore(),
-      assetLoader: rootBundle.loadString,
-      clipboard: FakeRichClipboard(),
-      startLottie: startLottie ?? start,
-      lottieFramesDirectory: Future.value(framesDirectory),
-      diskCache: diskCache,
-      // The platform's signals have no plugin here; their channel's error
-      // would land in whichever test runs then.
-      deviceSignals: FakeDeviceSignals(),
+    }) => $initializeDependencies(
+      environment: testEnvironment(
+        storage: FakeKeyValueStore(),
+        loader: rootBundle.loadString,
+        clipboard: FakeRichClipboard(),
+        startLottie: startLottie ?? start,
+        cacheDirectory: switch (root) {
+          final root? => (name) async => '$root/$name',
+          null => null,
+        },
+        diskCache: diskCache,
+        // The platform's signals have no plugin here; their channel's error
+        // would land in whichever test runs then.
+        deviceSignals: FakeDeviceSignals(),
+      ),
     );
 
     test('is started on the clock and the memory pressure the app shares, '
         'and registered for vector animation', () async {
-      final services = await create();
-      addTearDown(services.dispose);
+      final dependencies = await create();
+      addTearDown(dependencies.dispose);
 
-      expect(givenClock, same(services.assets.clock));
-      expect(givenPressure, same(services.memoryPressure));
+      expect(givenClock, same(dependencies.assets.clock));
+      expect(givenPressure, same(dependencies.memoryPressure));
       final sticker = LottieStickerPack.stickers.first;
-      final binding = services.assets.attach(
+      final binding = dependencies.assets.attach(
         sticker.key,
         const AssetSpec(pixelWidth: 128, pixelHeight: 128),
         const AssetProfile(animate: true),
@@ -318,41 +358,42 @@ void main() {
       addTearDown(without.dispose);
       expect(givenCacheDirectory, isNull);
 
-      final with_ = await create(framesDirectory: '/cache/media/lottie_frames');
+      final root = Directory.systemTemp.createTempSync('lottie_frames');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final with_ = await create(root: root.path);
       addTearDown(with_.dispose);
-      expect(givenCacheDirectory, '/cache/media/lottie_frames');
+      expect(givenCacheDirectory, '${root.path}/media/lottie_frames');
       expect(givenBytesStore, isNotNull);
     });
 
     test('is given no cache directory when the disk caches are off', () async {
-      final services = await create(
-        framesDirectory: '/cache/media/lottie_frames',
-        diskCache: false,
-      );
-      addTearDown(services.dispose);
+      final root = Directory.systemTemp.createTempSync('lottie_frames');
+      addTearDown(() => root.deleteSync(recursive: true));
+      final dependencies = await create(root: root.path, diskCache: false);
+      addTearDown(dependencies.dispose);
 
       expect(givenCacheDirectory, isNull);
     });
 
-    test('is closed once, when the services are disposed', () async {
-      final services = await create();
+    test('is closed once, when the dependencies are disposed', () async {
+      final dependencies = await create();
 
-      services.dispose();
-      services.dispose();
+      dependencies.dispose();
+      dependencies.dispose();
 
       expect(closed, 1);
     });
 
     test('is closed when a later step fails the boot', () async {
       await expectLater(
-        AppServices.create(
-          // No transfer engine: it journals on disk, which a test has not.
-          outboxTransfers: FakeOutboxTransfers(),
-          keyValueStore: FakeKeyValueStore(),
-          assetLoader: (key) async => throw StateError('no catalogue'),
-          startLottie: start,
+        $initializeDependencies(
+          environment: testEnvironment(
+            storage: FakeKeyValueStore(),
+            loader: (key) async => throw StateError('no catalogue'),
+            startLottie: start,
+          ),
         ),
-        throwsStateError,
+        _failsWith(isStateError),
       );
 
       expect(closed, 1);
@@ -379,11 +420,11 @@ void main() {
         shutdown: [() async => throw StateError('engine would not close')],
       );
 
-      test('is reported once when the services are disposed', () async {
-        final services = await create(startLottie: failing);
+      test('is reported once when the dependencies are disposed', () async {
+        final dependencies = await create(startLottie: failing);
 
-        services.dispose();
-        services.dispose();
+        dependencies.dispose();
+        dependencies.dispose();
         await Future<void>.delayed(Duration.zero);
 
         expect(reported, hasLength(1));
@@ -392,16 +433,16 @@ void main() {
 
       test('is reported once when a later step fails the boot', () async {
         await expectLater(
-          AppServices.create(
-            // No transfer engine: it journals on disk, which a test has not.
-            outboxTransfers: FakeOutboxTransfers(),
-            keyValueStore: FakeKeyValueStore(),
-            assetLoader: (key) async => throw StateError('no catalogue'),
-            startLottie: failing,
-            // As above: only the Lottie close may be reported.
-            deviceSignals: FakeDeviceSignals(),
+          $initializeDependencies(
+            environment: testEnvironment(
+              storage: FakeKeyValueStore(),
+              loader: (key) async => throw StateError('no catalogue'),
+              startLottie: failing,
+              // As above: only the Lottie close may be reported.
+              deviceSignals: FakeDeviceSignals(),
+            ),
           ),
-          throwsStateError,
+          _failsWith(isStateError),
         );
         await Future<void>.delayed(Duration.zero);
 
@@ -412,7 +453,7 @@ void main() {
 
     test('is left unregistered when the platform has none: the app boots '
         'and its other packs still play', () async {
-      final services = await create(
+      final dependencies = await create(
         startLottie:
             ({
               required clock,
@@ -422,11 +463,11 @@ void main() {
               bytesStore,
             }) async => null,
       );
-      addTearDown(services.dispose);
+      addTearDown(dependencies.dispose);
 
-      expect(services.assets.clock, isNotNull);
+      expect(dependencies.assets.clock, isNotNull);
       expect(decoder.decodes, isEmpty);
-      expect(services.emojiPageSource.collections.value, isNotEmpty);
+      expect(dependencies.emojiPageSource.collections.value, isNotEmpty);
     });
   });
 
@@ -454,18 +495,18 @@ void main() {
       givenPressure = null;
     });
 
-    Future<AppServices> create({VideoPlaybackStarter? startVideo}) =>
-        createTestServices(startVideo: startVideo ?? start);
+    Future<Dependencies> create({VideoPlaybackStarter? startVideo}) =>
+        createTestDependencies(startVideo: startVideo ?? start);
 
     test('is started on the clock and the memory pressure the app shares, '
         'and registered for video', () async {
-      final services = await create();
-      addTearDown(services.dispose);
+      final dependencies = await create();
+      addTearDown(dependencies.dispose);
 
-      expect(givenClock, same(services.assets.clock));
-      expect(givenPressure, same(services.memoryPressure));
+      expect(givenClock, same(dependencies.assets.clock));
+      expect(givenPressure, same(dependencies.memoryPressure));
       final item = VideoStickerPack.stickers.first;
-      final binding = services.assets.attach(
+      final binding = dependencies.assets.attach(
         item.key,
         const AssetSpec(pixelWidth: 128, pixelHeight: 128),
         const AssetProfile(animate: true),
@@ -481,33 +522,33 @@ void main() {
       );
     });
 
-    test('is closed once, when the services are disposed', () async {
-      final services = await create();
+    test('is closed once, when the dependencies are disposed', () async {
+      final dependencies = await create();
 
-      services.dispose();
-      services.dispose();
+      dependencies.dispose();
+      dependencies.dispose();
 
       expect(closed, 1);
     });
 
     test('is closed when a later step fails the boot', () async {
       await expectLater(
-        AppServices.create(
-          // No transfer engine: it journals on disk, which a test has not.
-          outboxTransfers: FakeOutboxTransfers(),
-          keyValueStore: FakeKeyValueStore(),
-          assetLoader: (key) async => throw StateError('no catalogue'),
-          startLottie:
-              ({
-                required clock,
-                required memoryPressure,
-                textures,
-                cacheDirectory,
-                bytesStore,
-              }) async => null,
-          startVideo: start,
+        $initializeDependencies(
+          environment: testEnvironment(
+            storage: FakeKeyValueStore(),
+            loader: (key) async => throw StateError('no catalogue'),
+            startLottie:
+                ({
+                  required clock,
+                  required memoryPressure,
+                  textures,
+                  cacheDirectory,
+                  bytesStore,
+                }) async => null,
+            startVideo: start,
+          ),
         ),
-        throwsStateError,
+        _failsWith(isStateError),
       );
 
       expect(closed, 1);
@@ -515,14 +556,14 @@ void main() {
 
     test('is left unregistered when the platform has none: the app boots '
         'and its other packs still play', () async {
-      final services = await create(
+      final dependencies = await create(
         startVideo:
             ({required clock, required memoryPressure, textures}) async => null,
       );
-      addTearDown(services.dispose);
+      addTearDown(dependencies.dispose);
 
       expect(decoder.decodes, isEmpty);
-      expect(services.emojiPageSource.collections.value, isNotEmpty);
+      expect(dependencies.emojiPageSource.collections.value, isNotEmpty);
     });
   });
 
@@ -531,28 +572,28 @@ void main() {
     // library: they decode with the Lottie decoder absent, as on the web.
     test('is registered beside the animated image one, with no Lottie '
         'decoder', () async {
-      final services = await AppServices.create(
-        // No transfer engine: it journals on disk, which a test has not.
-        outboxTransfers: FakeOutboxTransfers(),
-        keyValueStore: FakeKeyValueStore(),
-        assetLoader: rootBundle.loadString,
-        clipboard: FakeRichClipboard(),
-        startLottie:
-            ({
-              required clock,
-              required memoryPressure,
-              textures,
-              cacheDirectory,
-              bytesStore,
-            }) async => null,
+      final dependencies = await $initializeDependencies(
+        environment: testEnvironment(
+          storage: FakeKeyValueStore(),
+          loader: rootBundle.loadString,
+          clipboard: FakeRichClipboard(),
+          startLottie:
+              ({
+                required clock,
+                required memoryPressure,
+                textures,
+                cacheDirectory,
+                bytesStore,
+              }) async => null,
+        ),
       );
-      addTearDown(services.dispose);
+      addTearDown(dependencies.dispose);
 
       for (final (key, animated) in [
         (StaticStickerPack.stickers.first.key, false),
         (AnimatedEmojiPack.emoji.first.key, true),
       ]) {
-        final binding = services.assets.attach(
+        final binding = dependencies.assets.attach(
           key,
           const AssetSpec(pixelWidth: 96, pixelHeight: 96),
           const AssetProfile(animate: true),
@@ -572,43 +613,175 @@ void main() {
     });
   });
 
-  group('a step that fails', () {
-    test('frees what the earlier steps made and rethrows', () async {
+  group('the steps', () {
+    test("run in their order, each timed, and only the app's when the run "
+        'does not own the process', () async {
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
+
+      expect([
+        for (final step in dependencies.initializationMetrics.steps) step.name,
+      ], _steps);
+    });
+
+    test('a step that fails names itself, frees what the earlier steps made '
+        'and rethrows once every close has settled', () async {
+      // What the environment hands in is the test's, made before the watch.
+      final environment = testEnvironment(
+        loader: (key) async => throw StateError('no catalogue'),
+      );
       final watch = DisposalWatch();
       addTearDown(watch.stop);
 
       await expectLater(
-        AppServices.create(
-          // No transfer engine: it journals on disk, which a test has not.
-          outboxTransfers: FakeOutboxTransfers(),
-          keyValueStore: FakeKeyValueStore(),
-          assetLoader: (key) async => throw StateError('no catalogue'),
-        ),
-        throwsStateError,
+        $initializeDependencies(environment: environment),
+        _failsWith(isStateError, step: 'Load the emoji catalogue'),
       );
-      // The boot fails once every close has settled.
       expect(watch.undisposed, isEmpty);
     });
 
-    test(
-      'is the same whichever step it is: a store that cannot be read',
-      () async {
+    test('a store that cannot be read fails its step the same way', () async {
+      final environment = testEnvironment(storage: _FailingStore());
+      final watch = DisposalWatch();
+      addTearDown(watch.stop);
+
+      await expectLater(
+        $initializeDependencies(environment: environment),
+        _failsWith(
+          isA<ParallelWaitError<Object?, Object?>>(),
+          step: 'Load the stores',
+        ),
+      );
+      expect(watch.undisposed, isEmpty);
+    });
+
+    for (final step in _steps) {
+      test('a failure at "$step" frees everything made before it', () async {
+        var lottieClosed = 0;
+        final environment = testEnvironment(
+          startLottie:
+              ({
+                required clock,
+                required memoryPressure,
+                textures,
+                cacheDirectory,
+                bytesStore,
+              }) async => LottiePlayback(
+                decoder: FakeDecoder(),
+                shutdown: [() async => lottieClosed++],
+              ),
+        );
         final watch = DisposalWatch();
         addTearDown(watch.stop);
 
         await expectLater(
-          AppServices.create(
-            // No transfer engine: it journals on disk, which a test has not.
-            outboxTransfers: FakeOutboxTransfers(),
-            keyValueStore: _FailingStore(),
-            assetLoader: rootBundle.loadString,
+          $initializeDependencies(
+            environment: environment,
+            beforeStep: (name) {
+              if (name == step) throw StateError('failed at $name');
+            },
           ),
-          throwsA(isA<ParallelWaitError<Object?, Object?>>()),
+          _failsWith(isStateError, step: step),
         );
 
         expect(watch.undisposed, isEmpty);
-      },
-    );
+        final lottieMade =
+            _steps.indexOf(step) > _steps.indexOf('Start the media decoders');
+        expect(lottieClosed, lottieMade ? 1 : 0);
+      });
+    }
+  });
+
+  group('disposal order', () {
+    test('is the reverse of the order things were made: the decoder closes '
+        'after the scope that drew with it', () async {
+      final events = <String>[];
+      late Dependencies dependencies;
+      bool scopeClosed() {
+        try {
+          dependencies.assets
+              .attach(
+                const ContentKey.document('1'),
+                const AssetSpec(pixelWidth: 8, pixelHeight: 8),
+                const AssetProfile(),
+              )
+              .detach();
+          return false;
+          // A closed scope refuses an attach.
+          // ignore: avoid_catching_errors
+        } on StateError {
+          return true;
+        }
+      }
+
+      dependencies = await createTestDependencies(
+        startLottie:
+            ({
+              required clock,
+              required memoryPressure,
+              textures,
+              cacheDirectory,
+              bytesStore,
+            }) async => LottiePlayback(
+              decoder: FakeDecoder(),
+              shutdown: [
+                () async =>
+                    events.add('lottie, scope closed: ${scopeClosed()}'),
+              ],
+            ),
+      );
+
+      dependencies.dispose();
+      await pumpEventQueue();
+
+      expect(events, ['lottie, scope closed: true']);
+      expect(dependencies.isDisposed, isTrue);
+    });
+
+    test('a close that waits for the ones made after it starts once they '
+        'have settled; the others start at once', () async {
+      final stack = TeardownStack();
+      final events = <String>[];
+      final outboxClosing = Completer<void>();
+      stack
+        ..addAsync(
+          'the store',
+          () async => events.add('store'),
+          afterDependents: true,
+        )
+        ..add(() => events.add('clock'))
+        ..addAsync('the decoder', () async => events.add('decoder'))
+        ..addAsync(
+          'the outbox',
+          () => outboxClosing.future.then((_) => events.add('outbox')),
+        );
+
+      stack.dispose();
+      expect(events, [
+        'decoder',
+        'clock',
+      ], reason: 'the outbox is still closing; the store waits for it');
+
+      outboxClosing.complete();
+      await pumpEventQueue();
+      expect(events, ['decoder', 'clock', 'outbox', 'store']);
+    });
+
+    test('unwinding closes one after the other, each awaited', () async {
+      final stack = TeardownStack();
+      final events = <String>[];
+      stack
+        ..add(() => events.add('first made'))
+        ..addAsync('the second', () async {
+          await Future<void>.delayed(Duration.zero);
+          events.add('second made');
+        })
+        ..add(() => events.add('third made'));
+
+      await stack.unwind();
+
+      expect(events, ['third made', 'second made', 'first made']);
+    });
   });
 
   group('the pause policies', () {
@@ -620,53 +793,53 @@ void main() {
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
     });
 
-    Set<PlaybackPauseLayer> layers(AppServices services) =>
-        services.assets.clock.pausedLayers;
+    Set<PlaybackPauseLayer> layers(Dependencies dependencies) =>
+        dependencies.assets.clock.pausedLayers;
 
     test('on a desktop the window losing focus pauses the shared clock and '
         'getting it back resumes', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      expect(layers(services), isEmpty);
+      expect(layers(dependencies), isEmpty);
 
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      expect(layers(services), {PlaybackPauseLayer.appInactive});
-      expect(services.assets.clock.isPaused, isTrue);
+      expect(layers(dependencies), {PlaybackPauseLayer.appInactive});
+      expect(dependencies.assets.clock.isPaused, isTrue);
 
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      expect(layers(services), isEmpty);
+      expect(layers(dependencies), isEmpty);
     });
 
     test('on a phone a system sheet over the app (focus lost, still shown) '
         'leaves playback alone', () async {
       debugDefaultTargetPlatformOverride = TargetPlatform.android;
       addTearDown(() => debugDefaultTargetPlatformOverride = null);
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
       binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
-      expect(layers(services), isEmpty);
-      expect(services.assets.clock.isPaused, isFalse);
+      expect(layers(dependencies), isEmpty);
+      expect(dependencies.assets.clock.isPaused, isFalse);
 
       binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-      expect(layers(services), isEmpty);
+      expect(layers(dependencies), isEmpty);
     });
 
     test(
       'minimising pauses it twice over, and restoring clears both',
       () async {
-        final services = await createTestServices();
-        addTearDown(services.dispose);
+        final dependencies = await createTestDependencies();
+        addTearDown(dependencies.dispose);
         binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
 
         binding
           ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
           ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-        expect(layers(services), {
+        expect(layers(dependencies), {
           PlaybackPauseLayer.appInactive,
           PlaybackPauseLayer.surfaceHidden,
         });
@@ -674,51 +847,51 @@ void main() {
         binding
           ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
           ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
-        expect(layers(services), isEmpty);
+        expect(layers(dependencies), isEmpty);
       },
     );
 
     test('the low power switch drives its layer: nothing in the example '
         'detects battery saving', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
-      expect(services.lowPower.value, isFalse);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
+      expect(dependencies.lowPower.value, isFalse);
 
-      services.lowPower.value = true;
-      expect(layers(services), {PlaybackPauseLayer.lowPower});
+      dependencies.lowPower.value = true;
+      expect(layers(dependencies), {PlaybackPauseLayer.lowPower});
 
-      services.lowPower.value = false;
-      expect(layers(services), isEmpty);
+      dependencies.lowPower.value = false;
+      expect(layers(dependencies), isEmpty);
     });
 
     test('the system reduced-motion setting is reported on its layer but '
         'does not stop playback', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
       addTearDown(
         binding.platformDispatcher.clearAccessibilityFeaturesTestValue,
       );
 
       binding.platformDispatcher.accessibilityFeaturesTestValue =
           FakeAccessibilityFeatures.allOn;
-      expect(layers(services), {PlaybackPauseLayer.reducedMotion});
-      expect(services.assets.clock.isPaused, isFalse);
+      expect(layers(dependencies), {PlaybackPauseLayer.reducedMotion});
+      expect(dependencies.assets.clock.isPaused, isFalse);
 
       binding.platformDispatcher.clearAccessibilityFeaturesTestValue();
-      expect(layers(services), isEmpty);
+      expect(layers(dependencies), isEmpty);
     });
 
-    test('disposing the services gives the clock back running', () async {
-      final services = await createTestServices();
-      final clock = services.assets.clock;
+    test('disposing the dependencies gives the clock back running', () async {
+      final dependencies = await createTestDependencies();
+      final clock = dependencies.assets.clock;
       binding
         ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
         ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
-      services.lowPower.value = true;
-      services.activity.holdOverlay();
+      dependencies.lowPower.value = true;
+      dependencies.activity.holdOverlay();
       expect(clock.pausedLayers, hasLength(4));
 
-      services.dispose();
+      dependencies.dispose();
 
       expect(clock.pausedLayers, isEmpty);
     });
@@ -727,14 +900,14 @@ void main() {
   group('what a screen reader says', () {
     test('every emoji the grid shows carries a spoken name in the app '
         'language', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
       // The first section after the recents.
-      final first = services.emojiSource.collections.value[1].id;
-      await services.emojiSource.load(first);
+      final first = dependencies.emojiSource.collections.value[1].id;
+      await dependencies.emojiSource.load(first);
 
       final loaded =
-          services.emojiSource.collections.value
+          dependencies.emojiSource.collections.value
                   .firstWhere((c) => c.id == first)
                   .contents
               as CollectionContents$Loaded;
@@ -751,49 +924,64 @@ void main() {
   });
 
   group('the atlas plan', () {
-    Future<(AppServices, List<Collection>)> loaded() async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
-      for (final collection in services.emojiSource.collections.value) {
-        await services.emojiSource.load(collection.id);
+    Future<(Dependencies, List<Collection>)> loaded() async {
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
+      for (final collection in dependencies.emojiSource.collections.value) {
+        await dependencies.emojiSource.load(collection.id);
       }
       // Loaded is published a microtask after the ask.
       await Future<void>.delayed(Duration.zero);
-      return (services, services.emojiSource.collections.value);
+      return (dependencies, dependencies.emojiSource.collections.value);
     }
 
     test('lists every catalogue entry once, in palette order', () async {
-      final (services, collections) = await loaded();
+      final (dependencies, collections) = await loaded();
 
-      final plan = services.planGlyphs(collections);
+      final plan = EmojiPanelPage.planGlyphs(
+        collections,
+        catalog: dependencies.catalog,
+        emojiSource: dependencies.emojiSource,
+      );
 
       expect(plan, isNotNull);
       expect(plan!.glyphs, [
-        for (final entry in services.catalog.entries) entry.base.sequence,
+        for (final entry in dependencies.catalog.entries) entry.base.sequence,
       ]);
     });
 
     test('plans a chosen skin tone in the place of its emoji', () async {
-      final (services, _) = await loaded();
-      final entry = services.catalog.entries.firstWhere(
+      final (dependencies, _) = await loaded();
+      final entry = dependencies.catalog.entries.firstWhere(
         (entry) => entry.hasToneVariants,
       );
-      final place = services.catalog.entries.indexOf(entry);
+      final place = dependencies.catalog.entries.indexOf(entry);
 
-      await services.emojiSource.chooseVariant(entry, entry.variants.first.key);
-      final plan = services.planGlyphs(services.emojiSource.collections.value);
+      await dependencies.emojiSource.chooseVariant(
+        entry,
+        entry.variants.first.key,
+      );
+      final plan = EmojiPanelPage.planGlyphs(
+        dependencies.emojiSource.collections.value,
+        catalog: dependencies.catalog,
+        emojiSource: dependencies.emojiSource,
+      );
 
       expect(plan!.glyphs[place], entry.variants.first.key.sequence);
       expect(plan.glyphs, isNot(contains(entry.base.sequence)));
-      expect(plan.glyphs.length, services.catalog.entries.length);
+      expect(plan.glyphs.length, dependencies.catalog.entries.length);
     });
 
     test('there is none while a collection is still loading', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
 
       expect(
-        services.planGlyphs(services.emojiSource.collections.value),
+        EmojiPanelPage.planGlyphs(
+          dependencies.emojiSource.collections.value,
+          catalog: dependencies.catalog,
+          emojiSource: dependencies.emojiSource,
+        ),
         isNull,
       );
     });
@@ -809,32 +997,34 @@ void main() {
 
     // Services with Giphy over a client that answers every file with one
     // byte, every disk tier given a folder under [dir].
-    Future<AppServices> create({required bool diskCache}) async {
-      final services = await AppServices.create(
-        // No transfer engine: it journals on disk, which a test has not.
-        outboxTransfers: FakeOutboxTransfers(),
-        keyValueStore: FakeKeyValueStore(),
-        assetLoader: rootBundle.loadString,
-        clipboard: FakeRichClipboard(),
-        startLottie:
-            ({
-              required clock,
-              required memoryPressure,
-              textures,
-              cacheDirectory,
-              bytesStore,
-            }) async => null,
-        startVideo:
-            ({required clock, required memoryPressure, textures}) async => null,
-        glyphCache: GlyphCacheStore.forPlatform('${dir.path}/glyphs'),
-        giphyApiKey: 'test-key',
-        giphyHttpClient: MockClient((_) async => http.Response.bytes([1], 200)),
-        lottieFramesDirectory: Future.value('${dir.path}/media/lottie_frames'),
-        bytesCacheDirectory: Future.value('${dir.path}/http_bytes'),
-        diskCache: diskCache,
+    Future<Dependencies> create({required bool diskCache}) async {
+      final dependencies = await $initializeDependencies(
+        environment: testEnvironment(
+          storage: FakeKeyValueStore(),
+          loader: rootBundle.loadString,
+          clipboard: FakeRichClipboard(),
+          startLottie:
+              ({
+                required clock,
+                required memoryPressure,
+                textures,
+                cacheDirectory,
+                bytesStore,
+              }) async => null,
+          startVideo:
+              ({required clock, required memoryPressure, textures}) async =>
+                  null,
+          glyphCache: GlyphCacheStore.forPlatform('${dir.path}/glyphs'),
+          giphyApiKey: 'test-key',
+          giphyHttpClient: MockClient(
+            (_) async => http.Response.bytes([1], 200),
+          ),
+          cacheDirectory: (name) async => '${dir.path}/$name',
+          diskCache: diskCache,
+        ),
       );
-      addTearDown(services.dispose);
-      return services;
+      addTearDown(dependencies.dispose);
+      return dependencies;
     }
 
     final clip = GiphyClip(
@@ -847,8 +1037,8 @@ void main() {
     );
 
     // Fetches the still and the file of [clip], as the pipeline would.
-    Future<void> fetch(AppServices services) async {
-      final giphy = services.giphy!..remember([clip]);
+    Future<void> fetch(Dependencies dependencies) async {
+      final giphy = dependencies.giphy!..remember([clip]);
       await giphy.prepareStills([clip], within: const Duration(seconds: 1));
       await giphy
           .fetcher(otherwise: const _NoFetcher())
@@ -872,11 +1062,11 @@ void main() {
     }
 
     test('keep what was fetched when on', () async {
-      final services = await create(diskCache: true);
+      final dependencies = await create(diskCache: true);
 
-      await fetch(services);
+      await fetch(dependencies);
 
-      expect(services.glyphCache, isNotNull);
+      expect(dependencies.glyphCache, isNotNull);
       // A fetch does not wait for its disk write, so wait for the files the
       // bytes store keeps under the clip's media key rather than a fixed
       // time: its still and its file.
@@ -892,11 +1082,11 @@ void main() {
     test(
       'are all off with the switch: no glyph pages, no Giphy files',
       () async {
-        final services = await create(diskCache: false);
+        final dependencies = await create(diskCache: false);
 
-        await fetch(services);
+        await fetch(dependencies);
 
-        expect(services.glyphCache, isNull);
+        expect(dependencies.glyphCache, isNull);
         expect(await files(), isEmpty);
       },
     );
@@ -909,10 +1099,10 @@ void main() {
 
     test('list the favourite and the recent stickers, then the bundled '
         'demo packs, installed on the first run', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
 
-      expect(ids(services.stickerPageSource), [
+      expect(ids(dependencies.stickerPageSource), [
         CollectionId.faved,
         CollectionId.recent,
         CollectionId.set(LottieStickerPack.packId.value),
@@ -923,7 +1113,7 @@ void main() {
 
     test('a removed demo pack stays removed on the next run', () async {
       final storage = FakeKeyValueStore();
-      final first = await createTestServices(storage: storage);
+      final first = await createTestDependencies(storage: storage);
       first.library.apply(
         const LibraryEdit.removePack(
           LottieStickerPack.packId,
@@ -932,7 +1122,7 @@ void main() {
       );
       first.dispose();
 
-      final second = await createTestServices(storage: storage);
+      final second = await createTestDependencies(storage: storage);
       addTearDown(second.dispose);
 
       expect(
@@ -943,31 +1133,33 @@ void main() {
 
     test('the emoji page lists the shipped emoji pack as installed, and '
         'loses it when it is removed', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
       const pack = CollectionId.set('noto_animated_emoji');
 
-      expect(ids(services.emojiPageSource), contains(pack));
+      expect(ids(dependencies.emojiPageSource), contains(pack));
       expect(
-        services.library.installStateOf(const PackId('noto_animated_emoji')),
+        dependencies.library.installStateOf(
+          const PackId('noto_animated_emoji'),
+        ),
         PackInstallState.installed,
       );
 
-      services.library.apply(
+      dependencies.library.apply(
         const LibraryEdit.removePack(
           PackId('noto_animated_emoji'),
           PackKind.emoji,
         ),
       );
 
-      expect(ids(services.emojiPageSource), isNot(contains(pack)));
+      expect(ids(dependencies.emojiPageSource), isNot(contains(pack)));
     });
 
     test(
       'the shipped packs are installed once: one removed stays removed',
       () async {
         final storage = FakeKeyValueStore();
-        final first = await createTestServices(storage: storage);
+        final first = await createTestDependencies(storage: storage);
         first.library.apply(
           const LibraryEdit.removePack(
             PackId('noto_animated_emoji'),
@@ -979,7 +1171,7 @@ void main() {
         // after it lands.
         await pumpEventQueue();
 
-        final second = await createTestServices(storage: storage);
+        final second = await createTestDependencies(storage: storage);
         addTearDown(second.dispose);
 
         expect(
@@ -999,58 +1191,58 @@ void main() {
         bundle: rootBundle,
         directory: dir.path,
       );
-      final services = await createTestServices(corpus: corpus);
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies(corpus: corpus);
+      addTearDown(dependencies.dispose);
 
       // Pick the on-disk pack by folder: a developer may have linked corpus
       // files into the (gitignored) bundled assets folder, which add packs.
       final fox = corpus.packs.singleWhere((pack) => pack.folder == 'fox');
-      expect(ids(services.stickerPageSource), [
+      expect(ids(dependencies.stickerPageSource), [
         CollectionId.faved,
         CollectionId.recent,
         for (final pack in corpus.packs) pack.id,
         for (final id in const ['demo_lottie', 'demo_still', 'demo_video'])
           CollectionId.set(id),
       ]);
-      expect(ids(services.stickerPageSource), contains(fox.id));
-      expect(services.describe(fox.stickers.single.key), isNotNull);
+      expect(ids(dependencies.stickerPageSource), contains(fox.id));
+      expect(dependencies.describe(fox.stickers.single.key), isNotNull);
     });
 
     test('list Giphy\'s trending after the recents when there is a key, and '
         'no bundled clips', () async {
-      final services = await createTestServices(
+      final dependencies = await createTestDependencies(
         giphyApiKey: 'test-key',
         giphyHttpClient: MockClient((_) async => http.Response('', 503)),
       );
-      addTearDown(services.dispose);
+      addTearDown(dependencies.dispose);
 
-      expect(ids(services.gifPageSource), [
+      expect(ids(dependencies.gifPageSource), [
         CollectionId.recent,
         GiphyGifSource.id,
       ]);
-      expect(services.gifSearch, isNotNull);
-      expect(services.giphy, isNotNull);
+      expect(dependencies.gifSearch, isNotNull);
+      expect(dependencies.giphy, isNotNull);
     });
 
     test('suggest Giphy\'s trending alone to a search with no text', () async {
-      final services = await createTestServices(
+      final dependencies = await createTestDependencies(
         giphyApiKey: 'test-key',
         giphyHttpClient: MockClient((_) async => http.Response('', 503)),
       );
-      addTearDown(services.dispose);
+      addTearDown(dependencies.dispose);
 
-      expect(ids(services.gifSuggestions!), [GiphyGifSource.id]);
+      expect(ids(dependencies.gifSuggestions!), [GiphyGifSource.id]);
     });
 
     test('list the recent GIFs alone without a key: no search, no bundled '
         'clips', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
 
-      expect(ids(services.gifPageSource), [CollectionId.recent]);
-      expect(services.gifSearch, isNull);
-      expect(services.gifSuggestions, isNull);
-      expect(services.giphy, isNull);
+      expect(ids(dependencies.gifPageSource), [CollectionId.recent]);
+      expect(dependencies.gifSearch, isNull);
+      expect(dependencies.gifSuggestions, isNull);
+      expect(dependencies.giphy, isNull);
     });
 
     List<ContentKey> keysOf(CollectionSource source, CollectionId id) =>
@@ -1065,15 +1257,20 @@ void main() {
 
     test('show a sent sticker as a recent once the host commits, not '
         'before', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
       final sticker = LottieStickerPack.stickers.first;
 
-      services.library.apply(LibraryEdit.addRecentSticker(sticker.key));
-      expect(keysOf(services.stickerPageSource, CollectionId.recent), isEmpty);
+      dependencies.library.apply(LibraryEdit.addRecentSticker(sticker.key));
+      expect(
+        keysOf(dependencies.stickerPageSource, CollectionId.recent),
+        isEmpty,
+      );
 
-      services.commitShownLists();
-      expect(keysOf(services.stickerPageSource, CollectionId.recent), [
+      dependencies
+        ..recentsShown.commit()
+        ..libraryShown.commit();
+      expect(keysOf(dependencies.stickerPageSource, CollectionId.recent), [
         sticker.key,
       ]);
     });
@@ -1081,44 +1278,57 @@ void main() {
     test(
       'list the favourite stickers, and not again among the recents',
       () async {
-        final services = await createTestServices();
-        addTearDown(services.dispose);
+        final dependencies = await createTestDependencies();
+        addTearDown(dependencies.dispose);
         final star = LottieStickerPack.stickers.first.key;
         final sun = StaticStickerPack.stickers.first.key;
 
-        services.library
+        dependencies.library
           ..apply(LibraryEdit.addRecentSticker(star))
           ..apply(LibraryEdit.addRecentSticker(sun))
           ..apply(LibraryEdit.favouriteSticker(star));
-        services.commitShownLists();
+        dependencies
+          ..recentsShown.commit()
+          ..libraryShown.commit();
 
-        expect(keysOf(services.stickerPageSource, CollectionId.faved), [star]);
-        expect(keysOf(services.stickerPageSource, CollectionId.recent), [sun]);
+        expect(keysOf(dependencies.stickerPageSource, CollectionId.faved), [
+          star,
+        ]);
+        expect(keysOf(dependencies.stickerPageSource, CollectionId.recent), [
+          sun,
+        ]);
       },
     );
 
     test('list the saved GIFs as the GIF page\'s recents, apart from the '
         'stickers', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
       final clip = VideoStickerPack.clips.first;
 
-      services.library.apply(LibraryEdit.saveGif(clip.key));
-      services.commitShownLists();
+      dependencies.library.apply(LibraryEdit.saveGif(clip.key));
+      dependencies
+        ..recentsShown.commit()
+        ..libraryShown.commit();
 
-      expect(keysOf(services.gifPageSource, CollectionId.recent), [clip.key]);
-      expect(keysOf(services.stickerPageSource, CollectionId.recent), isEmpty);
+      expect(keysOf(dependencies.gifPageSource, CollectionId.recent), [
+        clip.key,
+      ]);
+      expect(
+        keysOf(dependencies.stickerPageSource, CollectionId.recent),
+        isEmpty,
+      );
     });
   });
 
   group('the emoji page source', () {
     test('lists the animated emoji pack after the catalogue\'s categories, '
         'and no sticker pack', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
 
       final ids = [
-        for (final collection in services.emojiPageSource.collections.value)
+        for (final collection in dependencies.emojiPageSource.collections.value)
           collection.id,
       ];
       expect(ids.first, CollectionId.recent);
@@ -1135,23 +1345,23 @@ void main() {
 
     test('lists an animated emoji in the recents, described, beside the '
         'unicode ones', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
       final rocket = AnimatedEmojiPack.emoji.last;
-      await services.recents.record(
+      await dependencies.recents.record(
         const ContentKey.unicode('😀'),
         kind: SemanticKind.unicodeEmoji,
       );
-      await services.recents.record(
+      await dependencies.recents.record(
         rocket.key,
         kind: SemanticKind.unicodeEmoji,
       );
-      services.recentsShown.commit();
+      dependencies.recentsShown.commit();
 
-      await services.emojiPageSource.load(CollectionId.recent);
+      await dependencies.emojiPageSource.load(CollectionId.recent);
       await Future<void>.delayed(Duration.zero);
 
-      final recents = services.emojiPageSource.collections.value.first;
+      final recents = dependencies.emojiPageSource.collections.value.first;
       final items = (recents.contents as CollectionContents$Loaded).items;
       expect(items.map((item) => item.key), [
         rocket.key,
@@ -1164,24 +1374,24 @@ void main() {
   group('loading stages', () {
     test('an SVG document\'s preview never downloads: the scope shows only '
         'what is already here', () async {
-      final services = await createTestServices();
-      addTearDown(services.dispose);
+      final dependencies = await createTestDependencies();
+      addTearDown(dependencies.dispose);
       const document = MediaDescriptor(
         key: MediaKey.remote('doc'),
         kind: MediaKind.vectorImage,
         byteSize: 2048,
       );
 
-      expect(services.assets.autoDownload, same(services.autoDownload));
+      expect(dependencies.assets.autoDownload, same(dependencies.autoDownload));
       expect(
-        services.autoDownload.decide(
+        dependencies.autoDownload.decide(
           document,
           SvgDocumentPreview.downloadContext,
         ),
         AutoDownload.manual,
       );
       expect(
-        services.autoDownload.decide(document, AutoDownloadContext.groups),
+        dependencies.autoDownload.decide(document, AutoDownloadContext.groups),
         AutoDownload.now,
       );
     });
@@ -1190,21 +1400,21 @@ void main() {
         'device\'s network class', () async {
       final signals = FakeDeviceSignals(network: NetworkClass.metered);
       addTearDown(signals.dispose);
-      final services = await AppServices.create(
-        // No transfer engine: it journals on disk, which a test has not.
-        outboxTransfers: FakeOutboxTransfers(),
-        keyValueStore: FakeKeyValueStore(),
-        assetLoader: rootBundle.loadString,
-        clipboard: FakeRichClipboard(),
-        deviceSignals: signals,
+      final dependencies = await $initializeDependencies(
+        environment: testEnvironment(
+          storage: FakeKeyValueStore(),
+          loader: rootBundle.loadString,
+          clipboard: FakeRichClipboard(),
+          deviceSignals: signals,
+        ),
       );
-      addTearDown(services.dispose);
+      addTearDown(dependencies.dispose);
 
-      expect(services.assets.autoDownload, same(services.autoDownload));
+      expect(dependencies.assets.autoDownload, same(dependencies.autoDownload));
       // A 12 MB clip on a metered network: over the metered limit, a
       // playable head only (it would download whole on an unmetered one).
       expect(
-        services.autoDownload.decide(
+        dependencies.autoDownload.decide(
           const MediaDescriptor(
             key: MediaKey.remote('clip'),
             kind: MediaKind.video,
@@ -1216,7 +1426,7 @@ void main() {
       );
       // A clip of unknown size waits for the user, a sticker never does.
       expect(
-        services.autoDownload.decide(
+        dependencies.autoDownload.decide(
           const MediaDescriptor(
             key: MediaKey.remote('clip'),
             kind: MediaKind.video,
@@ -1226,7 +1436,7 @@ void main() {
         AutoDownload.manual,
       );
       expect(
-        services.autoDownload.decide(
+        dependencies.autoDownload.decide(
           const MediaDescriptor(
             key: MediaKey.remote('sticker'),
             kind: MediaKind.vectorAnimation,
@@ -1241,15 +1451,15 @@ void main() {
         'size or the network', () async {
       final signals = FakeDeviceSignals(network: NetworkClass.roaming);
       addTearDown(signals.dispose);
-      final services = await AppServices.create(
-        // No transfer engine: it journals on disk, which a test has not.
-        outboxTransfers: FakeOutboxTransfers(),
-        keyValueStore: FakeKeyValueStore(),
-        assetLoader: rootBundle.loadString,
-        clipboard: FakeRichClipboard(),
-        deviceSignals: signals,
+      final dependencies = await $initializeDependencies(
+        environment: testEnvironment(
+          storage: FakeKeyValueStore(),
+          loader: rootBundle.loadString,
+          clipboard: FakeRichClipboard(),
+          deviceSignals: signals,
+        ),
       );
-      addTearDown(services.dispose);
+      addTearDown(dependencies.dispose);
 
       for (final descriptor in const [
         MediaDescriptor(
@@ -1264,7 +1474,7 @@ void main() {
         MediaDescriptor(key: MediaKey.remote('still'), kind: MediaKind.still),
       ]) {
         expect(
-          services.autoDownload.decide(
+          dependencies.autoDownload.decide(
             descriptor,
             PanelCatalogViewport.catalogDownloadContext,
           ),
@@ -1274,7 +1484,7 @@ void main() {
       }
       // The same GIF sent in a chat on a roaming network waits for the user.
       expect(
-        services.autoDownload.decide(
+        dependencies.autoDownload.decide(
           const MediaDescriptor(
             key: MediaKey.remote('gif'),
             kind: MediaKind.animatedImage,
@@ -1288,15 +1498,15 @@ void main() {
     test('leave the signals they were given to their owner', () async {
       final signals = FakeDeviceSignals();
       addTearDown(signals.dispose);
-      final services = await AppServices.create(
-        // No transfer engine: it journals on disk, which a test has not.
-        outboxTransfers: FakeOutboxTransfers(),
-        keyValueStore: FakeKeyValueStore(),
-        assetLoader: rootBundle.loadString,
-        clipboard: FakeRichClipboard(),
-        deviceSignals: signals,
+      final dependencies = await $initializeDependencies(
+        environment: testEnvironment(
+          storage: FakeKeyValueStore(),
+          loader: rootBundle.loadString,
+          clipboard: FakeRichClipboard(),
+          deviceSignals: signals,
+        ),
       );
-      services.dispose();
+      dependencies.dispose();
 
       signals.network.value = NetworkClass.roaming;
       expect(signals.network.value, NetworkClass.roaming);
@@ -1309,7 +1519,7 @@ void main() {
       final diagnostics = RecordingDiagnostics.install();
       final made = <FakeMediaSaver>[];
       final transfersGiven = <TrackedTransfers?>[];
-      final services = await createTestServices(
+      final dependencies = await createTestDependencies(
         startSaver: ({transfers}) {
           transfersGiven.add(transfers);
           final saver = FakeMediaSaver(transfers: transfers);
@@ -1317,11 +1527,11 @@ void main() {
           return saver;
         },
       );
-      addTearDown(services.dispose);
+      addTearDown(dependencies.dispose);
       await pumpEventQueue();
 
       expect(made, hasLength(1));
-      expect(services.saver, same(made.single));
+      expect(dependencies.saver, same(made.single));
       expect(transfersGiven, [null], reason: 'a fake outbox opens no engine');
       final wired = diagnostics.events.singleWhere(
         (event) => event.op == ChatSaveOp.saverWired,
@@ -1333,12 +1543,12 @@ void main() {
     test("is the one the save debug panel's actions save through", () async {
       RecordingDiagnostics.install();
       final saver = FakeMediaSaver();
-      final services = await createTestServices(
+      final dependencies = await createTestDependencies(
         startSaver: ({transfers}) => saver,
       );
-      addTearDown(services.dispose);
+      addTearDown(dependencies.dispose);
 
-      final job = await services.saveDebug!.saveDemoTo(
+      final job = await dependencies.saveDebug!.saveDemoTo(
         ChatSaveWiring.downloads,
       );
       await job!.results;
@@ -1349,17 +1559,17 @@ void main() {
 
   group('disposal', () {
     test('it frees what it made and is idempotent', () async {
-      final services = await createTestServices();
+      final dependencies = await createTestDependencies();
       var notified = 0;
-      services.recents.changes.addListener(() => notified++);
+      dependencies.recents.changes.addListener(() => notified++);
 
-      services
+      dependencies
         ..dispose()
         ..dispose();
 
-      expect(services.isDisposed, isTrue);
+      expect(dependencies.isDisposed, isTrue);
       expect(
-        () => services.assets.attach(
+        () => dependencies.assets.attach(
           const ContentKey.document('1'),
           const AssetSpec(pixelWidth: 8, pixelHeight: 8),
           const AssetProfile(),
@@ -1367,7 +1577,7 @@ void main() {
         throwsStateError,
         reason: 'the asset cache is closed',
       );
-      await services.recents.record(
+      await dependencies.recents.record(
         const ContentKey.unicode('\u{1F44D}'),
         kind: SemanticKind.unicodeEmoji,
       );
@@ -1376,14 +1586,14 @@ void main() {
 
     test('what a host hands in is left alone', () async {
       final storage = FakeKeyValueStore();
-      final services = await createTestServices(storage: storage);
-      await services.preferences.setSelectedPageId('emoji');
+      final dependencies = await createTestDependencies(storage: storage);
+      await dependencies.preferences.setSelectedPageId('emoji');
 
-      services.dispose();
+      dependencies.dispose();
 
       expect(storage.entries, isNotEmpty);
       expect(
-        await storage.read(AppServices.preferencesNamespace, 'preferences'),
+        await storage.read(AppStores.preferencesNamespace, 'preferences'),
         isNotNull,
       );
     });
