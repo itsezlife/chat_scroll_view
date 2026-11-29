@@ -58,12 +58,13 @@ import 'package:mpx_core/mpx_core.dart';
 /// the ring at its least sweep and an upload's cancel while it waits to send
 /// (`AssetTransfer.waitingToSend`, queued behind the message's other items or
 /// still being prepared), the ring with the bytes sent while it is
-/// `AssetTransfer.sending`, then the sent check (`MediaChromeSlots
-/// .sentCheck`) while it is `sent`, until the content is published and the
-/// transfer reads `none`: only in an album, whose finished items wait for
-/// the rest, on every platform; a single item clears to its picture at
-/// once. The default check is the same status control, so the cross turns
-/// into it. A message whose send failed shows no control.
+/// `AssetTransfer.sending`, then, while it is `sent` and until the content
+/// is published and the transfer reads `none`: in an album the sent check
+/// (`MediaChromeSlots.sentCheck`, [MediaSentCheck.shownIn]), where its
+/// finished items wait for the rest; a single item keeps the upload's cross
+/// over a full ring while its message waits for the server, on every
+/// platform. The default check is the same status control, so the cross
+/// turns into it. A message whose send failed shows no control.
 ///
 /// ## Press
 ///
@@ -137,15 +138,16 @@ class MediaBoxCell extends StatelessWidget {
       status: (context, state, stock) =>
           switch ((data.sendState, state.transfer)) {
             (MediaSendState.failed, _) => const SizedBox.shrink(),
-            (_, AssetTransfer$Sent()) when _marksSent(data) => _ControlsFade(
-              child: guarded(
-                MediaBuilder.sentCheck,
-                slots?.sentCheck ?? MediaSentCheck.builder,
-                context,
-                state,
-                stock,
+            (_, AssetTransfer$Sent()) when MediaSentCheck.shownIn(data.block) =>
+              _ControlsFade(
+                child: guarded(
+                  MediaBuilder.sentCheck,
+                  slots?.sentCheck ?? MediaSentCheck.builder,
+                  context,
+                  state,
+                  stock,
+                ),
               ),
-            ),
             _ => _ControlsFade(
               child: guarded(
                 MediaBuilder.statusControl,
@@ -158,12 +160,6 @@ class MediaBoxCell extends StatelessWidget {
           },
     );
   }
-
-  // Whether a sent upload's cell shows the check: only an album item's,
-  // which waits there for the rest of its album, from its upload's end to
-  // the album's, on every platform. A single item clears to its picture at
-  // once, the time pill saying the rest.
-  static bool _marksSent(MediaCellData data) => data.block.cells.length > 1;
 
   /// The preset the default box of [data] attaches its picture with: a
   /// binding the view takes for the item's status uses the same, so the two

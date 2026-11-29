@@ -196,7 +196,7 @@ media key (its `ContentKey` mapped by `content_assets`):
 | --- | --- |
 | `AssetTransfer.waitingToSend(total)` (queued, or still being prepared) | the ring at its least and an upload's cancel, over the local picture too |
 | `AssetTransfer.sending(sent, total)` | the ring with the bytes sent and an upload's cancel |
-| `AssetTransfer.sent` | in an album, the sent check (`MediaChromeSlots.sentCheck`, default `MediaSentCheck`: the cross turns into a check); a single item clears to its picture |
+| `AssetTransfer.sent` | in an album, the sent check (`MediaChromeSlots.sentCheck`, default `MediaSentCheck`: the cross turns into a check; a tap does nothing); a single item keeps the upload's cross over a full ring until published, and its cross cancels the send |
 | `AssetTransfer.none` (published) | nothing; the local picture stays |
 
 The cancel on an item of a message being sent is its cross: it goes to the

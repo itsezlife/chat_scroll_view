@@ -80,6 +80,7 @@ final class MediaHoverLook {
 /// | --- | --- | --- | --- | --- |
 /// | Tap on a loading item ([loadingTap]) | cancels through the status control only | cancels anywhere on the picture | cancels anywhere on the picture | cancels anywhere on the picture |
 /// | Tap on a sending item ([sendingTap]) | the picture does nothing, the status control cancels | the same | cancels anywhere on the picture | a mouse as the desktop, a finger or pen as Android ([touchSendingTap]) |
+/// | Tap on a single item whose upload finished while its message waits for the server (`AssetTransfer.sent`, the cross over a full ring) | as a sending item | the same | the same | the same |
 /// | Tap on an item whose own upload finished while its album sends (`AssetTransfer.sent`, the sent check) | nothing, on the picture or the check | the same | the same | the same |
 /// | Click cursor over a part ([clickCursor]) | no | no | yes, plain in selection | with a mouse ([hoverNeedsMouse]) |
 /// | Hover ([hover]) | none | none | cell-local highlight, 200 ms | the same, with a mouse |
@@ -183,18 +184,21 @@ final class MediaGesturePolicy {
   /// load where [loadingTap] says so and opens the viewer otherwise.
   ///
   /// An item whose own upload finished while the rest of its album sends
-  /// (`AssetTransfer.sent`, under the sent check) has nothing of its own
-  /// left to cancel and is not yet the chat's to open: a tap on its picture
-  /// or its check does nothing until the album is published.
+  /// (`AssetTransfer.sent` with [sentCheck], under the sent check) has
+  /// nothing of its own left to cancel and is not yet the chat's to open: a
+  /// tap on its picture or its check does nothing until the album is
+  /// published. A single item that is sent shows the upload's cross until
+  /// the server answers, and a tap on it acts as on a sending item's.
   MediaPartAction actionOf(
     MediaPart part,
     AssetLoadState state, {
     PointerDeviceKind pointer = PointerDeviceKind.mouse,
+    bool sentCheck = false,
   }) => switch (part) {
     MediaPart.spoiler => MediaPartAction.reveal,
     MediaPart.options => MediaPartAction.none,
     MediaPart.status || MediaPart.content
-        when state.transfer is AssetTransfer$Sent =>
+        when sentCheck && state.transfer is AssetTransfer$Sent =>
       MediaPartAction.none,
     MediaPart.status => switch (state.status().icon) {
       MediaStatusIcon.download => MediaPartAction.download,
