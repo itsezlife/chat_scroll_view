@@ -687,6 +687,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       _loadOf(id),
       pointer: _pointer,
       sentCheck: _showsSentCheck(id),
+      fileRow: !(widget.items[id]?.kind.isPicture ?? true),
     )) {
       case MediaPartAction.reveal:
         widget.state.revealSpoiler(id, at: _revealOrigin(id));

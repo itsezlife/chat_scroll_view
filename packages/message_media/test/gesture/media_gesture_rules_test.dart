@@ -89,6 +89,50 @@ void main() {
       });
     }
 
+    test('a file row: a tap on the row downloads a file that waits for the '
+        'user (or failed) on every platform; while it loads the row does '
+        'nothing on Android and cancels where the content cancels; once it '
+        'is here the row opens it', () {
+      for (final policy in const [
+        MediaGesturePolicy.android(),
+        MediaGesturePolicy.ios(),
+        MediaGesturePolicy.desktop(),
+        MediaGesturePolicy.web(),
+      ]) {
+        final name = policy.loadingTap.name;
+        expect(
+          policy.actionOf(MediaPart.content, _waiting, fileRow: true),
+          MediaPartAction.download,
+          reason: name,
+        );
+        expect(
+          policy.actionOf(MediaPart.content, _failed, fileRow: true),
+          MediaPartAction.download,
+          reason: name,
+        );
+        expect(
+          policy.actionOf(MediaPart.content, _loading, fileRow: true),
+          policy.loadingTap == MediaLoadingTap.anywhere
+              ? MediaPartAction.cancel
+              : MediaPartAction.none,
+          reason: name,
+        );
+        expect(
+          policy.actionOf(MediaPart.content, _shown, fileRow: true),
+          MediaPartAction.openViewer,
+          reason: name,
+        );
+      }
+      // A picture box keeps its rule: a waiting picture opens the viewer.
+      expect(
+        const MediaGesturePolicy.android().actionOf(
+          MediaPart.content,
+          _waiting,
+        ),
+        MediaPartAction.openViewer,
+      );
+    });
+
     group('a tap on an item whose message sends', () {
       for (final (name, policy, content) in const [
         ('android', MediaGesturePolicy.android(), MediaPartAction.none),
