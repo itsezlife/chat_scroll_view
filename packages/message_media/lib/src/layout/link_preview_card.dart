@@ -55,14 +55,15 @@ enum LinkPreviewCardPart {
 }
 
 /// One piece of a card's text, laid out: where it is drawn, wrapped at the
-/// rect's width within [maxLines].
+/// rect's width within [maxLines], and where its shown text is [cut].
 @immutable
 final class LinkPreviewCardPiece {
-  /// [part] in [rect], at most [maxLines] lines.
+  /// [part] in [rect], at most [maxLines] lines, cut at [cut] when set.
   const LinkPreviewCardPiece({
     required this.part,
     required this.rect,
     required this.maxLines,
+    this.cut,
   });
 
   /// Which piece.
@@ -74,15 +75,29 @@ final class LinkPreviewCardPiece {
   /// Its line limit.
   final int maxLines;
 
+  /// Where the shown text ends, the paint drawing the ellipsis after it
+  /// (`MediaTextSize.cut`); null when the text is drawn whole, cut only by
+  /// the painter's own ellipsis at the line limit.
+  final int? cut;
+
+  /// This piece at [rect].
+  LinkPreviewCardPiece at(Rect rect) => LinkPreviewCardPiece(
+    part: part,
+    rect: rect,
+    maxLines: maxLines,
+    cut: cut,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is LinkPreviewCardPiece &&
       other.part == part &&
       other.rect == rect &&
-      other.maxLines == maxLines;
+      other.maxLines == maxLines &&
+      other.cut == cut;
 
   @override
-  int get hashCode => Object.hash(part, rect, maxLines);
+  int get hashCode => Object.hash(part, rect, maxLines, cut);
 
   @override
   String toString() => 'LinkPreviewCardPiece(${part.name}, $rect)';
@@ -141,11 +156,7 @@ final class LinkPreviewCard {
       rect: move(a.rect, b.rect),
       texts: [
         for (final piece in b.texts)
-          LinkPreviewCardPiece(
-            part: piece.part,
-            rect: move(a.pieceOf(piece.part)?.rect, piece.rect),
-            maxLines: piece.maxLines,
-          ),
+          piece.at(move(a.pieceOf(piece.part)?.rect, piece.rect)),
       ],
       mediaSize: b.mediaSize,
       button: switch (b.button) {
@@ -213,14 +224,7 @@ final class LinkPreviewCard {
   /// This card moved by [offset].
   LinkPreviewCard shift(Offset offset) => LinkPreviewCard(
     rect: rect.shift(offset),
-    texts: [
-      for (final piece in texts)
-        LinkPreviewCardPiece(
-          part: piece.part,
-          rect: piece.rect.shift(offset),
-          maxLines: piece.maxLines,
-        ),
-    ],
+    texts: [for (final piece in texts) piece.at(piece.rect.shift(offset))],
     mediaSize: mediaSize,
     button: switch (button) {
       final b? => LinkPreviewCardButton(

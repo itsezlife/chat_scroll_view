@@ -244,6 +244,83 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    for (final (name, policy, attachPolicy) in [
+      (
+        'Android',
+        const AttachSheetPolicy.android(),
+        const AttachPolicy.android(),
+      ),
+      ('iOS', const AttachSheetPolicy.ios(), const AttachPolicy.ios()),
+    ]) {
+      testWidgets('$name: a tap on a picture of a denied kind opens no viewer '
+          'and reports the denial once per burst; an allowed kind opens it', (
+        tester,
+      ) async {
+        source.update(sending: _denying([MediaKind.photo]));
+        await open(tester, policy: policy, attachPolicy: attachPolicy);
+        final slot = find.byKey(const ValueKey('attach-viewer-slot'));
+
+        for (var i = 0; i < 3; i++) {
+          await tester.tap(cell(0));
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+        await tester.pumpAndSettle();
+        expect(slot, findsNothing, reason: 'no viewer over a denied kind');
+        expect(feedback.denials, [
+          (
+            action: CapabilityAction.sendPhoto,
+            reason: const DenialReason.everyone(),
+          ),
+        ]);
+        expect(host.interactions, isEmpty);
+
+        await tester.tap(cell(3));
+        await tester.pumpAndSettle();
+        expect(slot, findsOne, reason: 'videos are allowed');
+        expect(feedback.denials, hasLength(1));
+      });
+    }
+
+    testWidgets('in the viewer, Send with nothing selected on an item of a '
+        'kind denied while it is shown is refused through onDenied: the '
+        'viewer and the sheet stay, nothing is sent', (tester) async {
+      final rig = await open(tester);
+      final slot = find.byKey(const ValueKey('attach-viewer-slot'));
+      await tester.tap(cell(0));
+      await tester.pumpAndSettle();
+      expect(slot, findsOne);
+
+      source.update(sending: _denying([MediaKind.photo]));
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: slot,
+          matching: find.byKey(const ValueKey('attach-send')),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(feedback.denials, [
+        (
+          action: CapabilityAction.sendPhoto,
+          reason: const DenialReason.everyone(),
+        ),
+      ]);
+      expect(rig.outcome, isNull, reason: 'nothing was sent');
+      expect(slot, findsOne, reason: 'the viewer stays');
+      expect(rig.selection.isEmpty, isTrue);
+    });
+
+    testWidgets('a send with nothing selected and no caption is no send', (
+      tester,
+    ) async {
+      final rig = await open(tester);
+      expect(panel(tester).send(), isFalse);
+      await tester.pumpAndSettle();
+      expect(rig.outcome, isNull);
+      expect(find.byType(GalleryView), findsOne);
+    });
+
     testWidgets('a change while open swaps the page on the next value', (
       tester,
     ) async {

@@ -284,7 +284,10 @@ final class AttachSendController {
   /// selection and caption, while an item of a kind the chat denies is
   /// selected (the host's `onDenied`), and in one-send mode when the
   /// selection would go as more than one send
-  /// ([AttachInteraction.oneSendRefused]). Returns whether it was sent.
+  /// ([AttachInteraction.oneSendRefused]). Nothing selected and no caption
+  /// is no send: nothing happens (a viewer whose shown item was refused has
+  /// already reported it), and the sheet never closes on an empty request.
+  /// Returns whether it was sent.
   bool send([SendOptions Function(SendOptions options)? change]) {
     // One send per open: a second press (a spammed Send, the send menu
     // after Send) is ignored.
@@ -295,6 +298,7 @@ final class AttachSendController {
       host.interaction(AttachInteraction.captionTooLong(over: over));
       return false;
     }
+    if (selection.isEmpty && caption.richText.isEmpty) return false;
     if (capabilities?.refusesSend(selection.items) ?? false) {
       _refuse();
       return false;
