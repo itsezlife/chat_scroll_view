@@ -324,6 +324,14 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
             // text height), not the meta's.
             timeHeight: card == null ? 0 : 13,
             bubbleRadius: widget.borderRadius.topLeft.x,
+            // Each corner as the bubble draws it: its group pins the
+            // corners on the sender's side, and the media there follows.
+            bubbleCorners: MediaCornerRadii(
+              topLeft: widget.borderRadius.topLeft.x,
+              topRight: widget.borderRadius.topRight.x,
+              bottomLeft: widget.borderRadius.bottomLeft.x,
+              bottomRight: widget.borderRadius.bottomRight.x,
+            ),
           ),
           correlation: correlation,
         ),

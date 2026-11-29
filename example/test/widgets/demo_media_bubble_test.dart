@@ -7,6 +7,8 @@
 /// without a page is looked up through a `FakeLinkPreviewResolver`.
 library;
 
+import 'dart:math' as math;
+
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
@@ -75,6 +77,7 @@ void main() {
     WidgetTester tester,
     List<DemoMediaMessage> messages, {
     String sender = 'Alice',
+    MessageRunLayout? run,
   }) async {
     final media = ChatMediaHost(
       chatId: 'chat-1',
@@ -117,6 +120,7 @@ void main() {
                     switch (message) {
                       final message? => DemoMessageBubble(
                         message: message,
+                        runLayout: run ?? runLayout,
                         selection: selection,
                         host: host,
                       ),
@@ -290,6 +294,52 @@ void main() {
         expect(item.descriptor.mimeType, isNotNull, reason: '$id.$index');
       }
     }
+  });
+
+  testWidgets('an outgoing album inside its group: the tiles at the '
+      'bubble\'s right corners are no rounder than the bubble there, the '
+      'left ones keep the bubble\'s large corners', (tester) async {
+    await pump(
+      tester,
+      [
+        DemoMediaMessage(
+          parts: [
+            (
+              descriptor: DemoPhotos.cliff.descriptor,
+              kind: null,
+              spoiler: false,
+            ),
+            (
+              descriptor: DemoPhotos.meadow.descriptor,
+              kind: null,
+              spoiler: false,
+            ),
+          ],
+        ),
+      ],
+      sender: 'gnprice',
+      run: const MessageRunLayout(
+        isFirstInSenderRun: false,
+        isLastInSenderRun: false,
+      ),
+    );
+    final bubble = tester.widget<DemoMediaBubble>(find.byType(DemoMediaBubble));
+    expect(bubble.isOutgoing, isTrue);
+    final outline = bubble.borderRadius;
+    // The bubble's group pins its right corners (the sender's side).
+    expect(outline.topRight.x, lessThan(outline.topLeft.x));
+    final layout = tester
+        .widget<MessageMediaView>(find.byType(MessageMediaView))
+        .layout;
+    final cells = [for (final block in layout.blocks) ...block.cells];
+    // The right column's outer corners, and the left's, at the bubble's
+    // edge: the bubble's own corner there less Android's inset of 2.
+    double most(double Function(MediaCornerRadii radii) corner) =>
+        cells.map((cell) => corner(cell.radii)).reduce(math.max);
+    expect(most((r) => r.topRight), outline.topRight.x - 2);
+    expect(most((r) => r.bottomRight), outline.bottomRight.x - 2);
+    expect(most((r) => r.topLeft), outline.topLeft.x - 2);
+    expect(most((r) => r.bottomLeft), outline.bottomLeft.x - 2);
   });
 
   testWidgets('a file row\'s box takes the bubble\'s side: on an outgoing '

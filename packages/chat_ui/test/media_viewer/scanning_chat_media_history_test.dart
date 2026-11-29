@@ -43,6 +43,67 @@ void main() {
     for (final entry in slice!.entries) '${entry.id}',
   ];
 
+  group('files', () {
+    MediaItem document(String id, MediaForm form) => MediaItem(
+      id: MediaItemId(id),
+      kind: MediaItemKind.file,
+      descriptor: ContentDescriptor(
+        key: ContentKey.document('doc-$id'),
+        mediaForm: form,
+      ),
+    );
+
+    test('the files list holds every picture sent as a file, across the '
+        'chat, a stack flattened in its order; no other file, and no '
+        'photo', () async {
+      source = TestChatSource([
+        TestMessage(0, media: [document('0.0', MediaForm.still)]),
+        TestMessage(1, media: [photo('1.0')]),
+        TestMessage(
+          2,
+          media: [
+            document('2.0', MediaForm.video),
+            file('2.1'),
+            document('2.2', MediaForm.still),
+          ],
+        ),
+        TestMessage(3, media: [file('3.0')]),
+        TestMessage(4, media: [document('4.0', MediaForm.animatedImage)]),
+      ]);
+      addTearDown(source.dispose);
+      history = ScanningChatMediaHistory(
+        source: source,
+        entriesOf: TestMessage.entriesOf,
+      );
+      addTearDown(history.dispose);
+      await history.whenIndexed();
+
+      final slice = await history.around(
+        2,
+        const MediaItemId('2.2'),
+        filter: ChatMediaFilter.files,
+        before: 48,
+        after: 48,
+      );
+      expect(idsOf(slice), ['item:0.0', 'item:2.0', 'item:2.2', 'item:4.0']);
+      expect(slice!.fullCount, 4);
+      final pictures = await history.around(
+        1,
+        const MediaItemId('1.0'),
+        filter: ChatMediaFilter.pictures,
+      );
+      expect(idsOf(pictures), ['item:1.0']);
+      expect(
+        await history.around(
+          2,
+          const MediaItemId('2.1'),
+          filter: ChatMediaFilter.files,
+        ),
+        isNull,
+      );
+    });
+  });
+
   group('around', () {
     setUp(seed);
 

@@ -46,6 +46,27 @@ final class _RecordingMeasure implements MediaTextMeasure {
   }
 }
 
+// Android's rows with a host's choice of boxing pictures alone: the plain
+// row, which the preset (every row boxed) does not draw.
+final _androidPlain = const MessageMediaPolicy.android().copyWith(
+  fileStack: const MediaFileStackPolicy.android().copyWith(
+    box: MediaFileRowBox.pictures,
+  ),
+);
+
+// A picture file carrying a thumbnail: boxed on every platform.
+MediaItem _thumbed(String id) => MediaItem(
+  id: MediaItemId(id),
+  kind: MediaItemKind.file,
+  descriptor: ContentDescriptor(
+    key: ContentKey.document('doc-$id'),
+    fileName: 'b.png',
+    mimeType: 'image/png',
+    byteSize: 2048,
+    thumbnail: ThumbnailRef('$id-thumb'),
+  ),
+);
+
 Finder _tooltipOf(String text) => find.byWidgetPredicate(
   (widget) => widget is RawTooltip && widget.semanticsTooltip == text,
 );
@@ -135,7 +156,7 @@ void main() {
 
   testWidgets('a row draws its control, name and info line where the file '
       'stack laid them out', (tester) async {
-    const policy = MessageMediaPolicy.android();
+    final policy = _androidPlain;
     await pump(tester, policy, [_file('f')]);
 
     expect(find.byType(MediaRowCell), findsOneWidget);
@@ -161,7 +182,7 @@ void main() {
 
   testWidgets('a row without a picture draws the file disc in the control '
       'slot, under the control, in the theme\'s accent', (tester) async {
-    const policy = MessageMediaPolicy.android();
+    final policy = _androidPlain;
     await pump(tester, policy, [_file('f', name: 'notes.txt')]);
 
     expect(
@@ -207,6 +228,57 @@ void main() {
     expect(fill.color, disc.color.withValues(alpha: 0.15));
   });
 
+  testWidgets('Android: a file with nothing to show (not downloaded, or of '
+      'a type that is no picture) has its box too, the disc centred on the '
+      'fill, and the box keeps its fill once the file is here', (tester) async {
+    await pump(tester, const MessageMediaPolicy.android(), [
+      _file('z', name: 'notes.zip'),
+    ]);
+    expect(
+      rectIn(tester, 'z', find.byKey(const ValueKey('file-box'))),
+      const Rect.fromLTWH(0, 0, 86, 86),
+    );
+    expect(
+      rectIn(tester, 'z', find.byType(MediaFileDisc)),
+      const Rect.fromLTWH(21, 21, 44, 44),
+    );
+    // The whole file arriving draws no picture for a type that has none.
+    producer.attempts.last.advance(AssetStage.full);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('file-box')), findsOneWidget);
+    expect(find.byType(MediaFileDisc), findsOneWidget);
+  });
+
+  testWidgets('desktop: a row with nothing to show has no box, only its '
+      'disc, and a thumbnail row draws no fill under a picture not drawn '
+      'yet', (tester) async {
+    await pump(tester, const MessageMediaPolicy.desktop(), [
+      _file('i', name: 'b.png', mimeType: 'image/png'),
+      MediaItem(
+        id: const MediaItemId('t'),
+        kind: MediaItemKind.file,
+        descriptor: const ContentDescriptor(
+          key: ContentKey.document('doc-t'),
+          fileName: 't.png',
+          mimeType: 'image/png',
+          thumbnail: ThumbnailRef('t-thumb'),
+        ),
+      ),
+    ]);
+    expect(find.byKey(const ValueKey('file-box')), findsNothing);
+    expect(
+      rectIn(tester, 'i', find.byType(MediaFileDisc)),
+      const Rect.fromLTWH(12, 8, 44, 44),
+    );
+    // The thumbnail row's disc sits centred on its 72 box.
+    final thumb = rectIn(tester, 't', find.byType(ContentAssetView));
+    expect(thumb.size, const Size(72, 72));
+    expect(
+      rectIn(tester, 't', find.byType(MediaFileDisc)).center,
+      thumb.center,
+    );
+  });
+
   testWidgets('once a picture row draws its picture the box shows the '
       'picture alone: no fill, no disc', (tester) async {
     await pump(tester, const MessageMediaPolicy.android(), [
@@ -227,7 +299,7 @@ void main() {
       discIcon: Color(0xFF0B81F6),
       back: Color(0x33FFFFFF),
     );
-    await pump(tester, const MessageMediaPolicy.android(), [
+    await pump(tester, _androidPlain, [
       _file('f'),
       _file('i', name: 'b.png', mimeType: 'image/png'),
     ], fileRowColors: colors);
@@ -377,9 +449,7 @@ void main() {
 
   testWidgets('the desktop link line reads download, then cancel while the '
       'file downloads', (tester) async {
-    await pump(tester, const MessageMediaPolicy.desktop(), [
-      _file('i', name: 'b.png', mimeType: 'image/png'),
-    ]);
+    await pump(tester, const MessageMediaPolicy.desktop(), [_thumbed('i')]);
     expect(find.text('DOWNLOAD'), findsOneWidget);
     expect(
       rectIn(tester, 'i', find.text('DOWNLOAD')).topLeft,
@@ -395,7 +465,7 @@ void main() {
     await pump(
       tester,
       const MessageMediaPolicy.desktop(),
-      [_file('i', name: 'b.png', mimeType: 'image/png')],
+      [_thumbed('i')],
       strings: ChromeStringsPresets.russian,
     );
     expect(find.text('СКАЧАТЬ'), findsOneWidget);
@@ -493,8 +563,14 @@ void main() {
       testWidgets('${policy.family.name} does not mirror a file row', (
         tester,
       ) async {
-        await pump(tester, policy, [_file('f')], direction: TextDirection.rtl);
-        final leading = policy.fileStack.plain.leading;
+        final file = _file('f');
+        await pump(tester, policy, [file], direction: TextDirection.rtl);
+        final leading = policy.fileStack
+            .metricsOf(
+              thumbnail: policy.fileStack.box.boxes(file),
+              grouped: false,
+            )
+            .leading;
         expect(rectIn(tester, 'f', find.byType(ContentAssetView)), leading);
         final name = tester.widget<MiddleElidedText>(
           find.byType(MiddleElidedText),

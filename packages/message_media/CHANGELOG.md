@@ -12,8 +12,34 @@ this package is pre-1.0.
   drawn now with its corners, each its own (an album tile's, a file row
   box's), scaled as the surface is drawn, and whether its box shows it whole.
   `rectOf` answers its rectangle as before.
+### Changed (corners)
+
+- Media at the bubble's edge follows the bubble's own radius at each
+  corner (`MediaLayoutChrome.bubbleCorners`, `bubbleOutline`), less the
+  platform's inset, where it took one radius for all four. A bubble whose
+  group pins its corners on the sender's side no longer has media rounder
+  than itself there. The resolved radii are the cells' (`MediaCell.radii`),
+  which the viewer's origin reads. A host that passes no corners keeps the
+  one `bubbleRadius`.
 
 ### Changed (file rows)
+
+- Which rows are boxes is the policy's (`MediaFileStackPolicy.box`,
+  `MediaFileRowBox`). Android boxes every row: a file with nothing to show
+  sits in a box as large as a thumbnail with its disc on the fill, and the
+  stack's boxes touch. iOS boxes a picture file or one carrying a
+  thumbnail. Desktop boxes only a file carrying a thumbnail and draws no
+  fill under a picture not drawn yet, so a row with nothing to show is its
+  disc. Hosts that relied on Android's 56-high plain rows see 86-high rows,
+  or pass `box: MediaFileRowBox.pictures`.
+- A file row's rectangle for the media viewer is its box
+  (`MessageMediaState.rectOf`, `MediaViewerRequest.originRect`), not the
+  whole row, and while the viewer stands over it only the box hides
+  (`MediaViewerSourceScope`): the name, the info and the link lines stay
+  drawn through the open and the close. A tap on a file opens the request
+  with its message's files (`MediaViewerRequest.items`), so a host pages
+  the pictures among them together. `MediaFileRow.placed` gives a row's
+  rect as it is drawn in a right-to-left list.
 
 - Every file row draws its box. A picture row whose picture is not drawn
   (still loading, or a form no decoder reads) shows the box fill in the

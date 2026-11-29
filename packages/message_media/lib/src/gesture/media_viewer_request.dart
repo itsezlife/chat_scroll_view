@@ -11,8 +11,12 @@ typedef MediaOriginLookup = Rect? Function(MediaItemId id);
 /// activated: the items to page through, the one to open, and where it
 /// opens from.
 ///
-/// [originRect] is the item's rectangle when the tap landed: the frame the
-/// viewer opens from. [rectOf] gives any item's rectangle now, by id, for the
+/// [items] are the message's pictures (photos, videos, GIFs) when a picture
+/// was tapped, or its files when a file was: a host pages the files it
+/// shows as pictures and opens any other on its own.
+///
+/// [originRect] is the item's picture rectangle when the tap landed (a
+/// file row's box, not the row): the frame the viewer opens from. [rectOf] gives any item's rectangle now, by id, for the
 /// frame the viewer closes on after the list scrolled or the viewer paged to
 /// a neighbour; a host adapts it to its viewer's origin contract.
 @immutable

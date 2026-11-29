@@ -152,7 +152,10 @@ enum MediaTailRadius {
 /// | [item] | 4 | 0 compact / 5 regular | 0 |
 /// | [tail] | incoming with text: joined radius | none | ends its group: square |
 ///
-/// The bubble radius is the input's `MediaLayoutChrome.bubbleRadius`. A list
+/// The bubble radius is the bubble's own at each corner
+/// (`MediaLayoutChrome.bubbleOutline`: its `bubbleCorners`, else its one
+/// `bubbleRadius`), so a corner the bubble's group pins small keeps the
+/// media there as small. A list
 /// is compact while its width is at most [compactListMaxWidth]. Sides are
 /// physical, the sender's side left for incoming and right for outgoing.
 @immutable
@@ -230,10 +233,15 @@ final class MediaCornerPolicy {
       : bubbleRadius;
 
   /// The radii of [cell] in a layout of [input].
+  ///
+  /// Each corner's bubble-edge radius is the bubble's own corner there
+  /// (`MediaLayoutChrome.bubbleOutline`) less [bubbleEdgeInset]: a bubble
+  /// whose group pins its corners on the sender's side rounds the media
+  /// there as little as itself.
   MediaCornerRadii radiiOf(MediaCell cell, MediaLayoutInput input) {
-    final edge = bubbleEdgeOf(input.chrome.bubbleRadius);
+    final outline = input.chrome.bubbleOutline;
     final compact = input.availableWidth <= compactListMaxWidth;
-    final joined = math.min(edge, adjacentBubble.on(isCompact: compact));
+    final adjacent = adjacentBubble.on(isCompact: compact);
     double? inner(MediaNeighbour side) => switch (side) {
       MediaNeighbour.text => text.on(isCompact: compact),
       MediaNeighbour.item => item.on(isCompact: compact),
@@ -245,7 +253,10 @@ final class MediaCornerPolicy {
       MediaNeighbour horizontal,
       MediaNeighbour vertical, {
       required bool left,
+      required double bubble,
     }) {
+      final edge = bubbleEdgeOf(bubble);
+      final joined = math.min(edge, adjacent);
       final inners = [?inner(horizontal), ?inner(vertical)];
       if (inners.isNotEmpty) return math.min(edge, inners.reduce(math.min));
       final joinedHere =
@@ -256,17 +267,30 @@ final class MediaCornerPolicy {
 
     final n = cell.neighbours;
     var radii = MediaCornerRadii(
-      topLeft: corner(n.top, n.left, left: true),
-      topRight: corner(n.top, n.right, left: false),
-      bottomLeft: corner(n.bottom, n.left, left: true),
-      bottomRight: corner(n.bottom, n.right, left: false),
+      topLeft: corner(n.top, n.left, left: true, bubble: outline.topLeft),
+      topRight: corner(n.top, n.right, left: false, bubble: outline.topRight),
+      bottomLeft: corner(
+        n.bottom,
+        n.left,
+        left: true,
+        bubble: outline.bottomLeft,
+      ),
+      bottomRight: corner(
+        n.bottom,
+        n.right,
+        left: false,
+        bubble: outline.bottomRight,
+      ),
     );
     final senderSide = senderLeft ? n.left : n.right;
     if (tail.hasTail(input) &&
         senderSide == MediaNeighbour.bubbleEdge &&
         n.bottom != MediaNeighbour.item) {
+      final tailEdge = bubbleEdgeOf(
+        senderLeft ? outline.bottomLeft : outline.bottomRight,
+      );
       final value = switch (tail.radius) {
-        MediaTailRadius.adjacentBubble => joined,
+        MediaTailRadius.adjacentBubble => math.min(tailEdge, adjacent),
         MediaTailRadius.square => 0.0,
       };
       radii = senderLeft

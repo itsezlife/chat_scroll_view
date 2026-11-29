@@ -54,6 +54,12 @@ const _android = MessageMediaPolicy.android();
 const _ios = MessageMediaPolicy.ios();
 const _desktop = MessageMediaPolicy.desktop();
 
+// Android's rows with a host's choice of boxing pictures alone: the plain
+// row's metrics, which the preset (every row boxed) does not reach.
+final _androidPlain = _android.copyWith(
+  fileStack: _android.fileStack.copyWith(box: MediaFileRowBox.pictures),
+);
+
 /// A file "a.pdf" of 2048 bytes (info "2.0 KB PDF" on Android, "2.0 KB"
 /// elsewhere), or [name] / [mimeType] as given.
 MediaItem _file(
@@ -73,6 +79,19 @@ MediaItem _file(
 );
 
 MediaItem _image(String id) => _file(id, name: 'b.png', mimeType: 'image/png');
+
+// A picture file carrying a thumbnail: boxed on every platform.
+MediaItem _thumbed(String id) => MediaItem(
+  id: MediaItemId(id),
+  kind: MediaItemKind.file,
+  descriptor: ContentDescriptor(
+    key: ContentKey.document(id),
+    fileName: 'b.png',
+    mimeType: 'image/png',
+    byteSize: 2048,
+    thumbnail: ThumbnailRef('$id-thumb'),
+  ),
+);
 
 MediaLayoutInput _input(
   List<MediaItem> items, {
@@ -138,6 +157,67 @@ void main() {
     });
   });
 
+  group('which rows are boxed', () {
+    final carried = MediaItem(
+      id: const MediaItemId('t'),
+      kind: MediaItemKind.file,
+      descriptor: const ContentDescriptor(
+        key: ContentKey.document('t'),
+        fileName: 't.bin',
+        thumbnail: ThumbnailRef('t-thumb'),
+      ),
+    );
+
+    test('Android: every row is a box as large as a thumbnail, its disc '
+        'centred in it, whatever the file is', () {
+      final block = _stack(
+        _android,
+        _input([_file('a'), _image('b'), _file('c', name: 'c.zip')]),
+      );
+      for (final row in block.rows) {
+        expect(row.hasThumbnail, isTrue, reason: '${row.itemId}');
+        expect(row.leading, const Rect.fromLTWH(0, 0, 86, 86));
+        expect(row.control, const Rect.fromLTWH(21, 21, 44, 44));
+        expect(row.name.left, 96);
+      }
+      // The boxes touch, one under the other.
+      expect(block.rect.height, 3 * 86);
+      expect(
+        const MediaFileStackPolicy.android().box,
+        MediaFileRowBox.everyRow,
+      );
+    });
+
+    test('iOS: a picture file or one carrying a thumbnail is boxed; any '
+        'other file is its disc', () {
+      final block = _stack(_ios, _input([_file('a'), _image('b'), carried]));
+      expect(_row(block, 'a').hasThumbnail, isFalse);
+      expect(_row(block, 'b').hasThumbnail, isTrue);
+      expect(_row(block, 't').hasThumbnail, isTrue);
+    });
+
+    test('desktop: only a file carrying a thumbnail is boxed; a picture '
+        'file without one is its disc, at the plain row\'s insets', () {
+      final block = _stack(_desktop, _input([_image('b'), carried]));
+      final picture = _row(block, 'b');
+      expect(picture.hasThumbnail, isFalse);
+      expect(picture.leading, const Rect.fromLTWH(12, 8, 44, 44));
+      expect(_row(block, 't').hasThumbnail, isTrue);
+    });
+
+    test('a row box decides from the item, and whether it is filled while '
+        'its picture is not drawn', () {
+      expect(MediaFileRowBox.everyRow.boxes(_file('a')), isTrue);
+      expect(MediaFileRowBox.pictures.boxes(_file('a')), isFalse);
+      expect(MediaFileRowBox.pictures.boxes(_image('b')), isTrue);
+      expect(MediaFileRowBox.thumbnails.boxes(_image('b')), isFalse);
+      expect(MediaFileRowBox.thumbnails.boxes(carried), isTrue);
+      expect(MediaFileRowBox.everyRow.fillsEmptyBox, isTrue);
+      expect(MediaFileRowBox.pictures.fillsEmptyBox, isTrue);
+      expect(MediaFileRowBox.thumbnails.fillsEmptyBox, isFalse);
+    });
+  });
+
   group('Android', () {
     test('a row\'s box sits 12 from the bubble\'s edge (a thumbnail 2), '
         'its text 53 after the box (10 after a thumbnail), alone and '
@@ -148,7 +228,7 @@ void main() {
         [_image('b')],
         [_file('a'), _image('b'), _file('c')],
       ]) {
-        final block = _stack(_android, _input(items));
+        final block = _stack(_androidPlain, _input(items));
         for (final row in block.rows) {
           final box = row.leading.shift(Offset(inset, 0));
           final text = row.name.left + inset;
@@ -177,7 +257,7 @@ void main() {
     });
 
     test('a single file without a thumbnail', () {
-      final block = _stack(_android, _input([_file('f')]));
+      final block = _stack(_androidPlain, _input([_file('f')]));
       final row = _row(block, 'f');
       // The max text width (the list's 364), the row 56 + 4 for the time
       // beside the info line.
@@ -196,7 +276,7 @@ void main() {
     });
 
     test('an extra title line grows the row and moves the info line 16', () {
-      final block = _stack(_android, _input([_file('f', name: 'x' * 40)]));
+      final block = _stack(_androidPlain, _input([_file('f', name: 'x' * 40)]));
       final row = _row(block, 'f');
       expect(row.nameLines, 2);
       expect(row.name.height, 40);
@@ -215,7 +295,7 @@ void main() {
     test('the time on its own line grows the last row 12', () {
       // 364 − 122 − info 60 leaves 182, less than a 200-wide time.
       final block = _stack(
-        _android,
+        _androidPlain,
         _input([_file('f')], chrome: const MediaLayoutChrome(timeWidth: 200)),
       );
       expect(_cell(block, 'f').height, 56 + 12);
@@ -223,7 +303,7 @@ void main() {
 
     test('a caption below takes the time: the row keeps 56', () {
       final block = _stack(
-        _android,
+        _androidPlain,
         _input([_file('f')], captionPosition: MediaCaptionPosition.below),
       );
       expect(_cell(block, 'f').height, 56);
@@ -289,7 +369,7 @@ void main() {
         'touching, so every control and thumbnail keeps its size inside its '
         'row', () {
       final block = _stack(
-        _android,
+        _androidPlain,
         _input([_file('a'), _image('b'), _file('c')]),
       );
       expect(block.rect.width, 300);
@@ -308,7 +388,7 @@ void main() {
       expect(_row(block, 'c').carriesTime, isTrue);
 
       final narrow = _stack(
-        _android,
+        _androidPlain,
         _input([_file('a'), _file('b')], showsAvatar: true),
       );
       expect(narrow.rect.width, 364 - 50 - 52);
@@ -376,7 +456,7 @@ void main() {
 
     test('a thumbnail row: 72 thumb, padding (6, 6, 10, 6), the link line '
         'at 55', () {
-      final block = _stack(_desktop, _input([_image('i')]));
+      final block = _stack(_desktop, _input([_thumbed('i')]));
       final row = _row(block, 'i');
       expect(_cell(block, 'i').height, 84);
       expect(row.leading, const Rect.fromLTWH(6, 6, 72, 72));
@@ -392,7 +472,7 @@ void main() {
         _desktop,
         _input([
           _file('a'),
-          _image('b'),
+          _thumbed('b'),
         ], chrome: const MediaLayoutChrome(hasFooterInfo: true)),
       );
       // 3 + the grouped (12, 5, 10, 5).
@@ -407,7 +487,7 @@ void main() {
       expect(block.footer, const Rect.fromLTWH(0, 138, 268, 13));
       expect(block.rect.height, 151);
 
-      final quiet = _stack(_desktop, _input([_file('a'), _image('b')]));
+      final quiet = _stack(_desktop, _input([_file('a'), _thumbed('b')]));
       expect(quiet.footer, isNull);
     });
   });
@@ -466,7 +546,7 @@ void main() {
   group('captions', () {
     test('each file keeps its own caption slot under its row', () {
       final block = _stack(
-        _android,
+        _androidPlain,
         _input(
           [_file('a'), _file('b')],
           fileCaptionHeights: {const MediaItemId('a'): 30},
@@ -482,7 +562,7 @@ void main() {
 
     test('the last file with its own caption does not carry the time', () {
       final block = _stack(
-        _android,
+        _androidPlain,
         _input([_file('a')], fileCaptionHeights: {const MediaItemId('a'): 20}),
       );
       expect(_row(block, 'a').carriesTime, isFalse);

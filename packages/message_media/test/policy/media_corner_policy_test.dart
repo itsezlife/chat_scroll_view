@@ -377,6 +377,254 @@ void main() {
     });
   });
 
+  group('the bubble\'s own corners', () {
+    // The bubble a host draws: 17 at a free corner, 6 at a corner on the
+    // sender's side that its group pins (the bubble above or below is the
+    // same sender's). Physical corners; the sender's side is left for an
+    // incoming message and right for an outgoing one.
+    const large = 17.0;
+    const near = 6.0;
+    const positions = ['single', 'first', 'middle', 'last'];
+    bool joinedAboveAt(String position) =>
+        position == 'middle' || position == 'last';
+    bool joinedBelowAt(String position) =>
+        position == 'first' || position == 'middle';
+    MediaCornerRadii bubbleOf(String position, {required bool outgoing}) {
+      final top = joinedAboveAt(position) ? near : large;
+      final bottom = joinedBelowAt(position) ? near : large;
+      return outgoing
+          ? MediaCornerRadii(
+              topLeft: large,
+              topRight: top,
+              bottomLeft: large,
+              bottomRight: bottom,
+            )
+          : MediaCornerRadii(
+              topLeft: top,
+              topRight: large,
+              bottomLeft: bottom,
+              bottomRight: large,
+            );
+    }
+
+    // Each platform: the inset a media corner keeps from the bubble's, the
+    // joined-bubble radius, the inner radius beside text, and the tail.
+    final platforms =
+        <
+          String,
+          ({
+            MessageMediaPolicy policy,
+            double inset,
+            double joined,
+            double text,
+            // The tail corner's radius, or null where the platform has no tail
+            // for that bubble.
+            double? Function({
+              required bool outgoing,
+              required bool caption,
+              required String position,
+            })
+            tail,
+          })
+        >{
+          'android': (
+            policy: const MessageMediaPolicy.android(),
+            inset: 2,
+            joined: 3,
+            text: 4,
+            tail: ({required outgoing, required caption, required position}) =>
+                !outgoing && caption ? 3 : null,
+          ),
+          'ios': (
+            policy: const MessageMediaPolicy.ios(),
+            inset: 1,
+            joined: 7,
+            text: 0,
+            tail: ({required outgoing, required caption, required position}) =>
+                null,
+          ),
+          'desktop': (
+            policy: const MessageMediaPolicy.desktop(),
+            inset: 0,
+            joined: 6,
+            text: 0,
+            tail: ({required outgoing, required caption, required position}) =>
+                joinedBelowAt(position) ? null : 0,
+          ),
+        };
+    MediaItem photo(String id) => MediaItem(
+      id: MediaItemId(id),
+      kind: MediaItemKind.photo,
+      descriptor: ContentDescriptor(
+        key: ContentKey.document(id),
+        size: const ContentSize(1, 1),
+      ),
+    );
+    double cornerOf(MediaCornerRadii radii, String corner) => switch (corner) {
+      'topLeft' => radii.topLeft,
+      'topRight' => radii.topRight,
+      'bottomLeft' => radii.bottomLeft,
+      _ => radii.bottomRight,
+    };
+
+    for (final MapEntry(key: name, value: v) in platforms.entries) {
+      for (final outgoing in [false, true]) {
+        for (final position in positions) {
+          for (final caption in [false, true]) {
+            for (final corner in [
+              'topLeft',
+              'topRight',
+              'bottomLeft',
+              'bottomRight',
+            ]) {
+              final side = outgoing ? 'outgoing' : 'incoming';
+              final tailed = caption ? 'a caption below' : 'media only';
+              test('$name, $side, $position, $tailed: the $corner corner '
+                  'follows the bubble\'s own corner there', () {
+                final bubble = bubbleOf(position, outgoing: outgoing);
+                final layout = v.policy.layout(
+                  MediaLayoutInput(
+                    text: MediaScopes.text,
+                    items: [photo('a')],
+                    availableWidth: 400,
+                    isOutgoing: outgoing,
+                    joinedAbove: joinedAboveAt(position),
+                    joinedBelow: joinedBelowAt(position),
+                    captionPosition: caption
+                        ? MediaCaptionPosition.below
+                        : MediaCaptionPosition.none,
+                    chrome: MediaLayoutChrome(bubbleCorners: bubble),
+                  ),
+                );
+                final radii = layout.cellOf(const MediaItemId('a'))!.radii;
+                final top = corner.startsWith('top');
+                final left = corner.endsWith('Left');
+                final senderCorner = left != outgoing;
+                // The bubble's corner, less the platform's inset.
+                final own = cornerOf(bubble, corner);
+                final edge = own > v.inset ? own - v.inset : own;
+                final joinedSide = top
+                    ? joinedAboveAt(position)
+                    : joinedBelowAt(position) && !caption;
+                final double expected;
+                if (!top && caption) {
+                  // Beside the caption: the inner radius, and the tail.
+                  final tail = senderCorner
+                      ? v.tail(
+                          outgoing: outgoing,
+                          caption: caption,
+                          position: position,
+                        )
+                      : null;
+                  expected = tail ?? math.min(edge, v.text);
+                } else if (!top &&
+                    senderCorner &&
+                    v.tail(
+                          outgoing: outgoing,
+                          caption: caption,
+                          position: position,
+                        ) !=
+                        null) {
+                  expected = v.tail(
+                    outgoing: outgoing,
+                    caption: caption,
+                    position: position,
+                  )!;
+                } else if (joinedSide && senderCorner) {
+                  expected = math.min(edge, v.joined);
+                } else {
+                  expected = edge;
+                }
+                expect(cornerOf(radii, corner), expected);
+                // Never rounder than the bubble's own corner less the inset.
+                expect(
+                  cornerOf(radii, corner),
+                  lessThanOrEqualTo(math.max(own - v.inset, 0)),
+                );
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // A host that draws its group's corners and says nothing more (no
+    // joined sides): the media still follows each corner.
+    for (final MapEntry(key: name, value: v) in platforms.entries) {
+      for (final outgoing in [false, true]) {
+        for (final position in positions) {
+          for (final corner in [
+            'topLeft',
+            'topRight',
+            'bottomLeft',
+            'bottomRight',
+          ]) {
+            final side = outgoing ? 'outgoing' : 'incoming';
+            test('$name, $side, $position, the corners alone: the $corner '
+                'corner follows the bubble\'s own corner there', () {
+              final bubble = bubbleOf(position, outgoing: outgoing);
+              final layout = v.policy.layout(
+                MediaLayoutInput(
+                  text: MediaScopes.text,
+                  items: [photo('a')],
+                  availableWidth: 400,
+                  isOutgoing: outgoing,
+                  chrome: MediaLayoutChrome(bubbleCorners: bubble),
+                ),
+              );
+              final radii = layout.cellOf(const MediaItemId('a'))!.radii;
+              final own = cornerOf(bubble, corner);
+              final senderBottom =
+                  corner.startsWith('bottom') &&
+                  corner.endsWith('Left') != outgoing;
+              // Desktop's tail squares the sender's bottom corner of a
+              // bubble not joined below, which this host never says.
+              final expected = name == 'desktop' && senderBottom
+                  ? 0.0
+                  : own - v.inset;
+              expect(cornerOf(radii, corner), expected);
+            });
+          }
+        }
+      }
+    }
+
+    test('an outgoing album inside its group: the right column\'s outer '
+        'corners are the bubble\'s pinned ones less the inset', () {
+      final bubble = bubbleOf('middle', outgoing: true);
+      final layout = const MessageMediaPolicy.android().layout(
+        MediaLayoutInput(
+          text: MediaScopes.text,
+          items: [photo('a'), photo('b')],
+          availableWidth: 375,
+          displaySize: const Size(375, 610.5),
+          isOutgoing: true,
+          chrome: MediaLayoutChrome(bubbleCorners: bubble),
+        ),
+      );
+      final right = layout.cellOf(const MediaItemId('b'))!.radii;
+      expect(right.topRight, near - 2);
+      expect(right.bottomRight, near - 2);
+      final leftCell = layout.cellOf(const MediaItemId('a'))!.radii;
+      expect(leftCell.topLeft, large - 2);
+      expect(leftCell.bottomLeft, large - 2);
+    });
+
+    test('without the bubble\'s corners every corner takes the one radius', () {
+      final layout = const MessageMediaPolicy.android().layout(
+        MediaLayoutInput(
+          text: MediaScopes.text,
+          items: [photo('a')],
+          availableWidth: 400,
+        ),
+      );
+      expect(
+        layout.cellOf(const MediaItemId('a'))!.radii,
+        const MediaCornerRadii.all(15),
+      );
+    });
+  });
+
   group('the policy carries numeric radii per cell', () {
     MediaItem photo(String id) => MediaItem(
       id: MediaItemId(id),

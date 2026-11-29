@@ -2,6 +2,7 @@ import 'dart:ui';
 
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
+import 'package:message_media/src/layout/media_corner_radii.dart';
 import 'package:message_media/src/layout/media_layout_text.dart';
 import 'package:meta/meta.dart';
 
@@ -34,6 +35,7 @@ final class MediaLayoutChrome {
     this.infoBadgeWidth = 0,
     this.progressLabelWidth = 0,
     this.bubbleRadius = 17,
+    this.bubbleCorners,
     this.hasFooterInfo = false,
   }) : assert(
          timeWidth >= 0 &&
@@ -60,8 +62,24 @@ final class MediaLayoutChrome {
   /// shows ("100%").
   final double progressLabelWidth;
 
-  /// The bubble's corner radius, which picks the time pill's padding.
+  /// The bubble's corner radius, which picks the time pill's padding, and
+  /// rounds every corner of its outline unless [bubbleCorners] says
+  /// otherwise.
   final double bubbleRadius;
+
+  /// The radius of each corner of the bubble's outline, physical (left and
+  /// right as drawn); null when every corner is [bubbleRadius].
+  ///
+  /// A bubble inside a group of the same sender's draws its corners on the
+  /// sender's side smaller than the others. Media at the bubble's edge
+  /// follows each corner's own radius ([bubbleOutline]), so a box at a
+  /// small corner is not rounder than the bubble around it.
+  final MediaCornerRadii? bubbleCorners;
+
+  /// The bubble's outline corners: [bubbleCorners], or [bubbleRadius] at
+  /// each.
+  MediaCornerRadii get bubbleOutline =>
+      bubbleCorners ?? MediaCornerRadii.all(bubbleRadius);
 
   /// Whether the message shows views, a signature or the edited mark, which
   /// some platforms put on an extra line under a file stack.
@@ -75,6 +93,7 @@ final class MediaLayoutChrome {
       other.infoBadgeWidth == infoBadgeWidth &&
       other.progressLabelWidth == progressLabelWidth &&
       other.bubbleRadius == bubbleRadius &&
+      other.bubbleCorners == bubbleCorners &&
       other.hasFooterInfo == hasFooterInfo;
 
   @override
@@ -84,6 +103,7 @@ final class MediaLayoutChrome {
     infoBadgeWidth,
     progressLabelWidth,
     bubbleRadius,
+    bubbleCorners,
     hasFooterInfo,
   );
 }

@@ -45,12 +45,12 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
     ChatMediaHistory? history,
     this.downloadContext,
   }) : _history = history,
-       _filter = ChatMediaFilter.of(anchor.item.kind),
+       _filter = ChatMediaFilter.of(anchor.item),
        _message = List.unmodifiable(message),
        _shown = anchor.id,
        super(
          initialState: ChatMediaGalleryState.initial(
-           data: switch ((history, ChatMediaFilter.of(anchor.item.kind))) {
+           data: switch ((history, ChatMediaFilter.of(anchor.item))) {
              (_?, _?) => ChatMediaGalleryStateEntity(
                chatId: chatId,
                anchor: anchor,

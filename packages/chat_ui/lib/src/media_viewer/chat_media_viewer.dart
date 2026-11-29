@@ -110,8 +110,9 @@ final class ChatMediaViewerContext {
 }
 
 /// The chat's media viewer, opened from a cell: it pages through the whole
-/// chat's list of the tapped item's kind (photos and videos, or GIFs), at
-/// the item's place in it, with each message's chrome.
+/// chat's list of the tapped item's kind (photos and videos, GIFs, or
+/// pictures sent as files: `ChatMediaFilter`), at the item's place in it,
+/// with each message's chrome.
 ///
 /// It opens at once, on the tapped item alone: the list's neighbours and
 /// its count arrive as the chat's history finds them, and the "N of M"
