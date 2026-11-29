@@ -8,6 +8,15 @@ this package is pre-1.0.
 
 ### Changed
 
+- A pick split into several messages has a pace:
+  `OutgoingAppearancePolicy.batchPace`, an `OutgoingBatchPace` whose `run`
+  sends each message once the work it waits for is done (the host's: its
+  items' previews read). `each` (Android, the desktop, the web) sends one
+  after another, so each row appears and slides on its own; `together`
+  (iOS) sends all in one pass once every one is ready. There is no delay
+  of its own between the rows. Before, the policy documented the messages
+  of a pick as appearing in one frame, sliding as one block by their
+  summed height; a host that sends them all at once still gets that.
 - A failed message stays in place (ADR 048, amendment of 2026-11-29). Under
   `LocalIds` for good: the row is held (`ChatDataSource.holdRow`), later
   sends are confirmed below it in place, a retry removes it and adds it

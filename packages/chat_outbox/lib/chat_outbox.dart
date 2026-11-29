@@ -13,6 +13,7 @@
 library;
 
 export 'src/appearance/outgoing_appearance_policy.dart';
+export 'src/appearance/outgoing_batch_pace.dart';
 export 'src/diagnostics/outbox_debug_snapshot.dart';
 export 'src/diagnostics/outbox_op.dart';
 export 'src/ids/local_ids.dart';
