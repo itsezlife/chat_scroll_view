@@ -652,8 +652,9 @@ final class DemoOutboxChat {
     items: items,
   );
 
-  // What [item] is, for its row: sent as a file it is one; its size the
-  // prepared file's, else the picker's.
+  // What [item] is, for its row: sent as a file it is one, its picture
+  // still described as the picture it is; its size the prepared file's,
+  // else the picker's.
   static DemoOutgoingItem _factsOf(
     AttachItem item,
     SendForm form,
@@ -675,6 +676,14 @@ final class DemoOutboxChat {
       byteSize: prepared?.byteSize ?? facts.byteSize,
       duration: facts.duration,
       fileName: facts.name,
+      // A picture sent as a file is still that picture: its row's square
+      // draws it, which needs its form.
+      form: switch ((form, item.kind)) {
+        (SendForm.file, AttachKind.photo) => MediaForm.still,
+        (SendForm.file, AttachKind.video) => MediaForm.video,
+        (SendForm.file, AttachKind.animation) => MediaForm.animatedImage,
+        _ => null,
+      },
       source: switch (item.source) {
         AttachSource$Library(:final assetId) => DemoOutgoingSource.key(
           LibraryKeys.keyOf(LibraryAssetId(assetId)),

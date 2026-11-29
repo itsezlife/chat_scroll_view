@@ -128,6 +128,12 @@ void main() {
           kind: MediaItemKind.file,
           source: DemoOutgoingSource.file('/files/b.pdf'),
         ),
+        // A photo sent as a file.
+        const DemoOutgoingItem(
+          mediaKey: MediaKey.remote('local:d'),
+          kind: MediaItemKind.file,
+          form: MediaForm.still,
+        ),
         const DemoOutgoingItem(
           mediaKey: MediaKey.remote('local:c'),
           kind: MediaItemKind.photo,
@@ -206,6 +212,24 @@ void main() {
           (e) => e.message,
           'message',
           contains('"w"'),
+        ),
+      ),
+    );
+    expect(
+      () => codec.decode(
+        bytesOf([
+          {
+            'key': const MediaKey.remote('x').encoded,
+            'kind': 'file',
+            'form': 'hologram',
+          },
+        ]),
+      ),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          contains('"form"'),
         ),
       ),
     );
