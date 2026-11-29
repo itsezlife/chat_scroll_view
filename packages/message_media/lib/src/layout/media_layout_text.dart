@@ -3,15 +3,16 @@ import 'dart:math' as math;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
-/// A measured piece of text: its widest line, its height and its line
-/// count.
+/// A measured piece of text: its widest line, its height, its line count
+/// and, when the paint must end it early, where it is [cut].
 @immutable
 final class MediaTextSize {
-  /// A measure of [lines] lines.
+  /// A measure of [lines] lines, cut at [cut] when set.
   const MediaTextSize({
     required this.width,
     required this.height,
     this.lines = 1,
+    this.cut,
   });
 
   /// The widest line.
@@ -23,15 +24,82 @@ final class MediaTextSize {
   /// The line count.
   final int lines;
 
+  /// Where the shown text ends (an offset into its plain text) when the
+  /// paint draws the ellipsis itself: the last shown line ends at a line
+  /// break and more text follows. The framework painter draws its ellipsis
+  /// only on a line the wrap overflowed, so without the cut a text whose
+  /// last shown line is a whole paragraph would end there as if it were
+  /// all. Null when the text is drawn as given. The size is the cut text's.
+  final int? cut;
+
+  /// [text] as the paint draws it: as given when [cut] is null, otherwise
+  /// its first [cut] characters with the ellipsis on the run the cut ends
+  /// in, in that run's style.
+  static InlineSpan elide(InlineSpan text, int? cut) {
+    if (cut == null) return text;
+    var left = cut;
+    InlineSpan? take(InlineSpan span) {
+      if (left <= 0) return null;
+      switch (span) {
+        case TextSpan(text: final run, :final children):
+          final own = run ?? '';
+          if (own.length >= left) {
+            final kept = '${own.substring(0, left)}$_ellipsis';
+            left = 0;
+            return _copy(span, text: kept, children: null);
+          }
+          left -= own.length;
+          final kids = <InlineSpan>[];
+          for (final child in children ?? const <InlineSpan>[]) {
+            if (take(child) case final kept?) kids.add(kept);
+            if (left <= 0) break;
+          }
+          return _copy(span, text: run, children: kids);
+        case PlaceholderSpan():
+          left -= 1;
+          if (left > 0) return span;
+          return TextSpan(
+            children: [
+              span,
+              const TextSpan(text: _ellipsis),
+            ],
+          );
+        default:
+          return span;
+      }
+    }
+
+    return take(text) ?? const TextSpan(text: _ellipsis);
+  }
+
+  static const _ellipsis = '…';
+
+  static TextSpan _copy(
+    TextSpan span, {
+    required String? text,
+    required List<InlineSpan>? children,
+  }) => TextSpan(
+    text: text,
+    children: children,
+    style: span.style,
+    recognizer: span.recognizer,
+    mouseCursor: span.mouseCursor,
+    onEnter: span.onEnter,
+    onExit: span.onExit,
+    locale: span.locale,
+    spellOut: span.spellOut,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is MediaTextSize &&
       other.width == width &&
       other.height == height &&
-      other.lines == lines;
+      other.lines == lines &&
+      other.cut == cut;
 
   @override
-  int get hashCode => Object.hash(width, height, lines);
+  int get hashCode => Object.hash(width, height, lines, cut);
 
   @override
   String toString() => 'MediaTextSize($width × $height, $lines lines)';
@@ -50,7 +118,9 @@ abstract interface class MediaTextMeasure {
   const factory MediaTextMeasure.painter() = _PainterTextMeasure;
 
   /// [text] scaled by [scaler], at [maxWidth] within [maxLines] (the last
-  /// line ending in an ellipsis where [ellipsis] says the paint draws one).
+  /// line ending in an ellipsis where [ellipsis] says the paint draws one,
+  /// the size's [MediaTextSize.cut] saying where the paint ends the text
+  /// for it).
   MediaTextSize measure(
     InlineSpan text, {
     required TextScaler scaler,
@@ -78,13 +148,38 @@ final class _PainterTextMeasure implements MediaTextMeasure {
       maxLines: maxLines,
       ellipsis: ellipsis ? '…' : null,
     )..layout(maxWidth: math.max(0, maxWidth));
+    final cut = ellipsis ? _cutOf(painter, text) : null;
+    if (cut != null) {
+      painter
+        ..text = MediaTextSize.elide(text, cut)
+        ..layout(maxWidth: math.max(0, maxWidth));
+    }
     final size = MediaTextSize(
       width: painter.width,
       height: painter.height,
       lines: painter.computeLineMetrics().length.clamp(1, maxLines),
+      cut: cut,
     );
     painter.dispose();
     return size;
+  }
+
+  /// Where [text], laid out in [painter], must be cut for its ellipsis: the
+  /// end of its last shown line when that line ends at a line break and
+  /// more than blank text follows; null otherwise.
+  static int? _cutOf(TextPainter painter, InlineSpan text) {
+    if (!painter.didExceedMaxLines) return null;
+    final lines = painter.computeLineMetrics();
+    if (lines.isEmpty) return null;
+    final last = lines.last;
+    final inside = painter.getPositionForOffset(
+      Offset(last.left + last.width / 2, last.baseline - last.ascent / 2),
+    );
+    final end = painter.getLineBoundary(inside).end;
+    final plain = text.toPlainText(includeSemanticsLabels: false);
+    if (end >= plain.length || plain[end] != '\n') return null;
+    if (plain.substring(end + 1).trim().isEmpty) return null;
+    return end;
   }
 }
 

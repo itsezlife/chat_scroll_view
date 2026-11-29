@@ -724,6 +724,50 @@ void main() {
     });
   });
 
+  group('a cut line', () {
+    testWidgets('every platform: the site name, the title and the '
+        'description cut at a line break end with an ellipsis', (tester) async {
+      final lines = [for (var i = 0; i < 14; i++) 'line $i'].join('\n');
+      final page = LinkPreview(
+        url: Uri.parse('https://example.org/private/page'),
+        siteName: lines,
+        title: lines,
+        description: RichText.plain(lines),
+      );
+      for (final (name, policy) in [
+        ('android', const MessageMediaPolicy.android()),
+        ('ios', const MessageMediaPolicy.ios()),
+        ('desktop', const MessageMediaPolicy.desktop()),
+      ]) {
+        await tester.pumpWidget(
+          MediaScopes.wrap(
+            Directionality(
+              textDirection: TextDirection.ltr,
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: MessageMediaView(
+                  layout: policy.layout(inputOf(page)),
+                  items: const [],
+                  policy: policy,
+                ),
+              ),
+            ),
+          ),
+        );
+        final shown = tester
+            .widgetList<Text>(
+              find.descendant(of: cardFinder(), matching: find.byType(Text)),
+            )
+            .map((text) => text.textSpan!.toPlainText())
+            .toList();
+        expect(shown, hasLength(3), reason: name);
+        for (final text in shown) {
+          expect(text, endsWith('…'), reason: '$name: $text');
+        }
+      }
+    });
+  });
+
   group('no message id', () {
     testWidgets('a card of no message is no part: its node has no tap and '
         'the host hears nothing', (tester) async {

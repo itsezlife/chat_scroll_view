@@ -1204,6 +1204,7 @@ final class LinkPreviewCardPolicy {
             piece.height,
           ),
           maxLines: piece.maxLines,
+          cut: piece.cut,
         ),
       );
       y += piece.height;
@@ -1381,6 +1382,7 @@ final class LinkPreviewCardPolicy {
         double maxWidth,
         double height,
         int maxLines,
+        int? cut,
         bool narrowed,
       })
     >
@@ -1400,6 +1402,7 @@ final class LinkPreviewCardPolicy {
             double maxWidth,
             double height,
             int maxLines,
+            int? cut,
             bool narrowed,
           })
         >[];
@@ -1432,6 +1435,7 @@ final class LinkPreviewCardPolicy {
         maxWidth: width,
         height: measured.height,
         maxLines: maxLines,
+        cut: measured.cut,
         narrowed: narrowed,
       ));
       y += measured.height;

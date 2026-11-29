@@ -129,16 +129,49 @@ final class DemoOutbox {
     Map<AttachItemId, MediaKey> minted = const {},
   }) {
     final mediaKey = minted[item.id] ?? media.mint();
+    final source = switch (prepared[item.id]) {
+      final prepared? => PublishSource.prepared(prepared),
+      null => sources[item.id] ?? const PublishSource.remote(),
+    };
     return OutgoingSendItem(
       localKey: localKeyOf(mediaKey),
       mediaKey: mediaKey,
-      source: switch (prepared[item.id]) {
-        final prepared? => PublishSource.prepared(prepared),
-        null => sources[item.id] ?? const PublishSource.remote(),
+      source: source,
+      fingerprint: switch (source) {
+        PublishSource$Prepare() => _fingerprintOf(item),
+        PublishSource$Prepared() || PublishSource$Remote() => null,
       },
       fileName: item.facts.name,
     );
   }
+
+  // What the reuse table knows a library item's upload by: the library's
+  // asset id and the asset's modification date. Without it the engine keys
+  // the item by its file's path, size and time, and a library original is
+  // read through a fresh copy on every lease (and a library key names no
+  // file at all), so a second send of the same item never found the first
+  // upload. Both values hold across picks and restarts; an edit in the
+  // library moves the date, so changed content uploads again.
+  //
+  // Only for an item its publish job prepares: the engine adds the
+  // preparation intent to the key, so a photo sent in high quality is not
+  // taken for one sent compressed. A file prepared before the send carries
+  // no intent, and keeps the file's own key.
+  //
+  // None for an item with a timer (it must not be found by a later send)
+  // or an edited one (its output is not the asset), nor for an asset
+  // whose date the library does not tell: nothing would see its content
+  // change. The value names an asset id, never user content, and no event
+  // carries it.
+  static String? _fingerprintOf(AttachItem item) => switch (item) {
+    AttachItem(timer: _?) || AttachItem(isEdited: true) => null,
+    AttachItem(
+      source: AttachSource$Library(:final assetId),
+      facts: AttachFacts(modified: final modified?),
+    ) =>
+      'library:${modified.toUtc().microsecondsSinceEpoch}:$assetId',
+    _ => null,
+  };
 
   /// [message] as the chat's row, at local id [id] (its server id unless
   /// given), showing [media].
