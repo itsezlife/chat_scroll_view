@@ -407,6 +407,40 @@ void main() {
       expect(opened, isEmpty);
     });
 
+    testWidgets('a tap on a file row that is here opens the viewer from the '
+        'row\'s box, not the whole row, on the message\'s files', (
+      tester,
+    ) async {
+      await pump(
+        tester,
+        itemsOf: (id) => [
+          _item('$id-f', kind: MediaItemKind.file),
+          _item('$id-g', kind: MediaItemKind.file),
+        ],
+      );
+      attemptOf('$_last-f').advance(AssetStage.full);
+      await tester.pump();
+
+      final row = rectOf(tester, '$_last-f');
+      await tap(tester, row.centerRight - const Offset(60, 0));
+
+      final request = opened.single;
+      final box = tester.getRect(
+        find.descendant(
+          of: cellOf('$_last-f'),
+          matching: find.byType(ContentAssetView),
+        ),
+      );
+      expect(request.originRect, box);
+      expect(box.width, lessThan(row.width));
+      expect(request.rectOf(const MediaItemId('$_last-f')), box);
+      expect(request.items, const [
+        MediaItemId('$_last-f'),
+        MediaItemId('$_last-g'),
+      ]);
+      expect(request.index, 0);
+    });
+
     testWidgets('the status control downloads what waits for the user', (
       tester,
     ) async {

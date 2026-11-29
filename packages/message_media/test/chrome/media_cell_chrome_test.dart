@@ -442,6 +442,62 @@ void main() {
       expect(controlsOf(tester, video).value, 1);
     });
 
+    for (final policy in const [
+      MessageMediaPolicy.android(),
+      MessageMediaPolicy.ios(),
+      MessageMediaPolicy.desktop(),
+    ]) {
+      testWidgets('${policy.family.name}: a file row the viewer stands over '
+          'hides its box alone, its name and info line stay drawn, and the '
+          'chat\'s rect of it is its box, not the row', (tester) async {
+        final file = MediaItem(
+          id: const MediaItemId('f'),
+          kind: MediaItemKind.file,
+          descriptor: const ContentDescriptor(
+            key: ContentKey.document('doc-f'),
+            fileName: 'meadow.jpg',
+            mimeType: 'image/jpeg',
+            mediaForm: MediaForm.still,
+            byteSize: 2048,
+          ),
+        );
+        await pump(tester, policy, [
+          file,
+          _item('g', kind: MediaItemKind.file),
+        ]);
+        final cell = find.byKey(ValueKey(file.id));
+        final box = find.descendant(
+          of: cell,
+          matching: find.byType(ContentAssetView),
+        );
+        double shownOf(Finder finder) => tester
+            .widgetList<Opacity>(
+              find.ancestor(of: finder, matching: find.byType(Opacity)),
+            )
+            .fold(1, (shown, opacity) => shown * opacity.opacity);
+        final name = find.descendant(
+          of: cell,
+          matching: find.byType(MiddleElidedText),
+        );
+
+        expect(state.rectOf(file.id), tester.getRect(box));
+        expect(tester.getRect(box).width, lessThan(tester.getRect(cell).width));
+
+        state.setViewerHidden(file.id, hidden: true);
+        await tester.pump();
+        expect(shownOf(box), 0);
+        expect(shownOf(name), 1);
+        expect(
+          shownOf(find.descendant(of: cell, matching: find.byType(Text))),
+          1,
+        );
+
+        state.setViewerHidden(file.id, hidden: false);
+        await tester.pump();
+        expect(shownOf(box), 1);
+      });
+    }
+
     testWidgets('a covered item keeps its picture and hides its overlays', (
       tester,
     ) async {

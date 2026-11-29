@@ -124,6 +124,8 @@ class _MediaCellChromeState extends State<MediaCellChrome>
 
   bool get _covers => MediaChromeSlots.coversSpoiler(widget.item, widget.cell);
 
+  bool get _isRow => widget.block is MediaBlock$FileStack;
+
   @override
   void initState() {
     super.initState();
@@ -276,13 +278,21 @@ class _MediaCellChromeState extends State<MediaCellChrome>
             KeyedSubtree(
               key: const ValueKey('cell'),
               // Hidden in place, not removed: the cell keeps its element
-              // and binding while the viewer's copy stands over it.
+              // and binding while the viewer's copy stands over it. A
+              // file row hides its box alone, under the scope: its text
+              // stays drawn beside the flight.
               child: Opacity(
-                key: const ValueKey('viewer-source'),
-                opacity: pictureHidden ? 0 : 1,
-                child: MediaControlsScope(
-                  controls: controls,
-                  child: widget.child,
+                key: switch (widget.block) {
+                  MediaBlock$FileStack() => null,
+                  _ => const ValueKey('viewer-source'),
+                },
+                opacity: pictureHidden && !_isRow ? 0 : 1,
+                child: MediaViewerSourceScope(
+                  hidden: pictureHidden && _isRow,
+                  child: MediaControlsScope(
+                    controls: controls,
+                    child: widget.child,
+                  ),
                 ),
               ),
             ),

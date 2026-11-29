@@ -72,6 +72,14 @@ final class MediaFileRow {
   /// Whether the row is drawn mirrored in a right-to-left list.
   final bool mirrorsInRtl;
 
+  /// [rect], one of the row's rects, where a row [width] wide draws it
+  /// under [direction]: flipped in a right-to-left list when the row
+  /// [mirrorsInRtl], as it is otherwise.
+  Rect placed(Rect rect, {required double width, TextDirection? direction}) =>
+      mirrorsInRtl && direction == TextDirection.rtl
+      ? Rect.fromLTWH(width - rect.right, rect.top, rect.width, rect.height)
+      : rect;
+
   @override
   bool operator ==(Object other) =>
       other is MediaFileRow &&

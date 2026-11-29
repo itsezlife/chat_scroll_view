@@ -154,3 +154,32 @@ class _MediaViewerFadeState extends State<MediaViewerFade>
     null => FadeTransition(opacity: _overlays, child: widget.child),
   };
 }
+
+/// Whether the media viewer stands over the picture of the cell below:
+/// a cell whose picture is only a part of it (a file row's box) hides that
+/// part itself, and leaves the rest drawn.
+///
+/// `MediaCellChrome` hides a box cell whole, and puts this scope over a
+/// file row, whose default cell hides its box alone.
+class MediaViewerSourceScope extends InheritedWidget {
+  /// Tells [child] whether its picture is [hidden].
+  const MediaViewerSourceScope({
+    required this.hidden,
+    required super.child,
+    super.key,
+  });
+
+  /// Whether the picture is hidden.
+  final bool hidden;
+
+  /// Whether the nearest scope hides its picture; false without one.
+  static bool hiddenOf(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<MediaViewerSourceScope>()
+          ?.hidden ??
+      false;
+
+  @override
+  bool updateShouldNotify(MediaViewerSourceScope oldWidget) =>
+      hidden != oldWidget.hidden;
+}

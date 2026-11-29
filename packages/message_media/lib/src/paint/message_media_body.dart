@@ -452,11 +452,26 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     return false;
   }
 
+  // The item's picture on screen: its cell, or a file row's box (the row's
+  // text is no part of it), as the row draws it.
   Rect? _rectOf(MediaItemId id) {
     final box = _box;
     if (box == null) return null;
-    for (final (_, cell) in _cells) {
-      if (cell.itemId == id) return _toGlobal(box, cell.rect);
+    for (final (block, cell) in _cells) {
+      if (cell.itemId != id) continue;
+      final row = switch (block) {
+        final MediaBlock$FileStack stack => stack.rowOf(id),
+        _ => null,
+      };
+      if (row != null) {
+        final leading = row.placed(
+          row.leading,
+          width: cell.rect.width,
+          direction: Directionality.maybeOf(context),
+        );
+        return _toGlobal(box, leading.shift(cell.rect.topLeft));
+      }
+      return _toGlobal(box, cell.rect);
     }
     return null;
   }
@@ -741,20 +756,23 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     return null;
   }
 
-  void _openViewer(MediaItemId id, Rect? rect) {
+  void _openViewer(MediaItemId id, Rect? hit) {
     final open = widget.onOpenViewer;
     final messageId = widget.messageId;
     if (open == null || messageId == null) return;
     final item = widget.items[id];
     if (item == null) return;
+    // The picture's own rect: a file row's box, not the row a tap on its
+    // text hit.
+    final rect = _rectOf(id) ?? hit;
     final boxes = item.kind.isPicture;
-    // A message's pictures page together; a file opens alone.
-    final pages = boxes
-        ? [
-            for (final (_, cell) in _cells)
-              if (cell.kind.isPicture) cell.itemId,
-          ]
-        : [id];
+    // A message's pictures page together, and its files together: the
+    // host pages those it shows (a picture sent as a file) and opens any
+    // other file on its own.
+    final pages = [
+      for (final (_, cell) in _cells)
+        if (cell.kind.isPicture == boxes) cell.itemId,
+    ];
     final index = pages.indexOf(id);
     if (rect == null) {
       _emit(
