@@ -56,7 +56,9 @@ import 'package:mpx_core/mpx_core.dart';
 /// The status control attaches as a surface that tracks its transfer, so
 /// in a scope with tracked transfers (`ContentAssetScope.withMedia
 /// (tracked:)`) an item whose content is the source of an upload shows it:
-/// the ring with the bytes sent and an upload's cancel while it is
+/// the ring at its least sweep and an upload's cancel while it waits to send
+/// (`AssetTransfer.waitingToSend`, queued behind the message's other items or
+/// still being prepared), the ring with the bytes sent while it is
 /// `AssetTransfer.sending`, then the sent check (`MediaChromeSlots
 /// .sentCheck`) while it is `sent`, until the content is published and the
 /// transfer reads `none`: on iOS for any item, on Android and desktop only

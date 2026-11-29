@@ -52,15 +52,14 @@ void main() {
   late DemoOutboxChat bound;
   late ChatSelectionController selection;
   late FakeTrackedTransfers tracked;
+  late FakeAssetProducer producer;
   late List<MediaViewerRequest> opened;
 
   setUp(() {
     tracked = FakeTrackedTransfers();
+    producer = FakeAssetProducer();
     opened = [];
-    scope = ContentAssetScope.withMedia(
-      producer: FakeAssetProducer(),
-      tracked: tracked,
-    );
+    scope = ContentAssetScope.withMedia(producer: producer, tracked: tracked);
     emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     state = MessageMediaState();
     transfers = FakeOutboxTransfers();
@@ -406,6 +405,65 @@ void main() {
 
     expect(opened, isEmpty);
     expect(tracked.cancels, [sent.keys.last]);
+  });
+
+  // The cells of [items] whose status control shows an upload's cross: a
+  // control that draws nothing has no label.
+  int crossesOn(List<MediaItemId> items) => [
+    for (final item in items)
+      if (find
+          .descendant(
+            of: cellOf(item),
+            matching: find.byWidgetPredicate(
+              (widget) =>
+                  widget is Semantics &&
+                  widget.properties.label == 'Cancel upload',
+            ),
+          )
+          .evaluate()
+          .isNotEmpty)
+        item,
+  ].length;
+
+  testWidgets('every queued item shows its cross and ring over its local '
+      'picture from the start, and again after its value flips to none and '
+      'back', (tester) async {
+    await pump(tester);
+    final sent = sendAlbum();
+    for (final key in sent.keys) {
+      tracked.drive(key, const AssetTransfer.waitingToSend(100));
+    }
+    await settle(tester);
+    expect(
+      crossesOn(sent.items),
+      sent.items.length,
+      reason: 'before the picture',
+    );
+
+    // Each item's local picture lands, final for its cell.
+    for (final attempt in [...producer.attempts]) {
+      if (attempt.isCancelled) continue;
+      attempt
+        ..advance(AssetStage.full)
+        ..bestReached();
+    }
+    await settle(tester);
+    expect(
+      crossesOn(sent.items),
+      sent.items.length,
+      reason: 'over the picture',
+    );
+
+    // The item's preparation hands it to its upload queue.
+    for (final key in sent.keys) {
+      tracked.drive(key, AssetTransfer.none);
+    }
+    await tester.pump();
+    for (final key in sent.keys) {
+      tracked.drive(key, const AssetTransfer.waitingToSend(100));
+    }
+    await settle(tester);
+    expect(crossesOn(sent.items), sent.items.length, reason: 'after the flip');
   });
 
   testWidgets('an item dropped by its cross leaves the bubble', (tester) async {

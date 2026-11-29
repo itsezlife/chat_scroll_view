@@ -256,20 +256,33 @@ void main() {
       testWidgets('${policy.family.name}: every item of a sending message '
           'shows the ring at its least from the start: the one uploading '
           'before its first bytes, and the ones whose upload is accepted and '
-          'not started (queued, or still being prepared)', (tester) async {
+          'not started (queued, or still being prepared), before and over '
+          'their local pictures', (tester) async {
         items.value = [_item('a'), _item('b'), _item('c')];
         await pump(tester, policy: policy);
         await drive(tester, 'a', const AssetTransfer.sending(0, 100));
-        await drive(tester, 'b', const AssetTransfer.waiting(100));
-        await drive(tester, 'c', const AssetTransfer.waiting());
+        await drive(tester, 'b', const AssetTransfer.waitingToSend(100));
+        await drive(tester, 'c', const AssetTransfer.waitingToSend());
         await tester.pump(const Duration(milliseconds: 500));
 
-        expect(shown(tester, 'a'), upload);
-        for (final id in ['b', 'c']) {
+        for (final id in ['a', 'b', 'c']) {
+          expect(shown(tester, id), upload, reason: 'item $id');
+        }
+
+        // The local pictures land, final for their cells.
+        for (final attempt in [...producer.attempts]) {
+          if (attempt.isCancelled) continue;
+          attempt
+            ..advance(AssetStage.full)
+            ..bestReached();
+        }
+        await tester.pump(const Duration(milliseconds: 500));
+
+        for (final id in ['a', 'b', 'c']) {
           expect(
             shown(tester, id),
-            const MediaStatus.progress(0),
-            reason: 'item $id',
+            upload,
+            reason: 'item $id over its picture',
           );
         }
       });
@@ -363,6 +376,7 @@ void main() {
         'media key and message, and no file name', (tester) async {
       await pump(tester);
 
+      await drive(tester, 'a', const AssetTransfer.waitingToSend(100));
       await drive(tester, 'a', const AssetTransfer.sending(10, 100));
       await drive(tester, 'a', const AssetTransfer.sending(60, 100));
       await drive(tester, 'a', AssetTransfer.sent);
@@ -371,9 +385,10 @@ void main() {
       final events = diagnostics.whereOp(MediaOp.uploadState).toList();
       expect(
         [for (final event in events) event.fields['state']],
-        ['sending', 'sent', 'none'],
+        ['waiting', 'sending', 'sent', 'none'],
       );
-      expect(events.first.fields, {
+      expect(events.first.fields, {'state': 'waiting'});
+      expect(events[1].fields, {
         'state': 'sending',
         'sent': 10,
         'total': 100,

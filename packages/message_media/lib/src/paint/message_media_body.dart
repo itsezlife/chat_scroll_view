@@ -378,11 +378,13 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     _onUpload(id, binding);
   }
 
-  // Reports a change of what the item's upload shows: sending, sent, then
-  // none once the content is published. Bytes alone are no change.
+  // Reports a change of what the item's upload shows: waiting to send,
+  // sending, sent, then none once the content is published. Bytes alone are
+  // no change.
   void _onUpload(MediaItemId id, AssetBinding binding) {
     final transfer = binding.transfer;
     final next = switch (transfer) {
+      AssetTransfer$Waiting(upload: true) => 'waiting',
       AssetTransfer$Sending() => 'sending',
       AssetTransfer$Sent() => 'sent',
       _ => null,

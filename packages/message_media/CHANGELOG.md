@@ -124,7 +124,8 @@ their changes.
   follows the page. The overlays come back over 200 ms once the viewer
   lets go. `MediaViewerFade` fades a host's own overlays over the media
   (the time pill) the same way.
-- Outgoing media: `MediaSendState`, uploads on the status control, the sent
+- Outgoing media: `MediaSendState`, uploads on the status control (from an
+  item's wait to send), the sent
   check, the cross that drops an item being sent (`onItemCancelled`) and
   the iOS flight from the send origin.
 - `MediaLayout.lerp` and the per-message clock `MessageMediaTransition`
