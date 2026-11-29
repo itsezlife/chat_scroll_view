@@ -11,6 +11,7 @@ is pre-1.0.
 - `BulletinSurfaces` (with `BulletinSurfacesScope`): the app's surface stack. Feedback raised without a context shows on the topmost live surface through `show`, which answers null with none.
 - `BulletinScope.of(context)`: the slot of the surface a context is in. Every host puts one over its content. Once the surface starts to close, it answers the topmost live surface below.
 - `BulletinSurface`: a surface's own slot and host. It is drawn in the route's overlay above the page, from wherever in the page it sits, and keeps clear of the bars the surface reports.
+- `BulletinSurfaces.leave(owner)`: takes a route's surface off the stack at once and closes its notice as `surfaceGone`, for a route that plays its own leave before it is removed (a message menu), so what its choice reports shows on the surface below.
 - `BulletinHost` registers its controller as the surface of its route on the stack above it. As the route starts to close it leaves the stack, and the bulletin showing closes as `surfaceGone` (an Undo commits) instead of moving to the surface below. A host with no stack above it works as before.
 
 ### Fixed (Android message wraps to two lines)

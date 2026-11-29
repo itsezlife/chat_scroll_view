@@ -53,6 +53,28 @@ void main() {
       expect(screen.current.value?.bulletin.message, 'two');
     });
 
+    test('leave takes the surface of an owner off at once, and its notice '
+        'with it as surfaceGone; the next notice goes below', () {
+      final stack = BulletinSurfaces();
+      final screen = slot();
+      final menu = slot();
+      stack
+        ..register(screen, owner: 'screen')
+        ..register(menu, owner: 'menu');
+      final shown = stack.show(const Bulletin(message: 'on the menu'))!;
+
+      stack
+        ..leave('menu')
+        ..leave('menu')
+        ..leave('nobody');
+
+      expect(stack.controllerOf('menu'), isNull);
+      expect(shown.closed, completion(BulletinExit.surfaceGone));
+      expect(menu.current.value, isNull);
+      stack.show(const Bulletin(message: 'after'));
+      expect(screen.current.value?.bulletin.message, 'after');
+    });
+
     test('one surface per owner: a second slot there is not registered', () {
       final stack = BulletinSurfaces();
       final first = slot();

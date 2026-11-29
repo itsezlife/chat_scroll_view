@@ -20,20 +20,47 @@ import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_cha
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_confirm_box.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_surface_bulletins.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatDataSource, ChatMessageMenuRequest, IChatMessage;
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart' show FakeRichClipboard;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show LogicalKeyboardKey;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
 import 'package:mpx_core/testing.dart' show FakeAssetProducer;
 
+class _OneMessage extends ChatDataSource {
+  _OneMessage() {
+    upsertMessages(<IChatMessage>[
+      UserChatMessage(
+        id: 1,
+        sender: 'User',
+        createdAt: DateTime(2026),
+        updatedAt: DateTime(2026),
+        content: 'hello',
+      ),
+    ]);
+  }
+
+  @override
+  Future<List<IChatMessage>> fetchRange({
+    required int fromId,
+    required int toId,
+  }) async => const <IChatMessage>[];
+}
+
 void main() {
   late BulletinController chat;
   late ChatCapabilitiesHost rights;
   late BuildContext home;
+  late BulletinSurfaces surfaces;
 
   Future<void> pumpChat(WidgetTester tester) async {
     tester.view
@@ -45,7 +72,7 @@ void main() {
     chat = BulletinController(policy: const BulletinPolicy.android());
     addTearDown(chat.dispose);
     // The app's stack and surface layer, as `AppChrome` puts them.
-    final surfaces = BulletinSurfaces();
+    surfaces = BulletinSurfaces();
     rights = ChatCapabilitiesHost.forRights(
       DemoChatRights.banned,
       chatId: 'chat-1',
@@ -200,9 +227,68 @@ void main() {
     expect(chat.current.value?.bulletin.message, text);
   });
 
+  group('the message menu', () {
+    // The chat's menu over a generated message, its notices raised without
+    // a context (the chat's `_showNotice` goes to the stack).
+    Future<void> openMenu(WidgetTester tester) async {
+      final source = _OneMessage();
+      addTearDown(source.dispose);
+      final menu = MessageMenu(
+        dataSource: source,
+        clipboard: FakeRichClipboard(),
+        actions: MessageMenuActions(
+          onDelete: (_) {},
+          onEdit: (_) {},
+          onNotice: (text) => surfaces.show(Bulletin(message: text)),
+        ),
+      );
+      unawaited(
+        menu.present(
+          home,
+          const ChatMessageMenuRequest(
+            messageId: 1,
+            slotGlobal: Rect.fromLTWH(0, 300, 400, 80),
+            tapGlobal: Offset(100, 340),
+          ),
+        ),
+      );
+      await frames(tester);
+      expect(find.text('Reply'), findsOneWidget, reason: 'the menu is up');
+    }
+
+    testWidgets('a denial raised while it is up shows on it, not on the '
+        'chat; closing it takes the notice', (tester) async {
+      await pumpChat(tester);
+      await openMenu(tester);
+
+      final text = denyPhoto();
+      await frames(tester);
+      expect(chat.current.value, isNull, reason: 'not on the chat behind');
+      expect(find.text(text).hitTestable(), findsOneWidget);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await frames(tester);
+      expect(find.text('Reply'), findsNothing, reason: 'the menu closed');
+      expect(find.text(text), findsNothing);
+      expect(chat.current.value, isNull, reason: 'did not move below');
+    });
+
+    testWidgets('what a chosen row reports shows on the chat the menu '
+        'uncovers, not on the closing menu', (tester) async {
+      await pumpChat(tester);
+      await openMenu(tester);
+
+      await tester.tap(find.text('Reply'));
+      await frames(tester);
+
+      expect(find.text('Reply'), findsNothing, reason: 'the menu closed');
+      expect(chat.current.value?.bulletin.message, MessageMenuActionId.reply);
+    });
+  });
+
   // Every other kind of surface the example and the packages open: each
   // page root (a chrome text root, a box layer) mounts its own host.
-  final surfaces = <String, Future<void> Function(BuildContext home)>{
+  final pages = <String, Future<void> Function(BuildContext home)>{
     // The chat's confirm box and every `ChromeAlert` (a pack's removal, the
     // attach sheet's discard question, the notification prompt).
     'a box layer': (home) => ChatConfirmBox.open(
@@ -233,7 +319,7 @@ void main() {
       ),
     ),
   };
-  for (final MapEntry(key: name, value: open) in surfaces.entries) {
+  for (final MapEntry(key: name, value: open) in pages.entries) {
     testWidgets('$name: a denial raised while it is up shows on it; closing '
         'it takes the notice', (tester) async {
       await pumpChat(tester);

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_capabilities/chat_capabilities.dart'
     show ProtectionFlags, WriteAccess;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -786,6 +787,8 @@ final class MessageMenu {
     // Closes when the row's message leaves or moves (a provisional
     // outgoing row the tail move shifts).
     final row = dataSource.rowPresence(request.messageId);
+    final surface = MessageMenuSurface();
+    final surfaces = BulletinSurfaces.maybeOf(context);
     final result = await ChatMessageMenu.show(
       context: context,
       presentation: presentation,
@@ -843,10 +846,12 @@ final class MessageMenu {
       // and overlay of the app moves (MessageMenuChrome).
       itemBuilder: MessageMenuChrome.itemBuilderFor(presentation),
       surfaceBuilder: surfaceBuilder,
-      transitionBuilder: MessageMenuChrome.transition,
+      // The menu is a surface of its own (MessageMenuSurface).
+      transitionBuilder: surface.transition,
       presence: row,
       isPresent: () => row.isPresent,
     );
+    surface.leave(surfaces);
     if (!context.mounted || result == null) return;
     await _dispatch(
       request: request,
