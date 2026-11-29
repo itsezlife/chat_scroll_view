@@ -10,6 +10,9 @@
 /// .attach`).
 library;
 
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/testing.dart';
@@ -18,10 +21,12 @@ import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 import '../../../support/test_services.dart';
@@ -39,12 +44,21 @@ void main() {
   });
 
   // One run of the app: its services over the stores, the chat bound to
-  // its bundled history as the chat screen binds it.
+  // its bundled history as the chat screen binds it. Its device library is
+  // [library]'s, made when the app first asks for it.
   Future<(AppServices, DemoOutboxChat, GeneratedChatDataSource)> boot(
-    WidgetTester tester,
-  ) async {
+    WidgetTester tester, {
+    _Library? library,
+  }) async {
     final services = (await tester.runAsync(
-      () => createTestServices(storage: storage, outboxTransfers: transfers),
+      () => createTestServices(
+        storage: storage,
+        outboxTransfers: transfers,
+        mediaLibrary: switch (library) {
+          final library? => library.make,
+          null => null,
+        },
+      ),
     ))!;
     final source = GeneratedChatDataSource(messageCount: history);
     final bound = services.outbox.chat(chat);
@@ -177,4 +191,102 @@ void main() {
     expect(restarted.serverIdOf(history + 3), serverIds.last + 1);
     expect(restarted.isFailedAt(history + 3), isFalse);
   });
+
+  testWidgets('after a restart every picked item of a sent message, and of '
+      'the failed one, draws its full picture at once: nothing has to open '
+      'the library first', (tester) async {
+    final png = File('assets/static_stickers/sun.png').readAsBytesSync();
+    final (first, bound, _) = await boot(tester, library: _Library(png));
+    await sendThree(tester, bound);
+    first.dispose();
+    await settle(tester);
+
+    final library = _Library(png);
+    final (second, _, history2) = await boot(tester, library: library);
+    addTearDown(second.dispose);
+    final items = [
+      ...mediaAt(history2, history),
+      ...mediaAt(history2, history + 2),
+    ];
+    expect(items, hasLength(3));
+
+    final stages = <AssetStage>[];
+    for (final item in items) {
+      final binding = second.assets.media.attach(
+        item.descriptor.key.mediaKey,
+        const AssetSpec(pixelWidth: 400, pixelHeight: 300),
+        const AssetProfile(),
+      );
+      for (var i = 0; i < 200; i++) {
+        if (binding.readiness.stage == AssetStage.full) break;
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 10)),
+        );
+        await tester.pump();
+      }
+      stages.add(binding.readiness.stage);
+      binding.detach();
+    }
+
+    expect(stages, everyElement(AssetStage.full));
+    expect(library.made, 1);
+    await tester.pump(const Duration(minutes: 1));
+  });
+}
+
+/// The device's library: every asset's thumbnail and original is one PNG.
+/// Counts how often the app made it ([made]).
+final class _Library implements MediaLibrary {
+  _Library(this.png);
+
+  final Uint8List png;
+  int made = 0;
+
+  MediaLibrary make() {
+    made++;
+    return this;
+  }
+
+  @override
+  Future<Uint8List> thumbnail(
+    LibraryAssetId asset, {
+    required int pixels,
+    CancellationToken? cancellation,
+  }) async => png;
+
+  @override
+  Future<LibraryFileLease> original(
+    LibraryAssetId asset, {
+    FetchProgress? onProgress,
+    CancellationToken? cancellation,
+  }) async {
+    final directory = await Directory.systemTemp.createTemp('library');
+    final file = File('${directory.path}/${asset.value}.png')
+      ..writeAsBytesSync(png);
+    return _Lease(file.path, () => directory.delete(recursive: true));
+  }
+
+  @override
+  Future<void> dispose() async {}
+
+  // The rest of the library is not read here.
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+final class _Lease implements LibraryFileLease {
+  _Lease(this.path, this._release);
+
+  @override
+  final String path;
+
+  final Future<void> Function() _release;
+
+  @override
+  String? get mimeType => 'image/png';
+
+  @override
+  Future<void> release() async {
+    await _release();
+  }
 }

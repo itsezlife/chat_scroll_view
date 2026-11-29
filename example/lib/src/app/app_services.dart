@@ -296,6 +296,9 @@ final class AppServices {
   /// (none when [outboxTransfers] stands in for the engine): the platform's
   /// unless a test passes its own.
   ///
+  /// [mediaLibrary] makes the device library, on its first use: the
+  /// platform's (Android and iOS) unless a test passes its own.
+  ///
   /// [outboxTransfers] is what the outbox makes its publish jobs through:
   /// the transfer engine unless a test passes a fake, and then no engine is
   /// opened. The engine journals in [transfersDirectory], whatever
@@ -321,6 +324,7 @@ final class AppServices {
     OutboxTransfers? outboxTransfers,
     Future<String?>? transfersDirectory,
     MediaSaverStarter startSaver = ChatSaveWiring.platform,
+    MediaLibrary? Function()? mediaLibrary,
   }) async {
     if (!diskCache) {
       l.i(
@@ -636,7 +640,8 @@ final class AppServices {
       // The device library for the attach sheet's Gallery, made on its first
       // use (Android and iOS have adapters); its thumbnails go through the
       // pipeline below.
-      final deviceLibrary = _DeviceLibrary()..captures = bytes;
+      final deviceLibrary = _DeviceLibrary(make: mediaLibrary)
+        ..captures = bytes;
       // The camera's captures are kept in the bytes store under local keys:
       // the pipeline reads their pictures from there.
       final captureClient =
@@ -1492,16 +1497,23 @@ final class AppServices {
 
 /// The device library, made on first use where an adapter exists.
 final class _DeviceLibrary {
+  /// A library [make] makes (the platform's where it has one, unless
+  /// given).
+  _DeviceLibrary({MediaLibrary? Function()? make}) : _make = make ?? _platform;
+
+  final MediaLibrary? Function() _make;
   MediaLibrary? _$library;
   bool _$made = false;
 
-  static bool get _supported =>
+  static MediaLibrary? _platform() =>
       !kIsWeb &&
-      (defaultTargetPlatform == TargetPlatform.android ||
-          defaultTargetPlatform == TargetPlatform.iOS);
+          (defaultTargetPlatform == TargetPlatform.android ||
+              defaultTargetPlatform == TargetPlatform.iOS)
+      ? PlatformMediaLibrary()
+      : null;
 
   MediaLibrary? get library {
-    if (!_$made && _supported) _$library = PlatformMediaLibrary();
+    if (!_$made) _$library = _make();
     _$made = true;
     return _$library;
   }
@@ -1540,23 +1552,26 @@ final class _LibraryRoute implements ContentFetcher {
   final _DeviceLibrary _device;
   final ContentFetcher _otherwise;
 
-  LibraryFetcher? get _library => switch (_device.made) {
-    final library? => LibraryFetcher(library),
-    null => null,
-  };
+  // A library key's picture is a use of the library: it is made here if
+  // nothing made it yet. Waiting for the attach sheet or a player to make
+  // it left every picked item of a message restored after a restart
+  // without its picture (its preview alone) until one of them did.
+  LibraryFetcher? _libraryFor(MediaKey key) =>
+      switch (LibraryFetcher.handles(key) ? _device.library : null) {
+        final library? => LibraryFetcher(library),
+        null => null,
+      };
 
   @override
-  Future<FetchedContent> fetch(FetchRequest request) => switch (_library) {
-    final library? when LibraryFetcher.handles(request.descriptor.key) =>
-      library.fetch(request),
-    _ => _otherwise.fetch(request),
-  };
+  Future<FetchedContent> fetch(FetchRequest request) =>
+      switch (_libraryFor(request.descriptor.key)) {
+        final library? => library.fetch(request),
+        null => _otherwise.fetch(request),
+      };
 
   @override
-  bool needsDownload(MediaKey key) => switch (_library) {
-    final library? when LibraryFetcher.handles(key) => library.needsDownload(
-      key,
-    ),
-    _ => _otherwise.needsDownload(key),
+  bool needsDownload(MediaKey key) => switch (_libraryFor(key)) {
+    final library? => library.needsDownload(key),
+    null => _otherwise.needsDownload(key),
   };
 }

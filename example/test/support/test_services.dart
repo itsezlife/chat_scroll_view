@@ -12,7 +12,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/testing.dart' show FakeDeviceSignals;
 import 'package:mpx_core/mpx_core.dart';
-import 'package:mpx_library/mpx_library.dart' show MediaSaver;
+import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
 import 'package:mpx_library/testing.dart';
 
 /// The app's services over in-memory storage and the bundled emoji catalogue,
@@ -34,7 +34,8 @@ import 'package:mpx_library/testing.dart';
 /// given), so a test scripts the jobs' states.
 ///
 /// The media saver is a `FakeMediaSaver` unless [startSaver] makes another:
-/// no test reaches the platform's save channel.
+/// no test reaches the platform's save channel. The device library is the
+/// one [mediaLibrary] makes, the platform's unless given.
 Future<AppServices> createTestServices({
   FakeKeyValueStore? storage,
   EmojiAssetLoader? loader,
@@ -45,8 +46,10 @@ Future<AppServices> createTestServices({
   CorpusStickerPack corpus = CorpusStickerPack.none,
   FakeOutboxTransfers? outboxTransfers,
   MediaSaverStarter startSaver = _fakeSaver,
+  MediaLibrary? Function()? mediaLibrary,
 }) => AppServices.create(
   startSaver: startSaver,
+  mediaLibrary: mediaLibrary,
   startLottie: startLottie,
   startVideo: startVideo,
   giphyApiKey: giphyApiKey,
