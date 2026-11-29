@@ -20,6 +20,8 @@ import 'package:message_media/src/gesture/media_gesture_policy.dart';
 import 'package:message_media/src/gesture/media_semantics_labels.dart';
 import 'package:message_media/src/gesture/media_viewer_request.dart';
 import 'package:message_media/src/layout/link_preview_card.dart';
+import 'package:message_media/src/layout/media_corner_radii.dart';
+import 'package:message_media/src/layout/media_file_row.dart';
 import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/message_media_hit_part.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
@@ -235,7 +237,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   @override
   void initState() {
     super.initState();
-    widget.state.attachOrigins(_rectOf);
+    widget.state.attachOrigins(_placeOf);
     _register();
   }
 
@@ -251,8 +253,8 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     // The row was built again: its chrome may have moved.
     _$chromeAnswer = null;
     if (!identical(oldWidget.state, widget.state)) {
-      oldWidget.state.detachOrigins(_rectOf);
-      widget.state.attachOrigins(_rectOf);
+      oldWidget.state.detachOrigins(_placeOf);
+      widget.state.attachOrigins(_placeOf);
     }
     if (!identical(oldWidget.selection, widget.selection) ||
         oldWidget.messageId != widget.messageId) {
@@ -264,7 +266,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
 
   @override
   void dispose() {
-    widget.state.detachOrigins(_rectOf);
+    widget.state.detachOrigins(_placeOf);
     _unregister();
     _detachAll();
     super.dispose();
@@ -459,6 +461,86 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       if (cell.itemId == id) return _toGlobal(box, cell.rect);
     }
     return null;
+  }
+
+  // The item's picture with its corners, global: what the viewer's flight
+  // leaves from and lands on. Corners follow the drawn rect's scale (a
+  // surface drawn zoomed behind the viewer).
+  MediaItemPlace? _placeOf(MediaItemId id) {
+    final rect = _rectOf(id);
+    final box = _box;
+    if (rect == null || box == null) return null;
+    // The scale the body is drawn at on screen.
+    final scale = _toGlobal(box, const Rect.fromLTWH(0, 0, 100, 0)).width / 100;
+    for (final (block, cell) in _cells) {
+      if (cell.itemId != id) continue;
+      final whole = _drawsWhole(cell);
+      return MediaItemPlace(
+        rect,
+        radii: whole
+            ? MediaCornerRadii.zero
+            : _scaled(_cornersOf(block, cell), scale),
+        whole: whole,
+      );
+    }
+    return MediaItemPlace(rect);
+  }
+
+  MediaFileRow? _fileRowOf(MediaBlock block, MediaCell cell) => switch (block) {
+    MediaBlock$FileStack() => switch (widget.dataOf(block, cell)) {
+      final data? => MediaRowCell.rowOf(context, data),
+      null => null,
+    },
+    _ => null,
+  };
+
+  // The corners the item's picture is drawn with: the cell's, or a file
+  // row's box's (a thumbnail's, or the disc's round).
+  MediaCornerRadii _cornersOf(MediaBlock block, MediaCell cell) {
+    final row = _fileRowOf(block, cell);
+    if (row == null) return cell.radii;
+    if (!row.hasThumbnail) {
+      return MediaCornerRadii.all(row.leading.shortestSide / 2);
+    }
+    final thumb = widget.policy.fileStack.thumbCorners.radiiOf(
+      cell.radii,
+      cell.neighbours,
+    );
+    final mirrored =
+        row.mirrorsInRtl && Directionality.of(context) == TextDirection.rtl;
+    return mirrored
+        ? MediaCornerRadii(
+            topLeft: thumb.topRight,
+            topRight: thumb.topLeft,
+            bottomLeft: thumb.bottomRight,
+            bottomRight: thumb.bottomLeft,
+          )
+        : thumb;
+  }
+
+  static MediaCornerRadii _scaled(MediaCornerRadii radii, double scale) =>
+      scale == 1
+      ? radii
+      : MediaCornerRadii(
+          topLeft: radii.topLeft * scale,
+          topRight: radii.topRight * scale,
+          bottomLeft: radii.bottomLeft * scale,
+          bottomRight: radii.bottomRight * scale,
+        );
+
+  // Whether the cell shows its picture whole inside the box, barred.
+  bool _drawsWhole(MediaCell cell) {
+    final fit = cell.fit;
+    final item = widget.items[cell.itemId];
+    if (fit == null || item == null) return false;
+    final picture = switch (item.descriptor.size) {
+      ContentSize(:final width, :final height) => Size(
+        width.toDouble(),
+        height.toDouble(),
+      ),
+      null => null,
+    };
+    return fit.drawIn(cell.rect.size, picture) == MediaFitDraw.blurredBars;
   }
 
   bool _spoilerHidden(MediaItem item, MediaCell cell) =>

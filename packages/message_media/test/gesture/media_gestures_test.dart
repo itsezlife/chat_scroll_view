@@ -594,6 +594,56 @@ void main() {
     });
   });
 
+  group('the flight\'s place', () {
+    testWidgets('each tile of an album answers its own corners, as laid out '
+        'against the bubble, and the rect it is drawn at', (tester) async {
+      List<MediaItem> album(int id) => id == _last
+          ? [_item('$id-a'), _item('$id-b'), _item('$id-c')]
+          : [_item('$id-a')];
+      await pump(tester, itemsOf: album);
+
+      final cells = [
+        for (final block in layoutOf(album(_last)).blocks) ...block.cells,
+      ];
+      expect(cells, hasLength(3));
+      // Mixed corners: the bubble's round where a tile meets it, square
+      // where tiles meet.
+      expect({for (final cell in cells) cell.radii}, hasLength(3));
+      for (final cell in cells) {
+        final place = state.placeOf(cell.itemId)!;
+        expect(place.rect, tester.getRect(find.byKey(ValueKey(cell.itemId))));
+        expect(place.radii, cell.radii);
+        expect(place.whole, isFalse);
+      }
+    });
+
+    testWidgets('a file row answers its box\'s corners, not the row\'s', (
+      tester,
+    ) async {
+      List<MediaItem> files(int id) => [
+        _item('$id-f', kind: MediaItemKind.file),
+      ];
+      await pump(tester, itemsOf: files);
+
+      final cell = layoutOf(files(_last)).blocks.single.cells.single;
+      final place = state.placeOf(cell.itemId)!;
+      final thumb = media.fileStack.thumbCorners.radiiOf(
+        cell.radii,
+        cell.neighbours,
+      );
+      final row = switch (layoutOf(files(_last)).blocks.single) {
+        final MediaBlock$FileStack stack => stack.rows.single,
+        _ => throw StateError('a file stack'),
+      };
+      expect(
+        place.radii,
+        row.hasThumbnail
+            ? thumb
+            : MediaCornerRadii.all(row.leading.shortestSide / 2),
+      );
+    });
+  });
+
   group('the mouse', () {
     Future<TestGesture> hover(WidgetTester tester, Offset at) async {
       final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
