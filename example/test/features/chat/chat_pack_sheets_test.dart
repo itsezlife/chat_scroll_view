@@ -1,7 +1,7 @@
 /// How the chat answers a pack sheet: the library edit, its bulletin with
 /// Undo, and the words of the bulletin.
 ///
-/// **Seam:** [ChatPackSheets.open] over the app's test services under the
+/// **Seam:** [ChatPackSheets.open] over the app's test dependencies under the
 /// app's chrome, the sheet driven by its button; observed through the
 /// library and the bulletin. [ChatPackSheets.feedbackOf] is read on its own.
 library;
@@ -12,7 +12,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding, ChatPreImeBackClaim;
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_pack_sheets.dart';
@@ -25,7 +25,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_shell/panel_shell.dart' show PanelArrangement;
 
-import '../../support/test_services.dart';
+import '../../support/test_dependencies.dart';
 
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {
@@ -252,13 +252,13 @@ void main() {
   });
 
   group('a sheet opened by the chat', () {
-    late AppServices services;
+    late Dependencies dependencies;
     late BuildContext home;
     late BulletinController bulletins;
 
     Future<void> pump(WidgetTester tester) async {
-      services = (await tester.runAsync(createTestServices))!;
-      addTearDown(services.dispose);
+      dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
       bulletins = BulletinController(policy: const BulletinPolicy.android());
       addTearDown(bulletins.dispose);
       tester.view
@@ -268,7 +268,7 @@ void main() {
       await tester.pumpWidget(
         MaterialApp(
           builder: (context, child) =>
-              AppChrome(services: services, child: child!),
+              AppChrome(dependencies: dependencies, child: child!),
           home: Scaffold(
             body: BulletinHost(
               controller: bulletins,
@@ -289,11 +289,14 @@ void main() {
     ) async {
       await pump(tester);
       const pack = AnimatedEmojiPack.packId;
-      expect(services.library.installStateOf(pack), PackInstallState.installed);
+      expect(
+        dependencies.library.installStateOf(pack),
+        PackInstallState.installed,
+      );
 
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -307,7 +310,7 @@ void main() {
       await _settle(tester);
 
       expect(
-        services.library.installStateOf(pack),
+        dependencies.library.installStateOf(pack),
         PackInstallState.notInstalled,
       );
       expect(find.textContaining(AnimatedEmojiPack.title), findsOneWidget);
@@ -315,7 +318,10 @@ void main() {
       await tester.tap(find.text('Отменить'));
       await _settle(tester);
 
-      expect(services.library.installStateOf(pack), PackInstallState.installed);
+      expect(
+        dependencies.library.installStateOf(pack),
+        PackInstallState.installed,
+      );
     });
 
     testWidgets('under a pointer Remove swaps the box for a confirmation, '
@@ -327,7 +333,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -343,13 +349,16 @@ void main() {
         find.text('Удалить «${AnimatedEmojiPack.title}»?'),
         findsOneWidget,
       );
-      expect(services.library.installStateOf(pack), PackInstallState.installed);
+      expect(
+        dependencies.library.installStateOf(pack),
+        PackInstallState.installed,
+      );
 
       await tester.tap(find.text('Удалить'));
       await _settle(tester);
 
       expect(
-        services.library.installStateOf(pack),
+        dependencies.library.installStateOf(pack),
         PackInstallState.notInstalled,
       );
       expect(bulletins.current.value, isNull);
@@ -376,7 +385,7 @@ void main() {
       var closed = false;
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -399,7 +408,10 @@ void main() {
       expect(find.text('Удалить «${AnimatedEmojiPack.title}»?'), findsNothing);
       expect(dims(tester), 1);
       expect(closed, isFalse);
-      expect(services.library.installStateOf(pack), PackInstallState.installed);
+      expect(
+        dependencies.library.installStateOf(pack),
+        PackInstallState.installed,
+      );
     });
 
     testWidgets('under a pointer a confirmed removal closes the confirmation '
@@ -412,7 +424,7 @@ void main() {
       var closed = false;
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -425,7 +437,7 @@ void main() {
       await tester.pump();
 
       expect(
-        services.library.installStateOf(pack),
+        dependencies.library.installStateOf(pack),
         PackInstallState.notInstalled,
       );
       // The layer fades out with the confirmation on it; the box is not
@@ -450,18 +462,18 @@ void main() {
     ) async {
       await pump(tester);
       const pack = AnimatedEmojiPack.packId;
-      services.library.apply(
+      dependencies.library.apply(
         const LibraryEdit.installPack(PackId('b'), PackKind.emoji),
       );
-      services.library.apply(
+      dependencies.library.apply(
         const LibraryEdit.installPack(PackId('a'), PackKind.emoji),
       );
-      final before = services.library.installedPacks(PackKind.emoji).value;
+      final before = dependencies.library.installedPacks(PackKind.emoji).value;
       expect(before.indexOf(pack), 2);
 
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -478,7 +490,7 @@ void main() {
       await tester.tap(find.text('Отменить'));
       await _settle(tester);
 
-      expect(services.library.installedPacks(PackKind.emoji).value, before);
+      expect(dependencies.library.installedPacks(PackKind.emoji).value, before);
       expect(find.text('Отменить'), findsNothing);
     });
 
@@ -490,7 +502,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -504,7 +516,7 @@ void main() {
 
       expect(find.text('Отменить'), findsNothing);
       expect(
-        services.library.installStateOf(pack),
+        dependencies.library.installStateOf(pack),
         PackInstallState.notInstalled,
       );
     });
@@ -514,11 +526,13 @@ void main() {
       final pack = LottieStickerPack.pack.id;
       // The demo packs are installed on the first run: removed, it is one
       // not installed.
-      services.library.apply(LibraryEdit.removePack(pack, PackKind.stickers));
+      dependencies.library.apply(
+        LibraryEdit.removePack(pack, PackKind.stickers),
+      );
 
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.stickers,
@@ -528,7 +542,10 @@ void main() {
       await tester.tap(find.textContaining('Добавить'));
       await _settle(tester);
 
-      expect(services.library.installStateOf(pack), PackInstallState.installed);
+      expect(
+        dependencies.library.installStateOf(pack),
+        PackInstallState.installed,
+      );
       expect(find.text('Стикеры добавлены.'), findsOneWidget);
       expect(find.text('Отменить'), findsNothing);
     });
@@ -541,7 +558,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: pack,
         kind: PackKind.emoji,
@@ -562,7 +579,7 @@ void main() {
 
       ChatPackSheets.openEmojiPacks(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         packs: packs,
         platform: const AppPlatformPolicy.android(),
@@ -584,7 +601,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: AnimatedEmojiPack.packId,
         kind: PackKind.emoji,
@@ -604,7 +621,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: AnimatedEmojiPack.packId,
         kind: PackKind.emoji,
@@ -614,7 +631,7 @@ void main() {
       await tester.pump();
 
       final sheet = tester.widget<EmojiPackSheet>(find.byType(EmojiPackSheet));
-      expect(sheet.previews, same(services.previews));
+      expect(sheet.previews, same(dependencies.previews));
       final item = (
         item: const ContentDescriptor(
           key: ContentKey.document('copied'),
@@ -646,7 +663,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: AnimatedEmojiPack.packId,
         kind: PackKind.emoji,
@@ -672,7 +689,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: AnimatedEmojiPack.packId,
         kind: PackKind.emoji,
@@ -770,7 +787,7 @@ void main() {
 
       ChatPackSheets.open(
         home,
-        services: services,
+        dependencies: dependencies,
         bulletins: bulletins,
         pack: const PackId('nope'),
         kind: PackKind.stickers,

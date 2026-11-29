@@ -8,21 +8,21 @@ library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding, ChatPreImeBackClaim;
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 final _strings = demoChromeStrings.formatting;
 
-Future<AppServices> _services(WidgetTester tester) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
-  return services;
+Future<Dependencies> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
+  return dependencies;
 }
 
 /// Types [text], selects `[start, end)` and brings the menu up with a long
@@ -69,7 +69,7 @@ void main() {
     testWidgets('bolds the selection', (tester) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
 
       await _selectAndShowMenu(
@@ -88,11 +88,11 @@ void main() {
 
     testWidgets('creates a link from the dialog, prefilled from the clipboard '
         'and applied trimmed', (tester) async {
-      final services = await _services(tester);
-      await services.clipboard.write(
+      final dependencies = await _services(tester);
+      await dependencies.clipboard.write(
         const RichText.plain('  https://example.com/page  '),
       );
-      final rig = await InputRig.pump(tester, services: services);
+      final rig = await InputRig.pump(tester, dependencies: dependencies);
 
       await _selectAndShowMenu(
         tester,
@@ -128,7 +128,7 @@ void main() {
       Future<InputRig> openOverflow(WidgetTester tester) async {
         final rig = await InputRig.pump(
           tester,
-          services: await _services(tester),
+          dependencies: await _services(tester),
         );
         await _selectAndShowMenu(
           tester,

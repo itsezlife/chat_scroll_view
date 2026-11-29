@@ -1,6 +1,6 @@
 /// Back with the attach sheet over the panel: the topmost surface takes it.
 ///
-/// **Seam:** [ChatAttach.open] over the app's test services under the app's
+/// **Seam:** [ChatAttach.open] over the app's test dependencies under the app's
 /// chrome, with a claim standing in for the panel's under it; back is the
 /// native pre-IME back ([ChatPreImeBackBinding.handleNativeBack]).
 library;
@@ -16,7 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/test_services.dart';
+import '../../support/test_dependencies.dart';
 
 const _deviceChannels = ['dev.mpx.device_signals'];
 
@@ -37,8 +37,8 @@ void main() {
       messenger.setMockMethodCallHandler(channel, (_) async => null);
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     }
-    final services = (await tester.runAsync(createTestServices))!;
-    addTearDown(services.dispose);
+    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
     final bulletins = BulletinController(
       policy: const BulletinPolicy.android(),
     );
@@ -56,7 +56,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) =>
-            AppChrome(services: services, child: child!),
+            AppChrome(dependencies: dependencies, child: child!),
         home: Scaffold(
           body: Builder(
             builder: (context) {
@@ -76,7 +76,7 @@ void main() {
     addTearDown(panel.pop);
 
     final attach = ChatAttach(
-      services: services,
+      dependencies: dependencies,
       composer: composer,
       bulletins: BulletinSurfaces()..register(bulletins),
       send: (_) async {},

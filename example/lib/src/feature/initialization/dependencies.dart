@@ -1,0 +1,328 @@
+import 'package:chat_scroll_view_example/src/app/notification_prompt.dart';
+import 'package:chat_scroll_view_example/src/app/scrolling_surfaces.dart';
+import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_context.dart'
+    show InitializationContext;
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_metrics.dart';
+import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart'
+    show DescribeContent;
+import 'package:chat_scroll_view_example/src/features/chat/data/chat_center_band_store.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/chat_draft_store.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/deferred_library_view.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/giphy_content.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
+import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
+import 'package:content_assets/content_assets.dart';
+import 'package:content_model/content_model.dart';
+import 'package:emoji_data/emoji_data.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/widgets.dart'
+    show BuildContext, InheritedWidget, Widget;
+import 'package:glyph_atlas/glyph_atlas.dart';
+import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
+import 'package:mpx_core/mpx_core.dart'
+    show AutoDownloadPolicy, PlaybackActivity;
+import 'package:mpx_library/mpx_library.dart' show MediaSaver;
+import 'package:mpx_transfer/mpx_transfer.dart' show Transfers;
+import 'package:panel_pages/panel_pages.dart';
+import 'package:panel_presentation/panel_presentation.dart';
+import 'package:vector_graphics/vector_graphics.dart' show BytesLoader;
+
+/// The app-lifetime objects the running app reads: the composition root of
+/// the demo host.
+///
+/// Filled step by step by `$initializeDependencies`, in the order of its
+/// steps; the fields are read only after it returns. Transient objects used
+/// only during composition live on [InitializationContext], not here.
+///
+/// Nothing here is a service locator: a widget is handed what it needs, or
+/// reads it with [Dependencies.of]. The per-chat controllers are the chat
+/// screen's, and a disposed chat leaves all of this usable.
+class Dependencies {
+  /// An empty container.
+  Dependencies();
+
+  /// The dependencies from the closest [InheritedDependencies].
+  factory Dependencies.of(BuildContext context) =>
+      InheritedDependencies.of(context);
+
+  /// Puts the dependencies above [child].
+  Widget inject(Widget child) =>
+      InheritedDependencies(dependencies: this, child: child);
+
+  /// Step timings of the initialization run that filled this container.
+  late final InitializationMetrics initializationMetrics;
+
+  // --- Lifetime ---
+
+  /// What the steps made, freed by [dispose]; set by the run that filled
+  /// this container.
+  late final TeardownStack teardowns;
+
+  /// Whether [dispose] has run.
+  bool get isDisposed => teardowns.isClosed;
+
+  /// Frees what the steps made, in the reverse of the order they made it;
+  /// an asynchronous close is started, not awaited (see [TeardownStack]).
+  /// Idempotent. What the environment handed in is left as it is.
+  void dispose() => teardowns.dispose();
+
+  // --- Diagnostics ---
+
+  /// Every diagnostics event of the process (the Logs screen's records): on
+  /// disk at the app's start, in memory in a test.
+  late final DiagnosticsJournal journal;
+
+  // --- Stores ---
+
+  /// The adapter every store writes through.
+  late final KeyValueStore keyValueStore;
+
+  /// What the user picked, per kind of content: the emoji recents, by
+  /// frequency. The recent stickers and the GIF recents are the [library]'s.
+  late final RecentsStore recents;
+
+  /// The user's own lists: recent and favourite stickers, saved GIFs (the
+  /// GIF recents) and installed packs, kept to the library's limits and
+  /// persisted in its namespace. Sending a sticker adds it to the recents,
+  /// sending a GIF saves it.
+  late final ContentLibrary library;
+
+  /// The variant chosen per emoji, the selected panel page and the dock
+  /// choice.
+  late final PreferenceStore preferences;
+
+  /// The keyboard height remembered per orientation.
+  late final KeyboardHeightStore keyboardHeights;
+
+  /// The width the user dragged the docked panel to.
+  late final DockWidthStore dockWidths;
+
+  /// The saved reading position of each chat.
+  late final ChatCenterBandStore centerBands;
+
+  /// The unsent text of each chat's composer.
+  late final ChatDraftStore drafts;
+
+  /// Whether an emoji-only message is shown large and without a bubble.
+  late final LargeEmojiSetting largeEmoji;
+
+  /// The clipboard every copy and paste goes through: plain text for other
+  /// apps, and the text with its entities for this one (ADR 032). Not
+  /// disposed: it holds nothing.
+  late final RichClipboard clipboard;
+
+  // --- Media ---
+
+  /// Fires when the system asks for memory; the glyph atlas shares it.
+  late final SystemMemoryPressure memoryPressure;
+
+  /// Whether the chat list or the panel scrolls now, as the chat screen and
+  /// its input set report it: the texture pool of [assets] waits with its
+  /// creations while it does (ADR 043, "Pool").
+  late final ScrollingSurfaces scrolling;
+
+  /// The device photo library and the players its videos, the camera's
+  /// captures and the chat's clips play on; made on the first read.
+  late final DeviceLibrary deviceLibrary;
+
+  /// The files the user sent as documents this session.
+  late final SentDocuments sentDocuments;
+
+  /// Where the attach sheet's camera keeps each shot: the bytes store the
+  /// pipeline and the library players read captures from.
+  late final CaptureCache captureCache;
+
+  /// What decides whether missing media downloads by itself: the platform's
+  /// limits per conversation class over the device's network class, weighed
+  /// per surface by the kind of chat it shows (`ChatKind.downloadContext`);
+  /// the panel's catalogue previews always download
+  /// (`PanelCatalogViewport.catalogDownloadContext`); an SVG document's
+  /// preview never does (`SvgDocumentPreview.downloadContext`).
+  late final AutoDownloadPolicy autoDownload;
+
+  /// The asset cache the panel pages and the composer's inline content draw
+  /// through. Glyphs are baked sprites where an atlas is registered with it
+  /// and text where none is.
+  late final ContentAssetScope assets;
+
+  /// Whether the device is saving power; the clock pauses while it is true.
+  ///
+  /// A stub switch: the example detects nothing. A host sets it from the
+  /// battery saver (macOS and Windows: Low Power Mode and Battery Saver; see
+  /// docs/host-integration.md) and may combine several signals.
+  late final ValueNotifier<bool> lowPower;
+
+  /// Turns the app's focus and visibility, [lowPower], the system's
+  /// reduced-motion setting and the overlays over the chat into pause layers
+  /// of [assets]'s clock. `holdOverlay` is what the navigator observer calls.
+  late final PlaybackActivity activity;
+
+  /// The wallpaper patterns' artwork; a downloaded one is kept compiled in
+  /// the bytes store.
+  late final Map<String, BytesLoader> wallpaperArtwork;
+
+  // --- Emoji ---
+
+  /// The emoji structure.
+  late final EmojiCatalog catalog;
+
+  /// The shipped keyword packs.
+  late final KeywordSource keywords;
+
+  /// Which glyphs the system cannot draw.
+  late final MissingGlyphProbe glyphProbe;
+
+  /// The art version in the atlas cache key: the probe's, unless the
+  /// environment gave one.
+  late final GlyphArtVersionSource glyphArtVersion;
+
+  /// Shows the probe each cell the bake draws.
+  late final GlyphBakeObserver glyphBakeObserver;
+
+  /// Where baked pages persist, or null to bake in memory every launch.
+  late final GlyphCacheStore? glyphCache;
+
+  /// The recents as the panel shows them: those of [recents] as of the last
+  /// `commit`. A pick is recorded in [recents] at once and listed here when
+  /// the host commits, so the grid does not reorder under the finger that is
+  /// picking from it.
+  late final DeferredRecentsStore recentsShown;
+
+  /// The emoji collections.
+  late final EmojiCollectionSource emojiSource;
+
+  /// Emoji search.
+  late final EmojiSearchSource emojiSearch;
+
+  // --- Packs and the panel's pages ---
+
+  /// The Giphy clips this session lists and plays, or null without a key.
+  late final GiphyContent? giphy;
+
+  /// The local corpus of Lottie stickers; [CorpusStickerPack.none] when the
+  /// build has none.
+  late final CorpusStickerPack corpus;
+
+  /// What the host knows of a key beyond the bundled packs: the corpus and
+  /// the Giphy clips this session listed.
+  late final DescribeContent describe;
+
+  /// Every pack by its id, as a content's descriptor names it: the bundled
+  /// packs and the local corpus.
+  late final PackSource packs;
+
+  /// The [library] as the panel shows it: as of the last commit, except that
+  /// what leaves the library leaves it at once and an edit the user asks for
+  /// (`DeferredLibraryView.apply`) shows at once. The record of a send
+  /// (`DeferredLibraryView.record`) waits.
+  late final DeferredLibraryView libraryShown;
+
+  /// The panel's content previews: the one that is up (which back closes
+  /// first) and the [library] their menus read.
+  late final ContentPreviewController previews;
+
+  /// What the emoji page lists: the collections of [emojiSource], then the
+  /// installed packs of custom emoji in the library's order. It owns none.
+  late final CollectionSource emojiPageSource;
+
+  /// What the stickers page lists: the favourite stickers, the recent
+  /// stickers, then the installed sticker packs in the library's order. It
+  /// owns none.
+  late final CollectionSource stickerPageSource;
+
+  /// What the GIF page lists: the saved GIFs, then Giphy's trending clips
+  /// when there is a key. It owns none.
+  late final CollectionSource gifPageSource;
+
+  /// Search of Giphy for the GIF page, or null without a key.
+  late final SearchSource? gifSearch;
+
+  /// What the GIF page's search lists before anything is typed: Giphy's
+  /// trending clips alone, the list the page shows under its recents (so no
+  /// second request), or null without a key. It owns none.
+  late final CollectionSource? gifSuggestions;
+
+  // --- Outgoing messages and saves ---
+
+  /// The outgoing messages of every chat: the outbox, its fake server, each
+  /// chat's binding (`DemoOutbox.chat`).
+  late final DemoOutbox outbox;
+
+  /// The transfer engine the outbox's jobs run in, for a debug panel; null
+  /// when the environment gave the outbox a fake.
+  late final Transfers? transfers;
+
+  /// The in-process upload transport the engine sends to, for the debug
+  /// panel's switches; null when the environment gave the outbox a fake.
+  late final DemoUploadTransport? uploadTransport;
+
+  /// The ask for the notification permission the transfer envelope's
+  /// notification needs, run when the first screen shows
+  /// (`NotificationPromptGate`); null without an envelope (desktop, the
+  /// web, a fake outbox).
+  late final NotificationPrompt? notificationPrompt;
+
+  /// The one media saver: the chat's menus, the viewer and the debug panel
+  /// save through it.
+  late final MediaSaver saver;
+
+  // --- Lab ---
+
+  /// The outbox debug panel's actions: kill, network cut, system
+  /// interruption (without an engine only the kill acts); null in a release
+  /// or profile build, which has no panel.
+  late final OutboxDebugActions? debugActions;
+
+  /// The save debug panel's actions; debug builds only.
+  late final SaveDebugActions? saveDebug;
+}
+
+/// {@template inherited_dependencies}
+/// Hands the app's [Dependencies] to the subtree.
+/// {@endtemplate}
+class InheritedDependencies extends InheritedWidget {
+  /// {@macro inherited_dependencies}
+  const InheritedDependencies({
+    required this.dependencies,
+    required super.child,
+    super.key,
+  });
+
+  /// The container the subtree reads.
+  final Dependencies dependencies;
+
+  /// The dependencies from the closest instance of this class that encloses
+  /// [context], if any.
+  static Dependencies? maybeOf(BuildContext context) =>
+      (context
+                  .getElementForInheritedWidgetOfExactType<
+                    InheritedDependencies
+                  >()
+                  ?.widget
+              as InheritedDependencies?)
+          ?.dependencies;
+
+  static Never _notFoundInheritedWidgetOfExactType() => throw ArgumentError(
+    'Out of scope, not found inherited widget '
+        'a InheritedDependencies of the exact type',
+    'out_of_scope',
+  );
+
+  /// The dependencies from the closest instance of this class that encloses
+  /// [context].
+  static Dependencies of(BuildContext context) =>
+      maybeOf(context) ?? _notFoundInheritedWidgetOfExactType();
+
+  // The container is fixed for the process: nothing below ever rebuilds
+  // because of it.
+  @override
+  bool updateShouldNotify(InheritedDependencies oldWidget) => false;
+}

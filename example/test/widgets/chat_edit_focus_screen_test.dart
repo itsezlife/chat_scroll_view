@@ -8,7 +8,7 @@
 library;
 
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
-import 'package:chat_scroll_view_example/main.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
 import 'package:flutter/gestures.dart';
@@ -16,7 +16,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_soft_keyboard.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 Future<void> _frames(WidgetTester tester, [int count = 20]) async {
   for (var i = 0; i < count; i++) {
@@ -25,16 +25,17 @@ Future<void> _frames(WidgetTester tester, [int count = 20]) async {
 }
 
 Future<void> _openChat(WidgetTester tester) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
   final keyboard = FakeSoftKeyboard();
   addTearDown(keyboard.dispose);
   await tester.pumpWidget(
-    ChatDemoApp(
-      services: services,
-      softKeyboard: keyboard,
-      chatDataSourceLoader: () async =>
-          GeneratedChatDataSource(messageCount: 200),
+    dependencies.inject(
+      ChatDemoApp(
+        softKeyboard: keyboard,
+        chatDataSourceLoader: () async =>
+            GeneratedChatDataSource(messageCount: 200),
+      ),
     ),
   );
   await _frames(tester);

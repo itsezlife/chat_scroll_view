@@ -1,0 +1,65 @@
+import 'dart:async';
+
+import 'package:chat_scroll_view_example/src/common/environment_specific/host_environment.dart'
+    as environment_specific;
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+import 'package:l/l.dart';
+
+/// Initializes the app and runs it over its [Dependencies].
+///
+/// The first frame waits until every step has run, so the app never paints
+/// half made. A run that fails or takes longer than [timeout] lets the frame
+/// go and throws, naming the step it was at; `bootstrap` then shows why.
+///
+/// [environment] is the app's own start unless a test passes its own; [run]
+/// is `runApp` unless a test replaces it.
+Future<void> $initializeApp({
+  InitializationEnvironment environment = const InitializationEnvironment(),
+  void Function(Widget app) run = runApp,
+  Duration timeout = const Duration(minutes: 1),
+  FutureOr<void> Function(Dependencies dependencies)? onSuccess,
+  void Function(Object error, StackTrace stackTrace)? onError,
+}) async {
+  var latestProgress = 0;
+  var latestStep = 'Not started';
+
+  final binding = WidgetsFlutterBinding.ensureInitialized()..deferFirstFrame();
+  try {
+    final dependencies = await $initializeDependencies(
+      environment: environment,
+      onProgress: (progress, message) {
+        latestProgress = progress;
+        latestStep = message;
+        // On the web the page's loading widget shows the last steps: the
+        // page loaded the code up to 90%, and it goes with the first frame.
+        environment_specific.$reportBootProgress(90 + progress ~/ 10, message);
+      },
+    ).timeout(timeout);
+
+    // The first frame goes once the app is in the tree.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      binding.allowFirstFrame();
+      l.i('App initialized');
+      onSuccess?.call(dependencies);
+    });
+    run(dependencies.inject(ChatDemoApp.configured()));
+  } on TimeoutException catch (error, stackTrace) {
+    final timeoutError = TimeoutException(
+      'Initialization timed out after ${error.duration?.inSeconds ?? 0}s '
+      'at step "$latestStep" ($latestProgress%)',
+      error.duration,
+    );
+    binding.allowFirstFrame();
+    onError?.call(timeoutError, stackTrace);
+    Error.throwWithStackTrace(timeoutError, stackTrace);
+  } on Object catch (error, stackTrace) {
+    binding.allowFirstFrame();
+    onError?.call(error, stackTrace);
+    rethrow;
+  }
+}

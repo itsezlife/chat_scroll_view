@@ -12,11 +12,11 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatPreImeBackClaim,
         ChatSelectionController,
         RemoveBatchMutation;
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/ime_sample_feed.dart';
 import 'package:chat_scroll_view_example/src/common/lab_media_trace.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_panel_availability.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/address_link_preview_resolver.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
@@ -98,7 +98,7 @@ final class ChatEditTarget {
 }
 
 /// The per-chat controller set: everything one chat screen creates, wires to
-/// the app's [AppServices] and disposes with the screen.
+/// the app's [Dependencies] and disposes with the screen.
 ///
 /// | Created here | Role |
 /// | --- | --- |
@@ -109,7 +109,7 @@ final class ChatEditTarget {
 /// | [insets] | the aggregation into what the viewport reserves |
 ///
 /// The creator disposes: [dispose] frees all of the above in the reverse of
-/// the order they were made, and leaves [AppServices] as it found it. The
+/// the order they were made, and leaves [Dependencies] as it found it. The
 /// shell disposes the page controllers it holds, among them the glyph atlas
 /// host of the emoji page.
 ///
@@ -171,7 +171,7 @@ final class ChatInputSet {
   /// platform's by default), whose live preview [draftBubble] draws and
   /// whose size row follows [mediaPolicy]'s size rule, on [draftOptionsClock].
   factory ChatInputSet({
-    required AppServices services,
+    required Dependencies dependencies,
     required FlutterView view,
     required ChatBodySender send,
     required ChatBodyEditor edit,
@@ -219,7 +219,7 @@ final class ChatInputSet {
       final text = owned(
         ComposerTextController(
           inlineContentBuilder: ContentViewSpans.builder(
-            scope: services.assets,
+            scope: dependencies.assets,
           ),
         ),
         (text) => text.dispose(),
@@ -227,7 +227,7 @@ final class ChatInputSet {
       final composer = owned(
         ComposerController(
           text: text,
-          clipboard: services.clipboard,
+          clipboard: dependencies.clipboard,
           onPastedMedia: onPastedMedia,
           queryKinds: ChatDirectory.queryKinds,
           onPaste: (paste) => set._onPaste(paste),
@@ -240,7 +240,7 @@ final class ChatInputSet {
       final keyboardStrategy = owned(
         KeyboardReplacementStrategy(
           ime: ime,
-          heights: services.keyboardHeights,
+          heights: dependencies.keyboardHeights,
           window: window,
         ),
         (strategy) => strategy.dispose(),
@@ -264,7 +264,7 @@ final class ChatInputSet {
         PanelShellController(
           pages: [
             EmojiPanelPage.of(
-              services: services,
+              dependencies: dependencies,
               frames: frames,
               // The panel that grows into a free slot mounts while nothing
               // else moves; the one that replaces the keyboard is on screen
@@ -274,10 +274,10 @@ final class ChatInputSet {
                   !keyboardStrategy.keyboardIsUp,
             ),
             // Type tabs in the order of the panel: emoji, GIFs, stickers.
-            MediaPanelPages.gif(services: services),
-            MediaPanelPages.stickers(services: services),
+            MediaPanelPages.gif(dependencies: dependencies),
+            MediaPanelPages.stickers(dependencies: dependencies),
           ],
-          preferences: services.preferences,
+          preferences: dependencies.preferences,
         ),
         (shell) => shell.dispose(),
       );
@@ -299,10 +299,10 @@ final class ChatInputSet {
       // The texture pool creates nothing while the panel's page moves, and
       // is warmed for the page that plays when it opens (ADR 043, "Pool").
       final stopScrollReport = owned(
-        services.scrolling.followPanel(shell),
+        dependencies.scrolling.followPanel(shell),
         (stop) => stop(),
       );
-      final textureWarmer = switch (services.assets.textures) {
+      final textureWarmer = switch (dependencies.assets.textures) {
         final pool? => owned(
           PanelTextureWarmer(
             shell: shell,
@@ -319,8 +319,8 @@ final class ChatInputSet {
           policy: policy,
           strategies: [keyboardStrategy, popup, docked],
           window: window.value,
-          preferences: services.preferences,
-          dockWidths: services.dockWidths,
+          preferences: dependencies.preferences,
+          dockWidths: dependencies.dockWidths,
         ),
         (presentation) => presentation.dispose(),
       );
@@ -332,7 +332,7 @@ final class ChatInputSet {
       final playbackHold = owned(
         PanelPlaybackHold(
           presentation: presentation.state,
-          clock: services.assets.clock,
+          clock: dependencies.assets.clock,
           keyboardIsUp: () => keyboardStrategy.keyboardIsUp,
         ),
         (hold) => hold.dispose(),
@@ -345,7 +345,7 @@ final class ChatInputSet {
         (insets) => insets.dispose(),
       );
       return set = ChatInputSet._(
-        services: services,
+        dependencies: dependencies,
         frames: frames,
         keyboardPort: keyboard,
         send: send,
@@ -395,7 +395,7 @@ final class ChatInputSet {
   }
 
   ChatInputSet._({
-    required this.services,
+    required this.dependencies,
     required SchedulerBakeFrameSource frames,
     required SoftKeyboardPort keyboardPort,
     required ChatBodySender send,
@@ -534,8 +534,8 @@ final class ChatInputSet {
     separator: Color(0x24FFFFFF),
   );
 
-  /// The app's services this set is wired to.
-  final AppServices services;
+  /// The app's dependencies this set is wired to.
+  final Dependencies dependencies;
 
   /// The most code points of plain text a message may have now, or null for
   /// no limit: the one the set was made with, else the [capabilities]'
@@ -1009,7 +1009,7 @@ final class ChatInputSet {
 
   /// The dialog the composer asks for a link's URL with (`ComposerSpec.linkPrompt`):
   /// the Create / Edit Link shape, with the clipboard's text offered.
-  ComposerLinkPrompt get linkPrompt => linkPromptOver(services.clipboard);
+  ComposerLinkPrompt get linkPrompt => linkPromptOver(dependencies.clipboard);
 
   /// [linkPrompt] over [clipboard], for a field that has no input set.
   static ComposerLinkPrompt linkPromptOver(RichClipboard clipboard) =>
@@ -1154,7 +1154,7 @@ final class ChatInputSet {
   Future<bool> handleBack() async {
     if (_disposed) return false;
     // A content preview over the panel goes first, menu and all.
-    if (services.previews.dismiss()) return true;
+    if (dependencies.previews.dismiss()) return true;
     if (_selection case final selection?) {
       if (selection.isTextSelectionActive) {
         selection.clearTextSelection();
@@ -1220,12 +1220,12 @@ final class ChatInputSet {
           when _onPackEditRequested != null:
         _onPackEditRequested(edit);
       case LibraryEditRequested(:final edit):
-        _edited(services.libraryShown.apply(edit));
+        _edited(dependencies.libraryShown.apply(edit));
       case PackRequested(:final id):
         _openPack(id);
       case SearchClosed():
         // What was picked while searching is listed once search is over.
-        services.commitShownLists();
+        _commitShownLists();
         // The search field's keyboard goes with its focus; the composer takes
         // it back, still with no keyboard of its own while the panel is up.
         if (isPanelVisible) composer.requestFocus();
@@ -1249,7 +1249,7 @@ final class ChatInputSet {
   void copyContent(ContentKey key) {
     if (_disposed) return;
     if (_textOf(key) case final text?) {
-      unawaited(services.clipboard.write(ChatCopy.content(key, text)));
+      unawaited(dependencies.clipboard.write(ChatCopy.content(key, text)));
     }
   }
 
@@ -1269,7 +1269,7 @@ final class ChatInputSet {
     // A sticker or a GIF is not text: tapping it sends it, and the panel
     // stays open and the composer as it is (sending a sticker or GIF adds it
     // to the recents and leaves the panel up).
-    if (StickerMessageBody.ofKey(key, describe: services.describe)
+    if (StickerMessageBody.ofKey(key, describe: dependencies.describe)
         case final body?) {
       unawaited(_sendPicked(body));
     }
@@ -1289,11 +1289,11 @@ final class ChatInputSet {
   }) {
     switch (kind) {
       case SemanticKind.sticker:
-        services.libraryShown.record(LibraryEdit.addRecentSticker(key));
+        dependencies.libraryShown.record(LibraryEdit.addRecentSticker(key));
       case SemanticKind.gif:
-        services.libraryShown.record(LibraryEdit.saveGif(key));
+        dependencies.libraryShown.record(LibraryEdit.saveGif(key));
       default:
-        unawaited(services.recents.record(key, kind: kind, source: source));
+        unawaited(dependencies.recents.record(key, kind: kind, source: source));
     }
   }
 
@@ -1304,12 +1304,12 @@ final class ChatInputSet {
     switch (kind) {
       case SemanticKind.sticker:
         _edited(
-          services.libraryShown.apply(LibraryEdit.removeRecentSticker(key)),
+          dependencies.libraryShown.apply(LibraryEdit.removeRecentSticker(key)),
         );
       case SemanticKind.gif:
-        _edited(services.libraryShown.apply(LibraryEdit.unsaveGif(key)));
+        _edited(dependencies.libraryShown.apply(LibraryEdit.unsaveGif(key)));
       default:
-        unawaited(services.recentsShown.remove(key, kind: kind));
+        unawaited(dependencies.recentsShown.remove(key, kind: kind));
     }
   }
 
@@ -1380,8 +1380,8 @@ final class ChatInputSet {
     // The library has no edit that clears a list: one removal per key, each
     // leaving the panel's view at once.
     final inLibrary = switch (kind) {
-      SemanticKind.sticker => services.library.recentStickers.value,
-      SemanticKind.gif => services.library.savedGifs.value,
+      SemanticKind.sticker => dependencies.library.recentStickers.value,
+      SemanticKind.gif => dependencies.library.savedGifs.value,
       _ => null,
     };
     if (inLibrary case final keys?) {
@@ -1392,7 +1392,7 @@ final class ChatInputSet {
     }
     // Through the view too: what the user asked to forget is not listed a
     // moment longer.
-    await services.recentsShown.clear(kind: kind);
+    await dependencies.recentsShown.clear(kind: kind);
   }
 
   void _onPresentationState() {
@@ -1400,7 +1400,7 @@ final class ChatInputSet {
     // The panel shows the recents as of the moment it opens: what was picked
     // in the last session is listed now, not while the user picks.
     final opened = !_wasVisible && state.isVisible;
-    if (opened) services.commitShownLists();
+    if (opened) _commitShownLists();
     _wasVisible = state.isVisible;
     // (The dock holds the field's keyboard back while the panel is in its
     // place, and lowers a raised one.)
@@ -1412,10 +1412,17 @@ final class ChatInputSet {
     }
   }
 
+  // Lets the panel's lists catch up with what was picked: the emoji recents
+  // and the library's lists.
+  void _commitShownLists() {
+    dependencies.recentsShown.commit();
+    dependencies.libraryShown.commit();
+  }
+
   // --- Lifecycle ------------------------------------------------------------
 
   /// Frees everything this set created, in the reverse of the order it made
-  /// it. Idempotent. [AppServices] is left as it was.
+  /// it. Idempotent. [Dependencies] is left as it was.
   void dispose() {
     if (_disposed) return;
     // Before the flag: it saves what the user typed last.

@@ -6,8 +6,8 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:content_model/content_model.dart';
@@ -15,12 +15,12 @@ import 'package:flutter_md/flutter_md.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
-Future<AppServices> _services(WidgetTester tester) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
-  return services;
+Future<Dependencies> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
+  return dependencies;
 }
 
 Future<void> _settle(WidgetTester tester) async {
@@ -77,7 +77,7 @@ void main() {
     ) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
 
       await rig.typeInField(tester, 'https://a.b @al #tg');
@@ -107,7 +107,7 @@ void main() {
     ) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
       await rig.typeInField(tester, typed);
       await rig.tapAction(tester, ChatComposerActions.primary);
@@ -171,7 +171,7 @@ void main() {
     ) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
       rig.set.composer.restore(const RichText.plain('\u{1F44D}\n\n\u{1F44D} '));
 
@@ -184,7 +184,7 @@ void main() {
     testWidgets('and any other text is trimmed as before', (tester) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
       rig.set.composer.restore(const RichText.plain(' hi '));
 
@@ -202,7 +202,7 @@ void main() {
         'truncated', (tester) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
       final text = _heavy(DemoConfig.messageLengthMax);
       rig.set.composer.restore(text);
@@ -219,7 +219,7 @@ void main() {
     testWidgets('4097 are refused and kept whole', (tester) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
       final text = _heavy(DemoConfig.messageLengthMax + 1);
       rig.set.composer.restore(text);
@@ -236,7 +236,7 @@ void main() {
         'that fits', (tester) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
         messageLengthLimit: 5,
       );
 
@@ -257,7 +257,7 @@ void main() {
     ) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
 
       expect(rig.set.messageLengthLimit, DemoConfig.messageLengthMax);
@@ -270,7 +270,7 @@ void main() {
         'username', (tester) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
       rig.set.composer.text.insert(_ann);
       await tester.pump();
@@ -286,7 +286,7 @@ void main() {
     ) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
       rig.set.composer
         ..text.insert(_ann)
@@ -302,7 +302,7 @@ void main() {
     testWidgets('one loaded for edit survives the save', (tester) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
       rig.set.beginEdit(5, 'hi [@Ann](mention:7)');
       await tester.pump();
@@ -320,7 +320,7 @@ void main() {
     ) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
       const stored = 'go [https://example.com](https://example.com)';
 

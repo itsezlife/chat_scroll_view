@@ -4,7 +4,7 @@
 /// store) and the same demo server state, and the chat opens again on its
 /// bundled history.
 ///
-/// **Seam:** `AppServices.create` twice over one `FakeKeyValueStore` and
+/// **Seam:** `Dependencies.create` twice over one `FakeKeyValueStore` and
 /// one `FakeOutboxTransfers` (the engine's jobs, which outlive the run),
 /// each chat bound as the chat screen binds it (`DemoOutbox.chat(...)
 /// .attach`).
@@ -16,8 +16,8 @@ import 'dart:typed_data';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/testing.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
@@ -29,7 +29,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-import '../../../support/test_services.dart';
+import '../../../support/test_dependencies.dart';
 
 void main() {
   const chat = 'c1';
@@ -43,15 +43,15 @@ void main() {
     transfers = FakeOutboxTransfers();
   });
 
-  // One run of the app: its services over the stores, the chat bound to
+  // One run of the app: its dependencies over the stores, the chat bound to
   // its bundled history as the chat screen binds it. Its device library is
   // [library]'s, made when the app first asks for it.
-  Future<(AppServices, DemoOutboxChat, GeneratedChatDataSource)> boot(
+  Future<(Dependencies, DemoOutboxChat, GeneratedChatDataSource)> boot(
     WidgetTester tester, {
     _Library? library,
   }) async {
-    final services = (await tester.runAsync(
-      () => createTestServices(
+    final dependencies = (await tester.runAsync(
+      () => createTestDependencies(
         storage: storage,
         outboxTransfers: transfers,
         mediaLibrary: switch (library) {
@@ -61,9 +61,9 @@ void main() {
       ),
     ))!;
     final source = GeneratedChatDataSource(messageCount: history);
-    final bound = services.outbox.chat(chat);
+    final bound = dependencies.outbox.chat(chat);
     await tester.runAsync(() => bound.attach(source));
-    return (services, bound, source);
+    return (dependencies, bound, source);
   }
 
   // The outbox's work runs on the test's clock, the stores' on real time.

@@ -3,13 +3,16 @@
 /// at the first listener that throws.
 library;
 
-import 'package:chat_scroll_view_example/src/app/boot.dart';
-import 'package:chat_scroll_view_example/src/app/listener_errors.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/listener_errors.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
 
+import '../../support/test_dependencies.dart';
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late listen.ErrorCallback previousOnError;
   late FlutterExceptionHandler? previousFlutterOnError;
   final reported = <FlutterErrorDetails>[];
@@ -62,13 +65,12 @@ void main() {
     expect(reported.single.exception, isStateError);
   });
 
-  testWidgets('booting the app installs it', (tester) async {
-    await bootApp(
-      createServices: () async => throw StateError('no catalogue'),
-      appOf: (_) => throw StateError('not built'),
-      run: (_) {},
+  test('a run that does not own the process leaves it as it was', () async {
+    final dependencies = await $initializeDependencies(
+      environment: testEnvironment(),
     );
+    addTearDown(dependencies.dispose);
 
-    expect(listen.Listenable.onError, isNot(same(previousOnError)));
+    expect(listen.Listenable.onError, same(previousOnError));
   });
 }

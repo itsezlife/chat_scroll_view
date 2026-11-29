@@ -5,8 +5,8 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/main.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
@@ -18,7 +18,7 @@ import 'package:message_media/message_media.dart';
 import 'package:mpx_ui/mpx_ui.dart' show MediaViewer;
 
 import '../support/fake_soft_keyboard.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 final class _Source extends ChatDataSource {
   _Source(List<IChatMessage> messages) {
@@ -57,7 +57,7 @@ _Source _chat() => _Source([
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late AppServices services;
+  late Dependencies dependencies;
   late FakeSoftKeyboard keyboard;
 
   setUp(() => keyboard = FakeSoftKeyboard());
@@ -79,14 +79,15 @@ void main() {
       ..physicalSize = const Size(500, 2400)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    services = (await tester.runAsync(createTestServices))!;
-    addTearDown(services.dispose);
+    dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
     await tester.pumpWidget(
-      ChatDemoApp(
-        services: services,
-        start: DemoStart.chatList,
-        softKeyboard: keyboard,
-        chatDataSourceLoader: () async => _chat(),
+      dependencies.inject(
+        ChatDemoApp(
+          start: DemoStart.chatList,
+          softKeyboard: keyboard,
+          chatDataSourceLoader: () async => _chat(),
+        ),
       ),
     );
     await tester.pump();

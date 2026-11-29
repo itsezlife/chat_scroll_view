@@ -12,8 +12,8 @@ library;
 import 'package:chat_composer/chat_composer.dart'
     show ComposerController, ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/main.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
@@ -26,12 +26,12 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_catalog/panel_catalog.dart';
 
 import '../support/fake_soft_keyboard.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late AppServices services;
+  late Dependencies dependencies;
   late FakeSoftKeyboard keyboard;
 
   setUp(() => keyboard = FakeSoftKeyboard());
@@ -47,15 +47,16 @@ void main() {
             ..physicalSize = const Size(1000, 800)
             ..devicePixelRatio = 1;
           addTearDown(tester.view.reset);
-          services = (await tester.runAsync(createTestServices))!;
-          addTearDown(services.dispose);
+          dependencies = (await tester.runAsync(createTestDependencies))!;
+          addTearDown(dependencies.dispose);
           await tester.pumpWidget(
-            ChatDemoApp(
-              services: services,
-              softKeyboard: keyboard,
-              start: DemoStart.chatList,
-              chatDataSourceLoader: () async =>
-                  GeneratedChatDataSource(messageCount: 400),
+            dependencies.inject(
+              ChatDemoApp(
+                softKeyboard: keyboard,
+                start: DemoStart.chatList,
+                chatDataSourceLoader: () async =>
+                    GeneratedChatDataSource(messageCount: 400),
+              ),
             ),
           );
           await tester.pump();
@@ -335,7 +336,7 @@ void main() {
     await tester.sendKeyUpEvent(LogicalKeyboardKey.metaLeft, platform: 'macos');
     await tester.pump(const Duration(milliseconds: 100));
     expect(
-      (await (services.clipboard as FakeRichClipboard).read())?.plain,
+      (await (dependencies.clipboard as FakeRichClipboard).read())?.plain,
       isNotEmpty,
     );
 

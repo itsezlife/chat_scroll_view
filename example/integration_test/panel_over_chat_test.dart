@@ -1,5 +1,7 @@
-import 'package:chat_scroll_view_example/main.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
@@ -103,21 +105,29 @@ final class _ChatHarness {
   _ChatHarness._(this._tester, this._services);
 
   final WidgetTester _tester;
-  final AppServices _services;
+  final Dependencies _services;
 
   static Future<_ChatHarness> start(WidgetTester tester) async {
     // A previous session may have left the panel on another page or a
     // different height; every launch must open the same panel, so the stores
     // start empty.
-    final services = await AppServices.create(
-      keyValueStore: FakeKeyValueStore(),
+    final dependencies = await $initializeDependencies(
+      // The platform's parts, everything in memory, and the process left as
+      // the test binding set it up.
+      environment: InitializationEnvironment(
+        ownsProcess: false,
+        cacheDirectory: null,
+        glyphCache: () => (cache: null, artVersion: null),
+        keyValueStore: FakeKeyValueStore(),
+      ),
     );
 
     await tester.pumpWidget(
-      ChatDemoApp(
-        services: services,
-        chatDataSourceLoader: () async =>
-            GeneratedChatDataSource(messageCount: _messageCount),
+      dependencies.inject(
+        ChatDemoApp(
+          chatDataSourceLoader: () async =>
+              GeneratedChatDataSource(messageCount: _messageCount),
+        ),
       ),
     );
 
@@ -132,7 +142,7 @@ final class _ChatHarness {
     }
     await settle(tester);
     await tester.pump(const Duration(milliseconds: 500));
-    return _ChatHarness._(tester, services);
+    return _ChatHarness._(tester, dependencies);
   }
 
   /// The user's path: tap the composer's panel button.
@@ -144,7 +154,7 @@ final class _ChatHarness {
     await settle(_tester);
   }
 
-  /// Unmounts the screen before freeing the services it still listens to.
+  /// Unmounts the screen before freeing the dependencies it still listens to.
   Future<void> dispose() async {
     await _tester.pumpWidget(const SizedBox.shrink());
     _services.dispose();

@@ -1,16 +1,16 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
-Future<AppServices> _services(WidgetTester tester) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
-  return services;
+Future<Dependencies> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
+  return dependencies;
 }
 
 Future<void> _type(WidgetTester tester, InputRig rig, String text) async {
@@ -27,7 +27,7 @@ void main() {
     testWidgets('the trimmed text, and empties on success', (tester) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
 
       await _type(tester, rig, '  hello world  ');
@@ -41,7 +41,7 @@ void main() {
     testWidgets('nothing for a whitespace-only message', (tester) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
 
       await _type(tester, rig, '   \n  ');
@@ -53,13 +53,13 @@ void main() {
 
     testWidgets('and keeps the text when the send fails, so it can be tried '
         'again', (tester) async {
-      final services = await _services(tester);
+      final dependencies = await _services(tester);
       Object? asyncError;
       var attempts = 0;
       await runZonedGuarded(() async {
         final rig = await InputRig.pump(
           tester,
-          services: services,
+          dependencies: dependencies,
           failSends: () => attempts++ == 0,
         );
 
@@ -88,7 +88,7 @@ void main() {
     ) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
 
       expect(

@@ -5,18 +5,18 @@
 /// by key events on the focused field.
 library;
 
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
-Future<AppServices> _services(WidgetTester tester) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
-  return services;
+Future<Dependencies> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
+  return dependencies;
 }
 
 void main() {
@@ -26,7 +26,7 @@ void main() {
     ) async {
       final rig = await InputRig.pump(
         tester,
-        services: await _services(tester),
+        dependencies: await _services(tester),
       );
       await rig.typeInField(tester, 'one two three');
       rig.set.composer.select(

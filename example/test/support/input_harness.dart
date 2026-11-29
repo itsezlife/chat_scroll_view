@@ -11,9 +11,9 @@ import 'package:chat_composer/chat_composer.dart'
         LinkPreviewDismissalPolicy;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/utils/mapped_value_listenable.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/address_link_preview_resolver.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_outgoing_message.dart';
@@ -35,10 +35,10 @@ import 'fake_soft_keyboard.dart';
 /// disposed with the harness, as the screen does. What it sends and edits is
 /// logged.
 final class InputRig {
-  InputRig._(this.services, this.keyboard, this.selection);
+  InputRig._(this.dependencies, this.keyboard, this.selection);
 
-  /// The app's services; the rig disposes none of them.
-  final AppServices services;
+  /// The app's dependencies; the rig disposes none of them.
+  final Dependencies dependencies;
 
   /// The soft keyboard.
   final FakeSoftKeyboard keyboard;
@@ -104,7 +104,7 @@ final class InputRig {
   /// the app's navigator (the app's keyboard observer, for one).
   static Future<InputRig> pump(
     WidgetTester tester, {
-    required AppServices services,
+    required Dependencies dependencies,
     PanelPresentationPolicy? policy,
     ChatSelectionPolicy? selectionPolicy,
     Size size = const Size(400, 800),
@@ -121,7 +121,7 @@ final class InputRig {
   }) async {
     final rig =
         InputRig._(
-            services,
+            dependencies,
             keyboard ?? FakeSoftKeyboard(),
             ChatSelectionController(policy: selectionPolicy),
           )
@@ -144,7 +144,7 @@ final class InputRig {
         debugShowCheckedModeBanner: false,
         navigatorObservers: navigatorObservers,
         builder: (context, child) =>
-            AppChrome(services: services, child: child!),
+            AppChrome(dependencies: dependencies, child: child!),
         home: _Screen(
           rig: rig,
           policy: policy,
@@ -238,7 +238,7 @@ class _ScreenState extends State<_Screen> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     final input = _input ??= _rig.set = ChatInputSet(
-      services: _rig.services,
+      dependencies: _rig.dependencies,
       view: View.of(context),
       send: (message) async {
         if (_rig._failSends?.call() ?? false) throw Exception('network');

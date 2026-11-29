@@ -1,8 +1,8 @@
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/main.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
@@ -19,7 +19,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_catalog/panel_catalog.dart';
 
 import '../support/fake_soft_keyboard.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 /// The chat screen runs from a generated, backend-free message source.
 ///
@@ -29,7 +29,7 @@ import '../support/test_services.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late AppServices services;
+  late Dependencies dependencies;
   late GeneratedChatDataSource source;
   late FakeSoftKeyboard keyboard;
 
@@ -43,13 +43,14 @@ void main() {
   });
 
   Future<void> pumpApp(WidgetTester tester) async {
-    services = (await tester.runAsync(createTestServices))!;
-    addTearDown(services.dispose);
+    dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
     await tester.pumpWidget(
-      ChatDemoApp(
-        services: services,
-        softKeyboard: keyboard,
-        chatDataSourceLoader: () async => source,
+      dependencies.inject(
+        ChatDemoApp(
+          softKeyboard: keyboard,
+          chatDataSourceLoader: () async => source,
+        ),
       ),
     );
     // Open position resolves over a few async hops, then the first layout.
@@ -69,14 +70,15 @@ void main() {
 
   testWidgets('a chat opened from the chat list leaves the shared clock '
       'running', (tester) async {
-    services = (await tester.runAsync(createTestServices))!;
-    addTearDown(services.dispose);
+    dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
     await tester.pumpWidget(
-      ChatDemoApp(
-        services: services,
-        start: DemoStart.chatList,
-        softKeyboard: keyboard,
-        chatDataSourceLoader: () async => source,
+      dependencies.inject(
+        ChatDemoApp(
+          start: DemoStart.chatList,
+          softKeyboard: keyboard,
+          chatDataSourceLoader: () async => source,
+        ),
       ),
     );
     await tester.pump();
@@ -88,13 +90,13 @@ void main() {
 
     expect(find.byType(ChatScrollView), findsOneWidget);
     // The chat is the page the animations belong to: nothing was laid over it.
-    expect(services.assets.clock.pausedLayers, isEmpty);
+    expect(dependencies.assets.clock.pausedLayers, isEmpty);
   });
 
   testWidgets('a dialog opened over the chat holds the shared clock until it '
       'closes', (tester) async {
     await pumpApp(tester);
-    final clock = services.assets.clock;
+    final clock = dependencies.assets.clock;
     expect(clock.pausedLayers, isEmpty);
 
     final shown = showDialog<void>(
@@ -181,7 +183,7 @@ void main() {
       fail('unexpected $name');
     }
 
-    late AppServices services;
+    late Dependencies dependencies;
     BackendChatDataSource? source;
 
     setUp(sentBodies.clear);
@@ -193,11 +195,12 @@ void main() {
 
     Future<void> openChat(WidgetTester tester) async {
       await tester.pumpWidget(
-        ChatDemoApp(
-          services: services,
-          softKeyboard: FakeSoftKeyboard(),
-          chatDataSourceLoader: () async =>
-              source = await BackendChatDataSource.connectForTest(invoke),
+        dependencies.inject(
+          ChatDemoApp(
+            softKeyboard: FakeSoftKeyboard(),
+            chatDataSourceLoader: () async =>
+                source = await BackendChatDataSource.connectForTest(invoke),
+          ),
         ),
       );
       for (var i = 0; i < 20; i++) {
@@ -215,8 +218,8 @@ void main() {
 
     testWidgets('a message is detected once as it is materialised, never on '
         'mount', (tester) async {
-      services = (await tester.runAsync(createTestServices))!;
-      addTearDown(services.dispose);
+      dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
       final before = ChatBodyMarkdown.detectionRuns;
 
       await openChat(tester);
@@ -246,8 +249,8 @@ void main() {
 
     testWidgets('a send is detected, encoded and replaced by the stored '
         'body', (tester) async {
-      services = (await tester.runAsync(createTestServices))!;
-      addTearDown(services.dispose);
+      dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
       await openChat(tester);
 
       composerView(tester).controller.insertText('look https://a.b @al');
@@ -266,8 +269,8 @@ void main() {
 
     testWidgets('the unsent text survives leaving the chat and reopening it, '
         'and a send clears it', (tester) async {
-      services = (await tester.runAsync(createTestServices))!;
-      addTearDown(services.dispose);
+      dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
       await openChat(tester);
       composerView(tester).controller.restore(
         model.RichText('make it loud', const [

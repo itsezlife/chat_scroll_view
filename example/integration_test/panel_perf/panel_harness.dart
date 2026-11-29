@@ -1,6 +1,8 @@
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/emoji_panel_page.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
@@ -18,7 +20,7 @@ import 'package:panel_shell/panel_shell.dart';
 /// adds around it.
 final class PanelHarness {
   PanelHarness._(
-    this.services,
+    this.dependencies,
     this.presentation,
     this._shell,
     this._keyboard,
@@ -27,8 +29,8 @@ final class PanelHarness {
     this._frames,
   );
 
-  /// The services the panel draws on; created and disposed with the harness.
-  final AppServices services;
+  /// The dependencies the panel draws on; created and disposed with the harness.
+  final Dependencies dependencies;
 
   /// Opens and closes the panel.
   final PanelPresentationController presentation;
@@ -51,12 +53,17 @@ final class PanelHarness {
     GlyphCacheStore? glyphCache,
     GlyphArtVersionSource? glyphArtVersion,
   }) async {
-    final services = await AppServices.create(
-      keyValueStore: FakeKeyValueStore(),
-      glyphCache: glyphCache,
-      glyphArtVersion: glyphArtVersion,
+    final dependencies = await $initializeDependencies(
+      // The platform's parts, everything in memory, and the process left as
+      // the test binding set it up.
+      environment: InitializationEnvironment(
+        ownsProcess: false,
+        cacheDirectory: null,
+        glyphCache: () => (cache: glyphCache, artVersion: glyphArtVersion),
+        keyValueStore: FakeKeyValueStore(),
+      ),
     );
-    await services.keyboardHeights.record(
+    await dependencies.keyboardHeights.record(
       PanelOrientation.portrait,
       panelHeight,
     );
@@ -69,21 +76,21 @@ final class PanelHarness {
     final frames = SchedulerBakeFrameSource(view: view);
     final keyboard = KeyboardReplacementStrategy(
       ime: ime,
-      heights: services.keyboardHeights,
+      heights: dependencies.keyboardHeights,
       window: window,
     );
     late final PanelPresentationController presentation;
     final shell = PanelShellController(
       pages: [
         EmojiPanelPage.of(
-          services: services,
+          dependencies: dependencies,
           frames: frames,
           deferChrome: () =>
               presentation.state.value.kind is KeyboardReplacement &&
               !keyboard.keyboardIsUp,
         ),
       ],
-      preferences: services.preferences,
+      preferences: dependencies.preferences,
     );
     presentation = PanelPresentationController(
       shell: shell,
@@ -106,7 +113,7 @@ final class PanelHarness {
           ),
         ),
         builder: (context, child) =>
-            AppChrome(services: services, child: child!),
+            AppChrome(dependencies: dependencies, child: child!),
         home: Scaffold(
           body: Align(
             alignment: Alignment.bottomCenter,
@@ -121,7 +128,7 @@ final class PanelHarness {
     );
     await tester.pump();
     return PanelHarness._(
-      services,
+      dependencies,
       presentation,
       shell,
       keyboard,
@@ -135,7 +142,7 @@ final class PanelHarness {
   void open() => presentation.show();
 
   /// Unmounts the panel, then frees what the harness made, in the reverse of
-  /// the order it made it (the services last).
+  /// the order it made it (the dependencies last).
   Future<void> dispose(WidgetTester tester) async {
     await tester.pumpWidget(const SizedBox.shrink());
     presentation.dispose();
@@ -144,6 +151,6 @@ final class PanelHarness {
     _window.dispose();
     _ime.dispose();
     _frames.dispose();
-    services.dispose();
+    dependencies.dispose();
   }
 }
