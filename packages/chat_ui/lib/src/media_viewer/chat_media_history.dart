@@ -23,6 +23,28 @@ enum ChatMediaFilter {
 
   /// Whether an item of [kind] is in this list.
   bool admits(MediaItemKind kind) => of(kind) == this;
+
+  /// The picture kind the viewer shows [item] as, or null when the viewer
+  /// does not show it (it opens elsewhere).
+  ///
+  /// A photo, a video or a GIF is itself. A file whose content is a picture
+  /// (a photo, a video or an animation sent as a file, its descriptor's
+  /// form says which) is shown as that picture: a tap on its row opens the
+  /// viewer, not the file. It stays out of the chat's media lists ([of]
+  /// reads its kind), so the viewer pages it with its message's pictures
+  /// alone.
+  static MediaItemKind? shownAs(MediaItem item) => switch (item.kind) {
+    MediaItemKind.photo ||
+    MediaItemKind.video ||
+    MediaItemKind.animation => item.kind,
+    MediaItemKind.file => switch (item.descriptor.mediaForm) {
+      MediaForm.still => MediaItemKind.photo,
+      MediaForm.video => MediaItemKind.video,
+      MediaForm.animatedImage => MediaItemKind.animation,
+      _ => null,
+    },
+    _ => null,
+  };
 }
 
 /// One picture of the chat, with what the viewer's chrome says about it.

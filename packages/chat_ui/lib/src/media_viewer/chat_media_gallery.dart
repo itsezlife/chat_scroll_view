@@ -409,7 +409,7 @@ final class ChatMediaGallery extends StateController<ChatMediaGalleryState>
     return GalleryItem(
       item.descriptor.key.mediaKey,
       id: item.id,
-      kind: switch (item.kind) {
+      kind: switch (ChatMediaFilter.shownAs(item)) {
         MediaItemKind.video => GalleryMediaKind.video,
         MediaItemKind.animation => GalleryMediaKind.animation,
         _ => GalleryMediaKind.photo,
