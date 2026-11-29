@@ -55,5 +55,7 @@ dependencies:
       ref: 290b56da18854c130864d65406be808bc2e9c207
 
 dev_dependencies:
+  # The gallery's wait budget, run on a fake clock.
+  fake_async: ^1.3.3
   flutter_test:
     sdk: flutter

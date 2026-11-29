@@ -8,6 +8,9 @@
 /// (`ChatMediaViewer.open`).
 library;
 
+export 'src/media_viewer/chat_media_gallery.dart';
+export 'src/media_viewer/chat_media_gallery_state.dart';
 export 'src/media_viewer/chat_media_history.dart';
+export 'src/media_viewer/chat_media_viewer_op.dart';
 export 'src/media_viewer/chat_message_archive.dart';
 export 'src/media_viewer/scanning_chat_media_history.dart';

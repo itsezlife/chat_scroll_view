@@ -156,3 +156,14 @@ need a category, and none of the set fits.
 | ---- | -------- |
 | Categories | `diagnostics` joins the set, for the host's diagnostics pipeline itself: a journal opening, restoring what a previous run kept, exporting, a store failing. |
 | Loops | A journal never reports from the path that records an event: a store failure is reported once, after the store is switched off, so the report cannot fail and report again. |
+
+## Amendment (2026-11-29, proposed): the chat-wide viewer's `media` events
+
+`chat_ui` emits through the shared leaf under the existing `media` category,
+with its own closed enum `ChatMediaViewerOp` (example-restructure tickets 02
+and 03). No category is added.
+
+| Operation | Level | Fields | Correlation |
+| --------- | ----- | ------ | ----------- |
+| `viewerWindow` | debug | `load` (`around`, `older`, `newer`, `refresh`), `filter` (`pictures`, `animations`), `skippedBefore`, `loaded`, `skippedAfter` | `chatId`, scroll id and `MediaItemId` of the entry the load was asked around |
+| `viewerAlone` | debug | `why` (`budget`, `failed`, `noList`), `items` (the message's pictures) | `chatId`, scroll id and `MediaItemId` of the entry opened |
