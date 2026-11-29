@@ -9,9 +9,9 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_pol
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart' show FontWeight, TextStyle;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
@@ -87,7 +87,7 @@ void main() {
     documents: (id) => {'doc-svg': drawing, 'doc-pdf': report}[id],
     previews: previews,
     otherwise: otherwise,
-    style: listen.ValueNotifier(style),
+    style: ValueNotifier(style),
   );
 
   test('an SVG document is a row whose thumbnail is its own drawing, '

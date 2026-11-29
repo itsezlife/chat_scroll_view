@@ -4,9 +4,9 @@ import 'dart:math' as math;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_pages/src/emoji/emoji_page_policy.dart';
@@ -240,14 +240,14 @@ class _PackSheetViewState extends State<PackSheetView>
       if (mounted) setState(() {});
     },
   );
-  final _snapshots = listen.ValueNotifier<CatalogSnapshot>(
+  final _snapshots = ValueNotifier<CatalogSnapshot>(
     const CatalogSnapshot.empty(),
   );
   late final _builder = CatalogSnapshotBuilder(policy: _policyFor());
-  late final List<listen.ValueListenable<List<PackId>>> _states = [
+  late final List<ValueListenable<List<PackId>>> _states = [
     for (final kind in PackKind.values) ...[
-      widget.library.installedPacks(kind),
-      widget.library.archivedPacks(kind),
+      ValueListenableBridge(widget.library.installedPacks(kind)),
+      ValueListenableBridge(widget.library.archivedPacks(kind)),
     ],
   ];
   final _menu = CatalogContextMenuController();

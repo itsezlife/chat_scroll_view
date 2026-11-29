@@ -5,6 +5,7 @@ import 'package:chat_capabilities/src/group/chat_protection.dart';
 import 'package:chat_capabilities/src/group/sending_capabilities.dart';
 import 'package:chat_capabilities/src/group/slow_mode.dart';
 import 'package:chat_capabilities/src/group/write_access.dart';
+import 'package:chat_capabilities/src/listenable/chat_capabilities_listenable.dart';
 import 'package:listen/listen.dart';
 
 /// A settable chat capabilities source, standing in for the host's
@@ -14,7 +15,7 @@ import 'package:listen/listen.dart';
 /// included, the way a host that pushes each backend update does; a
 /// consumer's own deduplication (`select`) is what a test then observes.
 final class FakeChatCapabilitiesSource extends ChangeNotifier
-    implements ValueListenable<ChatCapabilities> {
+    implements ChatCapabilitiesSource {
   /// A source holding [initial], everything allowed by default.
   FakeChatCapabilitiesSource([
     ChatCapabilities initial = const ChatCapabilities(),

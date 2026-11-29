@@ -92,7 +92,7 @@ class _StickersPageState extends State<StickersPage> {
       // hidden only once known to be empty, so a page still loading them
       // does not say it has none.
       ListenValueBuilder<List<Collection>>(
-        listenable: widget.source.collections,
+        listenable: ValueListenableBridge(widget.source.collections),
         builder: (context, collections) =>
             _policy.visibleCollections(collections).isEmpty
             ? const _NothingToList()

@@ -12,10 +12,10 @@ import 'dart:async';
 
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_catalog/testing.dart';
 
@@ -43,7 +43,7 @@ int _firstVisibleLeaf(double offset) =>
     (((offset - 24) / 40).ceil() - 1).clamp(0, 1 << 20) * _span;
 
 Widget _app({
-  required listen.ValueListenable<CatalogSnapshot> snapshots,
+  required ValueListenable<CatalogSnapshot> snapshots,
   required PanelCatalogController controller,
   ContentAssetScope? assets,
   void Function(CatalogLeafHit)? onLeafTap,

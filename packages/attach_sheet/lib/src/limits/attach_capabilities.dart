@@ -4,9 +4,9 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/limits/attach_op.dart';
 import 'package:attach_sheet/src/limits/derive_attach_limits.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:listen/listen.dart' as listen;
 
 /// What the picker of one chat reads its rights from: the chat's
 /// capabilities, the host's denial feedback and the chat's id for the
@@ -33,7 +33,7 @@ final class AttachCapabilities {
   });
 
   /// The chat's capabilities, live.
-  final listen.ValueListenable<ChatCapabilities> capabilities;
+  final ChatCapabilitiesSource capabilities;
 
   /// The host's denial texts and its report of attempted denied actions.
   final CapabilityFeedback feedback;
@@ -66,7 +66,9 @@ final class AttachCapabilityGate {
   AttachCapabilityGate(this.capabilities, {required this.selection})
     : base = selection.limits,
       _id = ChatCorrelation(chatId: capabilities.chatId),
-      _$chatSending = capabilities.capabilities.select((c) => c.sending),
+      _$chatSending = ValueListenableBridge(
+        capabilities.capabilities.select((c) => c.sending),
+      ),
       _$limits = capabilities.capabilities.attachLimits(
         chatId: capabilities.chatId,
       ) {
@@ -94,10 +96,10 @@ final class AttachCapabilityGate {
   /// tick does not reach it).
   ValueListenable<SendingCapabilities> get sending => _$sending;
   late final ValueNotifier<SendingCapabilities> _$sending;
-  final listen.ValueListenable<SendingCapabilities> _$chatSending;
+  final ValueListenable<SendingCapabilities> _$chatSending;
 
   final ChatCorrelation _id;
-  final listen.ValueListenable<AttachLimits> _$limits;
+  final ValueListenable<AttachLimits> _$limits;
   final Map<CapabilityAction, Timer> _$guards = {};
   bool? _$oneSend;
   bool _$disposed = false;

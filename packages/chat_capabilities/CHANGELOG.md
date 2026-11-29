@@ -6,6 +6,15 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added
+
+- `ChatCapabilitiesSource`, the name of the seam (`ValueListenable<ChatCapabilities>`
+  of `package:listen`). The Flutter consumers (composer, attach sheet,
+  outbox) take it under this name, so they no longer import `listen`, whose
+  types collide with Flutter foundation's. `select`, `withDiagnostics` and
+  `FakeChatCapabilitiesSource` are typed with it; nothing changes for code
+  that wrote the listen type.
+
 ### Changed (review)
 
 - **Breaking:** `SlowMode` is sealed: `SlowMode.none` (`SlowMode$None`) or

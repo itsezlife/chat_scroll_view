@@ -6,6 +6,19 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (listenable bridge)
+
+- `ListenableBridge` and `ValueListenableBridge<T>`: a pure-Dart
+  `package:listen` signal seen as Flutter foundation's `Listenable` /
+  `ValueListenable`, for a Flutter package that consumes a pure-Dart seam's
+  signal where a builder, `Listenable.merge` or its own API takes a
+  foundation one. They forward listeners to the source (its contract holds
+  unchanged), `value` reads through, and two bridges of one source are equal,
+  so one built afresh in `build` does not make a builder resubscribe. They
+  replace the example's own `ListenableBridge` and attach_sheet's internal
+  `SelectionListenable`. The package now declares `listen` (an external
+  package; it still depends on no workspace package).
+
 ### Added (a host layer over every surface)
 
 - `ChromeSurfaceLayer`, `ChromeSurface`, `ChromeSurfaceRoot` and `ChromeSurfaceBar`: a host lays its own layer (a feedback host) over every route's page, once per route. A surface reports its bottom bar into it, so a notice over the surface stands above the bar.

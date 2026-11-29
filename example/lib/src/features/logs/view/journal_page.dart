@@ -299,7 +299,7 @@ class _CapabilitiesHeader extends StatelessWidget {
       textBaseline: TextBaseline.alphabetic,
     );
     return ListenValueBuilder(
-      listenable: capabilities,
+      listenable: ValueListenableBridge(capabilities),
       builder: (context, value) => Container(
         key: const ValueKey('journal-capabilities'),
         color: theme.colorScheme.surfaceContainerHigh,

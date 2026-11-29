@@ -16,7 +16,6 @@ import 'package:chat_scroll_view_example/src/common/panel_trace.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/utils/mapped_value_listenable.dart';
-import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/measure_size.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/capabilities_switcher.dart';
@@ -265,11 +264,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// How the chat's embeds draw an outline preview: the loading style the
   /// screen is under, fed again when it changes (the bodies paint on a
   /// canvas, with no context to resolve it from).
-  listen.ValueNotifier<MediaStageStyle>? _stages;
+  ValueNotifier<MediaStageStyle>? _stages;
 
   /// How the chat's document rows are set: the reference's metrics over the
   /// chrome's text root, fed again when the root changes.
-  listen.ValueNotifier<DocumentRowStyle>? _documentStyle;
+  ValueNotifier<DocumentRowStyle>? _documentStyle;
 
   /// The demo chat's other fact that gates the large emoji: the user is no
   /// admin of it (its stickers right is the capabilities').
@@ -532,14 +531,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     if (_documentStyle case final notifier?) {
       notifier.value = documentStyle;
     } else {
-      _documentStyle = listen.ValueNotifier(documentStyle);
+      _documentStyle = ValueNotifier(documentStyle);
     }
     // A new loading style reaches the embeds already in the chat.
     final stages = MediaLoadingStyleScope.resolve(context).stages;
     if (_stages case final notifier?) {
       notifier.value = stages;
     } else {
-      _stages = listen.ValueNotifier(stages);
+      _stages = ValueNotifier(stages);
     }
     // Made with the input set: the chat's embeds hold while its popup panel
     // is over the chat.

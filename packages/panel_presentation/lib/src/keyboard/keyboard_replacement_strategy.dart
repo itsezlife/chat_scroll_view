@@ -2,9 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_presentation/src/ime/ime_input_port.dart';
 import 'package:panel_presentation/src/keyboard/keyboard_height_store.dart';
 import 'package:panel_presentation/src/keyboard/keyboard_nav_bar_fade.dart';
@@ -65,7 +65,7 @@ final class KeyboardReplacementStrategy implements PanelPresentationStrategy {
   KeyboardReplacementStrategy({
     required ImeInputPort ime,
     required KeyboardHeightStore heights,
-    required listen.ValueListenable<PanelWindow> window,
+    required ValueListenable<PanelWindow> window,
     PanelClock clock = PanelClock.system,
     KeyboardReplacementTuning tuning = const KeyboardReplacementTuning(),
   }) : _slot = KeyboardSlot(
@@ -99,13 +99,13 @@ final class KeyboardReplacementStrategy implements PanelPresentationStrategy {
   bool get keyboardIsUp => _slot.keyboardIsUp;
 
   @override
-  listen.ValueListenable<PanelOccupancy> get occupancy => _slot.occupancy;
+  ValueListenable<PanelOccupancy> get occupancy => _slot.occupancy;
 
   /// Who holds the bottom slot: the keyboard alone, or the panel in one of
   /// its phases. A page that mounts paced content can skip the pacing while
   /// this is [KeyboardSlotState.replacing], when the panel is on screen at
   /// once.
-  listen.ValueListenable<KeyboardSlotState> get state => _slot.state;
+  ValueListenable<KeyboardSlotState> get state => _slot.state;
 
   /// Whether the slot is moving: opening, closing, handing off, or growing or
   /// shrinking for search. False while a cold open waits for its start delay.
@@ -113,12 +113,11 @@ final class KeyboardReplacementStrategy implements PanelPresentationStrategy {
   /// A host that orders steps by the panel's motion (search must shrink back
   /// before the panel hands its slot to the keyboard) waits for it to turn
   /// false.
-  listen.ValueListenable<bool> get animating => _slot.animating;
+  ValueListenable<bool> get animating => _slot.animating;
 
   /// The part of the bottom safe area the occupancy has not covered yet; the
   /// composer's bottom safe area.
-  listen.ValueListenable<double> get composerSafeInset =>
-      _slot.composerSafeInset;
+  ValueListenable<double> get composerSafeInset => _slot.composerSafeInset;
 
   /// Keeps the occupancy at its current height, the keyboard's, with no
   /// motion until the returned hold is released, while the keyboard is

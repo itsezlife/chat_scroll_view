@@ -2,6 +2,15 @@
 
 ## Unreleased
 
+### Changed (change signals are Flutter foundation's)
+
+- **Breaking:** `listen` is no longer a dependency. `InlineEmbed` is a
+  Flutter foundation `Listenable` (`FakeInlineEmbed` mixes in foundation's
+  `ChangeNotifier`), `ContentEmbed` and `ContentEmbedResolver` take `held` and
+  `stages` as foundation `ValueListenable`s, and `GlyphBinding` is a
+  foundation `ChangeNotifier`, as mpx_core's `AssetBinding` now is. A host
+  that passed `listen` notifiers passes foundation ones.
+
 - `ContentAssetPresets.messagePicture`: a media message's picture decoded
   only as large as its cell draws it (covering it, on the core's size
   ladder, at most 1280 px), not at the photo's own size.

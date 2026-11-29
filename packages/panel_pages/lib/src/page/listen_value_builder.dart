@@ -1,12 +1,14 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 
 /// Rebuilds [builder] with the current value of [listenable] each time it
 /// signals.
 ///
-/// The bridge from `package:listen`'s `ValueListenable` to the widget tree:
-/// Flutter's own `ValueListenableBuilder` takes the framework's type of that
-/// name, which is a different type.
+/// Unlike Flutter's `ValueListenableBuilder`, which builds the value it last
+/// heard, it reads [ValueListenable.value] on every build, so a value that
+/// reads through to its source (a selection, a bridge) builds what it holds
+/// now. A [listenable] equal to the last one (a bridge of the same source
+/// built afresh) keeps its subscription.
 class ListenValueBuilder<T> extends StatefulWidget {
   /// Builds from [listenable] through [builder].
   const ListenValueBuilder({
@@ -16,7 +18,7 @@ class ListenValueBuilder<T> extends StatefulWidget {
   });
 
   /// The observed value.
-  final listen.ValueListenable<T> listenable;
+  final ValueListenable<T> listenable;
 
   /// Builds the subtree for the current value.
   final Widget Function(BuildContext context, T value) builder;
@@ -35,7 +37,7 @@ class _ListenValueBuilderState<T> extends State<ListenValueBuilder<T>> {
   @override
   void didUpdateWidget(ListenValueBuilder<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.listenable, widget.listenable)) {
+    if (oldWidget.listenable != widget.listenable) {
       oldWidget.listenable.removeListener(_onChanged);
       widget.listenable.addListener(_onChanged);
     }

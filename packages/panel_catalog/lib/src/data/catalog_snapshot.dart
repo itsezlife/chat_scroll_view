@@ -4,8 +4,8 @@ import 'package:panel_catalog/src/model/catalog_section.dart';
 /// The immutable contents of one panel surface: its sections in display
 /// order.
 ///
-/// A host publishes a snapshot through a `ValueListenable<CatalogSnapshot>`
-/// (`package:listen`) and the viewport projects the current one. A change of
+/// A host publishes a snapshot through a foundation
+/// `ValueListenable<CatalogSnapshot>` and the viewport projects the current one. A change of
 /// contents is a **new** snapshot, never an edit of the published one, so a
 /// reference taken earlier stays valid and a listener always reads a
 /// consistent catalog. Several mutations that belong together are published

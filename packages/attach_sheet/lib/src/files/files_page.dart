@@ -8,7 +8,6 @@ import 'package:attach_sheet/src/limits/attach_op.dart';
 import 'package:attach_sheet/src/page/attach_page.dart';
 import 'package:attach_sheet/src/page/attach_page_scope.dart';
 import 'package:attach_sheet/src/panel/attach_send_controller.dart';
-import 'package:attach_sheet/src/panel/selection_listenable.dart';
 import 'package:attach_sheet/src/policy/attach_sheet_policy.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -126,7 +125,7 @@ class _FilesViewState extends State<_FilesView> {
     return ListenableBuilder(
       // The chat's rights by group: a slow mode tick does not reach here.
       listenable: Listenable.merge([
-        SelectionListenable(_panel.selection),
+        ListenableBridge(_panel.selection.changes),
         ?gate?.sending,
       ]),
       builder: (context, _) => switch (gate) {
@@ -418,7 +417,7 @@ class _GalleryAsFiles extends StatelessWidget {
                 ),
                 const Spacer(),
                 ListenableBuilder(
-                  listenable: SelectionListenable(panel.selection),
+                  listenable: ListenableBridge(panel.selection.changes),
                   builder: (context, _) => GestureDetector(
                     key: const ValueKey('attach-files-gallery-send'),
                     behavior: HitTestBehavior.opaque,

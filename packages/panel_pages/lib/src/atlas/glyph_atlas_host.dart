@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/foundation.dart';
 import 'package:glyph_atlas/glyph_atlas.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_pages/src/atlas/glyph_plan.dart';
 import 'package:panel_pages/src/bake/bake_activity_port.dart';
 
@@ -107,9 +106,9 @@ final class GlyphAtlasHost implements BakeActivityPort {
     required BakeFrameSource frames,
     required double devicePixelRatio,
     required double glyphBoxExtent,
-    required listen.ValueListenable<bool> visible,
-    required listen.ValueListenable<bool> opening,
-    listen.ValueListenable<bool>? glyphsShown,
+    required ValueListenable<bool> visible,
+    required ValueListenable<bool> opening,
+    ValueListenable<bool>? glyphsShown,
     ValueListenable<bool>? scrolling,
     BakePacing pacing = const BakePacing(),
     Duration pageRetention = GlyphPageResidency.defaultRetention,
@@ -146,9 +145,9 @@ final class GlyphAtlasHost implements BakeActivityPort {
 
   final BakeFrameSource _frames;
   final double _glyphBoxExtent;
-  final listen.ValueListenable<bool> _visibleSource;
-  final listen.ValueListenable<bool> _openingSource;
-  final listen.ValueListenable<bool>? _shownSource;
+  final ValueListenable<bool> _visibleSource;
+  final ValueListenable<bool> _openingSource;
+  final ValueListenable<bool>? _shownSource;
   final ValueListenable<bool>? _scrolling;
   final BakePacing _pacing;
   final Duration _pageRetention;
@@ -161,8 +160,8 @@ final class GlyphAtlasHost implements BakeActivityPort {
   final ValueNotifier<bool> _visible;
   final ValueNotifier<bool> _opening;
   final ValueNotifier<bool> _shown;
-  final _atlas = listen.ValueNotifier<GlyphAtlas?>(null);
-  final _source = listen.ValueNotifier<LayeredGlyphSource?>(null);
+  final _atlas = ValueNotifier<GlyphAtlas?>(null);
+  final _source = ValueNotifier<LayeredGlyphSource?>(null);
   // The atlases planned after [_atlas] for the glyphs it lacked, with the
   // in-memory store of each.
   final List<(GlyphAtlas, GlyphPageStore)> _layers = [];
@@ -182,12 +181,12 @@ final class GlyphAtlasHost implements BakeActivityPort {
   /// The atlas of the first plan, baked in the background, or null before
   /// there is a plan and on a platform that does not bake. Signals when it is
   /// replaced.
-  listen.ValueListenable<GlyphAtlas?> get atlas => _atlas;
+  ValueListenable<GlyphAtlas?> get atlas => _atlas;
 
   /// What a surface draws from: [atlas], then the layers planned for the
   /// glyphs it lacked. Null exactly when [atlas] is; replaced (and signals)
   /// with it, not when a layer joins.
-  listen.ValueListenable<GlyphSpriteSource?> get source => _source;
+  ValueListenable<GlyphSpriteSource?> get source => _source;
 
   /// Whether a plan found out that this platform bakes nothing, so no atlas
   /// will ever exist. False until the first plan is made.

@@ -6,6 +6,13 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (change signals are Flutter foundation's)
+
+- **Breaking:** `listen` is no longer a dependency. `sendInFlight` is a
+  Flutter foundation `ValueListenable<bool>`, and `capabilitiesOf` returns a
+  `ChatCapabilitiesSource` (the same value as before). A host that kept the
+  in-flight flag as a `listen` type keeps it as foundation's.
+
 ### Changed
 
 - A pick split into several messages has a pace:

@@ -2,9 +2,9 @@ import 'dart:math' as math;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glyph_atlas/glyph_atlas.dart' show ParagraphGlyphRasteriser;
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_pages/src/overlay/chrome_overlay_scopes.dart';
 import 'package:panel_pages/src/policy/catalog_page_policy.dart';
@@ -581,7 +581,7 @@ final class EmojiVariantSession implements CatalogLongPressSession {
 
   // The card without its shadow margin, in global coordinates.
   final Rect _card;
-  final _open = listen.ValueNotifier<bool>(true);
+  final _open = ValueNotifier<bool>(true);
   // Bumped whenever what the overlay draws changes.
   final _drawn = ValueNotifier<int>(0);
   OverlayEntry? _entry;
@@ -596,7 +596,7 @@ final class EmojiVariantSession implements CatalogLongPressSession {
   bool get isOver => !_open.value;
 
   @override
-  listen.ValueListenable<bool> get isOpen => _open;
+  ValueListenable<bool> get isOpen => _open;
 
   void _select(int? index) {
     if (_closing || index == _selected) return;

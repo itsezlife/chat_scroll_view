@@ -15,7 +15,6 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 
 import '../support/composer_harness.dart';
 
@@ -52,7 +51,7 @@ void main() {
     int? limit = _limit,
     int? counterFrom,
     Map<ShortcutActivator, Intent>? shortcuts,
-    listen.ValueListenable<ChatCapabilities>? capabilities,
+    ChatCapabilitiesSource? capabilities,
   }) {
     // Registered after the controller's disposal, so it runs before it.
     addTearDown(() => tester.pumpWidget(const SizedBox()));

@@ -15,7 +15,6 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glyph_atlas/testing.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
@@ -124,7 +123,7 @@ void main() {
       final styled = ChatBodyHost(
         assets: scope,
         policy: policy,
-        stages: listen.ValueNotifier(
+        stages: ValueNotifier(
           MediaStageStyle.$Android.copyWith(outlineFill: fill),
         ),
       );
@@ -298,7 +297,7 @@ void main() {
     });
 
     test('every embed the bodies make holds while the chat is held', () {
-      final held = listen.ValueNotifier<bool>(false);
+      final held = ValueNotifier<bool>(false);
       addTearDown(held.dispose);
       final ticking = ContentAssetScope.withMedia(
         producer: producer,

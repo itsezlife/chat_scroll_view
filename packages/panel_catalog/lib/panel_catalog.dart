@@ -5,7 +5,7 @@
 /// or asset fetch/decode (the host's `ContentAssetScope` from `content_assets`).
 ///
 /// Primary host types: [PanelCatalogViewport], [CatalogSnapshot] (published
-/// through a `ValueListenable` from `package:listen`),
+/// through a foundation `ValueListenable`),
 /// [PanelCatalogController] ([jumpTo], [scrollBy],
 /// [PanelCatalogController.jumpToSection], [PanelCatalogController.events],
 /// roving focus: [PanelCatalogController.moveFocus] with [CatalogFocusMove]),

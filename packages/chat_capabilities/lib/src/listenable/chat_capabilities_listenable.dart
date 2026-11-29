@@ -4,9 +4,18 @@ import 'package:chat_capabilities/src/listenable/capabilities_trace.dart';
 import 'package:content_model/content_model.dart';
 import 'package:listen/listen.dart';
 
+/// A chat's capabilities as the host passes them to its consumers: a
+/// `package:listen` value, notifying on each new value.
+///
+/// It names the seam so a Flutter consumer takes it without importing
+/// `listen` (whose types collide with Flutter foundation's): it reads
+/// [ValueListenable.value], [ChatCapabilitiesListenable.select] and
+/// listens, and adapts a signal it hands to a widget at that boundary.
+typedef ChatCapabilitiesSource = ValueListenable<ChatCapabilities>;
+
 /// How consumers read a chat's capabilities: one group at a time, and with
 /// the chat's diagnostics events.
-extension ChatCapabilitiesListenable on ValueListenable<ChatCapabilities> {
+extension ChatCapabilitiesListenable on ChatCapabilitiesSource {
   /// A listenable of one group, chosen by [group], that notifies only when
   /// that group changes by `==`.
   ///
@@ -42,7 +51,7 @@ extension ChatCapabilitiesListenable on ValueListenable<ChatCapabilities> {
   /// it; debug builds then assert. Like [select], it subscribes only while
   /// listened to; a value that arrives meanwhile is reported when the next
   /// listener attaches.
-  ValueListenable<ChatCapabilities> withDiagnostics({required String chatId}) =>
+  ChatCapabilitiesSource withDiagnostics({required String chatId}) =>
       _ReportedCapabilities(this, ChatCorrelation(chatId: chatId));
 }
 
@@ -57,7 +66,7 @@ abstract base class _LazySelection<T> extends ChangeNotifier
     implements ValueListenable<T> {
   _LazySelection(this._source);
 
-  final ValueListenable<ChatCapabilities> _source;
+  final ChatCapabilitiesSource _source;
   bool _attached = false;
   late T _current;
 

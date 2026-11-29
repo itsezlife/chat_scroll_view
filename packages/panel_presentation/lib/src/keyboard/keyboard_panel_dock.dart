@@ -1,8 +1,8 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_presentation/src/controller/panel_presentation_controller.dart';
 import 'package:panel_presentation/src/keyboard/keyboard_replacement_strategy.dart';
 import 'package:panel_presentation/src/kind/panel_presentation.dart';
@@ -70,14 +70,14 @@ final class KeyboardPanelDock {
   final KeyboardPanelField field;
 
   final Future<void> Function(String why) _hideKeyboard;
-  final _leaving = listen.ValueNotifier<bool>(false);
+  final _leaving = ValueNotifier<bool>(false);
   var _handOffRun = 0;
   var _armedForTap = false;
   var _wasReplacing = false;
   var _disposed = false;
 
   /// True from a hand-off to the keyboard until the panel hides.
-  listen.ValueListenable<bool> get leavingForKeyboard => _leaving;
+  ValueListenable<bool> get leavingForKeyboard => _leaving;
 
   /// Whether the panel is coming or on screen in the keyboard's place.
   bool get panelInKeyboardPlace =>

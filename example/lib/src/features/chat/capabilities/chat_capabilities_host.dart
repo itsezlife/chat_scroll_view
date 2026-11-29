@@ -7,8 +7,7 @@ import 'package:chat_composer/chat_composer.dart' show ComposerPanelAction;
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
-import 'package:flutter/foundation.dart'
-    show TargetPlatform, defaultTargetPlatform, kIsWeb;
+import 'package:flutter/foundation.dart';
 import 'package:listen/listen.dart' as listen;
 
 /// The host side of one chat's **chat capabilities**: the one signal the
@@ -170,13 +169,13 @@ final class ChatCapabilitiesHost {
   /// Folds [inFlight] (the outbox's send in flight for the chat) into slow
   /// mode's `pending`, from now until [dispose]: the composer and the
   /// picker hold the next send while one is still sending.
-  void followSendInFlight(listen.ValueListenable<bool> inFlight) {
+  void followSendInFlight(ValueListenable<bool> inFlight) {
     _$inFlight?.removeListener(_foldInFlight);
     _$inFlight = inFlight..addListener(_foldInFlight);
     _foldInFlight();
   }
 
-  listen.ValueListenable<bool>? _$inFlight;
+  ValueListenable<bool>? _$inFlight;
 
   void _foldInFlight() {
     final pending = _$inFlight?.value ?? false;

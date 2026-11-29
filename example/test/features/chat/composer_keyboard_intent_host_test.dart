@@ -12,8 +12,8 @@ import 'package:chat_scroll_view_example/src/features/chat/input/composer_keyboa
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/animation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:panel_presentation/testing.dart';
 
@@ -21,7 +21,7 @@ const _shrink = MotionSpec(Duration(milliseconds: 200), Curves.linear);
 
 void main() {
   late FakeImeInput ime;
-  late listen.ValueNotifier<PanelWindow> window;
+  late ValueNotifier<PanelWindow> window;
   late KeyboardReplacementStrategy keyboard;
   late ComposerController composer;
   late List<String> hides;
@@ -29,7 +29,7 @@ void main() {
 
   setUp(() async {
     ime = FakeImeInput();
-    window = listen.ValueNotifier(const PanelWindow(width: 400, height: 800));
+    window = ValueNotifier(const PanelWindow(width: 400, height: 800));
     keyboard = KeyboardReplacementStrategy(
       ime: ime,
       heights: await KeyboardHeightStore.open(FakeKeyValueStore()),

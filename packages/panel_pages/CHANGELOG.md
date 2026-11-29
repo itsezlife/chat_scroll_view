@@ -6,6 +6,21 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (change signals are Flutter foundation's)
+
+- **Breaking:** `listen` is no longer a dependency of the library (tests
+  that implement `CollectionSource` keep it as a dev dependency). The pages'
+  own signals (strip entries, sticky headers, the page model, the preview
+  session, the atlas host, the policies' listenables) are Flutter foundation
+  types; a host that passed or read them as `listen` types uses foundation's.
+  The content library's pack lists and a source's collections still arrive
+  as `content_model`'s `listen` values and are adapted where a builder takes
+  them (`chrome_foundation`'s `ValueListenableBridge`). `ListenValueBuilder` keeps its subscription for a
+  listenable equal to the last one.
+- `ContentPreviewController.dispose` disposes its `isOpen` notifier, which
+  it left alive before. Foundation notifiers report their allocation, so the
+  example's disposal checks saw it once the type moved.
+
 ### Changed (keyboard across surfaces)
 
 - `PackSheet.show` closes a raised keyboard as the sheet opens, and closing

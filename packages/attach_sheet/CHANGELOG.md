@@ -6,6 +6,17 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (change signals are Flutter foundation's)
+
+- **Breaking:** `listen` is no longer a dependency. `AttachCapabilities.capabilities`
+  is a `ChatCapabilitiesSource` (the same `package:listen` value, named by
+  `chat_capabilities`), and `attachLimits` returns a Flutter foundation
+  `ValueListenable<AttachLimits>`. Code that kept the limits as a `listen`
+  type keeps them as foundation's; a host passing its capabilities changes
+  nothing. The selection's changes reach the files page through
+  `chrome_foundation`'s `ListenableBridge`, which replaces the internal
+  `SelectionListenable`.
+
 ### Added (the sheet's and the library viewer's bars are surface bars)
 
 - The sheet's bottom bar and the library viewer's caption slot report themselves as their surface's bottom bar (`ChromeSurfaceBar`). A host's notice raised while either is up then stands above that bar.

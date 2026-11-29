@@ -1,6 +1,6 @@
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' show ValueListenable;
 import 'package:message_media/src/state/message_media_state.dart';
 
 /// Builds the overlays of [items] at [overlays] (their opacity) and the

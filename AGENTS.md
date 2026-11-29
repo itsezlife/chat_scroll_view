@@ -51,7 +51,7 @@ Lint rules, the fake / adapter naming conventions they read, the per-package
 | `packages/chat_capabilities`              | Pure-Dart leaf: what the user may do in one chat (outcomes, denial reasons, bit-flag sets), the denial feedback hooks, its `capabilities` diagnostics ([ADR 049](docs/adr/049-chat-capabilities.md)) | rights, slow mode, protection, limits, denied forms, `CapabilityFeedback` |
 | `packages/chat_outbox`                    | Outgoing messages over mpx publish jobs: status, the provisional tail's id strategies, the `chat.send` publisher over the host's sender, cancel / retry / delete, restart, send origin, row appearance policy, `debugSnapshot`; fakes in `testing.dart` ([ADR 048](docs/adr/048-outgoing-messages.md)) | sending, failed / retry, the provisional tail and `rebaseTail` callers, echo matching, restart, send origin |
 | `packages/chat_ui`                       | The chat's own UI, one package for all of it (ADR 020 amendment 2026-11-29): first the chat-wide media viewer (media lists, gallery, origins, chrome, `ChatMediaViewer.open`) | viewer paging the whole chat, media history scan, new chat UI or headless chat behaviour |
-| `packages/chrome_foundation`             | Leaf: palette, token groups, theme scope, motion, strings, icons, glass, chrome scrim, width / input class | theme, glass, scrim, width / input class, motion, strings |
+| `packages/chrome_foundation`             | Leaf: palette, token groups, theme scope, motion, strings, icons, glass, chrome scrim, width / input class; the listenable bridge (a pure-Dart `package:listen` signal seen as Flutter foundation's, [ADR 020](docs/adr/020-package-topology.md) M14 amendment) | theme, glass, scrim, width / input class, motion, strings, a pure-Dart seam's signal in a Flutter package |
 | `packages/content_assets`                | Chat content on mpx's asset cache by `ContentKey`: `ContentAssetScope` (media to mpx, glyphs to the atlas), `ContentAssetView`, inline embeds, chat presets, key / descriptor / resolver mapping | attaching content, embeds in text, panel / chat presets |
 | `packages/glyph_atlas`                   | Baked glyph atlas of colour emoji over `mpx_core`'s `AtlasSprite`: bake, pages, residency, disk cache | atlas / bake, glyph pages                                                        |
 | mpx (git, [github.com/itsezlife/mpx](https://github.com/itsezlife/mpx)) | Media set the chat consumes: `mpx_core` (asset cache, pipeline, clock, textures, image codecs), `mpx_lottie`, `mpx_video_decoder`, `http_bytes_cache`, `mpx` (fetch adapter); pinned to one commit in every pubspec | paintables, readiness, budgets, decoders, bytes cache — change them in mpx |
@@ -124,7 +124,9 @@ from `packages/` has not landed yet. `scripts/check` enforces the rules.
 
 - No package re-exports another package's API; hosts import what they use.
 - `content_model`, `chrome_foundation` and `composer_editable` depend on no
-  workspace package; `chat_composer` is `composer_editable`'s only dependent.
+  workspace package (`listen`, which `content_model` and `chrome_foundation`
+  declare, is an external one); `chat_composer` is `composer_editable`'s only
+  dependent.
 - `panel_shell`, `panel_pages` and `panel_presentation` never depend on data
   payloads, codecs or fetchers; `panel_catalog` never depends on
   `chrome_foundation` and never imports atlas types.

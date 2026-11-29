@@ -6,8 +6,8 @@ library;
 
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_viewport_insets.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:panel_presentation/testing.dart';
 

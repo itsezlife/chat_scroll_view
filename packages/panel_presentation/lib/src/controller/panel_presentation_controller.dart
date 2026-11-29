@@ -3,7 +3,6 @@ import 'dart:ui' show Rect;
 
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_presentation/src/docked/dock_width_store.dart';
 import 'package:panel_presentation/src/kind/panel_occupancy.dart';
 import 'package:panel_presentation/src/kind/panel_presentation.dart';
@@ -153,9 +152,9 @@ final class PanelPresentationController {
     bool dockPreferred,
     this._preferences,
     this._dockWidths,
-  ) : _window = listen.ValueNotifier<PanelWindow>(window),
-      _dockPreferred = listen.ValueNotifier<bool>(dockPreferred),
-      _dockWanted = listen.ValueNotifier<double?>(_dockWidths?.width) {
+  ) : _window = ValueNotifier<PanelWindow>(window),
+      _dockPreferred = ValueNotifier<bool>(dockPreferred),
+      _dockWanted = ValueNotifier<double?>(_dockWidths?.width) {
     _shellEvents = shell.events.listen(_onShellEvent);
     _preferences?.changes.addListener(_onPreferencesChanged);
     _followOccupancyOf(_idleKind());
@@ -171,13 +170,13 @@ final class PanelPresentationController {
   final Map<PanelPresentation, PanelPresentationStrategy> _strategies;
   final PreferenceStore? _preferences;
   final DockWidthStore? _dockWidths;
-  final listen.ValueNotifier<PanelWindow> _window;
-  final listen.ValueNotifier<bool> _dockPreferred;
-  final listen.ValueNotifier<double?> _dockWanted;
-  final _state = listen.ValueNotifier<PanelVisibility>(PanelVisibility.hidden);
-  final _occupancy = listen.ValueNotifier<PanelOccupancy>(PanelOccupancy.zero);
-  final _anchor = listen.ValueNotifier<Rect?>(null);
-  final _guard = listen.ValueNotifier<bool>(false);
+  final ValueNotifier<PanelWindow> _window;
+  final ValueNotifier<bool> _dockPreferred;
+  final ValueNotifier<double?> _dockWanted;
+  final _state = ValueNotifier<PanelVisibility>(PanelVisibility.hidden);
+  final _occupancy = ValueNotifier<PanelOccupancy>(PanelOccupancy.zero);
+  final _anchor = ValueNotifier<Rect?>(null);
+  final _guard = ValueNotifier<bool>(false);
   final _interactions = _InteractionSignal();
   late final StreamSubscription<PanelEvent> _shellEvents;
   final _attachments = <_Attachment>[];
@@ -189,12 +188,12 @@ final class PanelPresentationController {
   // Whether the visible kind is one the host named in `show`: a window that
   // changes the policy's default leaves it where it is.
   var _hostKind = false;
-  listen.ValueListenable<PanelOccupancy>? _followed;
+  ValueListenable<PanelOccupancy>? _followed;
 
   // --- State ----------------------------------------------------------------
 
   /// Whether and how the panel is on screen.
-  listen.ValueListenable<PanelVisibility> get state => _state;
+  ValueListenable<PanelVisibility> get state => _state;
 
   /// The space the presentation takes, for the host to aggregate.
   ///
@@ -202,22 +201,22 @@ final class PanelPresentationController {
   /// kind the policy would open now, so a keyboard strategy keeps publishing
   /// the soft keyboard's height and the host never adds it a second time.
   /// Zero for a kind without a strategy.
-  listen.ValueListenable<PanelOccupancy> get occupancy => _occupancy;
+  ValueListenable<PanelOccupancy> get occupancy => _occupancy;
 
   /// The host window the policy sizes against, as last reported.
-  listen.ValueListenable<PanelWindow> get window => _window;
+  ValueListenable<PanelWindow> get window => _window;
 
   /// Whether the user prefers the panel docked.
-  listen.ValueListenable<bool> get dockPreferred => _dockPreferred;
+  ValueListenable<bool> get dockPreferred => _dockPreferred;
 
   /// The width the user wants the dock to have, as dragged, or null before
   /// they dragged it. The width a dock has in the window is
   /// `policy.dockWidthIn(window.value, wanted: dockWanted.value)`.
-  listen.ValueListenable<double?> get dockWanted => _dockWanted;
+  ValueListenable<double?> get dockWanted => _dockWanted;
 
   /// The composer rectangle an anchored popup attaches to, in the
   /// coordinates of the box that hosts the view; null until reported.
-  listen.ValueListenable<Rect?> get anchorRect => _anchor;
+  ValueListenable<Rect?> get anchorRect => _anchor;
 
   /// The **auto-hide guard**: whether something keeps a self-dismissing
   /// popup open. True exactly while any [holdAutoHide] is unreleased.
@@ -225,12 +224,12 @@ final class PanelPresentationController {
   /// The search field's focus is not a hold. The panel
   /// hides on the pointer leaving whether or not search is focused, and a
   /// popup the pointer has not left stays open anyway.
-  listen.ValueListenable<bool> get autoHideGuard => _guard;
+  ValueListenable<bool> get autoHideGuard => _guard;
 
   /// Signals whenever the user does something in the panel: a page change,
   /// search opening or closing, a pick, an action. For hosts that react to
   /// activity; no presentation times out on it.
-  listen.Listenable get interactions => _interactions;
+  Listenable get interactions => _interactions;
 
   /// Whether [dispose] has been called.
   bool get isDisposed => _disposed;
@@ -668,6 +667,6 @@ final class _AutoHideHold implements PanelAutoHideHold {
 /// The signal behind [PanelPresentationController.interactions]:
 /// `notifyListeners` is protected, so the controller reaches it through this
 /// subclass.
-final class _InteractionSignal extends listen.ChangeNotifier {
+final class _InteractionSignal extends ChangeNotifier {
   void signal() => notifyListeners();
 }

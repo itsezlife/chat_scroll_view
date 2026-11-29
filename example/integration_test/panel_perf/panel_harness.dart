@@ -8,7 +8,6 @@ import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glyph_atlas/glyph_atlas.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:panel_shell/panel_shell.dart';
 
@@ -38,7 +37,7 @@ final class PanelHarness {
   final PanelShellController _shell;
   final KeyboardReplacementStrategy _keyboard;
   final ImeInput _ime;
-  final listen.ValueNotifier<PanelWindow> _window;
+  final ValueNotifier<PanelWindow> _window;
   final SchedulerBakeFrameSource _frames;
 
   /// The height the bare panel opens at: a stored keyboard height, as a device
@@ -69,7 +68,7 @@ final class PanelHarness {
     );
     final view = tester.view;
     final size = view.physicalSize / view.devicePixelRatio;
-    final window = listen.ValueNotifier<PanelWindow>(
+    final window = ValueNotifier<PanelWindow>(
       PanelWindow(width: size.width, height: size.height),
     );
     final ime = ImeInput();

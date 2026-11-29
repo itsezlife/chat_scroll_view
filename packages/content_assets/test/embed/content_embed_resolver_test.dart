@@ -2,8 +2,8 @@ import 'dart:ui';
 
 import 'package:content_assets/content_assets.dart';
 import 'package:content_assets/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
@@ -98,7 +98,7 @@ void main() {
     });
 
     test('every embed it makes follows the host\'s hold', () {
-      final hold = listen.ValueNotifier<bool>(true);
+      final hold = ValueNotifier<bool>(true);
       addTearDown(hold.dispose);
       final embed = ContentEmbedResolver(scope: scope, held: hold).resolve(
         const InlineEmbedTarget(scheme: 'document', id: '9', alt: 's'),
@@ -130,7 +130,7 @@ void main() {
       final embed =
           ContentEmbedResolver(
                 scope: scope,
-                stages: listen.ValueNotifier(
+                stages: ValueNotifier(
                   MediaStageStyle.$Android.copyWith(outlineFill: fill),
                 ),
               ).resolve(

@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view_example/src/features/chat/input/panel_playback_hold.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 import 'package:panel_presentation/panel_presentation.dart';
@@ -10,14 +10,14 @@ const _keyboard = PanelPresentation.keyboardReplacement();
 const _dock = PanelPresentation.docked();
 
 void main() {
-  late listen.ValueNotifier<PanelVisibility> state;
+  late ValueNotifier<PanelVisibility> state;
   late PlaybackClock clock;
   late PanelPlaybackHold hold;
   var keyboardUp = false;
 
   setUp(() {
     keyboardUp = false;
-    state = listen.ValueNotifier<PanelVisibility>(PanelVisibility.hidden);
+    state = ValueNotifier<PanelVisibility>(PanelVisibility.hidden);
     clock = PlaybackClock(ticks: ManualPlaybackTickSource());
     hold = PanelPlaybackHold(
       presentation: state,

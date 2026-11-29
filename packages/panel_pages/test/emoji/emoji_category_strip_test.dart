@@ -16,7 +16,6 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 import 'package:panel_catalog/panel_catalog.dart';
@@ -25,11 +24,10 @@ import 'package:panel_shell/panel_shell.dart';
 import 'package:panel_shell/testing.dart';
 
 final class _Handle implements CatalogStripHandle {
-  _Handle(List<CollectionId> ids)
-    : entries = listen.ValueNotifier(_entries(ids));
+  _Handle(List<CollectionId> ids) : entries = ValueNotifier(_entries(ids));
 
   @override
-  final listen.ValueNotifier<List<CatalogStripEntry>> entries;
+  final ValueNotifier<List<CatalogStripEntry>> entries;
 
   final events = StreamController<PanelCatalogScrollEvent>.broadcast(
     sync: true,

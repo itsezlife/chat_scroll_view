@@ -1,10 +1,9 @@
 import 'dart:async';
 
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' show ValueListenable;
 import 'package:panel_shell/src/controller/panel_shell_controller.dart';
 import 'package:panel_shell/src/widgets/panel_arrangement.dart';
 import 'package:panel_shell/src/widgets/panel_search_state_icon.dart';

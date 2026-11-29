@@ -13,7 +13,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:glyph_atlas/testing.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_pages/panel_pages.dart';
 
 /// The box emoji are drawn in on a 45 px cell (the glyph box fraction of it).
@@ -26,9 +25,9 @@ GlyphPlan _plan([List<String> extra = const []]) =>
 
 void main() {
   late FakeBakeFrameSource frames;
-  late listen.ValueNotifier<bool> visible;
-  late listen.ValueNotifier<bool> opening;
-  late listen.ValueNotifier<bool> shown;
+  late ValueNotifier<bool> visible;
+  late ValueNotifier<bool> opening;
+  late ValueNotifier<bool> shown;
   late ValueNotifier<bool> hostScrolling;
   late List<GlyphAtlasRequest> requests;
   late List<GlyphAtlas> created;
@@ -37,9 +36,9 @@ void main() {
 
   setUp(() {
     frames = FakeBakeFrameSource();
-    visible = listen.ValueNotifier(false);
-    opening = listen.ValueNotifier(false);
-    shown = listen.ValueNotifier(true);
+    visible = ValueNotifier(false);
+    opening = ValueNotifier(false);
+    shown = ValueNotifier(true);
     hostScrolling = ValueNotifier(false);
     addTearDown(hostScrolling.dispose);
     requests = [];

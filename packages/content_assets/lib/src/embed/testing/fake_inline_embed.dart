@@ -1,8 +1,8 @@
 import 'dart:ui' hide VoidCallback;
 
 import 'package:content_assets/src/embed/inline_embed.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart' show PaintingContext, TextureLayer;
-import 'package:listen/listen.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 /// An [InlineEmbed] that records what is done to it and signals when a test

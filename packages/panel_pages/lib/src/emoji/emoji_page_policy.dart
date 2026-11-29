@@ -4,10 +4,10 @@ import 'dart:math' as math;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glyph_atlas/glyph_atlas.dart' show ParagraphGlyphRasteriser;
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_pages/src/emoji/emoji_category_strip.dart';
 import 'package:panel_pages/src/emoji/emoji_tab_icons.dart';
@@ -197,7 +197,7 @@ final class EmojiPagePolicy extends CatalogPagePolicy {
   final PreferenceStore preferences;
 
   /// Whether the strip may mount; null for always.
-  final listen.ValueListenable<bool>? stripReady;
+  final ValueListenable<bool>? stripReady;
 
   /// Where the strip draws the covers of packs from; null draws none.
   final ContentAssetScope? assets;
@@ -752,7 +752,7 @@ final class EmojiPagePolicy extends CatalogPagePolicy {
 class _StripGate extends StatefulWidget {
   const _StripGate({required this.ready, required this.strip});
 
-  final listen.ValueListenable<bool> ready;
+  final ValueListenable<bool> ready;
   final Widget Function() strip;
 
   @override

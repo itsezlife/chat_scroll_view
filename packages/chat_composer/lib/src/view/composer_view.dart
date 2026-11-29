@@ -31,7 +31,6 @@ import 'package:flutter/material.dart' show Material, MaterialType;
 import 'package:flutter/semantics.dart' show SemanticsService;
 import 'package:flutter/services.dart' show BinaryMessenger, LogicalKeyboardKey;
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 
 /// The composer: a glass island holding a header strip, a row of actions
 /// around a panel, laid out and animated from a host-built [ComposerSpec].
@@ -255,7 +254,7 @@ class ComposerView extends StatefulWidget {
   ///
   /// Their `writeAccess` and `sending` rights also pick the row's panel,
   /// lock the field and dim denied actions (see "Capabilities" above).
-  final listen.ValueListenable<ChatCapabilities>? capabilities;
+  final ChatCapabilitiesSource? capabilities;
 
   @override
   State<ComposerView> createState() => _ComposerViewState();

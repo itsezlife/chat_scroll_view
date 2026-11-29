@@ -1,7 +1,6 @@
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
-import 'package:flutter/foundation.dart' show VoidCallback;
+import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
-import 'package:listen/listen.dart' as listen;
 
 /// Whether the panel's signals are logged: `--dart-define=PANEL_TRACE=true`.
 const bool kPanelTrace = bool.fromEnvironment('PANEL_TRACE');
@@ -53,7 +52,7 @@ final class PanelTrace {
 
   void _watch<T>(
     String name,
-    listen.ValueListenable<T> listenable,
+    ValueListenable<T> listenable,
     String Function(T value) show,
   ) {
     void onChange() => _log('$name ${show(listenable.value)}');

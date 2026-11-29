@@ -7,10 +7,12 @@ view sit the input-only controller, a text controller that keeps formatting
 and inline content in step with every edit, and input queries for the
 suggestion panels a host builds.
 
-It depends on `content_model` (the `RichText` value, `InlineContentRef`), the
-pure-Dart `package:listen` (`ValueListenable`: `softKeyboard`, `fieldHeight`,
-`extent` and `query` are `package:listen` types, not Flutter's),
-`chrome_foundation` (theme tokens, glass, motion, strings, icons) and `content_assets` (inline content in the field is drawn by
+It depends on `content_model` (the `RichText` value, `InlineContentRef`),
+`chat_capabilities` (the chat's rights, taken as a `ChatCapabilitiesSource`),
+`chrome_foundation` (theme tokens, glass, motion, strings, icons, and the
+bridge that shows the capabilities' selections as Flutter values; the
+composer's own signals, `softKeyboard`, `fieldHeight`, `extent` and `query`,
+are Flutter foundation `ValueListenable`s) and `content_assets` (inline content in the field is drawn by
 `AssetView`), and knows no panel, inset or presentation type
 ([ADR 026](../../docs/adr/026-composer-model.md),
 [ADR 020](../../docs/adr/020-package-topology.md)).

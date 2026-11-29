@@ -6,6 +6,18 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (change signals are Flutter foundation's)
+
+- **Breaking:** `listen` is no longer a dependency; every signal the
+  composer exposes (`softKeyboard`, `keyboardIntent`, `fieldHeight`,
+  `extent`, `query`, `capabilities`, `slowMode`) is a Flutter foundation
+  `ValueListenable`. A host that typed them as `listen` types, or bridged them
+  into `Listenable.merge`, uses them directly. `ComposerView.capabilities` and
+  `ComposerController.bindCapabilities` take a `ChatCapabilitiesSource` (the
+  same value as before). `DraftOptionsHost.chooseLink` returns a foundation
+  `ValueListenable<LinkPreviewState>`: a host returning a resolver's
+  `LinkPreviewRequest` wraps it in `ValueListenableBridge`.
+
 ### Added (the draft options overlay is a surface)
 
 - The draft options overlay's page is a surface of its own

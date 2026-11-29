@@ -7,7 +7,6 @@ import 'package:chat_composer/src/draft_options/draft_options_policy.dart';
 import 'package:chat_composer/src/draft_options/overlay_op.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:listen/listen.dart' as listen;
 
 /// The chosen link as the overlay marks it above the live preview: the
 /// link's [index] among the text's links, its [contour] in the bubble's
@@ -216,7 +215,7 @@ final class DraftOptionsSession {
   );
   final DateTime _openedAt;
   // The chosen link's lookup while it is followed, and when it was tapped.
-  listen.ValueListenable<LinkPreviewState>? _lookup;
+  ValueListenable<LinkPreviewState>? _lookup;
   DateTime _tappedAt = DateTime(0);
   // What the host was last told: the value a denial removes the preview of.
   DraftLinkPart _reported;

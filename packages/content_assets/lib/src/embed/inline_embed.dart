@@ -1,8 +1,7 @@
 import 'dart:ui';
 
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart' show PaintingContext;
-import 'package:listen/listen.dart';
-import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 /// What an [InlineEmbed] is painted with besides its rectangle: the colour of
@@ -130,7 +129,7 @@ final class InlineEmbedMetrics {
 ///   scales to it.
 /// - The signal (the [Listenable]) means "what [paint] draws is different
 ///   now"; it carries nothing. It is silent after [dispose], and a listener
-///   must not be added after it (`package:listen` asserts); removing one is
+///   must not be added after it (`ChangeNotifier` asserts); removing one is
 ///   always allowed.
 /// - [paint] draws only inside the rectangle and nothing at all after
 ///   [dispose]. It is called during painting and does not schedule work.

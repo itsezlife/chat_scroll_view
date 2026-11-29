@@ -2,8 +2,8 @@ import 'package:chat_composer/src/draft_options/draft_link_part.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeMenuRowTiming, MotionSpec;
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' hide RichText;
-import 'package:listen/listen.dart' as listen;
 
 /// What the draft options overlay asks of its host.
 ///
@@ -33,7 +33,7 @@ abstract interface class DraftOptionsHost {
   /// cancel discards it, though the lookup already ran. A cache of pages
   /// already resolved is the host's or its resolver's: the overlay asks
   /// again on every choice.
-  listen.ValueListenable<LinkPreviewState> chooseLink(Uri url);
+  ValueListenable<LinkPreviewState> chooseLink(Uri url);
 }
 
 /// A tap on a link in the live preview: its [url] as the text spells it and

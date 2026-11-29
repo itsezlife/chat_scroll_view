@@ -83,7 +83,7 @@ class CapabilitiesSwitcherSheet extends StatelessWidget {
       child: Text(title, style: heading),
     );
     return ListenValueBuilder<ChatCapabilities>(
-      listenable: switcher.host.capabilities,
+      listenable: ValueListenableBridge(switcher.host.capabilities),
       builder: (context, value) => ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.8,

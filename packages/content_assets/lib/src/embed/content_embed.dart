@@ -3,10 +3,9 @@ import 'dart:ui' hide VoidCallback;
 import 'package:content_assets/src/embed/inline_embed.dart';
 import 'package:content_assets/src/scope/content_asset_scope.dart';
 import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/rendering.dart' show PaintingContext;
 import 'package:flutter/scheduler.dart';
-import 'package:listen/listen.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 /// An [InlineEmbed] that draws cache content: it attaches `(content, spec,

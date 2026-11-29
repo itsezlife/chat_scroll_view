@@ -8,7 +8,6 @@ import 'package:chat_outbox/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 import '../support/note_payload_codec.dart';
@@ -18,13 +17,13 @@ import '../support/sends.dart';
 void main() {
   final now = DateTime.utc(2026, 11, 28, 12);
   late FakeOutboxTransfers transfers;
-  late ValueNotifier<ChatCapabilities> capabilities;
+  late FakeChatCapabilitiesSource capabilities;
   late RecordingCapabilityFeedback feedback;
   late ChatOutbox<Note> outbox;
 
   setUp(() {
     transfers = FakeOutboxTransfers();
-    capabilities = ValueNotifier(const ChatCapabilities());
+    capabilities = FakeChatCapabilitiesSource(const ChatCapabilities());
     feedback = RecordingCapabilityFeedback();
     outbox = ChatOutbox(
       transfers: transfers,
@@ -52,7 +51,7 @@ void main() {
         const ChatId('c2'): RecordingCapabilityFeedback(),
       };
       sender = RecordingOutgoingSender();
-      final slowMode = ValueNotifier(
+      final slowMode = FakeChatCapabilitiesSource(
         ChatCapabilities(
           slowMode: SlowMode.active(
             interval: const Duration(seconds: 30),
@@ -131,10 +130,12 @@ void main() {
 
   group('slow mode', () {
     test('during the countdown refuses sendNow with the wait, no job', () {
-      capabilities.value = ChatCapabilities(
-        slowMode: SlowMode.active(
-          interval: const Duration(seconds: 30),
-          nextSendAt: now.add(const Duration(seconds: 12)),
+      capabilities.set(
+        ChatCapabilities(
+          slowMode: SlowMode.active(
+            interval: const Duration(seconds: 30),
+            nextSendAt: now.add(const Duration(seconds: 12)),
+          ),
         ),
       );
 
@@ -185,10 +186,12 @@ void main() {
       test('during the countdown is refused as a send is, nothing '
           'repeats', () async {
         await failFirst();
-        capabilities.value = ChatCapabilities(
-          slowMode: SlowMode.active(
-            interval: const Duration(seconds: 30),
-            nextSendAt: now.add(const Duration(seconds: 12)),
+        capabilities.set(
+          ChatCapabilities(
+            slowMode: SlowMode.active(
+              interval: const Duration(seconds: 30),
+              nextSendAt: now.add(const Duration(seconds: 12)),
+            ),
           ),
         );
 
@@ -220,8 +223,10 @@ void main() {
         await failFirst();
         // Sent before slow mode came on: still publishing.
         sendText('two');
-        capabilities.value = const ChatCapabilities(
-          slowMode: SlowMode.active(interval: Duration(seconds: 30)),
+        capabilities.set(
+          const ChatCapabilities(
+            slowMode: SlowMode.active(interval: Duration(seconds: 30)),
+          ),
         );
 
         expect(
@@ -246,10 +251,12 @@ void main() {
     });
 
     test('while the host marks a send pending refuses sendNow', () {
-      capabilities.value = const ChatCapabilities(
-        slowMode: SlowMode.active(
-          interval: Duration(seconds: 30),
-          pending: true,
+      capabilities.set(
+        const ChatCapabilities(
+          slowMode: SlowMode.active(
+            interval: Duration(seconds: 30),
+            pending: true,
+          ),
         ),
       );
 
@@ -265,8 +272,10 @@ void main() {
 
     test('a second send while the first is in flight is refused, '
         'before the host folds pending in', () {
-      capabilities.value = const ChatCapabilities(
-        slowMode: SlowMode.active(interval: Duration(seconds: 30)),
+      capabilities.set(
+        const ChatCapabilities(
+          slowMode: SlowMode.active(interval: Duration(seconds: 30)),
+        ),
       );
 
       expect(sendAlbum([photo('a'), photo('b')]), isNotNull);
@@ -282,10 +291,12 @@ void main() {
     });
 
     test('once the send time came and nothing is in flight, sends', () {
-      capabilities.value = ChatCapabilities(
-        slowMode: SlowMode.active(
-          interval: const Duration(seconds: 30),
-          nextSendAt: now,
+      capabilities.set(
+        ChatCapabilities(
+          slowMode: SlowMode.active(
+            interval: const Duration(seconds: 30),
+            nextSendAt: now,
+          ),
         ),
       );
 
@@ -301,8 +312,8 @@ void main() {
 
   group('limits', () {
     test('a text over the message length is refused as sendText', () {
-      capabilities.value = const ChatCapabilities(
-        limits: ChatLimits(messageLength: 3),
+      capabilities.set(
+        const ChatCapabilities(limits: ChatLimits(messageLength: 3)),
       );
 
       // Three code points, five UTF-16 units: within the limit.
@@ -319,8 +330,8 @@ void main() {
     });
 
     test('an album over the album size is refused, no job', () {
-      capabilities.value = const ChatCapabilities(
-        limits: ChatLimits(albumSize: 2),
+      capabilities.set(
+        const ChatCapabilities(limits: ChatLimits(albumSize: 2)),
       );
 
       expect(sendAlbum([video('a'), photo('b'), photo('c')]), isNull);
@@ -335,8 +346,8 @@ void main() {
     });
 
     test('a caption over the caption length is refused for its item', () {
-      capabilities.value = const ChatCapabilities(
-        limits: ChatLimits(captionLength: 2),
+      capabilities.set(
+        const ChatCapabilities(limits: ChatLimits(captionLength: 2)),
       );
 
       final message = outbox.send(
@@ -359,8 +370,8 @@ void main() {
     });
 
     test('an item over the file size is refused as its send action', () {
-      capabilities.value = const ChatCapabilities(
-        limits: ChatLimits(fileSize: 100),
+      capabilities.set(
+        const ChatCapabilities(limits: ChatLimits(fileSize: 100)),
       );
 
       final message = outbox.send(
@@ -383,10 +394,12 @@ void main() {
   test('a refusal reports refusedBeforeJob and capabilities denied '
       'with consumer outbox, and no job events', () {
     final diagnostics = RecordingDiagnostics.install();
-    capabilities.value = ChatCapabilities(
-      slowMode: SlowMode.active(
-        interval: const Duration(seconds: 30),
-        nextSendAt: now.add(const Duration(seconds: 12)),
+    capabilities.set(
+      ChatCapabilities(
+        slowMode: SlowMode.active(
+          interval: const Duration(seconds: 30),
+          nextSendAt: now.add(const Duration(seconds: 12)),
+        ),
       ),
     );
 

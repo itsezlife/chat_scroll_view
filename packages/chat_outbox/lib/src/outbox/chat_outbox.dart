@@ -25,9 +25,7 @@ import 'package:chat_outbox/src/send/send_check.dart';
 import 'package:chat_outbox/src/transfers/outbox_transfers.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' show mapEquals;
-import 'package:listen/listen.dart';
-import 'package:meta/meta.dart';
+import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
@@ -125,7 +123,7 @@ final class ChatOutbox<M> {
     required OutgoingIdStrategy Function(ChatId chatId) idStrategyOf,
     required OutgoingRowBuilder<M> rowOf,
     required void Function(OutgoingSent<M> sent) onSent,
-    ValueListenable<ChatCapabilities>? Function(ChatId chatId)? capabilitiesOf,
+    ChatCapabilitiesSource? Function(ChatId chatId)? capabilitiesOf,
     CapabilityFeedback Function(ChatId chatId)? feedbackOf,
     ClientMessageId Function()? clientMessageIds,
     DateTime Function() now = DateTime.now,
@@ -169,7 +167,7 @@ final class ChatOutbox<M> {
     required OutgoingIdStrategy Function(ChatId chatId) idStrategyOf,
     required OutgoingRowBuilder<M> rowOf,
     required void Function(OutgoingSent<M> sent) onSent,
-    ValueListenable<ChatCapabilities>? Function(ChatId chatId)? capabilitiesOf,
+    ChatCapabilitiesSource? Function(ChatId chatId)? capabilitiesOf,
     CapabilityFeedback Function(ChatId chatId)? feedbackOf,
     ClientMessageId Function()? clientMessageIds,
     DateTime Function() now = DateTime.now,
@@ -270,8 +268,7 @@ final class ChatOutbox<M> {
 
   /// Each chat's id strategy, made on its first use.
   final Map<ChatId, OutgoingIdStrategy> _$strategies = {};
-  final ValueListenable<ChatCapabilities>? Function(ChatId chatId)?
-  _capabilitiesOf;
+  final ChatCapabilitiesSource? Function(ChatId chatId)? _capabilitiesOf;
   final CapabilityFeedback Function(ChatId chatId) _feedbackOf;
 
   static CapabilityFeedback _noFeedback(ChatId chatId) =>

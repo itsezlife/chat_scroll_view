@@ -4,10 +4,10 @@ import 'dart:math' as math;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_pages/src/bake/bake_activity_port.dart';
 import 'package:panel_pages/src/bake/catalog_bake_forwarder.dart';
@@ -152,7 +152,7 @@ class CatalogPage extends StatefulWidget {
   /// The band it occupies is reserved either way, so a page that paces its
   /// first mount over frames (grid, then field, then strip) does not move its
   /// content when the field arrives.
-  final listen.ValueListenable<bool>? searchFieldReady;
+  final ValueListenable<bool>? searchFieldReady;
 
   /// Padding around the catalogue, passed to the viewport. The header's extent
   /// is added to its top.
@@ -963,7 +963,7 @@ class _StripLayer extends StatelessWidget {
 class _Hairline extends StatefulWidget {
   const _Hairline({required this.visible, required this.color});
 
-  final listen.ValueListenable<bool> visible;
+  final ValueListenable<bool> visible;
   final Color color;
 
   @override
@@ -1046,8 +1046,7 @@ final class _StripHandle implements CatalogStripHandle {
   final void Function() _revealNow;
 
   @override
-  listen.ValueListenable<List<CatalogStripEntry>> get entries =>
-      _model.stripEntries;
+  ValueListenable<List<CatalogStripEntry>> get entries => _model.stripEntries;
 
   @override
   Stream<PanelCatalogScrollEvent> get scrollEvents => _catalog.events;

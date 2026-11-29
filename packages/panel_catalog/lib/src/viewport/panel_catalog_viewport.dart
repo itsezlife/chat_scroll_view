@@ -1,9 +1,9 @@
 import 'dart:math' as math;
 
 import 'package:content_assets/content_assets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_catalog/src/data/catalog_snapshot.dart';
 import 'package:panel_catalog/src/model/catalog_glyph_box.dart';
@@ -227,7 +227,7 @@ class PanelCatalogViewport extends LeafRenderObjectWidget {
   /// The viewport MUST NOT fetch inside layout/paint; the owner of the
   /// listenable fetches and publishes one new snapshot per logical mutation
   /// (assigning the final snapshot once, not each step).
-  final listen.ValueListenable<CatalogSnapshot> snapshots;
+  final ValueListenable<CatalogSnapshot> snapshots;
 
   /// The host's asset cache, shared with every other surface that draws
   /// content.

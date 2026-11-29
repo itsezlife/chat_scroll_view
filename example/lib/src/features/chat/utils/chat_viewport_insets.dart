@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 
 import 'package:flutter/foundation.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_presentation/panel_presentation.dart';
 
 /// Aggregates host chrome into the reserved insets a chat viewport consumes
@@ -29,8 +28,8 @@ import 'package:panel_presentation/panel_presentation.dart';
 final class ChatViewportInsets {
   /// Aggregates [composerExtent] and [occupancy] into the reserved insets.
   ChatViewportInsets({
-    required listen.ValueListenable<double> composerExtent,
-    required listen.ValueListenable<PanelOccupancy> occupancy,
+    required ValueListenable<double> composerExtent,
+    required ValueListenable<PanelOccupancy> occupancy,
     double safeTop = 0,
   }) : _composerExtent = composerExtent,
        _occupancy = occupancy,
@@ -51,8 +50,8 @@ final class ChatViewportInsets {
   /// not zero.
   static const double composerSeed = 64;
 
-  final listen.ValueListenable<double> _composerExtent;
-  final listen.ValueListenable<PanelOccupancy> _occupancy;
+  final ValueListenable<double> _composerExtent;
+  final ValueListenable<PanelOccupancy> _occupancy;
   double _safeTop;
   double _safeBottom = 0;
   double _searchReserve = 0;

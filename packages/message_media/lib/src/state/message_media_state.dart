@@ -3,10 +3,9 @@ import 'dart:ui' show Offset, Rect;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeInputClass, ChromeWidthClass;
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
-import 'package:listen/listen.dart';
 import 'package:message_media/src/diagnostics/media_op.dart';
-import 'package:meta/meta.dart';
 
 /// A rect of one media item in global coordinates, or null where there is
 /// none: the one-shot send origin an outgoing item was picked from (null
