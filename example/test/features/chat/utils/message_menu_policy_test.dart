@@ -48,11 +48,7 @@ const _failedMedia = MessageMenuSubject(
   hasMedia: true,
 );
 const _ownMedia = MessageMenuSubject(hasMedia: true, editable: true);
-const _album = MessageMenuSubject(
-  hasMedia: true,
-  album: true,
-  editable: true,
-);
+const _album = MessageMenuSubject(hasMedia: true, album: true, editable: true);
 const _ownCaptioned = MessageMenuSubject(
   hasText: true,
   hasMedia: true,
