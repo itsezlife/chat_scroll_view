@@ -52,10 +52,18 @@ class ChromeSurfaceLayer extends InheritedWidget {
 /// notice over it keeps clear of its bars as one over a screen keeps clear
 /// of its composer.
 final class ChromeSurface {
-  ChromeSurface._(this.route);
+  ChromeSurface._(this.route, {ValueListenable<bool>? closing})
+    : closing = closing ?? const _$Open();
 
-  /// The route whose page this is.
-  final Route<Object?> route;
+  /// The route whose page this is; null for a surface in an overlay entry
+  /// ([ChromeSurfaceRoot.overlay]).
+  final Route<Object?>? route;
+
+  /// Whether the surface has started to close. Always false for a route's
+  /// page, whose route's animation says it; an overlay entry's surface
+  /// plays its own leave, and its root reports it here
+  /// ([ChromeSurfaceRoot.overlay]) so a layer leaves as the leave starts.
+  final ValueListenable<bool> closing;
 
   final ValueNotifier<EdgeInsets> _$bars = ValueNotifier(EdgeInsets.zero);
   Object? _$bottomReporter;
@@ -103,7 +111,8 @@ final class ChromeSurface {
 }
 
 /// The root of a surface's page: under a [ChromeSurfaceLayer], lays the
-/// host's layer over [child] for its route, once.
+/// host's layer over [child] for its route, once ([ChromeSurfaceRoot.overlay]
+/// for an overlay entry that covers the screen).
 ///
 /// [ChromeTextRoot] puts one at every page root it is used at, so a package
 /// whose routes keep the text-root rule gives every surface it opens a
@@ -113,10 +122,34 @@ final class ChromeSurface {
 /// the route that opened it): one surface per route.
 class ChromeSurfaceRoot extends StatefulWidget {
   /// A root over [child].
-  const ChromeSurfaceRoot({required this.child, super.key});
+  const ChromeSurfaceRoot({required this.child, super.key})
+    : overlay = false,
+      closing = null;
+
+  /// The root of an overlay entry that is a surface of its own: one that
+  /// covers what is under it (a scrim, a modal box), drawn in an overlay
+  /// rather than pushed as a route. It makes a surface wherever it is not
+  /// under another root's surface, route or not.
+  ///
+  /// [closing] turns true as the entry starts its leave, before it is
+  /// removed ([ChromeSurface.closing]). A small popup that covers nothing
+  /// (a pointer menu) puts none: a notice raised while it is up stays on
+  /// the surface it opened over, which the user still sees.
+  const ChromeSurfaceRoot.overlay({
+    required this.child,
+    this.closing,
+    super.key,
+  }) : overlay = true;
 
   /// The page.
   final Widget child;
+
+  /// Whether this root makes a surface outside a route
+  /// ([ChromeSurfaceRoot.overlay]).
+  final bool overlay;
+
+  /// Whether the overlay's surface has started to close; null never.
+  final ValueListenable<bool>? closing;
 
   @override
   State<ChromeSurfaceRoot> createState() => _ChromeSurfaceRootState();
@@ -135,6 +168,17 @@ class _ChromeSurfaceRootState extends State<ChromeSurfaceRoot> {
     final outer = context
         .getInheritedWidgetOfExactType<_ChromeSurfaceScope>()
         ?.surface;
+    if (widget.overlay) {
+      // An overlay's surface is its own, inside no other surface.
+      final owns = ChromeSurfaceLayer.maybeOf(context) != null && outer == null;
+      if (!owns) {
+        _$surface?._dispose();
+        _$surface = null;
+      } else {
+        _$surface ??= ChromeSurface._(null, closing: widget.closing);
+      }
+      return;
+    }
     final owns = route != null && !identical(outer?.route, route);
     if (!owns) {
       _$surface?._dispose();
@@ -163,6 +207,20 @@ class _ChromeSurfaceRootState extends State<ChromeSurfaceRoot> {
       ),
     );
   }
+}
+
+// The closing state of a route's page: never, its route's animation says.
+final class _$Open implements ValueListenable<bool> {
+  const _$Open();
+
+  @override
+  bool get value => false;
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
 }
 
 class _ChromeSurfaceScope extends InheritedWidget {

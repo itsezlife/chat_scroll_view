@@ -59,6 +59,9 @@ dependencies:
     path: ../viewport_scroll
 
 dev_dependencies:
+  # The surface tests lay a bulletin host over each surface, as an app does.
+  bulletins:
+    path: ../bulletins
   # Golden baselines are the CI runner's: compared and regenerated there only.
   golden_baseline:
     path: ../golden_baseline

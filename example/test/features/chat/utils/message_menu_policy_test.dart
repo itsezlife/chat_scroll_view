@@ -2,8 +2,11 @@
 /// decision table (state × where the press landed × platform × rights),
 /// each asserting the ordered entries and whether the reaction row shows.
 ///
-/// **Seam:** `MessageMenuPolicy.answer`, pure Dart; every trigger of the
-/// chat's message menu asks it.
+/// Before them, the triggers table: what each gesture at each point does on
+/// each platform (the menu, a selection, or nothing), one case per cell.
+///
+/// **Seam:** `MessageMenuPolicy.outcomeOf` and `MessageMenuPolicy.answer`,
+/// pure Dart; every trigger of the chat's message menu asks them.
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
@@ -45,6 +48,7 @@ const _failedMedia = MessageMenuSubject(
   hasMedia: true,
 );
 const _ownMedia = MessageMenuSubject(hasMedia: true, editable: true);
+const _album = MessageMenuSubject(hasMedia: true, album: true, editable: true);
 const _ownCaptioned = MessageMenuSubject(
   hasText: true,
   hasMedia: true,
@@ -89,9 +93,11 @@ MessageMenuQuery _q(
   MessageMenuTextSelection text = MessageMenuTextSelection.none,
   ProtectionFlags protection = ProtectionFlags.none,
   WriteAccess writeAccess = const WriteAccess.canWrite(),
+  bool pressedPhoto = false,
 }) => MessageMenuQuery(
   subject: subject,
   point: point,
+  pressedPhoto: pressedPhoto,
   hit: hit,
   selection: selection,
   canSelectUpTo: canSelectUpTo,
@@ -471,6 +477,84 @@ final List<_Cell> _cells = [
     [
       _E.reply, _E.copy, _E.media, _E.edit, _E.pin, _E.forward, //
       _E.delete, _E.select,
+    ],
+    true,
+  ),
+  // F. An album: the whole album, or the pressed item (Forward and Delete
+  // act on it where the platform says so).
+  (
+    'F1 album',
+    _android,
+    _q(_album, point: _beside),
+    [
+      _E.reply, _E.media, _E.forward, _E.pin, _E.edit, _E.delete, //
+    ],
+    true,
+  ),
+  (
+    'F2 album',
+    _android,
+    _q(_album, point: _options),
+    [
+      _E.reply, _E.media, _E.forwardItem, _E.pin, _E.edit, _E.deleteItem, //
+    ],
+    true,
+  ),
+  (
+    'F3 album photo',
+    _iOS,
+    _q(_album, point: _media, pressedPhoto: true),
+    [
+      _E.reply, _E.media, _E.edit, _E.pin, _E.forward, _E.deleteItem, //
+      _E.select,
+    ],
+    true,
+  ),
+  (
+    'F3 album video',
+    _iOS,
+    _q(_album, point: _media),
+    [
+      _E.reply, _E.media, _E.edit, _E.pin, _E.forwardItem, _E.deleteItem, //
+      _E.select,
+    ],
+    true,
+  ),
+  (
+    'F3 album bubble',
+    _iOS,
+    _q(_album),
+    [
+      _E.reply, _E.media, _E.edit, _E.pin, _E.forward, _E.delete, _E.select, //
+    ],
+    true,
+  ),
+  (
+    'F4 album',
+    _desktop,
+    _q(_album, point: _media),
+    [
+      _E.reply, _E.edit, _E.pin, _E.media, _E.forwardItem, _E.deleteItem, //
+      _E.select,
+    ],
+    true,
+  ),
+  (
+    'F5 album',
+    _webMouse,
+    _q(_album, point: _media),
+    [
+      _E.reply, _E.edit, _E.pin, _E.media, _E.forwardItem, _E.select, //
+      _E.deleteItem,
+    ],
+    true,
+  ),
+  (
+    'F5 album bubble',
+    _webMouse,
+    _q(_album),
+    [
+      _E.reply, _E.edit, _E.pin, _E.media, _E.forward, _E.select, _E.delete, //
     ],
     true,
   ),
@@ -923,7 +1007,125 @@ final List<_Cell> _cells = [
   ),
 ];
 
+// --- Triggers ---------------------------------------------------------------
+
+typedef _G = MessageMenuGesture;
+typedef _O = MessageMenuGestureOutcome;
+
+typedef _Trigger = (
+  String id,
+  MessageMenuPolicy policy,
+  MessageMenuGesture gesture,
+  MessageMenuQuery query,
+  MessageMenuGestureOutcome outcome,
+);
+
+const _selected = MessageMenuSelection.pressedSelected;
+
+final List<_Trigger> _triggers = [
+  // A tap on the bubble.
+  ('T1 Android', _android, _G.tap, _q(_ownText), _O.menu),
+  // iOS keeps Android's gestures on purpose (a tap opens the menu, a long
+  // press selects text).
+  ('T1 iOS', _iOS, _G.tap, _q(_ownText), _O.menu),
+  ('T1 desktop', _desktop, _G.tap, _q(_ownText), _O.none),
+  ('T1 web touch', _webTouch, _G.tap, _q(_ownText), _O.menu),
+  ('T1 web mouse', _webMouse, _G.tap, _q(_ownText), _O.none),
+  // A tap beside the bubble.
+  ('T2 Android', _android, _G.tap, _q(_ownText, point: _beside), _O.menu),
+  ('T2 iOS', _iOS, _G.tap, _q(_ownText, point: _beside), _O.menu),
+  ('T2 web touch', _webTouch, _G.tap, _q(_ownText, point: _beside), _O.menu),
+  // A long press on the bubble.
+  ('T3 Android', _android, _G.longPress, _q(_ownText), _O.selection),
+  ('T3 Android failed', _android, _G.longPress, _q(_failedText), _O.menu),
+  (
+    'T3 Android failed media',
+    _android,
+    _G.longPress,
+    _q(_failedMedia, point: _media),
+    _O.menu,
+  ),
+  (
+    'T3 Android failed, in a selection',
+    _android,
+    _G.longPress,
+    _q(_failedText, selection: _selected),
+    _O.selection,
+  ),
+  (
+    'T3 Android sending',
+    _android,
+    _G.longPress,
+    _q(_sendingText),
+    _O.selection,
+  ),
+  ('T3 iOS', _iOS, _G.longPress, _q(_ownText), _O.selection),
+  ('T3 iOS failed', _iOS, _G.longPress, _q(_failedText), _O.menu),
+  (
+    'T3 iOS in a selection',
+    _iOS,
+    _G.longPress,
+    _q(_ownText, selection: _selected),
+    _O.selection,
+  ),
+  ('T3 web touch', _webTouch, _G.longPress, _q(_ownText), _O.selection),
+  // A long press beside the bubble.
+  (
+    'T4 Android',
+    _android,
+    _G.longPress,
+    _q(_ownText, point: _beside),
+    _O.selection,
+  ),
+  ('T4 iOS', _iOS, _G.longPress, _q(_ownText, point: _beside), _O.selection),
+  (
+    'T4 web touch',
+    _webTouch,
+    _G.longPress,
+    _q(_ownText, point: _beside),
+    _O.selection,
+  ),
+  // The options dots of a media cell (Android draws them alone).
+  ('T5 Android', _android, _G.tap, _q(_ownMedia, point: _options), _O.menu),
+  // A secondary click on the bubble, and beside it.
+  ('T6 iOS', _iOS, _G.secondaryClick, _q(_ownText), _O.menu),
+  ('T6 desktop', _desktop, _G.secondaryClick, _q(_ownText), _O.menu),
+  ('T6 web mouse', _webMouse, _G.secondaryClick, _q(_ownText), _O.menu),
+  ('T7 iOS', _iOS, _G.secondaryClick, _q(_ownText, point: _beside), _O.menu),
+  (
+    'T7 desktop',
+    _desktop,
+    _G.secondaryClick,
+    _q(_ownText, point: _beside),
+    _O.menu,
+  ),
+  (
+    'T7 web mouse',
+    _webMouse,
+    _G.secondaryClick,
+    _q(_ownText, point: _beside),
+    _O.menu,
+  ),
+  // A tap on the failed badge.
+  ('T8 Android', _android, _G.tap, _q(_failedText, point: _badge), _O.menu),
+  ('T8 iOS', _iOS, _G.tap, _q(_failedText, point: _badge), _O.menu),
+  ('T8 desktop', _desktop, _G.tap, _q(_failedText, point: _badge), _O.none),
+  ('T8 web touch', _webTouch, _G.tap, _q(_failedText, point: _badge), _O.menu),
+  ('T8 web mouse', _webMouse, _G.tap, _q(_failedText, point: _badge), _O.none),
+];
+
 void main() {
+  for (final (id, policy, gesture, query, outcome) in _triggers) {
+    test('$id: ${gesture.name}', () {
+      expect(policy.outcomeOf(gesture, query), outcome, reason: id);
+    });
+  }
+
+  test('every trigger id is unique', () {
+    final ids = [for (final (id, _, _, _, _) in _triggers) id];
+    expect(ids.toSet(), hasLength(ids.length));
+  });
+
   for (final (id, policy, query, entries, reactions) in _cells) {
     test('$id: ${policy.runtimeType}', () {
       final answer = policy.answer(query);
@@ -952,6 +1154,7 @@ void main() {
         _E.copyCode,
         _E.saveGif,
         _E.forward,
+        _E.forwardItem,
         _E.forwardSelected,
       ],
     );

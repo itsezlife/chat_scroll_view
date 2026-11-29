@@ -1,12 +1,14 @@
-/// What the chat's message menu offers, decided in one place: for a message
-/// in a given state, a press at a given point, the chat's rights and the
-/// platform, the ordered entries and whether the reaction row shows.
+/// What the chat's message menu offers, decided in one place: which
+/// gestures open it at all, and for a message in a given state, a press at a
+/// given point, the chat's rights and the platform, the ordered entries and
+/// whether the reaction row shows.
 ///
-/// Every trigger that opens the menu (a tap on a message or beside it, an
-/// item's options, a press on its media, a secondary click, the failed
-/// badge, the options' semantics action) asks [MessageMenuPolicy.answer];
-/// `MessageMenu` turns the answer into rows. Pure Dart: the platform is
-/// picked by the caller.
+/// Every trigger that may open the menu (a tap on a message or beside it, a
+/// long press, an item's options, a press on its media, a secondary click,
+/// the failed badge, the options' semantics action) asks
+/// [MessageMenuPolicy.outcomeOf] whether its gesture opens the menu there,
+/// then [MessageMenuPolicy.answer] for the entries; `MessageMenu` turns the
+/// answer into rows. Pure Dart: the platform is picked by the caller.
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart'
@@ -63,6 +65,9 @@ enum MessageMenuEntry {
   /// Forward the message.
   forward,
 
+  /// Forward the one item of an album the press was on.
+  forwardItem,
+
   /// Forward the selected messages.
   forwardSelected,
 
@@ -79,6 +84,9 @@ enum MessageMenuEntry {
   /// Delete the message.
   delete,
 
+  /// Delete the one item of an album the press was on; the rest stays.
+  deleteItem,
+
   /// Delete the selected messages.
   deleteSelected,
 
@@ -90,6 +98,32 @@ enum MessageMenuEntry {
 
   /// Clear the message selection.
   clearSelection,
+}
+
+/// The gesture that may open the message menu.
+enum MessageMenuGesture {
+  /// A primary tap (a touch, a click): on the bubble, beside it, on an
+  /// item's options or on the failed badge.
+  tap,
+
+  /// A long press, before the viewport starts a selection.
+  longPress,
+
+  /// A secondary click (a right click, a two-finger tap on a pointer).
+  secondaryClick,
+}
+
+/// What a [MessageMenuGesture] does at a point, on a platform.
+enum MessageMenuGestureOutcome {
+  /// The message menu opens (with [MessageMenuPolicy.answer]'s entries;
+  /// none opens nothing).
+  menu,
+
+  /// The viewport's message selection takes it (a long press selects).
+  selection,
+
+  /// Nothing: the gesture opens no menu there and starts no selection.
+  none,
 }
 
 /// Where the message is on its way to the server.
@@ -215,6 +249,7 @@ final class MessageMenuSubject {
     this.delivery = MessageMenuDelivery.sent,
     this.hasText = false,
     this.hasMedia = false,
+    this.album = false,
     this.editable = false,
     this.content,
   });
@@ -227,6 +262,10 @@ final class MessageMenuSubject {
 
   /// Whether it carries media items.
   final bool hasMedia;
+
+  /// Whether it carries more than one media item (an album, a file stack),
+  /// so a press on one item may act on that item alone.
+  final bool album;
 
   /// Whether the user may edit it: the host's rule (whose it is, what it
   /// is, how old). Only a sent message is ever edited.
@@ -250,6 +289,7 @@ final class MessageMenuQuery {
     this.textSelection = MessageMenuTextSelection.none,
     this.protection = ProtectionFlags.none,
     this.writeAccess = const WriteAccess.canWrite(),
+    this.pressedPhoto = false,
   });
 
   /// The message.
@@ -276,6 +316,10 @@ final class MessageMenuQuery {
 
   /// Whether the user may write in the chat.
   final WriteAccess writeAccess;
+
+  /// Whether the item the press was on ([MessageMenuPoint.media] or
+  /// [MessageMenuPoint.options]) is a photo.
+  final bool pressedPhoto;
 }
 
 /// The policy's answer: the ordered [entries] (none: no menu opens) and
@@ -303,7 +347,7 @@ final class MessageMenuAnswer {
 ///
 /// | | Android | iOS | desktop | web |
 /// |---|---|---|---|---|
-/// | opens on | a tap on or beside the bubble, an item's options | a press on the bubble (nothing beside) | a secondary click (beside: Select only) | touch: a tap on or beside the bubble, never on media or links; mouse: a secondary click |
+/// | opens on ([outcomeOf]) | a tap on or beside the bubble, an item's options, the failed badge; a long press on a failed message (any other long press selects) | as Android (a deliberate choice: a long press stays free for text selection); nothing opens beside the bubble | a secondary click (beside: Select only); no tap, not even on the failed badge | touch: a tap on or beside the bubble (the badge included), never on media or links, a long press selects; mouse: a secondary click |
 /// | sending | Copy, Cancel sending (the item, from its options) | Copy, Cancel Sending, Select | Copy, Delete (text) / Cancel upload | Copy |
 /// | failed | Retry, Copy (text), Delete | badge: Retry, Delete; bubble: Copy, Delete, Select | Copy, Delete | Copy, Delete |
 /// | selection | no menu | no menu | the selection's entries | touch: no menu; mouse: the selection's entries |
@@ -329,6 +373,15 @@ sealed class MessageMenuPolicy {
   const factory MessageMenuPolicy.web({required bool touch}) =
       MessageMenuPolicy$Web;
 
+  /// What [gesture] does at [query]'s point on this platform: opens the menu,
+  /// is the viewport's selection (a long press), or does nothing.
+  MessageMenuGestureOutcome outcomeOf(
+    MessageMenuGesture gesture,
+    MessageMenuQuery query,
+  ) => _outcomeOf(gesture, _Ask(query));
+
+  MessageMenuGestureOutcome _outcomeOf(MessageMenuGesture gesture, _Ask ask);
+
   /// The entries for [query].
   MessageMenuAnswer answer(MessageMenuQuery query) {
     final answer = _answer(_Ask(query));
@@ -349,8 +402,11 @@ sealed class MessageMenuPolicy {
         MessageMenuEntry.copySelectedText ||
         MessageMenuEntry.copySelectedMessages ||
         MessageMenuEntry.copyCode => flags.contains(ProtectionFlags.copy),
-        MessageMenuEntry.forward || MessageMenuEntry.forwardSelected =>
-          flags.contains(ProtectionFlags.forward),
+        MessageMenuEntry.forward ||
+        MessageMenuEntry.forwardItem ||
+        MessageMenuEntry.forwardSelected => flags.contains(
+          ProtectionFlags.forward,
+        ),
         MessageMenuEntry.saveGif => flags.contains(ProtectionFlags.save),
         _ => false,
       };
@@ -360,6 +416,20 @@ sealed class MessageMenuPolicy {
 final class MessageMenuPolicy$Android extends MessageMenuPolicy {
   /// Android.
   const MessageMenuPolicy$Android() : super._();
+
+  // A tap opens the menu (a secondary click, from a mouse, is taken as
+  // one); a long press selects, but a failed message's is its menu.
+  @override
+  MessageMenuGestureOutcome _outcomeOf(MessageMenuGesture gesture, _Ask ask) =>
+      switch (gesture) {
+        MessageMenuGesture.tap ||
+        MessageMenuGesture.secondaryClick => MessageMenuGestureOutcome.menu,
+        MessageMenuGesture.longPress
+            when !ask.inSelection &&
+                ask.subject.delivery == MessageMenuDelivery.failed =>
+          MessageMenuGestureOutcome.menu,
+        MessageMenuGesture.longPress => MessageMenuGestureOutcome.selection,
+      };
 
   @override
   MessageMenuAnswer _answer(_Ask ask) {
@@ -395,10 +465,18 @@ final class MessageMenuPolicy$Android extends MessageMenuPolicy {
           MessageMenuContent$Gif() => [MessageMenuEntry.saveGif],
           null => const <MessageMenuEntry>[],
         },
-        MessageMenuEntry.forward,
+        // An item's options act on that item (its own message in the
+        // album); anywhere else on the whole album.
+        if (ask.onAlbumOptions)
+          MessageMenuEntry.forwardItem
+        else
+          MessageMenuEntry.forward,
         MessageMenuEntry.pin,
         if (ask.subject.editable) MessageMenuEntry.edit,
-        MessageMenuEntry.delete,
+        if (ask.onAlbumOptions)
+          MessageMenuEntry.deleteItem
+        else
+          MessageMenuEntry.delete,
       ], reactions: true),
     };
   }
@@ -408,6 +486,14 @@ final class MessageMenuPolicy$Android extends MessageMenuPolicy {
 final class MessageMenuPolicy$IOS extends MessageMenuPolicy {
   /// iOS.
   const MessageMenuPolicy$IOS() : super._();
+
+  // The gestures are Android's, on purpose: the reference opens the menu on
+  // a long press and nothing on a tap, but here a tap opens it, so a long
+  // press stays free to select the message's text. The entries are the
+  // reference's long-press menu.
+  @override
+  MessageMenuGestureOutcome _outcomeOf(MessageMenuGesture gesture, _Ask ask) =>
+      const MessageMenuPolicy.android()._outcomeOf(gesture, ask);
 
   @override
   MessageMenuAnswer _answer(_Ask ask) {
@@ -455,8 +541,16 @@ final class MessageMenuPolicy$IOS extends MessageMenuPolicy {
           MessageMenuContent$Gif() => [MessageMenuEntry.saveGif],
           null => const <MessageMenuEntry>[],
         },
-        MessageMenuEntry.forward,
-        MessageMenuEntry.delete,
+        // On an album's item: Delete takes that item, Forward too unless
+        // it is a photo, which forwards the whole album.
+        if (ask.onAlbumItem && !ask.query.pressedPhoto)
+          MessageMenuEntry.forwardItem
+        else
+          MessageMenuEntry.forward,
+        if (ask.onAlbumItem)
+          MessageMenuEntry.deleteItem
+        else
+          MessageMenuEntry.delete,
         MessageMenuEntry.select,
       ], reactions: true),
     };
@@ -467,6 +561,17 @@ final class MessageMenuPolicy$IOS extends MessageMenuPolicy {
 final class MessageMenuPolicy$Desktop extends MessageMenuPolicy {
   /// A desktop app.
   const MessageMenuPolicy$Desktop() : super._();
+
+  // A secondary click opens the menu, on the bubble or beside it; a click
+  // activates (a link, the media) and opens none, on the failed badge
+  // neither. A touchscreen's long press is taken as a secondary click.
+  @override
+  MessageMenuGestureOutcome _outcomeOf(MessageMenuGesture gesture, _Ask ask) =>
+      switch (gesture) {
+        MessageMenuGesture.tap => MessageMenuGestureOutcome.none,
+        MessageMenuGesture.longPress ||
+        MessageMenuGesture.secondaryClick => MessageMenuGestureOutcome.menu,
+      };
 
   @override
   MessageMenuAnswer _answer(_Ask ask) {
@@ -536,11 +641,18 @@ final class MessageMenuPolicy$Desktop extends MessageMenuPolicy {
       if (ask.subject.editable) MessageMenuEntry.edit,
       MessageMenuEntry.pin,
     ];
+    // On an album's item, Forward and Delete act on that item.
     final tail = [
       if (query.hit == MessageMenuInlineHit.link && !onItem)
         MessageMenuEntry.copyLink,
-      MessageMenuEntry.forward,
-      MessageMenuEntry.delete,
+      if (ask.onAlbumItem)
+        MessageMenuEntry.forwardItem
+      else
+        MessageMenuEntry.forward,
+      if (ask.onAlbumItem)
+        MessageMenuEntry.deleteItem
+      else
+        MessageMenuEntry.delete,
       ...ask.selectEntries,
     ];
     // A press on the media: its rows, and no Copy.
@@ -580,6 +692,17 @@ final class MessageMenuPolicy$Web extends MessageMenuPolicy {
 
   /// Whether a touch drives it (else a mouse).
   final bool touch;
+
+  // Touch: a tap opens the menu (the failed badge is part of the bubble), a
+  // long press selects. Mouse: a secondary click opens it, a click none.
+  @override
+  MessageMenuGestureOutcome _outcomeOf(MessageMenuGesture gesture, _Ask ask) =>
+      switch (gesture) {
+        MessageMenuGesture.tap when touch => MessageMenuGestureOutcome.menu,
+        MessageMenuGesture.tap => MessageMenuGestureOutcome.none,
+        MessageMenuGesture.longPress => MessageMenuGestureOutcome.selection,
+        MessageMenuGesture.secondaryClick => MessageMenuGestureOutcome.menu,
+      };
 
   @override
   MessageMenuAnswer _answer(_Ask ask) {
@@ -634,9 +757,16 @@ final class MessageMenuPolicy$Web extends MessageMenuPolicy {
         if (query.hit == MessageMenuInlineHit.code) MessageMenuEntry.copyCode,
         MessageMenuEntry.pin,
         if (ask.subject.hasMedia) MessageMenuEntry.media,
-        MessageMenuEntry.forward,
+        // On an album's item, Forward and Delete act on that item.
+        if (ask.onAlbumItem)
+          MessageMenuEntry.forwardItem
+        else
+          MessageMenuEntry.forward,
         MessageMenuEntry.select,
-        MessageMenuEntry.delete,
+        if (ask.onAlbumItem)
+          MessageMenuEntry.deleteItem
+        else
+          MessageMenuEntry.delete,
       ], reactions: true),
     };
   }
@@ -653,6 +783,18 @@ final class _Ask {
   bool get sent => subject.delivery == MessageMenuDelivery.sent;
 
   bool get inSelection => query.selection != MessageMenuSelection.none;
+
+  // Whether the press was on one item of an album: its media or its options.
+  bool get onAlbumItem =>
+      subject.album &&
+      switch (query.point) {
+        MessageMenuPoint.media || MessageMenuPoint.options => true,
+        _ => false,
+      };
+
+  // Whether the press was on the options of one item of an album.
+  bool get onAlbumOptions =>
+      subject.album && query.point == MessageMenuPoint.options;
 
   bool get noTextSelection =>
       query.textSelection == MessageMenuTextSelection.none;

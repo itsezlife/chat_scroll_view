@@ -6,6 +6,7 @@ import 'dart:math' as math;
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:attach_sheet/attach_sheet.dart';
+import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -1116,12 +1117,85 @@ void main() {
     }
     final viewer = surfaces.last;
     expect(viewer, isNot(same(sheet)));
-    expect(viewer.route.isCurrent, isTrue);
+    expect(viewer.route?.isCurrent, isTrue);
     final slot = find.byKey(const ValueKey('attach-viewer-slot'));
     expect(
       viewer.bars.value.bottom,
       moreOrLessEquals(1200 - tester.getTopLeft(slot).dy, epsilon: 1),
     );
+  });
+
+  testWidgets('a notice raised while the library viewer is up shows on the '
+      'viewer, above its caption slot, not on the sheet below; closing the '
+      'viewer takes it', (tester) async {
+    final stack = BulletinSurfaces();
+    final rig = await PagesRig.open(
+      tester,
+      size: const Size(800, 1200),
+      policy: const AttachSheetPolicy.android(),
+      attachPolicy: const AttachPolicy.android(),
+      limits: const AttachLimits(),
+      // The app's stack and layer: a bulletin host over every surface.
+      wrap: (app) => BulletinSurfacesScope(
+        surfaces: stack,
+        child: ChromeSurfaceLayer(
+          builder: (context, surface, child) => BulletinSurface(
+            bars: surface.bars,
+            closing: surface.closing,
+            policy: const BulletinPolicy.android(),
+            announce: (_, _) {},
+            child: child,
+          ),
+          child: AssetCacheProvider(scope: scope, child: app),
+        ),
+      ),
+      pages: [
+        GalleryPage.create(
+          library: library,
+          label: 'Gallery',
+          icon: const SizedBox(width: 24, height: 24),
+        ),
+      ],
+    );
+    await tester.pumpAndSettle();
+    final sheet = stack.top;
+    await tester.tap(cell(1));
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    final viewer = stack.top;
+    expect(viewer, isNot(same(sheet)), reason: 'the viewer is on top');
+
+    // Headless (a denial), then from the viewer's own context.
+    stack.show(const Bulletin(message: 'Not allowed here'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(sheet?.current.value, isNull, reason: 'not on the sheet below');
+    expect(find.text('Not allowed here').hitTestable(), findsOneWidget);
+    final slot = find.byKey(const ValueKey('attach-viewer-slot'));
+    expect(
+      tester.getBottomLeft(find.text('Not allowed here')).dy,
+      lessThanOrEqualTo(tester.getTopLeft(slot).dy),
+      reason: 'above the caption slot',
+    );
+    BulletinScope.of(
+      tester.element(slot),
+    ).show(const Bulletin(message: 'Caption too long'));
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.text('Caption too long').hitTestable(), findsOneWidget);
+    expect(sheet?.current.value, isNull);
+
+    await tester.binding.handlePopRoute();
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(stack.top, same(sheet), reason: 'the viewer closed');
+    expect(find.text('Caption too long'), findsNothing);
+    expect(sheet?.current.value, isNull, reason: 'did not move below');
+    expect(rig.outcome, isNull);
   });
 
   testWidgets('the viewer carries the caption and sends the item shown when '

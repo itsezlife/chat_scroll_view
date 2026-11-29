@@ -6,6 +6,15 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the draft options overlay is a surface)
+
+- The draft options overlay's page is a surface of its own
+  (`ChromeSurfaceRoot.overlay`): it covers the chat with its scrim, so a
+  host's surface layer (a feedback host) goes over it, and leaves as the
+  overlay starts to close. `DraftOptionsSession.closing` turns true then.
+  The web's menu, a popup that covers nothing, is no surface: a notice
+  raised while it is up stays on the screen under it.
+
 ### Fixed (no header strip under a write-access panel)
 
 - The header strip (a reply, edit or link preview of the draft) hides with

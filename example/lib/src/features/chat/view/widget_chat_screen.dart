@@ -1093,6 +1093,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onDeleteUnsent: (messageId) => _outboxChat?.deleteAt(messageId),
           onCancelSending: (messageId, item) =>
               _outboxChat?.cancelItemAt(messageId, item.id),
+          onForwardItem: (_, _) => _showNotice('forward 1 item'),
+          onDeleteItem: _deleteMediaItem,
           onDenied: (actionId, messageId) =>
               _protection.reportDenied(switch (actionId) {
                 MessageMenuActionId.forward => CapabilityAction.forward,
@@ -1413,6 +1415,34 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _selection.clear();
   }
 
+  // Takes [item] out of the album [messageId]; its other items and its
+  // caption stay.
+  void _deleteMediaItem(int messageId, MediaItem item) {
+    final ds = _dataSource;
+    if (ds?.getMessage(messageId) case final UserChatMessage message?) {
+      final rest = [
+        for (final kept in message.media)
+          if (kept.id != item.id) kept,
+      ];
+      if (rest.isEmpty) {
+        _handleDeleteSelected([messageId]);
+        return;
+      }
+      ds!.updateMessage(
+        UserChatMessage.preParsed(
+          id: message.id,
+          sender: message.sender,
+          createdAt: message.createdAt,
+          updatedAt: DateTime.now(),
+          body: message.body,
+          isProtected: message.isProtected,
+          media: rest,
+          payload: message.payload,
+        ),
+      );
+    }
+  }
+
   Future<void> _handleEditSelected(int messageId, String text) async {
     final ds = _dataSource;
     if (ds is CommentsDataSource) {
@@ -1448,12 +1478,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     }
   }
 
-  /// Host message-menu seam for idle primary tap (mobile) and secondary tap
-  /// (desktop right-click) — [ChatScrollView] routes each per selection policy.
+  /// Host message-menu seam for a primary tap and a secondary click (the
+  /// request's gesture): the menu's policy says which of them open it on the
+  /// running platform ([MessageMenuPolicy.outcomeOf]).
   Future<void> _presentMessageMenu(ChatMessageMenuRequest request) async {
     final menu = _messageMenu;
     // One menu at a time: a burst of taps on the error badge opens it once.
     if (menu == null || !mounted || menu.isPresenting) return;
+    if (!menu.opensOn(context, request)) return;
     if (request.partId case DemoErrorBadgePart(:final pointerKind)) {
       ChatDiagnostics.current.emit(
         ChatEventLevel.debug,
@@ -1468,6 +1500,15 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       );
     }
     await menu.present(context, request);
+  }
+
+  // A long press is the menu's where the platform says so (a failed
+  // message), else the viewport's selection.
+  bool _takesMessageLongPress(ChatMessageMenuRequest request) {
+    final menu = _messageMenu;
+    if (menu == null || !mounted) return false;
+    if (menu.isPresenting) return true;
+    return menu.takesLongPress(context, request);
   }
 
   // A send's start and end, spoken by assistive technology.
@@ -2008,6 +2049,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                             selectionController: _selection,
                             onIdleMessageTap: _presentMessageMenu,
                             onSecondaryMessageTap: _presentMessageMenu,
+                            onMessageLongPress: _takesMessageLongPress,
                             isSelfMessage: _isSelfMessage,
                             bottomPadding: insets.bottomPadding,
                             topPadding: insets.topPadding,

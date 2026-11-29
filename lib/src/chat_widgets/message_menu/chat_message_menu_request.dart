@@ -30,6 +30,23 @@ enum ChatMessageMenuMembership {
   elsewhere,
 }
 
+/// The gesture that made a [ChatMessageMenuRequest].
+///
+/// A host whose platforms open the menu on different gestures tells them
+/// apart here: a click on a `menu` body part reaches the secondary-tap
+/// callback under a policy that sends no primary tap to an idle message,
+/// yet it is a primary tap.
+enum ChatMessageMenuGesture {
+  /// A primary tap or click.
+  primaryTap,
+
+  /// A secondary tap (a right click).
+  secondaryTap,
+
+  /// A long press ([ChatScrollView.onMessageLongPress]).
+  longPress,
+}
+
 /// Structured packet the viewport emits when a message-menu entry gesture
 /// wins on a present message **slot**.
 ///
@@ -71,6 +88,7 @@ final class ChatMessageMenuRequest {
     this.selectedTextSnapshot,
     this.selectUpToIds,
     this.inlineHit,
+    this.gesture = ChatMessageMenuGesture.primaryTap,
   }) : assert(
          !overlapsTextSelection || selectedTextSnapshot != null,
          'selectedTextSnapshot is required when overlapsTextSelection is true',
@@ -150,6 +168,9 @@ final class ChatMessageMenuRequest {
   /// fits under [ChatSelectionController.selectionCap] (or there is no cap).
   final List<int>? selectUpToIds;
 
+  /// The gesture that made this request.
+  final ChatMessageMenuGesture gesture;
+
   /// Inline element under the tap when [pointState] is
   /// [ChatMessageMenuPointState.inside]; otherwise null.
   final ChatInlineHit? inlineHit;
@@ -184,7 +205,8 @@ final class ChatMessageMenuRequest {
       other.overlapsTextSelection == overlapsTextSelection &&
       other.selectedTextSnapshot == selectedTextSnapshot &&
       listEquals(other.selectUpToIds, selectUpToIds) &&
-      other.inlineHit == inlineHit;
+      other.inlineHit == inlineHit &&
+      other.gesture == gesture;
 
   @override
   int get hashCode => Object.hash(
@@ -201,6 +223,7 @@ final class ChatMessageMenuRequest {
     selectedTextSnapshot,
     Object.hashAll(selectUpToIds ?? const <int>[]),
     inlineHit,
+    gesture,
   );
 
   @override
@@ -212,7 +235,8 @@ final class ChatMessageMenuRequest {
       'hasTextSelection: $hasTextSelection, '
       'overlapsTextSelection: $overlapsTextSelection, '
       'canSelectUpTo: $canSelectUpTo, '
-      'inlineHit: $inlineHit'
+      'inlineHit: $inlineHit, '
+      'gesture: ${gesture.name}'
       ')';
 }
 
@@ -220,3 +244,13 @@ final class ChatMessageMenuRequest {
 /// ([ChatScrollView.onIdleMessageTap] / [ChatScrollView.onSecondaryMessageTap]).
 typedef ChatMessageMenuRequestCallback =
     void Function(ChatMessageMenuRequest request);
+
+/// Host callback for a long press on a message ([ChatScrollView.onMessageLongPress]):
+/// true when the host takes the press (it opens the message menu, or does
+/// nothing where its platform's long press is no selection), false to leave
+/// it to the viewport's selection span.
+///
+/// Called synchronously as the long press is recognized, before any span
+/// starts, so the answer must not wait: decide, then present.
+typedef ChatMessageLongPressCallback =
+    bool Function(ChatMessageMenuRequest request);

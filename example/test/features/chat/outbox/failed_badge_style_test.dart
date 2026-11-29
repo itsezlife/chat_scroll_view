@@ -34,6 +34,7 @@ void main() {
       expect(style.color(Brightness.light), const Color(0xFFDB3535));
       expect(style.color(Brightness.dark), const Color(0xFFDB3535));
       expect(style.hitSize, 24);
+      expect(style.opensMenu, isTrue);
     });
 
     test('iOS: a 22 px circle beside the bubble, 2 px off it, red by '
@@ -46,14 +47,17 @@ void main() {
       expect(style.color(Brightness.light), const Color(0xFFFF3B30));
       expect(style.color(Brightness.dark), const Color(0xFFEB5545));
       expect(style.hitSize, 22);
+      expect(style.opensMenu, isTrue);
     });
 
-    test('desktop: a 16 px circle in the time', () {
+    test('desktop: a 16 px circle in the time, which a click does not '
+        'open', () {
       const style = DemoErrorBadgeStyle.desktop();
       expect(style.placement, DemoErrorBadgePlacement.time);
       expect(style.size, 16);
       expect(style.cornerRadius, 8);
       expect(style.hitSize, 24);
+      expect(style.opensMenu, isFalse);
     });
   });
 

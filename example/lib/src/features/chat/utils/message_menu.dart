@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
 import 'package:chat_capabilities/chat_capabilities.dart'
     show ProtectionFlags, WriteAccess;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -15,7 +18,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeInputClass;
 import 'package:content_model/content_model.dart' as model show RichText;
 import 'package:content_model/content_model.dart'
-    show LibraryEdit, MediaItem, PackId, RichClipboard;
+    show LibraryEdit, MediaItem, MediaItemKind, PackId, RichClipboard;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -99,6 +102,14 @@ abstract final class MessageMenuActionId {
   /// Cancel the sending of the whole message on its way
   /// ([MessageMenuActions.onDeleteUnsent]).
   static const cancelSendingMessage = 'cancel_sending_message';
+
+  /// Forward the one item of an album the press was on
+  /// ([MessageMenuActions.onForwardItem]).
+  static const forwardItem = 'forward_item';
+
+  /// Delete the one item of an album the press was on
+  /// ([MessageMenuActions.onDeleteItem]).
+  static const deleteItem = 'delete_item';
 }
 
 /// The rows of the message menu's entries: each [MessageMenuEntry] as the
@@ -136,6 +147,8 @@ abstract final class MessageMenuCatalog {
     MessageMenuEntry.pin => MessageMenuActionId.pin,
     MessageMenuEntry.forward ||
     MessageMenuEntry.forwardSelected => MessageMenuActionId.forward,
+    MessageMenuEntry.forwardItem => MessageMenuActionId.forwardItem,
+    MessageMenuEntry.deleteItem => MessageMenuActionId.deleteItem,
     MessageMenuEntry.cancelSending => MessageMenuActionId.cancelSendingMessage,
     MessageMenuEntry.cancelSendingItem => MessageMenuActionId.cancelSending,
     MessageMenuEntry.deleteUnsent => MessageMenuActionId.deleteUnsent,
@@ -212,7 +225,8 @@ abstract final class MessageMenuCatalog {
     MessageMenuEntry.media => ('', Icons.perm_media_outlined),
     MessageMenuEntry.edit => ('Edit', Icons.edit_outlined),
     MessageMenuEntry.pin => ('Pin', Icons.push_pin_outlined),
-    MessageMenuEntry.forward => ('Forward', Icons.shortcut_outlined),
+    MessageMenuEntry.forward ||
+    MessageMenuEntry.forwardItem => ('Forward', Icons.shortcut_outlined),
     MessageMenuEntry.forwardSelected => (
       'Forward Selected',
       Icons.shortcut_outlined,
@@ -227,7 +241,8 @@ abstract final class MessageMenuCatalog {
       Icons.delete_outline,
     ),
     MessageMenuEntry.deleteUnsent ||
-    MessageMenuEntry.delete => ('Delete', Icons.delete_outline),
+    MessageMenuEntry.delete ||
+    MessageMenuEntry.deleteItem => ('Delete', Icons.delete_outline),
     MessageMenuEntry.deleteSelected => (
       'Delete Selected',
       Icons.delete_outline,
@@ -299,7 +314,18 @@ final class MessageMenuActions {
     this.onRetry,
     this.onDeleteUnsent,
     this.onCancelSending,
+    this.onForwardItem,
+    this.onDeleteItem,
   });
+
+  /// Forwards [item] alone of the album with the given id: the item the
+  /// press was on ([MessageMenuActionId.forwardItem]). Null shows the
+  /// default notice.
+  final void Function(int messageId, MediaItem item)? onForwardItem;
+
+  /// Deletes [item] alone of the album with the given id, which keeps its
+  /// other items ([MessageMenuActionId.deleteItem]).
+  final void Function(int messageId, MediaItem item)? onDeleteItem;
 
   /// Cancels the sending of [item] of the message with the given id, which
   /// is on its way: the item the press was on
@@ -540,19 +566,68 @@ final class MessageMenu {
   }
 
   /// Opens a **message menu session** for [request], with the entries the
-  /// policy answers; nothing opens when it answers none. Does not clear
-  /// membership or text selection on open. Silent when a session is
-  /// already open.
+  /// policy answers; nothing opens where the platform's gesture
+  /// ([ChatMessageMenuRequest.gesture]) opens no menu
+  /// ([MessageMenuPolicy.outcomeOf]) or the policy answers no entries. Does
+  /// not clear membership or text selection on open. Silent when a session
+  /// is already open.
   Future<void> present(
     BuildContext context,
     ChatMessageMenuRequest request,
   ) async {
     if (_sessionOpen) return;
+    final menuPolicy = (policy ?? policyOf)(context);
+    final query = queryOf(request);
+    if (!_opens(menuPolicy, gestureOf(request), query)) return;
     _sessionOpen = true;
     try {
-      await _present(context, request);
+      await _present(context, request, menuPolicy, query);
     } finally {
       _sessionOpen = false;
+    }
+  }
+
+  /// Whether [request] opens a menu on the platform at [context]: its
+  /// gesture opens one there and the policy answers entries.
+  bool opensOn(BuildContext context, ChatMessageMenuRequest request) => _opens(
+    (policy ?? policyOf)(context),
+    gestureOf(request),
+    queryOf(request),
+  );
+
+  /// The policy's gesture for the viewport's [request].
+  static MessageMenuGesture gestureOf(ChatMessageMenuRequest request) =>
+      switch (request.gesture) {
+        ChatMessageMenuGesture.primaryTap => MessageMenuGesture.tap,
+        ChatMessageMenuGesture.secondaryTap =>
+          MessageMenuGesture.secondaryClick,
+        ChatMessageMenuGesture.longPress => MessageMenuGesture.longPress,
+      };
+
+  static bool _opens(
+    MessageMenuPolicy policy,
+    MessageMenuGesture gesture,
+    MessageMenuQuery query,
+  ) =>
+      policy.outcomeOf(gesture, query) == MessageMenuGestureOutcome.menu &&
+      policy.answer(query).opens;
+
+  /// Answers a long press on [request]'s message
+  /// (`ChatScrollView.onMessageLongPress`): true when the platform's long
+  /// press there is the menu, which it then opens, or nothing; false when
+  /// it is the viewport's selection.
+  bool takesLongPress(BuildContext context, ChatMessageMenuRequest request) {
+    final outcome = (policy ?? policyOf)(
+      context,
+    ).outcomeOf(gestureOf(request), queryOf(request));
+    switch (outcome) {
+      case MessageMenuGestureOutcome.selection:
+        return false;
+      case MessageMenuGestureOutcome.none:
+        return true;
+      case MessageMenuGestureOutcome.menu:
+        unawaited(present(context, request));
+        return true;
     }
   }
 
@@ -583,6 +658,7 @@ final class MessageMenu {
   /// The question [request] asks the policy.
   MessageMenuQuery queryOf(ChatMessageMenuRequest request) {
     final id = request.messageId;
+    final media = mediaOf?.call(id) ?? const <MediaItem>[];
     final idle = request.membership == ChatMessageMenuMembership.idle;
     return MessageMenuQuery(
       subject: MessageMenuSubject(
@@ -590,7 +666,8 @@ final class MessageMenu {
         hasText: ChatCopiedMessage.of([
           id,
         ], dataSource).any((message) => message.markdown.trim().isNotEmpty),
-        hasMedia: mediaOf?.call(id).isNotEmpty ?? false,
+        hasMedia: media.isNotEmpty,
+        album: media.length > 1,
         editable: canEdit?.call(id) ?? true,
         content: idle ? contentOf?.call(id) : null,
       ),
@@ -629,15 +706,20 @@ final class MessageMenu {
           protectionOf?.call(_targetsOf(request, _selectedOf(request))) ??
           ProtectionFlags.none,
       writeAccess: writeAccess?.call() ?? const WriteAccess.canWrite(),
+      pressedPhoto: switch (MessageMenuMediaRows.itemOf(request, media)) {
+        MediaItem(kind: MediaItemKind.photo) => true,
+        _ => false,
+      },
     );
   }
 
   Future<void> _present(
     BuildContext context,
     ChatMessageMenuRequest request,
+    MessageMenuPolicy menuPolicy,
+    MessageMenuQuery query,
   ) async {
-    final menuPolicy = (policy ?? policyOf)(context);
-    final answer = menuPolicy.answer(queryOf(request));
+    final answer = menuPolicy.answer(query);
     if (!answer.opens) return;
 
     final selectPolicy = selectionPolicy;
@@ -705,6 +787,8 @@ final class MessageMenu {
     // Closes when the row's message leaves or moves (a provisional
     // outgoing row the tail move shifts).
     final row = dataSource.rowPresence(request.messageId);
+    final surface = MessageMenuSurface();
+    final surfaces = BulletinSurfaces.maybeOf(context);
     final result = await ChatMessageMenu.show(
       context: context,
       presentation: presentation,
@@ -762,10 +846,12 @@ final class MessageMenu {
       // and overlay of the app moves (MessageMenuChrome).
       itemBuilder: MessageMenuChrome.itemBuilderFor(presentation),
       surfaceBuilder: surfaceBuilder,
-      transitionBuilder: MessageMenuChrome.transition,
+      // The menu is a surface of its own (MessageMenuSurface).
+      transitionBuilder: surface.transition,
       presence: row,
       isPresent: () => row.isPresent,
     );
+    surface.leave(surfaces);
     if (!context.mounted || result == null) return;
     await _dispatch(
       request: request,
@@ -833,6 +919,18 @@ final class MessageMenu {
           case MessageMenuActionId.cancelSending:
             if (_pressedItemOf(request) case final item?) {
               actions.onCancelSending?.call(request.messageId, item);
+            }
+          case MessageMenuActionId.forwardItem:
+            if (_pressedItemOf(request) case final item?) {
+              if (actions.onForwardItem case final onForwardItem?) {
+                onForwardItem(request.messageId, item);
+                return;
+              }
+              actions.onNotice?.call(MessageMenuActionId.forwardItem);
+            }
+          case MessageMenuActionId.deleteItem:
+            if (_pressedItemOf(request) case final item?) {
+              actions.onDeleteItem?.call(request.messageId, item);
             }
           case MessageMenuActionId.copySelected:
             final text = request.selectedTextSnapshot;

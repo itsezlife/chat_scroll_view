@@ -56,6 +56,24 @@ final class BulletinSurfaces {
     return registration;
   }
 
+  /// Takes the live surface of [owner] (its route) off the stack now, and
+  /// closes the notice on it as [BulletinExit.surfaceGone]; nothing when
+  /// [owner] has no live surface.
+  ///
+  /// For a route whose closing its animation does not show: a session that
+  /// plays its own leave and then removes its route (a message menu). Its
+  /// host would leave only when the route goes, so a notice raised by what
+  /// the user chose there would land on it and vanish a moment later. The
+  /// session calls this as it starts to close, and that notice shows on
+  /// the surface below, as one raised while a popped route closes does.
+  void leave(Object owner) {
+    for (final registration in List.of(_$live)) {
+      if (!identical(registration.owner, owner)) continue;
+      registration.remove();
+      registration.controller.detach();
+    }
+  }
+
   /// The stack above [context], or null where the host puts none. Read
   /// without a dependency: the stack lives as long as the app.
   static BulletinSurfaces? maybeOf(BuildContext context) =>

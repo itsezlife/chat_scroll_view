@@ -44,6 +44,8 @@ ChatMessageMenuRequest _request({
   List<int>? selectUpToIds,
   ChatInlineHit? inlineHit,
 }) => ChatMessageMenuRequest(
+  // A secondary click opens the menu on every platform.
+  gesture: ChatMessageMenuGesture.secondaryTap,
   messageId: messageId,
   slotGlobal: const Rect.fromLTWH(0, 0, 100, 40),
   tapGlobal: const Offset(10, 10),
@@ -80,6 +82,8 @@ void main() {
       borderRadius: BorderRadius.all(Radius.circular(18)),
     );
     const request = ChatMessageMenuRequest(
+      // A secondary click opens the menu on every platform.
+      gesture: ChatMessageMenuGesture.secondaryTap,
       messageId: 1,
       slotGlobal: Rect.fromLTWH(0, 100, 400, 80),
       tapGlobal: Offset(140, 130),
@@ -306,6 +310,8 @@ void main() {
                   onPressed: () => menu.present(
                     context,
                     ChatMessageMenuRequest(
+                      // A secondary click opens the menu on every platform.
+                      gesture: ChatMessageMenuGesture.secondaryTap,
                       messageId: 1,
                       slotGlobal: Rect.fromLTWH(0, tap.dy - 30, 800, 80),
                       tapGlobal: tap,
@@ -492,6 +498,8 @@ void main() {
                 onPressed: () => menu.present(
                   context,
                   const ChatMessageMenuRequest(
+                    // A secondary click opens the menu on every platform.
+                    gesture: ChatMessageMenuGesture.secondaryTap,
                     messageId: 1,
                     slotGlobal: Rect.fromLTWH(0, 170, 800, 60),
                     tapGlobal: click,
@@ -545,6 +553,8 @@ void main() {
                     onPressed: () => menu.present(
                       context,
                       ChatMessageMenuRequest(
+                        // A secondary click opens the menu on every platform.
+                        gesture: ChatMessageMenuGesture.secondaryTap,
                         messageId: 1,
                         slotGlobal: const Rect.fromLTWH(0, 170, 800, 60),
                         tapGlobal: const Offset(300, 200),
@@ -610,6 +620,8 @@ void main() {
                   onPressed: () => menu.present(
                     context,
                     const ChatMessageMenuRequest(
+                      // A secondary click opens the menu on every platform.
+                      gesture: ChatMessageMenuGesture.secondaryTap,
                       messageId: 1,
                       slotGlobal: Rect.fromLTWH(0, 170, 800, 60),
                       tapGlobal: click,
@@ -701,6 +713,8 @@ void main() {
                   onPressed: () => menu.present(
                     context,
                     const ChatMessageMenuRequest(
+                      // A secondary click opens the menu on every platform.
+                      gesture: ChatMessageMenuGesture.secondaryTap,
                       messageId: 1,
                       slotGlobal: Rect.fromLTWH(0, 170, 800, 60),
                       tapGlobal: Offset(300, 200),

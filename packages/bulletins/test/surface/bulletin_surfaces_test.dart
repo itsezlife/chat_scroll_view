@@ -53,6 +53,28 @@ void main() {
       expect(screen.current.value?.bulletin.message, 'two');
     });
 
+    test('leave takes the surface of an owner off at once, and its notice '
+        'with it as surfaceGone; the next notice goes below', () {
+      final stack = BulletinSurfaces();
+      final screen = slot();
+      final menu = slot();
+      stack
+        ..register(screen, owner: 'screen')
+        ..register(menu, owner: 'menu');
+      final shown = stack.show(const Bulletin(message: 'on the menu'))!;
+
+      stack
+        ..leave('menu')
+        ..leave('menu')
+        ..leave('nobody');
+
+      expect(stack.controllerOf('menu'), isNull);
+      expect(shown.closed, completion(BulletinExit.surfaceGone));
+      expect(menu.current.value, isNull);
+      stack.show(const Bulletin(message: 'after'));
+      expect(screen.current.value?.bulletin.message, 'after');
+    });
+
     test('one surface per owner: a second slot there is not registered', () {
       final stack = BulletinSurfaces();
       final first = slot();
@@ -201,6 +223,45 @@ void main() {
       expect(screen.current.value?.bulletin.message, 'after');
       await tester.pumpAndSettle();
       expect(find.text('on top'), findsNothing);
+    });
+
+    testWidgets('an overlay entry with its own surface takes the notices '
+        'raised while it is up; as it starts to close it takes its notice, '
+        'and what it raises then goes to the screen', (tester) async {
+      await pumpApp(tester);
+      final closing = ValueNotifier(false);
+      addTearDown(closing.dispose);
+      late BuildContext popup;
+      final entry = OverlayEntry(
+        builder: (_) => BulletinSurface(
+          closing: closing,
+          policy: const BulletinPolicy.android(),
+          announce: (_, _) {},
+          child: Builder(
+            builder: (context) {
+              popup = context;
+              return const ColoredBox(color: Color(0xFF101010));
+            },
+          ),
+        ),
+      );
+      Overlay.of(home, rootOverlay: true).insert(entry);
+      addTearDown(() {
+        entry
+          ..remove()
+          ..dispose();
+      });
+      await frames(tester);
+
+      final handle = stack.show(const Bulletin(message: 'on the popup'))!;
+      await frames(tester);
+      expect(screen.current.value, isNull);
+      expect(find.text('on the popup').hitTestable(), findsOneWidget);
+
+      closing.value = true;
+      expect(handle.exit, BulletinExit.surfaceGone);
+      BulletinScope.of(popup).show(const Bulletin(message: 'chosen'));
+      expect(screen.current.value?.bulletin.message, 'chosen');
     });
   });
 }

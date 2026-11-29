@@ -311,6 +311,8 @@ import 'widgets/lottie_sticker_message_test.dart'
 import 'widgets/media_containment_test.dart' as media_containment_test;
 import 'widgets/media_time_pill_test.dart' as media_time_pill_test;
 import 'widgets/message_emoji_packs_test.dart' as message_emoji_packs_test;
+import 'widgets/message_menu_album_item_test.dart'
+    as message_menu_album_item_test;
 import 'widgets/message_menu_media_test.dart' as message_menu_media_test;
 import 'widgets/message_menu_test.dart' as message_menu_test;
 import 'widgets/message_row_frame_test.dart' as message_row_frame_test;
@@ -888,6 +890,10 @@ void main() {
     large_emoji_limit_button_test.main,
   );
   group('widgets/message_emoji_packs_test.dart', message_emoji_packs_test.main);
+  group(
+    'widgets/message_menu_album_item_test.dart',
+    message_menu_album_item_test.main,
+  );
   group('widgets/message_menu_media_test.dart', message_menu_media_test.main);
   group('widgets/message_menu_test.dart', message_menu_test.main);
   group('widgets/message_row_frame_test.dart', message_row_frame_test.main);

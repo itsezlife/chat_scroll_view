@@ -29,9 +29,11 @@ enum DemoErrorBadgePlacement {
 /// | red | `#DB3535` | `#FF3B30` (light), `#EB5545` (dark) | `#E53935` |
 /// | press area | 24 px | the badge | 24 px |
 ///
-/// Every platform has a badge: a tap (a click on the desktop) on it opens
-/// the message menu. The web is not the desktop: a compact window used by
-/// touch shows Android's look, any other window the desktop's ([of]).
+/// Every platform has a badge. A tap on it opens the message menu on a
+/// phone; a click on the desktop's opens nothing, and the message's menu is
+/// its secondary click ([opensMenu]; the menu's policy decides). The web is
+/// not the desktop: a compact window used by touch shows Android's look,
+/// any other window the desktop's ([of]).
 @immutable
 final class DemoErrorBadgeStyle {
   /// A look of the given values.
@@ -44,6 +46,7 @@ final class DemoErrorBadgeStyle {
     this.lightColor = const Color(0xFFDB3535),
     this.darkColor = const Color(0xFFDB3535),
     this.gap = 0,
+    this.opensMenu = true,
   });
 
   /// Android's.
@@ -71,6 +74,7 @@ final class DemoErrorBadgeStyle {
         cornerRadius: 8,
         lightColor: const Color(0xFFE53935),
         darkColor: const Color(0xFFE53935),
+        opensMenu: false,
       );
 
   /// The look of [platform] (the running app's unless given) at [context].
@@ -116,6 +120,11 @@ final class DemoErrorBadgeStyle {
   /// The space between the bubble and a badge [besideBubble].
   final double gap;
 
+  /// Whether a press on the badge opens the message menu, so a pointer
+  /// over it shows the click cursor. The menu's policy decides what the
+  /// press does; this follows it for the look.
+  final bool opensMenu;
+
   /// The badge's red under [brightness].
   Color color(Brightness brightness) => switch (brightness) {
     Brightness.light => lightColor,
@@ -132,7 +141,8 @@ final class DemoErrorBadgeStyle {
       other.glyphSize == glyphSize &&
       other.lightColor == lightColor &&
       other.darkColor == darkColor &&
-      other.gap == gap;
+      other.gap == gap &&
+      other.opensMenu == opensMenu;
 
   @override
   int get hashCode => Object.hash(
@@ -144,6 +154,7 @@ final class DemoErrorBadgeStyle {
     lightColor,
     darkColor,
     gap,
+    opensMenu,
   );
 
   @override
@@ -183,11 +194,12 @@ class DemoErrorBadgeBeside extends StatelessWidget {
 /// The error badge of a failed message, drawn as its [style] says, beside
 /// the time or beside the bubble ([DemoErrorBadgeStyle]).
 ///
-/// A tap on it (a click on desktop) opens the message's menu, Retry and
-/// Delete: the badge registers with the selection facade as a part of the
-/// message's body with the `menu` role, so the viewport arbitrates the tap
-/// as for any part and opens the menu through the host's own menu entry,
-/// with a [DemoErrorBadgePart] on the request. It takes no tap of its own,
+/// A tap on it opens the message's menu where the platform's menu policy
+/// says so (on a phone, Retry and Delete; a desktop click opens nothing):
+/// the badge registers with the selection facade as a part of the message's
+/// body with the `menu` role, so the viewport arbitrates the tap as for any
+/// part and hands it to the host's own menu entry, with a
+/// [DemoErrorBadgePart] on the request. It takes no tap of its own,
 /// so in message selection a tap on it toggles the row as anywhere else on
 /// the message.
 ///
@@ -337,7 +349,9 @@ class _DemoErrorBadgeState extends State<DemoErrorBadge>
         behavior: HitTestBehavior.opaque,
         onPointerDown: (event) => _pointerKind = event.kind,
         child: MouseRegion(
-          cursor: SystemMouseCursors.click,
+          cursor: style.opensMenu
+              ? SystemMouseCursors.click
+              : MouseCursor.defer,
           child: SizedBox.square(
             key: _hitBox,
             dimension: style.hitSize,

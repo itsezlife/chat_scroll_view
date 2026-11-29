@@ -113,6 +113,8 @@ import 'widgets/chat_message_change_params_test.dart'
     as chat_message_change_params_test;
 import 'widgets/chat_message_change_transition_test.dart'
     as chat_message_change_transition_test;
+import 'widgets/chat_message_long_press_test.dart'
+    as chat_message_long_press_test;
 import 'widgets/chat_message_menu_request_test.dart'
     as chat_message_menu_request_test;
 import 'widgets/chat_message_menu_test.dart' as chat_message_menu_test;
@@ -364,6 +366,10 @@ void main() {
   group(
     'widgets/chat_message_change_transition_test.dart',
     chat_message_change_transition_test.main,
+  );
+  group(
+    'widgets/chat_message_long_press_test.dart',
+    chat_message_long_press_test.main,
   );
   group(
     'widgets/chat_message_menu_request_test.dart',
