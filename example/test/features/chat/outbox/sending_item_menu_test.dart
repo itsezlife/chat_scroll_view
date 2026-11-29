@@ -1,0 +1,174 @@
+/// The options of one item of a message the user is sending: its menu is
+/// Cancel sending (with Copy above it when the message has text), and the
+/// choice drops that one item while the rest send.
+///
+/// **Seam:** a presented [MessageMenu] over a chat bound to a `DemoOutbox`
+/// (fake transfers, the fake server), wired as the chat screen wires it
+/// (`isSending`, `onCancelSending`), opened from the options part of an
+/// item (`MediaHitPart` with `MediaPart.options`); observed through the
+/// presented rows, the outbox's transfers and the chat's row.
+library;
+
+import 'package:attach_model/attach_model.dart';
+import 'package:attach_model/testing.dart';
+import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart';
+import 'package:mpx_core/mpx_core.dart'
+    show MediaDimensions, PreparedKind, PreparedMedia;
+
+// The options dots are Android's.
+final _android = TargetPlatformVariant.only(TargetPlatform.android);
+
+void main() {
+  const chat = 'c1';
+
+  late FakeOutboxTransfers transfers;
+  late DemoOutbox demo;
+  late GeneratedChatDataSource source;
+  late DemoOutboxChat bound;
+  late MessageMenu menu;
+
+  List<MediaItem> mediaOf(int id) => switch (source.getMessage(id)) {
+    UserChatMessage(:final media) => media,
+    _ => const [],
+  };
+
+  setUp(() {
+    transfers = FakeOutboxTransfers();
+    demo = DemoOutbox(
+      transfers: transfers,
+      server: DemoChatServer(peerDelay: Duration.zero),
+    );
+    source = GeneratedChatDataSource(messageCount: 3);
+  });
+
+  Future<({int id, List<MediaItemId> items})> sendAlbum(
+    WidgetTester tester, {
+    String body = '',
+  }) async {
+    bound = demo.chat(chat);
+    await tester.runAsync(() => bound.attach(source));
+    menu = MessageMenu(
+      dataSource: source,
+      clipboard: FakeRichClipboard(),
+      actions: MessageMenuActions(
+        onDelete: (_) {},
+        onEdit: (_) {},
+        onCancelSending: (id, item) => bound.cancelItemAt(id, item.id),
+      ),
+      isSending: bound.isSendingAt,
+      mediaOf: mediaOf,
+    );
+    final message = bound
+        .sendPlanned(
+          [
+            PlannedSend.group([
+              AttachItems.animation('g1'),
+              AttachItems.animation('g2'),
+            ], form: SendForm.media),
+          ],
+          bodies: [body],
+          // Prepared, so the job waits on their uploads: it sends until the
+          // test says otherwise.
+          prepared: {
+            for (final id in ['g1', 'g2'])
+              AttachItemId(id): PreparedMedia(
+                kind: PreparedKind.video,
+                path: '/$id.mp4',
+                isOriginal: false,
+                byteSize: 100,
+                dimensions: const MediaDimensions(480, 270),
+              ),
+          },
+        )
+        .single!;
+    await tester.runAsync(pumpEventQueue);
+    return (
+      id: message.position,
+      items: [for (final item in message.items) item.id],
+    );
+  }
+
+  Future<void> open(WidgetTester tester, int id, MediaItemId item) async {
+    final request = ChatMessageMenuRequest(
+      messageId: id,
+      slotGlobal: const Rect.fromLTWH(0, 100, 400, 300),
+      tapGlobal: const Offset(380, 110),
+      inlineHit: ChatInlineHit.bodyPart(
+        messageId: id,
+        partId: MediaHitPart(item, part: MediaPart.options),
+        role: ChatBodyPartRole.menu,
+        rect: const Rect.fromLTWH(360, 100, 40, 40),
+      ),
+    );
+    await tester.pumpWidget(
+      ChromeThemeScope(
+        palette: const ChromePalette.dark(),
+        child: MaterialApp(
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => menu.present(context, request),
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('Open'));
+    await tester.pumpAndSettle();
+  }
+
+  testWidgets('the options of an item of a sending message offer Cancel '
+      'sending alone, with no reactions', (tester) async {
+    final sent = await sendAlbum(tester);
+    await open(tester, sent.id, sent.items.first);
+
+    expect(find.text('Cancel sending'), findsOneWidget);
+    for (final other in ['Reply', 'Copy', 'Forward', 'Pin', 'Edit', 'Delete']) {
+      expect(find.text(other), findsNothing, reason: other);
+    }
+    expect(find.text(MessageMenuCatalog.mobileReactions.first), findsNothing);
+    await tester.runAsync(demo.dispose);
+  }, variant: _android);
+
+  testWidgets('with text, Copy comes above Cancel sending', (tester) async {
+    final sent = await sendAlbum(tester, body: 'caption');
+    await open(tester, sent.id, sent.items.first);
+
+    final copy = tester.getTopLeft(find.text('Copy'));
+    final cancel = tester.getTopLeft(find.text('Cancel sending'));
+    expect(copy.dy, lessThan(cancel.dy));
+    await tester.runAsync(demo.dispose);
+  }, variant: _android);
+
+  testWidgets('Cancel sending drops that one item, and the rest send', (
+    tester,
+  ) async {
+    final sent = await sendAlbum(tester);
+    await open(tester, sent.id, sent.items.first);
+
+    await tester.tap(find.text('Cancel sending'));
+    await tester.pumpAndSettle();
+    await tester.runAsync(pumpEventQueue);
+
+    expect(transfers.removedItems, [
+      (transfers.jobs.single.id, '${sent.items.first}'),
+    ]);
+    expect(transfers.cancelled, isEmpty);
+    expect([for (final item in mediaOf(sent.id)) item.id], [sent.items.last]);
+    await tester.runAsync(demo.dispose);
+  }, variant: _android);
+}

@@ -173,6 +173,8 @@ import 'features/chat/outbox/outgoing_row_appearance_test.dart'
     as outbox_outgoing_row_appearance_test;
 import 'features/chat/outbox/outgoing_status_screen_test.dart'
     as outbox_outgoing_status_screen_test;
+import 'features/chat/outbox/sending_item_menu_test.dart'
+    as outbox_sending_item_menu_test;
 import 'features/chat/outbox/source_lost_prompt_test.dart'
     as outbox_source_lost_prompt_test;
 import 'features/chat/packed_path_test.dart' as packed_path_test;
@@ -562,6 +564,10 @@ void main() {
   group(
     'features/chat/outbox/outbox_debug_panel_test.dart',
     outbox_outbox_debug_panel_test.main,
+  );
+  group(
+    'features/chat/outbox/sending_item_menu_test.dart',
+    outbox_sending_item_menu_test.main,
   );
   group(
     'features/chat/outbox/source_lost_prompt_test.dart',

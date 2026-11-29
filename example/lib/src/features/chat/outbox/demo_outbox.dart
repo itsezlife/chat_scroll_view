@@ -749,6 +749,25 @@ final class DemoOutboxChat {
   /// is Retry and Delete.
   bool isFailedAt(int id) => deliveryOf(id) == DemoDelivery.notSent;
 
+  /// Whether the row at [id] is an outgoing message on its way (preparing,
+  /// uploading or publishing): the options of one of its items offer only
+  /// Cancel sending.
+  bool isSendingAt(int id) => deliveryOf(id) == DemoDelivery.sending;
+
+  /// Cancels item [item] of the outgoing message whose row is at [id] (the
+  /// Cancel sending of the item's options), as `ChatOutbox.cancelItem`
+  /// does: the item drops and the rest send, or the message is cancelled
+  /// when it was its only content. Null for a row that is not one.
+  OutgoingCancelOutcome? cancelItemAt(int id, MediaItemId item) =>
+      switch (_outgoingAt(id)) {
+        final clientMessageId? => _outbox.cancelItem(
+          chatId,
+          clientMessageId,
+          item,
+        ),
+        null => null,
+      };
+
   /// What the time pill of the user's own message at [id] shows; null for
   /// a row the chat does not hold.
   ///

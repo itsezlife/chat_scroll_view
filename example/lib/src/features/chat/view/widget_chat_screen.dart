@@ -1050,6 +1050,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           ),
           onRetry: (messageId) => unawaited(_outboxChat?.retryAt(messageId)),
           onDeleteUnsent: (messageId) => _outboxChat?.deleteAt(messageId),
+          onCancelSending: (messageId, item) =>
+              _outboxChat?.cancelItemAt(messageId, item.id),
           onDenied: (actionId, messageId) =>
               _protection.reportDenied(switch (actionId) {
                 MessageMenuActionId.forward => CapabilityAction.forward,
@@ -1059,6 +1061,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         ),
         deniedActionsOf: _protection.deniedMenuActions,
         isFailed: (id) => _outboxChat?.isFailedAt(id) ?? false,
+        isSending: (id) => _outboxChat?.isSendingAt(id) ?? false,
         mediaOf: (id) => backend.getMessage(id)?.media ?? const [],
         itemActionsOf: _itemActionsOf,
         saveEntryOf: _saves.entryFor,
