@@ -89,6 +89,7 @@ void main() {
     String? fontFamily,
     double textScale = 1,
     MediaTextMeasure measure = const MediaTextMeasure.painter(),
+    MediaFileRowColors? fileRowColors,
   }) => tester.pumpWidget(
     MediaScopes.wrap(
       strings: strings,
@@ -113,6 +114,7 @@ void main() {
                     ),
                     items: items,
                     policy: policy,
+                    fileRowColors: fileRowColors,
                   ),
                 ),
               ),
@@ -139,17 +141,17 @@ void main() {
     expect(find.byType(MediaRowCell), findsOneWidget);
     expect(
       rectIn(tester, 'f', find.byType(ContentAssetView)),
-      const Rect.fromLTWH(14, 6, 44, 44),
+      const Rect.fromLTWH(10, 6, 44, 44),
     );
     expect(find.text('a.pdf'), findsOneWidget);
     expect(find.text('2.0 KB PDF'), findsOneWidget);
     expect(
       rectIn(tester, 'f', find.text('a.pdf')).topLeft,
-      const Offset(67, 10),
+      const Offset(63, 10),
     );
     expect(
       rectIn(tester, 'f', find.text('2.0 KB PDF')).topLeft,
-      const Offset(67, 33),
+      const Offset(63, 33),
     );
     final status = tester.widget<ContentAssetView>(
       find.byType(ContentAssetView),
@@ -164,7 +166,7 @@ void main() {
 
     expect(
       rectIn(tester, 'f', find.byType(MediaFileDisc)),
-      const Rect.fromLTWH(14, 6, 44, 44),
+      const Rect.fromLTWH(10, 6, 44, 44),
     );
     final disc = tester.widget<MediaFileDisc>(find.byType(MediaFileDisc));
     expect(disc.color, const ChromePalette.light().accent);
@@ -179,11 +181,92 @@ void main() {
     );
   });
 
-  testWidgets('a row with a thumbnail draws no file disc', (tester) async {
+  testWidgets('a picture row whose picture is not drawn yet (or never is: '
+      'no decoder for its form) keeps its box: the box fill in the '
+      'thumbnail\'s corners and the file disc centred on it', (tester) async {
     await pump(tester, const MessageMediaPolicy.android(), [
       _file('i', name: 'b.png', mimeType: 'image/png'),
     ]);
+    final cell = find.byKey(const ValueKey(MediaItemId('i')));
+    final box = find.descendant(
+      of: cell,
+      matching: find.byKey(const ValueKey('file-box')),
+    );
+    expect(box, findsOneWidget);
+    expect(
+      rectIn(tester, 'i', find.byKey(const ValueKey('file-box'))),
+      const Rect.fromLTWH(0, 0, 86, 86),
+    );
+    expect(
+      rectIn(tester, 'i', find.byType(MediaFileDisc)),
+      const Rect.fromLTWH(21, 21, 44, 44),
+    );
+    final disc = tester.widget<MediaFileDisc>(find.byType(MediaFileDisc));
+    expect(disc.color, const ChromePalette.light().accent);
+    final fill = tester.widget<ColoredBox>(box);
+    expect(fill.color, disc.color.withValues(alpha: 0.15));
+  });
+
+  testWidgets('once a picture row draws its picture the box shows the '
+      'picture alone: no fill, no disc', (tester) async {
+    await pump(tester, const MessageMediaPolicy.android(), [
+      _file('i', name: 'b.png', mimeType: 'image/png'),
+    ]);
+    producer.attempts.last.advance(AssetStage.placeholder);
+    await tester.pump();
+    expect(find.byKey(const ValueKey('file-box')), findsNothing);
     expect(find.byType(MediaFileDisc), findsNothing);
+  });
+
+  testWidgets('a row without a picture, and a picture row with none drawn, '
+      'draw the status control in the disc\'s colours (the disc, its icon '
+      'and arc in the disc\'s icon colour); a drawn picture keeps the '
+      'stock control', (tester) async {
+    const colors = MediaFileRowColors(
+      disc: Color(0xFFFFFFFF),
+      discIcon: Color(0xFF0B81F6),
+      back: Color(0x33FFFFFF),
+    );
+    await pump(tester, const MessageMediaPolicy.android(), [
+      _file('f'),
+      _file('i', name: 'b.png', mimeType: 'image/png'),
+    ], fileRowColors: colors);
+    MediaStatusStyle statusIn(String id) => MediaLoadingStyleScope.resolve(
+      tester.element(
+        find.descendant(
+          of: find.byKey(ValueKey(MediaItemId(id))),
+          matching: find.byType(ContentAssetView),
+        ),
+      ),
+    ).status;
+    for (final id in ['f', 'i']) {
+      final status = statusIn(id);
+      expect(status.discColor, colors.disc, reason: id);
+      expect(status.iconColor, colors.discIcon, reason: id);
+      expect(status.arcColor, colors.discIcon, reason: id);
+      final disc = tester.widget<MediaFileDisc>(
+        find.descendant(
+          of: find.byKey(ValueKey(MediaItemId(id))),
+          matching: find.byType(MediaFileDisc),
+        ),
+      );
+      expect(disc.color, colors.disc, reason: id);
+      expect(disc.iconColor, colors.discIcon, reason: id);
+    }
+    expect(
+      tester.widget<ColoredBox>(find.byKey(const ValueKey('file-box'))).color,
+      colors.back,
+    );
+
+    producer.attempts
+        .lastWhere((attempt) => '${attempt.request.key}'.contains('doc-i'))
+        .advance(AssetStage.placeholder);
+    await tester.pump();
+    final stock = MediaLoadingStyleScope.resolve(
+      tester.element(find.byType(MediaRowCell).first),
+    ).status;
+    expect(statusIn('i').discColor, stock.discColor);
+    expect(statusIn('f').discColor, colors.disc);
   });
 
   testWidgets('a row with a thumbnail draws the thumbnail, the control '
@@ -195,7 +278,7 @@ void main() {
 
     expect(
       rectIn(tester, 'i', find.byType(ContentAssetView)),
-      const Rect.fromLTWH(4, 0, 86, 86),
+      const Rect.fromLTWH(0, 0, 86, 86),
     );
     final clips = tester
         .widgetList<ClipRRect>(
