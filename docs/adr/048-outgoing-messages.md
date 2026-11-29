@@ -260,3 +260,21 @@ sink*, its `tailRebased` reasons in *Diagnostics*, and the Jobs row
   strategy, so they were held and the tail started over at the new row),
   `positionsWriteFailed` and `positionsReadFailed` (error).
 - The example host uses `LocalIds` and keeps the server-to-local id map.
+
+## Amendment (2026-11-30, proposed): confirmed rows the host placed, after eviction
+
+Found on device feedback N1. The engine keeps only the chunks of the
+provisional tail and of held rows; every other chunk may be evicted and is
+refetched through `fetchRange`. A confirmed row the host writes through the
+engine (a sent message's confirm, a delivery, the history put back after a
+restart) must therefore be served back by the host's source, as a server
+serves it. The example's bundled sources did not: they lost those rows at
+the first eviction.
+
+| Area | Decision |
+| ---- | -------- |
+| Host | The source serves every confirmed row the host placed. The example's sources keep them (`PlacedRows`); a backend's server already does. |
+| Unconfirmed tail | A fetch that went out before rows were written may omit them: they stay unloaded. A fetch that asked for them after they were written is final: what it does not return is absent, and the unconfirmed mark clears. Before, the mark spared them from every answer and they were refetched on every poll. |
+| Empty tip | A fetch that confirms the newest position absent moves `newestKnownId` back to the last position not confirmed absent, as a removal does. |
+| Flight to the newest | A flight whose target ends up past the known newest lands on the known newest (the clamp a jump gets). |
+| Rejected | Keeping every chunk with an engine-written row from eviction: it papers over a source that does not serve its rows, grows with every chunk a session writes into, and still loses the rows once a refetch has confirmed them. |

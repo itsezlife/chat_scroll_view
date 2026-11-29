@@ -5,9 +5,12 @@ import 'package:chat_scroll_view/src/chat_scroll/animate_to_busy_policy.dart';
 import 'package:chat_scroll_view/src/chat_scroll/animate_to_disposition.dart';
 import 'package:chat_scroll_view/src/chat_scroll/animate_to_load_policy.dart';
 import 'package:chat_scroll_view/src/chat_scroll/animate_to_path.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_navigation_diagnostics.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_events.dart';
 import 'package:chat_scroll_view/src/chat_scroll/navigation_placement.dart';
 import 'package:chat_scroll_view/src/chat_scroll/tail_or_target_outcome.dart';
+import 'package:content_model/content_model.dart'
+    show ChatCorrelation, ChatDiagnostics, ChatEventCategory, ChatEventLevel;
 import 'package:flutter/animation.dart' show Curve, Curves;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -838,8 +841,21 @@ class ChatScrollController {
       _requestedHighlightMessageId = null;
     }
     final coalesce = duration > Duration.zero && sameTarget;
+    final toNewest = messageId == _newestKnownId;
+    final startedAt = Stopwatch()..start();
     if (!coalesce) {
       _emitScroll(ChatAnimateStart(messageId, duration));
+      ChatDiagnostics.current.emit(
+        ChatEventLevel.debug,
+        ChatEventCategory.navigation,
+        ChatNavigationOp.navigateRequested,
+        correlation: ChatCorrelation(scrollId: '$messageId'),
+        fields: () => {
+          'toNewest': toNewest,
+          'atTail': _isAtTail.value,
+          'loadPolicy': loadPolicy.name,
+        },
+      );
     }
     var path = AnimateToPath.none;
     try {
@@ -856,11 +872,69 @@ class ChatScrollController {
     } finally {
       if (!coalesce) {
         _emitScroll(ChatAnimateEnd(messageId, path: path));
+        _reportNavigateSettled(
+          messageId,
+          path: path,
+          toNewest: toNewest,
+          durationMs: startedAt.elapsedMilliseconds,
+        );
       }
     }
     return coalesce
         ? AnimateToDisposition.coalesced
         : AnimateToDisposition.accepted;
+  }
+
+  // A navigation to the newest that did not end at the tail is the one a
+  // journal must surface (a scroll to the bottom that went nowhere), so it
+  // is a warning; the rest are debug. Read after the next frame: the flight
+  // ends inside a tick or a layout, before the pass that publishes where it
+  // landed.
+  void _reportNavigateSettled(
+    int messageId, {
+    required AnimateToPath path,
+    required bool toNewest,
+    required int durationMs,
+  }) {
+    if (!ChatDiagnostics.current.isEnabled(ChatEventLevel.debug) &&
+        !(toNewest &&
+            ChatDiagnostics.current.isEnabled(ChatEventLevel.warning))) {
+      return;
+    }
+    SchedulerBinding.instance
+      ..addPostFrameCallback((_) {
+        if (_disposed) return;
+        _emitNavigateSettled(
+          messageId,
+          path: path,
+          toNewest: toNewest,
+          durationMs: durationMs,
+        );
+      })
+      ..ensureVisualUpdate();
+  }
+
+  void _emitNavigateSettled(
+    int messageId, {
+    required AnimateToPath path,
+    required bool toNewest,
+    required int durationMs,
+  }) {
+    final atTail = _isAtTail.value;
+    ChatDiagnostics.current.emit(
+      toNewest && !atTail ? ChatEventLevel.warning : ChatEventLevel.debug,
+      ChatEventCategory.navigation,
+      ChatNavigationOp.navigateSettled,
+      correlation: ChatCorrelation(scrollId: '$messageId'),
+      fields: () => {
+        'path': path.name,
+        'durationMs': durationMs,
+        'toNewest': toNewest,
+        'atTail': atTail,
+        'anchorId': _anchorMessageId,
+        'lastVisibleId': ?_visibleRange.value?.lastId,
+      },
+    );
   }
 
   // --- Scroll-animator binding (viewport-only) -----------------------------

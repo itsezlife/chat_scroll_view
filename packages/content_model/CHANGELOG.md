@@ -8,6 +8,11 @@ package is pre-1.0.
 
 ### Added
 
+- `ChatEventCategory.navigation`: the chat viewport's chunk fetches and
+  evictions, placeholder rows on screen, navigations and the scrollbar grab
+  ([ADR 050](../../docs/adr/050-diagnostics-events.md) amendment). A host
+  that switches over the categories handles one more.
+
 - `MediaItemKind.isPicture` (a photo, video or animation: drawn as a box,
   paged together in a viewer) and `MediaItemKind.plays` (a video or an
   animation).

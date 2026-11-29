@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/common/environment_specific/asset_t
     as environment_specific;
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/placed_rows.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMessageArchive;
 import 'package:flutter/foundation.dart' show compute;
@@ -63,7 +64,9 @@ class CommentsManifest {
 /// It holds its whole history, so it is its own [ChatMessageArchive]: a scan
 /// of the chat (search, the media lists) reads it without the latency
 /// [fetchRange] adds for the viewport.
-class CommentsDataSource extends ChatDataSource implements ChatMessageArchive {
+class CommentsDataSource extends ChatDataSource
+    with PlacedRows
+    implements ChatMessageArchive {
   CommentsDataSource._({
     required this.manifest,
     required this.assetPrefix,
@@ -201,7 +204,9 @@ class CommentsDataSource extends ChatDataSource implements ChatMessageArchive {
         for (final msg in messages) {
           if (msg.id < assetLo || msg.id > assetHi) continue;
           if (_isLocallyRemoved(msg.id)) continue;
-          result.add(preferHeld ? getMessage(msg.id) ?? msg : msg);
+          // An edit the host placed outlives the asset's text.
+          final placed = placedRow(msg.id) ?? msg;
+          result.add(preferHeld ? getMessage(msg.id) ?? placed : placed);
         }
       }
     }
@@ -213,6 +218,12 @@ class CommentsDataSource extends ChatDataSource implements ChatMessageArchive {
       final cached = getMessage(id);
       if (cached != null) {
         result.add(cached);
+        continue;
+      }
+      // A row the host placed (a send, a delivery, the history after a
+      // restart) outlives the chunk's eviction.
+      if (placedRow(id) case final placed?) {
+        result.add(placed);
         continue;
       }
       final override = _tailOverrides[id];

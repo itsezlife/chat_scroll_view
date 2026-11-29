@@ -1,0 +1,211 @@
+// The viewport evicts a chunk it no longer shows and refetches it on the way
+// back; these tests do the eviction by hand, through the engine's internal
+// chunk addressing.
+// ignore_for_file: implementation_imports, invalid_use_of_internal_member
+
+import 'package:attach_model/attach_model.dart';
+import 'package:attach_model/testing.dart';
+import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatDataSource, IChatMessage;
+import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_chunk.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_store.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_transfer/mpx_transfer.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  const chat = 'c1';
+  const history = 20;
+
+  late FakeOutboxTransfers transfers;
+  late DemoChatServer server;
+  late DemoOutbox demo;
+  late GeneratedChatDataSource source;
+
+  setUp(() {
+    transfers = FakeOutboxTransfers();
+    server = DemoChatServer(peerDelay: Duration.zero);
+    demo = DemoOutbox(transfers: transfers, server: server, sender: 'Hixie');
+    source = GeneratedChatDataSource(messageCount: history);
+  });
+
+  tearDown(() async {
+    await demo.dispose();
+  });
+
+  Future<DemoOutboxChat> openChat() async {
+    final bound = demo.chat(chat);
+    await bound.attach(source);
+    return bound;
+  }
+
+  PreparedMedia prepared(String path) => PreparedMedia(
+    kind: PreparedKind.photo,
+    path: path,
+    isOriginal: false,
+    byteSize: 100,
+  );
+
+  void sendPhoto(DemoOutboxChat bound) => bound.sendPlanned(
+    [PlannedSend.single(AttachItems.photo('p1'), form: SendForm.media)],
+    bodies: ['photo'],
+    prepared: {const AttachItemId('p1'): prepared('/p1.jpg')},
+  );
+
+  Future<void> publish() async {
+    transfers.setState(
+      transfers.jobs.last.id,
+      const PublishJobState.publishing(),
+    );
+    await pumpEventQueue();
+  }
+
+  // Drops the newest row's chunk, as the viewport does far from it, and
+  // asks the source for it again, as the viewport does on the way back.
+  Future<List<IChatMessage>> refetchTail(ChatDataSource of) {
+    final chunk = ChatScrollChunk.chunkOf(of.newestKnownId!);
+    of.evictChunk(chunk);
+    final first = ChatScrollChunk.firstIdOf(chunk);
+    return of.fetchRange(
+      fromId: first,
+      toId: first + ChatScrollChunk.kSize - 1,
+    );
+  }
+
+  UserChatMessage? rowIn(List<IChatMessage> rows, int id) =>
+      switch (rows.where((row) => row.id == id).singleOrNull) {
+        final UserChatMessage message => message,
+        _ => null,
+      };
+
+  test('a sent text and a sent photo are served back', () async {
+    final bound = await openChat();
+    bound.sendText('hello');
+    await pumpEventQueue();
+    sendPhoto(bound);
+    await pumpEventQueue();
+    await publish();
+
+    final rows = await refetchTail(source);
+
+    expect(rowIn(rows, history)?.content, contains('hello'));
+    expect(rowIn(rows, history + 1)?.content, contains('photo'));
+    expect(rowIn(rows, history + 1)?.media, hasLength(1));
+  });
+
+  test('a peer delivered while a send uploads is served back, the sent row '
+      'above it', () async {
+    final bound = await openChat();
+    server.script(chat, DemoServerScript.peer);
+    sendPhoto(bound);
+    await pumpEventQueue();
+    await publish();
+
+    final rows = await refetchTail(source);
+
+    expect(rowIn(rows, history)?.sender, DemoChatServer.peerName);
+    expect(rowIn(rows, history + 1)?.content, contains('photo'));
+  });
+
+  test(
+    'a row still sending is not served: the engine keeps its chunk',
+    () async {
+      final bound = await openChat();
+      sendPhoto(bound);
+      await pumpEventQueue();
+
+      expect(source.keepsChunk(ChatScrollChunk.chunkOf(history)), isTrue);
+      final rows = await refetchTail(source);
+      expect(rows.where((row) => row.id >= history), isEmpty);
+    },
+  );
+
+  test('a deleted sent row is not served back', () async {
+    final bound = await openChat();
+    bound.sendText('gone');
+    await pumpEventQueue();
+    bound.sendText('kept');
+    await pumpEventQueue();
+
+    source.removeMessages([history]);
+    source.finalizeRemoval(history);
+    final rows = await refetchTail(source);
+
+    expect(rowIn(rows, history), isNull);
+    expect(rowIn(rows, history + 1)?.content, contains('kept'));
+  });
+
+  test('the history put back after a restart is served back', () async {
+    final storage = FakeKeyValueStore();
+    await demo.dispose();
+    demo = DemoOutbox(
+      transfers: transfers,
+      server: server,
+      sender: 'Hixie',
+      positions: OutgoingPositionStore(storage),
+      localIds: DemoLocalIdStore(storage),
+    );
+    final bound = await openChat();
+    bound.sendText('before the restart');
+    await pumpEventQueue();
+
+    final next = GeneratedChatDataSource(messageCount: history);
+    addTearDown(next.dispose);
+    final restarted = DemoOutbox(
+      transfers: transfers,
+      server: server,
+      sender: 'Hixie',
+      positions: OutgoingPositionStore(storage),
+      localIds: DemoLocalIdStore(storage),
+    );
+    addTearDown(restarted.dispose);
+    await restarted.chat(chat).attach(next);
+    expect(
+      (next.getMessage(history) as UserChatMessage?)?.content,
+      contains('before the restart'),
+    );
+
+    final rows = await refetchTail(next);
+
+    expect(rowIn(rows, history)?.content, contains('before the restart'));
+  });
+
+  test('in a chat of ten thousand messages', () async {
+    source = GeneratedChatDataSource(messageCount: 10000);
+    final bound = await openChat();
+    bound.sendText('hello');
+    await pumpEventQueue();
+
+    final rows = await refetchTail(source);
+
+    expect(rowIn(rows, 10000)?.content, contains('hello'));
+    expect(rowIn(rows, 9999), isNotNull);
+  });
+  test("the default chat's source serves a sent row back", () async {
+    final comments = await CommentsDataSource.load(
+      tailMedia: DemoMediaMessages.all,
+      fetchDelay: Duration.zero,
+    );
+    addTearDown(comments.dispose);
+    final bound = demo.chat(chat);
+    await bound.attach(comments);
+    final at = comments.nextInsertId;
+    bound.sendText('hello');
+    await pumpEventQueue();
+
+    final rows = await refetchTail(comments);
+
+    expect(rowIn(rows, at)?.content, contains('hello'));
+    expect(rowIn(rows, at - 1), isNotNull, reason: 'the bundled tail too');
+  });
+}

@@ -167,3 +167,28 @@ and 03). No category is added.
 | --------- | ----- | ------ | ----------- |
 | `viewerWindow` | debug | `load` (`around`, `older`, `newer`, `refresh`), `filter` (`pictures`, `animations`), `skippedBefore`, `loaded`, `skippedAfter` | `chatId`, scroll id and `MediaItemId` of the entry the load was asked around |
 | `viewerAlone` | debug | `why` (`budget`, `failed`, `noList`), `items` (the message's pictures) | `chatId`, scroll id and `MediaItemId` of the entry opened |
+
+## Amendment (2026-11-30, proposed): the `navigation` category
+
+Found on device feedback N1 (placeholder rows at the chat's end after a
+scrollbar jump through many chunks): the journal had no record of fetches,
+evictions, placeholders or the scroll to the bottom, so it could not show the
+cause. The root engine emits them under a new category with its own closed
+enum `ChatNavigationOp`. Ids, chunk indices, counts and durations only.
+
+| Operation | Level | Fields | Correlation |
+| --------- | ----- | ------ | ----------- |
+| `chunkRequested` | debug | `fromId`, `toId`, `chunks`, `attempt`, `unconfirmedThrough` | none |
+| `chunkServed` | debug | `fromId`, `toId`, `rows`, `absent`, `durationMs` | none |
+| `rowsUnserved` | warning | `chunk`, `returned`, `heldBeforeEviction`, `unconfirmedMissing`, `unconfirmedThrough` | scroll id of the first missing unconfirmed row |
+| `chunkFailed` | warning | `fromId`, `toId`, `attempt`, `retryInMs`, `error` (type only) | none |
+| `chunkEvicted` | debug | `chunk`, `rows`, `pass` (`outsideLayout`, `overBudget`), `layout`, `budget` | none |
+| `placeholdersShown` | debug | `rows`, `firstId`, `lastId`, tail fields | none |
+| `placeholdersStuck` | warning | `rows`, `firstId`, `lastId`, `durationMs`, `chunks` (index:status), `fetchInFlight`, tail fields | scroll id of the first placeholder |
+| `placeholdersCleared` | debug | `durationMs`, `peak` | none |
+| `navigateRequested` | debug | `toNewest`, `atTail`, `loadPolicy` | target scroll id |
+| `navigateSettled` | debug; warning when `toNewest` and not `atTail` | `path`, `durationMs`, `toNewest`, `atTail`, `anchorId`, `lastVisibleId` | target scroll id |
+| `scrollbarGrab` | debug | `phase` (`start`, `end`), `press` (start), `anchorId`, `jumps` and tail fields (end) | none |
+
+Tail fields: `newestId`, `newestLoaded`, `chunksHeld`, `provisional`,
+`firstProvisionalId`, `held`, `unconfirmedThrough`.

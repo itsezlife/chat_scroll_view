@@ -170,6 +170,19 @@ height`) so scroll-to-end does not animate to band top and snap afterward. True
 chat pin (`newest.bottom == bottomEdge`) is still enforced by layout `pinNewest`.
 See [Animation Integration](./11-animation-integration.md).
 
+### Flight past the tail
+
+While the load-gate waits, the animator re-reads its target through the jump
+clamp (`clampTarget`, `_clampJumpTarget`): when the known newest moves back
+under a flight to it (a fetch confirmed the newest positions empty), the
+flight retargets to the new newest instead of waiting on an empty position.
+
+Navigation diagnostics (`ChatNavigationOp`, category `navigation`):
+`navigateRequested` / `navigateSettled` from `animateTo`, `scrollbarGrab` at
+grab start and end, and the placeholder watch (`ChatPlaceholderWatch`)
+after each layout: `placeholdersShown`, `placeholdersStuck` (a run shown for
+3 s), `placeholdersCleared`.
+
 ## Render reactions
 
 ### `_onJump`

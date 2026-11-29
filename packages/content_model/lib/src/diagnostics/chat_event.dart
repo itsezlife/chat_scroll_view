@@ -52,6 +52,11 @@ enum ChatEventCategory {
   /// The host's diagnostics pipeline itself: its journal opening, restoring
   /// what a previous run kept, exporting, a store that failed.
   diagnostics,
+
+  /// The chat viewport's navigation and the data under it: chunk fetches
+  /// and evictions, placeholder rows on screen, navigations and where they
+  /// landed, the scrollbar grab.
+  navigation,
 }
 
 /// What happened, as one value of an emitting package's closed operation
