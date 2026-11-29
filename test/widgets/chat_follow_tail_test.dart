@@ -335,6 +335,42 @@ void main() {
       }
     });
 
+    testWidgets('several tall messages appended in one frame at the tail pin '
+        'the newest, even when it lies past the rows the layout builds', (
+      tester,
+    ) async {
+      final ds = _GrowingDataSource(10);
+      final controller = ChatScrollController()..jumpTo(9);
+      addTearDown(controller.dispose);
+      addTearDown(ds.dispose);
+
+      await tester.pumpWidget(
+        _scaffold(
+          dataSource: ds,
+          controller: controller,
+          // Each new message is taller than the viewport and its cache.
+          heightForId: (id) => id >= 10 ? 1500 : 60,
+        ),
+      );
+      await tester.pump();
+      expect(controller.isAtTail.value, isTrue);
+
+      for (var i = 0; i < 3; i++) {
+        ds.appendOne();
+      }
+      await tester.pump();
+
+      final viewportBottom = tester.getBottomLeft(find.byType(ChatScrollView));
+      expect(
+        tester.getBottomLeft(find.text('msg-12')).dy,
+        closeTo(viewportBottom.dy, 0.5),
+        reason: 'the newest sits on the bottom edge in the same frame',
+      );
+      expect(controller.isAtTail.value, isTrue);
+      await tester.pump();
+      expect(controller.isAtTail.value, isTrue);
+    });
+
     testWidgets(
       'same-id newest height growth at tail keeps bottom on band edge',
       (tester) async {

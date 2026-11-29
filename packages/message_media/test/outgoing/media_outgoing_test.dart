@@ -204,6 +204,23 @@ void main() {
   Finder inCell(String id, Type type) =>
       find.descendant(of: cellOf(id), matching: find.byType(type));
 
+  // What the status control of item [id] shows, as the control reads it
+  // from its binding.
+  MediaStatus shown(WidgetTester tester, String id) {
+    final control = tester.widget<MediaStatusControl>(
+      inCell(id, MediaStatusControl),
+    );
+    return switch (control.binding) {
+      final binding? => AssetLoadState.of(
+        binding,
+      ).status(playAction: control.playAction, look: control.progressLook),
+      null => control.status ?? MediaStatus.none,
+    };
+  }
+
+  // The waiting upload ring: the arc at its least, the item's cross.
+  const upload = MediaStatus.progress(0, upload: true);
+
   Future<void> drive(
     WidgetTester tester,
     String id,
@@ -229,6 +246,41 @@ void main() {
       expect(status.icon, MediaStatusIcon.cancel);
       expect(status.progress, closeTo(0.5, 1e-9));
       expect(inCell('a', MediaSentCheck), findsNothing);
+    });
+
+    for (final policy in const [
+      MessageMediaPolicy.android(),
+      MessageMediaPolicy.ios(),
+      MessageMediaPolicy.desktop(),
+    ]) {
+      testWidgets('${policy.family.name}: every item of a sending message '
+          'shows the ring at its least from the start: the one uploading '
+          'before its first bytes, and the ones whose upload is accepted and '
+          'not started (queued, or still being prepared)', (tester) async {
+        items.value = [_item('a'), _item('b'), _item('c')];
+        await pump(tester, policy: policy);
+        await drive(tester, 'a', const AssetTransfer.sending(0, 100));
+        await drive(tester, 'b', const AssetTransfer.waiting(100));
+        await drive(tester, 'c', const AssetTransfer.waiting());
+        await tester.pump(const Duration(milliseconds: 500));
+
+        expect(shown(tester, 'a'), upload);
+        for (final id in ['b', 'c']) {
+          expect(
+            shown(tester, id),
+            const MediaStatus.progress(0),
+            reason: 'item $id',
+          );
+        }
+      });
+    }
+
+    testWidgets('a message not being sent shows no ring on an item with no '
+        'transfer', (tester) async {
+      await pump(tester, sendState: MediaSendState.none);
+      await tester.pump(const Duration(milliseconds: 500));
+
+      expect(shown(tester, 'a'), MediaStatus.none);
     });
 
     testWidgets('sent shows the check; none after the alias takes it away '

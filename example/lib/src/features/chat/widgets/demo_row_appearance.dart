@@ -92,9 +92,10 @@ class _AppearanceScope extends InheritedWidget {
 ///
 /// The list itself has already moved the rows up by the added height (it
 /// keeps its newest message in view); drawing them that much lower on the
-/// same frame and easing back is the rows translating up from below. A
-/// second row added mid-slide starts again from where the rows are drawn,
-/// plus its height. Its [value] is the list's row slide.
+/// same frame and easing back is the rows translating up from below. Rows
+/// added in one frame (several messages sent at once) add up into one
+/// slide; a row added mid-slide starts it again from where the rows are
+/// drawn, plus its height. Its [value] is the list's row slide.
 final class DemoListShift extends ChangeNotifier
     implements ValueListenable<double> {
   /// A slide ticking on [vsync].

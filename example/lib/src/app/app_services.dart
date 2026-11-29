@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:attach_sheet/attach_sheet.dart' show AttachMediaPreparation;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/app/environment_specific/library_players.dart';
 import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
@@ -31,6 +32,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.d
 import 'package:chat_scroll_view_example/src/features/chat/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
@@ -610,6 +612,22 @@ final class AppServices {
           (client) => client.close(),
         ),
       };
+      // The device library for the attach sheet's Gallery, made on its first
+      // use (Android and iOS have adapters); its thumbnails go through the
+      // pipeline below.
+      final deviceLibrary = _DeviceLibrary(make: mediaLibrary)
+        ..captures = bytes;
+      // An item sent before it was prepared (the attach host sends at once)
+      // is prepared in its publish job, as the host would have: read from
+      // the library, a capture or its file only then.
+      final sendPreparation = AttachMediaPreparation(
+        () async => ChatAttach.preparationIn(
+          await ChatAttach.workDirectory(),
+          library: deviceLibrary.library,
+          captures: CaptureCache(store: bytes),
+          thumbnailFile: true,
+        ),
+      );
       final transfers = outboxTransfers != null
           ? null
           : owned(
@@ -622,6 +640,7 @@ final class AppServices {
                 ),
                 online: signals.network.value != NetworkClass.none,
                 store: bytes,
+                preparation: sendPreparation,
                 // The journal is the outbox's truth, not a cache: the disk
                 // switch leaves it on disk.
                 directory: await transfersDirectory,
@@ -637,11 +656,6 @@ final class AppServices {
         null => null,
       };
       if (stopNetworkFeed != null) unwind.add(stopNetworkFeed);
-      // The device library for the attach sheet's Gallery, made on its first
-      // use (Android and iOS have adapters); its thumbnails go through the
-      // pipeline below.
-      final deviceLibrary = _DeviceLibrary(make: mediaLibrary)
-        ..captures = bytes;
       // The camera's captures are kept in the bytes store under local keys:
       // the pipeline reads their pictures from there.
       final captureClient =
