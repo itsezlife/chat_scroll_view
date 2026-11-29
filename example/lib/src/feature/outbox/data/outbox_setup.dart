@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_serv
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_sent_files.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_transfers.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
 import 'package:content_model/content_model.dart' show KeyValueStore;
@@ -28,6 +29,7 @@ typedef OutboxParts = ({
   DemoUploadTransport? uploadTransport,
   DemoNetworkCut networkCut,
   NotificationPrompt? notificationPrompt,
+  DemoSentFiles sentFiles,
 });
 
 /// Every chat's outgoing messages: the transfer engine their publish jobs
@@ -119,8 +121,17 @@ abstract final class OutboxSetup {
         DemoTransfers.followNetwork(engine, network, cut: networkCut),
       );
     }
+    final outboxTransfers = transfers ?? OutboxTransfers.of(engine!);
+    // The file each item goes out as, learnt from its job and kept past
+    // it: what a save of one's own item reads, not the original it was
+    // picked as.
+    final sentFiles = DemoSentFiles(storage);
+    final following = sentFiles.follow(
+      outboxTransfers.watchJobs(const PublishJobFilter()),
+    );
+    teardowns.addAsync('the sent files', following.cancel);
     final outbox = DemoOutbox(
-      transfers: transfers ?? OutboxTransfers.of(engine!),
+      transfers: outboxTransfers,
       server: server,
       media: outgoingMedia,
       positions: OutgoingPositionStore(storage),
@@ -140,6 +151,7 @@ abstract final class OutboxSetup {
         ),
         null => null,
       },
+      sentFiles: sentFiles,
     );
   }
 }

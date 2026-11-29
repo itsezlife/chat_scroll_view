@@ -1269,6 +1269,12 @@ platform). In order:
    the item and its descriptor: the saver guesses nothing. The saved copy is
    dated by the save, so the gallery lists it with the newest items. A batch
    (an album, a selection) is one job.
+   The user's own items are not in the engine's cache: lend them to the saver
+   from the file each one went out as (`PublishItemSnapshot.sent`, kept past
+   its job), then from its source. The source is the original pick, with its
+   capture date in its EXIF or its creation time, which the gallery reads: a
+   copy of it lands beside the original. A save asked while the item is still
+   being prepared waits for the prepared file.
 5. Check protection before offering an entry and again when the save starts,
    with `protection.forMessage(messageProtected: ...)`; the saver knows no
    rights. Refresh the entries when protection changes, and report a save

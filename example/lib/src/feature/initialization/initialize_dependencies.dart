@@ -392,7 +392,9 @@ _dependencySteps = <String, _InitializationStep>{
       ..transfers = outbox.transfers
       ..uploadTransport = outbox.uploadTransport
       ..notificationPrompt = outbox.notificationPrompt;
-    context.networkCut = outbox.networkCut;
+    context
+      ..networkCut = outbox.networkCut
+      ..sentFiles = outbox.sentFiles;
   },
   // Its budgets follow the memory the platform grants the app (the
   // chat's preset: a quarter of a phone's memory class for stills), read
@@ -591,14 +593,16 @@ _dependencySteps = <String, _InitializationStep>{
   },
   // What is not local downloads through the engine's tracked transfers
   // before it is copied out. What the device holds outside the engine's
-  // cache is read where it is: the user's outgoing items from their
-  // sources, the sent documents from their files, the bundled content
-  // from the bundle.
+  // cache is read where it is: the user's outgoing items from the files
+  // they went out as (else their sources), the sent documents from their
+  // files, the bundled content from the bundle.
   'Start the saver': (dependencies, context) {
     final tracked = switch (dependencies.transfers?.tracked) {
       final engine? => ChatSaveWiring.withLocal(
         engine,
         sources: [
+          // What an own item went out as before what it was picked as.
+          context.sentFiles,
           context.outgoingMedia,
           dependencies.sentDocuments,
           ChatSaveWiring.bundled(
