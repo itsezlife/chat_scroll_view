@@ -173,7 +173,8 @@ confirms nothing, and dismissing the picker cancels the rest of the save.
 
 The table is `ChatSaveEntries`, its rows in the demo's language
 (`ChatSaveStrings`, as the feedback is); a host builds its own value to
-change it. A saved item is dated as its message.
+change it. A saved item is dated by the save, so the gallery lists it
+with the newest items.
 Protection removes every save entry live, from menus, the selection bar and
 the open viewer; a save that still reaches the host is refused and reported
 as a denied `save`. A burst of taps on the same entry starts one job (600 ms).
