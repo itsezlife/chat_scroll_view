@@ -1,7 +1,7 @@
 /// Who owns the text, the keyboard and back while the attach sheet is up
 /// over the chat, and after it closes.
 ///
-/// **Seam:** [ChatAttach.open] over the app's test services, its keyboard
+/// **Seam:** [ChatAttach.open] over the app's test dependencies, its keyboard
 /// hand-off given as callbacks standing in for the chat's input set (a
 /// claim stands in for the panel's); back is the native pre-IME back.
 library;
@@ -13,14 +13,14 @@ import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding, ChatPreImeBackClaim;
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:content_model/content_model.dart' as content;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/test_services.dart';
+import '../../support/test_dependencies.dart';
 
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {
@@ -31,9 +31,9 @@ Future<void> _settle(WidgetTester tester) async {
 /// The chat under the sheet: its composer, a panel that stands in for the
 /// keyboard when asked (its claim under the sheet's), the sent messages.
 final class _Chat {
-  _Chat(this.services);
+  _Chat(this.dependencies);
 
-  final AppServices services;
+  final Dependencies dependencies;
   final composer = ComposerController();
   final sent = <String>[];
   ChatPreImeBackClaim? panelClaim;
@@ -52,7 +52,7 @@ final class _Chat {
     addTearDown(bulletins.dispose);
     addTearDown(composer.dispose);
     attach = ChatAttach(
-      services: services,
+      dependencies: dependencies,
       composer: composer,
       bulletins: BulletinSurfaces()..register(bulletins),
       send: (text) async => sent.add(text),
@@ -73,7 +73,7 @@ final class _Chat {
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) =>
-            AppChrome(services: services, child: child!),
+            AppChrome(dependencies: dependencies, child: child!),
         home: Scaffold(
           body: Builder(
             builder: (context) {
@@ -122,9 +122,9 @@ void main() {
       ..physicalSize = const Size(400, 800)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    final services = (await tester.runAsync(createTestServices))!;
-    addTearDown(services.dispose);
-    chat = _Chat(services);
+    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
+    chat = _Chat(dependencies);
     await chat.pump(tester);
     return chat;
   }

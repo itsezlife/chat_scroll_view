@@ -1,7 +1,7 @@
 /// The attach caption's dock: the chat's keyboard-replacement stack under
 /// the caption, frame by frame.
 ///
-/// **Seam:** [ChatCaptionDock] over the app's test services and a fake
+/// **Seam:** [ChatCaptionDock] over the app's test dependencies and a fake
 /// soft keyboard, in a host laid out as the sheet lays its bar: the caption
 /// island padded by [ChatCaptionDock.fieldBottomPad] on the dock's place,
 /// at the screen's bottom.
@@ -9,7 +9,7 @@ library;
 
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_caption_dock.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/emoji_panel_page.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -20,7 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_shell/panel_shell.dart';
 
 import '../../support/fake_soft_keyboard.dart';
-import '../../support/test_services.dart';
+import '../../support/test_dependencies.dart';
 
 const double _safe = 34;
 const double _keyboardHeight = 300;
@@ -55,10 +55,10 @@ class _ViewerState extends State<_Viewer> {
 }
 
 final class _Rig {
-  _Rig(this.tester, this.services, this.keyboard, this.caption, this.dock);
+  _Rig(this.tester, this.dependencies, this.keyboard, this.caption, this.dock);
 
   final WidgetTester tester;
-  final AppServices services;
+  final Dependencies dependencies;
   final FakeSoftKeyboard keyboard;
   final ComposerController caption;
   final ChatCaptionDock dock;
@@ -71,8 +71,8 @@ final class _Rig {
       messenger.setMockMethodCallHandler(channel, (_) async => null);
       addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     }
-    final services = (await tester.runAsync(createTestServices))!;
-    addTearDown(services.dispose);
+    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
     tester.view
       ..physicalSize = const Size(400, 800) * 3
       ..devicePixelRatio = 3
@@ -84,7 +84,7 @@ final class _Rig {
     final caption = ComposerController();
     addTearDown(caption.dispose);
     final dock = ChatCaptionDock(
-      services: services,
+      dependencies: dependencies,
       view: tester.view,
       caption: caption,
       keyboard: keyboard,
@@ -96,7 +96,7 @@ final class _Rig {
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) =>
-            AppChrome(services: services, child: child!),
+            AppChrome(dependencies: dependencies, child: child!),
         home: Builder(
           builder: (context) => Stack(
             children: [
@@ -135,7 +135,7 @@ final class _Rig {
       ),
     );
     await tester.pump();
-    return _Rig(tester, services, keyboard, caption, dock);
+    return _Rig(tester, dependencies, keyboard, caption, dock);
   }
 
   static late ValueNotifier<bool> _viewer;

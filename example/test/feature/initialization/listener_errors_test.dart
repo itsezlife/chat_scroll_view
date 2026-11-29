@@ -3,14 +3,13 @@
 /// at the first listener that throws.
 library;
 
-import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/listener_errors.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
 
-import '../../support/test_services.dart';
+import '../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -67,15 +66,10 @@ void main() {
   });
 
   test('a run that does not own the process leaves it as it was', () async {
-    final services = await createTestServices();
-    addTearDown(services.dispose);
-
-    await $initializeDependencies(
-      environment: InitializationEnvironment(
-        ownsProcess: false,
-        createServices: ({journal}) async => services,
-      ),
+    final dependencies = await $initializeDependencies(
+      environment: testEnvironment(),
     );
+    addTearDown(dependencies.dispose);
 
     expect(listen.Listenable.onError, same(previousOnError));
   });

@@ -8,9 +8,9 @@ import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
@@ -23,7 +23,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
-import '../../../support/test_services.dart';
+import '../../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -51,20 +51,21 @@ void main() {
     }
   }
 
-  Future<AppServices> pumpApp(WidgetTester tester) async {
-    final services = (await tester.runAsync(
-      () => createTestServices(outboxTransfers: transfers),
+  Future<Dependencies> pumpApp(WidgetTester tester) async {
+    final dependencies = (await tester.runAsync(
+      () => createTestDependencies(outboxTransfers: transfers),
     ))!;
-    addTearDown(services.dispose);
+    addTearDown(dependencies.dispose);
     await tester.pumpWidget(
-      ChatDemoApp(
-        services: services,
-        softKeyboard: keyboard,
-        chatDataSourceLoader: () async => source,
+      dependencies.inject(
+        ChatDemoApp(
+          softKeyboard: keyboard,
+          chatDataSourceLoader: () async => source,
+        ),
       ),
     );
     await settle(tester);
-    return services;
+    return dependencies;
   }
 
   Future<void> sendFromComposer(WidgetTester tester, String text) async {
@@ -84,9 +85,9 @@ void main() {
     await settle(tester);
   }
 
-  OutgoingMessage outgoing(AppServices services) {
+  OutgoingMessage outgoing(Dependencies dependencies) {
     final id = transfers.requests.last.idempotencyKey!;
-    return services.outbox.outbox.byClientMessageId(
+    return dependencies.outbox.outbox.byClientMessageId(
       const ChatId(chat),
       ClientMessageId(id),
     )!;
@@ -115,23 +116,23 @@ void main() {
   testWidgets('a text sent at the tail shows its row and reaches sent', (
     tester,
   ) async {
-    final services = await pumpApp(tester);
+    final dependencies = await pumpApp(tester);
 
     await sendFromComposer(tester, 'hello outbox');
 
     expect(bubbleOf('hello outbox'), findsOneWidget);
-    expect(outgoing(services).status, const OutgoingStatus.sent());
-    expect(outgoing(services).position, history);
+    expect(outgoing(dependencies).status, const OutgoingStatus.sent());
+    expect(outgoing(dependencies).position, history);
     expect(source.newestKnownId, history, reason: 'no twin from the echo');
     expect(source.identityOf!(source.getMessage(history)!), isNull);
   });
 
   testWidgets('a peer posting during an upload rebases the row with no twin '
       'and no jump', (tester) async {
-    final services = await pumpApp(tester);
-    services.outbox.server.script(chat, DemoServerScript.peer);
+    final dependencies = await pumpApp(tester);
+    dependencies.outbox.server.script(chat, DemoServerScript.peer);
 
-    services.outbox
+    dependencies.outbox
         .chat(chat)
         .sendPlanned(
           [photo('p1')],
@@ -141,14 +142,14 @@ void main() {
     await settle(tester);
     final bubble = bubbleOf('an outgoing photo');
     final before = tester.getRect(bubble);
-    expect(outgoing(services).status, const OutgoingStatus.uploading());
+    expect(outgoing(dependencies).status, const OutgoingStatus.uploading());
 
     // The armed peer posts a moment after the upload starts.
     await tester.pump(const Duration(milliseconds: 500));
     await settle(tester);
 
     expect(bubbleOf('A peer replies'), findsOneWidget);
-    expect(outgoing(services).position, history + 1);
+    expect(outgoing(dependencies).position, history + 1);
     expect(
       tester.getRect(bubble).bottom,
       moreOrLessEquals(before.bottom, epsilon: 0.5),
@@ -161,32 +162,32 @@ void main() {
     );
     await settle(tester);
 
-    expect(outgoing(services).status, const OutgoingStatus.sent());
+    expect(outgoing(dependencies).status, const OutgoingStatus.sent());
     expect(bubbleOf('an outgoing photo'), findsOneWidget);
     expect(source.newestKnownId, history + 1);
   });
 
   testWidgets('a peer the server stored first is delivered below the sent '
       'message, which stays where it was sent', (tester) async {
-    final services = await pumpApp(tester);
-    services.outbox.server.script(chat, DemoServerScript.conflict);
+    final dependencies = await pumpApp(tester);
+    dependencies.outbox.server.script(chat, DemoServerScript.conflict);
 
     await sendFromComposer(tester, 'after a conflict');
 
-    expect(outgoing(services).status, const OutgoingStatus.sent());
-    expect(outgoing(services).position, history);
+    expect(outgoing(dependencies).status, const OutgoingStatus.sent());
+    expect(outgoing(dependencies).position, history);
     expect(bubbleOf('A peer was first'), findsOneWidget);
     expect(bubbleOf('after a conflict'), findsOneWidget);
   });
 
   testWidgets('a rejection shows the message failed', (tester) async {
-    final services = await pumpApp(tester);
-    services.outbox.server.script(chat, DemoServerScript.reject);
+    final dependencies = await pumpApp(tester);
+    dependencies.outbox.server.script(chat, DemoServerScript.reject);
 
     await sendFromComposer(tester, 'rejected one');
 
     expect(
-      outgoing(services).status,
+      outgoing(dependencies).status,
       const OutgoingStatus.failed(OutgoingFailure.rejected('demo.rejected')),
     );
     expect(bubbleOf('rejected one'), findsOneWidget);
@@ -194,8 +195,8 @@ void main() {
 
   testWidgets("the chat's debug chrome opens the outbox debug panel on the "
       'chat', (tester) async {
-    final services = await pumpApp(tester);
-    services.outbox.server.script(chat, DemoServerScript.reject);
+    final dependencies = await pumpApp(tester);
+    dependencies.outbox.server.script(chat, DemoServerScript.reject);
     await sendFromComposer(tester, 'kept in the tail');
 
     await tester.tap(find.byKey(OutboxDebugPanel.openKey));
@@ -205,9 +206,11 @@ void main() {
       find.byType(OutboxDebugPanel),
     );
     expect(panel.chatId, chat);
-    expect(panel.actions, same(services.debugActions));
+    expect(panel.actions, same(dependencies.debugActions));
     expect(
-      find.byKey(OutboxDebugPanel.rowKey(outgoing(services).clientMessageId)),
+      find.byKey(
+        OutboxDebugPanel.rowKey(outgoing(dependencies).clientMessageId),
+      ),
       findsOneWidget,
     );
     expect(find.textContaining('kept in the tail'), findsNothing);
@@ -231,9 +234,9 @@ void main() {
 
     // The next run: the engine's journal, the history as the server has it.
     source = GeneratedChatDataSource(messageCount: history);
-    final services = await pumpApp(tester);
+    final dependencies = await pumpApp(tester);
 
-    final restored = services.outbox.outbox.byClientMessageId(
+    final restored = dependencies.outbox.outbox.byClientMessageId(
       const ChatId(chat),
       ClientMessageId(clientMessageId),
     )!;

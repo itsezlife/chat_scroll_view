@@ -8,7 +8,6 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerBottomFade;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/android_clipboard_toast.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
@@ -19,6 +18,7 @@ import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/utils/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/measure_size.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/capabilities_switcher.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/capabilities_switcher_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_capabilities_host.dart';
@@ -144,11 +144,11 @@ typedef ChatDataSourceLoader = Future<ChatDataSource> Function();
 /// together.
 ///
 /// The screen creates one [ChatInputSet] (composer, panel shell, presentation)
-/// over the app's [AppServices] and disposes it with itself.
+/// over the app's [Dependencies] and disposes it with itself.
 class WidgetChatScreen extends StatefulWidget {
   /// Demo route wiring [ChatScrollView], composer, panel and selection chrome.
   const WidgetChatScreen({
-    required this.services,
+    required this.dependencies,
     this.dataSourceLoader,
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
@@ -165,8 +165,8 @@ class WidgetChatScreen extends StatefulWidget {
   /// without a device library's grid. The app leaves this null.
   final AttachPicker? attachPicker;
 
-  /// The app's long-lived services; the screen disposes none of them.
-  final AppServices services;
+  /// The app's long-lived dependencies; the screen disposes none of them.
+  final Dependencies dependencies;
 
   /// Supplies the message source instead of the bundled comments asset, so a
   /// harness can run the real screen on generated messages with no backend.
@@ -222,7 +222,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// Its outgoing items fly in from the picker's thumbnails: each origin
   /// is the outbox's, taken once.
   late final MessageMediaState _mediaState = MessageMediaState(
-    sendOrigin: widget.services.outbox.outbox.takeSendOrigin,
+    sendOrigin: widget.dependencies.outbox.outbox.takeSendOrigin,
   );
 
   /// The chat's outbox binding: its sends, the server's messages delivered
@@ -331,7 +331,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   /// The chat's save entries and saves, through the app's one saver.
   late final ChatMediaSaves _saves = ChatMediaSaves(
-    saver: widget.services.saver,
+    saver: widget.dependencies.saver,
     chatId: widget.chatId,
     entries: ChatSaveEntries.current(),
     mediaOf: (id) => _dataSource?.getMessage(id)?.media ?? const [],
@@ -378,7 +378,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   /// The attach host: the sheet, the confirm box and the drop zones.
   late final ChatAttach _attach = ChatAttach(
-    services: widget.services,
+    dependencies: widget.dependencies,
     composer: _input.composer,
     bulletins: _surfaces,
     send: _sendInChat,
@@ -424,18 +424,19 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     );
     _controller = ChatScrollController();
     // The texture pool creates nothing while the list moves.
-    _stopScrollReport = widget.services.scrolling.followChat(_controller);
+    _stopScrollReport = widget.dependencies.scrolling.followChat(_controller);
     if (DemoConfig.scrollLab) ScrollLab.watch(_controller);
     _selection = ChatSelectionController(
       onInteraction: _onSelectionInteraction,
       chatId: widget.chatId,
       // Selections and code taps keep their formatting on the clipboard.
-      copyWriter: (copy) => widget.services.clipboard.write(ChatCopy.of(copy)),
+      copyWriter: (copy) =>
+          widget.dependencies.clipboard.write(ChatCopy.of(copy)),
       // A tap on an embed means something here (a pack stub).
       handlesEmbedHits: true,
       spoilers: _spoilers,
       // The dust moves on the asset cache's frames and pause layers.
-      spoilerClock: widget.services.assets.clock,
+      spoilerClock: widget.dependencies.assets.clock,
     )..selectionCap = 100;
     _protection = ChatProtectionHost(
       chatId: widget.chatId,
@@ -447,8 +448,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     );
     _emojiPolicy = ValueNotifier(_currentEmojiPolicy());
     _stickersRight.addListener(_refreshEmojiPolicy);
-    widget.services.largeEmoji.enabled.addListener(_refreshEmojiPolicy);
-    widget.services.largeEmoji.desktopLimit.addListener(_refreshEmojiPolicy);
+    widget.dependencies.largeEmoji.enabled.addListener(_refreshEmojiPolicy);
+    widget.dependencies.largeEmoji.desktopLimit.addListener(
+      _refreshEmojiPolicy,
+    );
     _stickerInteractions = StickerInteractionStub(
       onBroadcast: (broadcast) => _showNotice('Would broadcast $broadcast'),
       // A real host counts the effects the animated-emoji set holds for the
@@ -471,10 +474,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// The chat's emoji decision now: the setting's two choices and the chat's
   /// own facts.
   LargeEmojiPolicy _currentEmojiPolicy() => LargeEmojiPolicy(
-    enabled: widget.services.largeEmoji.enabled.value,
+    enabled: widget.dependencies.largeEmoji.enabled.value,
     stickers: _stickersRight.value,
     isAdmin: _isChatAdmin,
-    desktopRegularLimit: widget.services.largeEmoji.desktopLimit.value,
+    desktopRegularLimit: widget.dependencies.largeEmoji.desktopLimit.value,
   );
 
   // A `ValueNotifier` tells only when the policy (a value) really changed.
@@ -485,7 +488,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     super.didChangeDependencies();
     final fresh = _inputSet == null;
     final input = _inputSet ??= ChatInputSet(
-      services: widget.services,
+      dependencies: widget.dependencies,
       view: View.of(context),
       send: _sendComposed,
       edit: _handleEditSelected,
@@ -542,15 +545,15 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // is over the chat.
     if (fresh) {
       _bodies = ChatBodyHost(
-        assets: widget.services.assets,
+        assets: widget.dependencies.assets,
         policy: _emojiPolicy,
-        describe: widget.services.describe,
+        describe: widget.dependencies.describe,
         held: input.chatPlaybackHeld,
         downloadContext: widget.kind.downloadContext,
         stages: _stages,
         documents: (id) =>
             DemoDocuments.document(id) ??
-            widget.services.sentDocuments.document(id),
+            widget.dependencies.sentDocuments.document(id),
         documentStyle: _documentStyle,
         media: _media,
       );
@@ -559,7 +562,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // warmed for them once, as the screen opens (ADR 043, "Pool"), in the
     // class of a sticker as the media size policy draws one.
     if (fresh) {
-      if (widget.services.assets.textures case final pool?) {
+      if (widget.dependencies.assets.textures case final pool?) {
         final viewport = MediaQuery.sizeOf(context);
         final sizes = _bodies.mediaSizes;
         ChatTextureWarmer.warm(
@@ -632,7 +635,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // The tapped emoji shows above the sheet.
       case ChatEmbedActivated(:final target, gesture: ChatInlineGesture.tap):
         _openPackOf(
-          ChatPackTargets.ofEmbed(target, widget.services.describe),
+          ChatPackTargets.ofEmbed(target, widget.dependencies.describe),
           previewEmoji: ContentKey.tryParse(target),
         );
       case ChatEmbedActivated(gesture: ChatInlineGesture.longPress):
@@ -646,7 +649,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         if (!_stickerInteractions.onActivated(interaction) &&
             gesture == ChatInlineGesture.tap) {
           _openPackOf(
-            ChatPackTargets.ofContent(content, widget.services.describe),
+            ChatPackTargets.ofContent(content, widget.dependencies.describe),
           );
         }
       // A body part's activation is its body's own (the media cell); the demo
@@ -682,8 +685,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   MessageMenuContent? _menuContentOf(String body) {
     final key = StickerMessageBody.keyOf(body);
     if (key == null) return null;
-    final library = widget.services.library;
-    return switch (widget.services.describe(key)) {
+    final library = widget.dependencies.library;
+    return switch (widget.dependencies.describe(key)) {
       ContentDescriptor(semanticKind: SemanticKind.sticker, :final pack) =>
         MessageMenuContent.sticker(
           key: key,
@@ -703,7 +706,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     if (!mounted) return;
     if (ChatPackSheets.libraryEditBulletin(
           applied,
-          limits: widget.services.library.limits,
+          limits: widget.dependencies.library.limits,
           bulletins: _bulletins,
         )
         case final bulletin?) {
@@ -828,7 +831,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           entriesOf: ChatMediaEntries.of,
           history: _mediaHistoryOf(source),
           state: _mediaState,
-          players: widget.services.libraryPlayers,
+          players: widget.dependencies.deviceLibrary.players,
           downloadContext: widget.kind.downloadContext,
           dateOf: DemoMessageMeta.formatTime,
           // Save, Share and Forward leave the open viewer when protection
@@ -918,7 +921,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   void _onMediaAction(int messageId, MediaItem item, MediaItemAction action) {
     switch ((action, item.descriptor.fileName)) {
       case (MediaItemAction.copyFileName, final name?):
-        unawaited(widget.services.clipboard.write(model.RichText.plain(name)));
+        unawaited(
+          widget.dependencies.clipboard.write(model.RichText.plain(name)),
+        );
         _showNotice('File name copied');
       case _:
         _showNotice('Would ${action.name} the item');
@@ -949,8 +954,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _selection.dispose();
     _spoilers.dispose();
     _stickersRight.removeListener(_refreshEmojiPolicy);
-    widget.services.largeEmoji.enabled.removeListener(_refreshEmojiPolicy);
-    widget.services.largeEmoji.desktopLimit.removeListener(_refreshEmojiPolicy);
+    widget.dependencies.largeEmoji.enabled.removeListener(_refreshEmojiPolicy);
+    widget.dependencies.largeEmoji.desktopLimit.removeListener(
+      _refreshEmojiPolicy,
+    );
     _emojiPolicy.dispose();
     _stages?.dispose();
     _documentStyle?.dispose();
@@ -1001,7 +1008,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // );
       // A chat the outbox sends for keeps its source in the outbox's binding
       // across opens: its outgoing rows and sent messages are there.
-      final outboxChat = widget.services.outbox.chat(widget.chatId);
+      final outboxChat = widget.dependencies.outbox.chat(widget.chatId);
       final backend =
           outboxChat.source ??
           await (widget.dataSourceLoader ?? _loadDemoChat)();
@@ -1037,7 +1044,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // The composer keeps this chat's unsent text; a chat that does not
       // outlive a relaunch keeps none.
       if (_chatKey(backend) case final key?) {
-        unawaited(_input.bindDrafts(widget.services.drafts, key));
+        unawaited(_input.bindDrafts(widget.dependencies.drafts, key));
       }
 
       // Only the server-backed source persists read state; the bundled
@@ -1048,7 +1055,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         CommentsDataSource() => null,
         _ => null,
       };
-      final centerBands = widget.services.centerBands;
+      final centerBands = widget.dependencies.centerBands;
       final openPosition = await backend.resolveOpenPosition(
         storedLastRead: lastRead,
         isSelfMessage: _isSelfMessage,
@@ -1062,7 +1069,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
       _messageMenu = MessageMenu(
         dataSource: backend,
-        clipboard: widget.services.clipboard,
+        clipboard: widget.dependencies.clipboard,
         selection: _selection,
         canEdit: _canEdit,
         actions: MessageMenuActions(
@@ -1077,7 +1084,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onEmojiPacks: (packs) => unawaited(_openEmojiPacks(packs)),
           onViewPack: (pack) => unawaited(_openPack(pack)),
           onLibraryEdit: (edit) =>
-              _onLibraryEdited(widget.services.libraryShown.apply(edit)),
+              _onLibraryEdited(widget.dependencies.libraryShown.apply(edit)),
           onNotice: _showNotice,
           onMessageLogs: kDebugMode ? _openMessageLogs : null,
           onMediaAction: _onMediaAction,
@@ -1119,11 +1126,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           of: (id) => switch (backend.getMessage(id)?.text) {
             final text? => ChatPackTargets.emojiPacksOf(
               text,
-              widget.services.describe,
+              widget.dependencies.describe,
             ),
             null => const [],
           },
-          source: widget.services.packs,
+          source: widget.dependencies.packs,
         ),
       );
       _search?.dispose();
@@ -1234,7 +1241,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   void _openMessageLogs(int messageId) => unawaited(
     Navigator.of(context).push(
       JournalPage.route(
-        journal: widget.services.journal,
+        journal: widget.dependencies.journal,
         filter: switch (_outboxChat?.clientMessageIdAt(messageId)) {
           final clientMessageId? => JournalFilter.ofOutgoing(clientMessageId),
           null => JournalFilter.ofMessage('$messageId'),
@@ -1271,7 +1278,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       isSelfMessage: _isSelfMessage,
     );
     unawaited(
-      widget.services.centerBands.write(key, centerBand).catchError((
+      widget.dependencies.centerBands.write(key, centerBand).catchError((
         Object error,
         StackTrace stackTrace,
       ) {
@@ -1536,7 +1543,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// The app's navigator closes the keyboard for the dialog (and every
   /// surface): `AppSurfaceKeyboard`.
   Future<void> _openNotes() =>
-      showNotesDialog(context, clipboard: widget.services.clipboard);
+      showNotesDialog(context, clipboard: widget.dependencies.clipboard);
 
   Future<void> _openBubbleRadiusSettings() async {
     final selected = await showBubbleRadiusDialog(
@@ -1661,8 +1668,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   // stickers are sent, and its emoji inserted, through the input set as a
   // pick from the panel is; stickers only where the chat allows them.
   Future<void> _openPack(PackId id, {ContentKey? previewEmoji}) async {
-    final services = widget.services;
-    final lookup = await services.packs.lookup(id);
+    final dependencies = widget.dependencies;
+    final lookup = await dependencies.packs.lookup(id);
     if (!mounted) return;
     final kind = switch (lookup) {
       PackLookup$Found(:final pack) => pack.kind,
@@ -1674,7 +1681,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     await _overChat(
       ChatPackSheets.open(
         context,
-        services: services,
+        dependencies: dependencies,
         bulletins: _bulletins,
         pack: id,
         kind: kind,
@@ -1694,7 +1701,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     return _overChat(
       ChatPackSheets.openEmojiPacks(
         context,
-        services: widget.services,
+        dependencies: widget.dependencies,
         bulletins: _bulletins,
         packs: packs,
         onPick: (item) => input.pickContent(item.key, kind: item.semanticKind),
@@ -1725,19 +1732,23 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   // or an archiving behind Undo.
   void _editPack(LibraryPackEdit edit) {
     if (!mounted) return;
-    final services = widget.services;
-    final pack = switch (services.packs.peek(edit.id)) {
+    final dependencies = widget.dependencies;
+    final pack = switch (dependencies.packs.peek(edit.id)) {
       PackLookup$Found(:final pack) => pack,
       _ => null,
     };
     if (pack == null) {
-      ChatPackSheets.applyAlone(services.library, edit);
+      ChatPackSheets.applyAlone(dependencies.library, edit);
       return;
     }
     final requests = [(edit: edit, pack: pack)];
     final strings = ChromeStringsScope.packSheetOf(context);
-    void apply() =>
-        ChatPackSheets.apply(services.library, requests, strings, _bulletins);
+    void apply() => ChatPackSheets.apply(
+      dependencies.library,
+      requests,
+      strings,
+      _bulletins,
+    );
     // Under a pointer a removal asks first; the panel it came from stays up
     // while it is asked.
     if (AppPlatformPolicy.current().confirmsPackRemovals &&
@@ -1793,7 +1804,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _selection.selectionPolicy,
     ).compose(ChatCopiedMessage.of(_selection.selectedIds, source));
     if (copied.isEmpty) return;
-    unawaited(widget.services.clipboard.write(copied));
+    unawaited(widget.dependencies.clipboard.write(copied));
     ChatCopyFeedback.endSelection(_selection);
     _showCopied(ChatCopyKind.messages, copied.plain);
   }
@@ -2185,14 +2196,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                     const ChatSearchToggleButton(),
                     const SizedBox(width: 4),
                     ValueListenableBuilder<bool>(
-                      valueListenable: widget.services.largeEmoji.enabled,
+                      valueListenable: widget.dependencies.largeEmoji.enabled,
                       builder: (context, enabled, _) => IconButton.filledTonal(
                         tooltip: enabled
                             ? 'Large emoji: on'
                             : 'Large emoji: off',
                         isSelected: enabled,
                         onPressed: () => unawaited(
-                          widget.services.largeEmoji.set(enabled: !enabled),
+                          widget.dependencies.largeEmoji.set(enabled: !enabled),
                         ),
                         icon: const Icon(
                           Icons.emoji_emotions_outlined,
@@ -2205,7 +2216,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                       ),
                     ),
                     // Desktop only: the other families have no cap.
-                    LargeEmojiLimitButton(setting: widget.services.largeEmoji),
+                    LargeEmojiLimitButton(
+                      setting: widget.dependencies.largeEmoji,
+                    ),
                     const SizedBox(width: 4),
                     IconButton.filledTonal(
                       tooltip: 'Notes (lists)',
@@ -2220,13 +2233,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                         onPressed: () => unawaited(
                           DemoServerScriptSheet.show(
                             context,
-                            server: widget.services.outbox.server,
+                            server: widget.dependencies.outbox.server,
                             chatId: widget.chatId,
                           ),
                         ),
                         icon: const Icon(Icons.dns_outlined, size: 20),
                       ),
-                      if (widget.services.debugActions
+                      if (widget.dependencies.debugActions
                           case final debugActions?) ...[
                         const SizedBox(width: 4),
                         IconButton.filledTonal(
@@ -2235,11 +2248,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                           onPressed: () => unawaited(
                             Navigator.of(context).push(
                               OutboxDebugPanel.route(
-                                outbox: widget.services.outbox,
+                                outbox: widget.dependencies.outbox,
                                 chatId: widget.chatId,
                                 actions: debugActions,
-                                journal: widget.services.journal,
-                                transport: widget.services.uploadTransport,
+                                journal: widget.dependencies.journal,
+                                transport: widget.dependencies.uploadTransport,
                               ),
                             ),
                           ),
@@ -2261,7 +2274,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                         icon: const Icon(Icons.admin_panel_settings, size: 20),
                       ),
                     ],
-                    if (widget.services.saveDebug case final saveDebug?) ...[
+                    if (widget.dependencies.saveDebug
+                        case final saveDebug?) ...[
                       const SizedBox(width: 4),
                       IconButton.filledTonal(
                         key: SaveDebugPanel.openKey,

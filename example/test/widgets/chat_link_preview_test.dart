@@ -17,7 +17,7 @@ import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 final _a = Uri.parse('https://a.example/one');
 final _b = Uri.parse('https://b.example/two');
@@ -38,11 +38,11 @@ Future<InputRig> _pumpRig(
   LinkPreviewDismissalPolicy? policy,
   FakeChatCapabilitiesSource? capabilities,
 }) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
   return InputRig.pump(
     tester,
-    services: services,
+    dependencies: dependencies,
     linkPreviewResolver: resolver,
     linkPreviewDismissal: policy,
     capabilities: capabilities,

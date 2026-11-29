@@ -2,13 +2,13 @@
 /// Cmd+C (Ctrl+C elsewhere) copies them, wherever the keyboard focus is.
 ///
 /// **Seam:** the whole screen on a desktop platform, driven by real key
-/// events; the clipboard is the services' `FakeRichClipboard`, read back.
+/// events; the clipboard is the dependencies' `FakeRichClipboard`, read back.
 /// A real desktop cannot be run here, so the key events stand for it.
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/showcase_bodies.dart';
 import 'package:content_model/testing.dart';
@@ -19,12 +19,12 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/fake_soft_keyboard.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late AppServices services;
+  late Dependencies dependencies;
   late FakeSoftKeyboard keyboard;
 
   setUp(() => keyboard = FakeSoftKeyboard());
@@ -43,17 +43,18 @@ void main() {
         ..physicalSize = const Size(900, 8000)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      services = (await tester.runAsync(createTestServices))!;
-      addTearDown(services.dispose);
+      dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
       final source = GeneratedChatDataSource(
         messageCount: ShowcaseBodies.all.length,
         style: GeneratedMessageStyle.showcase,
       );
       await tester.pumpWidget(
-        ChatDemoApp(
-          services: services,
-          softKeyboard: keyboard,
-          chatDataSourceLoader: () async => source,
+        dependencies.inject(
+          ChatDemoApp(
+            softKeyboard: keyboard,
+            chatDataSourceLoader: () async => source,
+          ),
         ),
       );
       for (var i = 0; i < 20; i++) {
@@ -68,7 +69,7 @@ void main() {
     }
   });
 
-  FakeRichClipboard clipboard() => services.clipboard as FakeRichClipboard;
+  FakeRichClipboard clipboard() => dependencies.clipboard as FakeRichClipboard;
 
   Future<void> copyShortcut(
     WidgetTester tester, {

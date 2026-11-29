@@ -17,7 +17,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 const _mobile = PanelPresentationPolicy$Mobile();
 const _desktop = PanelPresentationPolicy$Desktop();
@@ -52,9 +52,13 @@ Future<InputRig> _pump(
   WidgetTester tester, {
   required PanelPresentationPolicy policy,
 }) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
-  final rig = await InputRig.pump(tester, services: services, policy: policy);
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
+  final rig = await InputRig.pump(
+    tester,
+    dependencies: dependencies,
+    policy: policy,
+  );
   await rig.settle(tester);
   return rig;
 }
@@ -164,19 +168,19 @@ void main() {
         await ChatDraftStore(
           storage,
         ).write('chat', const ChatDraft(markdown: 'hello', editing: 7));
-        final services = (await tester.runAsync(
-          () => createTestServices(storage: storage),
+        final dependencies = (await tester.runAsync(
+          () => createTestDependencies(storage: storage),
         ))!;
-        addTearDown(services.dispose);
+        addTearDown(dependencies.dispose);
         final rig = await InputRig.pump(
           tester,
-          services: services,
+          dependencies: dependencies,
           policy: _mobile,
         );
         rig.set.composer.unfocus();
         await tester.pump();
 
-        await rig.set.bindDrafts(services.drafts, 'chat');
+        await rig.set.bindDrafts(dependencies.drafts, 'chat');
         await _settle(tester, rig);
 
         expect(rig.set.editing.value?.id, 7);
@@ -235,19 +239,19 @@ void main() {
         await ChatDraftStore(
           storage,
         ).write('chat', const ChatDraft(markdown: 'hello', editing: 7));
-        final services = (await tester.runAsync(
-          () => createTestServices(storage: storage),
+        final dependencies = (await tester.runAsync(
+          () => createTestDependencies(storage: storage),
         ))!;
-        addTearDown(services.dispose);
+        addTearDown(dependencies.dispose);
         final rig = await InputRig.pump(
           tester,
-          services: services,
+          dependencies: dependencies,
           policy: _desktop,
         );
         rig.set.composer.unfocus();
         await tester.pump();
 
-        await rig.set.bindDrafts(services.drafts, 'chat');
+        await rig.set.bindDrafts(dependencies.drafts, 'chat');
         await _settle(tester, rig);
 
         expect(rig.set.editing.value?.id, 7);

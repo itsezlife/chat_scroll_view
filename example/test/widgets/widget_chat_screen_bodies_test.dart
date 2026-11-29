@@ -4,8 +4,8 @@ library;
 
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/frame_counter_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
@@ -20,7 +20,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_pages/panel_pages.dart';
 
 import '../support/fake_soft_keyboard.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 /// Global point over rendered-text `[from, to)` of block 0 of [messageId].
 Offset _pointOn(
@@ -37,7 +37,7 @@ Offset _pointOn(
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  late AppServices services;
+  late Dependencies dependencies;
   late GeneratedChatDataSource source;
   late FakeSoftKeyboard keyboard;
 
@@ -68,13 +68,14 @@ void main() {
       ..physicalSize = const Size(500, 12000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
-    services = (await tester.runAsync(createTestServices))!;
-    addTearDown(services.dispose);
+    dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
     await tester.pumpWidget(
-      ChatDemoApp(
-        services: services,
-        softKeyboard: keyboard,
-        chatDataSourceLoader: () async => source,
+      dependencies.inject(
+        ChatDemoApp(
+          softKeyboard: keyboard,
+          chatDataSourceLoader: () async => source,
+        ),
       ),
     );
     for (var i = 0; i < 20; i++) {
@@ -208,7 +209,7 @@ void main() {
     // is not paused under it, only the chat (ticket 128).
     screenTest('a sticker sheet leaves the clock playing', (tester) async {
       await openChat(tester);
-      final clock = services.assets.clock;
+      final clock = dependencies.assets.clock;
 
       final sticker = stickerBody(tester, LottieStickerPack.stickers.first.key);
       await tapAndRead(tester, tester.getCenter(sticker));
@@ -296,7 +297,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 100));
 
       expect(find.byType(ChatEmojiBody), findsNothing);
-      expect(services.largeEmoji.enabled.value, isFalse);
+      expect(dependencies.largeEmoji.enabled.value, isFalse);
 
       await tester.tap(find.byTooltip('Large emoji: off'));
       await tester.pump(const Duration(milliseconds: 100));

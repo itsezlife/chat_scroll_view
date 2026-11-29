@@ -9,19 +9,19 @@ import 'dart:async';
 
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/notes_dialog.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
-Future<AppServices> _services(WidgetTester tester) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
-  return services;
+Future<Dependencies> _services(WidgetTester tester) async {
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
+  return dependencies;
 }
 
 Future<void> _type(WidgetTester tester, String text) async {
@@ -33,12 +33,12 @@ void main() {
   testWidgets('typing "- " makes a bullet item in the notes field', (
     tester,
   ) async {
-    final services = await _services(tester);
+    final dependencies = await _services(tester);
     late BuildContext context;
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) =>
-            AppChrome(services: services, child: child!),
+            AppChrome(dependencies: dependencies, child: child!),
         home: Builder(
           builder: (c) {
             context = c;
@@ -47,7 +47,7 @@ void main() {
         ),
       ),
     );
-    unawaited(showNotesDialog(context, clipboard: services.clipboard));
+    unawaited(showNotesDialog(context, clipboard: dependencies.clipboard));
     await tester.pumpAndSettle();
     final notes = tester.widget<ComposerView>(find.byType(ComposerView));
     notes.controller.requestFocus();
@@ -66,7 +66,10 @@ void main() {
   });
 
   testWidgets('the chat composer keeps "- " as text', (tester) async {
-    final rig = await InputRig.pump(tester, services: await _services(tester));
+    final rig = await InputRig.pump(
+      tester,
+      dependencies: await _services(tester),
+    );
 
     await rig.typeInField(tester, '-');
     await rig.typeInField(tester, '- ');

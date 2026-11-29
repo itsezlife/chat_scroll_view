@@ -3,10 +3,10 @@ import 'dart:ui' show FlutterView;
 
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chat_composer/chat_composer.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/ime_sample_feed.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/composer_panel_field.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/emoji_panel_page.dart';
@@ -31,10 +31,10 @@ import 'package:panel_shell/panel_shell.dart';
 /// whichever stands, the bottom safe area in it; the bar pads the part of
 /// the safe area the place does not cover ([fieldBottomPad]).
 final class ChatCaptionDock implements AttachCaptionDock {
-  /// The dock of [caption] over [services], in [view]; [keyboard] is the
+  /// The dock of [caption] over [dependencies], in [view]; [keyboard] is the
   /// platform's soft keyboard; [onDispose] runs as the dock is disposed.
   factory ChatCaptionDock({
-    required AppServices services,
+    required Dependencies dependencies,
     required FlutterView view,
     required ComposerController caption,
     SoftKeyboardPort keyboard = const PlatformSoftKeyboard(),
@@ -46,21 +46,21 @@ final class ChatCaptionDock implements AttachCaptionDock {
     );
     final slot = KeyboardReplacementStrategy(
       ime: ime,
-      heights: services.keyboardHeights,
+      heights: dependencies.keyboardHeights,
       window: window,
     );
     final frames = SchedulerBakeFrameSource(view: view);
     final shell = PanelShellController(
       pages: [
         EmojiPanelPage.of(
-          services: services,
+          dependencies: dependencies,
           frames: frames,
           // Over a raised keyboard the panel is on screen at once; rising
           // into a free place it mounts while nothing else moves.
           deferChrome: () => !slot.keyboardIsUp,
         ),
       ],
-      preferences: services.preferences,
+      preferences: dependencies.preferences,
     );
     final presentation = PanelPresentationController(
       shell: shell,
@@ -68,7 +68,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
       strategies: [slot],
     );
     return ChatCaptionDock._(
-      services: services,
+      dependencies: dependencies,
       caption: caption,
       keyboard: keyboard,
       ime: ime,
@@ -82,7 +82,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
   }
 
   ChatCaptionDock._({
-    required this.services,
+    required this.dependencies,
     required this.caption,
     required SoftKeyboardPort keyboard,
     required this.ime,
@@ -119,8 +119,8 @@ final class ChatCaptionDock implements AttachCaptionDock {
     );
   }
 
-  /// The app's services: the emoji sources, the recents, the previews.
-  final AppServices services;
+  /// The app's dependencies: the emoji sources, the recents, the previews.
+  final Dependencies dependencies;
 
   /// The caption the panel types into.
   final ComposerController caption;
@@ -205,7 +205,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
           InlineContentRef(key: key, alternativeText: text),
         );
         unawaited(
-          services.recents.record(key, kind: recentsKind, source: source),
+          dependencies.recents.record(key, kind: recentsKind, source: source),
         );
       case BackspaceRequested():
         unawaited(HapticFeedback.selectionClick());
@@ -249,7 +249,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
   @override
   bool handleBack() {
     if (_disposed) return false;
-    if (services.previews.dismiss()) return true;
+    if (dependencies.previews.dismiss()) return true;
     if (swap.backDuringHandOff()) return true;
     if (shell.search.value.isOpen && _feed.height > 1) {
       unawaited(_hideKeyboard('back with search open'));

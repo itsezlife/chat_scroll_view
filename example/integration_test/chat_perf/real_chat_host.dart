@@ -4,9 +4,11 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
 import 'package:content_model/testing.dart';
@@ -26,15 +28,23 @@ final class RealChatHost implements PerfHost {
     int history, {
     SoftKeyboardPort? softKeyboard,
   }) async {
-    final services = await AppServices.create(
-      keyValueStore: FakeKeyValueStore(),
+    final dependencies = await $initializeDependencies(
+      // The platform's parts, everything in memory, and the process left as
+      // the test binding set it up.
+      environment: InitializationEnvironment(
+        ownsProcess: false,
+        cacheDirectory: null,
+        glyphCache: () => (cache: null, artVersion: null),
+        keyValueStore: FakeKeyValueStore(),
+      ),
     );
     await tester.pumpWidget(
-      ChatDemoApp(
-        services: services,
-        softKeyboard: softKeyboard ?? const PlatformSoftKeyboard(),
-        chatDataSourceLoader: () async =>
-            GeneratedChatDataSource(messageCount: history),
+      dependencies.inject(
+        ChatDemoApp(
+          softKeyboard: softKeyboard ?? const PlatformSoftKeyboard(),
+          chatDataSourceLoader: () async =>
+              GeneratedChatDataSource(messageCount: history),
+        ),
       ),
     );
     final deadline = DateTime.now().add(const Duration(seconds: 30));
@@ -45,12 +55,12 @@ final class RealChatHost implements PerfHost {
       await tester.pump(const Duration(milliseconds: 50));
     }
     await tester.pump(const Duration(milliseconds: 500));
-    return RealChatHost._(tester, services, history);
+    return RealChatHost._(tester, dependencies, history);
   }
 
   @override
   final WidgetTester tester;
-  final AppServices _services;
+  final Dependencies _services;
 
   @override
   final int history;

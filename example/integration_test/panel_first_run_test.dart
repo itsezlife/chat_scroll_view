@@ -167,7 +167,7 @@ Future<PanelHarness> _mount(WidgetTester tester, Directory dir, String art) =>
       tester,
       glyphCache: GlyphCacheStore.forPlatform(dir.path),
       // The fingerprint run uses the art version the probe computes (null
-      // here: the services' own); the others a fixed text.
+      // here: the dependencies' own); the others a fixed text.
       glyphArtVersion: _fingerprint && !art.endsWith('-updated')
           ? null
           : FixedGlyphArtVersion(art),

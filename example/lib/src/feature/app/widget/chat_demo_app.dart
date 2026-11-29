@@ -1,7 +1,6 @@
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/app/app_surface_keyboard.dart';
 import 'package:chat_scroll_view_example/src/app/notification_prompt_gate.dart';
 import 'package:chat_scroll_view_example/src/app/overlay_pause_observer.dart';
@@ -11,6 +10,7 @@ import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/mouse_back_button.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
@@ -37,13 +37,12 @@ import 'package:supabase_flutter/supabase_flutter.dart' show Supabase;
 /// {@template chat_demo_app}
 /// App hosting the chat viewport demo.
 ///
-/// The app owns nothing: [services] are created by the caller (the
-/// initialization, or a test) and disposed by it.
+/// The app owns nothing: it reads the [Dependencies] above it, which the
+/// initialization (or a test) made and frees.
 /// {@endtemplate}
 class ChatDemoApp extends StatefulWidget {
   /// {@macro chat_demo_app}
   const ChatDemoApp({
-    required this.services,
     this.chatDataSourceLoader,
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
@@ -54,21 +53,19 @@ class ChatDemoApp extends StatefulWidget {
 
   /// The app as the build's `--dart-define`s configure it: the page it
   /// starts on (`START_AT`) and the messages its chat opens (`CHAT_SOURCE`).
-  factory ChatDemoApp.configured({required AppServices services}) =>
-      ChatDemoApp(
-        services: services,
-        start: switch (DemoConfig.startAt) {
-          'chat' => DemoStart.chat,
-          _ => DemoStart.chatList,
-        },
-        chatDataSourceLoader: switch (DemoConfig.chatSource) {
-          'showcase' => _loadShowcase,
-          'comments+showcase' => _loadCommentsWithShowcase,
-          'sizes' => _loadSizeMix,
-          'backend' => _loadBackend,
-          _ => null,
-        },
-      );
+  factory ChatDemoApp.configured() => ChatDemoApp(
+    start: switch (DemoConfig.startAt) {
+      'chat' => DemoStart.chat,
+      _ => DemoStart.chatList,
+    },
+    chatDataSourceLoader: switch (DemoConfig.chatSource) {
+      'showcase' => _loadShowcase,
+      'comments+showcase' => _loadCommentsWithShowcase,
+      'sizes' => _loadSizeMix,
+      'backend' => _loadBackend,
+      _ => null,
+    },
+  );
 
   /// Stands in for the attach sheet and box; see
   /// [WidgetChatScreen.attachPicker]. The app leaves this null.
@@ -76,9 +73,6 @@ class ChatDemoApp extends StatefulWidget {
 
   /// The page the app opens on.
   final DemoStart start;
-
-  /// The long-lived services every screen draws on.
-  final AppServices services;
 
   /// Replaces the bundled message source; see
   /// [WidgetChatScreen.dataSourceLoader]. The app leaves this null.
@@ -95,12 +89,15 @@ class ChatDemoApp extends StatefulWidget {
 }
 
 class _ChatDemoAppState extends State<ChatDemoApp> {
+  // The container is fixed for the process.
+  late final Dependencies _dependencies = Dependencies.of(context);
+
   // Holds the animations still under every dialog, sheet and page opened over
   // the chat. One per app, so the navigator keeps the same observer across
   // rebuilds.
   late final PlaybackOverlayPauseObserver _overlays =
       PlaybackOverlayPauseObserver(
-        widget.services.activity,
+        _dependencies.activity,
         // The chat list pushes the chat as a ChatPageRoute: that page is the
         // chat, not an overlay laid over it.
         isChat: (route) => route is ChatPageRoute<dynamic>,
@@ -143,10 +140,10 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         // The chat's text, and the chat as the glass captures it.
         scales: const [1, GlassSource.captureScale],
         child: AppChrome(
-          services: widget.services,
+          dependencies: _dependencies,
           child: DemoWallpaperScope(
             wallpaper: DemoWallpaper.configured,
-            artwork: widget.services.wallpaperArtwork,
+            artwork: _dependencies.wallpaperArtwork,
             child: DemoMarkdownTheme(child: DemoChatTheme(child: child!)),
           ),
         ),
@@ -166,11 +163,11 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     // The first screen asks for the notification permission once it
     // shows, as the chat list does in a product.
     home: NotificationPromptGate(
-      prompt: widget.services.notificationPrompt,
+      prompt: _dependencies.notificationPrompt,
       child: switch (widget.start) {
         DemoStart.chat => _chat(context),
         DemoStart.chatList => ChatListScreen(
-          journal: widget.services.journal,
+          journal: _dependencies.journal,
           chat: (context, entry) => _chat(
             context,
             kind: entry.kind,
@@ -191,7 +188,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     DemoChatRights? rights,
   }) => ViewerBackdropZoom(
     child: WidgetChatScreen(
-      services: widget.services,
+      dependencies: _dependencies,
       dataSourceLoader: widget.chatDataSourceLoader,
       softKeyboard: widget.softKeyboard,
       presentationPolicy: widget.presentationPolicy,

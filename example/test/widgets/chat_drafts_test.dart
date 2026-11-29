@@ -5,7 +5,7 @@
 /// storage.
 library;
 
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_draft_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
@@ -16,7 +16,7 @@ import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 const _chat = 'backend.1';
 
@@ -24,10 +24,10 @@ const _chat = 'backend.1';
 const _debounce = Duration(seconds: 1);
 
 late FakeKeyValueStore _storage;
-late AppServices _services;
+late Dependencies _services;
 
 Future<InputRig> _open(WidgetTester tester) async {
-  final rig = await InputRig.pump(tester, services: _services);
+  final rig = await InputRig.pump(tester, dependencies: _services);
   await rig.set.bindDrafts(_services.drafts, _chat);
   await tester.pump();
   return rig;
@@ -55,7 +55,7 @@ void main() {
 
   Future<void> boot(WidgetTester tester) async {
     _services = (await tester.runAsync(
-      () => createTestServices(storage: _storage),
+      () => createTestDependencies(storage: _storage),
     ))!;
     addTearDown(_services.dispose);
   }
@@ -221,7 +221,7 @@ void main() {
       await ChatDraftStore(
         _storage,
       ).write(_chat, const ChatDraft(markdown: 'old'));
-      final rig = await InputRig.pump(tester, services: _services);
+      final rig = await InputRig.pump(tester, dependencies: _services);
       rig.set.composer.insertText('new');
 
       await rig.set.bindDrafts(_services.drafts, _chat);
@@ -252,7 +252,7 @@ void main() {
       rig.set.composer.insertText('for chat one');
       await _leave(tester);
 
-      final other = await InputRig.pump(tester, services: _services);
+      final other = await InputRig.pump(tester, dependencies: _services);
       await other.set.bindDrafts(_services.drafts, 'comments');
       await tester.pump();
 

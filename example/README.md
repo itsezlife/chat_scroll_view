@@ -89,7 +89,7 @@ GIFs) are not installed and so are on no panel page: they stay in the app for th
 chat, which shows every one of them, and one already among the recents, the
 favourites or the saved GIFs stays listed there. Tapping a sticker or GIF sends it as a message
 and leaves the panel open; a sent sticker or GIF cannot be edited. Wiring:
-`lib/src/app/app_services.dart` (the page sources) and
+`lib/src/feature/packs/data/packs_setup.dart` (the page sources) and
 `lib/src/features/chat/input/media_panel_pages.dart`.
 
 ## Giphy GIFs on the GIF page

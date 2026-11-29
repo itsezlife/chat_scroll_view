@@ -1,6 +1,6 @@
 /// The attach button spammed opens one sheet.
 ///
-/// **Seam:** [ChatAttach.open] over the app's test services under the app's
+/// **Seam:** [ChatAttach.open] over the app's test dependencies under the app's
 /// chrome.
 library;
 
@@ -15,7 +15,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import '../../support/test_services.dart';
+import '../../support/test_dependencies.dart';
 
 void main() {
   testWidgets('the attach button tapped again while its sheet opens or is '
@@ -45,8 +45,8 @@ void main() {
       if (!absent) reported?.call(details);
     };
     addTearDown(() => FlutterError.onError = reported);
-    final services = (await tester.runAsync(createTestServices))!;
-    addTearDown(services.dispose);
+    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
     final bulletins = BulletinController(
       policy: const BulletinPolicy.android(),
     );
@@ -62,7 +62,7 @@ void main() {
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) =>
-            AppChrome(services: services, child: child!),
+            AppChrome(dependencies: dependencies, child: child!),
         home: Scaffold(
           body: Builder(
             builder: (context) {
@@ -74,7 +74,7 @@ void main() {
       ),
     );
     final attach = ChatAttach(
-      services: services,
+      dependencies: dependencies,
       composer: composer,
       bulletins: BulletinSurfaces()..register(bulletins),
       send: (_) async {},

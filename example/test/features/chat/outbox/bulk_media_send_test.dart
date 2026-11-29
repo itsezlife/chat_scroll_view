@@ -38,7 +38,7 @@ import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
-import '../../../support/test_services.dart';
+import '../../../support/test_dependencies.dart';
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -66,24 +66,25 @@ void main() {
           originalDelay: const Duration(seconds: 1),
         ),
       );
-      final services = (await tester.runAsync(
-        () => createTestServices(
+      final dependencies = (await tester.runAsync(
+        () => createTestDependencies(
           outboxTransfers: transfers,
           mediaLibrary: () => library,
         ),
       ))!;
-      addTearDown(services.dispose);
+      addTearDown(dependencies.dispose);
       final picked = Completer<AttachOutcome>();
       tester.view
         ..physicalSize = const Size(400, 800)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
       await tester.pumpWidget(
-        ChatDemoApp(
-          services: services,
-          softKeyboard: keyboard,
-          chatDataSourceLoader: () async => source,
-          attachPicker: (context) => picked.future,
+        dependencies.inject(
+          ChatDemoApp(
+            softKeyboard: keyboard,
+            chatDataSourceLoader: () async => source,
+            attachPicker: (context) => picked.future,
+          ),
         ),
       );
       for (var i = 0; i < 20; i++) {

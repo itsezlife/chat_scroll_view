@@ -17,7 +17,7 @@ import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 const _thumbsUp = '\u{1F44D}';
 final _macOS = TargetPlatformVariant.only(TargetPlatform.macOS);
@@ -29,15 +29,15 @@ void main() {
     WidgetTester tester, {
     required bool docked,
   }) async {
-    final services = (await tester.runAsync(createTestServices))!;
-    addTearDown(services.dispose);
-    await services.recents.record(
+    final dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
+    await dependencies.recents.record(
       emojiKey(_thumbsUp),
       kind: SemanticKind.unicodeEmoji,
     );
     final rig = await InputRig.pump(
       tester,
-      services: services,
+      dependencies: dependencies,
       policy: const PanelPresentationPolicy$Desktop(),
       size: const Size(1000, 800),
     );

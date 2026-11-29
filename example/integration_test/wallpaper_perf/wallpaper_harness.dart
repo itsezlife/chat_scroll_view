@@ -1,6 +1,8 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
@@ -25,7 +27,7 @@ final class WallpaperHarness {
   WallpaperHarness._(this._tester, this._services);
 
   final WidgetTester _tester;
-  final AppServices _services;
+  final Dependencies _services;
 
   /// Mounts the app. With [DemoStart.chat] it returns once the first
   /// messages are on screen and the frames have settled; with
@@ -34,18 +36,26 @@ final class WallpaperHarness {
     WidgetTester tester, {
     required DemoStart start,
   }) async {
-    final services = await AppServices.create(
-      keyValueStore: FakeKeyValueStore(),
-    );
-    await tester.pumpWidget(
-      ChatDemoApp(
-        services: services,
-        start: start,
-        chatDataSourceLoader: () async =>
-            GeneratedChatDataSource(messageCount: kWallpaperPerfMessages),
+    final dependencies = await $initializeDependencies(
+      // The platform's parts, everything in memory, and the process left as
+      // the test binding set it up.
+      environment: InitializationEnvironment(
+        ownsProcess: false,
+        cacheDirectory: null,
+        glyphCache: () => (cache: null, artVersion: null),
+        keyValueStore: FakeKeyValueStore(),
       ),
     );
-    final harness = WallpaperHarness._(tester, services);
+    await tester.pumpWidget(
+      dependencies.inject(
+        ChatDemoApp(
+          start: start,
+          chatDataSourceLoader: () async =>
+              GeneratedChatDataSource(messageCount: kWallpaperPerfMessages),
+        ),
+      ),
+    );
+    final harness = WallpaperHarness._(tester, dependencies);
     switch (start) {
       case DemoStart.chat:
         await harness.waitForMessages();
@@ -135,7 +145,7 @@ final class WallpaperHarness {
   Size get windowSize =>
       _tester.view.physicalSize / _tester.view.devicePixelRatio;
 
-  /// Unmounts the app, gives the view its size back and frees the services.
+  /// Unmounts the app, gives the view its size back and frees the dependencies.
   Future<void> dispose() async {
     await _tester.pumpWidget(const SizedBox.shrink());
     _tester.view.resetPhysicalSize();

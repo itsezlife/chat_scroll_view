@@ -4,7 +4,7 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackClaim;
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_confirm_box.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_sheet_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
@@ -20,7 +20,7 @@ typedef PackFeedback = ({String title, String info});
 /// How this host shows a pack sheet and answers it: the library edit, the
 /// bulletin after it, and what the sheet picks.
 ///
-/// The sheet asks; the host applies each edit to [AppServices.library] and
+/// The sheet asks; the host applies each edit to [Dependencies.library] and
 /// shows one bulletin for the button's edits, with Undo when they took packs
 /// away. A bulletin raised while the sheet is up shows over the sheet, above
 /// its bottom bar ([ChatSheetBulletins]); one raised as it closes (the
@@ -84,7 +84,7 @@ abstract final class ChatPackSheets {
   /// [previewEmoji], above it.
   static Future<void> open(
     BuildContext context, {
-    required AppServices services,
+    required Dependencies dependencies,
     required BulletinController? bulletins,
     required PackId pack,
     required PackKind kind,
@@ -94,7 +94,7 @@ abstract final class ChatPackSheets {
     ContentKey? previewEmoji,
   }) => _show(
     context,
-    services: services,
+    dependencies: dependencies,
     bulletins: bulletins,
     packs: [pack],
     kind: kind,
@@ -109,7 +109,7 @@ abstract final class ChatPackSheets {
   /// inserts, and [onCopy] one its preview copies.
   static Future<void> openEmojiPacks(
     BuildContext context, {
-    required AppServices services,
+    required Dependencies dependencies,
     required BulletinController? bulletins,
     required List<PackId> packs,
     ValueChanged<ContentDescriptor>? onPick,
@@ -117,7 +117,7 @@ abstract final class ChatPackSheets {
     AppPlatformPolicy? platform,
   }) => _show(
     context,
-    services: services,
+    dependencies: dependencies,
     bulletins: bulletins,
     packs: packs,
     kind: PackKind.emoji,
@@ -128,7 +128,7 @@ abstract final class ChatPackSheets {
 
   static Future<void> _show(
     BuildContext context, {
-    required AppServices services,
+    required Dependencies dependencies,
     required BulletinController? bulletins,
     required List<PackId> packs,
     required PackKind kind,
@@ -143,11 +143,11 @@ abstract final class ChatPackSheets {
     // Favourites from the sheet's preview: at once, as from the panel's, and
     // shown at once by the panel under the sheet, with their bulletin.
     void libraryEdit(LibraryEdit edit) {
-      final applied = services.libraryShown.apply(edit);
+      final applied = dependencies.libraryShown.apply(edit);
       final target = sheetBulletins.target;
       if (libraryEditBulletin(
             applied,
-            limits: services.library.limits,
+            limits: dependencies.library.limits,
             bulletins: target,
             platform: platform,
           )
@@ -171,7 +171,7 @@ abstract final class ChatPackSheets {
           (confirmed) {
             if (confirmed ?? false) {
               apply(
-                services.library,
+                dependencies.library,
                 requests,
                 strings,
                 sheetBulletins.target,
@@ -183,7 +183,7 @@ abstract final class ChatPackSheets {
         return;
       }
       apply(
-        services.library,
+        dependencies.library,
         requests,
         strings,
         sheetBulletins.target,
@@ -207,7 +207,7 @@ abstract final class ChatPackSheets {
     // Back closes the sheet first (with its own reverse animation): its claim
     // stacks over the panel's and is taken before a raised keyboard.
     final backClaim = ChatPreImeBackClaim.push(() async {
-      if (services.previews.dismiss()) return true;
+      if (dependencies.previews.dismiss()) return true;
       if (sheetContext case final sheet? when sheet.mounted) {
         unawaited(Navigator.maybePop(sheet));
       }
@@ -222,14 +222,14 @@ abstract final class ChatPackSheets {
         return switch (kind) {
           PackKind.emoji => EmojiPackSheet(
             packIds: packs,
-            packs: services.packs,
-            library: services.library,
-            assets: services.assets,
+            packs: dependencies.packs,
+            library: dependencies.library,
+            assets: dependencies.assets,
             onEditsRequested: edits,
             onPick: picked,
             onUnavailable: unavailable,
             previewEmoji: previewEmoji,
-            previews: services.previews,
+            previews: dependencies.previews,
             onCopyRequested: switch (onCopy) {
               final copy? => (item) => copy(item.item),
               null => null,
@@ -237,13 +237,13 @@ abstract final class ChatPackSheets {
           ),
           PackKind.stickers || PackKind.masks => StickerPackSheet(
             pack: packs.single,
-            packs: services.packs,
-            library: services.library,
-            assets: services.assets,
+            packs: dependencies.packs,
+            library: dependencies.library,
+            assets: dependencies.assets,
             onEditsRequested: edits,
             onPick: picked,
             onUnavailable: unavailable,
-            previews: services.previews,
+            previews: dependencies.previews,
             onLibraryEditRequested: libraryEdit,
           ),
         };

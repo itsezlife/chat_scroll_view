@@ -11,12 +11,12 @@ import 'package:flutter/widgets.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../support/input_harness.dart';
-import '../support/test_services.dart';
+import '../support/test_dependencies.dart';
 
 Future<InputRig> _pumpRig(WidgetTester tester) async {
-  final services = (await tester.runAsync(createTestServices))!;
-  addTearDown(services.dispose);
-  return InputRig.pump(tester, services: services);
+  final dependencies = (await tester.runAsync(createTestDependencies))!;
+  addTearDown(dependencies.dispose);
+  return InputRig.pump(tester, dependencies: dependencies);
 }
 
 void main() {
@@ -110,10 +110,10 @@ void main() {
     testWidgets('is kept when the host knows the user, else sent as a name', (
       tester,
     ) async {
-      final services = (await tester.runAsync(createTestServices))!;
-      addTearDown(services.dispose);
-      final rig = await InputRig.pump(tester, services: services);
-      final clipboard = services.clipboard as FakeRichClipboard;
+      final dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
+      final rig = await InputRig.pump(tester, dependencies: dependencies);
+      final clipboard = dependencies.clipboard as FakeRichClipboard;
       await clipboard.write(
         RichText('@alice @ghost', const [
           Entity(0, 6, EntityKind.mention('u1')),
