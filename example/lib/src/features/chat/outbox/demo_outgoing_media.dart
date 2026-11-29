@@ -109,6 +109,10 @@ final class DemoOutgoingMedia {
   final Map<MediaKey, DemoOutgoingSource> _$sources = {};
   final Map<MediaKey, Uint8List> _$thumbnails = {};
 
+  // The route [route] made last: where [readPreview] reads a source's
+  // thumbnail, as the cell's own fetch would.
+  _OutgoingRoute? _$route;
+
   /// Whether [key] is one [mint] gives.
   static bool isOutgoing(MediaKey key) =>
       key is MediaKey$Remote && key.id.startsWith(_prefix);
@@ -141,7 +145,42 @@ final class DemoOutgoingMedia {
   /// whose source is not known (an item restored from a journal the
   /// payload of which named none) fails for good: nothing else holds it.
   ContentFetcher route(ContentFetcher otherwise) =>
-      _OutgoingRoute(_$sources, _$thumbnails, otherwise);
+      _$route = _OutgoingRoute(_$sources, _$thumbnails, otherwise);
+
+  /// Reads the preview of the outgoing item [descriptor] describes (its
+  /// source's thumbnail, the part its cell draws first) and holds it as
+  /// [know]'s thumbnail, so the cell's fetch is answered from memory and
+  /// the source is read once.
+  ///
+  /// The message's row goes in once its items' previews are read: a row
+  /// added before draws flat placeholders, and that read is the work each
+  /// row of a pick waits for, one after another. Done at once for an item
+  /// that holds a thumbnail already, for one whose source has none (a
+  /// file) or cannot give it now (the cell's own fetch then tries and
+  /// reports), and before [route] is made.
+  Future<void> readPreview(MediaDescriptor descriptor) async {
+    final key = descriptor.key;
+    final route = _$route;
+    if (route == null || _$thumbnails.containsKey(key)) return;
+    if (_$sources[key] case DemoOutgoingSource$File() || null) return;
+    try {
+      final fetched = await route.fetch(
+        FetchRequest(
+          descriptor: descriptor,
+          part: FetchPart.thumbnail,
+          priority: AssetPriority.placeholder,
+          cancellation: CancellationToken(),
+        ),
+      );
+      if (fetched case FetchedBytes(:final bytes)) {
+        _$thumbnails.putIfAbsent(key, () => bytes);
+      }
+      fetched.release();
+    } on FetchFailure {
+      // The source has no thumbnail now (gone, refused): the row does not
+      // wait on it, and the cell's own fetch fails and reports it.
+    }
+  }
 
   /// Where a player reads each key's video: an outgoing item plays from its
   /// source, a key one as [otherwise] plays that key (a library asset in

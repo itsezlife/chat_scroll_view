@@ -1,3 +1,4 @@
+import 'package:chat_outbox/src/appearance/outgoing_batch_pace.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 
@@ -40,12 +41,13 @@ enum OutgoingRowMotion {
 /// | at the bottom | [OutgoingAppearanceForm.slideUp]: 250 ms on `(0.199, 0.011, 0.279, 0.910)`, the rows at full opacity | the media flies from its send origin; without one, as Android | none |
 /// | off the bottom | [OutgoingAppearanceForm.fadeScale]: opacity 0 → 1 and scale 0.9 → 1 around the bubble centre, 250 ms, after up to 100 ms ([OutgoingAppearance$FadeScale.delayAt]) | the same flight; without an origin, as Android | none |
 /// | a text-only message | as media, never a flight | as media, never a flight | none |
+/// | a pick split into several messages ([batchPace]) | [OutgoingBatchPace.each]: one after another, each once its own previews are read | [OutgoingBatchPace.together]: all in one pass once every one's are | [OutgoingBatchPace.each] |
 ///
-/// Several messages sent at once (a pick split into albums) appear in the
-/// same frame, with no delay between them: the rows added together slide
-/// as one by their summed height, and a row added while the rows slide
-/// starts them again from where they are drawn, plus its height. The list
-/// keeps its newest message on the bottom edge throughout.
+/// The gap between the messages of one pick is each message's own work,
+/// not a delay: one after another, a row added while the rows slide starts
+/// them again from where they are drawn, plus its height; rows added in
+/// one pass slide as one by their summed height. The list keeps its newest
+/// message on the bottom edge throughout.
 ///
 /// The web is not the desktop: a page takes its form from its window and
 /// its input, live, not from the system it runs on ([web]).
@@ -73,6 +75,7 @@ final class OutgoingAppearancePolicy {
     this.opacityFrom = 0,
     this.scaleFrom = 0.9,
     this.maxStartDelay = const Duration(milliseconds: 100),
+    this.batchPace = OutgoingBatchPace.each,
   });
 
   /// Android: the rows slide up at the bottom, the bubble fades and scales
@@ -85,12 +88,14 @@ final class OutgoingAppearancePolicy {
       );
 
   /// iOS: media with a send origin flies in and the row stays still;
-  /// anything else appears as on Android.
+  /// anything else appears as on Android. A pick of several messages goes
+  /// in together, once all of them are ready.
   const OutgoingAppearancePolicy.ios()
     : this(
         atBottom: OutgoingRowMotion.slideUp,
         offBottom: OutgoingRowMotion.fadeScale,
         fliesFromOrigin: true,
+        batchPace: OutgoingBatchPace.together,
       );
 
   /// Desktop: a sent row is there at once.
@@ -173,6 +178,10 @@ final class OutgoingAppearancePolicy {
   /// waits all of it, one at the bottom none.
   final Duration maxStartDelay;
 
+  /// How the messages of one pick split into several go in: one after
+  /// another, or together.
+  final OutgoingBatchPace batchPace;
+
   /// How a fresh outgoing row appears: with the list at its bottom
   /// ([atBottom]) or not, a send origin held for one of its items
   /// ([originPresent]), no media at all ([textOnly]), and the platform's
@@ -215,7 +224,8 @@ final class OutgoingAppearancePolicy {
       other.fadeScaleCurve == fadeScaleCurve &&
       other.opacityFrom == opacityFrom &&
       other.scaleFrom == scaleFrom &&
-      other.maxStartDelay == maxStartDelay;
+      other.maxStartDelay == maxStartDelay &&
+      other.batchPace == batchPace;
 
   @override
   int get hashCode => Object.hash(
@@ -229,6 +239,7 @@ final class OutgoingAppearancePolicy {
     opacityFrom,
     scaleFrom,
     maxStartDelay,
+    batchPace,
   );
 }
 

@@ -1,18 +1,20 @@
 /// Many media picked at once go as several albums, and the chat shows them
-/// as its platform does: every message's row is there within a frame of
-/// the send (the items are prepared inside their publish jobs, behind the
-/// rows), each row slides in at the bottom one after another, and the list
-/// stays on its newest message throughout, with no page-down button.
+/// as its platform does (Android here): one message after another, each
+/// once its own items' previews are read (the items are prepared inside
+/// their publish jobs, behind the rows), each row sliding in at the bottom
+/// on its own, and the list on its newest message throughout, with no
+/// page-down button.
 ///
 /// **Seam:** the app's chat screen over a generated history, the attach
 /// flow fed by a picker standing in for the sheet ([ChatAttach.picker]),
 /// the demo outbox over a fake transfer engine and a fake device library
-/// whose originals are slow; observed through the rows built, the outbox's
-/// requests, the list's controller, the page-down button and
-/// `RecordingDiagnostics`.
+/// whose thumbnails take a moment and whose originals are slow; observed
+/// through the rows built, the outbox's requests, the thumbnails read, the
+/// list's controller, the page-down button and `RecordingDiagnostics`.
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
@@ -27,8 +29,11 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.
 import 'package:chat_scroll_view_example/src/features/chat/widgets/scroll_to_bottom_button.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart' show CancellationToken, FetchProgress;
+import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
@@ -45,8 +50,9 @@ void main() {
     (57, [10, 10, 10, 10, 10, 7]),
   ]) {
     testWidgets('$count items picked at once appear as ${albums.length} '
-        'albums at once, each sliding in at the bottom in order, the list '
-        'kept on its newest message', (tester) async {
+        'albums one after another, each once its previews are read and '
+        'sliding in at the bottom on its own, the list kept on its newest '
+        'message', (tester) async {
       final diagnostics = RecordingDiagnostics.install();
       final keyboard = FakeSoftKeyboard();
       addTearDown(keyboard.dispose);
@@ -54,9 +60,11 @@ void main() {
       final source = GeneratedChatDataSource(messageCount: history);
       // Originals take a second each to be lent, as a phone's copies do: a
       // send that read them first would show nothing for many seconds.
-      final library = FakeMediaLibrary(
-        assets: count,
-        originalDelay: const Duration(seconds: 1),
+      final library = _SlowThumbnails(
+        FakeMediaLibrary(
+          assets: count,
+          originalDelay: const Duration(seconds: 1),
+        ),
       );
       final services = (await tester.runAsync(
         () => createTestServices(
@@ -85,6 +93,8 @@ void main() {
           .widget<ChatScrollView>(find.byType(ChatScrollView))
           .controller;
       expect(controller.isAtTail.value, isTrue, reason: 'opened at the tail');
+      // Where the newest message rests at the tail.
+      final tailEdge = tester.getRect(rowBuilt(history - 1)).bottom;
 
       await tester.tap(
         find.byKey(const ValueKey<String>(ChatComposerActions.attach)),
@@ -105,10 +115,44 @@ void main() {
         ),
       );
 
-      // Within a frame of the send: every message accepted, its items to
-      // be prepared in their jobs, and the first row built.
+      // Nothing is in before the first album's previews are read; then the
+      // albums go in one after another, each once its own previews are,
+      // and each row slides in at the bottom while the list stays on its
+      // newest message.
       await tester.pump();
-      expect(transfers.requests, hasLength(albums.length));
+      expect(transfers.requests, isEmpty, reason: 'its previews come first');
+      final ids = [for (var i = 0; i < albums.length; i++) history + i];
+      final firstFrameOf = <int, int>{};
+      final bottomsOf = <int, List<double>>{};
+      final requestsAt = <int>[];
+      final pageDown = <Duration>[];
+      final offTail = <Duration>[];
+      final gaps = <String>[];
+      var elapsed = Duration.zero;
+      const frame = Duration(milliseconds: 16);
+      for (var index = 0; elapsed < const Duration(seconds: 3); index++) {
+        await tester.pump(frame);
+        elapsed += frame;
+        requestsAt.add(transfers.requests.length);
+        if (!controller.isAtTail.value) offTail.add(elapsed);
+        if (find.byKey(chatScrollToBottomVisibleKey).evaluate().isNotEmpty) {
+          pageDown.add(elapsed);
+        }
+        for (final id in ids) {
+          if (rowBuilt(id).evaluate().isEmpty) continue;
+          firstFrameOf.putIfAbsent(id, () => index);
+          (bottomsOf[id] ??= []).add(tester.getRect(rowBuilt(id)).bottom);
+        }
+        for (var i = 1; i < ids.length; i++) {
+          final (above, below) = (rowBuilt(ids[i - 1]), rowBuilt(ids[i]));
+          if (above.evaluate().isEmpty || below.evaluate().isEmpty) continue;
+          final gap = tester.getRect(below).top - tester.getRect(above).bottom;
+          if (gap.abs() > 40) gaps.add('${ids[i]} at $elapsed: $gap');
+        }
+      }
+
+      // Every message accepted, in order, its items prepared in its job,
+      // one message at a time.
       expect([
         for (final request in transfers.requests) request.items.length,
       ], albums);
@@ -117,13 +161,27 @@ void main() {
           expect(item.source, isA<PublishSource$Prepare>());
         }
       }
-      final ids = [for (var i = 0; i < albums.length; i++) history + i];
-      expect(rowBuilt(ids.first), findsOneWidget);
+      for (var i = 1; i < requestsAt.length; i++) {
+        expect(
+          requestsAt[i] - requestsAt[i - 1],
+          lessThanOrEqualTo(1),
+          reason: 'never two messages in a frame',
+        );
+      }
+      // Each message read its items' previews before its row went in, and
+      // the cells drew from them: no thumbnail was read twice.
+      expect(library.thumbnails, hasLength(count));
+      expect(library.thumbnails.toSet(), hasLength(count));
 
-      // Every row appears in that frame, sliding in at the bottom: the
-      // rows that arrive together are added in one pass and move as one by
-      // their summed height (no delay between them), in order from the
-      // oldest at the top to the newest on the bottom edge.
+      // One row after another, in order, each in a frame of its own.
+      expect(firstFrameOf.keys, unorderedEquals(ids), reason: 'every row');
+      for (var i = 1; i < ids.length; i++) {
+        expect(
+          firstFrameOf[ids[i]]!,
+          greaterThan(firstFrameOf[ids[i - 1]]!),
+          reason: 'row ${ids[i]} came after the one before it',
+        );
+      }
       expect([
         for (final event in diagnostics.whereOp(OutboxOp.rowAppeared))
           (
@@ -131,52 +189,42 @@ void main() {
             event.fields['form'],
             event.fields['atBottom'],
           ),
-      ], unorderedEquals([for (final id in ids) ('$id', 'slideUp', true)]));
-      final tops = [for (final id in ids) tester.getRect(rowBuilt(id)).top];
-      expect(tops, orderedEquals([...tops]..sort()), reason: 'in order');
+      ], orderedEquals([for (final id in ids) ('$id', 'slideUp', true)]));
 
-      // The rows come in, the list on its newest message all the while,
-      // drawn as one block rising onto the bottom edge.
-      final pageDown = <Duration>[];
-      final offTail = <Duration>[];
-      final gaps = <String>[];
-      final newestBottoms = <double>[];
-      var elapsed = Duration.zero;
-      const frame = Duration(milliseconds: 16);
-      while (elapsed < const Duration(seconds: 2)) {
-        await tester.pump(frame);
-        elapsed += frame;
-        if (!controller.isAtTail.value) offTail.add(elapsed);
-        if (find.byKey(chatScrollToBottomVisibleKey).evaluate().isNotEmpty) {
-          pageDown.add(elapsed);
-        }
-        newestBottoms.add(tester.getRect(rowBuilt(ids.last)).bottom);
-        for (var i = 1; i < ids.length; i++) {
-          final (above, below) = (rowBuilt(ids[i - 1]), rowBuilt(ids[i]));
-          if (above.evaluate().isEmpty || below.evaluate().isEmpty) continue;
-          final gap = tester.getRect(below).top - tester.getRect(above).bottom;
-          if (gap.abs() > 40) gaps.add('${ids[i]} at $elapsed: $gap');
-        }
+      // Each slides in on its own: drawn below where it comes to rest, it
+      // rises and never goes back down.
+      for (final id in ids) {
+        final bottoms = bottomsOf[id]!;
+        expect(
+          bottoms.first,
+          greaterThan(bottoms.last + 1),
+          reason: 'row $id slid',
+        );
+        expect(
+          bottoms,
+          orderedEquals(
+            List<double>.of(bottoms)..sort((a, b) => b.compareTo(a)),
+          ),
+          reason: 'row $id rises, never back down',
+        );
       }
       expect(offTail, isEmpty, reason: 'the list left its newest message');
       expect(pageDown, isEmpty, reason: 'the page-down button showed');
       expect(gaps, isEmpty, reason: 'the rows moved apart');
-      expect(
-        newestBottoms,
-        orderedEquals(
-          List<double>.of(newestBottoms)..sort((a, b) => b.compareTo(a)),
-        ),
-        reason: 'the newest rises, never back down',
-      );
-      final settled = newestBottoms.last;
+
+      // The last at rest on the tail's edge once its slide is over.
       const slide = OutgoingAppearancePolicy.android();
+      final newest = bottomsOf[ids.last]!;
+      final restFrame =
+          slide.slideDuration.inMilliseconds ~/ frame.inMilliseconds + 1;
+      expect(newest.length, greaterThan(restFrame));
       expect(
-        newestBottoms[slide.slideDuration.inMilliseconds ~/
-            frame.inMilliseconds],
-        moreOrLessEquals(settled, epsilon: 0.5),
+        newest[restFrame],
+        moreOrLessEquals(newest.last, epsilon: 0.5),
         reason: 'at rest once the slide is over',
       );
-      expect(controller.anchorMessageId, ids.last);
+      expect(newest.last, moreOrLessEquals(tailEdge, epsilon: 0.5));
+      expect(controller.isAtTail.value, isTrue);
       expect(
         diagnostics.whereOp(OutboxOp.rowAppeared),
         hasLength(ids.length),
@@ -194,3 +242,76 @@ void main() {
 Finder rowBuilt(int id) => find.byWidgetPredicate(
   (widget) => widget is DemoMessageBubble && widget.message.id == id,
 );
+
+/// The fake library with thumbnails that take a moment, as a phone's
+/// thumbnail reads do; records every thumbnail read.
+final class _SlowThumbnails implements MediaLibrary {
+  _SlowThumbnails(this._library);
+
+  final FakeMediaLibrary _library;
+
+  /// The assets whose thumbnails were read, in order.
+  final List<LibraryAssetId> thumbnails = [];
+
+  static const Duration _read = Duration(milliseconds: 40);
+
+  @override
+  Future<Uint8List> thumbnail(
+    LibraryAssetId asset, {
+    required int pixels,
+    CancellationToken? cancellation,
+  }) async {
+    thumbnails.add(asset);
+    await Future<void>.delayed(_read);
+    return _library.thumbnail(asset, pixels: pixels);
+  }
+
+  @override
+  ValueListenable<LibraryAccess> get access => _library.access;
+
+  @override
+  Future<LibraryAccess> requestAccess() => _library.requestAccess();
+
+  @override
+  Future<bool> manageSelected() => _library.manageSelected();
+
+  @override
+  Future<void> openSettings() => _library.openSettings();
+
+  @override
+  Future<List<LibraryAlbum>> albums() => _library.albums();
+
+  @override
+  Future<LibraryPage> page(
+    LibraryAlbumId album, {
+    required int offset,
+    required int limit,
+  }) => _library.page(album, offset: offset, limit: limit);
+
+  @override
+  Stream<LibraryChange> get changes => _library.changes;
+
+  @override
+  Future<LibraryFileLease> original(
+    LibraryAssetId asset, {
+    FetchProgress? onProgress,
+    CancellationToken? cancellation,
+  }) => _library.original(
+    asset,
+    onProgress: onProgress,
+    cancellation: cancellation,
+  );
+
+  @override
+  Future<Set<LibraryAssetId>> missing(Iterable<LibraryAssetId> assets) =>
+      _library.missing(assets);
+
+  @override
+  Future<Uri?> playable(LibraryAssetId asset) => _library.playable(asset);
+
+  @override
+  bool isCloudHeld(LibraryAssetId asset) => _library.isCloudHeld(asset);
+
+  @override
+  Future<void> dispose() => _library.dispose();
+}

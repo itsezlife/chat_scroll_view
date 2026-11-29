@@ -486,8 +486,9 @@ final class DemoOutboxChat {
   /// [sources] each item not prepared yet is prepared from in its publish
   /// job (`PublishSource.prepare`; the message's row and its local
   /// preview show meanwhile) and send [origins] (the picker's, by planned
-  /// send). Answers each message, or null for one the chat's capabilities
-  /// refused.
+  /// send), all of them now. Answers each message, or null for one the
+  /// chat's capabilities refused. [sendPlannedInTurn] is the pick's own
+  /// pace.
   List<OutgoingMessage?> sendPlanned(
     List<PlannedSend> sends, {
     required List<String> bodies,
@@ -495,21 +496,85 @@ final class DemoOutboxChat {
     Map<AttachItemId, PublishSource> sources = const {},
     List<List<Rect?>>? origins,
   }) {
-    if (bodies.length != sends.length) {
-      throw ArgumentError.value(bodies.length, 'bodies', 'One per send.');
-    }
+    _checkBodies(sends, bodies);
     return [
       for (final (index, send) in sends.indexed)
-        _sendOne(send, bodies[index], origins?[index], prepared, sources),
+        _commit(
+          _stage(send, prepared),
+          bodies[index],
+          origins?[index],
+          prepared,
+          sources,
+        ),
     ];
   }
 
-  OutgoingMessage? _sendOne(
+  /// [sendPlanned] at the platform's pace for a pick split into several
+  /// messages (the outbox's `appearance.batchPace`): each message goes in
+  /// once its items' previews are read ([DemoOutgoingMedia.readPreview]),
+  /// one after another, or all together once every one's are. The gap
+  /// between the rows is that read, so each row appears with its pictures
+  /// and slides in on its own.
+  ///
+  /// Answers each message as [sendPlanned] does, once the last one is in;
+  /// [onAccepted] hears of each accepted one as it goes in. A message
+  /// whose turn comes after the outbox is disposed is not sent (null).
+  Future<List<OutgoingMessage?>> sendPlannedInTurn(
+    List<PlannedSend> sends, {
+    required List<String> bodies,
+    Map<AttachItemId, PreparedMedia> prepared = const {},
+    Map<AttachItemId, PublishSource> sources = const {},
+    List<List<Rect?>>? origins,
+    void Function(OutgoingMessage message)? onAccepted,
+  }) async {
+    _checkBodies(sends, bodies);
+    final staged = <int, _StagedSend>{};
+    final messages = List<OutgoingMessage?>.filled(sends.length, null);
+    await _outbox.appearance.batchPace.run(
+      [for (var index = 0; index < sends.length; index++) index],
+      ready: (index) {
+        final stage = staged[index] = _stage(sends[index], prepared);
+        return _previewsOf(stage);
+      },
+      send: (index) {
+        if (_owner._$disposed) return;
+        final message = messages[index] = _commit(
+          staged.remove(index)!,
+          bodies[index],
+          origins?[index],
+          prepared,
+          sources,
+        );
+        if (message != null) onAccepted?.call(message);
+      },
+    );
+    return messages;
+  }
+
+  /// The longest a message of a pick waits for its previews: past it the
+  /// row goes in with what was read, its cells fetching the rest. A guard
+  /// for a thumbnail the platform fetches on demand (an asset held in the
+  /// cloud), which would hold this message and every one after it; not
+  /// the gap between the rows, which is the reads themselves.
+  static const Duration previewWait = Duration(seconds: 1);
+
+  Future<void> _previewsOf(_StagedSend stage) => Future.wait([
+    for (final item in stage.items)
+      if (item.mediaDescriptor case final descriptor?)
+        _owner.media.readPreview(descriptor),
+  ]).timeout(previewWait, onTimeout: () => const []);
+
+  static void _checkBodies(List<PlannedSend> sends, List<String> bodies) {
+    if (bodies.length != sends.length) {
+      throw ArgumentError.value(bodies.length, 'bodies', 'One per send.');
+    }
+  }
+
+  // [send]'s items as the demo knows them: a key minted for each, and its
+  // source told to the media registry, ready to be read or sent.
+  _StagedSend _stage(
     PlannedSend send,
-    String body,
-    List<Rect?>? origins,
     Map<AttachItemId, PreparedMedia> prepared,
-    Map<AttachItemId, PublishSource> sources,
   ) {
     final (attachItems, form) = switch (send) {
       PlannedSend$Single(:final item, :final form) => ([item], form),
@@ -532,6 +597,17 @@ final class DemoOutboxChat {
         );
       }
     }
+    return (send: send, minted: minted, items: items);
+  }
+
+  OutgoingMessage? _commit(
+    _StagedSend stage,
+    String body,
+    List<Rect?>? origins,
+    Map<AttachItemId, PreparedMedia> prepared,
+    Map<AttachItemId, PublishSource> sources,
+  ) {
+    final (:send, :minted, :items) = stage;
     final message = _outbox.send(
       chatId,
       send,
@@ -930,6 +1006,14 @@ final class DemoOutboxChat {
 
 /// The outbox's sender over the fake server: each attempt is one send to
 /// it, and each answer the outbox's.
+/// A planned send as the demo knows it before the outbox has it: the keys
+/// minted for its items and what each item is.
+typedef _StagedSend = ({
+  PlannedSend send,
+  Map<AttachItemId, MediaKey> minted,
+  List<DemoOutgoingItem> items,
+});
+
 final class _ServerSender
     implements OutgoingMessageSender<DemoOutgoingPayload> {
   _ServerSender(this._owner);
