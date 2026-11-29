@@ -16,7 +16,9 @@ abstract final class DemoTransfers {
   /// memory without one), told of the app's visibility by [lifecycle];
   /// [online] is the device's connectivity now, which [followNetwork]
   /// keeps feeding. An item sent unprepared is prepared through
-  /// [preparation] in its publish job.
+  /// [preparation] in its publish job. [envelope] is the OS envelope
+  /// `system` jobs run in ([platformEnvelope] unless given; none runs them
+  /// in process).
   static Future<Transfers> open({
     required PlaybackLifecycleSource lifecycle,
     required List<UploadTransport> transports,
@@ -25,11 +27,12 @@ abstract final class DemoTransfers {
     String? directory,
     HttpBytesClient? client,
     MediaPreparation? preparation,
+    TransferEnvelope? envelope,
   }) => Transfers.open(
     cache: TransferBytesCache(keyOf: MpxStack.cacheKeyOf, store: store),
     lifecycle: lifecycle,
     directory: directory,
-    envelope: switch (platformEnvelope()) {
+    envelope: switch (envelope ?? platformEnvelope()) {
       final envelope? => TransferEnvelopeSetup(
         envelope,
         config: envelopeConfig,

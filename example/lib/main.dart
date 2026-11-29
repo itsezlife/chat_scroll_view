@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/app/boot.dart';
 import 'package:chat_scroll_view_example/src/app/environment_specific/cache_directory.dart'
     as environment_specific;
 import 'package:chat_scroll_view_example/src/app/error_log.dart';
+import 'package:chat_scroll_view_example/src/app/notification_prompt_gate.dart';
 import 'package:chat_scroll_view_example/src/app/overlay_pause_observer.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/emoji_glyph_cache.dart';
@@ -300,19 +301,24 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     navigatorObservers: [_overlays, _keyboard],
     debugShowCheckedModeBanner: false,
     showPerformanceOverlay: false,
-    home: switch (widget.start) {
-      DemoStart.chat => _chat(context),
-      DemoStart.chatList => ChatListScreen(
-        journal: widget.services.journal,
-        chat: (context, entry) => _chat(
-          context,
-          kind: entry.kind,
-          title: entry.title,
-          chatId: entry.id,
-          rights: entry.rights,
+    // The first screen asks for the notification permission once it
+    // shows, as the chat list does in a product.
+    home: NotificationPromptGate(
+      prompt: widget.services.notificationPrompt,
+      child: switch (widget.start) {
+        DemoStart.chat => _chat(context),
+        DemoStart.chatList => ChatListScreen(
+          journal: widget.services.journal,
+          chat: (context, entry) => _chat(
+            context,
+            kind: entry.kind,
+            title: entry.title,
+            chatId: entry.id,
+            rights: entry.rights,
+          ),
         ),
-      ),
-    },
+      },
+    ),
   );
 
   Widget _chat(

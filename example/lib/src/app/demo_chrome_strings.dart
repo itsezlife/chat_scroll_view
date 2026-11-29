@@ -408,6 +408,27 @@ abstract final class DemoTransferStrings {
   static const String cancel = 'Отмена';
 }
 
+/// The demo's strings for the explanation that follows a refused
+/// notification permission (`NotificationPrompt`).
+abstract final class DemoNotificationStrings {
+  /// The explanation's title.
+  static const String title = 'Включите уведомления';
+
+  /// What the notification is for.
+  static const String message =
+      'Разрешите уведомления, чтобы видеть, как идёт отправка фото и видео, '
+      'когда приложение свёрнуто.';
+
+  /// The action that asks the system again.
+  static const String proceed = 'Продолжить';
+
+  /// The action that opens the settings, once the system no longer asks.
+  static const String settings = 'Настройки';
+
+  /// The dismissing action.
+  static const String later = 'Позже';
+}
+
 /// The demo's strings for the status of the user's own messages: what the
 /// time pill and the error badge say to assistive technology, and the
 /// announcements of a send's start and end.

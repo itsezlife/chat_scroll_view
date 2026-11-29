@@ -1211,7 +1211,11 @@ the package README has every duty). In order:
 1. Open one `Transfers` (mpx's engine) with its journal in a folder that
    survives restarts, and wrap it with `OutboxTransfers.of`. The system
    envelope's strings, `Info.plist` entries, Android permissions and the Play
-   declaration are `mpx_transfer`'s.
+   declaration are `mpx_transfer`'s. On Android 13 and later the envelope's
+   notification shows only once the host asked for the notification
+   permission (`TransferEnvelope.requestNotificationAccess`); nothing asks
+   by itself. The example asks when its first screen shows and, after a
+   refusal, explains and waits 1, 3, 7, then 30 days (`NotificationPrompt`).
 2. Make one `ChatOutbox<M>` with the host's `OutgoingPayloadCodec<M>`, its
    item resolver, the chat's id strategy (`SequentialServerIds` or
    `LocalIds`; only `LocalIds` keeps a failed message in place for good, and
