@@ -1,13 +1,12 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 
 /// Rebuilds [builder] with the current value of [listenable] whenever it
 /// changes.
 ///
-/// `package:listen`'s `ValueListenable` is not Flutter's type of that name
-/// (the model packages are pure Dart), so the host adapts it at the widget
-/// boundary. A change reported from layout waits for the end of the frame.
+/// A change reported from layout waits for the end of the frame. A pure-Dart
+/// seam's `package:listen` value comes in through `ValueListenableBridge`.
 class ListenValueBuilder<T> extends StatefulWidget {
   /// Builds from [listenable].
   const ListenValueBuilder({
@@ -17,7 +16,7 @@ class ListenValueBuilder<T> extends StatefulWidget {
   });
 
   /// What to follow. Its owner disposes it.
-  final listen.ValueListenable<T> listenable;
+  final ValueListenable<T> listenable;
 
   /// Builds the subtree for the current value.
   final Widget Function(BuildContext context, T value) builder;
@@ -36,7 +35,7 @@ class _ListenValueBuilderState<T> extends State<ListenValueBuilder<T>> {
   @override
   void didUpdateWidget(ListenValueBuilder<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.listenable, widget.listenable)) {
+    if (oldWidget.listenable != widget.listenable) {
       oldWidget.listenable.removeListener(_onChanged);
       widget.listenable.addListener(_onChanged);
     }
@@ -66,21 +65,4 @@ class _ListenValueBuilderState<T> extends State<ListenValueBuilder<T>> {
   @override
   Widget build(BuildContext context) =>
       widget.builder(context, widget.listenable.value);
-}
-
-/// A `package:listen` [listen.Listenable] seen as a Flutter [Listenable], to
-/// merge with the controllers that are one (`Listenable.merge`,
-/// `ListenableBuilder`).
-final class ListenableBridge implements Listenable {
-  /// Adapts [listenable].
-  const ListenableBridge(this._listenable);
-
-  final listen.Listenable _listenable;
-
-  @override
-  void addListener(VoidCallback listener) => _listenable.addListener(listener);
-
-  @override
-  void removeListener(VoidCallback listener) =>
-      _listenable.removeListener(listener);
 }

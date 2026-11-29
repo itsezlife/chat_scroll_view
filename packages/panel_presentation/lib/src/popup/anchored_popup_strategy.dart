@@ -2,10 +2,9 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
-import 'package:meta/meta.dart';
 import 'package:panel_presentation/src/controller/panel_presentation_controller.dart';
 import 'package:panel_presentation/src/kind/panel_occupancy.dart';
 import 'package:panel_presentation/src/kind/panel_presentation.dart';
@@ -81,7 +80,7 @@ final class AnchoredPopupStrategy implements PanelPresentationStrategy {
   final FocusNode? composerFocus;
 
   final PopupHover _hover;
-  final _occupancy = listen.ValueNotifier<PanelOccupancy>(PanelOccupancy.zero);
+  final _occupancy = ValueNotifier<PanelOccupancy>(PanelOccupancy.zero);
   var _disposed = false;
 
   /// The pointer rules, shared with the toggle region.
@@ -92,7 +91,7 @@ final class AnchoredPopupStrategy implements PanelPresentationStrategy {
   PanelPresentation get kind => const AnchoredPopup();
 
   @override
-  listen.ValueListenable<PanelOccupancy> get occupancy => _occupancy;
+  ValueListenable<PanelOccupancy> get occupancy => _occupancy;
 
   @override
   Widget build(BuildContext context, PanelStrategyContext view) =>

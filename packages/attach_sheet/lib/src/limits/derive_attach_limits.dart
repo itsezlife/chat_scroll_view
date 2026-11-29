@@ -4,7 +4,8 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/limits/attach_op.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:content_model/content_model.dart';
-import 'package:listen/listen.dart';
+import 'package:flutter/foundation.dart';
+import 'package:listen_bridge/listen_bridge.dart';
 
 /// The picker's attach limits of a chat's capabilities.
 extension ChatCapabilitiesAttachLimits on ChatCapabilities {
@@ -44,8 +45,7 @@ extension ChatCapabilitiesAttachLimits on ChatCapabilities {
 }
 
 /// The attach limits of a chat, live.
-extension ChatCapabilitiesAttachLimitsListenable
-    on ValueListenable<ChatCapabilities> {
+extension ChatCapabilitiesAttachLimitsListenable on ChatCapabilitiesSource {
   /// A listenable of `attachLimits` that notifies only when the limits
   /// change by `==`.
   ///
@@ -59,9 +59,11 @@ extension ChatCapabilitiesAttachLimitsListenable
   /// it is open.
   ValueListenable<AttachLimits> attachLimits({required String chatId}) {
     final correlation = ChatCorrelation(chatId: chatId);
-    return select(
-      (capabilities) => capabilities.attachLimits,
-      onValue: (_, limits) => _reportDerived(limits, correlation),
+    return ValueListenableBridge(
+      select(
+        (capabilities) => capabilities.attachLimits,
+        onValue: (_, limits) => _reportDerived(limits, correlation),
+      ),
     );
   }
 

@@ -2,6 +2,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
+import 'package:listen_bridge/listen_bridge.dart';
 import 'package:panel_pages/src/page/catalog_page.dart';
 import 'package:panel_pages/src/page/listen_value_builder.dart';
 import 'package:panel_pages/src/preview/content_preview_session.dart';
@@ -92,7 +93,7 @@ class _StickersPageState extends State<StickersPage> {
       // hidden only once known to be empty, so a page still loading them
       // does not say it has none.
       ListenValueBuilder<List<Collection>>(
-        listenable: widget.source.collections,
+        listenable: ValueListenableBridge(widget.source.collections),
         builder: (context, collections) =>
             _policy.visibleCollections(collections).isEmpty
             ? const _NothingToList()

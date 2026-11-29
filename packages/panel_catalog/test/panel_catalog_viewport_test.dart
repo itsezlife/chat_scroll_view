@@ -21,10 +21,10 @@
 library;
 
 import 'package:content_assets/content_assets.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_catalog/panel_catalog_diagnostics.dart';
 import 'package:panel_catalog/src/viewport/catalog_slot_projection.dart';
@@ -35,7 +35,7 @@ import 'support/asset_scopes.dart';
 import 'support/recording_canvas.dart';
 
 Widget _harness({
-  required listen.ValueListenable<CatalogSnapshot> snapshots,
+  required ValueListenable<CatalogSnapshot> snapshots,
   required ContentAssetScope assets,
   required PanelCatalogController controller,
   double width = 320,

@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeHintTiming;
 import 'package:content_model/content_model.dart';
-import 'package:listen/listen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:panel_shell/src/controller/event_publisher.dart';
 import 'package:panel_shell/src/controller/panel_search_state.dart';
 import 'package:panel_shell/src/diagnostics/panel_shell_op.dart';

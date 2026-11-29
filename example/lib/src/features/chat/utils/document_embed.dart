@@ -2,8 +2,8 @@ import 'dart:ui' as ui;
 
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 
 /// What the host knows about a document sent in a message: its content key,
@@ -183,7 +183,7 @@ final class DocumentEmbed implements InlineEmbed {
   /// thumbnail, or an icon row without one.
   DocumentEmbed(
     this.document, {
-    required listen.ValueListenable<DocumentRowStyle> style,
+    required ValueListenable<DocumentRowStyle> style,
     ContentEmbed? preview,
   }) : _style = style,
        _preview = preview,
@@ -197,7 +197,7 @@ final class DocumentEmbed implements InlineEmbed {
   /// The document the row shows.
   final ChatDocument document;
 
-  final listen.ValueListenable<DocumentRowStyle> _style;
+  final ValueListenable<DocumentRowStyle> _style;
   final ContentEmbed? _preview;
   bool _visible = true;
   bool _disposed = false;
@@ -404,13 +404,13 @@ final class DocumentEmbedResolver implements InlineEmbedResolver {
     required ChatDocument? Function(String id) documents,
     required InlineEmbedResolver otherwise,
     SvgDocumentPreview? previews,
-    listen.ValueListenable<DocumentRowStyle>? style,
-    listen.ValueListenable<MediaStageStyle>? stages,
+    ValueListenable<DocumentRowStyle>? style,
+    ValueListenable<MediaStageStyle>? stages,
   }) : _scope = scope,
        _documents = documents,
        _otherwise = otherwise,
        _previews = previews,
-       _style = style ?? listen.ValueNotifier(const DocumentRowStyle()),
+       _style = style ?? ValueNotifier(const DocumentRowStyle()),
        _stages = stages;
 
   /// The scheme of a document target.
@@ -420,8 +420,8 @@ final class DocumentEmbedResolver implements InlineEmbedResolver {
   final ChatDocument? Function(String id) _documents;
   final InlineEmbedResolver _otherwise;
   final SvgDocumentPreview? _previews;
-  final listen.ValueListenable<DocumentRowStyle> _style;
-  final listen.ValueListenable<MediaStageStyle>? _stages;
+  final ValueListenable<DocumentRowStyle> _style;
+  final ValueListenable<MediaStageStyle>? _stages;
 
   @override
   InlineEmbed? resolve(InlineEmbedTarget target, InlineEmbedMetrics metrics) {

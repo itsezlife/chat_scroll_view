@@ -25,7 +25,10 @@ dependencies:
   # The host side of the glyph atlas (GlyphAtlasHost).
   glyph_atlas:
     path: ../glyph_atlas
-  listen: ^1.0.1
+  # The library's pack lists and a source's collections, seen as foundation
+  # values where a builder takes them (ADR 020 rule 15).
+  listen_bridge:
+    path: ../listen_bridge
   meta: ^1.17.0
   mpx_core:
     git:
@@ -49,6 +52,9 @@ dev_dependencies:
   # Golden baselines are the CI runner's: compared and regenerated there only.
   golden_baseline:
     path: ../golden_baseline
+  # Test sources that implement content_model's CollectionSource name its
+  # signal type.
+  listen: ^1.0.1
 
 flutter:
   assets:

@@ -5,11 +5,10 @@ import 'dart:math' as math;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_catalog/panel_catalog.dart' show PanelCatalogViewport;
 import 'package:panel_pages/src/menu/catalog_menu_icons.dart';
@@ -51,12 +50,12 @@ final class ContentPreviewController {
   /// there is no blur either way.
   bool blursBackground = true;
 
-  final _open = listen.ValueNotifier<bool>(false);
+  final _open = ValueNotifier<bool>(false);
   ContentPreviewSession? _session;
   var _disposed = false;
 
   /// Whether a preview is up.
-  listen.ValueListenable<bool> get isOpen => _open;
+  ValueListenable<bool> get isOpen => _open;
 
   /// Closes the preview that is up, menu and all; true when there was one.
   bool dismiss() {
@@ -385,7 +384,7 @@ final class ContentPreviewSession implements CatalogLongPressSession {
   final AssetBackgroundHold _background;
   // The backdrop: the still under the menu and the dim. It owns the still.
   final ChromeScrimController _scrim;
-  final _open = listen.ValueNotifier<bool>(true);
+  final _open = ValueNotifier<bool>(true);
   // The menu's items while it is up, or null.
   final _menu = ValueNotifier<List<ContentPreviewAction>?>(null);
   // How far a GIF was dragged up (0 down to -[gifSwipeLimit]).
@@ -414,7 +413,7 @@ final class ContentPreviewSession implements CatalogLongPressSession {
   List<ContentPreviewAction>? get menu => _menu.value;
 
   @override
-  listen.ValueListenable<bool> get isOpen => _open;
+  ValueListenable<bool> get isOpen => _open;
 
   // --- The gesture ----------------------------------------------------------
 

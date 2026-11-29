@@ -14,11 +14,11 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_pages/testing.dart';
@@ -132,10 +132,10 @@ class _Session implements CatalogLongPressSession {
   _Session(this.log);
 
   final List<String> log;
-  final _open = listen.ValueNotifier<bool>(true);
+  final _open = ValueNotifier<bool>(true);
 
   @override
-  listen.ValueListenable<bool> get isOpen => _open;
+  ValueListenable<bool> get isOpen => _open;
 
   @override
   void update(LongPressMoveUpdateDetails details) => log.add('update');

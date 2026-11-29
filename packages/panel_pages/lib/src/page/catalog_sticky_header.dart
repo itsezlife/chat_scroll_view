@@ -1,6 +1,6 @@
 import 'dart:math' as math;
 
-import 'package:listen/listen.dart';
+import 'package:flutter/foundation.dart';
 
 /// What the sticky header reads of the catalogue's scroll.
 ///

@@ -3,8 +3,7 @@ import 'dart:math' as math;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/animation.dart' show Curves;
-import 'package:listen/listen.dart' as listen;
-import 'package:meta/meta.dart';
+import 'package:flutter/foundation.dart';
 import 'package:panel_presentation/src/diagnostics/panel_presentation_op.dart';
 import 'package:panel_presentation/src/ime/ime_input_port.dart';
 import 'package:panel_presentation/src/ime/ime_sample.dart';
@@ -82,7 +81,7 @@ final class KeyboardSlot {
   KeyboardSlot({
     required ImeInputPort ime,
     required KeyboardHeightStore heights,
-    required listen.ValueListenable<PanelWindow> window,
+    required ValueListenable<PanelWindow> window,
     required PanelClock clock,
     this.tuning = const KeyboardReplacementTuning(),
   }) : _ime = ime,
@@ -103,16 +102,14 @@ final class KeyboardSlot {
 
   final ImeInputPort _ime;
   final KeyboardHeightStore _heights;
-  final listen.ValueListenable<PanelWindow> _window;
+  final ValueListenable<PanelWindow> _window;
   final PanelClock _clock;
 
-  final _state = listen.ValueNotifier<KeyboardSlotState>(
-    KeyboardSlotState.idle,
-  );
-  final _occupancy = listen.ValueNotifier<PanelOccupancy>(PanelOccupancy.zero);
-  final _composerSafeInset = listen.ValueNotifier<double>(0);
-  final _animating = listen.ValueNotifier<bool>(false);
-  final _holdAnimating = listen.ValueNotifier<bool>(false);
+  final _state = ValueNotifier<KeyboardSlotState>(KeyboardSlotState.idle);
+  final _occupancy = ValueNotifier<PanelOccupancy>(PanelOccupancy.zero);
+  final _composerSafeInset = ValueNotifier<double>(0);
+  final _animating = ValueNotifier<bool>(false);
+  final _holdAnimating = ValueNotifier<bool>(false);
   final _changes = _ChangeSignal();
 
   late ImeSample _sample;
@@ -160,12 +157,12 @@ final class KeyboardSlot {
   // --- Published ------------------------------------------------------------
 
   /// Who holds the slot, and in which phase.
-  listen.ValueListenable<KeyboardSlotState> get state => _state;
+  ValueListenable<KeyboardSlotState> get state => _state;
 
   /// The space taken at the bottom of the window: the larger of the keyboard
   /// and the panel, safe area included. [PanelOccupancy.inlineEnd] is always
   /// zero.
-  listen.ValueListenable<PanelOccupancy> get occupancy => _occupancy;
+  ValueListenable<PanelOccupancy> get occupancy => _occupancy;
 
   /// The part of the bottom safe area the occupancy has not covered yet: what
   /// the composer still pads itself with.
@@ -173,18 +170,18 @@ final class KeyboardSlot {
   /// `max(0, safeBottom - occupancy.bottom)`, so the bottom of the window is
   /// `max(safeBottom, occupancy)` throughout, with no step and no double
   /// count.
-  listen.ValueListenable<double> get composerSafeInset => _composerSafeInset;
+  ValueListenable<double> get composerSafeInset => _composerSafeInset;
 
   /// Whether a motion is running, and so whether [advance] should be called
   /// every frame. False while a cold open waits for its start delay.
-  listen.ValueListenable<bool> get animating => _animating;
+  ValueListenable<bool> get animating => _animating;
 
   /// Whether a released occupancy hold is shrinking, and so whether
   /// [advanceHold] should be called every frame.
-  listen.ValueListenable<bool> get holdAnimating => _holdAnimating;
+  ValueListenable<bool> get holdAnimating => _holdAnimating;
 
   /// Signals whenever the extent, the state or the layout height changed.
-  listen.Listenable get changes => _changes;
+  Listenable get changes => _changes;
 
   /// The height the sheet is laid out at: fixed while the slot grows or
   /// shrinks, so the content never reflows mid-motion, and equal to the
@@ -792,6 +789,6 @@ final class _OccupancyHold implements KeyboardOccupancyHold {
 
 /// The signal behind [KeyboardSlot.changes]: `notifyListeners` is protected,
 /// so the slot reaches it through this subclass.
-final class _ChangeSignal extends listen.ChangeNotifier {
+final class _ChangeSignal extends ChangeNotifier {
   void signal() => notifyListeners();
 }

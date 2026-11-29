@@ -18,8 +18,8 @@ import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_s
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 
 final _now = DateTime(2026, 11, 27, 12);
 const _strings = ChatDenialStrings.english;
@@ -307,7 +307,7 @@ void main() {
     test("a send through the outbox starts the wait, and the outbox's send "
         'in flight is the pending send', () {
       final chat = host(DemoChatRights.slowMode);
-      final inFlight = listen.ValueNotifier(false);
+      final inFlight = ValueNotifier(false);
       addTearDown(inFlight.dispose);
       chat.followSendInFlight(inFlight);
 
@@ -332,7 +332,7 @@ void main() {
     test('outside slow mode the send in flight changes nothing', () {
       final chat = host(DemoChatRights.member);
       final before = chat.value;
-      final inFlight = listen.ValueNotifier(false);
+      final inFlight = ValueNotifier(false);
       addTearDown(inFlight.dispose);
       chat
         ..followSendInFlight(inFlight)

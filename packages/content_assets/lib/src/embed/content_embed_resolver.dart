@@ -3,7 +3,7 @@ import 'package:content_assets/src/embed/inline_embed.dart';
 import 'package:content_assets/src/preset/content_asset_presets.dart';
 import 'package:content_assets/src/scope/content_asset_scope.dart';
 import 'package:content_model/content_model.dart';
-import 'package:listen/listen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 /// An [InlineEmbedResolver] that resolves a target spelled as the storage

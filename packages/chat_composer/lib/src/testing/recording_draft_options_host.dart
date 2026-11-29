@@ -1,6 +1,7 @@
 import 'package:chat_composer/chat_composer.dart';
 import 'package:content_model/content_model.dart';
-import 'package:listen/listen.dart' as listen;
+import 'package:flutter/foundation.dart';
+import 'package:listen_bridge/listen_bridge.dart';
 
 /// A [DraftOptionsHost] that keeps every report, for tests of what the
 /// draft options overlay hands its host.
@@ -34,11 +35,11 @@ final class RecordingDraftOptionsHost implements DraftOptionsHost {
   void previewDenied(DraftLinkPart part) => _denials.add(part);
 
   @override
-  listen.ValueListenable<LinkPreviewState> chooseLink(Uri url) {
+  ValueListenable<LinkPreviewState> chooseLink(Uri url) {
     _chosen.add(url);
     return switch (resolver) {
-      final resolver? => resolver.resolve([url]),
-      null => LinkPreviewCompleter().request,
+      final resolver? => ValueListenableBridge(resolver.resolve([url])),
+      null => ValueListenableBridge(LinkPreviewCompleter().request),
     };
   }
 }

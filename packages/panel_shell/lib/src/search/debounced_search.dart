@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:listen/listen.dart';
+import 'package:flutter/foundation.dart';
 
 /// The shared search helper of pages: turns a stream of typed text into
 /// debounced searches whose stale results never surface.

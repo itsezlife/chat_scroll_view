@@ -2,13 +2,13 @@ import 'dart:ui' show Rect;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_capabilities/testing.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_outbox/src/outbox/outbox_projection.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 import '../support/note_payload_codec.dart';
@@ -106,7 +106,7 @@ void main() {
         onSent: (_) {},
         rowOf: fakeRowOf,
         clientMessageIds: clientMessageIdsFrom(),
-        capabilitiesOf: (_) => ValueNotifier(
+        capabilitiesOf: (_) => FakeChatCapabilitiesSource(
           const ChatCapabilities(
             slowMode: SlowMode.active(
               interval: Duration(seconds: 30),

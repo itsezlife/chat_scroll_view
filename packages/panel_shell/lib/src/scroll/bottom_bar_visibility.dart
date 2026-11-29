@@ -1,4 +1,4 @@
-import 'package:listen/listen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:panel_shell/src/scroll/page_scroll_activity.dart';
 
 /// Decides from [PageScrollActivity] alone whether the bottom bar is shown.

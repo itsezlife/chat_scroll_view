@@ -6,6 +6,13 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Changed (change signals are Flutter foundation's)
+
+- **Breaking:** `listen` is no longer a dependency.
+  `MessageMediaState.of` returns a Flutter foundation
+  `ValueListenable<MediaItemState>`; code that typed it as `listen`'s uses
+  foundation's.
+
 The first release ([ADR 047](../../docs/adr/047-message-media.md)). It lays
 a message's media items out, draws them, answers taps on them and animates
 their changes.

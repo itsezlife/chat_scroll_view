@@ -1,4 +1,4 @@
-import 'package:listen/listen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:panel_catalog/src/data/catalog_snapshot.dart';
 import 'package:panel_catalog/src/model/catalog_section.dart';
 
@@ -6,8 +6,8 @@ import 'package:panel_catalog/src/model/catalog_section.dart';
 /// tests: a `ValueListenable<CatalogSnapshot>` the test publishes into by
 /// hand.
 ///
-/// A `ChangeNotifier` from `package:listen`, so listeners behave as that
-/// package documents. It fetches nothing: tests push sections in with
+/// A foundation `ChangeNotifier`, so listeners behave as Flutter
+/// documents. It fetches nothing: tests push sections in with
 /// [replaceSections], one call per snapshot they want listeners, the viewport
 /// included, to hear.
 final class FakeCatalogSnapshotSource

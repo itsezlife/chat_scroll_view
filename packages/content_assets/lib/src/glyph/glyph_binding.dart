@@ -1,9 +1,8 @@
 import 'dart:ui';
 
 import 'package:content_assets/src/glyph/text_glyph_paintable.dart';
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart';
 import 'package:glyph_atlas/glyph_atlas.dart';
-import 'package:listen/listen.dart' show ChangeNotifier;
 import 'package:mpx_core/mpx_core.dart';
 
 /// The binding of a unicode glyph: a baked sprite on an atlas page, or the

@@ -1,5 +1,5 @@
 import 'package:content_model/content_model.dart';
-import 'package:listen/listen.dart';
+import 'package:flutter/foundation.dart';
 import 'package:panel_shell/src/controller/panel_search_state.dart';
 import 'package:panel_shell/src/page/page_controller_registry.dart';
 import 'package:panel_shell/src/scroll/page_scroll_activity.dart';

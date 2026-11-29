@@ -6,6 +6,14 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (change signals are Flutter foundation's)
+
+- **Breaking:** `listen` is no longer a dependency. The controller's
+  `state` and `occupancy`, the strategies' listenables, the window, the
+  keyboard slot and `ImeInputPort.samples` are Flutter foundation types; a
+  host that passed a `listen` `ValueNotifier<PanelWindow>` passes
+  foundation's, and reads `occupancy` without a bridge.
+
 ### Added (occupancy hold)
 
 - `KeyboardReplacementStrategy.holdOccupancy(shrink)` (and

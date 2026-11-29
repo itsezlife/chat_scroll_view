@@ -22,7 +22,6 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
     show BuildContext, LayoutBuilder, SizedBox, Widget;
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 
 /// What a message body needs from the chat screen besides the message: the
@@ -71,13 +70,13 @@ final class ChatBodyHost {
     StickerPlayMemory? plays,
     this.playbackFor = ChatStickerPlayback.defaultFor,
     DescribeContent? describe,
-    listen.ValueListenable<bool>? held,
+    ValueListenable<bool>? held,
     ChatMediaSizePolicy? mediaSizes,
     AutoDownloadContext? downloadContext,
-    listen.ValueListenable<MediaStageStyle>? stages,
+    ValueListenable<MediaStageStyle>? stages,
     ChatDocument? Function(String id) documents = DemoDocuments.document,
     SvgDocumentPreview? documentPreviews = DemoDocuments.previews,
-    listen.ValueListenable<DocumentRowStyle>? documentStyle,
+    ValueListenable<DocumentRowStyle>? documentStyle,
     this.media,
   }) : embedResolver = _resolverFor(
          DocumentEmbedResolver(

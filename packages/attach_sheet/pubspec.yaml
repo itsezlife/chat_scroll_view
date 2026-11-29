@@ -24,7 +24,10 @@ dependencies:
     path: ../content_model
   flutter:
     sdk: flutter
-  listen: ^1.0.1
+  # The chat's capabilities and the selection's changes, seen as foundation
+  # signals (ADR 020 rule 15).
+  listen_bridge:
+    path: ../listen_bridge
   meta: ^1.17.0
   # mpx (github.com/itsezlife/mpx), pinned to one commit as in every pubspec:
   # preparation and the camera, the media cache's keys and views, the device

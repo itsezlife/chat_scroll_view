@@ -5,7 +5,6 @@ import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_catalog/panel_catalog.dart'
     show CatalogLeafRemoveBadge, PanelCatalogViewport;
@@ -211,7 +210,7 @@ final class _GifPageKept implements PanelPageController {
     _freshOpen.addListener(_onFreshOpen);
   }
 
-  final listen.Listenable _freshOpen;
+  final Listenable _freshOpen;
   double offset = 0;
 
   void _onFreshOpen() => offset = 0;
@@ -229,7 +228,7 @@ class _GifPageState extends State<GifPage> with SingleTickerProviderStateMixin {
     () => _GifPageKept(_host.freshOpen),
   );
   late final _scroll = ScrollController(initialScrollOffset: _kept.offset);
-  final _hairline = listen.ValueNotifier<bool>(true);
+  final _hairline = ValueNotifier<bool>(true);
   var _lines = const <_Line>[];
   var _lineKey = (<Collection>[], 0.0, null as PanelStrings?, null as String?);
   // The width the lines' rows were grouped at, or null for their own.

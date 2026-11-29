@@ -1,6 +1,5 @@
 import 'package:content_model/content_model.dart';
-import 'package:listen/listen.dart';
-import 'package:meta/meta.dart';
+import 'package:flutter/foundation.dart';
 import 'package:panel_catalog/panel_catalog.dart';
 
 /// One section of the catalogue, as the page's top strip sees it.

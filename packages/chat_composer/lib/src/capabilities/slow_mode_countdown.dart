@@ -5,7 +5,7 @@ import 'package:chat_composer/src/capabilities/composer_clock.dart';
 import 'package:chat_composer/src/capabilities/composer_op.dart';
 import 'package:chat_composer/src/capabilities/composer_slow_mode_state.dart';
 import 'package:content_model/content_model.dart';
-import 'package:listen/listen.dart' as listen;
+import 'package:flutter/foundation.dart';
 
 /// Slow mode's countdown behind `ComposerController.slowMode`: reads the
 /// chat's [SlowMode] at the [clock], redraws while the wait runs, and
@@ -25,7 +25,7 @@ final class SlowModeCountdown {
   /// The chat's diagnostics correlation, read at each event.
   final ChatCorrelation Function() correlation;
 
-  final _state = listen.ValueNotifier<ComposerSlowModeState>(
+  final _state = ValueNotifier<ComposerSlowModeState>(
     ComposerSlowModeState.free,
   );
   final _edges = StreamController<ComposerSlowModeEdge>.broadcast(sync: true);
@@ -35,7 +35,7 @@ final class SlowModeCountdown {
   ComposerTimer? _tick;
 
   /// The countdown, changed on each redraw and each new value.
-  listen.ValueListenable<ComposerSlowModeState> get state => _state;
+  ValueListenable<ComposerSlowModeState> get state => _state;
 
   /// Each start and end of the countdown, as it happens (synchronously,
   /// once [state] holds the new countdown). A listener that subscribes during a running

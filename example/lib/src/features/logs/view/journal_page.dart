@@ -12,6 +12,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:listen/listen.dart' as listen;
+import 'package:listen_bridge/listen_bridge.dart';
 import 'package:share_plus/share_plus.dart';
 
 /// The Logs screen: the journal's records under a filter of level, category
@@ -299,7 +300,7 @@ class _CapabilitiesHeader extends StatelessWidget {
       textBaseline: TextBaseline.alphabetic,
     );
     return ListenValueBuilder(
-      listenable: capabilities,
+      listenable: ValueListenableBridge(capabilities),
       builder: (context, value) => Container(
         key: const ValueKey('journal-capabilities'),
         color: theme.colorScheme.surfaceContainerHigh,

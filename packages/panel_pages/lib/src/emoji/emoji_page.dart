@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:glyph_atlas/glyph_atlas.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_pages/src/atlas/glyph_atlas_host.dart';
 import 'package:panel_pages/src/atlas/glyph_plan.dart';
@@ -34,9 +34,9 @@ typedef GlyphAtlasHostFactory =
     GlyphAtlasHost Function({
       required double devicePixelRatio,
       required double glyphBoxExtent,
-      required listen.ValueListenable<bool> visible,
-      required listen.ValueListenable<bool> opening,
-      required listen.ValueListenable<bool> shown,
+      required ValueListenable<bool> visible,
+      required ValueListenable<bool> opening,
+      required ValueListenable<bool> shown,
     });
 
 /// What the emoji page keeps across being unmounted: the catalogue's controller
@@ -242,8 +242,8 @@ class EmojiPage extends StatefulWidget {
 class _EmojiPageState extends State<EmojiPage> {
   late final EmojiPageController _controller;
   late EmojiPagePolicy _policy;
-  final _stripReady = listen.ValueNotifier<bool>(true);
-  final _fieldReady = listen.ValueNotifier<bool>(true);
+  final _stripReady = ValueNotifier<bool>(true);
+  final _fieldReady = ValueNotifier<bool>(true);
   GlyphSpriteSource? _boundSource;
   BakeActivityPort? _bake;
   var _density = 0.0;

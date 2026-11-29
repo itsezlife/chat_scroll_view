@@ -211,9 +211,7 @@ final class ChatInputSet {
       late final ChatInputSet set;
       final ime = owned(ImeInput(), (ime) => ime.dispose());
       final window = owned(
-        listen.ValueNotifier<PanelWindow>(
-          const PanelWindow(width: 0, height: 0),
-        ),
+        ValueNotifier<PanelWindow>(const PanelWindow(width: 0, height: 0)),
         (window) => window.dispose(),
       );
       final text = owned(
@@ -409,7 +407,7 @@ final class ChatInputSet {
     required this.capabilities,
     required this.accessAction,
     required this.ime,
-    required listen.ValueNotifier<PanelWindow> window,
+    required ValueNotifier<PanelWindow> window,
     required ComposerTextController text,
     required this.composer,
     required this.keyboardStrategy,
@@ -601,7 +599,7 @@ final class ChatInputSet {
 
   /// Whether the chat's playback is held because a popup panel or a pack
   /// sheet is over it; the chat's embeds follow it (`ChatBodyHost.held`).
-  listen.ValueListenable<bool> get chatPlaybackHeld => _playbackHold.chatHeld;
+  ValueListenable<bool> get chatPlaybackHeld => _playbackHold.chatHeld;
 
   /// Holds the chat's playback until the claim is released: the host claims
   /// it for a pack sheet over the chat, which plays its own stickers on the
@@ -631,7 +629,7 @@ final class ChatInputSet {
 
   // The chat's selection, which back clears before the panel.
   final ChatSelectionController? _selection;
-  final listen.ValueNotifier<PanelWindow> _window;
+  final ValueNotifier<PanelWindow> _window;
   final ComposerTextController _text;
 
   final ValueNotifier<ChatEditTarget?> _editing =
@@ -669,8 +667,7 @@ final class ChatInputSet {
   /// Whether the panel is on its way to giving its slot to the keyboard while
   /// it is still on screen: search shrinks back first. The user's choice is
   /// made, so the toggle already reads as a panel that is leaving.
-  listen.ValueListenable<bool> get leavingForKeyboard =>
-      _dock.leavingForKeyboard;
+  ValueListenable<bool> get leavingForKeyboard => _dock.leavingForKeyboard;
 
   /// Whether the panel is on screen or on its way there (not on its way out).
   bool get isPanelOpening => switch (presentation.state.value) {
@@ -736,7 +733,7 @@ final class ChatInputSet {
   /// has not covered yet: the composer's bottom pad. Where the panel does not
   /// take the keyboard's place ([panelInKeyboardPlace]) the composer keeps
   /// its default pad.
-  listen.ValueListenable<double>? get composerSafeInset =>
+  ValueListenable<double>? get composerSafeInset =>
       panelInKeyboardPlace ? keyboardStrategy.composerSafeInset : null;
 
   // --- Environment ----------------------------------------------------------

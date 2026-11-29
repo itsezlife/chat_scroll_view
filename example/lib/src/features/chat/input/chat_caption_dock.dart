@@ -17,7 +17,6 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:glyph_atlas/glyph_atlas.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:panel_shell/panel_shell.dart';
 
@@ -41,7 +40,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
     VoidCallback? onDispose,
   }) {
     final ime = ImeInput();
-    final window = listen.ValueNotifier<PanelWindow>(
+    final window = ValueNotifier<PanelWindow>(
       const PanelWindow(width: 0, height: 0),
     );
     final slot = KeyboardReplacementStrategy(
@@ -86,7 +85,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
     required this.caption,
     required SoftKeyboardPort keyboard,
     required this.ime,
-    required listen.ValueNotifier<PanelWindow> window,
+    required ValueNotifier<PanelWindow> window,
     required this.slot,
     required SchedulerBakeFrameSource frames,
     required this.shell,
@@ -142,7 +141,7 @@ final class ChatCaptionDock implements AttachCaptionDock {
 
   final VoidCallback? _onDispose;
   final SoftKeyboardPort _keyboard;
-  final listen.ValueNotifier<PanelWindow> _window;
+  final ValueNotifier<PanelWindow> _window;
   final SchedulerBakeFrameSource _frames;
   late final ImeSampleFeed _feed;
   late final StreamSubscription<PanelEvent> _events;

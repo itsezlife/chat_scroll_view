@@ -1,4 +1,4 @@
-import 'package:listen/listen.dart' as listen;
+import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
@@ -41,7 +41,7 @@ final class PanelPlaybackHold {
   /// tells a swap from a motion of the panel's own. Null: no keyboard, every
   /// show moves.
   PanelPlaybackHold({
-    required listen.ValueListenable<PanelVisibility> presentation,
+    required ValueListenable<PanelVisibility> presentation,
     required PlaybackClock clock,
     bool Function()? keyboardIsUp,
   }) : _presentation = presentation,
@@ -51,13 +51,13 @@ final class PanelPlaybackHold {
     _follow();
   }
 
-  final listen.ValueListenable<PanelVisibility> _presentation;
+  final ValueListenable<PanelVisibility> _presentation;
   final PlaybackClock _clock;
   final bool Function()? _keyboardIsUp;
   // The visibility followed last: a swap is told as the panel starts to move.
   PanelVisibility _last = PanelVisibility.hidden;
   bool _swapping = false;
-  final listen.ValueNotifier<bool> _chatHeld = listen.ValueNotifier(false);
+  final ValueNotifier<bool> _chatHeld = ValueNotifier(false);
   bool _popupOver = false;
   int _claims = 0;
   bool _holdsMotion = false;
@@ -65,7 +65,7 @@ final class PanelPlaybackHold {
 
   /// Whether the chat's playback is held: a popup panel is on screen, or a
   /// claim is open.
-  listen.ValueListenable<bool> get chatHeld => _chatHeld;
+  ValueListenable<bool> get chatHeld => _chatHeld;
 
   /// Holds the chat until the claim is released (idempotent); claims count.
   /// Releasing one after [dispose] does nothing.

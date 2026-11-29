@@ -21,10 +21,11 @@ import 'package:chat_composer/src/text/mention_downgrade.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeHintTiming, PointerMenuTiming;
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart' show Clipboard;
 import 'package:flutter/widgets.dart' hide RichText;
-import 'package:listen/listen.dart' as listen;
+import 'package:listen_bridge/listen_bridge.dart';
 
 /// The input side of the composer: the entity-aware text, focus, selection,
 /// the field's scroll and height, the soft keyboard option, and the input
@@ -92,7 +93,7 @@ final class ComposerController {
        _ownsText = text == null,
        _ownsFocus = focusNode == null,
        _ownsScroll = fieldScroll == null,
-       _softKeyboard = listen.ValueNotifier(softKeyboard) {
+       _softKeyboard = ValueNotifier(softKeyboard) {
     queryKinds.forEach(registerQueryKind);
     this.text.addListener(_detectQuery);
     _detectQuery();
@@ -162,12 +163,12 @@ final class ComposerController {
   final bool _ownsText;
   final bool _ownsFocus;
   final bool _ownsScroll;
-  final listen.ValueNotifier<SoftKeyboardMode> _softKeyboard;
-  final _fieldHeight = listen.ValueNotifier<double>(0);
-  final _extent = listen.ValueNotifier<double>(0);
-  final _query = listen.ValueNotifier<ComposerInputQuery?>(null);
+  final ValueNotifier<SoftKeyboardMode> _softKeyboard;
+  final _fieldHeight = ValueNotifier<double>(0);
+  final _extent = ValueNotifier<double>(0);
+  final _query = ValueNotifier<ComposerInputQuery?>(null);
   final _keyboardRequests = _Signal();
-  final _keyboardIntent = listen.ValueNotifier<ComposerKeyboardIntent>(
+  final _keyboardIntent = ValueNotifier<ComposerKeyboardIntent>(
     ComposerKeyboardIntent.keep,
   );
   // Whether the hold under way has reopened the keyboard: requests pass.
@@ -180,12 +181,12 @@ final class ComposerController {
   void Function()? _detachClipboard;
   final _deniedGuards = <CapabilityAction, Timer>{};
   late final SlowModeCountdown _slowMode;
-  final _capabilities = listen.ValueNotifier<ComposerCapabilityState>(
+  final _capabilities = ValueNotifier<ComposerCapabilityState>(
     ComposerCapabilityState.unbound,
   );
-  listen.ValueListenable<ChatCapabilities>? _source;
-  listen.ValueListenable<_RowGroup>? _rowGroup;
-  listen.ValueListenable<SlowMode>? _slowModeGroup;
+  ChatCapabilitiesSource? _source;
+  ValueListenable<_RowGroup>? _rowGroup;
+  ValueListenable<SlowMode>? _slowModeGroup;
   final _actionDenials = <CapabilityAction, ComposerDenial>{};
   Map<String, Object>? _reportedPanel;
   ComposerDeniedForms _forms = ComposerDeniedForms.android;
@@ -560,7 +561,7 @@ final class ComposerController {
   // --- Soft keyboard ---
 
   /// Whether focusing the field may show the on-screen keyboard.
-  listen.ValueListenable<SoftKeyboardMode> get softKeyboard => _softKeyboard;
+  ValueListenable<SoftKeyboardMode> get softKeyboard => _softKeyboard;
 
   /// Sets the soft keyboard option.
   ///
@@ -594,15 +595,14 @@ final class ComposerController {
   }
 
   /// Signals each [requestKeyboard]; the field answers it. For the view.
-  listen.Listenable get keyboardRequests => _keyboardRequests;
+  Listenable get keyboardRequests => _keyboardRequests;
 
   // --- Keyboard intent ---
 
   /// What the surface over the composer asks of the keyboard now, for the
   /// host to carry out (see [ComposerKeyboardIntent]).
   /// [ComposerKeyboardIntent.keep] until a surface sets another.
-  listen.ValueListenable<ComposerKeyboardIntent> get keyboardIntent =>
-      _keyboardIntent;
+  ValueListenable<ComposerKeyboardIntent> get keyboardIntent => _keyboardIntent;
 
   /// States [intent]; the same intent again does nothing. A new
   /// [ComposerKeyboardIntent.hold] drops keyboard requests again.
@@ -632,7 +632,7 @@ final class ComposerController {
   /// A field reveals its caret after the edits typed into it, but not after
   /// the ones its controller makes: without this, a field past its maximum
   /// lines would leave the line an inserted emoji lands on out of sight.
-  listen.Listenable get caretReveals => _caretReveals;
+  Listenable get caretReveals => _caretReveals;
 
   /// Takes down the field's selection handles and toolbar (a host whose
   /// panel stands in for the keyboard, or that types into the field from
@@ -643,13 +643,13 @@ final class ComposerController {
   }
 
   /// Signals each [hideSelectionUi]; the field answers it. For the view.
-  listen.Listenable get selectionUiHides => _selectionUiHides;
+  Listenable get selectionUiHides => _selectionUiHides;
 
   // --- Field geometry ---
 
   /// The height of the field as last reported, zero before the first report.
   /// The host feeds it, with the other extents, to the chat bottom padding.
-  listen.ValueListenable<double> get fieldHeight => _fieldHeight;
+  ValueListenable<double> get fieldHeight => _fieldHeight;
 
   /// Reports the laid-out [height] of the field. Called by the field.
   void reportFieldHeight(double height) {
@@ -666,7 +666,7 @@ final class ComposerController {
   /// animation. The composer imports no inset type; the host adds the bottom
   /// band itself (the larger of the safe area and the presentation's
   /// occupancy), which it knows without waiting for a layout.
-  listen.ValueListenable<double> get extent => _extent;
+  ValueListenable<double> get extent => _extent;
 
   /// Reports the laid-out [height] of the composer view. Called by the view.
   void reportExtent(double height) {
@@ -696,7 +696,7 @@ final class ComposerController {
   /// The token at the caret that a registered kind recognises, or null.
   ///
   /// A signal means the token, its kind or its anchor changed.
-  listen.ValueListenable<ComposerInputQuery?> get query => _query;
+  ValueListenable<ComposerInputQuery?> get query => _query;
 
   /// The registered kinds, in registration order.
   List<ComposerQueryKind> get queryKinds => List.unmodifiable(_kinds);
@@ -831,8 +831,7 @@ final class ComposerController {
   /// [ComposerCapabilityState.unbound] until a view binds capabilities
   /// ([bindCapabilities]); it changes on each new value of the groups it
   /// reads (a slow mode tick is not one).
-  listen.ValueListenable<ComposerCapabilityState> get capabilities =>
-      _capabilities;
+  ValueListenable<ComposerCapabilityState> get capabilities => _capabilities;
 
   /// Follows [source], the chat's capabilities, drawn in [forms]: called by
   /// the view while it is mounted, with each new source or forms.
@@ -844,7 +843,7 @@ final class ComposerController {
   /// actions, the chat's message budget and slow mode's countdown,
   /// redrawn at the forms' refresh. Null unbinds.
   void bindCapabilities(
-    listen.ValueListenable<ChatCapabilities>? source, {
+    ChatCapabilitiesSource? source, {
     required ComposerDeniedForms forms,
     required bool Function(ComposerPanelId panel) hostBuilds,
   }) {
@@ -864,16 +863,20 @@ final class ComposerController {
       _capabilities.value = ComposerCapabilityState.unbound;
       return;
     }
-    _rowGroup = source.select(
-      (c) => (
-        writeAccess: c.writeAccess,
-        sending: c.sending,
-        messageLength: c.limits.messageLength,
-        slowModeActive: c.slowMode.isActive,
+    // The groups are the seam's own selections, seen as foundation values.
+    _rowGroup = ValueListenableBridge(
+      source.select(
+        (c) => (
+          writeAccess: c.writeAccess,
+          sending: c.sending,
+          messageLength: c.limits.messageLength,
+          slowModeActive: c.slowMode.isActive,
+        ),
       ),
     )..addListener(_onRowGroup);
-    final slowMode = _slowModeGroup = source.select((c) => c.slowMode)
-      ..addListener(_onSlowModeGroup);
+    final slowMode = _slowModeGroup = ValueListenableBridge(
+      source.select((c) => c.slowMode),
+    )..addListener(_onSlowModeGroup);
     _trackSlowMode(slowMode.value);
     _onRowGroup();
   }
@@ -1026,7 +1029,7 @@ final class ComposerController {
   /// value from the host (slow mode cleared, a bypass); the countdown ends
   /// at the next send time without one. No timer runs while slow mode
   /// holds nothing or nothing is bound.
-  listen.ValueListenable<ComposerSlowModeState> get slowMode => _slowMode.state;
+  ValueListenable<ComposerSlowModeState> get slowMode => _slowMode.state;
 
   /// Each start and end of slow mode's countdown, as it happens: what a
   /// view announces (politely). A listener that subscribes during a
@@ -1131,7 +1134,7 @@ final class _ClipboardField implements RichClipboardField {
 /// The signal behind [ComposerController.keyboardRequests] and
 /// [ComposerController.caretReveals]: `notifyListeners` is protected, so the
 /// controller reaches it through this subclass.
-final class _Signal extends listen.ChangeNotifier {
+final class _Signal extends ChangeNotifier {
   void signal() => notifyListeners();
 }
 

@@ -3,9 +3,9 @@ import 'dart:ui';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_assets/testing.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glyph_atlas/testing.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 
@@ -246,7 +246,7 @@ void main() {
           scope: scope,
           content: _sticker,
           preset: preset ?? _preset,
-          stages: listen.ValueNotifier(stages),
+          stages: ValueNotifier(stages),
         );
         addTearDown(embed.dispose);
         return embed;
@@ -271,7 +271,7 @@ void main() {
       });
 
       test('follows a change of the style, telling its listeners', () {
-        final style = listen.ValueNotifier(stages);
+        final style = ValueNotifier(stages);
         final embed = ContentEmbed(
           scope: scope,
           content: _sticker,
@@ -326,7 +326,7 @@ void main() {
           scope: scope,
           content: _sticker,
           preset: _preset,
-          stages: listen.ValueNotifier(
+          stages: ValueNotifier(
             stages.copyWith(
               outlineShimmer: const OutlineShimmer(
                 sweep: Duration(milliseconds: 1000),
@@ -354,7 +354,7 @@ void main() {
           scope: scope,
           content: _sticker,
           preset: _preset,
-          stages: listen.ValueNotifier(
+          stages: ValueNotifier(
             stages.copyWith(
               outlineShimmer: const OutlineShimmer(
                 sweep: Duration(milliseconds: 1000),
@@ -533,7 +533,7 @@ void main() {
     });
 
     test('holds while the host holds its surface, and plays on after', () {
-      final hold = listen.ValueNotifier<bool>(true);
+      final hold = ValueNotifier<bool>(true);
       addTearDown(hold.dispose);
       final embed = ContentEmbed(
         scope: scope,
@@ -709,19 +709,19 @@ void main() {
 }
 
 // Counts its listeners, so a test sees an embed let go of it.
-final class _Counted extends listen.ValueNotifier<bool> {
+final class _Counted extends ValueNotifier<bool> {
   _Counted() : super(false);
 
   int listeners = 0;
 
   @override
-  void addListener(listen.VoidCallback listener) {
+  void addListener(VoidCallback listener) {
     listeners++;
     super.addListener(listener);
   }
 
   @override
-  void removeListener(listen.VoidCallback listener) {
+  void removeListener(VoidCallback listener) {
     listeners--;
     super.removeListener(listener);
   }

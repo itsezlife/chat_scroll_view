@@ -1,5 +1,5 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:panel_shell/panel_shell.dart';
 
@@ -19,7 +19,7 @@ final class FakePresentationStrategy implements PanelPresentationStrategy {
     this.kind, {
     PanelOccupancy initialOccupancy = PanelOccupancy.zero,
     this.autoSettle = false,
-  }) : _occupancy = listen.ValueNotifier<PanelOccupancy>(initialOccupancy);
+  }) : _occupancy = ValueNotifier<PanelOccupancy>(initialOccupancy);
 
   @override
   final PanelPresentation kind;
@@ -27,7 +27,7 @@ final class FakePresentationStrategy implements PanelPresentationStrategy {
   /// Whether to settle every moving build on the next frame.
   final bool autoSettle;
 
-  final listen.ValueNotifier<PanelOccupancy> _occupancy;
+  final ValueNotifier<PanelOccupancy> _occupancy;
 
   /// The context of the latest build, or null before the first.
   PanelStrategyContext? lastContext;
@@ -38,7 +38,7 @@ final class FakePresentationStrategy implements PanelPresentationStrategy {
   bool _disposed = false;
 
   @override
-  listen.ValueListenable<PanelOccupancy> get occupancy => _occupancy;
+  ValueListenable<PanelOccupancy> get occupancy => _occupancy;
 
   /// The occupancy being published; assign to publish another.
   PanelOccupancy get published => _occupancy.value;

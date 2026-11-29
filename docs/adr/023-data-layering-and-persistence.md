@@ -63,6 +63,15 @@ package uses Flutter foundation's own family for its seams, `chat_ui` first
 ([ADR 020](020-package-topology.md) rule 15); a `listen` signal crossing into
 one is adapted at that boundary.
 
+(2026-11-29, feedback ticket M14) Done for every Flutter package, here and in
+mpx: their own signals are foundation's, and a pure-Dart seam's signal is
+adapted where a Flutter one is needed by `listen_bridge`'s
+`ListenableBridge` / `ValueListenableBridge`, which replace the example's own
+`ListenableBridge` ([ADR 020](020-package-topology.md), amendment of that
+date). The *Reactivity* row and the table below describe the pure-Dart
+packages; the "one builder per package" row still holds for the packages that
+keep a `ListenValueBuilder`, now over foundation's `ValueListenable`.
+
 | Was | Is |
 | --- | --- |
 | `Observable`, `ObservableListener` | `Listenable`, `VoidCallback` |
@@ -98,8 +107,8 @@ adapter; each is handled where the state is owned.
   names. A file that imports Flutter imports `package:listen/listen.dart as
   listen` and writes `listen.ValueListenable<T>`; a pure-Dart file imports it
   unprefixed. A `package:listen` type is not accepted where Flutter's is
-  expected (`ListenableBuilder`, `Listenable.merge` of Flutter): the host
-  adapts at the boundary (the example's `ListenableBridge`).
+  expected (`ListenableBuilder`, `Listenable.merge` of Flutter): the consumer
+  adapts at the boundary (`listen_bridge`).
 
 **Typed events** (scroll events, panel events, scroll activity, result
 counts) are synchronous broadcast `Stream`s, not listenables: `listen`

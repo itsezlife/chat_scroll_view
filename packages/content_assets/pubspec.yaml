@@ -16,7 +16,6 @@ dependencies:
     sdk: flutter
   glyph_atlas:
     path: ../glyph_atlas
-  listen: ^1.0.1
   meta: ^1.17.0
   # mpx is consumed from git, pinned to one commit (see the root pubspec).
   mpx_core:

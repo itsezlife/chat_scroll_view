@@ -3,9 +3,9 @@ import 'dart:math' as math;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_pages/src/overlay/chrome_overlay_scopes.dart';
 import 'package:panel_pages/src/policy/catalog_page_policy.dart';
 import 'package:panel_shell/panel_shell.dart';
@@ -503,13 +503,13 @@ final class EmojiToneSession implements CatalogLongPressSession {
   var _tracking = false;
   var _closing = false;
   OverlayEntry? _entry;
-  final _open = listen.ValueNotifier<bool>(true);
+  final _open = ValueNotifier<bool>(true);
   final _changed = ValueNotifier<int>(0);
 
   bool get _compound => rowOptions != null;
 
   @override
-  listen.ValueListenable<bool> get isOpen => _open;
+  ValueListenable<bool> get isOpen => _open;
 
   @override
   void update(LongPressMoveUpdateDetails details) {

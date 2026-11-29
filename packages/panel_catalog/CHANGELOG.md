@@ -6,6 +6,14 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (change signals are Flutter foundation's)
+
+- **Breaking:** `listen` is no longer a dependency.
+  `PanelCatalogViewport.snapshots` is a Flutter foundation
+  `ValueListenable<CatalogSnapshot>` and `FakeCatalogSnapshotSource` a
+  foundation `ChangeNotifier`. A host publishing snapshots through a `listen`
+  notifier publishes them through foundation's `ValueNotifier`.
+
 - The outline shimmer crosses the screen (`CatalogLeafPainter.beginPass`
   takes it), so the cells draw one band, not one each.
 

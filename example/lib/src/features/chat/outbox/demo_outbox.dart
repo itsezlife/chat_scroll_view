@@ -15,7 +15,8 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_
 import 'package:content_assets/content_assets.dart'
     show ContentKeyMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
+import 'package:flutter/foundation.dart'
+    show Listenable, ValueListenable, ValueNotifier;
 import 'package:l/l.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
@@ -500,7 +501,7 @@ final class DemoOutboxChat {
   }
 
   /// Whether a send of the chat is in flight; see [ChatOutbox.sendInFlight].
-  listen.ValueListenable<bool> get sendInFlight => _outbox.sendInFlight(chatId);
+  ValueListenable<bool> get sendInFlight => _outbox.sendInFlight(chatId);
 
   /// Sends [body] (its [extras] beside it) as a text message; null when the
   /// chat's capabilities refuse it.

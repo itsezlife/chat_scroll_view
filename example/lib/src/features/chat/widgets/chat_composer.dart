@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_suggesti
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart' hide RichText;
+import 'package:listen_bridge/listen_bridge.dart';
 
 /// The chat's composer island: a [ComposerView] over the chat's
 /// [ChatInputSet].
@@ -211,10 +212,10 @@ class _ChatComposerState extends State<ChatComposer> {
         composer.text,
         _input.editing,
         _input.busy,
-        ListenableBridge(_input.leavingForKeyboard),
-        ListenableBridge(_input.presentation.state),
-        ListenableBridge(_input.shell.selectedPageId),
-        ListenableBridge(composer.query),
+        _input.leavingForKeyboard,
+        _input.presentation.state,
+        _input.shell.selectedPageId,
+        composer.query,
         ListenableBridge(_input.linkPreview.card),
       ]),
       builder: (context, _) {

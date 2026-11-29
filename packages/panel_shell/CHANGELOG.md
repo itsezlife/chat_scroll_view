@@ -6,6 +6,13 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (change signals are Flutter foundation's)
+
+- **Breaking:** `listen` is no longer a dependency. `PanelShellController`'s
+  `selectedPageId` and `search`, `PanelPageHost`, the bottom bar visibility
+  and the debounced search are Flutter foundation types; a host merges them
+  with its own listenables directly instead of bridging them.
+
 ### Fixed (tab hint goes with the bar)
 
 - A dimmed tab's hint fades out on the bar's own motion as the bar slides

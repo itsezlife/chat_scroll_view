@@ -134,7 +134,7 @@ requirements: `PanelCatalogViewport` takes `snapshots`, `assets` and
   transitions. The package depends on no chrome or design-system package: a
   page that has foundation tokens maps them onto this class in one place
 - **Data** — an immutable `CatalogSnapshot` (sections) published through a
-  `ValueListenable<CatalogSnapshot>` from `package:listen`, one notification per
+  Flutter foundation `ValueListenable<CatalogSnapshot>`, one notification per
   logical mutation (assign the final snapshot once); fetch stays in the
   owner. `package:panel_catalog/testing.dart` has `FakeCatalogSnapshotSource`
   and `FakeCatalogScrollPosition`
@@ -187,7 +187,7 @@ requirements: `PanelCatalogViewport` takes `snapshots`, `assets` and
 
 | The host provides | The host must not |
 | --- | --- |
-| The three required inputs of `PanelCatalogViewport`: a `ValueListenable<CatalogSnapshot>` from `package:listen` (`snapshots`), an `AssetCacheScope` (`assets`) and a `PanelCatalogController`. | Mount two viewports on one controller: it holds one position and a second attach replaces the first without telling it. |
+| The three required inputs of `PanelCatalogViewport`: a foundation `ValueListenable<CatalogSnapshot>` (`snapshots`), an `AssetCacheScope` (`assets`) and a `PanelCatalogController`. | Mount two viewports on one controller: it holds one position and a second attach replaces the first without telling it. |
 | A `ValueListenable<CatalogSnapshot>` and a `PanelCatalogController` (the host creates and disposes both) | Mutate a published snapshot or notify once per leaf: publish a new snapshot per logical mutation |
 | Listeners on `controller.events` for chrome that follows scrolling, and `PanelCatalogCurrentSectionChanged` / `controller.currentSection` for a strip that shows the section the user is in | Call the controller's `attach` / `detach` / `publish`: they belong to the viewport |
 | A `ContentAssetScope` (host-created and disposed) whose `glyphSource` is an atlas planning every glyph the data source shows, baked at `PanelCatalogViewport.largestGlyphBox` of the layouts it serves; on the web no source (glyphs drawn as text) | Expect a glyph outside the atlas to draw as text: it stays a placeholder; build a second atlas for a section with other cell sizes |

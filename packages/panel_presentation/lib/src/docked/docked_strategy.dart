@@ -1,10 +1,10 @@
 import 'dart:async';
 
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart' show DragStartBehavior;
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_presentation/src/controller/panel_presentation_controller.dart';
 import 'package:panel_presentation/src/docked/docked_style.dart';
 import 'package:panel_presentation/src/kind/panel_occupancy.dart';
@@ -68,14 +68,14 @@ final class DockedStrategy implements PanelPresentationStrategy {
   /// The composer's focus node, or null.
   final FocusNode? composerFocus;
 
-  final _occupancy = listen.ValueNotifier<PanelOccupancy>(PanelOccupancy.zero);
+  final _occupancy = ValueNotifier<PanelOccupancy>(PanelOccupancy.zero);
   var _disposed = false;
 
   @override
   PanelPresentation get kind => const Docked();
 
   @override
-  listen.ValueListenable<PanelOccupancy> get occupancy => _occupancy;
+  ValueListenable<PanelOccupancy> get occupancy => _occupancy;
 
   @override
   Widget build(BuildContext context, PanelStrategyContext view) =>

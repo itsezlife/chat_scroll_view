@@ -3,7 +3,6 @@ import 'dart:math' as math;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_shell/src/controller/panel_shell_controller.dart';
 import 'package:panel_shell/src/event/panel_event.dart';
 import 'package:panel_shell/src/input/panel_announcer.dart';
@@ -164,7 +163,7 @@ class _PanelShellState extends State<PanelShell> {
   );
   final _tabLinks = PanelTabLinks();
   // The page whose hint is up, with its text.
-  final _hint = listen.ValueNotifier<({String pageId, String text})?>(null);
+  final _hint = ValueNotifier<({String pageId, String text})?>(null);
   Timer? _hintTimer;
   final _dragging = ValueNotifier<bool>(false);
   late final _barVisibility = BottomBarVisibility(

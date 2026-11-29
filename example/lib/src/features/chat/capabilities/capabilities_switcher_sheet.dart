@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/capabilities_switcher.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:listen_bridge/listen_bridge.dart';
 
 /// The debug switcher: a sheet of the chat's rights, each flipped live
 /// through a [CapabilitiesSwitcher].
@@ -83,7 +84,7 @@ class CapabilitiesSwitcherSheet extends StatelessWidget {
       child: Text(title, style: heading),
     );
     return ListenValueBuilder<ChatCapabilities>(
-      listenable: switcher.host.capabilities,
+      listenable: ValueListenableBridge(switcher.host.capabilities),
       builder: (context, value) => ConstrainedBox(
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(context).height * 0.8,

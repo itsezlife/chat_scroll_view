@@ -4,8 +4,9 @@ import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_link_preview.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' hide RichText;
-import 'package:listen/listen.dart' as listen;
+import 'package:listen_bridge/listen_bridge.dart';
 import 'package:message_media/message_media.dart';
 
 /// The operations of the `overlay` diagnostics events the chat's wiring of
@@ -178,8 +179,8 @@ final class ChatDraftOptions implements DraftOptionsHost {
   void previewDenied(DraftLinkPart part) {}
 
   @override
-  listen.ValueListenable<LinkPreviewState> chooseLink(Uri url) =>
-      linkPreview.lookUp(url);
+  ValueListenable<LinkPreviewState> chooseLink(Uri url) =>
+      ValueListenableBridge(linkPreview.lookUp(url));
 
   // --- Wiring --------------------------------------------------------------
 

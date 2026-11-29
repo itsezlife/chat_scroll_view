@@ -11,8 +11,8 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/animation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:panel_presentation/testing.dart';
 
@@ -24,14 +24,14 @@ void main() {
   late RecordingDiagnostics diagnostics;
   late FakeImeInput ime;
   late ManualPanelClock clock;
-  late listen.ValueNotifier<PanelWindow> window;
+  late ValueNotifier<PanelWindow> window;
   late KeyboardSlot slot;
 
   setUp(() async {
     diagnostics = RecordingDiagnostics.install();
     ime = FakeImeInput();
     clock = ManualPanelClock();
-    window = listen.ValueNotifier(const PanelWindow(width: 400, height: 800));
+    window = ValueNotifier(const PanelWindow(width: 400, height: 800));
     final heights = await KeyboardHeightStore.open(FakeKeyValueStore());
     slot = KeyboardSlot(
       ime: ime,

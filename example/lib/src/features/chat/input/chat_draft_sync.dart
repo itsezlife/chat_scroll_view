@@ -2,11 +2,11 @@ import 'dart:async';
 import 'dart:developer' as dev;
 
 import 'package:chat_composer/chat_composer.dart';
-import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_draft_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_link_preview.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:flutter/foundation.dart';
+import 'package:listen_bridge/listen_bridge.dart';
 
 /// Keeps one chat's [ChatDraftStore] record equal to its composer: written a
 /// moment after the text, the edit target or the link preview's draft fields

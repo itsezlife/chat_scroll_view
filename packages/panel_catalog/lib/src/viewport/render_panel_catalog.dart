@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart';
@@ -12,7 +13,6 @@ import 'package:flutter/services.dart'
         PointerEnterEventListener,
         PointerExitEventListener;
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart' show AutoDownloadContext;
 import 'package:panel_catalog/src/data/catalog_snapshot.dart';
 import 'package:panel_catalog/src/model/catalog_leaf.dart';
@@ -248,7 +248,7 @@ class RenderPanelCatalog extends RenderBox
   /// Leaf callbacks are forwarded to [CatalogLeafPointer] while attached;
   /// null long-press start disables the long-press recognizer.
   RenderPanelCatalog({
-    required listen.ValueListenable<CatalogSnapshot> snapshots,
+    required ValueListenable<CatalogSnapshot> snapshots,
     required ContentAssetScope assets,
     required double devicePixelRatio,
     required PanelCatalogController controller,
@@ -329,12 +329,12 @@ class RenderPanelCatalog extends RenderBox
   // --- Configuration --------------------------------------------------------
 
   /// Authoritative catalog contents. Reprojected when the snapshot
-  /// [listen.ValueListenable] signals while attached.
+  /// [ValueListenable] signals while attached.
   ///
   /// Swapping while attached moves the listener to the new source and marks
   /// layout+paint dirty. The previous source is unsubscribed first.
-  listen.ValueListenable<CatalogSnapshot> _snapshots;
-  set snapshots(listen.ValueListenable<CatalogSnapshot> value) {
+  ValueListenable<CatalogSnapshot> _snapshots;
+  set snapshots(ValueListenable<CatalogSnapshot> value) {
     if (_snapshots == value) return;
     if (attached) {
       _snapshots.removeListener(_onDataChanged);

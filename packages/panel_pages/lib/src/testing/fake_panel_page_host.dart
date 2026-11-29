@@ -1,8 +1,8 @@
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
     show BuildContext, State, StatefulWidget, Widget;
-import 'package:listen/listen.dart';
 import 'package:panel_shell/panel_shell.dart';
 import 'package:panel_shell/testing.dart';
 

@@ -3,7 +3,7 @@ import 'dart:developer' show Timeline;
 import 'dart:ui' as ui;
 
 import 'package:content_model/content_model.dart';
-import 'package:listen/listen.dart' as listen;
+import 'package:flutter/foundation.dart';
 import 'package:mpx_core/frame_pool.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_presentation/panel_presentation.dart';
@@ -117,7 +117,7 @@ abstract final class LabMediaTrace {
   /// line as it shows and at +0, +1 and +2 s after it hides. Returns the
   /// stop.
   static void Function() watchPanel(
-    listen.ValueListenable<PanelVisibility> visibility,
+    ValueListenable<PanelVisibility> visibility,
   ) {
     var last = visibility.value;
     final timers = <Timer>[];
