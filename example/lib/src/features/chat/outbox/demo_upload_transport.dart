@@ -14,8 +14,8 @@ final class DemoUploadTransport implements UploadTransport {
   /// A transport that answers each call after [latency], in parts of
   /// [partBytes].
   DemoUploadTransport({
-    this.latency = const Duration(milliseconds: 300),
-    int partBytes = 256 * 1024,
+    this.latency = const Duration(milliseconds: 150),
+    int partBytes = 512 * 1024,
   }) : capabilities = UploadCapabilities(
          partSize: (_) => partBytes,
          resume: const UploadResume.unlimited(),
