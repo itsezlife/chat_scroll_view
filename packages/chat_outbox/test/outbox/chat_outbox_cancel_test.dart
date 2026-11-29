@@ -366,7 +366,7 @@ void main() {
             .items,
         isEmpty,
       );
-      // The job joined the end of its ordering group: so does its row.
+      // It publishes what it has left as if sent now: its row goes to the end.
       expect(tail.provisional, ['cm2', 'cm1']);
       expect(diagnostics.whereOp(OutboxOp.awaitingOwner), [
         isChatEvent(

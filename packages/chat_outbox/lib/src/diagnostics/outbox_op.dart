@@ -107,8 +107,9 @@ enum OutboxOp implements DiagnosticOp {
 
   /// The chat publisher called the host's sender (info): `attempt` within
   /// the publish call (from 1), `proposedId` when the strategy proposes one,
-  /// and `remoteRefs`, the items it passed; the row's position as the
-  /// scroll id.
+  /// and `remoteRefs`, the items it passed; `waitedForTurn` on a first
+  /// attempt that waited for the chat's call before it; the row's position
+  /// as the scroll id.
   publishAttempt,
 
   /// The server's next id was not the proposed one (warning): `attempt`, the

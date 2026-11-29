@@ -472,7 +472,9 @@ final class ChatOutbox<M> {
       payload: _codec.encode(payload),
       publisher: publisherId,
       idempotencyKey: clientMessageId,
-      orderingGroup: chatId,
+      // No ordering group: a message publishes once it is ready, so a text
+      // does not wait for an earlier message's uploads. The chat publisher
+      // keeps the sender calls of a chat in that order, one at a time.
     );
     final jobId = _transfers.publish(request);
     _reportJobCreated(request, correlation, jobId);
@@ -496,8 +498,7 @@ final class ChatOutbox<M> {
     } on Object {
       // The host's row builder (or its data source) threw, so no row holds
       // the message: a job left behind would wait at publish for a message
-      // that never comes, and hold every later job of the chat's ordering
-      // group behind it.
+      // that never comes, holding the chat's line of sender calls behind it.
       _transfers.cancel(jobId);
       rethrow;
     }
@@ -1077,8 +1078,7 @@ final class ChatOutbox<M> {
 
   /// [message]'s job [jobId] lost its last item and waits for the outbox:
   /// a message with text publishes it alone, its row moving to the end of
-  /// the tail as the job joins the end of its ordering group; one
-  /// without is cancelled. Reports `awaitingOwner`.
+  /// the tail, as a message sent now would be; one without is cancelled. Reports `awaitingOwner`.
   void _awaitingOwner(
     OutgoingMessage message,
     PublishJobId jobId, {
@@ -1126,9 +1126,9 @@ final class ChatOutbox<M> {
 
   // --- Retry and delete ------------------------------------------------------
 
-  /// Moves the row of [clientMessageId] to the end of the tail, as its job
-  /// joins the end of the ordering group: a held row comes back as a new row
-  /// there, built from the message as it is now.
+  /// Moves the row of [clientMessageId] to the end of the tail, as a message
+  /// sent now would be: a held row comes back as a new row there, built from
+  /// the message as it is now.
   void _moveToEnd(ChatId chatId, ClientMessageId clientMessageId) {
     final strategy = _$strategies[chatId];
     final message = _projection.lookup(chatId, clientMessageId);
@@ -1148,8 +1148,8 @@ final class ChatOutbox<M> {
 
   /// Retries the failed message [clientMessageId] of [chatId] (the message
   /// menu's Retry): its job repeats only what failed, and its row moves to
-  /// the end of the tail, below every other row, as the job joins the end of
-  /// the chat's ordering group.
+  /// the end of the tail, below every other row, as a message sent now would
+  /// be; it publishes once what failed is done again.
   ///
   /// | Failed at | Repeats |
   /// | --- | --- |

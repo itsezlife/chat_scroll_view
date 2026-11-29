@@ -322,7 +322,7 @@ void main() {
           fields: {
             'durability': TransferDurability.system,
             'failurePolicy': PublishFailurePolicy.wholeJob,
-            'orderingGroup': true,
+            'orderingGroup': false,
             'prepare': 1,
             'prepared': 0,
             'remote': 1,
