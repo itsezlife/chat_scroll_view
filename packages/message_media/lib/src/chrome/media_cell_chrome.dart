@@ -68,6 +68,7 @@ class MediaCellChrome extends StatefulWidget {
     this.selectionProgress,
     this.downloadContext,
     this.correlation = ChatCorrelation.none,
+    this.leaving = false,
     super.key,
   });
 
@@ -101,6 +102,9 @@ class MediaCellChrome extends StatefulWidget {
 
   /// The ids the chrome's events name.
   final ChatCorrelation correlation;
+
+  /// Whether the cell is fading out of the layout: it draws no options.
+  final bool leaving;
 
   /// The cell itself.
   final Widget child;
@@ -250,6 +254,7 @@ class _MediaCellChromeState extends State<MediaCellChrome>
         final MediaBlock$LinkPreview card => card.smallMedia,
         _ => false,
       },
+      leaving: widget.leaving,
     );
     final reveal = _covers ? _reveal : kAlwaysCompleteAnimation;
     final watchBar = widget.slots.watchBar;

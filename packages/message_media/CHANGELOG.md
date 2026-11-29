@@ -6,6 +6,26 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Changed (file rows)
+
+- Every file row draws its box. A picture row whose picture is not drawn
+  (still loading, or a form no decoder reads) shows the box fill in the
+  thumbnail's corners with the file disc on it, where it drew an empty
+  square; the status control on a disc takes the disc's colours
+  (`MediaFileRowColors`, passed as `fileRowColors` to
+  `MessageMediaBubbleLayout`, `MessageMediaTransition` and
+  `MessageMediaView`; `MediaRowCell.discIconColor` and `boxColor`). The
+  disc's glyph is a filled page.
+- Android rows: the disc 12 from the bubble's edge and the text 53 after it
+  (`leading` x 10, `textLeft` 63), a thumbnail 2 from the edge (x 0,
+  `textLeft` 96); the thumbnails of a stack touch (`groupedThumbnail` 86
+  high). Hosts that read these metrics see the new values.
+- A tap on a file row whose control offers download downloads it
+  (`MediaGesturePolicy.actionOf` `fileRow`); a loading row does nothing on
+  Android.
+- A cell fading out of the layout draws no options affordance
+  (`MediaOptionsPlacement.affordanceOf` `leaving`, `MediaCellChrome.leaving`).
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency.

@@ -73,8 +73,9 @@ void main() {
 
   Future<ChatMediaHost> pump(
     WidgetTester tester,
-    List<DemoMediaMessage> messages,
-  ) async {
+    List<DemoMediaMessage> messages, {
+    String sender = 'Alice',
+  }) async {
     final media = ChatMediaHost(
       chatId: 'chat-1',
       resolver: resolver,
@@ -88,7 +89,7 @@ void main() {
     final controller = ChatScrollController()..jumpTo(messages.length - 1);
     final source = _Source([
       for (final (id, message) in messages.indexed)
-        message.toMessage(id: id, sender: 'Alice', time: DateTime.utc(2026)),
+        message.toMessage(id: id, sender: sender, time: DateTime.utc(2026)),
     ]);
     addTearDown(selection.dispose);
     addTearDown(controller.dispose);
@@ -289,5 +290,37 @@ void main() {
         expect(item.descriptor.mimeType, isNotNull, reason: '$id.$index');
       }
     }
+  });
+
+  testWidgets('a file row\'s box takes the bubble\'s side: on an outgoing '
+      'bubble its disc is the bubble\'s text colour and its icon the '
+      'bubble\'s colour; on an incoming one the accent and white', (
+    tester,
+  ) async {
+    MediaFileDisc discOf(String id) => tester.widget<MediaFileDisc>(
+      find.descendant(of: cellOf(id), matching: find.byType(MediaFileDisc)),
+    );
+    const file = (
+      descriptor: ContentDescriptor(
+        key: ContentKey.document('notes'),
+        fileName: 'notes.txt',
+        byteSize: 120,
+      ),
+      kind: MediaItemKind.file,
+      spoiler: false,
+    );
+    await pump(tester, [
+      const DemoMediaMessage(parts: [file]),
+    ], sender: 'gnprice');
+    final bubble = tester.widget<DemoMediaBubble>(find.byType(DemoMediaBubble));
+    expect(bubble.isOutgoing, isTrue);
+    expect(discOf('0.0').color, bubble.textStyle.color);
+    expect(discOf('0.0').iconColor, bubble.color);
+
+    await pump(tester, [
+      const DemoMediaMessage(parts: [file]),
+    ]);
+    expect(discOf('0.0').color, const ChromePalette.dark().accent);
+    expect(discOf('0.0').iconColor, const Color(0xFFFFFFFF));
   });
 }

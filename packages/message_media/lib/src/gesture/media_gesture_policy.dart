@@ -82,6 +82,8 @@ final class MediaHoverLook {
 /// | Tap on a sending item ([sendingTap]) | the picture does nothing, the status control cancels | the same | cancels anywhere on the picture | a mouse as the desktop, a finger or pen as Android ([touchSendingTap]) |
 /// | Tap on a single item whose upload finished while its message waits for the server (`AssetTransfer.sent`, the cross over a full ring) | as a sending item | the same | the same | the same |
 /// | Tap on an item whose own upload finished while its album sends (`AssetTransfer.sent`, the sent check) | nothing, on the picture or the check | the same | the same | the same |
+/// | Tap on a file row whose control offers download ([actionOf]'s `fileRow`) | downloads | the same | the same | the same |
+/// | Tap on a file row that loads | nothing (its control cancels) | cancels | cancels | cancels |
 /// | Click cursor over a part ([clickCursor]) | no | no | yes, plain in selection | with a mouse ([hoverNeedsMouse]) |
 /// | Hover ([hover]) | none | none | cell-local highlight, 200 ms | the same, with a mouse |
 /// | Repeated activation ([activationGuard]) | dropped for 400 ms | the same | the same | the same |
@@ -189,11 +191,19 @@ final class MediaGesturePolicy {
   /// tap on its picture or its check does nothing until the album is
   /// published. A single item that is sent shows the upload's cross until
   /// the server answers, and a tap on it acts as on a sending item's.
+  ///
+  /// A [fileRow] (a file stack's row, not a picture box) answers a tap on
+  /// the row as its control would while the control offers download: a
+  /// file not here is fetched, not opened, on every platform. While it
+  /// loads, a row cancels where [loadingTap] says the content cancels and
+  /// does nothing otherwise; there is no viewer to open on bytes that are
+  /// not here.
   MediaPartAction actionOf(
     MediaPart part,
     AssetLoadState state, {
     PointerDeviceKind pointer = PointerDeviceKind.mouse,
     bool sentCheck = false,
+    bool fileRow = false,
   }) => switch (part) {
     MediaPart.spoiler => MediaPartAction.reveal,
     MediaPart.options => MediaPartAction.none,
@@ -214,9 +224,14 @@ final class MediaGesturePolicy {
           ? MediaPartAction.cancel
           : MediaPartAction.none,
     MediaPart.content
+        when fileRow && state.status().icon == MediaStatusIcon.download =>
+      MediaPartAction.download,
+    MediaPart.content
         when loadingTap == MediaLoadingTap.anywhere &&
             state.transfer.isActive =>
       MediaPartAction.cancel,
+    MediaPart.content when fileRow && state.transfer.isActive =>
+      MediaPartAction.none,
     MediaPart.content => MediaPartAction.openViewer,
   };
 
