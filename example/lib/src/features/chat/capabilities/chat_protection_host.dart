@@ -3,7 +3,6 @@ import 'dart:async';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/secure_window.dart';
-import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
 import 'package:content_model/content_model.dart';
 import 'package:listen/listen.dart' as listen;
 
@@ -26,8 +25,8 @@ enum ChatProtectionOp implements DiagnosticOp {
 ///
 /// - [canCopy] is the selection facade's hook (`ChatSelectionController
 ///   .canCopy`), from `protection.forMessage` with the message's own flag
-///   ([messageProtected]); [flagsOf] the same flags for the menus and the
-///   selection bar.
+///   ([messageProtected]); [flagsOf] / [flagsOfAll] the same flags for the
+///   message menu (its `protectionOf`) and the selection bar.
 /// - A change of the chat's protection tells the facade
 ///   ([ChatSelectionController.reapplyCanCopy]): the copy chrome and the
 ///   copy entries rebuild. A selection holding a protected message is
@@ -99,11 +98,6 @@ final class ChatProtectionHost {
   /// Whether the message with [messageId] may be copied.
   bool canCopy(int messageId) =>
       !flagsOf(messageId).contains(ProtectionFlags.copy);
-
-  /// The message menu rows protection takes away from a menu over
-  /// [messageIds].
-  Set<String> deniedMenuActions(Iterable<int> messageIds) =>
-      MessageMenuCatalog.protectedActionIds(flagsOfAll(messageIds));
 
   /// Reports [refused], a copy the facade refused, as a denied copy.
   void reportRefused(ChatCopyRefused refused) =>

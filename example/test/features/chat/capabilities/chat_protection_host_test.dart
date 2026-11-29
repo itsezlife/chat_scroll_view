@@ -3,7 +3,7 @@
 ///
 /// **Seam:** [ChatProtectionHost] over a capabilities listenable, a real
 /// [ChatSelectionController] and a [RecordingCapabilityFeedback]; the menus
-/// through [MessageMenuCatalog] and a presented [MessageMenu].
+/// through [MessageMenuPolicy] and a presented [MessageMenu].
 library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
@@ -12,6 +12,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_protection_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -41,17 +42,6 @@ class _Source extends ChatDataSource {
     required int toId,
   }) async => const <IChatMessage>[];
 }
-
-List<String> _actionIds(List<ChatMessageMenuItem> items) => [
-  for (final item in items)
-    if (item case ChatMessageMenuAction(:final id)) id,
-];
-
-const _request = ChatMessageMenuRequest(
-  messageId: 1,
-  slotGlobal: Rect.fromLTWH(0, 100, 400, 80),
-  tapGlobal: Offset(140, 130),
-);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -113,53 +103,52 @@ void main() {
     expect(host.canCopy(1), isTrue);
     expect(host.canCopy(3), isFalse);
     expect(selection.isCopyAllowed(3), isFalse);
-    expect(host.deniedMenuActions([1]), isEmpty);
-    expect(host.deniedMenuActions([1, 3]), {
-      MessageMenuActionId.copy,
-      MessageMenuActionId.copySelected,
-      MessageMenuActionId.copyLink,
-      MessageMenuActionId.copyCode,
-      MessageMenuActionId.forward,
-      MessageMenuActionId.saveGif,
-    });
+    expect(host.flagsOfAll([1]), ProtectionFlags.none);
+    expect(
+      host.flagsOfAll([1, 3]),
+      ProtectionFlags.copy | ProtectionFlags.forward | ProtectionFlags.save,
+    );
   });
 
   group('the menus', () {
-    // Each platform with the selection policy it runs.
-    for (final (platform, policy) in const [
-      (TargetPlatform.android, ChatSelectionPolicy.mobile()),
-      (TargetPlatform.iOS, ChatSelectionPolicy.mobile()),
-      (TargetPlatform.macOS, ChatSelectionPolicy.desktop()),
+    const text = MessageMenuSubject(hasText: true);
+    const gif = MessageMenuSubject(
+      content: MessageMenuContent.gif(key: ContentKey.document('7')),
+    );
+    for (final policy in const [
+      MessageMenuPolicy.android(),
+      MessageMenuPolicy.iOS(),
+      MessageMenuPolicy.desktop(),
+      MessageMenuPolicy.web(touch: false),
     ]) {
-      test('lose Copy and Forward on $platform', () {
-        final (host, _) = protect(policy: policy);
-        List<String> rows(Iterable<int> ids) => _actionIds(
-          MessageMenuCatalog.excluding(
-            MessageMenuCatalog.itemsFor(
-              _request,
-              policy,
-              platform: platform,
-              content: const MessageMenuContent.gif(
-                key: ContentKey.document('7'),
-              ),
-            ),
-            host.deniedMenuActions(ids),
-          ),
-        );
+      test('lose Copy and Forward on ${policy.runtimeType}', () {
+        final (host, _) = protect();
+        List<MessageMenuEntry> entries(int id, MessageMenuSubject subject) =>
+            policy
+                .answer(
+                  MessageMenuQuery(
+                    subject: subject,
+                    protection: host.flagsOfAll([id]),
+                  ),
+                )
+                .entries;
 
-        final open = rows([1]);
-        expect(open, containsAll(['copy', 'forward', 'save_gif']));
+        expect(
+          entries(1, text),
+          containsAll([MessageMenuEntry.copy, MessageMenuEntry.forward]),
+        );
+        expect(entries(1, gif), contains(MessageMenuEntry.saveGif));
 
         protectChat(copy: true, forward: true);
-        final protected = rows([1]);
-        expect(protected, isNot(contains('copy')));
-        expect(protected, isNot(contains('forward')));
+        final protected = entries(1, text);
+        expect(protected, isNot(contains(MessageMenuEntry.copy)));
+        expect(protected, isNot(contains(MessageMenuEntry.forward)));
+        expect(protected, contains(MessageMenuEntry.reply));
         // Save is the chat's save right, still on.
-        expect(protected, contains('save_gif'));
-        expect(protected, contains('reply'));
+        expect(entries(1, gif), contains(MessageMenuEntry.saveGif));
 
         // A message protected on its own takes Save away as well.
-        expect(rows([3]), isNot(contains('save_gif')));
+        expect(entries(3, gif), isNot(contains(MessageMenuEntry.saveGif)));
       });
     }
 
@@ -172,7 +161,7 @@ void main() {
         selection: selection,
         actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
         clipboard: FakeRichClipboard(),
-        deniedActionsOf: host.deniedMenuActions,
+        protectionOf: host.flagsOfAll,
       );
       await tester.pumpWidget(
         ChromeThemeScope(

@@ -19,6 +19,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_d
 import 'package:chat_scroll_view_example/src/features/chat/data/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
@@ -353,7 +354,10 @@ void main() {
 
   // The menu opened over selected messages is out of reach of
   // a gesture here (the screen opens none in selection mode), so the session
-  // is driven directly, under each policy.
+  // is driven directly, under each selection policy. Only a pointer's menu
+  // has the selection's entries (a phone opens none in a selection), so the
+  // entries are the desktop's; the selection policy decides what the copy
+  // does to the selection.
   group('the menu session over selected messages', () {
     Future<(ChatSelectionController, List<String>)> copyFromMenu(
       WidgetTester tester,
@@ -372,6 +376,7 @@ void main() {
         dataSource: dataSource,
         selection: selection,
         clipboard: clipboard,
+        policy: (_) => const MessageMenuPolicy.desktop(),
         actions: MessageMenuActions(
           onDelete: (_) {},
           onEdit: (_) {},

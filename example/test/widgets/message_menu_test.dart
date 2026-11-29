@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_editability.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -10,6 +11,7 @@ import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _OneMessageSource extends ChatDataSource {
@@ -31,16 +33,6 @@ class _OneMessageSource extends ChatDataSource {
     required int toId,
   }) async => const <IChatMessage>[];
 }
-
-List<String> _actionIds(List<ChatMessageMenuItem> items) => [
-  for (final item in items)
-    if (item case ChatMessageMenuAction(:final id)) id,
-];
-
-Map<String, String> _actionLabels(List<ChatMessageMenuItem> items) => {
-  for (final item in items)
-    if (item case ChatMessageMenuAction(:final id, :final label)) id: label,
-};
 
 ChatMessageMenuRequest _request({
   required int messageId,
@@ -184,404 +176,106 @@ void main() {
     });
   });
 
-  group(r'MessageMenuCatalog ($Mobile)', () {
-    const policy = ChatSelectionPolicy.mobile();
-
-    test('idle: Reply→Copy→Forward→Pin→Edit→Delete; no Select', () {
-      expect(
-        _actionIds(MessageMenuCatalog.itemsFor(_request(messageId: 1), policy)),
-        <String>[
-          MessageMenuActionId.reply,
-          MessageMenuActionId.copy,
-          MessageMenuActionId.forward,
-          MessageMenuActionId.pin,
-          MessageMenuActionId.edit,
-          MessageMenuActionId.delete,
-        ],
-      );
-    });
-
-    test('outside still keeps full idle rows', () {
-      final ids = _actionIds(
-        MessageMenuCatalog.itemsFor(
-          _request(messageId: 1, pointState: ChatMessageMenuPointState.outside),
-          policy,
-        ),
-      );
-      expect(ids, contains(MessageMenuActionId.reply));
-      expect(ids, isNot(contains(MessageMenuActionId.select)));
-    });
-
-    test(
-      'idle: live text omits whole-message Copy (text chrome owns range)',
-      () {
-        final ids = _actionIds(
-          MessageMenuCatalog.itemsFor(
-            _request(
-              messageId: 1,
-              hasTextSelection: true,
-              overlapsTextSelection: true,
-              selectedTextSnapshot: 'hi',
-            ),
-            policy,
-          ),
-        );
-        expect(ids, isNot(contains(MessageMenuActionId.copySelected)));
-        expect(ids, isNot(contains(MessageMenuActionId.copy)));
-        expect(ids, isNot(contains(MessageMenuActionId.select)));
-      },
-    );
-
-    test('upon-selected: bulk labels + Reply; no Select', () {
-      final items = MessageMenuCatalog.itemsFor(
-        _request(
-          messageId: 2,
-          membership: ChatMessageMenuMembership.uponSelected,
-        ),
-        policy,
-      );
-      expect(_actionIds(items), <String>[
-        MessageMenuActionId.reply,
-        MessageMenuActionId.copy,
-        MessageMenuActionId.forward,
-        MessageMenuActionId.delete,
-        MessageMenuActionId.clearSelection,
-      ]);
-      final labels = _actionLabels(items);
-      expect(labels[MessageMenuActionId.copy], 'Copy Selected as Text');
-      expect(labels[MessageMenuActionId.forward], 'Forward Selected');
-      expect(labels[MessageMenuActionId.delete], 'Delete Selected');
-      expect(labels[MessageMenuActionId.clearSelection], 'Clear Selection');
-    });
-
-    test('link hit prefixes Copy link', () {
-      final ids = _actionIds(
-        MessageMenuCatalog.itemsFor(
-          _request(
-            messageId: 1,
-            inlineHit: const ChatInlineHit.link(
-              messageId: 1,
-              title: 'ex',
-              url: 'https://example.com',
-            ),
-          ),
-          policy,
-        ),
-      );
-      expect(ids.first, MessageMenuActionId.copyLink);
-    });
-
-    test('reactions strip is non-empty', () {
-      expect(MessageMenuCatalog.reactionsFor(policy), isNotEmpty);
-    });
-  });
-
-  group(r'MessageMenuCatalog ($Desktop)', () {
-    const policy = ChatSelectionPolicy.desktop();
-
-    test('idle inside: Select at end; Edit before Pin/Copy', () {
-      final ids = _actionIds(
-        MessageMenuCatalog.itemsFor(_request(messageId: 1), policy),
-      );
-      expect(ids.last, MessageMenuActionId.select);
-      expect(
-        ids.indexOf(MessageMenuActionId.edit),
-        lessThan(ids.indexOf(MessageMenuActionId.pin)),
-      );
-      expect(
-        ids.indexOf(MessageMenuActionId.pin),
-        lessThan(ids.indexOf(MessageMenuActionId.copy)),
-      );
-    });
-
-    test('outside: Select only', () {
-      expect(
-        _actionIds(
-          MessageMenuCatalog.itemsFor(
-            _request(
-              messageId: 1,
-              pointState: ChatMessageMenuPointState.outside,
-            ),
-            policy,
-          ),
-        ),
-        <String>[MessageMenuActionId.select],
-      );
-    });
-
-    test('membership elsewhere without chain: Select only', () {
-      expect(
-        _actionIds(
-          MessageMenuCatalog.itemsFor(
-            _request(
-              messageId: 2,
-              membership: ChatMessageMenuMembership.elsewhere,
-            ),
-            policy,
-          ),
-        ),
-        <String>[MessageMenuActionId.select],
-      );
-    });
-
-    test('membership elsewhere with chain: Select + Select up to', () {
-      expect(
-        _actionIds(
-          MessageMenuCatalog.itemsFor(
-            _request(
-              messageId: 5,
-              membership: ChatMessageMenuMembership.elsewhere,
-              selectUpToIds: const <int>[3, 4, 5],
-            ),
-            policy,
-          ),
-        ),
-        <String>[MessageMenuActionId.select, MessageMenuActionId.selectUpTo],
-      );
-    });
-
-    test('over-selection: bulk labels + Reply; no Select', () {
-      final items = MessageMenuCatalog.itemsFor(
-        _request(
-          messageId: 2,
-          membership: ChatMessageMenuMembership.uponSelected,
-        ),
-        policy,
-      );
-      expect(_actionIds(items), <String>[
-        MessageMenuActionId.reply,
-        MessageMenuActionId.copy,
-        MessageMenuActionId.forward,
-        MessageMenuActionId.delete,
-        MessageMenuActionId.clearSelection,
-      ]);
-      final labels = _actionLabels(items);
-      expect(labels[MessageMenuActionId.copy], 'Copy Selected as Text');
-      expect(labels[MessageMenuActionId.forward], 'Forward Selected');
-      expect(labels[MessageMenuActionId.delete], 'Delete Selected');
-    });
-
-    test('text upon: Copy Selected Text; no whole-message Copy', () {
-      final items = MessageMenuCatalog.itemsFor(
-        _request(
-          messageId: 1,
-          overlapsTextSelection: true,
-          selectedTextSnapshot: 'hi',
-        ),
-        policy,
-      );
-      final ids = _actionIds(items);
-      expect(ids, contains(MessageMenuActionId.copySelected));
-      expect(ids, isNot(contains(MessageMenuActionId.copy)));
-      expect(ids, contains(MessageMenuActionId.select));
-      expect(
-        ids.indexOf(MessageMenuActionId.reply),
-        lessThan(ids.indexOf(MessageMenuActionId.copySelected)),
-      );
-      expect(
-        _actionLabels(items)[MessageMenuActionId.copySelected],
-        'Copy Selected Text',
-      );
-    });
-
-    test('text selected but not upon: neither Copy nor Copy Selected Text', () {
-      final ids = _actionIds(
-        MessageMenuCatalog.itemsFor(
-          _request(messageId: 1, hasTextSelection: true),
-          policy,
-        ),
-      );
-      expect(ids, isNot(contains(MessageMenuActionId.copy)));
-      expect(ids, isNot(contains(MessageMenuActionId.copySelected)));
-      expect(ids, contains(MessageMenuActionId.reply));
-      expect(ids, contains(MessageMenuActionId.select));
-    });
-
-    test('link hit prefixes Copy link', () {
-      final ids = _actionIds(
-        MessageMenuCatalog.itemsFor(
-          _request(
-            messageId: 1,
-            inlineHit: const ChatInlineHit.link(
-              messageId: 1,
-              title: 'ex',
-              url: 'https://example.com',
-            ),
-          ),
-          policy,
-        ),
-      );
-      expect(ids.first, MessageMenuActionId.copyLink);
-    });
-
-    test('excludeActionIds drops Reply and Forward', () {
-      final ids = _actionIds(
-        MessageMenuCatalog.itemsFor(
-          _request(messageId: 1),
-          policy,
-          excludeActionIds: const [
-            MessageMenuActionId.reply,
-            MessageMenuActionId.forward,
-          ],
-        ),
-      );
-      expect(ids, isNot(contains(MessageMenuActionId.reply)));
-      expect(ids, isNot(contains(MessageMenuActionId.forward)));
-      expect(ids, contains(MessageMenuActionId.copy));
-      expect(ids, contains(MessageMenuActionId.select));
-    });
-
-    test('reactions strip is empty (hover strip elsewhere)', () {
-      expect(MessageMenuCatalog.reactionsFor(policy), isEmpty);
-    });
-  });
-
-  group('content rows', () {
-    const sticker = MessageMenuContent.sticker(
-      key: ContentKey.document('s1'),
-      pack: PackId('cats'),
-      packInstalled: true,
-      favourite: false,
-    );
-    const favourite = MessageMenuContent.sticker(
+  group('the rows of the entries', () {
+    const notInstalled = MessageMenuContent.sticker(
       key: ContentKey.document('s1'),
       pack: PackId('cats'),
       packInstalled: false,
       favourite: true,
     );
-    const gif = MessageMenuContent.gif(key: ContentKey.document('g1'));
-
-    List<String> ids(
-      ChatSelectionPolicy policy,
-      MessageMenuContent content, {
-      TargetPlatform platform = TargetPlatform.android,
-    }) => _actionIds(
-      MessageMenuCatalog.itemsFor(
-        _request(messageId: 1),
-        policy,
-        content: content,
-        platform: platform,
-      ),
+    const installed = MessageMenuContent.sticker(
+      key: ContentKey.document('s1'),
+      pack: PackId('cats'),
+      packInstalled: true,
+      favourite: true,
     );
+    String label(
+      MessageMenuEntry entry,
+      MessageMenuPolicy policy, [
+      MessageMenuContent? content,
+    ]) => switch (MessageMenuCatalog.rowOf(entry, policy, content: content)) {
+      ChatMessageMenuAction(:final label) => label,
+      _ => fail('no row for $entry'),
+    };
 
-    test('Android: the sticker rows follow Copy, the pack before the '
-        'favourite', () {
-      const policy = ChatSelectionPolicy.mobile();
-      expect(ids(policy, sticker), <String>[
-        MessageMenuActionId.reply,
-        MessageMenuActionId.copy,
-        MessageMenuActionId.viewPack,
-        MessageMenuActionId.addFavourite,
-        MessageMenuActionId.forward,
-        MessageMenuActionId.pin,
-        MessageMenuActionId.edit,
-        MessageMenuActionId.delete,
-      ]);
-      final labels = _actionLabels(
-        MessageMenuCatalog.itemsFor(
-          _request(messageId: 1),
-          policy,
-          content: favourite,
-          platform: TargetPlatform.android,
-        ),
-      );
-      expect(labels[MessageMenuActionId.viewPack], 'Add to Stickers');
+    test('each platform labels the content rows as it does', () {
+      const android = MessageMenuPolicy.android();
+      const iOS = MessageMenuPolicy.iOS();
+      const desktop = MessageMenuPolicy.desktop();
+      const web = MessageMenuPolicy.web(touch: false);
+      expect(label(MessageMenuEntry.viewPack, android), 'Add to Stickers');
+      expect(label(MessageMenuEntry.viewPack, iOS), 'View Pack');
       expect(
-        labels[MessageMenuActionId.removeFavourite],
+        label(MessageMenuEntry.viewPack, desktop, installed),
+        'View sticker set',
+      );
+      expect(
+        label(MessageMenuEntry.viewPack, desktop, notInstalled),
+        'Add stickers',
+      );
+      expect(
+        label(MessageMenuEntry.removeFavourite, android),
         'Delete from Favorites',
       );
-    });
-
-    test('Android: a GIF offers Save to GIFs after Copy', () {
-      final rows = ids(const ChatSelectionPolicy.mobile(), gif);
-      expect(rows.indexOf(MessageMenuActionId.saveGif), 2);
       expect(
-        _actionLabels(
-          MessageMenuCatalog.itemsFor(
-            _request(messageId: 1),
-            const ChatSelectionPolicy.mobile(),
-            content: gif,
-            platform: TargetPlatform.android,
-          ),
-        )[MessageMenuActionId.saveGif],
-        'Save to GIFs',
-      );
-    });
-
-    test('iOS: the favourite row comes first, the pack after Pin', () {
-      final rows = ids(
-        const ChatSelectionPolicy.mobile(),
-        sticker,
-        platform: TargetPlatform.iOS,
-      );
-      expect(rows.first, MessageMenuActionId.addFavourite);
-      expect(
-        rows.indexOf(MessageMenuActionId.viewPack),
-        rows.indexOf(MessageMenuActionId.pin) + 1,
-      );
-      final gifRows = ids(
-        const ChatSelectionPolicy.mobile(),
-        gif,
-        platform: TargetPlatform.iOS,
-      );
-      expect(
-        gifRows.indexOf(MessageMenuActionId.saveGif),
-        gifRows.indexOf(MessageMenuActionId.pin) + 1,
-      );
-    });
-
-    test('desktop: after Pin, the pack then the favourite; the pack row '
-        'adds a pack that is not installed', () {
-      const policy = ChatSelectionPolicy.desktop();
-      final rows = ids(policy, sticker, platform: TargetPlatform.macOS);
-      final pin = rows.indexOf(MessageMenuActionId.pin);
-      expect(rows[pin + 1], MessageMenuActionId.viewPack);
-      expect(rows[pin + 2], MessageMenuActionId.addFavourite);
-      String label(MessageMenuContent content, String id) => _actionLabels(
-        MessageMenuCatalog.itemsFor(
-          _request(messageId: 1),
-          policy,
-          content: content,
-          platform: TargetPlatform.macOS,
-        ),
-      )[id]!;
-      expect(label(sticker, MessageMenuActionId.viewPack), 'View sticker set');
-      expect(label(favourite, MessageMenuActionId.viewPack), 'Add stickers');
-      expect(
-        label(favourite, MessageMenuActionId.removeFavourite),
+        label(MessageMenuEntry.removeFavourite, iOS),
         'Remove from Favorites',
       );
-      expect(label(gif, MessageMenuActionId.saveGif), 'Save GIF');
+      expect(label(MessageMenuEntry.saveGif, android), 'Save to GIFs');
+      expect(label(MessageMenuEntry.saveGif, desktop), 'Save GIF');
+      expect(label(MessageMenuEntry.saveGif, web), 'Save to GIFs');
     });
 
-    test('a sticker without a pack has no pack row; a selection has no '
-        'content rows', () {
-      const loose = MessageMenuContent.sticker(
-        key: ContentKey.document('s2'),
-        pack: null,
-        packInstalled: false,
-        favourite: false,
-      );
+    test('Cancel sending reads as each platform says it', () {
       expect(
-        ids(const ChatSelectionPolicy.mobile(), loose),
-        isNot(contains(MessageMenuActionId.viewPack)),
-      );
-      expect(
-        _actionIds(
-          MessageMenuCatalog.itemsFor(
-            _request(
-              messageId: 1,
-              membership: ChatMessageMenuMembership.uponSelected,
-            ),
-            const ChatSelectionPolicy.mobile(),
-            content: sticker,
-          ),
+        label(
+          MessageMenuEntry.cancelSending,
+          const MessageMenuPolicy.android(),
         ),
-        isNot(contains(MessageMenuActionId.addFavourite)),
+        'Cancel sending',
       );
+      expect(
+        label(
+          MessageMenuEntry.cancelSendingItem,
+          const MessageMenuPolicy.iOS(),
+        ),
+        'Cancel Sending',
+      );
+      expect(
+        label(
+          MessageMenuEntry.cancelSending,
+          const MessageMenuPolicy.desktop(),
+        ),
+        'Cancel upload',
+      );
+    });
+
+    test("the bulk entries keep the single rows' ids, with their own "
+        'labels', () {
+      const desktop = MessageMenuPolicy.desktop();
+      for (final (entry, id, text) in [
+        (
+          MessageMenuEntry.copySelectedMessages,
+          MessageMenuActionId.copy,
+          'Copy Selected as Text',
+        ),
+        (
+          MessageMenuEntry.forwardSelected,
+          MessageMenuActionId.forward,
+          'Forward Selected',
+        ),
+        (
+          MessageMenuEntry.deleteSelected,
+          MessageMenuActionId.delete,
+          'Delete Selected',
+        ),
+      ]) {
+        expect(MessageMenuCatalog.idOf(entry), id);
+        expect(label(entry, desktop), text);
+      }
+      expect(MessageMenuCatalog.rowOf(MessageMenuEntry.media, desktop), isNull);
     });
   });
-
   group('the Android message menu', () {
     // A long press at [tap] on a one-message chat, under the app's chrome
     // theme (tests run as Android).
@@ -783,6 +477,9 @@ void main() {
       selection: selection,
       actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
       clipboard: FakeRichClipboard(),
+      policy: (_) => const MessageMenuPolicy.desktop(),
+      // The card alone at the pointer: no reaction row above it.
+      reactions: const [],
     );
     const click = Offset(300, 200);
     await tester.pumpWidget(
@@ -822,6 +519,68 @@ void main() {
   });
 
   testWidgets(
+    'the desktop menu of a sent message carries the reaction row on the '
+    'bubble, and none beside it',
+    (tester) async {
+      final dataSource = _OneMessageSource();
+      final selection = ChatSelectionController(
+        policy: const ChatSelectionPolicy.desktop(),
+      );
+      addTearDown(dataSource.dispose);
+      addTearDown(selection.dispose);
+      final menu = MessageMenu(
+        dataSource: dataSource,
+        selection: selection,
+        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
+        clipboard: FakeRichClipboard(),
+      );
+      Future<void> openAt(ChatMessageMenuPointState pointState) async {
+        await tester.pumpWidget(
+          ChromeThemeScope(
+            palette: const ChromePalette.dark(),
+            child: MaterialApp(
+              home: Scaffold(
+                body: Builder(
+                  builder: (context) => TextButton(
+                    onPressed: () => menu.present(
+                      context,
+                      ChatMessageMenuRequest(
+                        messageId: 1,
+                        slotGlobal: const Rect.fromLTWH(0, 170, 800, 60),
+                        tapGlobal: const Offset(300, 200),
+                        pointState: pointState,
+                      ),
+                    ),
+                    child: const Text('Open'),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('Open'));
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      await openAt(ChatMessageMenuPointState.inside);
+      expect(find.text('Reply'), findsOneWidget);
+      expect(
+        find.text(MessageMenuCatalog.mobileReactions.first),
+        findsOneWidget,
+      );
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await tester.pumpAndSettle();
+
+      await openAt(ChatMessageMenuPointState.outside);
+      expect(find.text('Select'), findsOneWidget);
+      expect(find.text('Reply'), findsNothing);
+      expect(find.text(MessageMenuCatalog.mobileReactions.first), findsNothing);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
+
+  testWidgets(
     'the desktop menu is the pointer menu with icons: its rows, card and '
     'motion, growing from the corner at the pointer',
     (tester) async {
@@ -836,6 +595,8 @@ void main() {
         selection: selection,
         actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
         clipboard: FakeRichClipboard(),
+        // The card alone at the pointer: no reaction row above it.
+        reactions: const [],
       );
       const click = Offset(300, 200);
       await tester.pumpWidget(

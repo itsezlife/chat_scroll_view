@@ -1,0 +1,695 @@
+/// What the chat's message menu offers, decided in one place: for a message
+/// in a given state, a press at a given point, the chat's rights and the
+/// platform, the ordered entries and whether the reaction row shows.
+///
+/// Every trigger that opens the menu (a tap on a message or beside it, an
+/// item's options, a press on its media, a secondary click, the failed
+/// badge, the options' semantics action) asks [MessageMenuPolicy.answer];
+/// `MessageMenu` turns the answer into rows. Pure Dart: the platform is
+/// picked by the caller.
+library;
+
+import 'package:chat_capabilities/chat_capabilities.dart'
+    show ProtectionFlags, WriteAccess, WriteAccess$CanWrite;
+import 'package:content_model/content_model.dart' show ContentKey, PackId;
+import 'package:meta/meta.dart';
+
+/// An entry of the message menu, in no particular order; the policy orders
+/// them.
+enum MessageMenuEntry {
+  /// Send a failed message again.
+  retry,
+
+  /// Reply to the message.
+  reply,
+
+  /// Copy the message's text.
+  copy,
+
+  /// Copy the live text selection.
+  copySelectedText,
+
+  /// Copy the selected messages as text.
+  copySelectedMessages,
+
+  /// Copy the address of the pressed link or link preview.
+  copyLink,
+
+  /// Copy the pressed inline code.
+  copyCode,
+
+  /// Add the message's sticker to the favourites.
+  addFavourite,
+
+  /// Take the message's sticker out of the favourites.
+  removeFavourite,
+
+  /// Open (or add) the pack of the message's sticker.
+  viewPack,
+
+  /// Save the message's GIF.
+  saveGif,
+
+  /// Where the per-item rows of the media the press reaches go (the save
+  /// entry, copy image, share …); the host fills it, possibly with nothing.
+  media,
+
+  /// Edit the message.
+  edit,
+
+  /// Pin the message.
+  pin,
+
+  /// Forward the message.
+  forward,
+
+  /// Forward the selected messages.
+  forwardSelected,
+
+  /// Cancel the sending of the whole message on its way.
+  cancelSending,
+
+  /// Cancel the sending of the one item the press was on.
+  cancelSendingItem,
+
+  /// Delete a message the server does not have (failed, or on its way where
+  /// the platform calls it Delete): its send is cancelled and its row goes.
+  deleteUnsent,
+
+  /// Delete the message.
+  delete,
+
+  /// Delete the selected messages.
+  deleteSelected,
+
+  /// Start message selection at the message.
+  select,
+
+  /// Extend the selection up to the message.
+  selectUpTo,
+
+  /// Clear the message selection.
+  clearSelection,
+}
+
+/// Where the message is on its way to the server.
+enum MessageMenuDelivery {
+  /// The server has it (or it is someone else's).
+  sent,
+
+  /// The user's own, preparing, uploading or publishing.
+  sending,
+
+  /// The user's own, failed to send.
+  failed,
+}
+
+/// Where the press that opens the menu landed.
+enum MessageMenuPoint {
+  /// On the message's bubble (text, caption, padding).
+  bubble,
+
+  /// In the message's row, beside the bubble.
+  beside,
+
+  /// On one item of the message's media.
+  media,
+
+  /// On the options affordance of one item of the message's media.
+  options,
+
+  /// On the failed badge of a message that failed to send.
+  statusBadge,
+}
+
+/// The inline element under the press.
+enum MessageMenuInlineHit {
+  /// None.
+  none,
+
+  /// A link, or a link preview card.
+  link,
+
+  /// Inline code.
+  code,
+}
+
+/// How the press relates to a live message selection.
+enum MessageMenuSelection {
+  /// No message selection.
+  none,
+
+  /// The pressed message is selected.
+  pressedSelected,
+
+  /// The pressed message is not selected.
+  pressedNotSelected,
+}
+
+/// How the press relates to a live text selection in the message.
+enum MessageMenuTextSelection {
+  /// No text selection in the message.
+  none,
+
+  /// The press is on the selected range.
+  pressedOnRange,
+
+  /// The message has a selected range, and the press is elsewhere.
+  elsewhere,
+}
+
+/// The sticker or GIF a message is, for the entries that act on it.
+@immutable
+sealed class MessageMenuContent {
+  const MessageMenuContent._(this.key);
+
+  /// A sticker: its [pack] (null when it has none) and whether that pack is
+  /// installed, and whether the sticker is a favourite.
+  const factory MessageMenuContent.sticker({
+    required ContentKey key,
+    required PackId? pack,
+    required bool packInstalled,
+    required bool favourite,
+  }) = MessageMenuContent$Sticker;
+
+  /// A GIF.
+  const factory MessageMenuContent.gif({required ContentKey key}) =
+      MessageMenuContent$Gif;
+
+  /// The content.
+  final ContentKey key;
+}
+
+/// [MessageMenuContent.sticker].
+final class MessageMenuContent$Sticker extends MessageMenuContent {
+  /// A sticker.
+  const MessageMenuContent$Sticker({
+    required ContentKey key,
+    required this.pack,
+    required this.packInstalled,
+    required this.favourite,
+  }) : super._(key);
+
+  /// Its pack, or null.
+  final PackId? pack;
+
+  /// Whether [pack] is installed.
+  final bool packInstalled;
+
+  /// Whether the sticker is among the favourites.
+  final bool favourite;
+}
+
+/// [MessageMenuContent.gif].
+final class MessageMenuContent$Gif extends MessageMenuContent {
+  /// A GIF.
+  const MessageMenuContent$Gif({required ContentKey key}) : super._(key);
+}
+
+/// The message a menu is over, as far as its entries care.
+@immutable
+final class MessageMenuSubject {
+  /// A message; every field defaults to a plain sent message with nothing
+  /// to copy that the user may not edit.
+  const MessageMenuSubject({
+    this.delivery = MessageMenuDelivery.sent,
+    this.hasText = false,
+    this.hasMedia = false,
+    this.editable = false,
+    this.content,
+  });
+
+  /// Where it is on its way.
+  final MessageMenuDelivery delivery;
+
+  /// Whether it has text to copy (its text or its media's caption).
+  final bool hasText;
+
+  /// Whether it carries media items.
+  final bool hasMedia;
+
+  /// Whether the user may edit it: the host's rule (whose it is, what it
+  /// is, how old). Only a sent message is ever edited.
+  final bool editable;
+
+  /// The sticker or GIF it is, or null.
+  final MessageMenuContent? content;
+}
+
+/// One question to the policy: the message, where the press landed, the
+/// selections it meets and the chat's rights.
+@immutable
+final class MessageMenuQuery {
+  /// A question.
+  const MessageMenuQuery({
+    required this.subject,
+    this.point = MessageMenuPoint.bubble,
+    this.hit = MessageMenuInlineHit.none,
+    this.selection = MessageMenuSelection.none,
+    this.canSelectUpTo = false,
+    this.textSelection = MessageMenuTextSelection.none,
+    this.protection = ProtectionFlags.none,
+    this.writeAccess = const WriteAccess.canWrite(),
+  });
+
+  /// The message.
+  final MessageMenuSubject subject;
+
+  /// Where the press landed.
+  final MessageMenuPoint point;
+
+  /// The inline element under it.
+  final MessageMenuInlineHit hit;
+
+  /// The message selection it meets.
+  final MessageMenuSelection selection;
+
+  /// Whether the selection can be extended up to the message (a chain under
+  /// the cap).
+  final bool canSelectUpTo;
+
+  /// The text selection it meets.
+  final MessageMenuTextSelection textSelection;
+
+  /// What protection denies for the message (or the selected ones).
+  final ProtectionFlags protection;
+
+  /// Whether the user may write in the chat.
+  final WriteAccess writeAccess;
+}
+
+/// The policy's answer: the ordered [entries] (none: no menu opens) and
+/// whether the reaction row shows above them.
+@immutable
+final class MessageMenuAnswer {
+  /// An answer.
+  const MessageMenuAnswer(this.entries, {required this.reactions});
+
+  /// No menu.
+  static const none = MessageMenuAnswer([], reactions: false);
+
+  /// The entries, in order.
+  final List<MessageMenuEntry> entries;
+
+  /// Whether the reaction row shows.
+  final bool reactions;
+
+  /// Whether a menu opens.
+  bool get opens => entries.isNotEmpty;
+}
+
+/// Which entries a message menu offers, per platform, one decision per
+/// message state, press point and right; its test holds one case per cell.
+///
+/// | | Android | iOS | desktop | web |
+/// |---|---|---|---|---|
+/// | opens on | a tap on or beside the bubble, an item's options | a press on the bubble (nothing beside) | a secondary click (beside: Select only) | touch: a tap on or beside the bubble, never on media or links; mouse: a secondary click |
+/// | sending | Copy, Cancel sending (the item, from its options) | Copy, Cancel Sending, Select | Copy, Delete (text) / Cancel upload | Copy |
+/// | failed | Retry, Copy (text), Delete | badge: Retry, Delete; bubble: Copy, Delete, Select | Copy, Delete | Copy, Delete |
+/// | selection | no menu | no menu | the selection's entries | touch: no menu; mouse: the selection's entries |
+/// | reactions | sent | sent | sent, on the bubble | sent, outside a selection |
+///
+/// The web is never the desktop preset: its entries branch on the input
+/// (touch or mouse), not on the window's width, which changes only how the
+/// menu is presented.
+@immutable
+sealed class MessageMenuPolicy {
+  const MessageMenuPolicy._();
+
+  /// An Android phone.
+  const factory MessageMenuPolicy.android() = MessageMenuPolicy$Android;
+
+  /// An iPhone.
+  const factory MessageMenuPolicy.iOS() = MessageMenuPolicy$IOS;
+
+  /// A desktop app.
+  const factory MessageMenuPolicy.desktop() = MessageMenuPolicy$Desktop;
+
+  /// A browser, driven by [touch] or by a mouse.
+  const factory MessageMenuPolicy.web({required bool touch}) =
+      MessageMenuPolicy$Web;
+
+  /// The entries for [query].
+  MessageMenuAnswer answer(MessageMenuQuery query) {
+    final answer = _answer(_Ask(query));
+    return MessageMenuAnswer([
+      for (final entry in answer.entries)
+        if (!deniedBy(query.protection, entry)) entry,
+    ], reactions: answer.reactions);
+  }
+
+  MessageMenuAnswer _answer(_Ask ask);
+
+  /// Whether protection [flags] take [entry] away: every copy of the
+  /// message's content, Forward, and Save GIF. Copy link stays: it copies an
+  /// address, not the message.
+  static bool deniedBy(ProtectionFlags flags, MessageMenuEntry entry) =>
+      switch (entry) {
+        MessageMenuEntry.copy ||
+        MessageMenuEntry.copySelectedText ||
+        MessageMenuEntry.copySelectedMessages ||
+        MessageMenuEntry.copyCode => flags.contains(ProtectionFlags.copy),
+        MessageMenuEntry.forward || MessageMenuEntry.forwardSelected =>
+          flags.contains(ProtectionFlags.forward),
+        MessageMenuEntry.saveGif => flags.contains(ProtectionFlags.save),
+        _ => false,
+      };
+}
+
+/// [MessageMenuPolicy.android].
+final class MessageMenuPolicy$Android extends MessageMenuPolicy {
+  /// Android.
+  const MessageMenuPolicy$Android() : super._();
+
+  @override
+  MessageMenuAnswer _answer(_Ask ask) {
+    // A tap in a selection toggles it; there is no menu.
+    if (ask.inSelection) return MessageMenuAnswer.none;
+    return switch (ask.subject.delivery) {
+      MessageMenuDelivery.sending => MessageMenuAnswer([
+        if (ask.hasCopyableText) MessageMenuEntry.copy,
+        // From an item's options the menu is that item's; elsewhere the
+        // whole message's (an album cancels all).
+        if (ask.query.point == MessageMenuPoint.options)
+          MessageMenuEntry.cancelSendingItem
+        else
+          MessageMenuEntry.cancelSending,
+      ], reactions: false),
+      MessageMenuDelivery.failed => MessageMenuAnswer([
+        MessageMenuEntry.retry,
+        // A failed message with media offers no Copy, its caption or not.
+        if (ask.hasCopyableText && !ask.subject.hasMedia) MessageMenuEntry.copy,
+        MessageMenuEntry.deleteUnsent,
+      ], reactions: false),
+      MessageMenuDelivery.sent => MessageMenuAnswer([
+        ...ask.mobileInline,
+        if (ask.canWrite) MessageMenuEntry.reply,
+        if (ask.hasCopyableText && ask.noTextSelection) MessageMenuEntry.copy,
+        if (ask.subject.hasMedia) MessageMenuEntry.media,
+        ...switch (ask.subject.content) {
+          // The pack row only while the pack is not installed.
+          MessageMenuContent$Sticker(:final pack, :final packInstalled) => [
+            if (pack != null && !packInstalled) MessageMenuEntry.viewPack,
+            ask.favouriteEntry,
+          ],
+          MessageMenuContent$Gif() => [MessageMenuEntry.saveGif],
+          null => const <MessageMenuEntry>[],
+        },
+        MessageMenuEntry.forward,
+        MessageMenuEntry.pin,
+        if (ask.subject.editable) MessageMenuEntry.edit,
+        MessageMenuEntry.delete,
+      ], reactions: true),
+    };
+  }
+}
+
+/// [MessageMenuPolicy.iOS].
+final class MessageMenuPolicy$IOS extends MessageMenuPolicy {
+  /// iOS.
+  const MessageMenuPolicy$IOS() : super._();
+
+  @override
+  MessageMenuAnswer _answer(_Ask ask) {
+    if (ask.inSelection || ask.query.point == MessageMenuPoint.beside) {
+      return MessageMenuAnswer.none;
+    }
+    final onItem = switch (ask.query.point) {
+      MessageMenuPoint.media || MessageMenuPoint.options => true,
+      _ => false,
+    };
+    return switch (ask.subject.delivery) {
+      MessageMenuDelivery.sending => MessageMenuAnswer([
+        if (ask.hasCopyableText) MessageMenuEntry.copy,
+        if (onItem)
+          MessageMenuEntry.cancelSendingItem
+        else
+          MessageMenuEntry.cancelSending,
+        MessageMenuEntry.select,
+      ], reactions: false),
+      // The badge opens its own menu; the bubble the message's.
+      MessageMenuDelivery.failed
+          when ask.query.point == MessageMenuPoint.statusBadge =>
+        const MessageMenuAnswer([
+          MessageMenuEntry.retry,
+          MessageMenuEntry.deleteUnsent,
+        ], reactions: false),
+      MessageMenuDelivery.failed => MessageMenuAnswer([
+        if (ask.hasCopyableText) MessageMenuEntry.copy,
+        MessageMenuEntry.deleteUnsent,
+        MessageMenuEntry.select,
+      ], reactions: false),
+      MessageMenuDelivery.sent => MessageMenuAnswer([
+        if (ask.subject.content case MessageMenuContent$Sticker())
+          ask.favouriteEntry,
+        ...ask.mobileInline,
+        if (ask.canWrite) MessageMenuEntry.reply,
+        if (ask.hasCopyableText && ask.noTextSelection) MessageMenuEntry.copy,
+        if (ask.subject.hasMedia) MessageMenuEntry.media,
+        if (ask.subject.editable) MessageMenuEntry.edit,
+        MessageMenuEntry.pin,
+        ...switch (ask.subject.content) {
+          MessageMenuContent$Sticker(:final pack) => [
+            if (pack != null) MessageMenuEntry.viewPack,
+          ],
+          MessageMenuContent$Gif() => [MessageMenuEntry.saveGif],
+          null => const <MessageMenuEntry>[],
+        },
+        MessageMenuEntry.forward,
+        MessageMenuEntry.delete,
+        MessageMenuEntry.select,
+      ], reactions: true),
+    };
+  }
+}
+
+/// [MessageMenuPolicy.desktop].
+final class MessageMenuPolicy$Desktop extends MessageMenuPolicy {
+  /// A desktop app.
+  const MessageMenuPolicy$Desktop() : super._();
+
+  @override
+  MessageMenuAnswer _answer(_Ask ask) {
+    final query = ask.query;
+    final beside = query.point == MessageMenuPoint.beside;
+    // The row reacts only under the pointer's bubble, and only once sent.
+    final reactions = ask.sent && !beside;
+    switch (query.selection) {
+      case MessageMenuSelection.pressedSelected:
+        // Beside the bubble too: the row's message is the pressed one.
+        return MessageMenuAnswer([
+          if (ask.canReplyByPointer) MessageMenuEntry.reply,
+          MessageMenuEntry.copySelectedMessages,
+          if (query.hit == MessageMenuInlineHit.link) MessageMenuEntry.copyLink,
+          MessageMenuEntry.forwardSelected,
+          MessageMenuEntry.deleteSelected,
+          MessageMenuEntry.clearSelection,
+        ], reactions: reactions);
+      case MessageMenuSelection.pressedNotSelected:
+        return MessageMenuAnswer([
+          if (!beside && ask.canReplyByPointer) MessageMenuEntry.reply,
+          if (!beside && query.hit == MessageMenuInlineHit.link)
+            MessageMenuEntry.copyLink,
+          ...ask.selectEntries,
+        ], reactions: reactions);
+      case MessageMenuSelection.none:
+        break;
+    }
+    // Beside the bubble: Select alone (a message the server does not have
+    // cannot be selected, and then no menu opens).
+    if (beside) {
+      return MessageMenuAnswer(ask.selectEntries, reactions: false);
+    }
+    final onItem = switch (query.point) {
+      MessageMenuPoint.media || MessageMenuPoint.options => true,
+      _ => false,
+    };
+    switch (ask.subject.delivery) {
+      case MessageMenuDelivery.sending:
+        return MessageMenuAnswer([
+          if (onItem)
+            MessageMenuEntry.cancelSendingItem
+          else ...[
+            if (ask.hasCopyableText) MessageMenuEntry.copy,
+            // An upload is cancelled; a text message on its way is deleted.
+            if (ask.subject.hasMedia)
+              MessageMenuEntry.cancelSending
+            else
+              MessageMenuEntry.deleteUnsent,
+          ],
+        ], reactions: false);
+      case MessageMenuDelivery.failed:
+        return MessageMenuAnswer([
+          if (!onItem && ask.hasCopyableText) MessageMenuEntry.copy,
+          MessageMenuEntry.deleteUnsent,
+        ], reactions: false);
+      case MessageMenuDelivery.sent:
+        break;
+    }
+    final head = [
+      if (ask.canReplyByPointer) MessageMenuEntry.reply,
+      // A press on the selected range copies it before the message's own
+      // entries.
+      if (!onItem &&
+          query.textSelection == MessageMenuTextSelection.pressedOnRange)
+        MessageMenuEntry.copySelectedText,
+      if (ask.subject.editable) MessageMenuEntry.edit,
+      MessageMenuEntry.pin,
+    ];
+    final tail = [
+      if (query.hit == MessageMenuInlineHit.link && !onItem)
+        MessageMenuEntry.copyLink,
+      MessageMenuEntry.forward,
+      MessageMenuEntry.delete,
+      ...ask.selectEntries,
+    ];
+    // A press on the media: its rows, and no Copy.
+    if (onItem) {
+      return MessageMenuAnswer([
+        ...head,
+        MessageMenuEntry.media,
+        ...tail,
+      ], reactions: reactions);
+    }
+    return MessageMenuAnswer([
+      ...head,
+      ...switch (ask.subject.content) {
+        MessageMenuContent$Sticker(:final pack) => [
+          if (pack != null) MessageMenuEntry.viewPack,
+          ask.favouriteEntry,
+        ],
+        MessageMenuContent$Gif() => [MessageMenuEntry.saveGif],
+        null => const <MessageMenuEntry>[],
+      },
+      // Copy only with no text selection; on a link its address replaces
+      // the text, and inline code keeps Copy.
+      if (ask.noTextSelection) ...[
+        if (ask.hasCopyableText && query.hit != MessageMenuInlineHit.link)
+          MessageMenuEntry.copy,
+        if (query.hit == MessageMenuInlineHit.code) MessageMenuEntry.copyCode,
+      ],
+      ...tail,
+    ], reactions: reactions);
+  }
+}
+
+/// [MessageMenuPolicy.web].
+final class MessageMenuPolicy$Web extends MessageMenuPolicy {
+  /// A browser.
+  const MessageMenuPolicy$Web({required this.touch}) : super._();
+
+  /// Whether a touch drives it (else a mouse).
+  final bool touch;
+
+  @override
+  MessageMenuAnswer _answer(_Ask ask) {
+    final query = ask.query;
+    if (touch) {
+      // A tap on media or a link opens it; in a selection it toggles.
+      if (ask.inSelection ||
+          query.hit == MessageMenuInlineHit.link ||
+          query.point == MessageMenuPoint.media ||
+          query.point == MessageMenuPoint.options) {
+        return MessageMenuAnswer.none;
+      }
+    }
+    switch (query.selection) {
+      case MessageMenuSelection.pressedSelected:
+        return MessageMenuAnswer([
+          MessageMenuEntry.copySelectedMessages,
+          if (query.hit == MessageMenuInlineHit.link) MessageMenuEntry.copyLink,
+          MessageMenuEntry.forwardSelected,
+          MessageMenuEntry.clearSelection,
+          MessageMenuEntry.deleteSelected,
+        ], reactions: false);
+      case MessageMenuSelection.pressedNotSelected:
+        return MessageMenuAnswer([
+          if (query.hit == MessageMenuInlineHit.link) MessageMenuEntry.copyLink,
+          if (ask.sent) MessageMenuEntry.select,
+        ], reactions: false);
+      case MessageMenuSelection.none:
+        break;
+    }
+    return switch (ask.subject.delivery) {
+      // No Delete while it is on its way, no resend once it failed.
+      MessageMenuDelivery.sending => MessageMenuAnswer([
+        if (ask.hasCopyableText) MessageMenuEntry.copy,
+      ], reactions: false),
+      MessageMenuDelivery.failed => MessageMenuAnswer([
+        if (ask.hasCopyableText) MessageMenuEntry.copy,
+        MessageMenuEntry.deleteUnsent,
+      ], reactions: false),
+      MessageMenuDelivery.sent => MessageMenuAnswer([
+        if (ask.canReplyByPointer) MessageMenuEntry.reply,
+        ...switch (ask.subject.content) {
+          MessageMenuContent$Sticker() => [ask.favouriteEntry],
+          MessageMenuContent$Gif() => [MessageMenuEntry.saveGif],
+          null => const <MessageMenuEntry>[],
+        },
+        if (ask.subject.editable) MessageMenuEntry.edit,
+        if (ask.hasCopyableText && ask.noTextSelection) MessageMenuEntry.copy,
+        if (query.textSelection == MessageMenuTextSelection.pressedOnRange)
+          MessageMenuEntry.copySelectedText,
+        if (query.hit == MessageMenuInlineHit.link) MessageMenuEntry.copyLink,
+        if (query.hit == MessageMenuInlineHit.code) MessageMenuEntry.copyCode,
+        MessageMenuEntry.pin,
+        if (ask.subject.hasMedia) MessageMenuEntry.media,
+        MessageMenuEntry.forward,
+        MessageMenuEntry.select,
+        MessageMenuEntry.delete,
+      ], reactions: true),
+    };
+  }
+}
+
+// The answers' shared readings of a query.
+final class _Ask {
+  const _Ask(this.query);
+
+  final MessageMenuQuery query;
+
+  MessageMenuSubject get subject => query.subject;
+
+  bool get sent => subject.delivery == MessageMenuDelivery.sent;
+
+  bool get inSelection => query.selection != MessageMenuSelection.none;
+
+  bool get noTextSelection =>
+      query.textSelection == MessageMenuTextSelection.none;
+
+  bool get canWrite => switch (query.writeAccess) {
+    WriteAccess$CanWrite() => true,
+    _ => false,
+  };
+
+  // A reply goes into another chat where this one takes none, unless the
+  // message may not leave it (desktop, web).
+  bool get canReplyByPointer =>
+      canWrite || !query.protection.contains(ProtectionFlags.forward);
+
+  // Text of its own: a sticker or a GIF has none to copy. Protection is
+  // applied to the answer as a whole.
+  bool get hasCopyableText => subject.hasText && subject.content == null;
+
+  MessageMenuEntry get favouriteEntry => switch (subject.content) {
+    MessageMenuContent$Sticker(favourite: true) =>
+      MessageMenuEntry.removeFavourite,
+    _ => MessageMenuEntry.addFavourite,
+  };
+
+  // The phone's copy rows for an inline hit, first: a link or code under
+  // the press is what the user most likely wants copied.
+  List<MessageMenuEntry> get mobileInline => switch (query.hit) {
+    MessageMenuInlineHit.link => const [MessageMenuEntry.copyLink],
+    MessageMenuInlineHit.code => const [MessageMenuEntry.copyCode],
+    MessageMenuInlineHit.none => const [],
+  };
+
+  List<MessageMenuEntry> get selectEntries => [
+    if (sent) MessageMenuEntry.select,
+    if (sent &&
+        query.canSelectUpTo &&
+        query.selection == MessageMenuSelection.pressedNotSelected)
+      MessageMenuEntry.selectUpTo,
+  ];
+}
