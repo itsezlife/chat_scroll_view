@@ -72,9 +72,6 @@ void main() {
     3: [notes],
     4: const [],
   };
-  // When each message was sent: what a saved item is dated.
-  DateTime sentAt(int id) => DateTime.utc(2026, 3, id, 9, 30);
-
   late listen.ValueNotifier<ChatCapabilities> capabilities;
   late Set<int> protectedMessages;
   late RecordingCapabilityFeedback feedback;
@@ -111,7 +108,6 @@ void main() {
       chatId: 'chat-1',
       entries: entries,
       mediaOf: (id) => media[id] ?? const [],
-      dateOf: sentAt,
       allowedOf: (id, item) => MediaItemAction.allowedItemActions(
         item,
         protection: capabilities.value.protection,
@@ -257,7 +253,6 @@ void main() {
       expect(request.name, 'harbour.jpg');
       expect(request.mimeType, 'image/jpeg');
       expect(request.kind, SaveItemKind.photo);
-      expect(request.createdAt, sentAt(1), reason: 'dated as its message');
       expect(saver.batches, isEmpty);
 
       expect(
@@ -291,17 +286,6 @@ void main() {
       expect(request.mimeType, 'video/mp4');
       expect(request.name, 'video.mp4');
       expect(request.kind, SaveItemKind.video);
-    });
-
-    test('the items of a selection are each dated as their own '
-        'message', () {
-      final saves = savesOn(ChatSaveEntries.android);
-      saves.saveSelection([2, 3], ChatSaveEntries.android.selection!);
-
-      expect(saver.contentBatches.single.requests.map((r) => r.createdAt), [
-        sentAt(2),
-        sentAt(3),
-      ]);
     });
 
     test('an item with a type but no name is named by its type\'s '

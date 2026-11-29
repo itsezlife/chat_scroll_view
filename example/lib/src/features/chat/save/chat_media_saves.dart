@@ -47,8 +47,9 @@ typedef ChatSaveStarted =
 ///   reports it to the chat's denial feedback.
 /// - Every save goes through `MediaSaver.saveContent`, which saves a content
 ///   already local without downloading it (its file is leased first) and
-///   downloads the rest: the chat cannot tell which is which. Each item is
-///   dated as its message ([dateOf]).
+///   downloads the rest: the chat cannot tell which is which. No item is
+///   dated: the platform dates the copy at the save, so the gallery lists it
+///   with the newest items rather than at its message's date.
 /// - A burst of taps on one entry starts one job: the same items to the
 ///   same destination are dropped for [guardWindow] after a save started.
 /// - Every job started reaches [onStarted], whatever started it, so the
@@ -62,7 +63,6 @@ final class ChatMediaSaves {
     required this.chatId,
     required this.entries,
     required List<MediaItem> Function(int messageId) mediaOf,
-    required DateTime? Function(int messageId) dateOf,
     required Set<MediaItemAction> Function(int messageId, MediaItem item)
     allowedOf,
     required void Function(int messageId) reportDenied,
@@ -70,7 +70,6 @@ final class ChatMediaSaves {
     this.onStarted,
   }) : _saver = saver,
        _mediaOf = mediaOf,
-       _dateOf = dateOf,
        _allowedOf = allowedOf,
        _reportDenied = reportDenied,
        _now = now ?? DateTime.now;
@@ -89,7 +88,6 @@ final class ChatMediaSaves {
 
   final MediaSaver _saver;
   final List<MediaItem> Function(int messageId) _mediaOf;
-  final DateTime? Function(int messageId) _dateOf;
   final Set<MediaItemAction> Function(int messageId, MediaItem item) _allowedOf;
   final void Function(int messageId) _reportDenied;
   final DateTime Function() _now;
@@ -352,8 +350,7 @@ final class ChatMediaSaves {
       Timer(guardWindow, () => _$guards.remove(guard)),
     );
     final job = _saver.saveContent([
-      for (final MapEntry(key: messageId, value: list) in selected.entries)
-        for (final item in list) _requestOf(item, sentAt: _dateOf(messageId)),
+      for (final item in items) _requestOf(item),
     ], entry.destination);
     ChatDiagnostics.current.emit(
       ChatEventLevel.info,
@@ -384,9 +381,8 @@ final class ChatMediaSaves {
 
   // The item's content with the name, type and kind it is saved as: the
   // descriptor's, else a default of its kind, since the saver guesses
-  // none of them. It is dated [sentAt], its message's date, which the
-  // gallery sorts it by.
-  static SaveRequest _requestOf(MediaItem item, {required DateTime? sentAt}) {
+  // none of them.
+  static SaveRequest _requestOf(MediaItem item) {
     final descriptor = item.descriptor;
     final kind = switch (item.kind) {
       MediaItemKind.photo => SaveItemKind.photo,
@@ -407,7 +403,6 @@ final class ChatMediaSaves {
       name: descriptor.fileName ?? '${kind.name}.${_extensionOf(mimeType)}',
       mimeType: mimeType,
       kind: kind,
-      createdAt: sentAt,
     );
   }
 

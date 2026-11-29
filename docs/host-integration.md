@@ -1265,10 +1265,10 @@ platform). In order:
    and write access on Apple, so pass none there.
 4. Offer an entry from the item the menu request points at (a `MediaHitPart`,
    also for an item inside a link preview card; a card's own area offers
-   none). Build a `SaveRequest` (key, file name, MIME type, kind, and the
-   message's date as `createdAt`) from the item and its descriptor: the
-   saver guesses nothing, and without a date the saved item is dated now. A
-   batch (an album, a selection) is one job.
+   none). Build a `SaveRequest` (key, file name, MIME type and kind) from
+   the item and its descriptor: the saver guesses nothing. The saved copy is
+   dated by the save, so the gallery lists it with the newest items. A batch
+   (an album, a selection) is one job.
 5. Check protection before offering an entry and again when the save starts,
    with `protection.forMessage(messageProtected: ...)`; the saver knows no
    rights. Refresh the entries when protection changes, and report a save

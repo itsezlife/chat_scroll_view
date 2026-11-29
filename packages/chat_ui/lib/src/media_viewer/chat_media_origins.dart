@@ -1,8 +1,9 @@
 import 'dart:ui' as ui show Image;
-import 'dart:ui' show Rect;
+import 'dart:ui' show Radius, Rect;
 
 import 'package:chat_ui/src/media_viewer/chat_media_gallery.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/painting.dart' show BorderRadius, BoxFit;
 import 'package:message_media/message_media.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
@@ -47,12 +48,28 @@ final class ChatMediaOrigins implements OriginBridge {
   GalleryOrigin? originOf(int index) {
     final id = _idAt(index);
     if (id == null) return null;
-    final request = _request;
-    final rect = _state?.rectOf(id) ?? _requestRectOf(request, id);
-    return switch (rect) {
+    if (_state?.placeOf(id) case final place?) return _originAt(place);
+    return switch (_requestRectOf(_request, id)) {
       final rect? => GalleryOrigin(rect: rect),
       null => null,
     };
+  }
+
+  // The cell as the flight leaves and lands on it: its corners, each its
+  // own, and whether it crops the picture or shows it whole. Without them
+  // the flight starts square over a round cell and lands square on it.
+  static GalleryOrigin _originAt(MediaItemPlace place) {
+    final radii = place.radii;
+    return GalleryOrigin(
+      rect: place.rect,
+      radius: BorderRadius.only(
+        topLeft: Radius.circular(radii.topLeft),
+        topRight: Radius.circular(radii.topRight),
+        bottomLeft: Radius.circular(radii.bottomLeft),
+        bottomRight: Radius.circular(radii.bottomRight),
+      ),
+      fit: place.whole ? BoxFit.contain : BoxFit.cover,
+    );
   }
 
   static Rect? _requestRectOf(MediaViewerRequest? request, MediaItemId id) {

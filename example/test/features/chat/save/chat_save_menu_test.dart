@@ -101,7 +101,6 @@ void main() {
       chatId: 'chat-1',
       entries: ChatSaveEntries.current(),
       mediaOf: (id) => source.getMessage(id)?.media ?? const [],
-      dateOf: (id) => source.getMessage(id)?.createdAt,
       allowedOf: allowedOf,
       reportDenied: (_) {},
     );
