@@ -42,6 +42,9 @@ final class ScanningChatMediaHistory
 
   final ChatDataSource _source;
   final ChatMediaEntriesOf _entriesOf;
+
+  /// The data source the history reads.
+  ChatDataSource get source => _source;
   final ChatMessageArchive _archive;
 
   // The entries of each message that has any, by message id.

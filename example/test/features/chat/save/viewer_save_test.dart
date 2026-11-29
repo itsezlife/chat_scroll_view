@@ -19,7 +19,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/demo_photos.dart
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
-import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
+import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -255,13 +255,21 @@ void main() {
             rectOf: (_) => null,
           ),
           [shown],
-          changes: capabilities.select((c) => c.protection),
-          details: ChatViewerDetails(
-            title: 'Ada',
-            actionsOf: (item) => ChatMediaViewer.actionsFor(
-              item,
+          chat: ChatMediaViewerContext(
+            chatId: 'chat-1',
+            entriesOf: (_) => [
+              ChatMediaEntry(
+                messageId: 1,
+                item: shown,
+                sender: 'Ada',
+                date: DateTime(2026),
+              ),
+            ],
+            changes: capabilities.select((c) => c.protection),
+            actionsOf: (entry) => ChatViewerChrome.actionsFor(
+              entry.item,
               allowed: const {},
-              saveLabel: viewerSaves.entryOf(item)?.label,
+              saveLabel: viewerSaves.entryOf(entry.item)?.label,
               canForward: false,
               canDelete: false,
               onAction: (item, action) => viewerSaves.save(item),

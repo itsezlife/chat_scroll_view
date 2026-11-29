@@ -29,6 +29,7 @@ import 'package:chat_scroll_view_example/src/features/chat/controller/unread_bou
 import 'package:chat_scroll_view_example/src/features/chat/data/address_link_preview_resolver.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/chat_media_entries.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
@@ -86,6 +87,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/side_controls
 import 'package:chat_scroll_view_example/src/features/chat/widgets/unread_separator.dart';
 import 'package:chat_scroll_view_example/src/features/logs/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/features/logs/view/journal_page.dart';
+import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
     show
@@ -766,14 +768,32 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _ => null,
   };
 
-  /// Opens the viewer on a tapped picture; a file alone has no page in it
-  /// and opens elsewhere (here, a notice).
+  /// The chat's media lists the viewer pages through, over the data source
+  /// it was made for: made on the first open, again when the screen holds
+  /// another source, disposed with the screen.
+  ScanningChatMediaHistory? _mediaHistory;
+
+  ScanningChatMediaHistory _mediaHistoryOf(ChatDataSource source) {
+    if (_mediaHistory case final history? when history.source == source) {
+      return history;
+    }
+    _mediaHistory?.dispose();
+    return _mediaHistory = ScanningChatMediaHistory(
+      source: source,
+      entriesOf: ChatMediaEntries.of,
+    );
+  }
+
+  /// Opens the viewer on a tapped picture, over the chat's whole list of
+  /// its kind; a file alone has no page in it and opens elsewhere (here, a
+  /// notice).
   void _openMediaViewer(
     BuildContext context,
     MediaViewerRequest request,
     List<MediaItem> items,
   ) {
-    if (!mounted) return;
+    final source = _dataSource;
+    if (!mounted || source == null) return;
     if (!ChatMediaViewer.shows(request, items)) {
       final name = items
           .where((item) => item.id == request.item)
@@ -782,34 +802,40 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _showNotice('Would open ${name ?? 'the file'}');
       return;
     }
-    final message = _dataSource?.getMessage(request.messageId);
-    final saves = _saves.forViewer(request.messageId);
+    // One set of viewer saves per message for the whole open, so the save
+    // entry each reports changes only when it changes.
+    final saves = <int, ChatViewerSaves>{};
     unawaited(
       ChatMediaViewer.open(
         context,
         request,
         items,
-        downloadContext: widget.kind.downloadContext,
-        players: widget.services.libraryPlayers,
-        state: _mediaState,
-        // Save, Share and Forward leave the open viewer when protection
-        // turns on.
-        changes: _rights.capabilities.select((c) => c.protection),
-        details: ChatViewerDetails(
-          title: message?.sender ?? '',
-          subtitle: switch (message) {
-            final message? => DemoMessageMeta.formatTime(message.createdAt),
-            null => null,
+        chat: ChatMediaViewerContext.forSource(
+          source,
+          chatId: widget.chatId,
+          entriesOf: ChatMediaEntries.of,
+          history: _mediaHistoryOf(source),
+          state: _mediaState,
+          players: widget.services.libraryPlayers,
+          downloadContext: widget.kind.downloadContext,
+          dateOf: DemoMessageMeta.formatTime,
+          // Save, Share and Forward leave the open viewer when protection
+          // turns on.
+          changes: _rights.capabilities.select((c) => c.protection),
+          actionsOf: (entry) {
+            final viewerSaves = saves[entry.messageId] ??= _saves.forViewer(
+              entry.messageId,
+            );
+            return ChatViewerChrome.actionsFor(
+              entry.item,
+              allowed: _itemActionsOf(entry.messageId, entry.item),
+              saveLabel: viewerSaves.entryOf(entry.item)?.label,
+              canForward: !_forwardDeniedOf(entry.messageId),
+              canDelete: true,
+              onAction: (item, action) =>
+                  _onViewerAction(viewerSaves, item, action),
+            );
           },
-          caption: message?.text,
-          actionsOf: (item) => ChatMediaViewer.actionsFor(
-            item,
-            allowed: _itemActionsOf(request.messageId, item),
-            saveLabel: saves.entryOf(item)?.label,
-            canForward: !_forwardDeniedOf(request.messageId),
-            canDelete: true,
-            onAction: (item, action) => _onViewerAction(saves, item, action),
-          ),
         ),
       ),
     );
@@ -916,6 +942,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _documentStyle?.dispose();
     _stickerInteractions.dispose();
     _media.dispose();
+    _mediaHistory?.dispose();
     _mediaState.dispose();
     _http.close();
     _trace?.dispose();
