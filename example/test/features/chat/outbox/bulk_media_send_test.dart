@@ -17,12 +17,14 @@ import 'dart:async';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:attach_sheet/attach_sheet.dart';
+import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/main.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/scroll_to_bottom_button.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart' hide RichText;
@@ -117,6 +119,29 @@ void main() {
       }
       final ids = [for (var i = 0; i < albums.length; i++) history + i];
       expect(rowBuilt(ids.first), findsOneWidget);
+
+      // The rows come in, the list on its newest message all the while.
+      final pageDown = <Duration>[];
+      final offTail = <Duration>[];
+      var elapsed = Duration.zero;
+      const frame = Duration(milliseconds: 16);
+      while (elapsed < const Duration(seconds: 2)) {
+        await tester.pump(frame);
+        elapsed += frame;
+        if (!controller.isAtTail.value) offTail.add(elapsed);
+        if (find.byKey(chatScrollToBottomVisibleKey).evaluate().isNotEmpty) {
+          pageDown.add(elapsed);
+        }
+      }
+      expect(offTail, isEmpty, reason: 'the list left its newest message');
+      expect(pageDown, isEmpty, reason: 'the page-down button showed');
+      expect(controller.anchorMessageId, ids.last);
+      final appeared = diagnostics.whereOp(OutboxOp.rowAppeared);
+      expect(
+        {for (final event in appeared) event.correlation.scrollId},
+        {for (final id in ids) '$id'},
+        reason: 'every row appears',
+      );
 
       // The previews read the slow originals one after another: the app
       // goes, and they finish.

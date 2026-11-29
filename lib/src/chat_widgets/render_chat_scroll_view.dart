@@ -3105,6 +3105,25 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
       });
     }
     _pinTailOnJump = false;
+    // A follow whose newest row lies past the rows this pass built (several
+    // tall messages added at once below the old bottom) has no row to pin:
+    // the clamp would leave the old bottom in place, the next layout reads
+    // off-tail, and the follow is lost for good. The newest is seated at
+    // the bottom edge and the rows fan from it, so the clamp pins it up
+    // onto the edge this pass, as a jump to the tail would.
+    if (repinBottom &&
+        newest != null &&
+        _dataSource.getMessage(newest) != null &&
+        _boundaryBox(newest) == null) {
+      _fetchAnchorEvent('layout.tailPinReseat', {
+        ..._fetchAnchorSnapshot(),
+        'newestId': newest,
+      });
+      _controller.reassignAnchor(newest, size.height - _bottomPad);
+      built.clear();
+      builtChunks.clear();
+      _layoutFromAnchor(childConstraints, built, builtChunks);
+    }
     // The tail pin takes the geometry: a held placement re-applied later
     // would drag the followed newest back under the bottom inset.
     if (repinBottom && (_controller.navigationPlacement?.isHeld ?? false)) {

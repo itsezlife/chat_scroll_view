@@ -209,6 +209,13 @@ advanced → `repinBottom` so the new message is not left below the bottom edge
 — **except** while an off-tail self-insert `animateTo` is in flight
 (`_deferTailAdvancedRepin`).
 
+When that repin is due but the newest row is not among the rows the pass
+built (several tall rows added at once, the newest past the build zone
+below the old bottom), the layout reseats the anchor on the newest at the
+bottom edge and fans again (`layout.tailPinReseat`), so the clamp pins it
+this pass. Without the reseat the clamp finds no newest box, the next
+layout reads off-tail and the follow is lost.
+
 Self-insert (`isSelfMessage` + insert mutation):
 
 - **Already at tail** (`_wasAtTailLastLayout` / `isAtTail`) → no `animateTo`;

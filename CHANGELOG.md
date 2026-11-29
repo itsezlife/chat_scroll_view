@@ -1,5 +1,13 @@
 ## Unreleased
 
+### Tail follow past the built rows
+- **FIXED**: several tall messages added at once while the list shows its
+  newest message keep the list on the newest. Before, the newest row lay
+  past the rows the layout builds below the old bottom, the tail pin had no
+  row to pin, the list read off its tail from then on and the new rows
+  stayed below the viewport. The layout now seats the newest on the bottom
+  edge and fans the rows from it, as a jump to the tail does.
+
 ### Row slide
 - **ADDED**: `ChatScrollView.rowSlide`, a host's paint-only displacement of
   every message row. The viewport draws and hit-tests the rows at the slide
