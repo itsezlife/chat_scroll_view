@@ -28,7 +28,7 @@ import 'package:flutter/widgets.dart'
 import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart'
-    show AutoDownloadPolicy, PlaybackActivity;
+    show AutoDownloadPolicy, PlaybackActivity, TrackedTransfers;
 import 'package:mpx_library/mpx_library.dart' show MediaSaver;
 import 'package:mpx_transfer/mpx_transfer.dart' show Transfers;
 import 'package:panel_pages/panel_pages.dart';
@@ -273,6 +273,13 @@ class Dependencies {
   /// The one media saver: the chat's menus, the viewer and the debug panel
   /// save through it.
   late final MediaSaver saver;
+
+  /// Where a content's whole bytes are on the device, as the saver reads
+  /// them: the local sources (the user's outgoing items, the sent
+  /// documents, the bundle) first, then the transfer engine, which also
+  /// downloads what is not local. The file actions lease from it too. Null
+  /// without an engine.
+  late final TrackedTransfers? localContent;
 
   // --- Lab ---
 

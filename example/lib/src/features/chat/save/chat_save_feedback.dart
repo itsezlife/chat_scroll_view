@@ -58,7 +58,8 @@ final class ChatSaveProgress {
 ///   [openDownloads]. A save to a picked place gives none: the user saw
 ///   where it went.
 /// - **Failed**: any item failed gives a bulletin with the first failure's
-///   reason.
+///   reason (`ChatSaveFailure`: a download that failed and a content gone
+///   are told apart from the generic failure).
 /// - **Cancelled**: any item cancelled gives no bulletin.
 ///
 /// One per chat screen. A job ends while any surface may be up (the viewer
@@ -170,10 +171,10 @@ final class ChatSaveFeedback {
         if (_bulletinOf(results, kindList, destination) case (
           :final bulletin,
           :final form,
-          :final reason,
+          :final failure,
         )) {
           _bulletins.show(bulletin);
-          _shown(correlation, form, sinceStart(), reason: reason);
+          _shown(correlation, form, sinceStart(), failure: failure);
         }
       }),
     );
@@ -183,38 +184,48 @@ final class ChatSaveFeedback {
     ChatCorrelation correlation,
     _Form form,
     int ms, {
-    SaveFailure? reason,
+    SaveResult$Failed? failure,
   }) => ChatDiagnostics.current.emit(
     ChatEventLevel.debug,
     ChatEventCategory.save,
     ChatSaveOp.feedbackShown,
     correlation: correlation,
-    fields: () => {'form': form.name, 'ms': ms, 'reason': ?reason?.name},
+    fields: () => {
+      'form': form.name,
+      'ms': ms,
+      if (failure != null) ...{
+        'reason': failure.reason.name,
+        'told': ChatSaveFailure.of(failure).name,
+        'code': ?failure.code,
+      },
+    },
   );
 
   // The bulletin of [results] with its form and failure, or null for none:
   // a cancel shows nothing, a failure wins over the items saved beside it.
-  ({Bulletin bulletin, _Form form, SaveFailure? reason})? _bulletinOf(
+  ({Bulletin bulletin, _Form form, SaveResult$Failed? failure})? _bulletinOf(
     List<SaveResult> results,
     List<MediaItemKind> kinds,
     SaveDestination destination,
   ) {
-    SaveFailure? failure;
+    SaveResult$Failed? failure;
     for (final result in results) {
       switch (result) {
         case SaveResult$Cancelled():
           return null;
-        case SaveResult$Failed(:final reason):
-          failure ??= reason;
+        case final SaveResult$Failed failed:
+          failure ??= failed;
         case SaveResult$Saved():
           break;
       }
     }
-    if (failure case final reason?) {
+    if (failure case final failed?) {
       return (
-        bulletin: ChatBulletins.error(strings.failed(reason)),
+        bulletin: ChatBulletins.error(
+          strings.failed(ChatSaveFailure.of(failed)),
+        ),
         form: _Form.failedBulletin,
-        reason: reason,
+        failure: failed,
       );
     }
     final kind = switch (kinds.toSet().toList()) {
@@ -237,7 +248,7 @@ final class ChatSaveFeedback {
       final bulletin? => (
         bulletin: bulletin,
         form: _Form.savedBulletin,
-        reason: null,
+        failure: null,
       ),
       null => null,
     };

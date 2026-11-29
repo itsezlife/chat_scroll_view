@@ -1,4 +1,6 @@
 import 'package:attach_model/attach_model.dart';
+import 'package:chat_scroll_view_example/src/common/environment_specific/local_file.dart';
+import 'package:chat_scroll_view_example/src/common/local_content_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/document_embed.dart';
 import 'package:content_assets/content_assets.dart';
@@ -11,7 +13,10 @@ import 'package:mpx_core/mpx_core.dart';
 /// Stands in for the backend a host uploads to. The sender holds the file,
 /// so its bytes are here: an SVG document's preview draws from them at once,
 /// as the reference draws one from a file it has locally.
-final class SentDocuments {
+///
+/// A sent document's whole content is its file, in place
+/// ([localContentOf]): a save or an open reads it there.
+final class SentDocuments implements LocalContentSource {
   /// Creates the registry; [know] tells the host's asset pipeline what each
   /// sent document is.
   SentDocuments({required void Function(ContentDescriptor descriptor) know})
@@ -59,6 +64,15 @@ final class SentDocuments {
 
   /// What the row of [id] shows, or null for an id never sent.
   ChatDocument? document(String id) => _sent[id]?.document;
+
+  /// The file of the sent document [key], or null for another key or a file
+  /// that is gone.
+  @override
+  Future<FetchedContent?> localContentOf(MediaKey key) async =>
+      switch (_paths[key]) {
+        final path? when await $isLocalFile(path) => FetchedContent.file(path),
+        _ => null,
+      };
 
   /// A fetcher that serves the sent documents from their files, in place,
   /// and hands every other request to [otherwise].
