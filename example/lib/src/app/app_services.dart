@@ -679,6 +679,7 @@ final class AppServices {
       // picked (the library, a capture, a file), through the routes below.
       final outgoingMedia = DemoOutgoingMedia(
         know: (descriptor) => pipeline.know(descriptor),
+        warmPreview: (descriptor) => pipeline.warmPreview(descriptor),
       );
       deviceLibrary.outgoing = outgoingMedia;
       pipeline = owned(

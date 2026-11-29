@@ -93,11 +93,17 @@ final class DemoOutgoingSource$File extends DemoOutgoingSource {
 /// player where its video is.
 final class DemoOutgoingMedia {
   /// An empty registry; [know] tells the host's asset pipeline what each
-  /// item is (its descriptor) as it becomes known here.
-  DemoOutgoingMedia({void Function(MediaDescriptor descriptor)? know})
-    : _describe = know;
+  /// item is (its descriptor) as it becomes known here, and [warmPreview]
+  /// hands it an item's descriptor with the preview [readPreview] read, to
+  /// decode before the item's row goes in (`AssetPipeline.warmPreview`).
+  DemoOutgoingMedia({
+    void Function(MediaDescriptor descriptor)? know,
+    Future<void> Function(MediaDescriptor descriptor)? warmPreview,
+  }) : _describe = know,
+       _warm = warmPreview;
 
   final void Function(MediaDescriptor descriptor)? _describe;
+  final Future<void> Function(MediaDescriptor descriptor)? _warm;
 
   static const String _prefix = 'local:';
 
@@ -108,6 +114,7 @@ final class DemoOutgoingMedia {
 
   final Map<MediaKey, DemoOutgoingSource> _$sources = {};
   final Map<MediaKey, Uint8List> _$thumbnails = {};
+  final Map<MediaKey, MediaPreview> _$warmed = {};
 
   // The route [route] made last: where [readPreview] reads a source's
   // thumbnail, as the cell's own fetch would.
@@ -137,7 +144,14 @@ final class DemoOutgoingMedia {
   }) {
     _$sources[key] = source;
     if (thumbnail != null) _$thumbnails[key] = thumbnail;
-    if (descriptor != null) _describe?.call(descriptor);
+    if (descriptor == null) return;
+    // A preview read before the item's row went in ([readPreview]) stays
+    // the item's: a descriptor without it would replace the one the
+    // pipeline decoded it for, and the cell's first frame would be empty.
+    _describe?.call(switch ((descriptor.preview, _$warmed[key])) {
+      (null, final preview?) => _withPreview(descriptor, preview),
+      _ => descriptor,
+    });
   }
 
   /// A fetcher that serves the outgoing items' pictures from their
@@ -150,7 +164,10 @@ final class DemoOutgoingMedia {
   /// Reads the preview of the outgoing item [descriptor] describes (its
   /// source's thumbnail, the part its cell draws first) and holds it as
   /// [know]'s thumbnail, so the cell's fetch is answered from memory and
-  /// the source is read once.
+  /// the source is read once. The thumbnail then goes to the pipeline as
+  /// the item's raster preview, decoded before this completes, so the
+  /// cell's first frame draws it blurred: bytes read but not decoded still
+  /// left the first frames a flat fill.
   ///
   /// The message's row goes in once its items' previews are read: a row
   /// added before draws flat placeholders, and that read is the work each
@@ -172,10 +189,17 @@ final class DemoOutgoingMedia {
           cancellation: CancellationToken(),
         ),
       );
+      final Uint8List? thumbnail;
       if (fetched case FetchedBytes(:final bytes)) {
-        _$thumbnails.putIfAbsent(key, () => bytes);
+        thumbnail = _$thumbnails.putIfAbsent(key, () => bytes);
+      } else {
+        thumbnail = null;
       }
       fetched.release();
+      if ((thumbnail, _warm) case (final bytes?, final warm?)) {
+        final preview = _$warmed[key] = MediaPreview.raster(bytes);
+        await warm(_withPreview(descriptor, preview));
+      }
     } on FetchFailure {
       // The source has no thumbnail now (gone, refused): the row does not
       // wait on it, and the cell's own fetch fails and reports it.
@@ -197,6 +221,23 @@ final class DemoOutgoingMedia {
             null when DemoOutgoingMedia.isOutgoing(key) => const [],
             null => otherwise(key),
           };
+
+  // [descriptor] carrying [preview].
+  static MediaDescriptor _withPreview(
+    MediaDescriptor descriptor,
+    MediaPreview preview,
+  ) => MediaDescriptor(
+    key: descriptor.key,
+    kind: descriptor.kind,
+    animated: descriptor.animated,
+    dimensions: descriptor.dimensions,
+    byteSize: descriptor.byteSize,
+    duration: descriptor.duration,
+    thumbnail: descriptor.thumbnail,
+    preview: preview,
+    streamable: descriptor.streamable,
+    silentLoop: descriptor.silentLoop,
+  );
 
   static const Uuid _$uuid = Uuid();
 }
