@@ -19,7 +19,8 @@ import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 import 'package:l/l.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
-import 'package:mpx_library/mpx_library.dart' show LibraryAssetId, LibraryKeys;
+import 'package:mpx_library/mpx_library.dart'
+    show IntakeKind, LibraryAssetId, LibraryKeys;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 /// The demo host's outbox: one `ChatOutbox` for every chat of the app, over
@@ -710,11 +711,15 @@ final class DemoOutboxChat {
       duration: facts.duration,
       fileName: facts.name,
       // A picture sent as a file is still that picture: its row's square
-      // draws it, which needs its form.
+      // draws it, which needs its form. A document from the file system is
+      // one when its type says so (an image or a video), however it was
+      // picked: its square draws it from the file itself, as the item has
+      // no thumbnail of its own.
       form: switch ((form, item.kind)) {
         (SendForm.file, AttachKind.photo) => MediaForm.still,
         (SendForm.file, AttachKind.video) => MediaForm.video,
         (SendForm.file, AttachKind.animation) => MediaForm.animatedImage,
+        (_, AttachKind.file) => _pictureFormOf(facts),
         _ => null,
       },
       source: switch (item.source) {
@@ -730,6 +735,16 @@ final class DemoOutboxChat {
       },
     );
   }
+
+  // The picture form of a document of [facts]' type (its MIME type, else its
+  // name's extension); null for one that is no picture.
+  static MediaForm? _pictureFormOf(AttachFacts facts) =>
+      switch (IntakeKind.classify(mimeType: facts.mimeType, name: facts.name)) {
+        IntakeKind.photo => MediaForm.still,
+        IntakeKind.video => MediaForm.video,
+        IntakeKind.animation => MediaForm.animatedImage,
+        IntakeKind.audio || IntakeKind.file => null,
+      };
 
   /// Retries the failed message [clientMessageId]. A message whose source
   /// was lost (a web reload over the copy limit) asks the user for each
