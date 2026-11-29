@@ -110,7 +110,8 @@ notification stops at that listener, the others are never called, and the
 notifier is left mid-dispatch. Set it once at startup to report and not
 rethrow, so one faulty listener cannot starve the rest or interrupt the code
 that changed the state. The demo host routes it to
-`FlutterError.reportError` (`reportListenerErrors`, installed by `bootApp`).
+`FlutterError.reportError` (`reportListenerErrors`, installed by an
+initialization step of the app's start).
 The same hook receives the debug assertions `package:listen` adds for a
 notifier used after `dispose`. Typed events (the panel event, scroll events)
 are `Stream`s instead, where a throwing listener is reported to the zone and
@@ -1496,11 +1497,13 @@ not use the hover-open toggle region.
 
 | Step | File |
 | --- | --- |
+| Process start: the log, the guarded zone, the binding, the failure screen | `example/lib/bootstrap.dart`, `example/lib/src/feature/initialization/app_error.dart` |
+| Initialization: the steps in order, timed, the container the app reads, the controller observer | `example/lib/src/feature/initialization/` (`initialization.dart`, `initialize_dependencies.dart`, `dependencies.dart`, `initialization_context.dart`, `initialization_environment.dart`, `initialization_metrics.dart`, `controller_observer.dart`) |
 | Composition root, disposal | `example/lib/src/app/app_services.dart` |
 | Video decoder probe and start (VM and web forks) | `example/lib/src/app/video_playback.dart`, `environment_specific/video_playback.dart`, `video_playback_vm.dart`, `video_playback_js.dart` |
 | Lottie decoder probe and start, the frame cache and its folder (VM and web forks) | `example/lib/src/app/lottie_playback.dart`, `environment_specific/lottie_playback.dart`, `lottie_playback_vm.dart`, `lottie_playback_js.dart`, `cache_directory_vm.dart`, `cache_directory_js.dart` |
 | Bundled packs: one lookup, fetcher and resolver, the packs the pack source serves, one collection source, the authored Lottie and static stickers | `example/lib/src/features/chat/data/bundled_packs.dart`, `bundled_pack_source.dart`, `lottie_sticker_pack.dart`, `static_sticker_pack.dart` |
-| `Listenable.onError` policy, installed at boot | `example/lib/src/feature/initialization/listener_errors.dart`, `example/lib/src/feature/initialization/initialization.dart` |
+| `Listenable.onError` policy, installed at boot | `example/lib/src/feature/initialization/listener_errors.dart`, `example/lib/src/feature/initialization/initialize_dependencies.dart` |
 | App scopes | `example/lib/src/app/app_chrome.dart` |
 | Per-chat controller set, event handler, back, hand-off | `example/lib/src/features/chat/input/chat_input_set.dart` |
 | Emoji page composition (atlas host factory, planner) | `example/lib/src/features/chat/input/emoji_panel_page.dart` |

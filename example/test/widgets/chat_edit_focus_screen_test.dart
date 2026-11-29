@@ -8,7 +8,7 @@
 library;
 
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
-import 'package:chat_scroll_view_example/main.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
 import 'package:flutter/gestures.dart';

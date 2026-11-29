@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:attach_sheet/attach_sheet.dart' show AttachMediaPreparation;
 import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_scroll_view_example/src/app/environment_specific/cache_directory.dart'
+    as environment_specific;
 import 'package:chat_scroll_view_example/src/app/environment_specific/library_players.dart';
 import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/app/notification_prompt.dart';
@@ -10,6 +12,7 @@ import 'package:chat_scroll_view_example/src/app/system_reduced_motion.dart';
 import 'package:chat_scroll_view_example/src/app/video_playback.dart';
 import 'package:chat_scroll_view_example/src/common/capture_media.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
+import 'package:chat_scroll_view_example/src/common/emoji_glyph_cache.dart';
 import 'package:chat_scroll_view_example/src/common/emoji_glyph_probe.dart';
 import 'package:chat_scroll_view_example/src/common/lab_media_trace.dart';
 import 'package:chat_scroll_view_example/src/common/lab_net.dart';
@@ -249,6 +252,29 @@ final class AppServices {
 
   /// The key-value namespace of the preference store.
   static const String preferencesNamespace = 'preferences';
+
+  /// The services of the app's start: over the platform's folders and
+  /// adapters, the baked glyph pages kept between launches, and [journal],
+  /// the process's.
+  static Future<AppServices> platform({DiagnosticsJournal? journal}) {
+    final glyphCache = createExampleEmojiGlyphCache();
+    return create(
+      glyphCache: glyphCache.cache,
+      glyphArtVersion: glyphCache.artVersion,
+      // Giphy's stills and clips are in the bytes store's own folder; the
+      // rendered Lottie frames in a folder beside it that counts against the
+      // store's `lottie_frames` quota, so the store's one budget keeps both.
+      bytesCacheDirectory: environment_specific.$appCacheDirectory(
+        'http_bytes',
+      ),
+      lottieFramesDirectory: environment_specific
+          .$appCacheDirectory('media')
+          .then((root) => root == null ? null : '$root/lottie_frames'),
+      journal: journal,
+      // The transfer engine's journal: the outbox's sends survive a restart.
+      transfersDirectory: environment_specific.$appCacheDirectory('transfers'),
+    );
+  }
 
   /// Builds the services in dependency order.
   ///

@@ -1,4 +1,4 @@
-import 'package:chat_scroll_view_example/main.dart';
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:integration_test/integration_test.dart';

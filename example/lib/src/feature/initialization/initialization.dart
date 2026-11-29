@@ -1,73 +1,69 @@
 import 'dart:async';
-import 'package:chat_scroll_view_example/src/app/app_services.dart';
-import 'package:chat_scroll_view_example/src/feature/initialization/listener_errors.dart';
-import 'package:flutter/material.dart';
 
-/// Builds the app's services and runs the app over them, or, when that
-/// throws, runs a [BootFailureApp] saying so.
+import 'package:chat_scroll_view_example/src/common/environment_specific/host_environment.dart'
+    as environment_specific;
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
+import 'package:flutter/scheduler.dart';
+import 'package:flutter/widgets.dart';
+import 'package:l/l.dart';
+
+/// Initializes the app and runs it over its [Dependencies].
 ///
-/// Without it a failed boot (an unreadable store, a missing asset, a backend
-/// that cannot start) leaves the first frame blank with the error only in the
-/// log. [createServices] must free what it made when it throws (as
-/// `AppServices.create` does); [run] is `runApp` unless a test replaces it.
+/// The first frame waits until every step has run, so the app never paints
+/// half made. A run that fails or takes longer than [timeout] lets the frame
+/// go and throws, naming the step it was at; `bootstrap` then shows why.
 ///
-/// Boot also sets the one global policy the packages leave to the host:
-/// [reportListenerErrors], before anything that notifies exists.
-Future<void> bootApp({
-  required Future<AppServices> Function() createServices,
-  required Widget Function(AppServices services) appOf,
+/// [environment] is the app's own start unless a test passes its own; [run]
+/// is `runApp` unless a test replaces it.
+Future<void> $initializeApp({
+  InitializationEnvironment environment = const InitializationEnvironment(),
   void Function(Widget app) run = runApp,
+  Duration timeout = const Duration(minutes: 1),
+  FutureOr<void> Function(Dependencies dependencies)? onSuccess,
+  void Function(Object error, StackTrace stackTrace)? onError,
 }) async {
-  reportListenerErrors();
-  final AppServices services;
+  var latestProgress = 0;
+  var latestStep = 'Not started';
+
+  final binding = WidgetsFlutterBinding.ensureInitialized()..deferFirstFrame();
   try {
-    services = await createServices();
+    final dependencies = await $initializeDependencies(
+      environment: environment,
+      onProgress: (progress, message) {
+        latestProgress = progress;
+        latestStep = message;
+        // On the web the page's loading widget shows the last steps: the
+        // page loaded the code up to 90%, and it goes with the first frame.
+        environment_specific.$reportBootProgress(90 + progress ~/ 10, message);
+      },
+    ).timeout(timeout);
+
+    // The first frame goes once the app is in the tree.
+    SchedulerBinding.instance.addPostFrameCallback((_) {
+      binding.allowFirstFrame();
+      l.i('App initialized');
+      onSuccess?.call(dependencies);
+    });
+    run(
+      dependencies.inject(
+        ChatDemoApp.configured(services: dependencies.services),
+      ),
+    );
+  } on TimeoutException catch (error, stackTrace) {
+    final timeoutError = TimeoutException(
+      'Initialization timed out after ${error.duration?.inSeconds ?? 0}s '
+      'at step "$latestStep" ($latestProgress%)',
+      error.duration,
+    );
+    binding.allowFirstFrame();
+    onError?.call(timeoutError, stackTrace);
+    Error.throwWithStackTrace(timeoutError, stackTrace);
   } on Object catch (error, stackTrace) {
-    // To the log (`adb logcat -s flutter`), stack and all.
-    debugPrint('Boot failed: $error\n$stackTrace');
-    run(BootFailureApp(error: error));
-    return;
+    binding.allowFirstFrame();
+    onError?.call(error, stackTrace);
+    rethrow;
   }
-  run(appOf(services));
-}
-
-/// The screen a failed boot shows: that the app could not start, and why.
-class BootFailureApp extends StatelessWidget {
-  /// The failure screen for [error].
-  const BootFailureApp({required this.error, super.key});
-
-  /// What stopped the boot.
-  final Object error;
-
-  @override
-  Widget build(BuildContext context) => MaterialApp(
-    debugShowCheckedModeBanner: false,
-    theme: ThemeData(
-      colorScheme: ColorScheme.fromSeed(
-        seedColor: Colors.blue,
-        brightness: Brightness.dark,
-      ),
-    ),
-    home: Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: Padding(
-            padding: const EdgeInsets.all(24),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                const Text(
-                  'The app could not start',
-                  style: TextStyle(fontSize: 20, fontWeight: FontWeight.w600),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 12),
-                Text('$error', textAlign: TextAlign.center),
-              ],
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
 }

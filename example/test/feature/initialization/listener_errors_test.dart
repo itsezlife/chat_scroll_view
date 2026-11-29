@@ -3,13 +3,17 @@
 /// at the first listener that throws.
 library;
 
-import 'package:chat_scroll_view_example/src/feature/initialization/initialization.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_environment.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/listener_errors.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
 
+import '../../support/test_services.dart';
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
   late listen.ErrorCallback previousOnError;
   late FlutterExceptionHandler? previousFlutterOnError;
   final reported = <FlutterErrorDetails>[];
@@ -62,13 +66,17 @@ void main() {
     expect(reported.single.exception, isStateError);
   });
 
-  testWidgets('booting the app installs it', (tester) async {
-    await bootApp(
-      createServices: () async => throw StateError('no catalogue'),
-      appOf: (_) => throw StateError('not built'),
-      run: (_) {},
+  test('a run that does not own the process leaves it as it was', () async {
+    final services = await createTestServices();
+    addTearDown(services.dispose);
+
+    await $initializeDependencies(
+      environment: InitializationEnvironment(
+        ownsProcess: false,
+        createServices: ({journal}) async => services,
+      ),
     );
 
-    expect(listen.Listenable.onError, isNot(same(previousOnError)));
+    expect(listen.Listenable.onError, same(previousOnError));
   });
 }

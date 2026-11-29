@@ -43,8 +43,9 @@ abstract final class DemoConfig {
   /// the default), `showcase` (generated rows of the inline layer and the
   /// emoji-only bodies) or `comments+showcase` (the comments, then one round
   /// of the showcase bodies as the newest messages) or `sizes` (runs of
-  /// one-line, medium and long messages in every mix), from
-  /// `--dart-define=CHAT_SOURCE=showcase`.
+  /// one-line, medium and long messages in every mix) or `backend` (the demo
+  /// Supabase backend's chat; the backend is started only for this source),
+  /// from `--dart-define=CHAT_SOURCE=showcase`.
   static const String chatSource = String.fromEnvironment(
     'CHAT_SOURCE',
     defaultValue: 'comments+showcase',

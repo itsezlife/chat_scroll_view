@@ -4,10 +4,15 @@ Demo chat app for the `chat_scroll_view` package: composer, selection, new-messa
 pill, and either the offline comments dataset or the local Supabase backend.
 
 ```sh
-# from repo root
-./scripts/dev.sh
+# the offline comments dataset
 cd example
-flutter run --dart-define-from-file=../config/development.supabase.json
+flutter run
+
+# the local Supabase backend: started only for this source
+./scripts/dev.sh   # from repo root
+cd example
+flutter run --dart-define-from-file=../config/development.supabase.json \
+  --dart-define=CHAT_SOURCE=backend
 ```
 
 ## Lottie stickers on the web
