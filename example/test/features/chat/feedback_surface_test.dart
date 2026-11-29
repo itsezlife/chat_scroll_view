@@ -19,8 +19,8 @@ import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_cap
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_confirm_box.dart';
-import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_surface_bulletins.dart';
+import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -146,22 +146,37 @@ void main() {
   testWidgets('a denial raised while the media viewer is up shows on the '
       'viewer, not on the chat behind; closing it takes it', (tester) async {
     await pumpChat(tester);
-    final shown = MediaItem(
-      id: const MediaItemId('1.0'),
-      descriptor: DemoPhotos.harbour.descriptor,
-    );
+    // An album of two: the viewer's strip is its bottom bar.
+    final shown = [
+      for (final (index, photo) in [
+        DemoPhotos.harbour,
+        DemoPhotos.cliff,
+      ].indexed)
+        MediaItem(id: MediaItemId('1.$index'), descriptor: photo.descriptor),
+    ];
     unawaited(
       ChatMediaViewer.open(
         home,
         MediaViewerRequest(
           messageId: 1,
-          items: [shown.id],
+          items: [for (final item in shown) item.id],
           index: 0,
           originRect: const Rect.fromLTWH(10, 10, 100, 100),
           rectOf: (_) => null,
         ),
-        [shown],
-        details: const ChatViewerDetails(title: 'Ada'),
+        shown,
+        chat: ChatMediaViewerContext(
+          chatId: 'chat-1',
+          entriesOf: (_) => [
+            for (final item in shown)
+              ChatMediaEntry(
+                messageId: 1,
+                item: item,
+                sender: 'Ada',
+                date: DateTime(2026),
+              ),
+          ],
+        ),
       ),
     );
     await frames(tester, 30);
@@ -175,6 +190,13 @@ void main() {
 
     expect(chat.current.value, isNull, reason: 'not on the chat behind');
     expect(find.text(text).hitTestable(), findsOneWidget);
+    expect(
+      tester.getBottomLeft(find.text(text)).dy,
+      lessThanOrEqualTo(
+        tester.getTopLeft(find.byKey(const ValueKey('mpx-viewer-strip'))).dy,
+      ),
+      reason: 'above the viewer\'s strip',
+    );
 
     // An action of the viewer's own (a copy, a save), with the viewer's
     // context, finds the viewer's host too.
