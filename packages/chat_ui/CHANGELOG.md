@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- `ChatMediaOrigins` gives the viewer each cell's corners and fit with its
+  rectangle: the flight leaves a round cell round and lands on it round,
+  where it started square and landed square.
 - A photo, video or GIF sent as a file opens the media viewer
   (`ChatMediaFilter.shownAs`, from its descriptor's form), paged with its
   message's pictures alone; any other file still opens elsewhere.

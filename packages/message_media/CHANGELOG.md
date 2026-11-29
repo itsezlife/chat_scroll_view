@@ -6,6 +6,13 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Added (viewer origins)
+
+- `MessageMediaState.placeOf` / `MediaItemPlace`: where an item's picture is
+  drawn now with its corners, each its own (an album tile's, a file row
+  box's), scaled as the surface is drawn, and whether its box shows it whole.
+  `rectOf` answers its rectangle as before.
+
 ### Changed (file rows)
 
 - Every file row draws its box. A picture row whose picture is not drawn

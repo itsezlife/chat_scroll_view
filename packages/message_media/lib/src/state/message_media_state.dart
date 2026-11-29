@@ -6,6 +6,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart' show SchedulerBinding;
 import 'package:message_media/src/diagnostics/media_op.dart';
+import 'package:message_media/src/layout/media_corner_radii.dart';
 
 /// A rect of one media item in global coordinates, or null where there is
 /// none: the one-shot send origin an outgoing item was picked from (null
@@ -16,6 +17,51 @@ import 'package:message_media/src/diagnostics/media_op.dart';
 /// Declared here so that the host wires its outbox's `takeSendOrigin` in one
 /// line and neither package depends on the other.
 typedef MediaItemRect = Rect? Function(MediaItemId id);
+
+/// Where a media item's picture is drawn now, as a viewer's flight starts
+/// and lands on it: its rectangle and its corners in global coordinates
+/// (a surface drawn zoomed answers them zoomed), and whether the picture
+/// shows whole inside the rectangle (a box that bars a picture of another
+/// aspect) rather than covering it.
+///
+/// A picture shown whole touches at most two opposite sides of its box,
+/// never a corner, so it has no corners of its own: [radii] is square
+/// then.
+@immutable
+final class MediaItemPlace {
+  /// A picture drawn in [rect] with [radii].
+  const MediaItemPlace(
+    this.rect, {
+    this.radii = MediaCornerRadii.zero,
+    this.whole = false,
+  });
+
+  /// The picture's box (a file row's box, not the row), global.
+  final Rect rect;
+
+  /// Each corner of the picture as it is drawn.
+  final MediaCornerRadii radii;
+
+  /// Whether the picture shows whole inside [rect], barred.
+  final bool whole;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MediaItemPlace &&
+      other.rect == rect &&
+      other.radii == radii &&
+      other.whole == whole;
+
+  @override
+  int get hashCode => Object.hash(rect, radii, whole);
+
+  @override
+  String toString() => 'MediaItemPlace($rect, $radii, whole: $whole)';
+}
+
+/// A mounted view's answer to where one of its items is drawn, or null for
+/// one it does not show.
+typedef MediaItemPlaceLookup = MediaItemPlace? Function(MediaItemId id);
 
 /// How far a video was watched: where its player stood as the viewer left
 /// it, out of its running time.
@@ -130,7 +176,7 @@ final class MessageMediaState {
   final MediaItemRect? _sendOrigin;
   final Map<MediaItemId, ValueNotifier<MediaItemState>> _items = {};
   final Map<MediaItemId, Offset> _revealOrigins = {};
-  final List<MediaItemRect> _origins = [];
+  final List<MediaItemPlaceLookup> _origins = [];
   bool _disposed = false;
   ({ChromeWidthClass width, ChromeInputClass input})? _$webClasses;
 
@@ -232,24 +278,32 @@ final class MessageMediaState {
   ///
   /// Asks the views that showed themselves through [attachOrigins], the
   /// latest first, so a row recycled and mounted again answers.
-  Rect? rectOf(MediaItemId id) {
+  Rect? rectOf(MediaItemId id) => placeOf(id)?.rect;
+
+  /// Where [id]'s picture is drawn now, with its corners, or null when no
+  /// mounted view of this chat shows it: what a viewer's flight leaves from
+  /// and lands on, read again on each frame of it.
+  ///
+  /// Asks the views that showed themselves through [attachOrigins], the
+  /// latest first, so a row recycled and mounted again answers.
+  MediaItemPlace? placeOf(MediaItemId id) {
     _assertAlive();
     for (final lookup in _origins.reversed) {
-      if (lookup(id) case final rect?) return rect;
+      if (lookup(id) case final place?) return place;
     }
     return null;
   }
 
-  /// Adds a mounted view's lookup to [rectOf]; [detachOrigins] removes it.
+  /// Adds a mounted view's lookup to [placeOf]; [detachOrigins] removes it.
   @internal
-  void attachOrigins(MediaItemRect lookup) {
+  void attachOrigins(MediaItemPlaceLookup lookup) {
     if (_disposed || _origins.contains(lookup)) return;
     _origins.add(lookup);
   }
 
   /// Removes a lookup [attachOrigins] added.
   @internal
-  void detachOrigins(MediaItemRect lookup) => _origins.remove(lookup);
+  void detachOrigins(MediaItemPlaceLookup lookup) => _origins.remove(lookup);
 
   /// Notes the window's width class and the input class a web view of this
   /// chat was built under, and reports a change from the last ones noted

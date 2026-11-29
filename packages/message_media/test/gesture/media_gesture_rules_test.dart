@@ -386,8 +386,10 @@ void main() {
       const id = MediaItemId('a');
       const first = Rect.fromLTWH(0, 0, 10, 10);
       const second = Rect.fromLTWH(5, 5, 10, 10);
-      Rect? older(MediaItemId item) => item == id ? first : null;
-      Rect? newer(MediaItemId item) => item == id ? second : null;
+      MediaItemPlace? older(MediaItemId item) =>
+          item == id ? const MediaItemPlace(first) : null;
+      MediaItemPlace? newer(MediaItemId item) =>
+          item == id ? const MediaItemPlace(second) : null;
 
       expect(state.rectOf(id), isNull);
       state
