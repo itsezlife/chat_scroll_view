@@ -322,7 +322,7 @@ final class ScanningChatMediaHistory
       if (id < from) continue;
       if (id > to) break;
       for (final entry in messageEntries) {
-        if (filter.admits(entry.item.kind)) entries.add(entry);
+        if (filter.admits(entry.item)) entries.add(entry);
       }
     }
     return _$runs[filter] = _Run(
@@ -341,7 +341,7 @@ final class ScanningChatMediaHistory
     return [
       for (final entry in _entriesOf(message))
         if (entry.id is! MediaItemId$LinkPreview &&
-            ChatMediaFilter.of(entry.item.kind) != null)
+            ChatMediaFilter.of(entry.item) != null)
           entry,
     ];
   }

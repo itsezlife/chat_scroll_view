@@ -373,32 +373,59 @@ void main() {
       expect(ChatMediaViewer.shows(tapOn(2), items), isFalse);
     });
 
-    test('the viewer pages the message\'s pictures alone, a video '
+    test('a picture sent as a file is in the chat\'s files list, the one '
+        'the reference opens a document in; any other file, and every '
+        'photo, video and GIF, are not', () {
+      expect(ChatMediaFilter.of(still), ChatMediaFilter.files);
+      expect(ChatMediaFilter.of(video), ChatMediaFilter.files);
+      expect(
+        ChatMediaFilter.of(document('a', MediaForm.animatedImage)),
+        ChatMediaFilter.files,
+      );
+      expect(ChatMediaFilter.of(pdf), isNull);
+      expect(ChatMediaFilter.of(photo('p')), ChatMediaFilter.pictures);
+      expect(ChatMediaFilter.of(gif('g')), ChatMediaFilter.animations);
+      expect(ChatMediaFilter.files.admits(still), isTrue);
+      expect(ChatMediaFilter.files.admits(pdf), isFalse);
+      expect(ChatMediaFilter.pictures.admits(still), isFalse);
+    });
+
+    test('the viewer opened on a picture document pages the chat\'s '
+        'picture documents, its message\'s and the others\', a video '
         'document as a video', () async {
+      ChatMediaEntry entry(int messageId, MediaItem item) => ChatMediaEntry(
+        messageId: messageId,
+        item: item,
+        sender: 'Ada',
+        date: DateTime(2026),
+      );
+      final earlier = document('3.0', MediaForm.still, mimeType: 'image/png');
+      final later = document('9.0', MediaForm.video, mimeType: 'video/mp4');
+      final files = [
+        entry(3, earlier),
+        entry(7, still),
+        entry(7, video),
+        entry(9, later),
+      ];
       final gallery = ChatMediaGallery(
         chatId: 'chat-1',
-        anchor: ChatMediaEntry(
-          messageId: 7,
-          item: still,
-          sender: 'Ada',
-          date: DateTime(2026),
-        ),
-        message: [
-          for (final item in [still, video])
-            ChatMediaEntry(
-              messageId: 7,
-              item: item,
-              sender: 'Ada',
-              date: DateTime(2026),
-            ),
-        ],
-        history: FakeChatMediaHistory({ChatMediaFilter.pictures: _list(3)}),
+        anchor: entry(7, still),
+        message: [entry(7, still), entry(7, video)],
+        history: FakeChatMediaHistory({
+          ChatMediaFilter.pictures: _list(3),
+          ChatMediaFilter.files: files,
+        }),
       );
       addTearDown(gallery.dispose);
       await gallery.open();
-      expect(gallery.count, 2);
-      expect(gallery.itemAt(0)!.kind, GalleryMediaKind.photo);
-      expect(gallery.itemAt(1)!.kind, GalleryMediaKind.video);
+      expect(gallery.count, 4);
+      expect(gallery.indexOf(still.id), 1);
+      expect(gallery.itemAt(0)!.id, earlier.id);
+      expect(gallery.itemAt(1)!.kind, GalleryMediaKind.photo);
+      expect(gallery.itemAt(2)!.kind, GalleryMediaKind.video);
+      expect(gallery.itemAt(3)!.id, later.id);
+      // The strip holds the message's own documents.
+      expect(gallery.groupOf(1)?.length, 2);
     });
   });
 }

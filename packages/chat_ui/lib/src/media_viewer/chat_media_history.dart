@@ -6,23 +6,40 @@ import 'package:meta/meta.dart';
 /// Which of the chat's media lists an item belongs to: the viewer opened on
 /// an item pages through the list of its kind, as a media search filters
 /// them.
+///
+/// | List | Holds |
+/// | --- | --- |
+/// | [pictures] | photos and videos |
+/// | [animations] | GIFs |
+/// | [files] | photos, videos and GIFs sent as files |
+///
+/// A picture sent as a file is a document: the chat's shared media keeps it
+/// with the files, not with the photos, so the viewer opened on one pages
+/// the chat's picture documents. A file that is no picture is in no list
+/// the viewer pages: it opens elsewhere.
 enum ChatMediaFilter {
   /// Photos and videos, in one list.
   pictures,
 
   /// GIFs, a list of their own.
-  animations;
+  animations,
 
-  /// The list [kind] opens, or null for a kind the viewer does not show (a
-  /// file, a voice note, a sticker): those open elsewhere.
-  static ChatMediaFilter? of(MediaItemKind kind) => switch (kind) {
+  /// Pictures sent as files (`MediaItemKind.file` whose descriptor's form
+  /// is a still, a video or an animation), a list of their own.
+  files;
+
+  /// The list [item] opens, or null for an item the viewer does not show (a
+  /// file that is no picture, a voice note, a sticker): those open
+  /// elsewhere.
+  static ChatMediaFilter? of(MediaItem item) => switch (item.kind) {
     MediaItemKind.photo || MediaItemKind.video => pictures,
     MediaItemKind.animation => animations,
+    MediaItemKind.file when shownAs(item) != null => files,
     _ => null,
   };
 
-  /// Whether an item of [kind] is in this list.
-  bool admits(MediaItemKind kind) => of(kind) == this;
+  /// Whether [item] is in this list.
+  bool admits(MediaItem item) => of(item) == this;
 
   /// The picture kind the viewer shows [item] as, or null when the viewer
   /// does not show it (it opens elsewhere).
@@ -30,9 +47,7 @@ enum ChatMediaFilter {
   /// A photo, a video or a GIF is itself. A file whose content is a picture
   /// (a photo, a video or an animation sent as a file, its descriptor's
   /// form says which) is shown as that picture: a tap on its row opens the
-  /// viewer, not the file. It stays out of the chat's media lists ([of]
-  /// reads its kind), so the viewer pages it with its message's pictures
-  /// alone.
+  /// viewer, not the file, on the chat's [files].
   static MediaItemKind? shownAs(MediaItem item) => switch (item.kind) {
     MediaItemKind.photo ||
     MediaItemKind.video ||
@@ -177,7 +192,8 @@ final class ChatMediaSlice {
 /// A server's filtered search with an offset and a count fits it, and so
 /// does a scan of the chat's history held in memory
 /// (`ScanningChatMediaHistory`). What is in a list: each media item of the
-/// list's kind of every confirmed message (a provisional row is not), in
+/// list ([ChatMediaFilter.of]) of every confirmed message (a provisional
+/// row is not), in
 /// the message's order (an album is flattened), protected messages
 /// included; a link preview's media is not.
 ///

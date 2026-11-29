@@ -8,7 +8,9 @@ amendment 2026-11-29).
 ## The chat-wide media viewer
 
 A tap on a photo, video or GIF opens the viewer on the whole chat's list of
-that kind, at the item's place in it, as a media search would page it. It
+that kind, at the item's place in it, as a media search would page it. A
+picture sent as a file pages through the chat's pictures sent as files
+(`ChatMediaFilter.files`), as shared media keeps documents with the files. It
 opens on the frame of the tap, on the item alone; the neighbours and the
 "N of M" count arrive as the history finds them, without moving the item.
 

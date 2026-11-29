@@ -3,8 +3,12 @@
 ## [Unreleased]
 
 - A photo, video or GIF sent as a file opens the media viewer
-  (`ChatMediaFilter.shownAs`, from its descriptor's form), paged with its
-  message's pictures alone; any other file still opens elsewhere.
+  (`ChatMediaFilter.shownAs`, from its descriptor's form) on the chat's
+  list of pictures sent as files (`ChatMediaFilter.files`): its message's
+  and every other message's, in the strip and paged, as shared media keeps
+  documents with the files and not with the photos. Any other file still
+  opens elsewhere. `ChatMediaFilter.of` and `admits` take the `MediaItem`
+  (a file's list depends on its descriptor's form, not its kind alone).
 
 - The chat-wide media viewer: a tap on a photo, video or GIF pages through
   the whole chat's list of its kind (`ChatMediaViewer.open`), over the chat's
