@@ -139,6 +139,43 @@ void main() {
   });
 
   group('Android', () {
+    test('a row\'s box sits 12 from the bubble\'s edge (a thumbnail 2), '
+        'its text 53 after the box (10 after a thumbnail), alone and '
+        'in a stack', () {
+      final inset = const MediaCornerPolicy.android().bubbleInset;
+      for (final items in [
+        [_file('a')],
+        [_image('b')],
+        [_file('a'), _image('b'), _file('c')],
+      ]) {
+        final block = _stack(_android, _input(items));
+        for (final row in block.rows) {
+          final box = row.leading.shift(Offset(inset, 0));
+          final text = row.name.left + inset;
+          if (row.hasThumbnail) {
+            expect(box.left, 2, reason: '${row.itemId}');
+            expect(text, box.right + 10, reason: '${row.itemId}');
+          } else {
+            expect(box.left, 12, reason: '${row.itemId}');
+            expect(text, box.left + 53, reason: '${row.itemId}');
+          }
+          expect(row.info.left, row.name.left);
+        }
+      }
+    });
+
+    test('the thumbnails of a stack touch, one under the other', () {
+      final block = _stack(
+        _android,
+        _input([_image('a'), _image('b'), _image('c')]),
+      );
+      Rect boxOf(String id) =>
+          _row(block, id).leading.shift(_cell(block, id).topLeft);
+      expect(boxOf('b').top, boxOf('a').bottom);
+      expect(boxOf('c').top, boxOf('b').bottom);
+      expect(block.rect.height, 3 * 86);
+    });
+
     test('a single file without a thumbnail', () {
       final block = _stack(_android, _input([_file('f')]));
       final row = _row(block, 'f');
@@ -146,11 +183,11 @@ void main() {
       // beside the info line.
       expect(_cell(block, 'f'), const Rect.fromLTWH(0, 0, 364, 60));
       expect(row.hasThumbnail, isFalse);
-      expect(row.leading, const Rect.fromLTWH(14, 6, 44, 44));
+      expect(row.leading, const Rect.fromLTWH(10, 6, 44, 44));
       expect(row.control, row.leading);
       // Text at the control + 53; name + 4, info + 27.
-      expect(row.name, const Rect.fromLTWH(67, 10, 364 - 67 - 41, 20));
-      expect(row.info, const Rect.fromLTWH(67, 33, 364 - 67 - 41, 16));
+      expect(row.name, const Rect.fromLTWH(63, 10, 364 - 63 - 41, 20));
+      expect(row.info, const Rect.fromLTWH(63, 33, 364 - 63 - 41, 16));
       expect(row.infoText, '2.0 KB PDF');
       expect(row.nameLines, 1);
       expect(row.link, isNull);
@@ -197,10 +234,10 @@ void main() {
       final block = _stack(_android, _input([_image('i')]));
       final row = _row(block, 'i');
       expect(row.hasThumbnail, isTrue);
-      expect(row.leading, const Rect.fromLTWH(4, 0, 86, 86));
-      expect(row.control, const Rect.fromLTWH(25, 21, 44, 44));
+      expect(row.leading, const Rect.fromLTWH(0, 0, 86, 86));
+      expect(row.control, const Rect.fromLTWH(21, 21, 44, 44));
       // Text at the thumb + 10, title + 8, info under the title + 13.
-      expect(row.name.topLeft, const Offset(100, 8));
+      expect(row.name.topLeft, const Offset(96, 8));
       expect(row.info.top, 8 + 16 + 13);
       expect(_cell(block, 'i').height, 86);
     });
@@ -247,9 +284,10 @@ void main() {
       expect(options.iconRect.right, lessThanOrEqualTo(first.right));
     });
 
-    test('a stack is min(list − 50 − avatar, 300) wide; rows meet, each '
-        'giving up 6 (3 with a thumbnail) at a side it shares, so every '
-        'control and thumbnail keeps its size inside its row', () {
+    test('a stack is min(list − 50 − avatar, 300) wide; rows meet, a row '
+        'without a thumbnail giving up 6 at a side it shares, thumbnails '
+        'touching, so every control and thumbnail keeps its size inside its '
+        'row', () {
       final block = _stack(
         _android,
         _input([_file('a'), _image('b'), _file('c')]),
@@ -257,15 +295,15 @@ void main() {
       expect(block.rect.width, 300);
       // A lone row's 6 above the control, 3 below it.
       expect(_cell(block, 'a'), const Rect.fromLTWH(0, 0, 300, 53));
-      expect(_row(block, 'a').leading, const Rect.fromLTWH(14, 6, 44, 44));
-      // 3 above and below the 86 thumbnail.
-      expect(_cell(block, 'b'), const Rect.fromLTWH(0, 53, 300, 90));
-      expect(_row(block, 'b').leading, const Rect.fromLTWH(4, 2, 86, 86));
-      expect(_row(block, 'b').name.top, 10);
+      expect(_row(block, 'a').leading, const Rect.fromLTWH(10, 6, 44, 44));
+      // The 86 thumbnail is its row.
+      expect(_cell(block, 'b'), const Rect.fromLTWH(0, 53, 300, 86));
+      expect(_row(block, 'b').leading, const Rect.fromLTWH(0, 0, 86, 86));
+      expect(_row(block, 'b').name.top, 8);
       // 7 above the control, a lone row's 6 below it, + 4 for the time.
-      expect(_cell(block, 'c'), const Rect.fromLTWH(0, 143, 300, 61));
-      expect(_row(block, 'c').leading, const Rect.fromLTWH(14, 7, 44, 44));
-      expect(block.rect.height, 204);
+      expect(_cell(block, 'c'), const Rect.fromLTWH(0, 139, 300, 61));
+      expect(_row(block, 'c').leading, const Rect.fromLTWH(10, 7, 44, 44));
+      expect(block.rect.height, 200);
       expect(_row(block, 'a').carriesTime, isFalse);
       expect(_row(block, 'c').carriesTime, isTrue);
 

@@ -12,7 +12,10 @@ import 'package:chat_ui/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:fake_async/fake_async.dart';
+import 'package:flutter/painting.dart' show Rect;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart' show MediaViewerRequest;
+import 'package:mpx_ui/mpx_ui.dart' show GalleryMediaKind;
 
 import 'chat_media_support.dart';
 
@@ -287,5 +290,64 @@ void main() {
     history.release();
     await pumpEventQueue();
     expect(gallery.state.data.paging, isTrue);
+  });
+
+  group('pictures sent as files', () {
+    MediaItem document(String id, MediaForm form, {String? mimeType}) =>
+        MediaItem(
+          id: MediaItemId(id),
+          kind: MediaItemKind.file,
+          descriptor: ContentDescriptor(
+            key: ContentKey.document('doc-$id'),
+            mediaForm: form,
+            mimeType: mimeType,
+          ),
+        );
+    final still = document('7.0', MediaForm.still, mimeType: 'image/jpeg');
+    final video = document('7.1', MediaForm.video, mimeType: 'video/mp4');
+    final pdf = document('7.2', MediaForm.unknown, mimeType: 'application/pdf');
+    final items = [still, video, pdf];
+    MediaViewerRequest tapOn(int index) => MediaViewerRequest(
+      messageId: 7,
+      items: [for (final item in items) item.id],
+      index: index,
+      originRect: Rect.zero,
+      rectOf: (_) => null,
+    );
+
+    test('a photo or a video sent as a file opens the viewer; any other '
+        'file does not', () {
+      expect(ChatMediaViewer.shows(tapOn(0), items), isTrue);
+      expect(ChatMediaViewer.shows(tapOn(1), items), isTrue);
+      expect(ChatMediaViewer.shows(tapOn(2), items), isFalse);
+    });
+
+    test('the viewer pages the message\'s pictures alone, a video '
+        'document as a video', () async {
+      final gallery = ChatMediaGallery(
+        chatId: 'chat-1',
+        anchor: ChatMediaEntry(
+          messageId: 7,
+          item: still,
+          sender: 'Ada',
+          date: DateTime(2026),
+        ),
+        message: [
+          for (final item in [still, video])
+            ChatMediaEntry(
+              messageId: 7,
+              item: item,
+              sender: 'Ada',
+              date: DateTime(2026),
+            ),
+        ],
+        history: FakeChatMediaHistory({ChatMediaFilter.pictures: _list(3)}),
+      );
+      addTearDown(gallery.dispose);
+      await gallery.open();
+      expect(gallery.count, 2);
+      expect(gallery.itemAt(0)!.kind, GalleryMediaKind.photo);
+      expect(gallery.itemAt(1)!.kind, GalleryMediaKind.video);
+    });
   });
 }

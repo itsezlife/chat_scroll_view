@@ -10,6 +10,7 @@ import 'package:message_media/src/layout/media_layout.dart';
 import 'package:message_media/src/message_media_hit_part.dart';
 import 'package:message_media/src/outgoing/media_send_state.dart';
 import 'package:message_media/src/paint/link_preview_card_view.dart';
+import 'package:message_media/src/paint/media_row_cell.dart';
 import 'package:message_media/src/paint/message_media_body.dart'
     show LinkPreviewActivated, MediaChromeHitTest;
 import 'package:message_media/src/paint/message_media_view.dart';
@@ -75,6 +76,7 @@ class MessageMediaTransition extends StatefulWidget {
     this.onItemMenu,
     this.onLinkPreview,
     this.linkPreviewColors,
+    this.fileRowColors,
     this.sendState = MediaSendState.none,
     this.onItemCancelled,
     this.chromeHitAt,
@@ -137,6 +139,9 @@ class MessageMediaTransition extends StatefulWidget {
 
   /// See `MessageMediaView.linkPreviewColors`.
   final LinkPreviewCardColors? linkPreviewColors;
+
+  /// See `MessageMediaView.fileRowColors`.
+  final MediaFileRowColors? fileRowColors;
 
   /// See `MessageMediaView.sendState`.
   final MediaSendState sendState;
@@ -296,6 +301,7 @@ class _MessageMediaTransitionState extends State<MessageMediaTransition>
       onItemMenu: widget.onItemMenu,
       onLinkPreview: widget.onLinkPreview,
       linkPreviewColors: widget.linkPreviewColors,
+      fileRowColors: widget.fileRowColors,
       sendState: widget.sendState,
       onItemCancelled: widget.onItemCancelled,
       chromeHitAt: widget.chromeHitAt,
