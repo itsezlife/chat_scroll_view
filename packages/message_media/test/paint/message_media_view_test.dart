@@ -287,6 +287,42 @@ void main() {
       );
     });
 
+    testWidgets('a photo decodes at its cell\'s size, not its own, in one '
+        'entry for the picture and the status', (tester) async {
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await pump(
+        tester,
+        viewOf(const MessageMediaPolicy.android(), [
+          _item('a', size: const ContentSize(4000, 3000)),
+        ]),
+      );
+
+      final view = tester.widget<ContentAssetView>(
+        find.byType(ContentAssetView),
+      );
+      final cell = view.preset.size * 3;
+      final spec = view.preset.spec;
+      // The engine fits the photo inside the spec: the scale it decodes at.
+      final scale = [
+        spec.pixelWidth / 4000,
+        spec.pixelHeight / 3000,
+      ].reduce((a, b) => a < b ? a : b);
+      final cover = [
+        cell.width / 4000,
+        cell.height / 3000,
+      ].reduce((a, b) => a > b ? a : b);
+
+      expect(scale, greaterThanOrEqualTo(cover - 1e-3));
+      expect(scale, lessThanOrEqualTo(cover * 1.25 + 1e-3));
+      expect(
+        spec.pixelWidth,
+        lessThan(MediaBoxCell.decodeExtent),
+        reason: 'the cell, not the photo capped at 1280',
+      );
+      expect(producer.attempts, hasLength(1));
+    });
+
     test('drawIn per fit', () {
       const box = Size(300, 120);
       const wide = Size(800, 100);

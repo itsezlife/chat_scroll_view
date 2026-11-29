@@ -235,7 +235,11 @@ class _MediaSpoilerCoverState extends State<MediaSpoilerCover>
               ),
               child: ContentAssetView(
                 content: widget.item.descriptor.key,
-                preset: copy.presetOf(AssetFit.cover, animate: false),
+                preset: copy.presetOf(
+                  AssetFit.cover,
+                  animate: false,
+                  devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+                ),
                 downloadContext: widget.downloadContext,
               ),
             ),
