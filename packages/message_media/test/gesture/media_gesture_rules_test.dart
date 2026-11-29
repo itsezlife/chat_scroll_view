@@ -7,7 +7,7 @@
 /// and `MessageMediaState.rectOf`.
 library;
 
-import 'dart:ui' show Rect;
+import 'dart:ui' show PointerDeviceKind, Rect;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -37,6 +37,10 @@ const _failed = AssetLoadState(
   transfer: AssetTransfer.failed(AssetFailureKind.transient),
 );
 const _shown = AssetLoadState(stage: AssetStage.full);
+const _sending = AssetLoadState(
+  stage: AssetStage.full,
+  transfer: AssetTransfer.sending(10, 100),
+);
 
 void main() {
   group('actionOf', () {
@@ -80,6 +84,54 @@ void main() {
         );
       });
     }
+
+    group('a tap on an item whose message sends', () {
+      for (final (name, policy, content) in const [
+        ('android', MediaGesturePolicy.android(), MediaPartAction.none),
+        ('ios', MediaGesturePolicy.ios(), MediaPartAction.none),
+        ('desktop', MediaGesturePolicy.desktop(), MediaPartAction.cancel),
+        ('web with a mouse', MediaGesturePolicy.web(), MediaPartAction.cancel),
+      ]) {
+        test('$name: the picture is $content, the status control cancels', () {
+          expect(policy.actionOf(MediaPart.content, _sending), content);
+          expect(
+            policy.actionOf(MediaPart.status, _sending),
+            MediaPartAction.cancel,
+          );
+        });
+      }
+
+      test('the web follows Android for touch, a pen included', () {
+        const policy = MediaGesturePolicy.web();
+        for (final kind in const [
+          PointerDeviceKind.touch,
+          PointerDeviceKind.stylus,
+        ]) {
+          expect(
+            policy.actionOf(MediaPart.content, _sending, pointer: kind),
+            MediaPartAction.none,
+          );
+        }
+        expect(
+          policy.actionOf(
+            MediaPart.content,
+            _sending,
+            pointer: PointerDeviceKind.trackpad,
+          ),
+          MediaPartAction.cancel,
+        );
+      });
+
+      test('a finished upload opens the viewer again', () {
+        expect(
+          const MediaGesturePolicy.android().actionOf(
+            MediaPart.content,
+            _shown,
+          ),
+          MediaPartAction.openViewer,
+        );
+      });
+    });
 
     test('a spoiler only reveals; the options are the viewport\'s', () {
       const policy = MediaGesturePolicy.desktop();

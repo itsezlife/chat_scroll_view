@@ -9,7 +9,8 @@ import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeStringsScope;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
-import 'package:flutter/gestures.dart' show PointerExitEvent, PointerHoverEvent;
+import 'package:flutter/gestures.dart'
+    show PointerDeviceKind, PointerExitEvent, PointerHoverEvent;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
@@ -216,6 +217,10 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   MouseCursor _cursor = MouseCursor.defer;
   bool _wasInSelection = false;
   final GlobalKey<LinkPreviewCardViewState> _cardKey = GlobalKey();
+
+  // The kind of the last pointer that went down or hovered over the media:
+  // the tap the viewport resolves follows its own press.
+  PointerDeviceKind _pointer = PointerDeviceKind.mouse;
 
   MediaGesturePolicy get _gestures => widget.policy.gestures;
 
@@ -657,7 +662,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   void _activate(MediaHitPart part, Rect? rect) {
     if (!_accept(part.part.name, part.itemId)) return;
     final id = part.itemId;
-    switch (_gestures.actionOf(part.part, _loadOf(id))) {
+    switch (_gestures.actionOf(part.part, _loadOf(id), pointer: _pointer)) {
       case MediaPartAction.reveal:
         widget.state.revealSpoiler(id, at: _revealOrigin(id));
         _emitOutcome(part, MediaHitOutcome.reveal);
@@ -840,6 +845,7 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
   }
 
   void _onHover(PointerHoverEvent event) {
+    _pointer = event.kind;
     final hovered = _hovered;
     final cursor = _cursor;
     // A pointer the policy does not hover with (a stylus or a touch screen
@@ -1027,12 +1033,16 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
       ],
     );
     if (widget.selection == null) return stack;
-    return MouseRegion(
-      cursor: _cursor,
-      opaque: false,
-      onHover: _onHover,
-      onExit: _onExit,
-      child: stack,
+    return Listener(
+      behavior: HitTestBehavior.translucent,
+      onPointerDown: (event) => _pointer = event.kind,
+      child: MouseRegion(
+        cursor: _cursor,
+        opaque: false,
+        onHover: _onHover,
+        onExit: _onExit,
+        child: stack,
+      ),
     );
   }
 

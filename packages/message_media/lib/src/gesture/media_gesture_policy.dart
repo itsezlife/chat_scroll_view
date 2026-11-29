@@ -15,6 +15,16 @@ enum MediaLoadingTap {
   anywhere,
 }
 
+/// Where a tap cancels an item whose message is sending, in normal mode.
+enum MediaSendingTap {
+  /// Only on the status control; a tap on the picture does nothing, and the
+  /// viewer does not open.
+  statusOnly,
+
+  /// Anywhere on the picture, as on the status control.
+  anywhere,
+}
+
 /// What a tap on a media part does in normal mode: what message media
 /// performs for a `ChatBodyPartActivated` naming one of its items.
 enum MediaPartAction {
@@ -68,6 +78,7 @@ final class MediaHoverLook {
 /// | | Android | iOS | Desktop | Web |
 /// | --- | --- | --- | --- | --- |
 /// | Tap on a loading item ([loadingTap]) | cancels through the status control only | cancels anywhere on the picture | cancels anywhere on the picture | cancels anywhere on the picture |
+/// | Tap on a sending item ([sendingTap]) | the picture does nothing, the status control cancels | the same | cancels anywhere on the picture | a mouse as the desktop, a finger or pen as Android ([touchSendingTap]) |
 /// | Click cursor over a part ([clickCursor]) | no | no | yes, plain in selection | with a mouse ([hoverNeedsMouse]) |
 /// | Hover ([hover]) | none | none | cell-local highlight, 200 ms | the same, with a mouse |
 /// | Repeated activation ([activationGuard]) | dropped for 400 ms | the same | the same | the same |
@@ -80,6 +91,8 @@ final class MediaGesturePolicy {
   /// A policy with the given values; each defaults to Android's.
   const MediaGesturePolicy({
     this.loadingTap = MediaLoadingTap.statusOnly,
+    this.sendingTap = MediaSendingTap.statusOnly,
+    this.touchSendingTap,
     this.clickCursor = false,
     this.hover,
     this.activationGuard = ChromeTapTiming.repeatGuard,
@@ -87,17 +100,19 @@ final class MediaGesturePolicy {
   });
 
   /// Android: a loading picture opens the viewer, the status control
-  /// cancels; no cursor, no hover.
+  /// cancels; a sending picture does nothing; no cursor, no hover.
   const MediaGesturePolicy.android() : this();
 
-  /// iOS: a tap anywhere on a loading picture cancels it.
+  /// iOS: a tap anywhere on a loading picture cancels it; on a sending one
+  /// only the status control acts.
   const MediaGesturePolicy.ios() : this(loadingTap: MediaLoadingTap.anywhere);
 
-  /// Desktop: a click anywhere on a loading picture cancels it, the click
-  /// cursor over every part, and the hover highlight.
+  /// Desktop: a click anywhere on a loading or sending picture cancels it,
+  /// the click cursor over every part, and the hover highlight.
   const MediaGesturePolicy.desktop()
     : this(
         loadingTap: MediaLoadingTap.anywhere,
+        sendingTap: MediaSendingTap.anywhere,
         clickCursor: true,
         hover: const MediaHoverLook(),
       );
@@ -108,10 +123,14 @@ final class MediaGesturePolicy {
   /// A browser runs on touch screens and with a mouse alike, and one device
   /// may have both, so the class comes from each hover event's pointer kind
   /// (`ChromeInputClass.fromPointerKind`), not from the platform: a hovering
-  /// stylus or a touch screen shows no highlight and no click cursor.
+  /// stylus or a touch screen shows no highlight and no click cursor. A
+  /// sending picture follows the same class: a mouse cancels from anywhere on
+  /// it, a finger or pen only from the status control.
   const MediaGesturePolicy.web()
     : this(
         loadingTap: MediaLoadingTap.anywhere,
+        sendingTap: MediaSendingTap.anywhere,
+        touchSendingTap: MediaSendingTap.statusOnly,
         clickCursor: true,
         hover: const MediaHoverLook(),
         hoverNeedsMouse: true,
@@ -119,6 +138,13 @@ final class MediaGesturePolicy {
 
   /// Where a tap cancels a loading item.
   final MediaLoadingTap loadingTap;
+
+  /// Where a tap cancels an item whose message sends.
+  final MediaSendingTap sendingTap;
+
+  /// [sendingTap] for a pointer of the touch input class, or null for the
+  /// same as [sendingTap].
+  final MediaSendingTap? touchSendingTap;
 
   /// Whether the mouse cursor turns into the click cursor over a part
   /// outside message selection.
@@ -146,33 +172,49 @@ final class MediaGesturePolicy {
       (ChromeInputClass.fromPointerKind(kind) ?? ChromeInputClass.mouse) ==
           ChromeInputClass.mouse;
 
-  /// What a normal-mode tap on [part] of an item in [state] does.
+  /// What a normal-mode tap on [part] of an item in [state] does, by a
+  /// pointer of [pointer]'s kind.
   ///
   /// The status control downloads content that waits for the user or failed
-  /// and cancels one that loads; content cancels a load where [loadingTap]
-  /// says so and opens the viewer otherwise.
-  MediaPartAction actionOf(MediaPart part, AssetLoadState state) =>
-      switch (part) {
-        MediaPart.spoiler => MediaPartAction.reveal,
-        MediaPart.options => MediaPartAction.none,
-        MediaPart.status => switch (state.status().icon) {
-          MediaStatusIcon.download => MediaPartAction.download,
-          MediaStatusIcon.cancel => MediaPartAction.cancel,
-          MediaStatusIcon.play ||
-          MediaStatusIcon.pause ||
-          MediaStatusIcon.none => MediaPartAction.openViewer,
-        },
-        MediaPart.content
-            when loadingTap == MediaLoadingTap.anywhere &&
-                state.transfer.isActive =>
-          MediaPartAction.cancel,
-        MediaPart.content => MediaPartAction.openViewer,
-      };
+  /// and cancels one that loads; content of a sending item cancels where
+  /// [sendingTap] says so and does nothing otherwise; content cancels a
+  /// load where [loadingTap] says so and opens the viewer otherwise.
+  MediaPartAction actionOf(
+    MediaPart part,
+    AssetLoadState state, {
+    PointerDeviceKind pointer = PointerDeviceKind.mouse,
+  }) => switch (part) {
+    MediaPart.spoiler => MediaPartAction.reveal,
+    MediaPart.options => MediaPartAction.none,
+    MediaPart.status => switch (state.status().icon) {
+      MediaStatusIcon.download => MediaPartAction.download,
+      MediaStatusIcon.cancel => MediaPartAction.cancel,
+      MediaStatusIcon.play ||
+      MediaStatusIcon.pause ||
+      MediaStatusIcon.none => MediaPartAction.openViewer,
+    },
+    MediaPart.content when state.status().upload =>
+      _sendingTapOf(pointer) == MediaSendingTap.anywhere
+          ? MediaPartAction.cancel
+          : MediaPartAction.none,
+    MediaPart.content
+        when loadingTap == MediaLoadingTap.anywhere &&
+            state.transfer.isActive =>
+      MediaPartAction.cancel,
+    MediaPart.content => MediaPartAction.openViewer,
+  };
+
+  MediaSendingTap _sendingTapOf(PointerDeviceKind pointer) =>
+      ChromeInputClass.fromPointerKind(pointer) == ChromeInputClass.touch
+      ? touchSendingTap ?? sendingTap
+      : sendingTap;
 
   /// A copy with the given values replaced; [hover] is replaced only when
   /// [replaceHover] is set, so it can be cleared.
   MediaGesturePolicy copyWith({
     MediaLoadingTap? loadingTap,
+    MediaSendingTap? sendingTap,
+    MediaSendingTap? touchSendingTap,
     bool? clickCursor,
     MediaHoverLook? hover,
     bool replaceHover = false,
@@ -180,6 +222,8 @@ final class MediaGesturePolicy {
     bool? hoverNeedsMouse,
   }) => MediaGesturePolicy(
     loadingTap: loadingTap ?? this.loadingTap,
+    sendingTap: sendingTap ?? this.sendingTap,
+    touchSendingTap: touchSendingTap ?? this.touchSendingTap,
     clickCursor: clickCursor ?? this.clickCursor,
     hover: replaceHover || hover != null ? hover : this.hover,
     activationGuard: activationGuard ?? this.activationGuard,
@@ -190,6 +234,8 @@ final class MediaGesturePolicy {
   bool operator ==(Object other) =>
       other is MediaGesturePolicy &&
       other.loadingTap == loadingTap &&
+      other.sendingTap == sendingTap &&
+      other.touchSendingTap == touchSendingTap &&
       other.clickCursor == clickCursor &&
       other.hover == hover &&
       other.activationGuard == activationGuard &&
@@ -199,6 +245,8 @@ final class MediaGesturePolicy {
   int get hashCode => Object.hash(
     MediaGesturePolicy,
     loadingTap,
+    sendingTap,
+    touchSendingTap,
     clickCursor,
     hover,
     activationGuard,

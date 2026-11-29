@@ -30,6 +30,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart' show FakeLinkPreviewResolver;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
@@ -80,13 +81,16 @@ void main() {
     dimensions: const MediaDimensions(400, 300),
   );
 
-  Future<void> pump(WidgetTester tester) async {
+  Future<void> pump(
+    WidgetTester tester, {
+    MessageMediaPolicy policy = const MessageMediaPolicy.android(),
+  }) async {
     bound = demo.chat(chat);
     await tester.runAsync(() => bound.attach(source));
     final media = ChatMediaHost(
       chatId: chat,
       resolver: FakeLinkPreviewResolver(),
-      policy: const MessageMediaPolicy.android(),
+      policy: policy,
       onOpenViewer: (context, request, items) => opened.add(request),
     );
     addTearDown(media.dispose);
@@ -332,9 +336,10 @@ void main() {
   });
 
   Future<({int id, List<MediaItemId> items, List<MediaKey> keys})> uploading(
-    WidgetTester tester,
-  ) async {
-    await pump(tester);
+    WidgetTester tester, {
+    MessageMediaPolicy policy = const MessageMediaPolicy.android(),
+  }) async {
+    await pump(tester, policy: policy);
     final sent = sendAlbum();
     for (final key in sent.keys) {
       tracked.drive(key, const AssetTransfer.sending(10, 100));
@@ -343,19 +348,47 @@ void main() {
     return sent;
   }
 
-  testWidgets('a tap on the picture of an item that uploads opens the '
-      'viewer on it', (tester) async {
-    final sent = await uploading(tester);
+  for (final (name, policy, kind, cancels) in [
+    (
+      'android',
+      const MessageMediaPolicy.android(),
+      PointerDeviceKind.touch,
+      false,
+    ),
+    ('ios', const MessageMediaPolicy.ios(), PointerDeviceKind.touch, false),
+    (
+      'desktop',
+      const MessageMediaPolicy.desktop(),
+      PointerDeviceKind.mouse,
+      true,
+    ),
+    (
+      'web with a mouse',
+      MessageMediaPolicy.web(platform: TargetPlatform.macOS),
+      PointerDeviceKind.mouse,
+      true,
+    ),
+    (
+      'web with a finger',
+      MessageMediaPolicy.web(platform: TargetPlatform.macOS),
+      PointerDeviceKind.touch,
+      false,
+    ),
+  ]) {
+    testWidgets('$name: a tap on the picture of an item that uploads '
+        '${cancels ? 'cancels it' : 'does nothing'}, and opens no viewer', (
+      tester,
+    ) async {
+      final sent = await uploading(tester, policy: policy);
 
-    final first = tester.getRect(cellOf(sent.items.first));
-    await tester.tapAt(first.topLeft + const Offset(12, 40));
-    await tester.pump(const Duration(milliseconds: 500));
+      final first = tester.getRect(cellOf(sent.items.first));
+      await tester.tapAt(first.topLeft + const Offset(12, 40), kind: kind);
+      await tester.pump(const Duration(milliseconds: 500));
 
-    expect(opened.map((request) => request.items[request.index]), [
-      sent.items.first,
-    ]);
-    expect(tracked.cancels, isEmpty);
-  });
+      expect(opened, isEmpty);
+      expect(tracked.cancels, cancels ? [sent.keys.first] : isEmpty);
+    });
+  }
 
   testWidgets('a tap on the control of an item that uploads cancels it, '
       'and opens no viewer', (tester) async {
