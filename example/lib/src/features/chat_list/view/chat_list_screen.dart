@@ -10,8 +10,9 @@ import 'package:flutter/material.dart';
 /// a [ChatPageRoute].
 ///
 /// Every row opens the same demo chat as its entry's [ChatListEntry.kind]
-/// (private, group, channel), which weighs what its media download by
-/// themselves, and with its entry's [ChatListEntry.rights] (a channel is
+/// (private, saved messages, group, channel), which weighs what its media
+/// download by themselves and the marks of the user's messages
+/// follow, and with its entry's [ChatListEntry.rights] (a channel is
 /// read only; one group bans some sends, another is in slow mode); the list
 /// exists so that a chat opens
 /// the way it does in a product, slid in over a page that keeps painting,
@@ -54,6 +55,14 @@ class ChatListScreen extends StatelessWidget {
       time: '13:47',
       color: Color(0xFF8A6AA6),
       kind: ChatKind.privateChat,
+    ),
+    ChatListEntry(
+      id: 'saved',
+      title: 'Saved Messages',
+      preview: 'Notes to self',
+      time: '13:31',
+      color: Color(0xFF5A8FD6),
+      kind: ChatKind.savedMessages,
     ),
     ChatListEntry(
       id: 'moderated',

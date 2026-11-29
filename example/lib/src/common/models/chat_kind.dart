@@ -1,6 +1,8 @@
+import 'package:chat_outbox/chat_outbox.dart' show DeliveryChat;
 import 'package:mpx_core/mpx_core.dart';
 
-/// The class of a conversation, as the auto-download policy weighs it.
+/// The class of a conversation, as the auto-download policy and the marks
+/// by the time of the user's own messages weigh it.
 ///
 /// Each kind is one of the media core's well-known tags: the policy's
 /// presets may let a private chat download more than a channel. A surface of
@@ -9,19 +11,26 @@ import 'package:mpx_core/mpx_core.dart';
 /// (`PanelCatalogViewport.catalogDownloadContext`).
 enum ChatKind {
   /// A one-to-one chat.
-  privateChat(AutoDownloadContext.privateChats),
+  privateChat(AutoDownloadContext.privateChats, DeliveryChat.peer),
+
+  /// The chat with oneself (saved messages): a sent message is read at once.
+  savedMessages(AutoDownloadContext.privateChats, DeliveryChat.self),
 
   /// A group chat.
-  group(AutoDownloadContext.groups),
+  group(AutoDownloadContext.groups, DeliveryChat.group),
 
   /// A channel.
-  channel(AutoDownloadContext.channels);
+  channel(AutoDownloadContext.channels, DeliveryChat.channel);
 
-  const ChatKind(this.downloadContext);
+  const ChatKind(this.downloadContext, this.delivery);
 
   /// The kind of a chat the host opens without naming one.
   static const ChatKind standard = group;
 
   /// The tag this kind's surfaces attach with.
   final AutoDownloadContext downloadContext;
+
+  /// The kind the delivery marks of the user's messages follow
+  /// (`DeliveryMark.of`).
+  final DeliveryChat delivery;
 }

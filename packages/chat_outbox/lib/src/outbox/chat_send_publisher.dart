@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:typed_data';
 
 import 'package:chat_capabilities/chat_capabilities.dart';
@@ -57,6 +58,11 @@ final class PublishCounters {
 /// what the row missed), and hands the host the message as stored before
 /// the engine hears `published`, so the next row's proposal already sits
 /// after it.
+///
+/// The calls of one chat go out one at a time, in the order the engine
+/// makes them: the order the messages are ready, so a text sent while an
+/// earlier media message uploads goes before it. A message cancelled while
+/// it waits for its turn is answered as cancelled and never sent.
 @internal
 final class ChatSendPublisher<M> implements Publisher {
   /// The publisher over [projection], running [sender].
@@ -97,6 +103,10 @@ final class ChatSendPublisher<M> implements Publisher {
   final PublishCounters _counters;
   final DateTime Function() _now;
 
+  /// The end of each chat's line of sender calls: the call that came last
+  /// completes it once its answer is handled.
+  final Map<ChatId, Completer<void>> _$lines = {};
+
   /// The message [clientMessageId] once its chat is restored; null when it
   /// never will be in this run.
   final Future<OutgoingMessage?> Function(ClientMessageId clientMessageId)
@@ -136,6 +146,44 @@ final class ChatSendPublisher<M> implements Publisher {
       throw StateError('No outgoing message $clientMessageId in this run.');
     }
     final chatId = message.chatId;
+    // One sender call of a chat at a time, in the order the engine hands the
+    // messages over, which is the order they are ready (a text at once, a
+    // media message once its uploads are done). Without the line two calls
+    // would be out together: the server could store them in either order,
+    // and under sequential server ids both would propose the same `tip+1`.
+    final ahead = _$lines[chatId]?.future;
+    final turn = Completer<void>();
+    _$lines[chatId] = turn;
+    try {
+      if (ahead != null) await ahead;
+      // Cancelled while it waited: the job is gone, and nothing is sent.
+      final current = _projection.lookup(chatId, clientMessageId);
+      if (current == null) {
+        return const PublishOutcome.rejected(
+          reason: PublishFailureReason.cancelled,
+        );
+      }
+      return await _publishInTurn(
+        current,
+        payload,
+        items,
+        started: started,
+        waited: ahead != null,
+      );
+    } finally {
+      turn.complete();
+      if (identical(_$lines[chatId], turn)) _$lines.remove(chatId);
+    }
+  }
+
+  Future<PublishOutcome> _publishInTurn(
+    OutgoingMessage message,
+    Uint8List payload,
+    Map<String, PublishItemRefs> items, {
+    required DateTime started,
+    required bool waited,
+  }) async {
+    final OutgoingMessage(:chatId, :clientMessageId) = message;
     final strategy = _strategyOf(chatId);
     final jobId = _projection.jobOf(chatId, clientMessageId)?.id;
     final M model;
@@ -177,6 +225,7 @@ final class ChatSendPublisher<M> implements Publisher {
         'attempt': attempt,
         'proposedId': ?proposedId,
         'remoteRefs': refs.length,
+        if (waited && attempt == 1) 'waitedForTurn': true,
       });
       final OutgoingSendAnswer<M> answer;
       // While the call is out, a cancel waits for its answer: the server

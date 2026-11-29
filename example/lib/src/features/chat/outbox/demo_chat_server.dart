@@ -558,6 +558,11 @@ final class DemoChatServer {
   /// How long after the user's message is stored a peer reads it.
   final Duration? readDelay;
 
+  /// The [readDelay] the app runs with: a peer reads a moment after the
+  /// message is stored, so the second check follows the first as in a live
+  /// chat. The marks of a chat with oneself or of a channel do not read it.
+  static const Duration peerReadDelay = Duration(seconds: 2);
+
   /// The name a peer's messages carry.
   static const String peerName = 'Peer';
 

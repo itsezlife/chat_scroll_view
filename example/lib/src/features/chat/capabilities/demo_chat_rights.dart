@@ -30,7 +30,7 @@ enum DemoChatRights {
   /// only, the others let a member do everything.
   static DemoChatRights forKind(ChatKind kind) => switch (kind) {
     ChatKind.channel => readOnly,
-    ChatKind.privateChat || ChatKind.group => member,
+    ChatKind.privateChat || ChatKind.savedMessages || ChatKind.group => member,
   };
 
   /// The slow mode interval of a [slowMode] chat (and of the debug
