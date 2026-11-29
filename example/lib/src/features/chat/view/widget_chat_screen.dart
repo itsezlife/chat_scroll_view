@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/common/panel_trace.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/utils/mapped_value_listenable.dart';
+import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/measure_size.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/capabilities_switcher.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/capabilities_switcher_sheet.dart';
@@ -832,7 +833,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           dateOf: DemoMessageMeta.formatTime,
           // Save, Share and Forward leave the open viewer when protection
           // turns on.
-          changes: _rights.capabilities.select((c) => c.protection),
+          changes: ListenableBridge(
+            _rights.capabilities.select((c) => c.protection),
+          ),
           actionsOf: (entry) {
             final viewerSaves = saves[entry.messageId] ??= _saves.forViewer(
               entry.messageId,

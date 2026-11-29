@@ -1,7 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' show listEquals;
-import 'package:listen/listen.dart' as listen;
+import 'package:flutter/foundation.dart' show Listenable, listEquals;
 import 'package:meta/meta.dart';
 
 /// Which of the chat's media lists an item belongs to: the viewer opened on
@@ -148,7 +147,7 @@ final class ChatMediaSlice {
 ///
 /// Listeners hear when the lists changed: an arrival, a removal, a send
 /// confirmed. A reader then asks again for what it shows.
-abstract interface class ChatMediaHistory implements listen.Listenable {
+abstract interface class ChatMediaHistory implements Listenable {
   /// The [before] entries before the entry [item] of the message
   /// [messageId], the entry itself, and the [after] entries after it, in the
   /// list [filter] names; null when the entry is not in that list (a

@@ -3,7 +3,7 @@ import 'dart:math' as math;
 
 import 'package:chat_ui/src/media_viewer/chat_media_history.dart';
 import 'package:content_model/content_model.dart';
-import 'package:listen/listen.dart' as listen;
+import 'package:flutter/foundation.dart' show ChangeNotifier;
 
 /// One question a [FakeChatMediaHistory] was asked.
 typedef FakeMediaQuery = ({
@@ -22,7 +22,7 @@ typedef FakeMediaQuery = ({
 /// can see what is asked while a load runs; with [failure] set, the next
 /// answers throw it. [changed] tells the listeners the lists changed.
 final class FakeChatMediaHistory
-    with listen.ChangeNotifier
+    with ChangeNotifier
     implements ChatMediaHistory {
   /// A history of [lists], one per filter (an absent one is empty).
   FakeChatMediaHistory([Map<ChatMediaFilter, List<ChatMediaEntry>>? lists])

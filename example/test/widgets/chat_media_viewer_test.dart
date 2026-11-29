@@ -18,7 +18,6 @@ import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart' show AssetCacheProvider;
 import 'package:mpx_core/testing.dart';
@@ -329,7 +328,7 @@ void main() {
           ),
         ),
       );
-      final changes = listen.ValueNotifier(0);
+      final changes = ValueNotifier(0);
       addTearDown(changes.dispose);
       var saveAllowed = true;
       final items = [photo];

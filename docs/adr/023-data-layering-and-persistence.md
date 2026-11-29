@@ -58,6 +58,11 @@ pure-Dart `package:listen` (`^1.0.1`): the same `Listenable`,
 `package:flutter/foundation`, standalone. Packages that name one of its types
 declare `listen` themselves; no package re-exports it.
 
+(2026-11-29, maintainer) `listen` is for the pure-Dart packages. A Flutter
+package uses Flutter foundation's own family for its seams, `chat_ui` first
+([ADR 020](020-package-topology.md) rule 15); a `listen` signal crossing into
+one is adapted at that boundary.
+
 | Was | Is |
 | --- | --- |
 | `Observable`, `ObservableListener` | `Listenable`, `VoidCallback` |

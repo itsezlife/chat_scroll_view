@@ -33,8 +33,6 @@ dependencies:
   equatable: ^2.0.7
   flutter:
     sdk: flutter
-  # The media history's change signal (ADR 023).
-  listen: ^1.0.1
   meta: ^1.17.0
   # The viewer and its seams; mpx is consumed from git, pinned to one commit
   # (see the root pubspec).

@@ -10,7 +10,6 @@ import 'package:chrome_foundation/chrome_foundation.dart'
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
-import 'package:listen/listen.dart' as listen;
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_player/mpx_player.dart' show PlayerPool;
@@ -56,7 +55,7 @@ final class ChatMediaViewerContext {
     AutoDownloadContext? downloadContext,
     String Function(DateTime date)? dateOf,
     List<ViewerAction> Function(ChatMediaEntry entry)? actionsOf,
-    listen.Listenable? changes,
+    Listenable? changes,
   }) => ChatMediaViewerContext(
     chatId: chatId,
     entriesOf: (id) => switch (source.getMessage(id)) {
@@ -107,7 +106,7 @@ final class ChatMediaViewerContext {
 
   /// Notifies when what [actionsOf] answers may have changed (the chat's
   /// protection): the open viewer asks again.
-  final listen.Listenable? changes;
+  final Listenable? changes;
 }
 
 /// The chat's media viewer, opened from a cell: it pages through the whole
@@ -333,7 +332,7 @@ final class _BottomBar extends StatelessWidget {
 final class _LiveViewer extends StatefulWidget {
   const _LiveViewer({required this.changes, required this.builder});
 
-  final listen.Listenable? changes;
+  final Listenable? changes;
   final MediaViewer Function() builder;
 
   @override

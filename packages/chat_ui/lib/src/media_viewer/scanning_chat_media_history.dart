@@ -6,8 +6,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_ui/src/media_viewer/chat_media_history.dart';
 import 'package:chat_ui/src/media_viewer/chat_message_archive.dart';
 import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' show listEquals;
-import 'package:listen/listen.dart' as listen;
+import 'package:flutter/foundation.dart' show ChangeNotifier, listEquals;
 
 /// A [ChatMediaHistory] that scans the chat's own history: a chat whose
 /// messages the client holds, or can fetch, by id.
@@ -23,7 +22,7 @@ import 'package:listen/listen.dart' as listen;
 /// One per chat, created and disposed with the chat's per-chat set
 /// (ADR 029).
 final class ScanningChatMediaHistory
-    with listen.ChangeNotifier
+    with ChangeNotifier
     implements ChatMediaHistory {
   /// The media history of [source], whose messages [entriesOf] reads;
   /// [archive] reads the history ([ChatMessageArchive.of] by default).

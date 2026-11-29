@@ -157,7 +157,7 @@ with its own amendment here.
 
 | Package | Role | Depends on |
 | ------- | ---- | ---------- |
-| `chat_ui` | The chat's own UI over its packages, by mechanism (`src/media_viewer/` first): the chat's media lists (`ChatMediaHistory`, `ScanningChatMediaHistory` over a `ChatMessageArchive`), the gallery the viewer pages (`ChatMediaGallery`), its bridge to the chat's cells, its chrome and the one entry a cell calls (`ChatMediaViewer.open`); fakes in `testing.dart` | `chat_scroll_view` (root), `message_media`, `content_model`, `content_assets`, `chrome_foundation`, `mpx_ui`, `mpx_player`, `mpx_core` (git); `control`, `equatable`, `listen`, `meta` |
+| `chat_ui` | The chat's own UI over its packages, by mechanism (`src/media_viewer/` first): the chat's media lists (`ChatMediaHistory`, `ScanningChatMediaHistory` over a `ChatMessageArchive`), the gallery the viewer pages (`ChatMediaGallery`), its bridge to the chat's cells, its chrome and the one entry a cell calls (`ChatMediaViewer.open`); fakes in `testing.dart` | `chat_scroll_view` (root), `message_media`, `content_model`, `content_assets`, `chrome_foundation`, `mpx_ui`, `mpx_player`, `mpx_core` (git); `control`, `equatable`, `meta` |
 
 Rules added, held by convention (the dependency lint is not extended):
 
@@ -169,3 +169,10 @@ Rules added, held by convention (the dependency lint is not extended):
     lands in `chat_ui` unless it needs a boundary of its own (a native
     plugin, a fork, a pure-Dart leaf); a new single-purpose UI package
     needs an amendment here saying why.
+15. `chat_ui` is a Flutter package: its change signals are Flutter
+    foundation's (`Listenable`, `ValueListenable`, `ChangeNotifier`,
+    `ValueNotifier`), and it never depends on `listen`. `listen` (the
+    2026-10-16 amendment, [ADR 023](023-data-layering-and-persistence.md)) is
+    for the pure-Dart packages (`content_model`, `chat_capabilities`). A
+    `listen` signal crossing into `chat_ui` is adapted at that boundary, by
+    the host or by one private adapter, and no `chat_ui` type names it.

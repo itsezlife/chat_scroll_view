@@ -14,6 +14,7 @@ import 'dart:async';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_capabilities/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_protection_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_photos.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_media_saves.dart';
@@ -265,7 +266,7 @@ void main() {
                 date: DateTime(2026),
               ),
             ],
-            changes: capabilities.select((c) => c.protection),
+            changes: ListenableBridge(capabilities.select((c) => c.protection)),
             actionsOf: (entry) => ChatViewerChrome.actionsFor(
               entry.item,
               allowed: const {},
