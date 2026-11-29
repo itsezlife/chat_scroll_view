@@ -404,6 +404,10 @@ final class _ListGallery implements GallerySource {
   @override
   void loadAround(int index) {}
 
+  // Its items carry no ids: the list never moves.
+  @override
+  int? indexOf(Object id) => null;
+
   @override
   void addListener(VoidCallback listener) {}
 

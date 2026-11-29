@@ -5,6 +5,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatMessageArchive;
 
 /// How [GeneratedChatDataSource] builds message body text.
 enum GeneratedMessageStyle {
@@ -40,7 +41,11 @@ const sizeMixRun = 60;
 /// ```dart
 /// final ds = GeneratedChatDataSource(messageCount: 10_000);
 /// ```
-class GeneratedChatDataSource extends ChatDataSource {
+///
+/// Every message is made on demand, so it is its own [ChatMessageArchive]:
+/// a scan of the chat reads it without [fetchDelay].
+class GeneratedChatDataSource extends ChatDataSource
+    implements ChatMessageArchive {
   /// Creates a data source with [messageCount] synthetic messages.
   GeneratedChatDataSource({
     required this.messageCount,
@@ -94,7 +99,14 @@ class GeneratedChatDataSource extends ChatDataSource {
     if (fetchDelay > Duration.zero) {
       await Future<void>.delayed(fetchDelay);
     }
+    return messagesBetween(fromId, toId);
+  }
 
+  /// The messages of `[fromId, toId]` as the chat holds them now, without
+  /// [fetchDelay]: a row the engine holds, else a send, else the generated
+  /// one.
+  @override
+  Future<List<IChatMessage>> messagesBetween(int fromId, int toId) async {
     if (messageCount <= 0 && newestKnownId == null) return const [];
 
     final upper = newestKnownId ?? messageCount - 1;
@@ -175,36 +187,6 @@ class GeneratedChatDataSource extends ChatDataSource {
   }
 
   bool _isLocallyRemoved(int id) => pendingRemovalIds.contains(id);
-
-  /// Scans the full synthetic range for [query] (already lower-cased).
-  ///
-  /// Prefers cached / edited rows via [getMessage]; otherwise synthesizes
-  /// content without writing into the chunk cache.
-  Future<List<int>> searchAllMessageIds(
-    String query, {
-    required bool Function() isCancelled,
-  }) async {
-    final oldest = oldestKnownId;
-    final newest = newestKnownId;
-    if (oldest == null || newest == null || query.isEmpty) return const [];
-
-    final hits = <int>[];
-    const yieldEvery = 64;
-    for (var id = oldest; id <= newest; id++) {
-      if (isCancelled()) return hits;
-      final message =
-          getMessage(id) ?? (id < messageCount ? _generateMessage(id) : null);
-      if (message == null) continue;
-      final text = message.text;
-      if (text != null && text.toLowerCase().contains(query)) {
-        hits.add(id);
-      }
-      if ((id - oldest) % yieldEvery == yieldEvery - 1) {
-        await Future<void>.delayed(Duration.zero);
-      }
-    }
-    return hits;
-  }
 
   UserChatMessage _generateMessage(int id) {
     final rng = Random(seed ^ (id * 0x9E3779B9));
