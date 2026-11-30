@@ -39,6 +39,17 @@ import 'package:panel_presentation/src/time/panel_clock.dart';
 /// area, as the keyboard height does, and so the panel extent is its content
 /// height plus the safe area.
 ///
+/// ## The panel's height
+///
+/// The panel opens at the keyboard height remembered for the orientation,
+/// else the tuning's fallback for the window class, raised to a keyboard that
+/// is up beneath it. A content height above
+/// [KeyboardReplacementTuning.keyboardCeilingShare] of the window's height is
+/// not a keyboard: it is not remembered, a stored one is passed over, and one
+/// standing beneath the panel does not size it. Each resolution is reported
+/// with its source (`PanelPresentationOp.slotHeight`), each refused reading
+/// once (`PanelPresentationOp.keyboardRefused`).
+///
 /// ## Hand-offs
 ///
 /// * **Keyboard to panel** ([open] with the keyboard up): the panel takes the
@@ -148,6 +159,10 @@ final class KeyboardSlot {
   /// waits for a moving keyboard to reach it, with its timeout.
   var _holds = 0;
   double _held = 0;
+
+  /// The last settled reading refused as no keyboard, so a reading that
+  /// repeats is reported once.
+  double? _refused;
   MotionSpec _holdShrink = const MotionSpec(Duration.zero, Curves.linear);
   _Tween? _holdTween;
   var _awaitingKeyboard = false;
@@ -223,7 +238,7 @@ final class KeyboardSlot {
     _cancelTimers();
     _sticky = 0;
     if (current case KeyboardSlotState$Idle()) {
-      _base = _resolveBase();
+      _takeBase();
       _expanded = null;
     }
     final goal = _contentTarget + safeBottom;
@@ -458,7 +473,7 @@ final class KeyboardSlot {
       return;
     }
     final grown = (_expanded ?? _base) - _base;
-    _base = _resolveBase();
+    _takeBase();
     if (_expanded != null) _expanded = _base + grown;
     _refreshGoal();
     _publish();
@@ -686,14 +701,69 @@ final class KeyboardSlot {
   bool get _keyboardSettledGone =>
       _sample.height <= tuning.settleTolerance && !_sample.animating;
 
-  double get _imeContent =>
-      _keyboardUp ? math.max(0, _sample.height - safeBottom) : 0;
+  /// The content height of the keyboard up now, or 0 when it is down or its
+  /// reading is too tall for the window to be one.
+  double get _imeContent {
+    if (!_keyboardUp) return 0;
+    final double content = math.max(0, _sample.height - safeBottom);
+    return _fits(content) ? content : 0;
+  }
 
-  double _resolveBase() => math.max(
-    _heights.heightFor(_orientation) ??
+  /// The tallest content height a keyboard can have in the current window;
+  /// unbounded while the window has no height yet.
+  double get _ceiling {
+    final height = _window.value.height;
+    return height > 0 ? height * tuning.keyboardCeilingShare : double.infinity;
+  }
+
+  bool _fits(double content) => content <= _ceiling;
+
+  /// The panel's resting content height and where it came from: the
+  /// keyboard remembered for the orientation (unless too tall for the
+  /// window, then [_BaseHeight.refused]) or else the tuning's fallback, raised
+  /// to a keyboard that is up beneath the panel now.
+  _BaseHeight _baseHeight() {
+    final stored = _heights.heightFor(_orientation);
+    final trusted = switch (stored) {
+      final height? when _fits(height) => height,
+      _ => null,
+    };
+    final refused = trusted == null ? stored : null;
+    final (remembered, source) = switch (trusted) {
+      final height? => (height, _HeightSource.stored),
+      null => (
         tuning.defaultHeightFor(_window.value.windowClass),
-    _imeContent,
-  );
+        _HeightSource.fallback,
+      ),
+    };
+    final live = _imeContent;
+    return live > remembered
+        ? (height: live, source: _HeightSource.keyboard, refused: refused)
+        : (height: remembered, source: source, refused: refused);
+  }
+
+  double _resolveBase() => _baseHeight().height;
+
+  /// Takes the resting content height for the panel, and reports it with its
+  /// source.
+  void _takeBase() {
+    final base = _baseHeight();
+    _base = base.height;
+    final window = _window.value.height.round();
+    final safe = safeBottom.round();
+    ChatDiagnostics.current.emit(
+      ChatEventLevel.debug,
+      ChatEventCategory.presentation,
+      PanelPresentationOp.slotHeight,
+      fields: () => {
+        'heightPx': base.height.round(),
+        'safePx': safe,
+        'source': base.source.name,
+        'refusedPx': ?base.refused?.round(),
+        'windowHeightPx': window,
+      },
+    );
+  }
 
   static PanelOrientation _orientationOf(PanelWindow window) =>
       window.width > window.height
@@ -703,8 +773,32 @@ final class KeyboardSlot {
   /// Remembers a settled keyboard as the height to open the panel at.
   void _measure() {
     if (_sample.animating || !_keyboardUp) return;
-    // The store drops what is not a keyboard; it never throws.
-    _heights.record(_orientation, _sample.height - safeBottom);
+    final content = _sample.height - safeBottom;
+    if (!_fits(content)) {
+      _refuse(content);
+      return;
+    }
+    // The store drops what is too short to be a keyboard; it never throws.
+    _heights.record(_orientation, content);
+  }
+
+  /// Reports a settled reading too tall for the window to be a keyboard,
+  /// once per distinct reading.
+  void _refuse(double content) {
+    if (_refused == content) return;
+    _refused = content;
+    final ceiling = _ceiling.round();
+    final window = _window.value.height.round();
+    ChatDiagnostics.current.emit(
+      ChatEventLevel.warning,
+      ChatEventCategory.presentation,
+      PanelPresentationOp.keyboardRefused,
+      fields: () => {
+        'heightPx': content.round(),
+        'ceilingPx': ceiling,
+        'windowHeightPx': window,
+      },
+    );
   }
 
   /// Ends the hold on a height once the keyboard has left it by more than the
@@ -737,6 +831,23 @@ final class KeyboardSlot {
 
   static const double _epsilon = 0.01;
 }
+
+/// Where the panel's resting content height came from, as the
+/// `PanelPresentationOp.slotHeight` event names it.
+enum _HeightSource {
+  /// The keyboard height remembered for the orientation.
+  stored,
+
+  /// The keyboard up beneath the panel as it opens.
+  keyboard,
+
+  /// The tuning's default for the window class: no keyboard height known.
+  fallback,
+}
+
+/// A resting content height, its source, and a stored height passed over as
+/// too tall for the window.
+typedef _BaseHeight = ({double height, _HeightSource source, double? refused});
 
 /// One running extent animation: from, to and how long it has run.
 @immutable

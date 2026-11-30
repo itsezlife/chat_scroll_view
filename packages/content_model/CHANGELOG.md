@@ -8,6 +8,12 @@ package is pre-1.0.
 
 ### Added
 
+- `ChatEventCategory.presentation`: the panel's presentation (the kind a
+  show chose, the height the keyboard-replacement panel opens at and its
+  source, keyboard readings refused;
+  [ADR 050](../../docs/adr/050-diagnostics-events.md) amendment). A host
+  that switches over the categories handles one more.
+
 - `ChatEventCategory.attach`: the attach sheet's way to a send (captures
   stored, selected and let go, Send, the sheet's close, each item's source
   read at preparation;
