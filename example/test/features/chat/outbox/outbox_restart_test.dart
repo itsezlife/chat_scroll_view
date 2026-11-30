@@ -16,6 +16,7 @@ import 'dart:typed_data';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
@@ -231,6 +232,150 @@ void main() {
     expect(stages, everyElement(AssetStage.full));
     expect(library.made, 1);
     await tester.pump(const Duration(minutes: 1));
+  });
+
+  group('changes to the history the server keeps', () {
+    // The ids the chat reads in [from, to], as the viewport's fetch, a scan
+    // of the chat and the open window read them.
+    Future<List<int>> idsRead(
+      WidgetTester tester,
+      GeneratedChatDataSource source,
+    ) async {
+      final fetched = (await tester.runAsync(
+        () => source.fetchRange(fromId: 0, toId: 63),
+      ))!;
+      final scanned = (await tester.runAsync(
+        () => source.messagesBetween(0, 63),
+      ))!;
+      expect(
+        scanned.map((message) => message.id),
+        fetched.map((message) => message.id),
+        reason: 'a scan reads what the viewport reads',
+      );
+      return [for (final message in fetched) message.id];
+    }
+
+    String bodyRead(List<IChatMessage> messages, int id) =>
+        switch (messages.firstWhere((message) => message.id == id)) {
+          final UserChatMessage message => message.content,
+          _ => '<none>',
+        };
+
+    testWidgets('a deleted message of the bundled history and a deleted '
+        'sent one stay gone after a restart', (tester) async {
+      final (first, bound, _) = await boot(tester);
+      await sendThree(tester, bound);
+      bound.deleteMessages([3, history + 1]);
+      await settle(tester);
+      first.dispose();
+      await settle(tester);
+
+      final (second, restarted, history2) = await boot(tester);
+      addTearDown(second.dispose);
+      final ids = await idsRead(tester, history2);
+
+      expect(ids, isNot(contains(3)));
+      expect(ids, containsAll([2, 4, history, history + 2]));
+      expect(history2.getMessage(history + 1), isNull);
+      expect(ids, isNot(contains(history + 1)));
+      expect(restarted.isFailedAt(history), isTrue);
+    });
+
+    testWidgets('the newest message deleted, the chat ends at the one '
+        'before it after a restart', (tester) async {
+      final (first, bound, _) = await boot(tester);
+      bound.deleteMessages([history - 1]);
+      await settle(tester);
+      first.dispose();
+      await settle(tester);
+
+      final (second, _, history2) = await boot(tester);
+      addTearDown(second.dispose);
+
+      expect(history2.newestKnownId, history - 2);
+      expect(await idsRead(tester, history2), isNot(contains(history - 1)));
+    });
+
+    testWidgets('a reading position saved on a message deleted since lands '
+        'on the nearest older one after a restart', (tester) async {
+      final (first, bound, _) = await boot(tester);
+      bound.deleteMessages([6, 7]);
+      await settle(tester);
+      first.dispose();
+      await settle(tester);
+
+      final (second, restarted, _) = await boot(tester);
+      addTearDown(second.dispose);
+
+      expect(restarted.keptAtOrBefore(7), 5);
+      expect(restarted.keptAtOrBefore(8), 8);
+    });
+
+    testWidgets('a failed message deleted leaves through the outbox and does '
+        'not come back', (tester) async {
+      final (first, bound, _) = await boot(tester);
+      await sendThree(tester, bound);
+      expect(bound.isFailedAt(history), isTrue);
+      bound.deleteMessages([history]);
+      await settle(tester);
+      first.dispose();
+      await settle(tester);
+
+      final (second, _, history2) = await boot(tester);
+      addTearDown(second.dispose);
+
+      expect(history2.getMessage(history), isNull);
+      expect(await idsRead(tester, history2), isNot(contains(history)));
+    });
+
+    testWidgets('an edit of a bundled message and of a sent one is still '
+        'there after a restart, marked edited', (tester) async {
+      final (first, bound, source) = await boot(tester);
+      await sendThree(tester, bound);
+      // The chat edits a message it shows: its row is loaded.
+      source.upsertMessages(
+        (await tester.runAsync(() => source.fetchRange(fromId: 0, toId: 63)))!,
+      );
+      bound
+        ..edit(5, 'edited bundled')
+        ..edit(history + 1, 'edited sent');
+      await settle(tester);
+      first.dispose();
+      await settle(tester);
+
+      final (second, _, history2) = await boot(tester);
+      addTearDown(second.dispose);
+      final read = (await tester.runAsync(
+        () => history2.fetchRange(fromId: 0, toId: 63),
+      ))!;
+
+      expect(bodyRead(read, 5), 'edited bundled');
+      expect(bodyRead(read, history + 1), 'edited sent');
+      for (final id in [5, history + 1]) {
+        final message = read.firstWhere((message) => message.id == id);
+        expect(message.updatedAt, isNot(message.createdAt), reason: '$id');
+      }
+    });
+
+    testWidgets('an item taken out of a sent album is still out after a '
+        'restart; the others and the caption stay', (tester) async {
+      final (first, bound, source) = await boot(tester);
+      await sendThree(tester, bound);
+      final album = mediaAt(source, history + 2);
+      expect(album, hasLength(2));
+      bound.removeItem(history + 2, album.first.id);
+      await settle(tester);
+      first.dispose();
+      await settle(tester);
+
+      final (second, _, history2) = await boot(tester);
+      addTearDown(second.dispose);
+
+      expect(mediaAt(history2, history + 2).map((item) => item.id), [
+        album.last.id,
+      ]);
+      expect(bodyAt(history2, history + 2), contains('sent album'));
+    });
   });
 }
 

@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/common/environment_specific/asset_t
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_open_window.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/placed_rows.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatMessageArchive;
@@ -70,9 +71,13 @@ class CommentsManifest {
 /// client reads the last messages it kept: read at once and parsed in
 /// place, and the viewport's first fetch is answered the same way. Only
 /// the pages after it pay [fetchDelay] and parse off the UI thread.
+///
+/// The comments and the load's tail are its shipped history: the deletes
+/// and edits the chat's server keeps of them ([followHistoryChanges]) apply
+/// to each row as it is read, so they outlive a restart.
 class CommentsDataSource extends ChatDataSource
     with PlacedRows
-    implements ChatMessageArchive, ChatOpenWindowSource {
+    implements ChatMessageArchive, ChatOpenWindowSource, HistoryChangesSource {
   CommentsDataSource._({
     required this.manifest,
     required this.assetPrefix,
@@ -82,6 +87,7 @@ class CommentsDataSource extends ChatDataSource
     required List<DemoMediaMessage> tailMedia,
   }) {
     final total = manifest.totalMessages + tailBodies.length + tailMedia.length;
+    _$shipped = total;
     final baseTime = DateTime.now();
     for (var i = 0; i < tailBodies.length; i++) {
       final id = manifest.totalMessages + i;
@@ -164,6 +170,24 @@ class CommentsDataSource extends ChatDataSource
   /// Survives engine LRU eviction so [fetchRange] can re-serve them.
   final Map<int, IChatMessage> _tailOverrides = <int, IChatMessage>{};
 
+  // How many messages the source shipped with: ids below it are its own
+  // history, which the server's kept changes apply to.
+  late final int _$shipped;
+
+  HistoryChanges _$history = HistoryChanges();
+
+  @override
+  void followHistoryChanges(HistoryChanges changes) {
+    _$history = changes;
+    if (_$shipped <= 0) return;
+    switch (changes.keptSpan(0, _$shipped - 1)) {
+      case (:final oldest, :final newest):
+        seedBoundaries(oldestKnownId: oldest, newestKnownId: newest);
+      case null:
+        seedBoundaries(oldestKnownId: null, newestKnownId: null);
+    }
+  }
+
   // Whether the viewport's first fetch, the window the chat opens at, was
   // answered: it is read as the device's own, the later ones as a server's.
   bool _$firstFetchServed = false;
@@ -228,8 +252,10 @@ class CommentsDataSource extends ChatDataSource
         for (final msg in messages) {
           if (msg.id < assetLo || msg.id > assetHi) continue;
           if (_isLocallyRemoved(msg.id)) continue;
-          // An edit the host placed outlives the asset's text.
-          final placed = placedRow(msg.id) ?? msg;
+          // An edit the host placed outlives the asset's text; the server's
+          // kept change applies to the asset's row.
+          final placed = placedRow(msg.id) ?? _$history.apply(msg);
+          if (placed == null) continue;
           result.add(preferHeld ? getMessage(msg.id) ?? placed : placed);
         }
       }
@@ -250,7 +276,10 @@ class CommentsDataSource extends ChatDataSource
         result.add(placed);
         continue;
       }
-      final override = _tailOverrides[id];
+      final override = switch (_tailOverrides[id]) {
+        final shipped? when id < _$shipped => _$history.apply(shipped),
+        final sent => sent,
+      };
       if (override != null) result.add(override);
     }
 

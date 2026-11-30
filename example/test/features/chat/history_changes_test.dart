@@ -1,0 +1,148 @@
+import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  final at = DateTime.utc(2026, 12);
+
+  group('a change', () {
+    test('round-trips through its stored form', () {
+      const codec = HistoryChangeCodec();
+      final changes = [
+        const HistoryChange.deleted(),
+        HistoryChange.revised(editedAt: at, body: 'b'),
+        HistoryChange.revised(
+          editedAt: at,
+          removedItems: const {'item:1', 'item:2'},
+        ),
+      ];
+
+      for (final change in changes) {
+        expect(codec.decode(codec.encode(change)), change);
+      }
+    });
+
+    test('a stored form missing a field or of an unknown kind throws a '
+        'FormatException naming it', () {
+      const codec = HistoryChangeCodec();
+      Matcher naming(String field) => throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          contains(field),
+        ),
+      );
+
+      expect(() => codec.decode(const {}), naming('kind'));
+      expect(() => codec.decode(const {'kind': 'moved'}), naming('kind'));
+      expect(() => codec.decode(const {'kind': 'revised'}), naming('editedAt'));
+      expect(
+        () => codec.decode(const {
+          'kind': 'revised',
+          'editedAt': 1,
+          'removedItems': [1],
+        }),
+        naming('removedItems'),
+      );
+    });
+
+    test('a delete wins over any edit; a later edit keeps the earlier text '
+        'it does not replace and adds its removed items', () {
+      final changes = HistoryChanges()
+        ..record(1, HistoryChange.revised(editedAt: at, body: 'first'))
+        ..record(
+          1,
+          HistoryChange.revised(
+            editedAt: at.add(const Duration(minutes: 1)),
+            removedItems: const {'item:a'},
+          ),
+        )
+        ..record(2, HistoryChange.revised(editedAt: at, body: 'x'))
+        ..record(2, const HistoryChange.deleted())
+        ..record(2, HistoryChange.revised(editedAt: at, body: 'y'));
+
+      expect(
+        changes.all[1],
+        HistoryChange.revised(
+          editedAt: at.add(const Duration(minutes: 1)),
+          body: 'first',
+          removedItems: const {'item:a'},
+        ),
+      );
+      expect(changes.isDeleted(2), isTrue);
+    });
+  });
+
+  group('a source following the kept changes', () {
+    late CommentsDataSource source;
+    late int newest;
+
+    setUp(() async {
+      source = await CommentsDataSource.load(tailMedia: DemoMediaMessages.all);
+      newest = source.newestKnownId!;
+    });
+
+    tearDown(() => source.dispose());
+
+    UserChatMessage? read(List<IChatMessage> messages, int id) =>
+        switch (messages.where((message) => message.id == id).firstOrNull) {
+          final UserChatMessage message => message,
+          _ => null,
+        };
+
+    test('leaves a deleted message out of the open window, every fetch and '
+        'every scan, and ends the chat before a deleted newest one', () async {
+      // The newest shipped album of more than one item.
+      final shipped = (await source.openWindow(
+        0,
+        newest - 1,
+      )).lastWhere((message) => message.media.length > 1);
+      final album = shipped.id;
+      final removed = shipped.media.first.id;
+      source.followHistoryChanges(
+        HistoryChanges({
+          newest: const HistoryChange.deleted(),
+          3: const HistoryChange.deleted(),
+          album: HistoryChange.revised(
+            editedAt: at,
+            body: 'edited caption',
+            removedItems: {'$removed'},
+          ),
+        }),
+      );
+
+      expect(source.newestKnownId, newest - 1);
+      final chunk = album - album % 64;
+      for (final messages in [
+        await source.openWindow(album - 5, newest),
+        await source.fetchRange(fromId: chunk, toId: chunk + 63),
+        await source.messagesBetween(album - 5, newest),
+      ]) {
+        expect(read(messages, newest), isNull);
+        final edited = read(messages, album)!;
+        expect(edited.content, 'edited caption');
+        expect(edited.updatedAt, at.toLocal());
+        expect(edited.media.map((item) => item.id), [
+          for (final item in shipped.media)
+            if (item.id != removed) item.id,
+        ]);
+      }
+      expect(read(await source.messagesBetween(0, 10), 3), isNull);
+      expect(read(await source.messagesBetween(0, 10), 4), isNotNull);
+    });
+
+    test('a change the server records later shows on the next read', () async {
+      final changes = HistoryChanges();
+      source.followHistoryChanges(changes);
+      expect(read(await source.messagesBetween(0, 10), 7), isNotNull);
+
+      changes.record(7, const HistoryChange.deleted());
+
+      expect(read(await source.messagesBetween(0, 10), 7), isNull);
+    });
+  });
+}

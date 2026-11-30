@@ -35,7 +35,6 @@ import 'package:chat_scroll_view_example/src/features/chat/data/chat_open_window
 import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/http_open_graph_resolver.dart';
 import 'package:chat_scroll_view_example/src/features/chat/files/chat_file_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
@@ -1129,7 +1128,15 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       final openPosition = await backend.resolveOpenPosition(
         storedLastRead: lastRead,
         isSelfMessage: _isSelfMessage,
-        savedCenterBand: savedCenterBand,
+        // No row is loaded yet to walk back through: a saved message the
+        // server keeps deleted lands on the nearest older one here.
+        savedCenterBand: switch ((savedCenterBand, _outboxChat)) {
+          (final band?, final chat?) => ChatCenterBand(
+            messageId: chat.keptAtOrBefore(band.messageId),
+            offsetFromMessageTop: band.offsetFromMessageTop,
+          ),
+          (final band, _) => band,
+        },
       );
       if (!mounted) return;
 
@@ -1477,16 +1484,26 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     boundary?.clear();
   }
 
+  // A chat the outbox sends for deletes through it: the server keeps the
+  // delete, so the message stays gone after a restart.
   void _handleDeleteSelected(Iterable<int> ids) {
     final toDelete = ids.toList();
-    final ds = _dataSource;
-    ds?.removeMessages(toDelete);
+    switch (_outboxChat) {
+      case final chat?:
+        chat.deleteMessages(toDelete);
+      case null:
+        _dataSource?.removeMessages(toDelete);
+    }
     _selection.clear();
   }
 
   // Takes [item] out of the album [messageId]; its other items and its
   // caption stay.
   void _deleteMediaItem(int messageId, MediaItem item) {
+    if (_outboxChat case final chat?) {
+      chat.removeItem(messageId, item.id);
+      return;
+    }
     final ds = _dataSource;
     if (ds?.getMessage(messageId) case final UserChatMessage message?) {
       final rest = [
@@ -1513,21 +1530,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }
 
   Future<void> _handleEditSelected(int messageId, String text) async {
+    // The server keeps the edit of a chat the outbox sends for.
+    if (_outboxChat case final chat?) {
+      chat.edit(messageId, text);
+      return;
+    }
     final ds = _dataSource;
-    if (ds is CommentsDataSource) {
-      final message = ds.getMessage(messageId);
-      if (message is UserChatMessage) {
-        ds.editMessage(message, text);
-      }
-      return;
-    }
-    if (ds is GeneratedChatDataSource) {
-      final message = ds.getMessage(messageId);
-      if (message is UserChatMessage) {
-        ds.editMessage(message, text);
-      }
-      return;
-    }
     final message = ds?.getMessage(messageId);
     if (message != null) {
       ds?.updateMessage(
