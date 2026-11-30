@@ -6,6 +6,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/environment_specific/asset_text.dart'
     as environment_specific;
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/chat_open_window.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/placed_rows.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
@@ -64,9 +65,14 @@ class CommentsManifest {
 /// It holds its whole history, so it is its own [ChatMessageArchive]: a scan
 /// of the chat (search, the media lists) reads it without the latency
 /// [fetchRange] adds for the viewport.
+///
+/// The window the chat opens at is the device's own ([openWindow]), as a
+/// client reads the last messages it kept: read at once and parsed in
+/// place, and the viewport's first fetch is answered the same way. Only
+/// the pages after it pay [fetchDelay] and parse off the UI thread.
 class CommentsDataSource extends ChatDataSource
     with PlacedRows
-    implements ChatMessageArchive {
+    implements ChatMessageArchive, ChatOpenWindowSource {
   CommentsDataSource._({
     required this.manifest,
     required this.assetPrefix,
@@ -141,7 +147,8 @@ class CommentsDataSource extends ChatDataSource
   /// Root folder for manifest and chunk JSON (e.g. `assets/comments`).
   final String assetPrefix;
 
-  /// Artificial latency applied to every [fetchRange] for demo realism.
+  /// Artificial latency applied to every [fetchRange] but the first, for
+  /// demo realism.
   final Duration fetchDelay;
 
   /// Upper bound on retained parsed chunks. Excess entries are evicted in
@@ -157,15 +164,30 @@ class CommentsDataSource extends ChatDataSource
   /// Survives engine LRU eviction so [fetchRange] can re-serve them.
   final Map<int, IChatMessage> _tailOverrides = <int, IChatMessage>{};
 
+  // Whether the viewport's first fetch, the window the chat opens at, was
+  // answered: it is read as the device's own, the later ones as a server's.
+  bool _$firstFetchServed = false;
+
   @override
   Future<List<IChatMessage>> fetchRange({
     required int fromId,
     required int toId,
   }) async {
+    if (!_$firstFetchServed) {
+      _$firstFetchServed = true;
+      return _read(fromId, toId, inPlace: true);
+    }
     // Simulate network delay.
     await Future<void>.delayed(fetchDelay);
     return _read(fromId, toId);
   }
+
+  /// The messages of `[fromId, toId]`, read at once and parsed in place: the
+  /// open waits on them, and an isolate's spawn would be added to that wait
+  /// for a chunk or two of rows.
+  @override
+  Future<List<IChatMessage>> openWindow(int fromId, int toId) =>
+      _read(fromId, toId, preferHeld: true, inPlace: true);
 
   /// The messages of `[fromId, toId]` as the chat holds them now: a row the
   /// engine holds (edited, sent) before its asset or send record.
@@ -174,11 +196,13 @@ class CommentsDataSource extends ChatDataSource
       _read(fromId, toId, preferHeld: true);
 
   // The messages of `[fromId, toId]` from the asset chunks and the sends;
-  // with [preferHeld] a row the engine holds wins over its asset.
+  // with [preferHeld] a row the engine holds wins over its asset, and with
+  // [inPlace] a chunk not parsed yet is parsed on this isolate.
   Future<List<IChatMessage>> _read(
     int fromId,
     int toId, {
     bool preferHeld = false,
+    bool inPlace = false,
   }) async {
     final upper =
         newestKnownId ??
@@ -200,7 +224,7 @@ class CommentsDataSource extends ChatDataSource
       final lastAssetChunk = assetHi ~/ manifest.chunkSize;
 
       for (var ac = firstAssetChunk; ac <= lastAssetChunk; ac++) {
-        final messages = await _loadAssetChunk(ac);
+        final messages = await _loadAssetChunk(ac, inPlace: inPlace);
         for (final msg in messages) {
           if (msg.id < assetLo || msg.id > assetHi) continue;
           if (_isLocallyRemoved(msg.id)) continue;
@@ -233,7 +257,10 @@ class CommentsDataSource extends ChatDataSource
     return result;
   }
 
-  Future<List<IChatMessage>> _loadAssetChunk(int assetChunkIndex) async {
+  Future<List<IChatMessage>> _loadAssetChunk(
+    int assetChunkIndex, {
+    bool inPlace = false,
+  }) async {
     // Cache hit — re-promote to most-recently-used.
     final cached = _chunkCache.remove(assetChunkIndex);
     if (cached != null) {
@@ -246,11 +273,15 @@ class CommentsDataSource extends ChatDataSource
     final fileName = manifest.chunks[assetChunkIndex];
     final raw = await _loadString('$assetPrefix/$fileName');
     // Off the UI thread: detecting and parsing a chunk's bodies took longer
-    // than a frame, in the middle of the scroll that reached the chunk.
-    final messages = await compute(_parseChunk, (
-      raw,
-      DateTime.now(),
-    ), debugLabel: 'comments chunk $assetChunkIndex');
+    // than a frame, in the middle of the scroll that reached the chunk. The
+    // open's window is parsed in place: no scroll runs yet, and the chat
+    // waits on it, so a spawn would only add to that wait.
+    final messages = inPlace
+        ? _parseChunk((raw, DateTime.now()))
+        : await compute(_parseChunk, (
+            raw,
+            DateTime.now(),
+          ), debugLabel: 'comments chunk $assetChunkIndex');
 
     _chunkCache[assetChunkIndex] = messages;
     // Evict least-recently-used entries until within bound.

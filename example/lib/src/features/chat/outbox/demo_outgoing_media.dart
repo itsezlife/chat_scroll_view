@@ -102,14 +102,21 @@ final class DemoOutgoingMedia implements LocalContentSource {
   /// item is (its descriptor) as it becomes known here, and [warmPreview]
   /// hands it an item's descriptor with the preview [readPreview] read, to
   /// decode before the item's row goes in (`AssetPipeline.warmPreview`).
+  ///
+  /// Each item's thumbnail, once held, is also made into its small preview
+  /// by [encodePreview] (`MiniThumbnail.encode` unless given), which the
+  /// message keeps ([keptPreviewOf]).
   DemoOutgoingMedia({
     void Function(MediaDescriptor descriptor)? know,
     Future<void> Function(MediaDescriptor descriptor)? warmPreview,
+    Future<Uint8List> Function(Uint8List thumbnail)? encodePreview,
   }) : _describe = know,
-       _warm = warmPreview;
+       _warm = warmPreview,
+       _encodePreview = encodePreview ?? MiniThumbnail.encode;
 
   final void Function(MediaDescriptor descriptor)? _describe;
   final Future<void> Function(MediaDescriptor descriptor)? _warm;
+  final Future<Uint8List> Function(Uint8List thumbnail) _encodePreview;
 
   static const String _prefix = 'local:';
 
@@ -122,6 +129,8 @@ final class DemoOutgoingMedia implements LocalContentSource {
   final Map<MediaKey, MediaDescriptor> _$descriptors = {};
   final Map<MediaKey, Uint8List> _$thumbnails = {};
   final Map<MediaKey, MediaPreview> _$warmed = {};
+  final Map<MediaKey, Uint8List> _$kept = {};
+  final Map<MediaKey, Future<void>> _$keeping = {};
 
   // The route [route] made last: where [readPreview] reads a source's
   // thumbnail, as the cell's own fetch would.
@@ -150,7 +159,10 @@ final class DemoOutgoingMedia implements LocalContentSource {
     MediaDescriptor? descriptor,
   }) {
     _$sources[key] = source;
-    if (thumbnail != null) _$thumbnails[key] = thumbnail;
+    if (thumbnail != null) {
+      _$thumbnails[key] = thumbnail;
+      unawaited(_keep(key, thumbnail));
+    }
     if (descriptor == null) return;
     _$descriptors[key] = descriptor;
     // A preview read before the item's row went in ([readPreview]) stays
@@ -204,15 +216,40 @@ final class DemoOutgoingMedia implements LocalContentSource {
         thumbnail = null;
       }
       fetched.release();
-      if ((thumbnail, _warm) case (final bytes?, final warm?)) {
-        final preview = _$warmed[key] = MediaPreview.raster(bytes);
-        await warm(_withPreview(descriptor, preview));
+      if (thumbnail case final bytes?) {
+        await Future.wait([
+          _keep(key, bytes),
+          if (_warm case final warm?)
+            warm(
+              _withPreview(
+                descriptor,
+                _$warmed[key] = MediaPreview.raster(bytes),
+              ),
+            ),
+        ]);
       }
     } on FetchFailure {
       // The source has no thumbnail now (gone, refused): the row does not
       // wait on it, and the cell's own fetch fails and reports it.
     }
   }
+
+  /// The small preview made from the thumbnail of the outgoing item [key]
+  /// (`MiniThumbnail.encode`'s form), for its message to keep: null until
+  /// the thumbnail was held ([know], [readPreview]) and made into one, and
+  /// for an item whose thumbnail does not decode.
+  Uint8List? keptPreviewOf(MediaKey key) => _$kept[key];
+
+  // Makes [thumbnail] into [key]'s small preview, once.
+  Future<void> _keep(MediaKey key, Uint8List thumbnail) =>
+      _$keeping[key] ??= () async {
+        try {
+          _$kept[key] = await _encodePreview(thumbnail);
+        } on Object {
+          // A thumbnail that does not decode leaves the item without a
+          // kept preview: after a restart its cell derives one again.
+        }
+      }();
 
   /// The whole content of the outgoing item [key], from its source: the
   /// file it was picked as, in place, or its source key's content through

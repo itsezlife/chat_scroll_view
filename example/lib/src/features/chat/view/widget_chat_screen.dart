@@ -30,6 +30,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/address_link_pre
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_media_entries.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/chat_open_window.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
@@ -1047,6 +1048,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       );
 
   Future<void> _init() async {
+    final sinceOpen = Stopwatch()..start();
     setState(() {
       _loading = true;
       _errorMessage = null;
@@ -1233,6 +1235,21 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             centerBand.offsetFromMessageTop,
           );
       }
+      // The rows the chat opens at, and their media's previews, before it
+      // shows: each media cell draws its preview on its first frame.
+      await ChatOpenWindow.prepare(
+        source: switch (backend) {
+          final ChatOpenWindowSource source => source,
+          _ => null,
+        },
+        anchor: switch (openPosition) {
+          MessageOpenPosition(:final anchor) => anchor,
+          CenterBandOpenPosition(:final centerBand) => centerBand.messageId,
+        },
+        warmPreviews: widget.dependencies.warmPreviews,
+        sinceOpen: sinceOpen,
+        correlation: ChatCorrelation(chatId: widget.chatId),
+      );
     } on Object catch (error, stackTrace) {
       dev.log(
         'Error initializing chat screen',

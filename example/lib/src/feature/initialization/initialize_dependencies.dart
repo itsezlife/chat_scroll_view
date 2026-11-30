@@ -365,6 +365,7 @@ _dependencySteps = <String, _InitializationStep>{
     );
     dependencies
       ..sentDocuments = media.sentDocuments
+      ..warmPreviews = media.pipeline.warmPreviews
       ..captureCache = CaptureCache(store: context.bytes);
     context
       ..outgoingMedia = media.outgoingMedia

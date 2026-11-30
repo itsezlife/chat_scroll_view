@@ -230,6 +230,17 @@ final class DemoOutbox {
     }
   }
 
+  // [items], each without a small preview given the one [media] made from
+  // its thumbnail since, if any: the message keeps it from here on, in its
+  // journaled payload and in the server's copy.
+  List<DemoOutgoingItem> _withKeptPreviews(List<DemoOutgoingItem> items) => [
+    for (final item in items)
+      switch ((item.preview, media.keptPreviewOf(item.mediaKey))) {
+        (null, final kept?) => item.withPreview(kept),
+        _ => item,
+      },
+  ];
+
   DemoOutgoingItem _known(DemoOutgoingItem item) {
     if (item.source case final source?) {
       media.know(item.mediaKey, source, descriptor: item.mediaDescriptor);
@@ -650,7 +661,11 @@ final class DemoOutboxChat {
     final message = _outbox.send(
       chatId,
       send,
-      payload: _payloadOf(body, const {}, items: items),
+      payload: _payloadOf(
+        body,
+        const {},
+        items: _owner._withKeptPreviews(items),
+      ),
       origins: origins,
       itemOf: (item, form) => _owner._itemOf(
         item,
@@ -1114,10 +1129,13 @@ final class _ServerSender
         body: payload.body,
         extras: payload.extras,
         itemIds: [for (final id in request.items.keys) '$id'],
-        media: DemoOutbox.mediaOf(payload, {
-          for (final MapEntry(:key, :value) in request.items.entries)
-            key: value.key,
-        }),
+        media: DemoOutbox.mediaOf(
+          payload.withItems(_owner._withKeptPreviews(payload.items)),
+          {
+            for (final MapEntry(:key, :value) in request.items.entries)
+              key: value.key,
+          },
+        ),
       ),
     );
     List<IChatMessage> rows(List<DemoServerMessage> messages) => [
