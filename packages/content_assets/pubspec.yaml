@@ -22,7 +22,7 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: 8a30d846cb1928a877dc2806e7f6d1e561e90ec3
+      ref: f81321ba8d43f418a002a41da408fd92be1baecf
   # Only lib/testing.dart needs this: its contract suites are written with the
   # test framework, and a library cannot import a dev dependency.
   flutter_test:
