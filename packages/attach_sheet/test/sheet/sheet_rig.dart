@@ -28,6 +28,9 @@ final class SheetRig {
   AttachOutcome? outcome;
   bool get closed => outcome != null;
 
+  /// Taps the screen under the sheet took (anywhere but the open button).
+  int screenTaps = 0;
+
   static Future<SheetRig> open(
     WidgetTester tester, {
     required AttachSheetPolicy policy,
@@ -71,29 +74,40 @@ final class SheetRig {
           ),
         ),
         home: Builder(
-          builder: (context) => Center(
-            child: GestureDetector(
-              key: const ValueKey('open'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () async {
-                rig.outcome = await AttachSheet.showContent(
-                  context,
-                  policy: policy,
-                  selection: selection,
-                  host: host,
-                  opening: opening,
-                  header: header,
-                  bottomBar: bottomBar,
-                  builder: (context, controller) => ListView.builder(
-                    controller: controller,
-                    itemCount: rows,
-                    itemBuilder: (context, i) =>
-                        SizedBox(key: ValueKey('row-$i'), height: 50),
-                  ),
-                );
-              },
-              child: const SizedBox(width: 40, height: 40),
-            ),
+          builder: (context) => Stack(
+            children: [
+              Positioned.fill(
+                child: GestureDetector(
+                  key: const ValueKey('screen'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () => rig.screenTaps++,
+                ),
+              ),
+              Center(
+                child: GestureDetector(
+                  key: const ValueKey('open'),
+                  behavior: HitTestBehavior.opaque,
+                  onTap: () async {
+                    rig.outcome = await AttachSheet.showContent(
+                      context,
+                      policy: policy,
+                      selection: selection,
+                      host: host,
+                      opening: opening,
+                      header: header,
+                      bottomBar: bottomBar,
+                      builder: (context, controller) => ListView.builder(
+                        controller: controller,
+                        itemCount: rows,
+                        itemBuilder: (context, i) =>
+                            SizedBox(key: ValueKey('row-$i'), height: 50),
+                      ),
+                    );
+                  },
+                  child: const SizedBox(width: 40, height: 40),
+                ),
+              ),
+            ],
           ),
         ),
       ),
