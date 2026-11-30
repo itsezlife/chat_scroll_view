@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- `ChatMediaViewerContext.flightLink`: the chat names the flight layer it
+  mounts over its list and under its bars (`ViewerFlightLayer`, in the glass
+  source). The viewer draws the flying picture there too, so a cell half
+  under the composer or the header flies and lands with the bar over it,
+  its glass blurring it, where the picture was cut at the bar's edge and
+  the part under it showed only after the landing.
+
 - `ChatMediaViewerContext.visibleBand`: the host says where the chat shows
   its messages, under its header and above its composer. `ChatMediaOrigins`
   cuts every origin to that band (`GalleryOrigin.clip`), so the flight no
