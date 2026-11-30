@@ -367,6 +367,59 @@ void main() {
       expect(find.byType(CameraCaptureSurface), findsOneWidget);
     });
 
+    testWidgets('the camera turns with the interface: the cell opened in '
+        'landscape stands upright after a turn to portrait, the capture '
+        'surface follows each turn, and the cell shows the turn it is at '
+        'after the surface closes', (tester) async {
+      final sessions = FakeCameraSessions(textureId: 3);
+      await open(
+        tester,
+        size: const Size(1200, 900),
+        camera: GalleryCamera(
+          sessions: sessions,
+          outputDirectory: '/tmp',
+          cache: CaptureCache(store: MemoryBytesCache()),
+        ),
+      );
+      // The turns each shown preview stands its frames upright with.
+      List<int> shownTurns() => [
+        for (final preview in find.byType(CameraPreview).evaluate())
+          switch (find
+              .descendant(
+                of: find.byWidget(preview.widget),
+                matching: find.byType(RotatedBox),
+              )
+              .evaluate()) {
+            final boxes when boxes.isEmpty => 0,
+            final boxes => (boxes.first.widget as RotatedBox).quarterTurns,
+          },
+      ];
+      final session = sessions.current!..turnInterface(1);
+      await tester.pump();
+      expect(shownTurns(), [1]);
+
+      session.turnInterface(0);
+      await tester.pump();
+      expect(shownTurns(), [0]);
+
+      await tester.tap(find.byType(CameraSlotPreview));
+      await tester.pumpAndSettle();
+      expect(find.byType(CameraCaptureSurface), findsOneWidget);
+      for (final turns in [3, 1, 0]) {
+        session.turnInterface(turns);
+        await tester.pump();
+        expect(shownTurns().toSet(), {turns});
+      }
+
+      session.turnInterface(3);
+      await tester.pump();
+      await tester.tap(find.bySemanticsLabel('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(CameraCaptureSurface), findsNothing);
+      expect(shownTurns(), [3]);
+      expect(sessions.openCount, 1);
+    });
+
     testWidgets('a shot lands in the capture cache under a local key, joins '
         'the grid ahead of the library and the selection last, and the '
         'first opens the viewer on it', (tester) async {

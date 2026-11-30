@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- The Gallery's camera cell and the capture surface turn with the
+  interface through the whole open: a camera opened in landscape stands
+  upright after a turn to portrait, the half turns between the two
+  landscapes included, and the cell shows the turn it is at when the
+  surface closes. The camera session now follows the display (mpx_capture);
+  it used to keep the rotation it opened in. Needs the mpx pin that carries
+  it.
+
 - The Gallery tells its picker how far the pinned bar covers the grid's top
   (`LibraryPicker.chromeOverGrid`). The picker's viewer then flies under
   the sheet's bars (the pinned bar, the caption and send bar) as the cells
