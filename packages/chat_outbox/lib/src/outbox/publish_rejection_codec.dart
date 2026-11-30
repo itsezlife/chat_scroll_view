@@ -60,6 +60,7 @@ final class _Encoder extends Converter<OutgoingFailure, String> {
     OutgoingFailure$TooLarge() => _Key.tooLarge,
     OutgoingFailure$Network() ||
     OutgoingFailure$SourceLost() ||
+    OutgoingFailure$Unreadable() ||
     OutgoingFailure$Unknown() => throw ArgumentError.value(
       input,
       'input',

@@ -120,6 +120,7 @@ void main() {
         OutgoingFailure.denied(CapabilityAction.sendText),
         OutgoingFailure.sourceLost(),
         OutgoingFailure.tooLarge(),
+        OutgoingFailure.unreadable(),
         OutgoingFailure.unknown(),
       ];
       expect(failures.map((failure) => failure.name), [
@@ -128,6 +129,7 @@ void main() {
         'denied',
         'sourceLost',
         'tooLarge',
+        'unreadable',
         'unknown',
       ]);
       for (var i = 0; i < failures.length; i++) {

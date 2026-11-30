@@ -5,6 +5,13 @@ Future<String?> $appCacheDirectory(
   Map<String, String>? environment,
 }) async => null;
 
+/// The web hook: no folders to make.
+Future<String?> $madeCacheDirectory(
+  String name, {
+  String? operatingSystem,
+  Map<String, String>? environment,
+}) async => null;
+
 /// The web hook: no user cache folder.
 String? $userCacheDirectory(
   String name, {

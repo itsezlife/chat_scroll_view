@@ -49,6 +49,25 @@ Future<String?> $appCacheDirectory(
   }
 }
 
+/// The VM hook: [$appCacheDirectory], made (with its parents) when it is
+/// not there. For a folder the platform writes into itself: its encoders
+/// and recorders make no folder, and fail on a missing one.
+Future<String?> $madeCacheDirectory(
+  String name, {
+  String? operatingSystem,
+  Map<String, String>? environment,
+}) async {
+  final directory = await $appCacheDirectory(
+    name,
+    operatingSystem: operatingSystem,
+    environment: environment,
+  );
+  // Synchronous: one small mkdir, and an asynchronous one never completes
+  // under a fake clock (a widget test's), which stalled the attach tests.
+  if (directory case final made?) Directory(made).createSync(recursive: true);
+  return directory;
+}
+
 /// The VM hook: the folder [name] for this app in the platform's user cache
 /// folder, read from the environment: macOS `~/Library/Caches`, Linux
 /// `$XDG_CACHE_HOME` else `~/.cache`, Windows `%LOCALAPPDATA%`; null where

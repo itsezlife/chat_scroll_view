@@ -211,7 +211,7 @@ a library id. What follows an accepted send stays the outbox's (`accepted`,
 | `captureReleased` | debug | `why` (`takenBack`, `removed`, `unsent`, `afterClose`) | the capture's media key |
 | `sendPressed` | info | `result` (`accepted`, `alreadySent`, `empty`, `captionTooLong`, `denied`, `oneSend`), `items`, `captures` | none |
 | `sheetClosing` | debug | `outcome` (`send`, `cancelled`, `custom`), `covered` (surfaces over the sheet closed first) | none |
-| `sourceResolved` | debug; warning when the source is gone | `source` (`library`, `capture`, `other`), `result` (`leased`, `missing`, `noLibrary`, `asIs`) | a capture's media key |
+| `sourceResolved` | debug; warning when the source is gone or would not download | `source` (`library`, `capture`, `other`), `result` (`leased`, `missing`, `downloadFailed`, `noLibrary`, `asIs`) | a capture's media key |
 
 ## Amendment (2026-11-30, proposed): the `presentation` category
 

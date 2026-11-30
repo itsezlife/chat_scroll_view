@@ -2,6 +2,8 @@
 /// tier is given (the Lottie frames, Giphy's stills and clips).
 library;
 
+import 'dart:io';
+
 import 'package:chat_scroll_view_example/src/app/environment_specific/cache_directory_vm.dart'
     as vm;
 import 'package:flutter/services.dart';
@@ -155,6 +157,44 @@ void main() {
         ),
         isNull,
         reason: 'no HOME',
+      );
+    });
+  });
+  group(r'$madeCacheDirectory', () {
+    const paths = MethodChannel('chat_scroll_view_example/paths');
+
+    test('is made in the cache folder when it is not there, as a platform '
+        'encoder writing into it makes no folder', () async {
+      final base = Directory.systemTemp.createTempSync('made_cache_');
+      addTearDown(() => base.deleteSync(recursive: true));
+      TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(
+            paths,
+            (call) async => call.method == 'cacheDir' ? base.path : null,
+          );
+      addTearDown(
+        () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+            .setMockMethodCallHandler(paths, null),
+      );
+
+      final made = await vm.$madeCacheDirectory(
+        'attach',
+        operatingSystem: 'ios',
+        environment: {},
+      );
+
+      expect(made, '${base.path}/attach');
+      expect(Directory(made!).existsSync(), isTrue);
+    });
+
+    test('is none where the platform names no cache folder', () async {
+      expect(
+        await vm.$madeCacheDirectory(
+          'attach',
+          operatingSystem: 'ios',
+          environment: {},
+        ),
+        isNull,
       );
     });
   });

@@ -6,6 +6,24 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (library items sent from iOS)
+
+- An item sent as it is (a video without compression, a photo kept as
+  made) is copied into `AttachPreparation.outputDirectory` even when that
+  folder is not there yet: the folder is made first. Before, the copy
+  failed and the item was not sent.
+- A library item's facts carry the original's file name and size
+  (`LibraryAsset.name`, `byteSize`), so a send as a file names and sizes
+  its row before the original is read. Before, a library item had no name
+  and no size on any platform, and an iOS one no type either.
+- `AttachPreparation.prepareSource`: `prepareInput` for a caller that
+  must say why a library source could not be read, failing with a
+  `PreparationFailed` of `sourceLost` (the asset is gone), `network` (a
+  cloud original did not download) or `unavailable` (no library).
+  `AttachMediaPreparation` fails a publish job's item with it, so the
+  outbox reads a lost source or the network; before, every such item
+  failed `unreadable`, read as `unknown`.
+
 ### Fixed (touches after a close)
 
 - The screen under the sheet takes touches as soon as the sheet's close is

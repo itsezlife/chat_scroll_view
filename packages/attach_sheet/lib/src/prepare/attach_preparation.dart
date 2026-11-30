@@ -13,6 +13,7 @@ import 'package:mpx_core/mpx_core.dart'
     show
         MediaKey,
         MediaKey$Local,
+        PreparationFailed,
         PreparationInput,
         PreparationIntent,
         PreparedMedia;
@@ -219,6 +220,24 @@ final class AttachPreparation {
     PreparationInput input,
     PreparationIntent intent,
   ) async {
+    try {
+      return await prepareSource(input, intent);
+    } on PreparationFailed catch (error) {
+      if (error.cause case _SourceUnread()) return null;
+      rethrow;
+    }
+  }
+
+  /// [prepareInput] for a caller that must say why: a library source that
+  /// cannot be read fails with a [PreparationFailed] whose code names why,
+  /// `sourceLost` (the library no longer holds the asset, or access no
+  /// longer covers it), `network` (a cloud-held original did not
+  /// download) or `unavailable` (no [library]). A failure of [prepare]
+  /// itself comes through as it is.
+  Future<PreparedMedia> prepareSource(
+    PreparationInput input,
+    PreparationIntent intent,
+  ) async {
     final key = MediaKey.tryParse(input.path);
     if (key != null) {
       if (LibraryKeys.read(key) case LibraryKeyTarget(
@@ -242,7 +261,10 @@ final class AttachPreparation {
 
   // Reports where an item's source was read from for its preparation.
   static void _resolved(String source, String result, {MediaKey? key}) {
-    final gone = result == 'missing' || result == 'noLibrary';
+    final gone = switch (result) {
+      'missing' || 'downloadFailed' || 'noLibrary' => true,
+      _ => false,
+    };
     ChatDiagnostics.current.emit(
       gone ? ChatEventLevel.warning : ChatEventLevel.debug,
       ChatEventCategory.attach,
@@ -255,21 +277,26 @@ final class AttachPreparation {
     );
   }
 
-  Future<PreparedMedia?> _prepareLibrary(
+  Future<PreparedMedia> _prepareLibrary(
     LibraryAssetId asset,
     PreparationIntent intent,
   ) async {
     final library = this.library;
     if (library == null) {
       _resolved('library', 'noLibrary');
-      return null;
+      throw const PreparationFailed('unavailable', cause: _SourceUnread());
     }
     final LibraryFileLease lease;
     try {
       lease = await library.original(asset);
-    } on LibraryException {
-      _resolved('library', 'missing');
-      return null;
+    } on LibraryException catch (error) {
+      // The codes the outbox reads as a lost source and as the network.
+      final (result, code) = switch (error) {
+        LibraryAssetUnavailable() => ('missing', 'sourceLost'),
+        LibraryDownloadFailed() => ('downloadFailed', 'network'),
+      };
+      _resolved('library', result);
+      throw PreparationFailed(code, cause: const _SourceUnread());
     }
     _resolved('library', 'leased');
     try {
@@ -324,6 +351,9 @@ final class AttachPreparation {
     final extension = dot > leased.lastIndexOf('/')
         ? leased.substring(dot)
         : '';
+    // The host may name a folder it never made, and the platform may empty
+    // a cache folder while the app runs: a copy into a missing folder fails.
+    await Directory(directory).create(recursive: true);
     final kept = await File(leased).copy(
       '$directory/kept-${DateTime.now().microsecondsSinceEpoch}-'
       '${_kept++}$extension',
@@ -344,4 +374,10 @@ final class AttachPreparation {
       bytes: prepared.bytes,
     );
   }
+}
+
+// Marks a failure of reading an item's source, as against one of preparing
+// what was read: [AttachPreparation.prepareInput] answers null for it.
+final class _SourceUnread {
+  const _SourceUnread();
 }

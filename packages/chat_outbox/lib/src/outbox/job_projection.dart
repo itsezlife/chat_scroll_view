@@ -56,9 +56,12 @@ abstract final class JobProjection {
   ///
   /// The chat publisher's codes (`PublishRejectionCodec`, all but
   /// `tooLarge` under the `chat.` prefix) are its rejections and denials,
-  /// and `tooLarge` (a preparer's or a publisher's code) is too large. Of
-  /// the engine's open set of reasons, the network and a lost source are
-  /// their own failures; every other one, the engine's codes for its own
+  /// and `tooLarge` (a preparer's or a publisher's code) is too large. A
+  /// preparer's `unreadable` and `unsupported` (`PreparationFailed`) are
+  /// unreadable: the source is there, this device cannot prepare it. Of
+  /// the engine's open set of reasons, the network and a lost source (an
+  /// upload's, or a preparation's that could not fetch or find its source)
+  /// are their own failures; every other one, the engine's codes for its own
   /// faults included, is unknown. A server's rejection code never reaches
   /// this space bare, so one that spells an engine reason stays a
   /// rejection.
@@ -69,6 +72,7 @@ abstract final class JobProjection {
         ),
         _network => const OutgoingFailure.network(),
         _sourceLost => const OutgoingFailure.sourceLost(),
+        _unreadable || _unsupported => const OutgoingFailure.unreadable(),
         _ => const OutgoingFailure.unknown(),
       };
 
@@ -85,6 +89,11 @@ abstract final class JobProjection {
   // The upload failure kinds' names (`TransferFailureKind`).
   static const _network = 'network';
   static const _sourceLost = 'sourceLost';
+
+  // The preparation failure codes of a source that cannot be prepared
+  // (`PreparationFailed.code`).
+  static const _unreadable = 'unreadable';
+  static const _unsupported = 'unsupported';
 
   // A paused or waiting job has no stage of its own: its items tell it.
   static ({OutgoingStatus status, PublishStage? stage}) _byStage(

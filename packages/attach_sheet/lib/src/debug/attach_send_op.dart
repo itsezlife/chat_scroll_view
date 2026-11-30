@@ -49,8 +49,8 @@ enum AttachSendOp implements DiagnosticOp {
   sheetClosing,
 
   /// A sent item's source was read for its preparation (debug; warning
-  /// when the source is gone): `source` (`library`, `capture`, `other`),
-  /// `result` (`leased`, `missing`, `noLibrary`, `asIs`); a capture's key
-  /// as the media key.
+  /// when the source is gone or would not download): `source` (`library`,
+  /// `capture`, `other`), `result` (`leased`, `missing`, `downloadFailed`,
+  /// `noLibrary`, `asIs`); a capture's key as the media key.
   sourceResolved,
 }

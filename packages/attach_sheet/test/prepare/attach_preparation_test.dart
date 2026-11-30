@@ -77,6 +77,25 @@ void main() {
     );
   });
 
+  test('a video sent as it is is kept in an output folder that is not '
+      'there yet: the folder is made', () async {
+    final missing = '${output.path}/not/made/yet';
+    final preparation = AttachPreparation(
+      prepare: prepare,
+      library: library,
+      outputDirectory: missing,
+    );
+
+    final video = await preparation.prepareInput(
+      preparation.inputOf(AttachItems.video(idAt(1).value))!,
+      const PreparationIntent.video(),
+    );
+
+    expect(video, isNotNull);
+    expect(File(video!.path).parent.path, missing);
+    expect(File(video.path).readAsStringSync(), contains('asset-1'));
+  });
+
   test('without an output folder the output stays the leased file', () async {
     final preparation = AttachPreparation(prepare: prepare, library: library);
 
