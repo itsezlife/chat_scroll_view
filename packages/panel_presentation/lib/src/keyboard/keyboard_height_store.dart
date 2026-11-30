@@ -21,8 +21,11 @@ enum PanelOrientation {
 /// the layout of the stored values in its namespace.
 ///
 /// **Does not own:** deciding when a height was measured (the strategy
-/// records only settled readings), the default used when nothing is stored
-/// (a [KeyboardReplacementTuning]) or the storage itself ([KeyValueStore]).
+/// records only settled readings), the ceiling above which a reading is no
+/// keyboard (it depends on the window, so the slot applies
+/// [KeyboardReplacementTuning.keyboardCeilingShare] on the way in and out),
+/// the default used when nothing is stored (a [KeyboardReplacementTuning])
+/// or the storage itself ([KeyValueStore]).
 ///
 /// ## Heights
 ///

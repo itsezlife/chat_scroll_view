@@ -396,39 +396,125 @@ void main() {
   });
 
   group('iOS', () {
-    test('a single file without a thumbnail', () {
+    // The block sits 2 in from the bubble on every side, so a value from
+    // the bubble's edge is 2 more than the block's.
+    test('a single file without a thumbnail: the control 12 from the '
+        'bubble\'s edge and 15 below its top, the text 64 from the edge, '
+        '12 kept on the right', () {
       final block = _stack(_ios, _input([_file('f')]));
       final row = _row(block, 'f');
-      // Insets 15 + control area 52 + text + 15, up to the content width.
-      expect(block.rect.width, 70 + 50 + 15);
-      expect(_cell(block, 'f').height, 65);
-      expect(row.leading, const Rect.fromLTWH(18, 9, 44, 44));
+      // The text keeps the progress line's width (19 info glyphs of 6).
+      expect(block.rect.width, 62 + 19 * 6 + 10);
+      // 15 + 44 + 15 less the block's 2 + 2, and 4 for the time's line.
+      expect(_cell(block, 'f').height, 70 + 4);
+      expect(row.leading, const Rect.fromLTWH(10, 13, 44, 44));
       expect(row.infoText, '2.0 KB');
       // Name and info centred on the control, the info under the name − 1.
-      expect(row.name.top, 31 - (20 - 1 + 16) / 2);
+      expect(row.name.top, 35 - (20 - 1 + 16) / 2);
       expect(row.info.top, row.name.bottom - 1);
-      expect(row.name.left, 70);
+      expect(row.name.left, 62);
     });
 
-    test('one name line without a thumbnail, two with one', () {
+    test('a thumbnail row: the 74 thumbnail 8 from the bubble\'s edge and '
+        'its top, the text 95 from the edge, centred 2 under the '
+        'thumbnail\'s centre; one name line without a thumbnail, two with '
+        'one', () {
       final long = 'x' * 60;
       expect(
         _row(_stack(_ios, _input([_file('f', name: long)])), 'f').nameLines,
         1,
       );
-      final row = _row(
-        _stack(_ios, _input([_file('i', name: long, mimeType: 'image/png')])),
-        'i',
+      final block = _stack(
+        _ios,
+        _input([_file('i', name: long, mimeType: 'image/png')]),
       );
+      final row = _row(block, 'i');
       expect(row.nameLines, 2);
-      expect(row.leading, const Rect.fromLTWH(14, 2, 74, 74));
+      expect(row.leading, const Rect.fromLTWH(6, 6, 74, 74));
+      expect(_cell(block, 'i').height, 85);
       expect(row.control.center, row.leading.center);
-      expect(row.name.left, 15 + 86);
+      expect(row.name.left, 93);
+      final text = row.name.expandToInclude(row.info);
+      expect(text.center.dy, row.leading.center.dy + 2);
     });
 
-    test('consecutive files overlap 4', () {
-      final block = _stack(_ios, _input([_file('a'), _file('b')]));
-      expect(_cell(block, 'b').top, 65 - 4);
+    test('consecutive files overlap 4: each row is its file\'s 15 + content '
+        '+ 15 less 4, so rows meet in the block', () {
+      final plain = _stack(_ios, _input([_file('a'), _file('b')]));
+      expect(_cell(plain, 'b').top, 70);
+      final pictures = _stack(
+        _ios,
+        _input([_image('a'), _image('b'), _image('c')]),
+      );
+      expect(_cell(pictures, 'b').top, 85);
+      expect(_cell(pictures, 'c').top, 170);
+      expect(_row(pictures, 'c').leading.top, 6);
+      // 89 + 85 + 85 for the bubble, less its 2 + 2.
+      expect(pictures.rect.height, 89 + 85 + 85 - 4);
+    });
+
+    // A picture sent as a file before its name and size arrive.
+    MediaItem bare(String id) => MediaItem(
+      id: MediaItemId(id),
+      kind: MediaItemKind.file,
+      descriptor: ContentDescriptor(
+        key: ContentKey.document(id),
+        mimeType: 'image/jpeg',
+      ),
+    );
+
+    test('a file without a name reads the file kind, and its row keeps the '
+        'name\'s width beside the thumbnail', () {
+      final block = _stack(_ios, _input([bare('a'), bare('b'), bare('c')]));
+      for (final id in ['a', 'b', 'c']) {
+        expect(_row(block, id).nameText, 'File', reason: id);
+        expect(_row(block, id).name.width, greaterThanOrEqualTo(40));
+      }
+      // The thumbnail's area (93), "File" (4 × 10), the trailing 10.
+      expect(block.rect.width, 93 + 40 + 10);
+    });
+
+    test('a known size keeps the width of its progress line at its widest '
+        '("999.5 MB / 999.5 MB"), so the row does not grow while it loads', () {
+      final block = _stack(_ios, _input([_file('f')]));
+      // 19 info glyphs of 6 outgrow the name "a.pdf" (50).
+      expect(block.rect.width, 62 + 19 * 6 + 10);
+      // Without a size there is nothing to reserve.
+      final sizeless = _stack(_ios, _input([_file('f', byteSize: null)]));
+      expect(sizeless.rect.width, 62 + 50 + 10);
+    });
+
+    test('the time beside the last thumbnail keeps its width: the row is at '
+        'least the thumbnail\'s area, the time and the trailing 10', () {
+      final block = _stack(
+        _ios,
+        _input([
+          bare('a'),
+          bare('b'),
+        ], chrome: const MediaLayoutChrome(timeWidth: 60)),
+      );
+      expect(block.rect.width, 93 + 60 + 10);
+      // A caption below takes the time: the name's width alone.
+      final captioned = _stack(
+        _ios,
+        _input(
+          [bare('a')],
+          captionPosition: MediaCaptionPosition.below,
+          chrome: const MediaLayoutChrome(timeWidth: 60),
+        ),
+      );
+      expect(captioned.rect.width, 93 + 40 + 10);
+    });
+
+    test('Android and desktop keep their widths and an unnamed file keeps '
+        'its empty name', () {
+      expect(
+        _stack(_androidPlain, _input([bare('a'), bare('b')])).rect.width,
+        300,
+      );
+      expect(_stack(_desktop, _input([bare('a')])).rect.width, 268);
+      expect(_row(_stack(_android, _input([bare('a')])), 'a').nameText, '');
+      expect(_row(_stack(_desktop, _input([bare('a')])), 'a').nameText, '');
     });
   });
 

@@ -579,7 +579,15 @@ class _AttachSheetState extends State<AttachSheet>
       final motion = velocity == 0
           ? _policy.closeMotion
           : _policy.settleMotion(AttachSheetRelease.dismiss);
-      await _moveTo(end, motion, velocity: velocity);
+      // Out of sight once its drawn edge (a page header's growth over the
+      // top counted) is below the bottom edge.
+      final grown = math.max(0, _$extension.value?.value ?? 0);
+      await _moveTo(
+        end,
+        motion,
+        velocity: velocity,
+        hiddenAt: _size.height + grown,
+      );
     }
     if (!mounted) return;
     final opening = widget.opening;
@@ -614,10 +622,16 @@ class _AttachSheetState extends State<AttachSheet>
   /// Moves the top to [target]; completes when it gets there, or when a
   /// drag or another motion takes over (a cancelled motion is not an
   /// error: the sheet is simply somewhere else now).
+  ///
+  /// A spring toward a [target] past [hiddenAt] (the top at which the sheet
+  /// is out of sight) ends as it passes it: what it has left to travel
+  /// cannot be seen. A timed motion runs its whole duration, as the
+  /// platform's does.
   Future<void> _moveTo(
     double target,
     AttachSheetMotion motion, {
     double velocity = 0,
+    double? hiddenAt,
   }) async {
     _barStill = false;
     if (_speed.isInstant) {
@@ -626,7 +640,19 @@ class _AttachSheetState extends State<AttachSheet>
     }
     final ticker = switch (motion) {
       AttachSheetMotion$Spring(:final spring) => _$top.animateWith(
-        SpringSimulation(spring, _$top.value, target, velocity),
+        _SpringUntilHidden(
+          SpringSimulation(
+            spring,
+            _$top.value,
+            target,
+            velocity,
+            tolerance: _springTolerance(1),
+          ),
+          hiddenAt: switch (hiddenAt) {
+            final hidden? when target > hidden => hidden,
+            _ => double.infinity,
+          },
+        ),
       ),
       AttachSheetMotion$Timed(:final spec) => _timed(target, spec),
     };
@@ -637,6 +663,49 @@ class _AttachSheetState extends State<AttachSheet>
     }
     // A spring stops within its tolerance of the target; land on it.
     if (mounted) _$top.value = target;
+  }
+
+  /// When a spring of the sheet is at rest on the screen: within a
+  /// physical pixel of its end and moving less than one a frame at 60 Hz,
+  /// for a channel whose unit spans [unit] logical pixels (one for the top,
+  /// in pixels; [_morphTolerances] for the morph's channels).
+  ///
+  /// The default tolerance (a thousandth of a unit, and of a unit per
+  /// second) does not know what a unit is on the screen: on the top, in
+  /// pixels, a close spring crept its last invisible fractions of a pixel
+  /// for one to two seconds after the sheet had gone from sight, and its
+  /// route, barrier and all, took every touch until it stopped.
+  Tolerance _springTolerance(double unit) {
+    // A channel that spans less than a pixel is at rest anywhere.
+    final distance =
+        1 / (MediaQuery.devicePixelRatioOf(context) * math.max(unit, 1));
+    return Tolerance(distance: distance, velocity: distance * 60);
+  }
+
+  /// The morph channels' rest, each by the pixels its unit spans between
+  /// the attach button and the sheet at its top now: the centres' distance,
+  /// the larger change of side, the change of corner radius.
+  ({Tolerance position, Tolerance bounds, Tolerance corners})
+  _morphTolerances() {
+    final anchor = widget.opening.anchor ?? Rect.zero;
+    final top = _$top.value;
+    final sheet = Rect.fromLTWH(
+      0,
+      top,
+      _size.width,
+      math.max(0, _size.height - top),
+    );
+    final radius = _policy.cornerRadiusFor(_size);
+    return (
+      position: _springTolerance((sheet.center - anchor.center).distance),
+      bounds: _springTolerance(
+        math.max(
+          (sheet.width - anchor.width).abs(),
+          (sheet.height - anchor.height).abs(),
+        ),
+      ),
+      corners: _springTolerance((radius - anchor.shortestSide / 2).abs()),
+    );
   }
 
   TickerFuture _timed(double target, MotionSpec spec) {
@@ -696,11 +765,26 @@ class _AttachSheetState extends State<AttachSheet>
         curve: content.curve,
       ),
     );
+    final tolerance = _morphTolerances();
     await _settle([
       _$morphPosition.animateWith(
-        SpringSimulation(morph.openPosition, 0, 1, morph.openPositionVelocity),
+        SpringSimulation(
+          morph.openPosition,
+          0,
+          1,
+          morph.openPositionVelocity,
+          tolerance: tolerance.position,
+        ),
       ),
-      _$morphBounds.animateWith(SpringSimulation(morph.openBounds, 0, 1, 0)),
+      _$morphBounds.animateWith(
+        SpringSimulation(
+          morph.openBounds,
+          0,
+          1,
+          0,
+          tolerance: tolerance.bounds,
+        ),
+      ),
     ]);
     if (!mounted || _closing) return;
     _$morphPosition.value = 1;
@@ -722,12 +806,22 @@ class _AttachSheetState extends State<AttachSheet>
         curve: content.curve,
       ),
     );
-    SpringSimulation back(AnimationController c, SpringDescription spring) =>
-        SpringSimulation(spring, c.value, 0, c.velocity);
+    final tolerance = _morphTolerances();
+    SpringSimulation back(
+      AnimationController c,
+      SpringDescription spring,
+      Tolerance tolerance,
+    ) => SpringSimulation(spring, c.value, 0, c.velocity, tolerance: tolerance);
     await _settle([
-      _$morphPosition.animateWith(back(_$morphPosition, morph.closePosition)),
-      _$morphBounds.animateWith(back(_$morphBounds, morph.closeBounds)),
-      _$morphCorners.animateWith(back(_$morphCorners, morph.closeCorners)),
+      _$morphPosition.animateWith(
+        back(_$morphPosition, morph.closePosition, tolerance.position),
+      ),
+      _$morphBounds.animateWith(
+        back(_$morphBounds, morph.closeBounds, tolerance.bounds),
+      ),
+      _$morphCorners.animateWith(
+        back(_$morphCorners, morph.closeCorners, tolerance.corners),
+      ),
     ]);
   }
 
@@ -1549,6 +1643,25 @@ class _SheetFling extends Simulation {
 
   @override
   bool isDone(double time) => hitMin || _hitMax || fling.isDone(time);
+}
+
+/// A spring of the sheet's top that also ends once it reaches [hiddenAt],
+/// where the sheet is out of sight.
+class _SpringUntilHidden extends Simulation {
+  _SpringUntilHidden(this.spring, {required this.hiddenAt})
+    : super(tolerance: spring.tolerance);
+
+  final SpringSimulation spring;
+  final double hiddenAt;
+
+  @override
+  double x(double time) => spring.x(time);
+
+  @override
+  double dx(double time) => spring.dx(time);
+
+  @override
+  bool isDone(double time) => spring.isDone(time) || spring.x(time) >= hiddenAt;
 }
 
 /// Pops the sheet's route with [outcome], and whatever a page pushed over it

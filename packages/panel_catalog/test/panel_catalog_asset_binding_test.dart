@@ -396,6 +396,29 @@ void main() {
       expect(canvas.rrects.last.shader, isNotNull);
     });
 
+    testWidgets('keeps the thumbnail it reached when its content fails to '
+        'decode', (tester) async {
+      snapshots.replaceSections([
+        _section([_sticker(0, animated: true)]),
+      ]);
+      await pumpViewport(tester);
+
+      final attempt = producer.last;
+      final thumb = attempt.advance(AssetStage.placeholder);
+      await tester.pump();
+      final before = thumb.paints.length;
+      attempt.fail(
+        const DecodeFailure.unsupported('codec'),
+        kind: AssetFailureKind.permanent,
+      );
+      await tester.pump();
+      paintOnce(tester);
+
+      // The thumbnail is still what the cell draws: no wash, no blank.
+      expect(thumb.paints.length, greaterThan(before));
+      expect(thumb.paints.last.context.opacity, 1);
+    });
+
     testWidgets('a sticker is a wash that sweeps while playback runs', (
       tester,
     ) async {

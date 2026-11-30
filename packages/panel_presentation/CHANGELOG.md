@@ -6,6 +6,24 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (a keyboard reading too tall for its window)
+
+- A settled keyboard reading whose content height exceeds
+  `KeyboardReplacementTuning.keyboardCeilingShare` (0.65) of the window's
+  height is not a keyboard: the slot no longer remembers it, no longer opens
+  the panel at a stored height above it, and no longer sizes the panel by
+  one standing beneath it. Before, one such reading (a platform that read an
+  empty keyboard frame as the whole window) opened the panel over the whole
+  screen in that run and every later one. A height already stored is passed
+  over and replaced by the next real keyboard.
+
+### Added (presentation diagnostics)
+
+- `PanelPresentationOp.kindChosen`, `slotHeight` and `keyboardRefused`
+  under the new `presentation` category: the kind a show chose and who
+  chose it, the panel's resting height and its source (`stored`,
+  `keyboard`, `fallback`), and readings refused as no keyboard.
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency. The controller's

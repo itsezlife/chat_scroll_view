@@ -235,7 +235,7 @@ class MediaRowCell extends StatelessWidget {
             Positioned.fromRect(
               rect: place(row.name),
               child: MiddleElidedText(
-                item.descriptor.fileName ?? '',
+                row.nameText,
                 style: nameStyle,
                 maxLines: row.nameLines,
                 textAlign: align,

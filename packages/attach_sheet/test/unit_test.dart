@@ -28,6 +28,8 @@ import 'prepare/attach_media_preparation_test.dart'
     as attach_media_preparation_test;
 import 'prepare/attach_preparation_test.dart' as attach_preparation_test;
 import 'sheet/attach_sheet_android_test.dart' as attach_sheet_android_test;
+import 'sheet/attach_sheet_close_input_test.dart'
+    as attach_sheet_close_input_test;
 import 'sheet/attach_sheet_glass_test.dart' as attach_sheet_glass_test;
 import 'sheet/attach_sheet_golden_test.dart' as attach_sheet_golden_test;
 import 'sheet/attach_sheet_ios_test.dart' as attach_sheet_ios_test;
@@ -67,6 +69,10 @@ void main() {
   );
   group('prepare/attach_preparation_test.dart', attach_preparation_test.main);
   group('sheet/attach_sheet_android_test.dart', attach_sheet_android_test.main);
+  group(
+    'sheet/attach_sheet_close_input_test.dart',
+    attach_sheet_close_input_test.main,
+  );
   group('sheet/attach_sheet_glass_test.dart', attach_sheet_glass_test.main);
   group('sheet/attach_sheet_golden_test.dart', attach_sheet_golden_test.main);
   group('sheet/attach_sheet_ios_test.dart', attach_sheet_ios_test.main);

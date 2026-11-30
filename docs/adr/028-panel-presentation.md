@@ -206,3 +206,32 @@ Recorded from issue 13's `## Decisions` (draft-options-overlay). A difference fr
 | Release | A keyboard that reaches the held height takes it over. One that settles lower, stays down, or is still moving after `handOffTimeout` lets the held height shrink over the `shrink` the host passed. The strategy runs the shrink on a ticker of its own, so a hold works when no panel was ever shown. |
 | Events | `PanelPresentationOp.occupancyHold` (`phase` `start` or `end`, `heightPx`) under the `overlay` category. |
 
+
+## Amendment (2026-11-30): a keyboard too tall for its window is no keyboard
+
+Found on iOS simulator feedback S6: the panel opened over the whole screen of
+an iPhone 17 Pro Max (956 tall, bottom safe area 34). The app's store held
+`height.portrait` = 922, the window less its safe area. With a hardware
+keyboard attached, UIKit sends keyboard frames of nothing. The host's iOS
+inset plugin measured the keyboard as `screenHeight - frame.minY`, so an empty
+frame read as the whole screen. The slot took it as a settled keyboard and
+remembered it, and every later open, in that run and the next, used it.
+
+Reference, traced: the iOS reference never sizes the panel by a measured
+keyboard. The entity keyboard takes `standardInputHeight`, a per-device table
+of keyboard plus suggestion bar with the home-indicator band in it (about 345
+in portrait on a 440 × 956 phone, 336 on the 390-wide class, 260 on a phone
+without the band, 209 in landscape; 260 / 253 for an unknown device). Search
+grows it by 118. Its window reads a keyboard as height 0 on a phone when the
+end frame is empty or stops above the screen's bottom edge (floating,
+undocked). The Android reference remembers the IME height it measures from
+its own window resize, falls back to 200 dp in both orientations, and has no
+ceiling.
+
+| Area | Decision |
+| ---- | -------- |
+| Plugin | The example's iOS inset plugin takes the reference's rule: an empty end frame, or one whose bottom stops above the screen's bottom, is a keyboard of height 0. |
+| Ceiling | `KeyboardReplacementTuning.keyboardCeilingShare` (0.65): a content height above that share of the window's height is not a keyboard. The slot does not remember it, passes over a stored height above it (the next real keyboard replaces it), and does not size the panel by one standing beneath it. The occupancy still follows the reading: the host owns its readings. A window of no height yet refuses nothing. The tallest real keyboards (a small phone turned, with suggestions) take a little over half of the window. |
+| Store | `KeyboardHeightStore` keeps its floor and stays window-blind; the ceiling is the slot's, since it depends on the window. |
+| Diagnostics | Category `presentation` ([ADR 050](050-diagnostics-events.md) amendment): `kindChosen`, `slotHeight` (`source` `stored`, `keyboard` or `fallback`, `refusedPx`), `keyboardRefused`. |
+| Not changed | The fallback heights stay `compactHeight` 200 / `mediumHeight` 260 / `expandedHeight` 320 by window class on every platform. That is the Android reference's 200 on a phone. The iOS reference's table is taller (about 301–311 content on current phones) and is a separate decision. |

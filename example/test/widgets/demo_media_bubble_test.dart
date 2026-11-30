@@ -23,6 +23,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
@@ -78,11 +79,13 @@ void main() {
     List<DemoMediaMessage> messages, {
     String sender = 'Alice',
     MessageRunLayout? run,
+    MessageMediaPolicy policy = const MessageMediaPolicy.android(),
+    double width = 420,
   }) async {
     final media = ChatMediaHost(
       chatId: 'chat-1',
       resolver: resolver,
-      policy: const MessageMediaPolicy.android(),
+      policy: policy,
       onOpenViewer: (context, request, items) => opened.add(request),
       onLinkPreview: (id, part, page) => cards.add((id, part)),
     );
@@ -98,7 +101,7 @@ void main() {
     addTearDown(controller.dispose);
     addTearDown(source.dispose);
     tester.view
-      ..physicalSize = const Size(420, 4000)
+      ..physicalSize = Size(width, 4000)
       ..devicePixelRatio = 1;
     addTearDown(tester.view.reset);
     await tester.pumpWidget(
@@ -373,4 +376,58 @@ void main() {
     expect(discOf('0.0').color, const ChromePalette.dark().accent);
     expect(discOf('0.0').iconColor, const Color(0xFFFFFFFF));
   });
+
+  for (final (name, platform, policy) in [
+    ('Android', TargetPlatform.android, const MessageMediaPolicy.android()),
+    ('iOS', TargetPlatform.iOS, const MessageMediaPolicy.ios()),
+    ('desktop', TargetPlatform.macOS, const MessageMediaPolicy.desktop()),
+  ]) {
+    for (final outgoing in [true, false]) {
+      testWidgets('$name: every tile of a six-photo album '
+          '(${outgoing ? 'outgoing' : 'incoming'}) stays inside the bubble, '
+          'its inset in from each side', (tester) async {
+        debugDefaultTargetPlatformOverride = platform;
+        await pump(
+          tester,
+          [
+            DemoMediaMessage(
+              parts: [
+                for (final photo in [
+                  DemoPhotos.harbour,
+                  DemoPhotos.cliff,
+                  DemoPhotos.meadow,
+                  DemoPhotos.skyline,
+                  DemoPhotos.tower,
+                  DemoPhotos.dunes,
+                ])
+                  (descriptor: photo.descriptor, kind: null, spoiler: false),
+              ],
+            ),
+          ],
+          sender: outgoing ? 'Hixie' : 'Alice',
+          policy: policy,
+          width: 440,
+        );
+        final bubble = tester.getRect(
+          find
+              .descendant(
+                of: find.byType(DemoMediaBubble),
+                matching: find.byType(DecoratedBox),
+              )
+              .first,
+        );
+        final inset = policy.corners.bubbleInset;
+        var right = double.negativeInfinity;
+        var left = double.infinity;
+        for (var i = 0; i < 6; i++) {
+          final cell = tester.getRect(cellOf('0.$i'));
+          right = math.max(right, cell.right);
+          left = math.min(left, cell.left);
+        }
+        debugDefaultTargetPlatformOverride = null;
+        expect(left, moreOrLessEquals(bubble.left + inset, epsilon: 0.01));
+        expect(right, moreOrLessEquals(bubble.right - inset, epsilon: 0.01));
+      });
+    }
+  }
 }

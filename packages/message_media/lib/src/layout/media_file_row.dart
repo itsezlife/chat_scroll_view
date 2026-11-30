@@ -22,6 +22,7 @@ final class MediaFileRow {
     required this.nameLines,
     required this.info,
     required this.infoText,
+    this.nameText = '',
     this.link,
     this.captionSlot,
     this.carriesTime = false,
@@ -44,6 +45,10 @@ final class MediaFileRow {
   /// The name's box: its left, its top, the width it wraps at and the
   /// height of its [nameLines].
   final Rect name;
+
+  /// The name as the row shows it: the file's name, or the policy's
+  /// word for a file without one (empty where the policy names none).
+  final String nameText;
 
   /// The lines the name takes; a longer name is elided in the middle to
   /// fit them.
@@ -91,6 +96,7 @@ final class MediaFileRow {
       other.nameLines == nameLines &&
       other.info == info &&
       other.infoText == infoText &&
+      other.nameText == nameText &&
       other.link == link &&
       other.captionSlot == captionSlot &&
       other.carriesTime == carriesTime &&
@@ -106,6 +112,7 @@ final class MediaFileRow {
     nameLines,
     info,
     infoText,
+    nameText,
     link,
     captionSlot,
     carriesTime,

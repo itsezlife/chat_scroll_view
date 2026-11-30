@@ -22,6 +22,11 @@ enum LinkPreviewTimePlacement {
 
   /// Inside the card's bottom inset.
   insideCard,
+
+  /// Under the card at its own height, its end on the card's: the
+  /// policy's `timeSpacing` above it and `timeBelow` under it. The card is
+  /// at least as wide as the time with the text's insets.
+  belowCard,
 }
 
 // --- Values ---
@@ -298,18 +303,20 @@ final class LinkPreviewCardMetrics {
     buttonDividerOpacity: 0.18,
   );
 
-  /// iOS: text inset 11 a side (10 on a regular width class) in the node,
-  /// 11 above when the card is first; inside, left 20 and right 17 with the
-  /// bar, text top and bottom 3, text ↔ media 6, media top and bottom 6,
-  /// → button 7; a 54 thumbnail 6 from the top and trailing edge, corner
-  /// 4, a 66 minimum; media corners 4; the button 36 high.
+  /// iOS: the card 11 from the bubble's edges and 11 under its top when
+  /// first, 3 under the text otherwise. The media block sits 2 in from the
+  /// bubble, so the offsets here are 9. Inside the card the text is 9 after
+  /// its left edge (the bar's 3 and 6) and 6 before its right, 3 above and
+  /// below; text ↔ media 6, media top and bottom 6, → button 7; a 54
+  /// thumbnail 6 from the top and trailing edge, the lines beside it 60
+  /// narrower, corner 4, a 66 minimum; media corners 4; the button 36 high.
   static const ios = LinkPreviewCardMetrics(
-    outerLeft: 11,
-    outerRight: 11,
-    outerTop: 0,
-    outerTopFirst: 11,
-    textInset: EdgeInsets.fromLTRB(20, 3, 17, 3),
-    largeMediaInset: EdgeInsets.fromLTRB(20, 6, 17, 6),
+    outerLeft: 9,
+    outerRight: 9,
+    outerTop: 3,
+    outerTopFirst: 9,
+    textInset: EdgeInsets.fromLTRB(9, 3, 6, 3),
+    largeMediaInset: EdgeInsets.fromLTRB(9, 6, 6, 6),
     siteToTitle: 0,
     titleToAuthor: 0,
     toDescription: 0,
@@ -827,7 +834,7 @@ final class LinkPreviewEnlargeButton {
 /// | [appear] / [appearDuration] | How the card shows when its page arrives |
 /// | [press] | The press feedback over `ChromeInk` |
 /// | [photoTapOpensPage] / [enlarge] | What a tap on the photo of a card with text does |
-/// | [time] / [timeLineHeight] / [timeSpacing] | The time when the card ends the bubble |
+/// | [time] / [timeLineHeight] / [timeSpacing] / [timeBelow] | The time when the card ends the bubble |
 /// | [mirrorsInRtl] | Whether the thumbnail moves to the trailing side in a right-to-left chat |
 ///
 /// [layout] turns a page into the `linkPreview` block: nothing for a
@@ -850,6 +857,7 @@ final class LinkPreviewCardPolicy {
     this.enlarge,
     this.timeLineHeight = 14,
     this.timeSpacing = 0,
+    this.timeBelow = 0,
     this.defaultTimeHeight = 14,
     this.mirrorsInRtl = false,
   });
@@ -871,7 +879,8 @@ final class LinkPreviewCardPolicy {
       );
 
   /// iOS: fit the media, fade in over 250 ms, the inset scale, the photo
-  /// opens the page, the time inside the card (spacing 9).
+  /// opens the page, the time under the card (3 above it, 6 under it to
+  /// the bubble's edge: 4 to the block's).
   const LinkPreviewCardPolicy.ios()
     : this(
         style: LinkPreviewBlockStyle.ios,
@@ -885,8 +894,9 @@ final class LinkPreviewCardPolicy {
         appearDuration: const Duration(milliseconds: 250),
         press: LinkPreviewCardPress.ios,
         photoTapOpensPage: true,
-        time: LinkPreviewTimePlacement.insideCard,
-        timeSpacing: 9,
+        time: LinkPreviewTimePlacement.belowCard,
+        timeSpacing: 3,
+        timeBelow: 4,
       );
 
   /// Desktop: fit the content, relayout on appear, the ripple, the photo
@@ -950,8 +960,12 @@ final class LinkPreviewCardPolicy {
   final double timeLineHeight;
 
   /// The space the time adds to the card's bottom inset beyond its height
-  /// ([LinkPreviewTimePlacement.insideCard]).
+  /// ([LinkPreviewTimePlacement.insideCard]), or the space above it
+  /// ([LinkPreviewTimePlacement.belowCard]).
   final double timeSpacing;
+
+  /// The space under the time ([LinkPreviewTimePlacement.belowCard]).
+  final double timeBelow;
 
   /// The time's height when the host measured none.
   final double defaultTimeHeight;
@@ -1160,7 +1174,7 @@ final class LinkPreviewCardPolicy {
       final b? => b.width + m.buttonPadding.horizontal + m.textInset.horizontal,
       null => 0.0,
     };
-    final cardWidth = switch (width) {
+    final fitted = switch (width) {
       LinkPreviewCardWidth.fillBudget =>
         large
             ? cardMax
@@ -1181,6 +1195,13 @@ final class LinkPreviewCardPolicy {
         ].fold<double>(0, math.max),
       ),
     };
+
+    // A time under the card ends on the card's edge, so the card holds it.
+    final timeHeld =
+        input.cardIsLast && time == LinkPreviewTimePlacement.belowCard
+        ? input.chrome.timeWidth + m.textInset.horizontal
+        : 0.0;
+    final cardWidth = math.min(cardMax, math.max(fitted, timeHeld));
 
     // The text at the card's width.
     final rtl = preview.textDirection == TextDirection.rtl && mirrorsInRtl;
@@ -1304,6 +1325,14 @@ final class LinkPreviewCardPolicy {
             cardLeft + cardWidth - m.textInset.right,
             bottom,
           );
+        case LinkPreviewTimePlacement.belowCard:
+          timeSlot = Rect.fromLTWH(
+            cardLeft,
+            bottom + after + timeSpacing,
+            cardWidth,
+            timeHeight,
+          );
+          after += timeSpacing + timeHeight + timeBelow;
         case LinkPreviewTimePlacement.ownLine:
           timeSlot = Rect.fromLTWH(
             cardLeft,
@@ -1506,6 +1535,7 @@ final class LinkPreviewCardPolicy {
     LinkPreviewTimePlacement? time,
     double? timeLineHeight,
     double? timeSpacing,
+    double? timeBelow,
     double? defaultTimeHeight,
     bool? mirrorsInRtl,
   }) => LinkPreviewCardPolicy(
@@ -1522,6 +1552,7 @@ final class LinkPreviewCardPolicy {
     time: time ?? this.time,
     timeLineHeight: timeLineHeight ?? this.timeLineHeight,
     timeSpacing: timeSpacing ?? this.timeSpacing,
+    timeBelow: timeBelow ?? this.timeBelow,
     defaultTimeHeight: defaultTimeHeight ?? this.defaultTimeHeight,
     mirrorsInRtl: mirrorsInRtl ?? this.mirrorsInRtl,
   );
@@ -1542,6 +1573,7 @@ final class LinkPreviewCardPolicy {
       other.time == time &&
       other.timeLineHeight == timeLineHeight &&
       other.timeSpacing == timeSpacing &&
+      other.timeBelow == timeBelow &&
       other.defaultTimeHeight == defaultTimeHeight &&
       other.mirrorsInRtl == mirrorsInRtl;
 
@@ -1560,6 +1592,7 @@ final class LinkPreviewCardPolicy {
     time,
     timeLineHeight,
     timeSpacing,
+    timeBelow,
     defaultTimeHeight,
     mirrorsInRtl,
   );

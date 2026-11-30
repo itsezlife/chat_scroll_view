@@ -331,6 +331,77 @@ void main() {
       ]);
     });
 
+    test('under the bubble\'s cap the rows end at the cap: each row rounds '
+        'its boxes up, and the rounding never reaches past the bubble', () {
+      final items = _photos(const [
+        (1280, 853),
+        (720, 1080),
+        (900, 900),
+        (1600, 600),
+        (500, 1400),
+        (1200, 900),
+      ]);
+      for (final cap in [196.0, 217.0, 280.0, 301.0]) {
+        final input = _input(items, contentWidth: cap);
+        final arrangement = const IosMosaicAlgorithm().arrange(
+          items: items,
+          width: const MediaBoxSizing.ios().blockWidth(input),
+          input: input,
+        );
+        expect(arrangement.size.width, lessThanOrEqualTo(cap), reason: '$cap');
+        final ends = {
+          for (final p in arrangement.placements)
+            if (p.edges.hasRight) p.rect.right,
+        };
+        expect(ends, {arrangement.size.width}, reason: 'rows end together');
+        for (final p in arrangement.placements) {
+          expect(p.rect.width, greaterThan(0), reason: '$cap ${p.itemId}');
+        }
+      }
+      // With room the rows keep the reference's rounding past the max
+      // width (traced above: 302 for 300).
+      final free = _input(items);
+      expect(
+        const IosMosaicAlgorithm()
+            .arrange(
+              items: items,
+              width: const MediaBoxSizing.ios().blockWidth(free),
+              input: free,
+            )
+            .size
+            .width,
+        302,
+      );
+    });
+
+    test('the iOS policy keeps an album inside the bubble the host caps: '
+        'the inset on each side included', () {
+      final items = _photos(const [
+        (1280, 853),
+        (720, 1080),
+        (900, 900),
+        (1600, 600),
+        (500, 1400),
+        (1200, 900),
+      ]);
+      for (final cap in [200.0, 221.0, 284.0, 305.0]) {
+        final layout = _ios.layout(
+          _input(items, listWidth: 440, contentWidth: cap),
+        );
+        final inset = _ios.corners.bubbleInset;
+        for (final block in layout.blocks) {
+          for (final cell in block.cells) {
+            expect(
+              cell.rect.right,
+              lessThanOrEqualTo(cap - 2 * inset),
+              reason: '$cap ${cell.itemId}',
+            );
+          }
+        }
+        expect(layout.size.width, lessThanOrEqualTo(cap - 2 * inset));
+      }
+    });
+
     test('an item without dimensions is a square', () {
       final input = _input(const []);
       Rect lastOf(List<(int, int)?> sizes) => const IosMosaicAlgorithm()

@@ -17,6 +17,17 @@ package is pre-1.0.
   its row before the original is read. Before, a library item had no name
   and no size on any platform, and an iOS one no type either.
 
+### Fixed (touches after a close)
+
+- The screen under the sheet takes touches as soon as the sheet's close is
+  out of sight. Before, an iOS close (a pull, a flick, a close the content
+  asked for, a morph back into the attach button) kept its route and its
+  barrier up for 1.2 to 2.5 s after the sheet had gone, while its spring
+  crept the last fractions of a pixel, and every tap in that time was lost.
+  A close spring now ends once the sheet is below the bottom edge, and the
+  sheet's springs rest within a physical pixel of their end. A timed close
+  (Android's) still runs its whole duration.
+
 ### Fixed (the camera page)
 
 - A send from the camera no longer plays the camera's morph back into its
