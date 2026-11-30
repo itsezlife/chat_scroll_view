@@ -65,6 +65,22 @@ void main() {
       );
     });
 
+    test('is in the cache folder the iOS app delegate names', () async {
+      answer(
+        (call) => call.method == 'cacheDir' ? '/app/Library/Caches' : null,
+      );
+
+      expect(
+        await vm.$appCacheDirectory(
+          'transfers',
+          operatingSystem: 'ios',
+          environment: {},
+        ),
+        '/app/Library/Caches/transfers',
+        reason: 'a simulator may set no HOME',
+      );
+    });
+
     test('is the user cache folder on a desktop', () async {
       expect(
         await vm.$appCacheDirectory(

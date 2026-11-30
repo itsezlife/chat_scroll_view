@@ -4,12 +4,23 @@ import 'package:flutter/services.dart';
 
 const _paths = MethodChannel('chat_scroll_view_example/paths');
 
+// The cache folder the platform side names; null when it does not answer.
+Future<String?> _askedCacheDir() async {
+  try {
+    return await _paths.invokeMethod<String>('cacheDir');
+  } on MissingPluginException {
+    return null;
+  } on PlatformException {
+    return null;
+  }
+}
+
 /// The VM hook: the folder [name] in the app's cache folder, on Android the
-/// one the activity names (`Context.getCacheDir`), on iOS the app
-/// container's `Library/Caches` (`NSCachesDirectory`, under the container's
-/// `HOME`), elsewhere [$userCacheDirectory]; null where the platform does not
-/// say. [operatingSystem] and [environment] default to the running
-/// process's.
+/// one the activity names (`Context.getCacheDir`), on iOS the one the app
+/// delegate names (`NSCachesDirectory`), else the app container's
+/// `Library/Caches` under its `HOME` (a simulator may set none), elsewhere
+/// [$userCacheDirectory]; null where the platform does not say.
+/// [operatingSystem] and [environment] default to the running process's.
 Future<String?> $appCacheDirectory(
   String name, {
   String? operatingSystem,
@@ -17,18 +28,17 @@ Future<String?> $appCacheDirectory(
 }) async {
   switch (operatingSystem ?? Platform.operatingSystem) {
     case 'android':
-      try {
-        final base = await _paths.invokeMethod<String>('cacheDir');
-        return base == null ? null : '$base/$name';
-      } on MissingPluginException {
-        return null;
-      } on PlatformException {
-        return null;
-      }
-    case 'ios':
-      return switch ((environment ?? Platform.environment)['HOME']) {
-        final home? => '$home/Library/Caches/$name',
+      return switch (await _askedCacheDir()) {
+        final base? => '$base/$name',
         null => null,
+      };
+    case 'ios':
+      return switch (await _askedCacheDir()) {
+        final base? => '$base/$name',
+        null => switch ((environment ?? Platform.environment)['HOME']) {
+          final home? => '$home/Library/Caches/$name',
+          null => null,
+        },
       };
     case final os:
       return $userCacheDirectory(

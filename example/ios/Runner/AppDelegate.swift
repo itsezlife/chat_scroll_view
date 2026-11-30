@@ -12,6 +12,22 @@ import UIKit
 
   func didInitializeImplicitFlutterEngine(_ engineBridge: FlutterImplicitEngineBridge) {
     GeneratedPluginRegistrant.register(with: engineBridge.pluginRegistry)
+    let paths = FlutterMethodChannel(
+      name: "chat_scroll_view_example/paths",
+      binaryMessenger: engineBridge.pluginRegistry.registrar(
+        forPlugin: "AppPaths"
+      )!.messenger()
+    )
+    paths.setMethodCallHandler { call, result in
+      guard call.method == "cacheDir" else {
+        result(FlutterMethodNotImplemented)
+        return
+      }
+      result(
+        FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)
+          .first?.path
+      )
+    }
     let channel = FlutterMethodChannel(
       name: "chat_scroll_view_example/selection_cap_haptic",
       binaryMessenger: engineBridge.pluginRegistry.registrar(
