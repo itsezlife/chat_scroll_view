@@ -235,3 +235,34 @@ ceiling.
 | Store | `KeyboardHeightStore` keeps its floor and stays window-blind; the ceiling is the slot's, since it depends on the window. |
 | Diagnostics | Category `presentation` ([ADR 050](050-diagnostics-events.md) amendment): `kindChosen`, `slotHeight` (`source` `stored`, `keyboard` or `fallback`, `refusedPx`), `keyboardRefused`. |
 | Not changed | The fallback heights stay `compactHeight` 200 / `mediumHeight` 260 / `expandedHeight` 320 by window class on every platform. That is the Android reference's 200 on a phone. The iOS reference's table is taller (about 301–311 content on current phones) and is a separate decision. |
+
+
+## Amendment (2026-11-30): the fallback height per platform and orientation
+
+Follow-up to the amendment above, approved by the maintainer: when no keyboard
+height is known, iOS opens the panel at the reference's standard input height,
+and a turned phone keeps its phone height everywhere.
+
+Reference, traced: `DeviceMetrics.standardInputHeight(inLandscape:)` is
+`keyboardHeight` plus `predictiveInputHeight`, a table by device matched from
+the portrait-normalised screen size (also 20 points taller, for the in-call
+bar). A device with a bottom safe inset passes over the table's band-less rows,
+except the 768 × 1024 iPad. Since iOS 26 the portrait keyboard is one point
+less. `ChatControllerNode` lays the input node out at `layout.standardInputHeight`
+(the layout's orientation is `width > height`) and `ChatEntityKeyboardInputNode`
+returns that height with the bottom inset inside it; search adds 118. Values,
+safe area included: 345 on the 302-keyboard phones (440 × 956, 430 × 932,
+428 × 926, 414 × 896), 335 on the 292 ones (402 × 874, 393 × 852, 390 × 844,
+420 × 912, 375 × 812, 360 × 780, 320 × 693), 209 in landscape on all of them;
+home-button phones 259 / 270 / 252 portrait, 200 / 199 landscape; tablets
+312–397 portrait, 398–491 landscape; an unknown size 259 / 253. With a 34 /
+21 safe area, the current phones' content is 301–311 in portrait and 188 in
+landscape. The Android reference keeps `dp(200)` in both orientations
+(`kbd_height`, `kbd_height_land3`).
+
+| Area | Decision |
+| ---- | -------- |
+| Type | `KeyboardFallbackHeight` (sealed), `KeyboardReplacementTuning.fallbackHeight`, replacing `compactHeight` / `mediumHeight` / `expandedHeight` / `defaultHeightFor`. Variants: `.windowClass(compact: 200, medium: 260, expanded: 320)`, `.iOS()` (the table), `.platform()` (the tuning's default: `forFamily(PanelOsFamily.current)` at each call). |
+| iOS | The table, matched by the window's size; the content height is the total less the bottom safe area, so the panel's full height is the reference's whatever the safe area. The window stands for the screen: a split-window iPad falls to the unknown height. The iOS 26 values are used on every release (one point taller in portrait before 26). |
+| Other families | The window class of the window's shorter side, so a phone turned to landscape (956 × 440) keeps 200 instead of the expanded 320. A tablet in landscape keeps its portrait class; a 1280 × 800 window is medium (260). |
+| Unchanged | A remembered or live keyboard height still wins; the ceiling, the store, the diagnostics (`slotHeight` `source: fallback`). |

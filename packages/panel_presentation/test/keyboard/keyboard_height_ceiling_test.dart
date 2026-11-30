@@ -23,6 +23,9 @@ const _phoneLandscape = PanelWindow(width: 956, height: 440);
 
 const _tuning = KeyboardReplacementTuning();
 
+/// The fallback content height of a phone on the test platform (Android).
+const _compactFallback = 200.0;
+
 void main() {
   late RecordingDiagnostics diagnostics;
   late FakeImeInput ime;
@@ -103,9 +106,9 @@ void main() {
       await create();
       settled(0);
       openAndFinish();
-      expect(bottom(), _tuning.compactHeight + _safe);
+      expect(bottom(), _compactFallback + _safe);
       expect(heightEvents().single.fields, {
-        'heightPx': _tuning.compactHeight.round(),
+        'heightPx': _compactFallback.round(),
         'safePx': _safe.round(),
         'source': 'fallback',
         'refusedPx': 922,
@@ -120,7 +123,7 @@ void main() {
       expect(slot.state.value, KeyboardSlotState.replacing);
       settled(0);
       expect(slot.state.value, KeyboardSlotState.open);
-      expect(bottom(), _tuning.compactHeight + _safe);
+      expect(bottom(), _compactFallback + _safe);
     });
   });
 
@@ -170,7 +173,7 @@ void main() {
         if (sample != null) ime.report(sample);
         openAndFinish();
         final safe = sample?.safeAreaBottom ?? 0;
-        expect(bottom(), _tuning.compactHeight + safe);
+        expect(bottom(), _compactFallback + safe);
         expect(heightEvents().single.fields['source'], 'fallback');
         expect(heightEvents().single.fields.containsKey('refusedPx'), isFalse);
       });

@@ -42,7 +42,8 @@ import 'package:panel_presentation/src/time/panel_clock.dart';
 /// ## The panel's height
 ///
 /// The panel opens at the keyboard height remembered for the orientation,
-/// else the tuning's fallback for the window class, raised to a keyboard that
+/// else the tuning's fallback for the window and platform
+/// ([KeyboardReplacementTuning.fallbackHeight]), raised to a keyboard that
 /// is up beneath it. A content height above
 /// [KeyboardReplacementTuning.keyboardCeilingShare] of the window's height is
 /// not a keyboard: it is not remembered, a stored one is passed over, and one
@@ -732,7 +733,10 @@ final class KeyboardSlot {
     final (remembered, source) = switch (trusted) {
       final height? => (height, _HeightSource.stored),
       null => (
-        tuning.defaultHeightFor(_window.value.windowClass),
+        tuning.fallbackHeight.contentHeight(
+          _window.value,
+          safeBottom: safeBottom,
+        ),
         _HeightSource.fallback,
       ),
     };
@@ -841,7 +845,7 @@ enum _HeightSource {
   /// The keyboard up beneath the panel as it opens.
   keyboard,
 
-  /// The tuning's default for the window class: no keyboard height known.
+  /// The tuning's fallback for the window: no keyboard height known.
   fallback,
 }
 

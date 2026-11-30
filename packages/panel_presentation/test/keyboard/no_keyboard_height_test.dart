@@ -16,7 +16,6 @@ import 'package:panel_shell/testing.dart';
 const _phone = PanelWindow(width: 440, height: 956);
 const _desktop = PanelWindow(width: 1280, height: 800);
 const _safe = 34.0;
-const _tuning = KeyboardReplacementTuning();
 
 /// The host's slot box: as tall as the occupancy, with the view in it.
 class _Host extends StatefulWidget {
@@ -74,6 +73,9 @@ void main() {
             ime: ime,
             heights: heights,
             window: windowValue,
+            tuning: KeyboardReplacementTuning(
+              fallbackHeight: KeyboardFallbackHeight.forFamily(family),
+            ),
           );
           final popup = FakePresentationStrategy(
             const AnchoredPopup(),
@@ -123,7 +125,9 @@ void main() {
           switch (kind) {
             case KeyboardReplacement():
               final safe = sample?.safeAreaBottom ?? 0;
-              final fallback = _tuning.defaultHeightFor(window.windowClass);
+              final fallback = KeyboardFallbackHeight.forFamily(
+                family,
+              ).contentHeight(window, safeBottom: safe);
               expect(controller.occupancy.value.bottom, fallback + safe);
               expect(
                 controller.occupancy.value.bottom,

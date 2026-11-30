@@ -1,19 +1,17 @@
 import 'package:meta/meta.dart';
-import 'package:panel_presentation/src/policy/panel_window.dart';
+import 'package:panel_presentation/src/keyboard/keyboard_fallback_height.dart';
 
 /// The numbers the keyboard-replacement presentation is tuned with.
 ///
 /// Plain values so a host can adjust one without forking the strategy. The
 /// defaults are the shipped ones: the search expansion, the hand-off timeout
-/// and the default keyboard height; the larger-window
-/// heights and the cold-open delay are chosen defaults.
+/// and the fallback height (per platform, see [KeyboardFallbackHeight]); the
+/// larger-window heights and the cold-open delay are chosen defaults.
 @immutable
 final class KeyboardReplacementTuning {
   /// A tuning with every value given or defaulted.
   const KeyboardReplacementTuning({
-    this.compactHeight = 200,
-    this.mediumHeight = 260,
-    this.expandedHeight = 320,
+    this.fallbackHeight = const KeyboardFallbackHeight.platform(),
     this.searchExpansion = 175,
     this.searchReserve = 62,
     this.handOffTimeout = const Duration(seconds: 1),
@@ -24,15 +22,10 @@ final class KeyboardReplacementTuning {
     this.keyboardCeilingShare = 0.65,
   });
 
-  /// The panel content height, when no keyboard height is known, in a
-  /// compact window (a phone).
-  final double compactHeight;
-
-  /// The default content height in a medium window.
-  final double mediumHeight;
-
-  /// The default content height in an expanded window.
-  final double expandedHeight;
+  /// The panel content height when no keyboard height is known: by default
+  /// the standard keyboard height of the device on iOS, a height by window
+  /// class elsewhere.
+  final KeyboardFallbackHeight fallbackHeight;
 
   /// How much taller than its keyboard-sized height the panel grows while
   /// search is open.
@@ -82,20 +75,10 @@ final class KeyboardReplacementTuning {
   /// height yet refuses nothing.
   final double keyboardCeilingShare;
 
-  /// The default content height in a window of class [windowClass].
-  double defaultHeightFor(PanelWindowClass windowClass) =>
-      switch (windowClass) {
-        PanelWindowClass.compact => compactHeight,
-        PanelWindowClass.medium => mediumHeight,
-        PanelWindowClass.expanded => expandedHeight,
-      };
-
   @override
   bool operator ==(Object other) =>
       other is KeyboardReplacementTuning &&
-      other.compactHeight == compactHeight &&
-      other.mediumHeight == mediumHeight &&
-      other.expandedHeight == expandedHeight &&
+      other.fallbackHeight == fallbackHeight &&
       other.searchExpansion == searchExpansion &&
       other.searchReserve == searchReserve &&
       other.handOffTimeout == handOffTimeout &&
@@ -107,9 +90,7 @@ final class KeyboardReplacementTuning {
 
   @override
   int get hashCode => Object.hash(
-    compactHeight,
-    mediumHeight,
-    expandedHeight,
+    fallbackHeight,
     searchExpansion,
     searchReserve,
     handOffTimeout,

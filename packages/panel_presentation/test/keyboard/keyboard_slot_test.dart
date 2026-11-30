@@ -137,7 +137,7 @@ void main() {
       rig.window.value = const PanelWindow(width: 900, height: 1200);
       rig.slot.open(_slide);
       rig.finishMotion();
-      expect(rig.bottom, const KeyboardReplacementTuning().expandedHeight);
+      expect(rig.bottom, 320);
     });
 
     test('the sheet keeps its full height while the slot grows', () {

@@ -17,6 +17,8 @@ import 'docked/docked_style_test.dart' as docked_style_test;
 import 'goldens/anchored_popup_golden_test.dart' as anchored_popup_golden_test;
 import 'goldens/docked_golden_test.dart' as docked_golden_test;
 import 'ime/ime_input_test.dart' as ime_input_test;
+import 'keyboard/keyboard_fallback_height_test.dart'
+    as keyboard_fallback_height_test;
 import 'keyboard/keyboard_height_ceiling_test.dart'
     as keyboard_height_ceiling_test;
 import 'keyboard/keyboard_height_store_test.dart' as keyboard_height_store_test;
@@ -50,6 +52,10 @@ void main() {
   );
   group('goldens/docked_golden_test.dart', docked_golden_test.main);
   group('ime/ime_input_test.dart', ime_input_test.main);
+  group(
+    'keyboard/keyboard_fallback_height_test.dart',
+    keyboard_fallback_height_test.main,
+  );
   group(
     'keyboard/keyboard_height_ceiling_test.dart',
     keyboard_height_ceiling_test.main,

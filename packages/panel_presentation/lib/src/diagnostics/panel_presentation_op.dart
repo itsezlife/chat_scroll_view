@@ -22,8 +22,9 @@ enum PanelPresentationOp implements DiagnosticOp {
   /// `presentation`): `heightPx` (without the safe area), `safePx`, `source`
   /// (`stored`: the keyboard height remembered for the orientation;
   /// `keyboard`: the keyboard up beneath the panel; `fallback`: the tuning's
-  /// default for the window class), `windowHeightPx`, and `refusedPx` when a
-  /// stored height was passed over as too tall for the window.
+  /// fallback for the window and platform), `windowHeightPx`, and
+  /// `refusedPx` when a stored height was passed over as too tall for the
+  /// window.
   slotHeight,
 
   /// A settled keyboard reading too tall for its window to be a keyboard was
