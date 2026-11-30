@@ -17,10 +17,13 @@ import 'docked/docked_style_test.dart' as docked_style_test;
 import 'goldens/anchored_popup_golden_test.dart' as anchored_popup_golden_test;
 import 'goldens/docked_golden_test.dart' as docked_golden_test;
 import 'ime/ime_input_test.dart' as ime_input_test;
+import 'keyboard/keyboard_height_ceiling_test.dart'
+    as keyboard_height_ceiling_test;
 import 'keyboard/keyboard_height_store_test.dart' as keyboard_height_store_test;
 import 'keyboard/keyboard_replacement_strategy_test.dart'
     as keyboard_replacement_strategy_test;
 import 'keyboard/keyboard_slot_test.dart' as keyboard_slot_test;
+import 'keyboard/no_keyboard_height_test.dart' as no_keyboard_height_test;
 import 'keyboard/occupancy_hold_test.dart' as occupancy_hold_test;
 import 'kind/panel_occupancy_test.dart' as panel_occupancy_test;
 import 'policy/panel_presentation_policy_test.dart'
@@ -47,6 +50,10 @@ void main() {
   group('goldens/docked_golden_test.dart', docked_golden_test.main);
   group('ime/ime_input_test.dart', ime_input_test.main);
   group(
+    'keyboard/keyboard_height_ceiling_test.dart',
+    keyboard_height_ceiling_test.main,
+  );
+  group(
     'keyboard/keyboard_height_store_test.dart',
     keyboard_height_store_test.main,
   );
@@ -55,6 +62,7 @@ void main() {
     keyboard_replacement_strategy_test.main,
   );
   group('keyboard/keyboard_slot_test.dart', keyboard_slot_test.main);
+  group('keyboard/no_keyboard_height_test.dart', no_keyboard_height_test.main);
   group('keyboard/occupancy_hold_test.dart', occupancy_hold_test.main);
   group('kind/panel_occupancy_test.dart', panel_occupancy_test.main);
   group(

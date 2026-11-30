@@ -151,7 +151,16 @@ final List<_Cell> _cells = [
     ],
     true,
   ),
-  ('A4', _iOS, _q(_ownText, point: _beside), [], false),
+  // Beside the bubble as on it: iOS takes Android's gestures on purpose.
+  (
+    'A4',
+    _iOS,
+    _q(_ownText, point: _beside),
+    [
+      _E.reply, _E.copy, _E.edit, _E.pin, _E.forward, _E.delete, _E.select, //
+    ],
+    true,
+  ),
   (
     'A5',
     _desktop,
@@ -298,7 +307,13 @@ final List<_Cell> _cells = [
     ],
     false,
   ),
-  ('C5', _iOS, _q(_sendingText, point: _beside), [], false),
+  (
+    'C5',
+    _iOS,
+    _q(_sendingText, point: _beside),
+    [_E.copy, _E.cancelSending, _E.select],
+    false,
+  ),
   ('C6', _desktop, _q(_sendingText), [_E.copy, _E.deleteUnsent], false),
   (
     'C7',
@@ -376,7 +391,13 @@ final List<_Cell> _cells = [
     ],
     false,
   ),
-  ('D5', _iOS, _q(_failedText, point: _beside), [], false),
+  (
+    'D5',
+    _iOS,
+    _q(_failedText, point: _beside),
+    [_E.copy, _E.deleteUnsent, _E.select],
+    false,
+  ),
   ('D6', _desktop, _q(_failedText), [_E.copy, _E.deleteUnsent], false),
   (
     'D6 media',
