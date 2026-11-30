@@ -629,6 +629,64 @@ void main() {
   });
 
   group('the flight\'s place', () {
+    testWidgets('a body leaving the tree answers none while it is '
+        'inactive: a viewer asking in the same build never reaches it', (
+      tester,
+    ) async {
+      media = const MessageMediaPolicy.android();
+      selection = ChatSelectionController(
+        policy: const ChatSelectionPolicy.mobile(),
+        chatId: 'chat-1',
+        monotonicClock: () => now,
+      );
+      addTearDown(selection.dispose);
+      final items = [_item('1-a')];
+      const id = MediaItemId('1-a');
+      MediaItemPlace? asked;
+      Widget host({required bool shown}) => MediaScopes.wrap(
+        MaterialApp(
+          home: ContentAssetProvider(
+            scope: scope,
+            child: MessageMediaStateScope(
+              state: state,
+              child: Column(
+                children: [
+                  if (shown)
+                    MessageMediaView(
+                      layout: layoutOf(items),
+                      items: items,
+                      policy: media,
+                      selection: selection,
+                      messageId: 1,
+                      onOpenViewer: opened.add,
+                      correlation: const ChatCorrelation(
+                        chatId: 'chat-1',
+                        scrollId: '1',
+                      ),
+                    ),
+                  // Built after the body in the same pass, as a viewer's
+                  // page asks for its origin while the chat rebuilds.
+                  Builder(
+                    builder: (context) {
+                      asked = state.placeOf(id);
+                      return const SizedBox.shrink();
+                    },
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpWidget(host(shown: true));
+      await tester.pump();
+      expect(state.placeOf(id), isNotNull);
+
+      await tester.pumpWidget(host(shown: false));
+      expect(tester.takeException(), isNull);
+      expect(asked, isNull);
+    });
+
     testWidgets('each tile of an album answers its own corners, as laid out '
         'against the bubble, and the rect it is drawn at', (tester) async {
       List<MediaItem> album(int id) => id == _last

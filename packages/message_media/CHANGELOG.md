@@ -6,6 +6,14 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Fixed (origins)
+
+- A body leaving the tree stops answering `MessageMediaState.placeOf` while
+  it is inactive, and answers again when it comes back under a global key.
+  A viewer asking for its origin in the same build (a turn of the device
+  rebuilding the chat under an open viewer) reached the inactive element's
+  render object and failed.
+
 ### Changed (iOS geometry)
 
 - An iOS album laid in rows stops at the bubble's content width. Each row

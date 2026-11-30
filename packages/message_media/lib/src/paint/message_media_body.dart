@@ -264,6 +264,21 @@ class _MessageMediaBodyState extends State<MessageMediaBody>
     _syncBindings();
   }
 
+  // Out of the tree for the rest of the frame (removed, or moving under a
+  // global key): it has no place to answer, and a viewer asking in the same
+  // build must not reach its render object. Back in, it answers again.
+  @override
+  void deactivate() {
+    widget.state.detachOrigins(_placeOf);
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    widget.state.attachOrigins(_placeOf);
+  }
+
   @override
   void dispose() {
     widget.state.detachOrigins(_placeOf);
