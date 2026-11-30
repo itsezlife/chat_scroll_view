@@ -14,6 +14,7 @@ export 'src/docked/docked_strategy.dart';
 export 'src/docked/docked_style.dart';
 export 'src/ime/ime_input_port.dart';
 export 'src/ime/ime_sample.dart';
+export 'src/keyboard/keyboard_fallback_height.dart';
 export 'src/keyboard/keyboard_height_store.dart';
 export 'src/keyboard/keyboard_nav_bar_fade.dart';
 export 'src/keyboard/keyboard_panel_dock.dart';

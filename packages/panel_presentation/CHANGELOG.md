@@ -6,6 +6,21 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (the fallback height per platform and orientation)
+
+- **Breaking:** `KeyboardReplacementTuning.compactHeight`, `mediumHeight`,
+  `expandedHeight` and `defaultHeightFor` are replaced by
+  `fallbackHeight`, a `KeyboardFallbackHeight`. A host that set the three
+  heights passes `KeyboardFallbackHeight.windowClass(compact: …, medium: …,
+  expanded: …)`.
+- With no keyboard height known, the panel on iOS now opens at the standard
+  iOS keyboard height of the device (keys plus suggestion bar, the
+  home-indicator band included): 345 tall on a 440 × 956 phone, 209 turned.
+  Before, it opened at 200 plus the safe area.
+- Elsewhere the fallback reads the window class of the window's shorter
+  side: a phone turned to landscape keeps 200, where it took the expanded
+  320 in a window 440 tall. A tablet in landscape keeps its portrait height.
+
 ### Fixed (a keyboard reading too tall for its window)
 
 - A settled keyboard reading whose content height exceeds
