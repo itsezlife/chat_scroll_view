@@ -6,6 +6,30 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Changed (iOS geometry)
+
+- An iOS album laid in rows stops at the bubble's content width. Each row
+  rounds its boxes up, and under a host's width cap the last column could
+  end a few points past the bubble's right edge; with room to spare the
+  rows keep the rounding as before.
+- iOS file rows take the reference's offsets: a thumbnail 8 from the
+  bubble's edge and top, text 95 from the edge, 12 kept on the right, and
+  rows of a stack 85 apart (70 without a thumbnail). The rows were 8 further
+  in and 6 further apart. `MediaFileRowMetrics.centreShift` places the
+  centred text 2 under the thumbnail's centre.
+- An iOS file without a name shows the file kind as its name
+  (`MediaFileStackPolicy.namesUnnamedByKind`, `MediaFileRow.nameText`), and
+  its row keeps room for its widest progress line
+  (`reservesProgressWidth`) and, on the last thumbnail, for the time
+  (`reservesTimeWidth`). A picture sent as a file no longer draws a bubble
+  as narrow as its thumbnail before its name and size arrive. Android and
+  desktop are unchanged.
+- The iOS link preview card sits 11 from the bubble's edges, its text 9
+  after the card's left edge and 6 before its right (it was 20 and 17), and
+  3 under the text above it. The time goes under the card
+  (`LinkPreviewTimePlacement.belowCard`, `LinkPreviewCardPolicy.timeBelow`)
+  instead of inside it, and the card is at least as wide as the time.
+
 ### Added (viewer origins)
 
 - `MessageMediaState.placeOf` / `MediaItemPlace`: where an item's picture is

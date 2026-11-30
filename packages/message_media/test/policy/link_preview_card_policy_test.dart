@@ -188,15 +188,18 @@ void main() {
       expect(m.buttonDividerOpacity, 0.18);
     });
 
-    test('ios metrics', () {
+    test('ios metrics: the card 11 from the bubble\'s edges (9 from the '
+        'media block, which sits 2 in), 3 under the text, 11 under the '
+        'bubble\'s top when first; the text 9 after the card\'s left edge '
+        'and 6 before its right', () {
       const m = LinkPreviewCardMetrics.ios;
-      expect(m.outerLeft, 11);
-      expect(m.outerRight, 11);
-      expect(m.outerTopFirst, 11);
-      expect(m.textInset, const EdgeInsets.fromLTRB(20, 3, 17, 3));
+      expect(m.outerLeft, 9);
+      expect(m.outerRight, 9);
+      expect(m.outerTop, 3);
+      expect(m.outerTopFirst, 9);
+      expect(m.textInset, const EdgeInsets.fromLTRB(9, 3, 6, 3));
+      expect(m.largeMediaInset, const EdgeInsets.fromLTRB(9, 6, 6, 6));
       expect(m.textToMedia, 6);
-      expect(m.largeMediaInset.top, 6);
-      expect(m.largeMediaInset.bottom, 6);
       expect(m.mediaToButton, 7);
       expect(m.buttonGap, 7);
       expect(m.thumbnailSize, 54);
@@ -307,8 +310,9 @@ void main() {
 
       expect(a.time, LinkPreviewTimePlacement.ownLine);
       expect(a.timeLineHeight, 14);
-      expect(i.time, LinkPreviewTimePlacement.insideCard);
-      expect(i.timeSpacing, 9);
+      expect(i.time, LinkPreviewTimePlacement.belowCard);
+      expect(i.timeSpacing, 3);
+      expect(i.timeBelow, 4);
       expect(d.time, LinkPreviewTimePlacement.insideCard);
 
       expect(
@@ -684,7 +688,8 @@ void main() {
           )
           .size
           .width;
-      expect(card.rect.width, closeTo(natural + 37, 1e-9));
+      expect(card.rect.width, closeTo(natural + 15, 1e-9));
+      expect(block.media!.rect.left, card.rect.left + 9);
       expect(block.media!.rect.width, closeTo(natural, 1e-9));
     });
 
@@ -781,11 +786,16 @@ void main() {
         _input(_page(), caption: MediaCaptionPosition.below),
       )!;
       expect(iosWithout.card!.timeSlot, isNull);
+      expect(iosWithout.rect.bottom, iosWithout.card!.rect.bottom);
       final ios = _card(_ios, _input(_page()))!;
-      final inside = ios.card!.timeSlot!;
-      expect(inside.bottom, ios.card!.rect.bottom);
-      expect(inside.height, 14);
-      expect(ios.card!.rect.height - iosWithout.card!.rect.height, 9 + 14);
+      final under = ios.card!.timeSlot!;
+      // Under the card: 3 above the time, the time, 6 to the bubble's edge
+      // (4 to the block's, which sits 2 in); its right on the card's.
+      expect(under.top, ios.card!.rect.bottom + 3);
+      expect(under.height, 14);
+      expect(under.right, ios.card!.rect.right);
+      expect(ios.rect.bottom, under.bottom + 4);
+      expect(ios.card!.rect.height, iosWithout.card!.rect.height);
 
       final desktop = _card(_desktop, _input(_page()))!;
       expect(desktop.card!.timeSlot!.height, 17);
@@ -818,14 +828,40 @@ void main() {
       );
     });
 
-    test('above the text the card is first: ios and desktop take 11 above', () {
+    test('above the text the card is first: ios 11 under the bubble\'s top '
+        '(9 under the block\'s), 3 under the text otherwise', () {
       final first = _card(
         _ios,
         _input(_page(), caption: MediaCaptionPosition.below),
       )!;
-      expect(first.card!.rect.top, 11);
+      expect(first.card!.rect.top, 9);
       final under = _card(_ios, _input(_page()))!;
-      expect(under.card!.rect.top, 0);
+      expect(under.card!.rect.top, 3);
+    });
+
+    test('ios: the text 9 from the card\'s left and 6 from its right, the '
+        'thumbnail\'s right on the text\'s, the first lines 60 narrower', () {
+      final block = _card(
+        _ios,
+        _input(
+          _page(photo: _photo(), hasLargeMedia: false, description: 'x' * 80),
+        ),
+      )!;
+      final card = block.card!;
+      final site = card.pieceOf(LinkPreviewCardPart.siteName)!;
+      expect(site.rect.left, card.rect.left + 9);
+      expect(site.rect.top, card.rect.top + 3);
+      expect(site.rect.right, closeTo(card.rect.right - 6 - 54 - 6, 1e-9));
+      expect(block.media!.rect.right, card.rect.right - 6);
+    });
+
+    test('ios: a card under the text holds the time\'s width', () {
+      final block = _card(
+        _ios,
+        _input(_page(site: null, title: 'Hi', description: ''), timeWidth: 90),
+      )!;
+      expect(block.card!.rect.width, 90 + 15);
+      expect(block.card!.timeSlot!.width, greaterThanOrEqualTo(90));
     });
 
     test('a layout is a value; no event carries the page', () {
