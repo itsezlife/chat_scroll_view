@@ -2,6 +2,7 @@ import 'dart:developer' as dev;
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/features/chat/controller/chat_reading_position.dart';
 
 /// Where a chat opens: at a message with an alignment, or at a saved
 /// Center Band.
@@ -79,8 +80,7 @@ final class CenterBandOpenPosition extends ChatOpenPosition {
   final int? pendingBoundaryFrom;
 }
 
-/// Demo helpers for opening a chat at the user's reading position and for
-/// deciding what to keep when leaving it.
+/// Demo helpers for opening a chat at the user's reading position.
 extension ChatDataSourceX on ChatDataSource {
   /// Alignment for an open at the last-read message: low in the band, so the
   /// messages after it show below.
@@ -110,22 +110,22 @@ extension ChatDataSourceX on ChatDataSource {
   /// content that fits in half the viewport opens at the tail instead.
   static const double unreadBoundaryTailFitFraction = 0.5;
 
-  /// Newer messages after the newest visible one that [resolveLeavePosition]
-  /// inspects for an incoming message.
-  static const int _leaveLookahead = 4;
-
   /// The viewport's chunk size. [fetchRange] accepts only whole-chunk ranges.
   static const int _chunkSize = 64;
 
   /// Where to open the chat and which message carries the unread separator.
   ///
-  /// With a [savedCenterBand] the chat restores it: the result is a
-  /// [CenterBandOpenPosition] whose pending boundary starts right after
-  /// [storedLastRead] (clamped to [oldestKnownId]), or none when
-  /// [storedLastRead] is `null` or at or past [newestKnownId]. This path
-  /// never fetches; the pending boundary resolves as its rows load.
+  /// With a [savedCenterBand] that [ChatReadingPositionPolicy.restores]
+  /// (it does not lie past [storedLastRead]) the chat restores it: the
+  /// result is a [CenterBandOpenPosition] whose pending boundary starts
+  /// right after [storedLastRead] (clamped to [oldestKnownId]), or none
+  /// when [storedLastRead] is `null` or at or past [newestKnownId]. The
+  /// band's message goes through [resolveOpenAnchor], so a message deleted
+  /// since lands on the nearest older loaded one, keeping the band's
+  /// offset (the viewport clamps it into the row). This path never
+  /// fetches; the pending boundary resolves as its rows load.
   ///
-  /// Without one the result is a [MessageOpenPosition]. With an unread
+  /// Otherwise the result is a [MessageOpenPosition]. With an unread
   /// boundary (see [resolveUnreadBoundary]) the chat opens at it with
   /// [unreadBoundaryAlignment], [unreadBoundaryPixelOffset], and
   /// [unreadBoundaryTailFitFraction], so short unread content opens at the
@@ -139,7 +139,11 @@ extension ChatDataSourceX on ChatDataSource {
     required bool Function(IChatMessage message) isSelfMessage,
     ChatCenterBand? savedCenterBand,
   }) async {
-    if (savedCenterBand case final centerBand?) {
+    if (savedCenterBand case final centerBand?
+        when ChatReadingPositionPolicy.restores(
+          centerBand,
+          lastRead: storedLastRead,
+        )) {
       final newest = newestKnownId;
       final pendingFrom = switch ((storedLastRead, newest)) {
         (final lastRead?, final newest?) when lastRead < newest => math.max(
@@ -149,7 +153,18 @@ extension ChatDataSourceX on ChatDataSource {
         _ => null,
       };
       return ChatOpenPosition.centerBand(
-        centerBand: centerBand,
+        centerBand: ChatCenterBand(
+          messageId: switch (newest) {
+            // Nothing known yet: the viewport fetches around the saved id.
+            null => centerBand.messageId,
+            final newest => resolveOpenAnchor(
+              storedLastRead: centerBand.messageId,
+              newestKnownId: newest,
+              oldestKnownId: oldestKnownId,
+            ),
+          },
+          offsetFromMessageTop: centerBand.offsetFromMessageTop,
+        ),
         pendingBoundaryFrom: pendingFrom,
       );
     }
@@ -187,45 +202,6 @@ extension ChatDataSourceX on ChatDataSource {
       alignment: anchor == newest ? 0.0 : _lastReadAlignment,
       unreadBoundary: null,
     );
-  }
-
-  /// The Center Band to keep for the next open when the reader leaves the
-  /// chat, or `null` to drop any saved one.
-  ///
-  /// `null` when:
-  ///
-  /// - [isAtTail] is `true` — a chat left at the tail reopens at the tail;
-  /// - [centerBand] is `null` — no message sits under the center-band ray;
-  /// - the newest visible message [newestVisibleId] is unread incoming (not
-  ///   own and after [readMark]) and one of the next four loaded messages
-  ///   after it is incoming — the reader stopped at the start of unread
-  ///   content, so the next open goes to the unread boundary instead.
-  ///
-  /// The look-ahead walks loaded messages only, skipping confirmed-absent
-  /// ids, and stops at the first id that is not loaded. A `null`
-  /// [readMark] counts nothing as unread.
-  ChatCenterBand? resolveLeavePosition({
-    required ChatCenterBand? centerBand,
-    required bool isAtTail,
-    required int newestVisibleId,
-    required int? readMark,
-    required bool Function(IChatMessage message) isSelfMessage,
-  }) {
-    if (isAtTail) return null;
-    final bottom = getMessage(newestVisibleId);
-    final bottomUnread = switch ((bottom, readMark)) {
-      (final message?, final mark?) =>
-        message.id > mark && !isSelfMessage(message),
-      _ => false,
-    };
-    if (bottomUnread) {
-      var message = getNextPresentMessage(newestVisibleId);
-      for (var step = 0; step < _leaveLookahead && message != null; step++) {
-        if (!isSelfMessage(message)) return null;
-        message = getNextPresentMessage(message.id);
-      }
-    }
-    return centerBand;
   }
 
   /// The unread boundary for an open: the smallest id after [storedLastRead]

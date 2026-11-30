@@ -1,5 +1,11 @@
 ## Unreleased
 
+### Saving the reading position
+- **DOCS**: `ChatScrollController.centerBand` states that it reads `null`
+  once the viewport detaches. A host that saved the Center Band from its
+  screen's `dispose` read `null` there and saved nothing on leave; it keeps
+  the last value seen while the viewport was attached instead.
+
 ### The chat's end after a jump far into the history
 - **FIXED**: rows the engine wrote at the tail (sent messages placed through
   `insertMessage` / `updateMessage`) that the source does not serve back

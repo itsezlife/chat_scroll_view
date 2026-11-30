@@ -6,11 +6,14 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_events.dart';
 import 'package:chat_scroll_view/src/chat_scroll/chat_sender_run_layout.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/controller/chat_reading_position.dart';
 import 'package:chat_scroll_view_example/src/features/chat/controller/unread_boundary_controller.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_data_source_extension.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/unread_boundary_sender_run_layout.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/scroll_to_bottom_button.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart' show ValueListenable, ValueNotifier;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -1519,19 +1522,6 @@ void main() {
       const firstUnread = lastRead + 1;
       const saved = ChatCenterBand(messageId: 100, offsetFromMessageTop: 10);
 
-      ChatCenterBand? leave(
-        ChatDataSource ds, {
-        required int newestVisibleId,
-        required int? readMark,
-        bool isAtTail = false,
-      }) => ds.resolveLeavePosition(
-        centerBand: saved,
-        isAtTail: isAtTail,
-        newestVisibleId: newestVisibleId,
-        readMark: readMark,
-        isSelfMessage: _isSelf,
-      );
-
       /// Reopens [ds] at [saved] the way the demo screen does, with
       /// page-down going to the boundary until its separator is seen.
       Future<
@@ -1600,80 +1590,99 @@ void main() {
         }
       }
 
-      testWidgets('leaving off the tail keeps the Center Band; leaving at '
-          'the tail drops it', (tester) async {
+      testWidgets('leaving off the tail keeps the Center Band, though the '
+          'viewport detaches before the screen is disposed; leaving at the '
+          'tail drops it', (tester) async {
         final ds = _PreloadedDataSource(count);
+        final storage = FakeKeyValueStore();
         final controller = ChatScrollController()..jumpTo(100, alignment: 0.5);
+        final readMark = ValueNotifier<int?>(newest);
         addTearDown(ds.dispose);
         addTearDown(controller.dispose);
-        await tester.pumpWidget(
-          _harness(dataSource: ds, controller: controller),
-        );
+        addTearDown(readMark.dispose);
+
+        Future<ChatReadingPositionKeeper> open() async {
+          await tester.pumpWidget(
+            _harness(dataSource: ds, controller: controller),
+          );
+          await _pumpOpenSettled(tester);
+          return ChatReadingPositionKeeper(
+            store: ChatCenterBandStore(storage),
+            chatKey: 'comments',
+            saved: await ChatCenterBandStore(storage).read('comments'),
+            centerBand: controller.centerBand,
+            isAtTail: controller.isAtTail,
+            readMark: readMark,
+          );
+        }
+
+        Future<void> leave(ChatReadingPositionKeeper keeper) async {
+          await tester.pumpWidget(const SizedBox());
+          expect(controller.centerBand.value, isNull);
+          keeper.dispose();
+        }
+
+        var keeper = await open();
+        await tester.drag(find.byType(ChatScrollView), const Offset(0, 90));
         await _pumpOpenSettled(tester);
-
-        ChatCenterBand? leaveNow() => ds.resolveLeavePosition(
-          centerBand: controller.centerBand.value,
-          isAtTail: controller.isAtTail.value,
-          newestVisibleId: controller.visibleRange.value!.lastId,
-          readMark: newest,
-          isSelfMessage: _isSelf,
+        final left = controller.centerBand.value;
+        expect(left, isNotNull);
+        expect(
+          left,
+          isNot(const ChatCenterBand(messageId: 100, offsetFromMessageTop: 30)),
         );
+        await leave(keeper);
+        expect(await ChatCenterBandStore(storage).read('comments'), left);
 
-        expect(controller.centerBand.value?.messageId, 100);
-        expect(leaveNow(), controller.centerBand.value);
-
+        keeper = await open();
         controller.jumpTo(newest);
         await _pumpOpenSettled(tester);
         expect(controller.isAtTail.value, isTrue);
-        expect(leaveNow(), isNull);
+        await leave(keeper);
+        expect(await ChatCenterBandStore(storage).read('comments'), isNull);
       });
 
-      test('no save when the newest visible message is unread incoming and '
-          'an incoming message follows within four loaded messages', () {
-        final ds = _PreloadedDataSource(
-          count,
-          omitIds: {130},
-          selfIds: {111, 121, 122, 123, 124, 140},
-        );
+      test('a saved Center Band past last-read is not restored: the open '
+          'goes to the unread boundary', () async {
+        final ds = _PreloadedDataSource(count);
         addTearDown(ds.dispose);
 
-        expect(leave(ds, newestVisibleId: 110, readMark: 109), isNull);
-        expect(
-          leave(ds, newestVisibleId: 110, readMark: 110),
-          saved,
-          reason: 'the newest visible message is read',
+        final position = await ds.resolveOpenPosition(
+          storedLastRead: lastRead,
+          isSelfMessage: _isSelf,
+          savedCenterBand: const ChatCenterBand(
+            messageId: firstUnread + 3,
+            offsetFromMessageTop: 10,
+          ),
         );
+
         expect(
-          leave(ds, newestVisibleId: 110, readMark: null),
-          saved,
-          reason: 'without a read mark nothing is unread',
-        );
-        expect(
-          leave(ds, newestVisibleId: 140, readMark: 100),
-          saved,
-          reason: 'an own message is never unread',
-        );
-        expect(
-          leave(ds, newestVisibleId: 120, readMark: 100),
-          saved,
-          reason: 'the next four messages are own; the fifth is not looked at',
-        );
-        expect(
-          leave(ds, newestVisibleId: 129, readMark: 100),
-          saved,
-          reason: 'the look-ahead stops at a message that is not loaded',
-        );
-        expect(
-          leave(ds, newestVisibleId: 110, readMark: 109, isAtTail: true),
-          isNull,
+          position,
+          isA<MessageOpenPosition>()
+              .having((p) => p.anchor, 'anchor', firstUnread)
+              .having((p) => p.unreadBoundary, 'unreadBoundary', firstUnread),
         );
       });
 
-      test('an absent message is skipped by the look-ahead', () {
-        final ds = _PreloadedDataSource(count)..removeMessages([111, 112]);
+      test('a saved Center Band on a deleted message opens on the nearest '
+          'older loaded message', () async {
+        final ds = _PreloadedDataSource(count)..removeMessages([99, 100]);
         addTearDown(ds.dispose);
 
-        expect(leave(ds, newestVisibleId: 110, readMark: 100), isNull);
+        final position = await ds.resolveOpenPosition(
+          storedLastRead: lastRead,
+          isSelfMessage: _isSelf,
+          savedCenterBand: saved,
+        );
+
+        expect(
+          position,
+          isA<CenterBandOpenPosition>().having(
+            (p) => p.centerBand,
+            'centerBand',
+            const ChatCenterBand(messageId: 98, offsetFromMessageTop: 10),
+          ),
+        );
       });
 
       test('a saved Center Band opens there with the boundary pending right '
