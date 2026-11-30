@@ -347,7 +347,7 @@ final class MessageMenuAnswer {
 ///
 /// | | Android | iOS | desktop | web |
 /// |---|---|---|---|---|
-/// | opens on ([outcomeOf]) | a tap on or beside the bubble, an item's options, the failed badge; a long press on a failed message (any other long press selects) | as Android (a deliberate choice: a long press stays free for text selection); nothing opens beside the bubble | a secondary click (beside: Select only); no tap, not even on the failed badge | touch: a tap on or beside the bubble (the badge included), never on media or links, a long press selects; mouse: a secondary click |
+/// | opens on ([outcomeOf]) | a tap on or beside the bubble, an item's options, the failed badge; a long press on a failed message (any other long press selects) | as Android, beside the bubble too (a deliberate choice: a long press stays free for text selection) | a secondary click (beside: Select only); no tap, not even on the failed badge | touch: a tap on or beside the bubble (the badge included), never on media or links, a long press selects; mouse: a secondary click |
 /// | sending | Copy, Cancel sending (the item, from its options) | Copy, Cancel Sending, Select | Copy, Delete (text) / Cancel upload | Copy |
 /// | failed | Retry, Copy (text), Delete | badge: Retry, Delete; bubble: Copy, Delete, Select | Copy, Delete | Copy, Delete |
 /// | selection | no menu | no menu | the selection's entries | touch: no menu; mouse: the selection's entries |
@@ -488,18 +488,16 @@ final class MessageMenuPolicy$IOS extends MessageMenuPolicy {
   const MessageMenuPolicy$IOS() : super._();
 
   // The gestures are Android's, on purpose: the reference opens the menu on
-  // a long press and nothing on a tap, but here a tap opens it, so a long
-  // press stays free to select the message's text. The entries are the
-  // reference's long-press menu.
+  // a long press and nothing on a tap, but here a tap opens it, on the
+  // bubble or beside it as on Android, so a long press stays free to select
+  // the message's text. The entries are the reference's long-press menu.
   @override
   MessageMenuGestureOutcome _outcomeOf(MessageMenuGesture gesture, _Ask ask) =>
       const MessageMenuPolicy.android()._outcomeOf(gesture, ask);
 
   @override
   MessageMenuAnswer _answer(_Ask ask) {
-    if (ask.inSelection || ask.query.point == MessageMenuPoint.beside) {
-      return MessageMenuAnswer.none;
-    }
+    if (ask.inSelection) return MessageMenuAnswer.none;
     final onItem = switch (ask.query.point) {
       MessageMenuPoint.media || MessageMenuPoint.options => true,
       _ => false,
