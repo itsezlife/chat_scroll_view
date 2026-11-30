@@ -7,6 +7,7 @@ import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_store.dart';
@@ -187,7 +188,7 @@ final class DemoOutbox {
       id: id ?? message.id,
       sender: message.sender,
       createdAt: at,
-      updatedAt: at,
+      updatedAt: message.editedAt?.toLocal() ?? at,
       content: message.body,
       payload: message.extras,
       media: media,
@@ -423,6 +424,11 @@ final class DemoOutboxChat {
       final server = _owner.server..open(chatId, nextId: source.nextInsertId);
       if (source.nextInsertId > 0) {
         server.markRead(chatId, source.nextInsertId - 1);
+      }
+      // The deletes and edits of the source's own history an earlier run
+      // made: kept by the server, applied to each row the source reads.
+      if (source case final HistoryChangesSource shipped) {
+        shipped.followHistoryChanges(server.historyChanges(chatId));
       }
       _$deliveries = server.deliveries(chatId).listen(_onDelivery);
       _$deliveryChanges = Listenable.merge([
@@ -821,6 +827,113 @@ final class DemoOutboxChat {
     final clientMessageId? => _outbox.delete(chatId, clientMessageId),
     null => null,
   };
+
+  /// Deletes the messages at [ids] (the selection's Delete, a message
+  /// menu's): an outgoing one through the outbox, as [deleteAt]; every
+  /// other one on the server, which keeps the delete, and out of the chat.
+  void deleteMessages(Iterable<int> ids) {
+    final confirmed = <int>[];
+    for (final id in ids) {
+      if (deleteAt(id) == null) confirmed.add(id);
+    }
+    if (confirmed.isEmpty) return;
+    _owner.server.deleteMessages(chatId, [
+      for (final id in confirmed) serverIdOf(id),
+    ]);
+    if (_forget(confirmed)) _persistIds();
+    _source.removeMessages(confirmed, reason: 'demo-delete');
+  }
+
+  /// [id], or the nearest older id when the message at [id] is one the
+  /// chat does not hold and the server keeps deleted: where a reading
+  /// position saved on a message since deleted lands, before any row of
+  /// the chat is loaded.
+  int keptAtOrBefore(int id) {
+    final source = _source;
+    final changes = _owner.server.historyChanges('$chatId');
+    final oldest = source.oldestKnownId ?? 0;
+    var probe = id;
+    while (probe > oldest &&
+        source.getMessage(probe) == null &&
+        changes.isDeleted(serverIdOf(probe))) {
+      probe--;
+    }
+    return probe;
+  }
+
+  // Drops the id maps of the messages at [ids]; whether any was mapped.
+  bool _forget(List<int> ids) {
+    var mapped = false;
+    for (final id in ids) {
+      _$sentClientIds.remove(id);
+      if (_$serverIds.remove(id) case final serverId?) {
+        _$localIds.remove(serverId);
+        mapped = true;
+      }
+    }
+    return mapped;
+  }
+
+  /// Edits the message at [id]: its text becomes [body]; its media and
+  /// payload stay. A confirmed message's edit is the server's to keep; an
+  /// outgoing one's changes the row alone.
+  void edit(int id, String body) {
+    if (_source.getMessage(id) case final UserChatMessage message) {
+      if (_outgoingAt(id) == null) {
+        _owner.server.editMessage(chatId, serverIdOf(id), body: body);
+      }
+      _source.updateMessage(
+        UserChatMessage(
+          id: message.id,
+          sender: message.sender,
+          createdAt: message.createdAt,
+          updatedAt: DateTime.now(),
+          content: body,
+          isProtected: message.isProtected,
+          media: message.media,
+          payload: message.payload,
+        ),
+        reason: 'demo-edit',
+      );
+    }
+  }
+
+  /// Takes [item] out of the album at [id]; its other items and its
+  /// caption stay, and a message left with nothing is deleted
+  /// ([deleteMessages]). A confirmed message's change is the server's to
+  /// keep.
+  void removeItem(int id, MediaItemId item) {
+    if (_source.getMessage(id) case final UserChatMessage message) {
+      final rest = [
+        for (final kept in message.media)
+          if (kept.id != item) kept,
+      ];
+      if (rest.isEmpty) {
+        deleteMessages([id]);
+        return;
+      }
+      if (_outgoingAt(id) == null) {
+        _owner.server.editMessage(
+          chatId,
+          serverIdOf(id),
+          removedItems: {'$item'},
+        );
+      }
+      _source.updateMessage(
+        UserChatMessage.preParsed(
+          id: message.id,
+          sender: message.sender,
+          createdAt: message.createdAt,
+          updatedAt: DateTime.now(),
+          body: message.body,
+          isProtected: message.isProtected,
+          media: rest,
+          payload: message.payload,
+        ),
+        reason: 'demo-delete-item',
+      );
+    }
+  }
 
   /// Whether the row at [id] is an outgoing message that failed: its menu
   /// is Retry and Delete.

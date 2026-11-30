@@ -3,6 +3,7 @@ import 'dart:math';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/placed_rows.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
@@ -45,9 +46,13 @@ const sizeMixRun = 60;
 ///
 /// Every message is made on demand, so it is its own [ChatMessageArchive]:
 /// a scan of the chat reads it without [fetchDelay].
+///
+/// The generated rows are its shipped history: the deletes and edits the
+/// chat's server keeps of them ([followHistoryChanges]) apply to each one
+/// it makes, so they outlive a restart.
 class GeneratedChatDataSource extends ChatDataSource
     with PlacedRows
-    implements ChatMessageArchive {
+    implements ChatMessageArchive, HistoryChangesSource {
   /// Creates a data source with [messageCount] synthetic messages.
   GeneratedChatDataSource({
     required this.messageCount,
@@ -89,6 +94,20 @@ class GeneratedChatDataSource extends ChatDataSource
 
   static const _defaultSenders = ['Alice', 'Bob', 'Charlie', 'Dana'];
 
+  HistoryChanges _$history = HistoryChanges();
+
+  @override
+  void followHistoryChanges(HistoryChanges changes) {
+    _$history = changes;
+    if (messageCount <= 0) return;
+    switch (changes.keptSpan(0, messageCount - 1)) {
+      case (:final oldest, :final newest):
+        seedBoundaries(oldestKnownId: oldest, newestKnownId: newest);
+      case null:
+        seedBoundaries(oldestKnownId: null, newestKnownId: null);
+    }
+  }
+
   @override
   Future<List<IChatMessage>> fetchRange({
     required int fromId,
@@ -128,7 +147,9 @@ class GeneratedChatDataSource extends ChatDataSource
         continue;
       }
       if (id < messageCount) {
-        result.add(_generateMessage(id));
+        if (_$history.apply(_generateMessage(id)) case final message?) {
+          result.add(message);
+        }
       }
     }
     return result;

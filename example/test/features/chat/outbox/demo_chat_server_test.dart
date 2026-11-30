@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -319,6 +320,60 @@ void main() {
       expect((again as DemoServerAccepted).message.id, 10);
     });
 
+    test('deletes and edits outlive the server: a stored message changes '
+        'in place, one it does not store is kept as a change', () async {
+      final storage = FakeKeyValueStore();
+      final first =
+          await DemoChatServer.load(storage, now: () => DateTime.utc(2026, 12))
+            ..open(chat, nextId: 10);
+      await first.send(sendOf('kept', body: 'kept'));
+      await first.send(sendOf('gone'));
+      await first.send(
+        const DemoServerSend(
+          chatId: chat,
+          clientMessageId: 'album',
+          sender: 'me',
+          body: 'album',
+          media: {
+            'item:a': {'key': 'a'},
+            'item:b': {'key': 'b'},
+          },
+        ),
+      );
+      first
+        ..deleteMessages(chat, [11, 3])
+        ..editMessage(chat, 10, body: 'kept, edited')
+        ..editMessage(chat, 12, removedItems: {'item:a'})
+        ..editMessage(chat, 4, body: 'shipped, edited')
+        ..dispose();
+      await pumpEventQueue();
+
+      final second = await DemoChatServer.load(storage);
+      addTearDown(second.dispose);
+
+      expect(second.history(chat).map((message) => message.id), [10, 12]);
+      final edited = second.history(chat).first;
+      expect(edited.body, 'kept, edited');
+      expect(edited.editedAt, DateTime.utc(2026, 12));
+      expect(second.history(chat).last.media.keys, ['item:b']);
+      expect(second.history(chat).last.body, 'album');
+      final changes = second.historyChanges(chat);
+      expect(changes.isDeleted(3), isTrue);
+      expect(changes.isDeleted(4), isFalse);
+      expect(
+        changes.all[4],
+        HistoryChange.revised(
+          editedAt: DateTime.utc(2026, 12),
+          body: 'shipped, edited',
+        ),
+      );
+      expect(second.nextIdOf(chat), 13, reason: 'a delete frees no id');
+      // A deleted message's client message id is forgotten: sent again,
+      // it is a new message.
+      final again = await second.send(sendOf('gone'));
+      expect((again as DemoServerAccepted).message.id, 13);
+    });
+
     test('a stored value that does not decode starts it empty', () async {
       final storage = FakeKeyValueStore();
       await storage.write(
@@ -345,12 +400,37 @@ void main() {
               sender: 'me',
               body: 'b',
               sentAt: DateTime.utc(2026),
+              editedAt: DateTime.utc(2026, 2),
             ),
           ],
+          changes: {
+            0: const HistoryChange.deleted(),
+            1: HistoryChange.revised(
+              editedAt: DateTime.utc(2026, 3),
+              removedItems: const {'item:1.0'},
+            ),
+          },
         ),
       };
 
       expect(codec.decode(codec.encode(state)), state);
+      // A state written before the changes were kept reads with none.
+      expect(
+        codec.decode('{"c1": {"nextId": 3, "messages": []}}')[chat]!.changes,
+        isEmpty,
+      );
+      expect(
+        () => codec.decode(
+          '{"c1": {"nextId": 3, "messages": [], "changes": {"x": {}}}}',
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (e) => e.message,
+            'message',
+            contains('changes'),
+          ),
+        ),
+      );
       expect(
         () => codec.decode('{"c1": {"nextId": "x", "messages": []}}'),
         throwsA(

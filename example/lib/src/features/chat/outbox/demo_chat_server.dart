@@ -1,8 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
 import 'package:collection/collection.dart' show DeepCollectionEquality;
-
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:l/l.dart';
@@ -54,6 +54,7 @@ final class DemoServerMessage {
     this.extras = const {},
     this.clientMessageId,
     this.media = const {},
+    this.editedAt,
   });
 
   /// Its id in the chat: the server's sequential counter.
@@ -80,6 +81,29 @@ final class DemoServerMessage {
   /// never reads it. Empty for a message without media.
   final Map<String, Map<String, Object?>> media;
 
+  /// When it was last edited; null for a message never edited.
+  final DateTime? editedAt;
+
+  /// This message edited at [at]: its body [body] when given, its media
+  /// without [removedItems].
+  DemoServerMessage edited({
+    required DateTime at,
+    String? body,
+    Set<String> removedItems = const {},
+  }) => DemoServerMessage(
+    id: id,
+    sender: sender,
+    body: body ?? this.body,
+    sentAt: sentAt,
+    extras: extras,
+    clientMessageId: clientMessageId,
+    media: {
+      for (final MapEntry(:key, :value) in media.entries)
+        if (!removedItems.contains(key)) key: value,
+    },
+    editedAt: at,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is DemoServerMessage &&
@@ -88,6 +112,7 @@ final class DemoServerMessage {
       other.body == body &&
       other.clientMessageId == clientMessageId &&
       other.sentAt == sentAt &&
+      other.editedAt == editedAt &&
       _$extrasEquality.equals(other.extras, extras) &&
       _$extrasEquality.equals(other.media, media);
 
@@ -98,6 +123,7 @@ final class DemoServerMessage {
     body,
     clientMessageId,
     sentAt,
+    editedAt,
     _$extrasEquality.hash(extras),
     _$extrasEquality.hash(media),
   );
@@ -127,6 +153,7 @@ final class DemoServerMessage {
 /// | `extras` | [DemoServerMessage.extras], a map; left out when empty |
 /// | `clientMessageId` | [DemoServerMessage.clientMessageId]; left out when null |
 /// | `media` | [DemoServerMessage.media], an object of objects by item id; left out when empty |
+/// | `editedAt` | [DemoServerMessage.editedAt], microseconds since the epoch, UTC; left out when null |
 ///
 /// A row missing a field, or holding a value of the wrong type, throws a
 /// [FormatException] naming the field.
@@ -152,6 +179,7 @@ abstract final class _Key {
   static const String extras = 'extras';
   static const String clientMessageId = 'clientMessageId';
   static const String media = 'media';
+  static const String editedAt = 'editedAt';
 }
 
 final class _RowEncoder
@@ -167,6 +195,7 @@ final class _RowEncoder
     if (input.extras.isNotEmpty) _Key.extras: input.extras,
     _Key.clientMessageId: ?input.clientMessageId,
     if (input.media.isNotEmpty) _Key.media: input.media,
+    _Key.editedAt: ?input.editedAt?.toUtc().microsecondsSinceEpoch,
   };
 }
 
@@ -212,6 +241,16 @@ final class _RowDecoder
         'Stored message field "${_Key.media}" is not a map',
       ),
     },
+    editedAt: switch (input[_Key.editedAt]) {
+      null => null,
+      final int micros => DateTime.fromMicrosecondsSinceEpoch(
+        micros,
+        isUtc: true,
+      ),
+      _ => throw const FormatException(
+        'Stored message field "${_Key.editedAt}" is not an int',
+      ),
+    },
   );
 
   static T _read<T>(Map<String, Object?> map, String key) => switch (map[key]) {
@@ -222,7 +261,8 @@ final class _RowDecoder
 }
 
 /// One chat of the fake server as a store keeps it: its counter, how far a
-/// peer has read it, and its messages.
+/// peer has read it, its messages, and the changes it keeps to the history
+/// the client shipped with.
 @immutable
 final class DemoServerLog {
   /// A chat whose next message takes [nextId].
@@ -230,6 +270,7 @@ final class DemoServerLog {
     required this.nextId,
     this.readUpTo,
     this.messages = const [],
+    this.changes = const {},
   });
 
   /// The id the chat's next message takes.
@@ -241,15 +282,27 @@ final class DemoServerLog {
   /// The stored messages, oldest first.
   final List<DemoServerMessage> messages;
 
+  /// The deletes and edits of messages the server does not store (the
+  /// client's shipped history), by message id.
+  final Map<int, HistoryChange> changes;
+
   @override
   bool operator ==(Object other) =>
       other is DemoServerLog &&
       other.nextId == nextId &&
       other.readUpTo == readUpTo &&
-      listEquals(other.messages, messages);
+      listEquals(other.messages, messages) &&
+      mapEquals(other.changes, changes);
 
   @override
-  int get hashCode => Object.hash(nextId, readUpTo, Object.hashAll(messages));
+  int get hashCode => Object.hash(
+    nextId,
+    readUpTo,
+    Object.hashAll(messages),
+    Object.hashAllUnordered(
+      changes.entries.map((entry) => Object.hash(entry.key, entry.value)),
+    ),
+  );
 }
 
 /// The fake server's chats, by chat id, to the text a store keeps, and
@@ -264,6 +317,7 @@ final class DemoServerLog {
 /// | `nextId` | [DemoServerLog.nextId], an int |
 /// | `readUpTo` | [DemoServerLog.readUpTo], an int; left out when null |
 /// | `messages` | [DemoServerLog.messages], a list of [DemoServerMessageCodec] objects |
+/// | `changes` | [DemoServerLog.changes], an object of [HistoryChangeCodec] objects by message id; left out when empty |
 ///
 /// Text that is not that shape throws a [FormatException] naming the
 /// field.
@@ -288,6 +342,7 @@ abstract final class _LogKey {
   static const String nextId = 'nextId';
   static const String readUpTo = 'readUpTo';
   static const String messages = 'messages';
+  static const String changes = 'changes';
 }
 
 final class _StateEncoder
@@ -304,6 +359,11 @@ final class _StateEncoder
           for (final message in value.messages)
             const DemoServerMessageCodec().encode(message),
         ],
+        if (value.changes.isNotEmpty)
+          _LogKey.changes: {
+            for (final MapEntry(:key, :value) in value.changes.entries)
+              '$key': const HistoryChangeCodec().encode(value),
+          },
       },
   });
 }
@@ -354,12 +414,40 @@ final class _StateDecoder
               ),
             },
         ],
+        changes: _changes(chatId, value[_LogKey.changes]),
       ),
     _ => throw FormatException(
       'Server chat $chatId needs an int "${_LogKey.nextId}" and a list '
       '"${_LogKey.messages}"',
     ),
   };
+
+  static Map<int, HistoryChange> _changes(String chatId, Object? value) =>
+      switch (value) {
+        null => const {},
+        final Map<String, Object?> changes => {
+          for (final MapEntry(:key, :value) in changes.entries)
+            _changeId(chatId, key): switch (value) {
+              final Map<String, Object?> change =>
+                const HistoryChangeCodec().decode(change),
+              _ => throw FormatException(
+                'Server chat $chatId "${_LogKey.changes}" $key is not an '
+                'object',
+              ),
+            },
+        },
+        _ => throw FormatException(
+          'Server chat $chatId "${_LogKey.changes}" is not an object',
+        ),
+      };
+
+  static int _changeId(String chatId, String key) =>
+      switch (int.tryParse(key)) {
+        final id? => id,
+        null => throw FormatException(
+          'Server chat $chatId "${_LogKey.changes}" key $key is not an id',
+        ),
+      };
 }
 
 /// One send as a client hands it to the fake server.
@@ -632,6 +720,52 @@ final class DemoChatServer {
     _persist();
   }
 
+  /// The deletes and edits [chatId] keeps of the messages it does not store
+  /// (the client's shipped history), live: each change recorded later
+  /// shows in it.
+  HistoryChanges historyChanges(String chatId) => _chat(chatId).changes;
+
+  /// Deletes the messages [ids] of [chatId]: a stored one leaves the chat
+  /// (and its client message id is forgotten), one the server does not
+  /// store is kept as deleted ([historyChanges]).
+  void deleteMessages(String chatId, Iterable<int> ids) {
+    final chat = _chat(chatId);
+    for (final id in ids) {
+      if (chat.remove(id)) continue;
+      chat.changes.record(id, const HistoryChange.deleted());
+    }
+    _persist();
+  }
+
+  /// Edits the message [id] of [chatId]: its text becomes [body] when
+  /// given, and the media items [removedItems] (by their `MediaItemId`
+  /// string form) leave it. A stored message changes in place; one the
+  /// server does not store keeps the edit in [historyChanges].
+  void editMessage(
+    String chatId,
+    int id, {
+    String? body,
+    Set<String> removedItems = const {},
+  }) {
+    final chat = _chat(chatId);
+    final at = _now().toUtc();
+    if (chat.rows.containsKey(id)) {
+      chat.add(
+        chat.message(id).edited(at: at, body: body, removedItems: removedItems),
+      );
+    } else {
+      chat.changes.record(
+        id,
+        HistoryChange.revised(
+          editedAt: at,
+          body: body,
+          removedItems: removedItems,
+        ),
+      );
+    }
+    _persist();
+  }
+
   /// Arms [script] for the chat's next send; a later arm replaces it.
   void script(String chatId, DemoServerScript script) =>
       _chat(chatId).armed = script;
@@ -809,11 +943,17 @@ final class DemoChatServer {
 
 /// One chat on the fake server: its rows by id, in their stored form.
 final class _ChatLog {
-  _ChatLog(this.nextId, {int? readUpTo}) : readUpTo = ValueNotifier(readUpTo);
+  _ChatLog(this.nextId, {int? readUpTo, HistoryChanges? changes})
+    : readUpTo = ValueNotifier(readUpTo),
+      changes = changes ?? HistoryChanges();
 
   /// The chat as [log] kept it.
   factory _ChatLog.of(DemoServerLog log) {
-    final chat = _ChatLog(log.nextId, readUpTo: log.readUpTo);
+    final chat = _ChatLog(
+      log.nextId,
+      readUpTo: log.readUpTo,
+      changes: HistoryChanges(log.changes),
+    );
     log.messages.forEach(chat.add);
     return chat;
   }
@@ -824,6 +964,9 @@ final class _ChatLog {
   final StreamController<DemoServerMessage> deliveries =
       StreamController.broadcast();
   final ValueNotifier<int?> readUpTo;
+
+  /// The deletes and edits of messages the chat does not store.
+  final HistoryChanges changes;
   DemoServerScript? armed;
 
   /// Stores [message] at its id, the counter after it.
@@ -831,6 +974,14 @@ final class _ChatLog {
     rows[message.id] = DemoChatServer._$codec.encode(message);
     if (message.clientMessageId case final id?) byClientId[id] = message.id;
     if (message.id >= nextId) nextId = message.id + 1;
+  }
+
+  /// Takes the stored message [id] out, its client message id with it;
+  /// false when none is stored there. The counter stays.
+  bool remove(int id) {
+    if (rows.remove(id) == null) return false;
+    byClientId.removeWhere((_, stored) => stored == id);
+    return true;
   }
 
   /// Every stored message, oldest first.
@@ -843,6 +994,7 @@ final class _ChatLog {
     nextId: nextId,
     readUpTo: readUpTo.value,
     messages: messages,
+    changes: changes.all,
   );
 
   void close() {

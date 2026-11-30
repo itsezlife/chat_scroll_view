@@ -124,6 +124,7 @@ import 'features/chat/files/chat_file_actions_test.dart'
 import 'features/chat/giphy_client_test.dart' as giphy_client_test;
 import 'features/chat/giphy_content_test.dart' as giphy_content_test;
 import 'features/chat/giphy_gif_source_test.dart' as giphy_gif_source_test;
+import 'features/chat/history_changes_test.dart' as history_changes_test;
 import 'features/chat/http_open_graph_resolver_test.dart'
     as http_open_graph_resolver_test;
 import 'features/chat/installed_packs_source_test.dart'
@@ -780,6 +781,7 @@ void main() {
   group('features/chat/giphy_client_test.dart', giphy_client_test.main);
   group('features/chat/giphy_content_test.dart', giphy_content_test.main);
   group('features/chat/giphy_gif_source_test.dart', giphy_gif_source_test.main);
+  group('features/chat/history_changes_test.dart', history_changes_test.main);
   group(
     'features/chat/http_open_graph_resolver_test.dart',
     http_open_graph_resolver_test.main,
