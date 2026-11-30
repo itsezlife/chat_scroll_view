@@ -101,6 +101,8 @@ import 'features/chat/chat_messages_copy_format_test.dart'
 import 'features/chat/chat_open_window_test.dart' as chat_open_window_test;
 import 'features/chat/chat_pack_sheets_test.dart' as chat_pack_sheets_test;
 import 'features/chat/chat_pack_targets_test.dart' as chat_pack_targets_test;
+import 'features/chat/chat_reading_position_test.dart'
+    as chat_reading_position_test;
 import 'features/chat/chat_received_link_preview_test.dart'
     as chat_received_link_preview_test;
 import 'features/chat/chat_texture_warmer_test.dart'
@@ -669,6 +671,10 @@ void main() {
   );
   group('features/chat/chat_body_host_test.dart', chat_body_host_test.main);
   group('features/chat/chat_open_window_test.dart', chat_open_window_test.main);
+  group(
+    'features/chat/chat_reading_position_test.dart',
+    chat_reading_position_test.main,
+  );
   group(
     'features/chat/chat_body_markdown_test.dart',
     chat_body_markdown_test.main,

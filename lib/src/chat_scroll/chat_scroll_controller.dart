@@ -1186,7 +1186,10 @@ class ChatScrollController {
 
   /// Live Center Band: Message under the fixed 50% paint-band ray, plus
   /// pixels from that Message's top to the ray. `null` before the first
-  /// layout or when no built Message intersects the ray.
+  /// layout, when no built Message intersects the ray, and once the viewport
+  /// detaches: a host that saves the reading position as its screen is torn
+  /// down reads `null` there, so it MUST keep the last value seen while the
+  /// viewport was attached instead.
   ///
   /// Pushed after layout and Tier-1 reposition — including silent Anchor
   /// origin renormalize frames that do not emit [ChatViewportScrolled].

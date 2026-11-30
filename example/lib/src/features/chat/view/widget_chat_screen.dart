@@ -23,6 +23,7 @@ import 'package:chat_scroll_view_example/src/features/chat/capabilities/capabili
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_capabilities_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_protection_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/features/chat/controller/chat_reading_position.dart';
 import 'package:chat_scroll_view_example/src/features/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/features/chat/controller/chat_search_state.dart';
 import 'package:chat_scroll_view_example/src/features/chat/controller/unread_boundary_controller.dart';
@@ -314,11 +315,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// never the boundary.
   UnreadBoundaryController? _unreadBoundary;
 
-  /// Whether the open has resolved, so there is a reading position worth
-  /// saving.
-  var _readingPositionKnown = false;
+  /// Keeps this chat's reading position from the open on; `null` before
+  /// the open resolves and for a chat whose history does not outlive a
+  /// relaunch.
+  ChatReadingPositionKeeper? _readingPosition;
 
-  /// Saves or drops this chat's reading position when the app hides.
+  /// Writes this chat's reading position and draft when the app hides.
   late final AppLifecycleListener _lifecycle;
 
   /// Page-down chrome show-intent — drives [ChatSideControlsBar] stack slot.
@@ -492,7 +494,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _pillLastSeenBaseline.addListener(_onPillBaselineChanged);
     _lifecycle = AppLifecycleListener(
       onHide: () {
-        _saveReadingPosition();
+        _readingPosition?.flush();
         _inputSet?.flushDraft();
       },
     );
@@ -996,7 +998,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _flightLink.dispose();
     _pillLastSeenBaseline.removeListener(_onPillBaselineChanged);
     _lifecycle.dispose();
-    _saveReadingPosition();
+    // The viewport has detached by now; the keeper writes where the reader
+    // was while it was attached.
+    _readingPosition?.dispose();
     _flushPendingLastRead();
     _persistLastReadTimer?.cancel();
     _pillLastSeenBaseline.dispose();
@@ -1117,16 +1121,17 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         _ => null,
       };
       final centerBands = widget.dependencies.centerBands;
+      final chatKey = _chatKey(backend);
+      final savedCenterBand = switch (chatKey) {
+        final key? => await centerBands.read(key),
+        null => null,
+      };
       final openPosition = await backend.resolveOpenPosition(
         storedLastRead: lastRead,
         isSelfMessage: _isSelfMessage,
-        savedCenterBand: switch (_chatKey(backend)) {
-          final key? => await centerBands.read(key),
-          null => null,
-        },
+        savedCenterBand: savedCenterBand,
       );
       if (!mounted) return;
-      _readingPositionKnown = true;
 
       _messageMenu = MessageMenu(
         dataSource: backend,
@@ -1243,6 +1248,18 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             centerBand.offsetFromMessageTop,
           );
       }
+      _readingPosition?.dispose();
+      _readingPosition = switch (chatKey) {
+        final key? => ChatReadingPositionKeeper(
+          store: centerBands,
+          chatKey: key,
+          saved: savedCenterBand,
+          centerBand: _controller.centerBand,
+          isAtTail: _controller.isAtTail,
+          readMark: _pillLastSeenBaseline,
+        ),
+        null => null,
+      };
       // The rows the chat opens at, and their media's previews, before it
       // shows: each media cell draws its preview on its first frame.
       await ChatOpenWindow.prepare(
@@ -1267,7 +1284,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       if (!mounted) return;
       _unreadBoundary?.dispose();
       _unreadBoundary = null;
-      _readingPositionKnown = false;
+      _readingPosition?.dispose();
+      _readingPosition = null;
       _disposeOwnSource();
       _dataSource = null;
       _messageMenu = null;
@@ -1335,38 +1353,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     CommentsDataSource() => 'comments',
     _ => null,
   };
-
-  /// Saves the reading position for the next open, or drops it when the
-  /// chat is left at the tail or at the start of unread content — see
-  /// [ChatDataSourceX.resolveLeavePosition]. Leaves the store untouched
-  /// before the open's first layout.
-  void _saveReadingPosition() {
-    final source = _dataSource;
-    if (!_readingPositionKnown || source == null) return;
-    final key = _chatKey(source);
-    final range = _controller.visibleRange.value;
-    if (key == null || range == null) return;
-    final centerBand = source.resolveLeavePosition(
-      centerBand: _controller.centerBand.value,
-      isAtTail: _controller.isAtTail.value,
-      newestVisibleId: range.lastId,
-      readMark: _pillLastSeenBaseline.value,
-      isSelfMessage: _isSelfMessage,
-    );
-    unawaited(
-      widget.dependencies.centerBands.write(key, centerBand).catchError((
-        Object error,
-        StackTrace stackTrace,
-      ) {
-        dev.log(
-          'Saving the reading position failed',
-          name: 'chat_open',
-          error: error,
-          stackTrace: stackTrace,
-        );
-      }),
-    );
-  }
 
   /// Page-down goes to the unread boundary until its separator has been
   /// seen, pending boundaries included; afterwards it goes to the newest
