@@ -3,6 +3,7 @@ import 'dart:ui' show Rect;
 
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
+import 'package:panel_presentation/src/diagnostics/panel_presentation_op.dart';
 import 'package:panel_presentation/src/docked/dock_width_store.dart';
 import 'package:panel_presentation/src/kind/panel_occupancy.dart';
 import 'package:panel_presentation/src/kind/panel_presentation.dart';
@@ -571,6 +572,28 @@ final class PanelPresentationController {
     }
     shell.updatePresence(visible: settled.isVisible, opening: settled.isMoving);
     _state.value = settled;
+    if (settled.kind case final kind? when kind != previous.kind) {
+      _reportKind(kind);
+    }
+  }
+
+  /// Reports the kind a show chose, or a visible panel switched to, with the
+  /// window it was chosen for.
+  void _reportKind(PanelPresentation kind) {
+    final window = _window.value;
+    final chosenBy = _hostKind ? 'host' : 'policy';
+    ChatDiagnostics.current.emit(
+      ChatEventLevel.debug,
+      ChatEventCategory.presentation,
+      PanelPresentationOp.kindChosen,
+      fields: () => {
+        'kind': kind.name,
+        'chosenBy': chosenBy,
+        'windowClass': window.windowClass.name,
+        'windowWidthPx': window.width.round(),
+        'windowHeightPx': window.height.round(),
+      },
+    );
   }
 
   PanelVisibility _settle(PanelVisibility state) => switch (state) {

@@ -62,7 +62,7 @@ private func _startKeyboardObserverMain() {
             .doubleValue ?? 0.25
 
         startInset = CGFloat(currentInset)
-        targetInset = max(0, screenHeight - frame.origin.y)
+        targetInset = dockedKeyboardInset(frame: frame, screenHeight: screenHeight)
 
         if !isKeyboardAnimationEnabled {
             currentInset = Float(targetInset)
@@ -127,6 +127,23 @@ private func _startKeyboardObserverMain() {
             execute: workItem
         )
     }
+}
+
+/// The space a keyboard ending at `frame` (screen coordinates) takes at the
+/// bottom of a screen `screenHeight` tall.
+///
+/// Only a keyboard docked at the bottom edge takes space. An empty frame
+/// (a hardware keyboard attached, or no keyboard to show: UIKit sends a frame
+/// of nothing) and a frame that stops above the bottom edge (a floating or
+/// undocked keyboard) take none. Measured from the frame's top alone, a frame
+/// of nothing read as the whole screen: a hardware keyboard opened the panel
+/// that replaces the keyboard over the whole screen, and the slot remembered
+/// that height.
+private func dockedKeyboardInset(frame: CGRect, screenHeight: CGFloat) -> CGFloat {
+    if frame.isEmpty || frame.maxY < screenHeight - 0.5 {
+        return 0
+    }
+    return max(0, screenHeight - frame.minY)
 }
 
 @MainActor

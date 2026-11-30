@@ -62,6 +62,12 @@ enum ChatEventCategory {
   /// go, Send pressed and what it answered, the sheet's close, and each
   /// item's source read at preparation.
   attach,
+
+  /// The emoji, sticker and GIF panel's presentation: the kind chosen for a
+  /// show, the height the keyboard-replacement panel opens at and where that
+  /// height came from (a stored keyboard, the keyboard up beneath it, the
+  /// fallback), and keyboard readings refused as no keyboard.
+  presentation,
 }
 
 /// What happened, as one value of an emitting package's closed operation
