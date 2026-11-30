@@ -181,6 +181,20 @@ void main() {
       );
     }
 
+    test('a source the preparer could not fetch: the network', () async {
+      expect(
+        await failedAt(PublishStage.prepare, 'network'),
+        const OutgoingStatus.failed(OutgoingFailure.network()),
+      );
+    });
+
+    test('a source the preparer could not find: a lost source', () async {
+      expect(
+        await failedAt(PublishStage.prepare, 'sourceLost'),
+        const OutgoingStatus.failed(OutgoingFailure.sourceLost()),
+      );
+    });
+
     test("the publisher's rejection keeps its code", () async {
       expect(
         await failedAt(PublishStage.publish, 'chat.rejected:chatClosed'),

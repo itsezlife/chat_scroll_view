@@ -16,6 +16,13 @@ package is pre-1.0.
   (`LibraryAsset.name`, `byteSize`), so a send as a file names and sizes
   its row before the original is read. Before, a library item had no name
   and no size on any platform, and an iOS one no type either.
+- `AttachPreparation.prepareSource`: `prepareInput` for a caller that
+  must say why a library source could not be read, failing with a
+  `PreparationFailed` of `sourceLost` (the asset is gone), `network` (a
+  cloud original did not download) or `unavailable` (no library).
+  `AttachMediaPreparation` fails a publish job's item with it, so the
+  outbox reads a lost source or the network; before, every such item
+  failed `unreadable`, read as `unknown`.
 
 ### Fixed (touches after a close)
 

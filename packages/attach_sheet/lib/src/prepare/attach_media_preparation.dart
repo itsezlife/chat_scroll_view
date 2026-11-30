@@ -23,8 +23,11 @@ import 'package:mpx_core/mpx_core.dart';
 /// things it makes later (a device library made on first use, a folder
 /// read asynchronously); null refuses every item. Items run at most its
 /// [AttachPreparation.concurrency] at a time, in the order they were
-/// asked for, so the oldest message's items are read first. A source that
-/// cannot be read fails its item `unreadable`.
+/// asked for, so the oldest message's items are read first. A library
+/// source that cannot be read fails its item by why
+/// ([AttachPreparation.prepareSource]): `sourceLost`, `network` or
+/// `unavailable`; one read but not preparable, by the preparer's code
+/// (`unreadable` for what the platform could not decode or write).
 final class AttachMediaPreparation implements MediaPreparation {
   /// The publish preparation over what [preparation] answers.
   AttachMediaPreparation(this.preparation);
@@ -61,9 +64,12 @@ final class AttachMediaPreparation implements MediaPreparation {
     _$running++;
     try {
       if (handle.settled) return;
-      final PreparedMedia? media;
+      final PreparedMedia media;
       try {
-        media = await preparation.prepareInput(input, intent);
+        media = await preparation.prepareSource(input, intent);
+      } on PreparationFailed catch (error) {
+        handle.fail(error);
+        return;
       } on CaptureCancelled {
         handle.fail(const PreparationCancelled());
         return;
@@ -74,12 +80,7 @@ final class AttachMediaPreparation implements MediaPreparation {
         handle.fail(PreparationFailed('failed', cause: error));
         return;
       }
-      switch (media) {
-        case null:
-          handle.fail(const PreparationFailed('unreadable'));
-        case final media:
-          await handle.complete(media);
-      }
+      await handle.complete(media);
     } finally {
       _$running--;
       if (_$waiting.isNotEmpty) _$waiting.removeFirst().complete();

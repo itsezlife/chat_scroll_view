@@ -12,9 +12,12 @@ import 'dart:io';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:attach_sheet/attach_sheet.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
-import 'package:mpx_core/testing.dart';
+import 'package:mpx_core/testing.dart' hide RecordingDiagnostics;
+import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 
 void main() {
@@ -133,6 +136,69 @@ void main() {
     expect(mostLeases, 1, reason: 'one original leased at a time');
   });
 
+  group('a library source that cannot be read fails its item by why', () {
+    Future<Object?> failureOf(MediaLibrary library) async {
+      final preparation = AttachMediaPreparation(
+        () => AttachPreparation(
+          prepare: prepare,
+          library: library,
+          outputDirectory: output.path,
+        ),
+      );
+      try {
+        await preparation
+            .prepare(
+              attachPreparation().inputOf(
+                AttachItems.photo(FakeMediaLibrary.assetAt(0).id.value),
+              )!,
+              const PreparationIntent.photo(),
+            )
+            .result;
+        return null;
+      } on Object catch (error) {
+        return error;
+      }
+    }
+
+    test('an asset the library no longer holds: its source is lost', () async {
+      library.remove({FakeMediaLibrary.assetAt(0).id});
+      expect(await failureOf(library), const PreparationFailed('sourceLost'));
+    });
+
+    test('a cloud original that would not download: the network, told as '
+        'a source that would not download', () async {
+      final diagnostics = RecordingDiagnostics.install();
+      expect(
+        await failureOf(_UndownloadableLibrary()),
+        const PreparationFailed('network'),
+      );
+      expect(
+        [
+          for (final e in diagnostics.whereOp(AttachSendOp.sourceResolved))
+            (e.level, e.fields['source'], e.fields['result']),
+        ],
+        [(ChatEventLevel.warning, 'library', 'downloadFailed')],
+      );
+    });
+
+    test('no library to read it from: unavailable', () async {
+      final preparation = AttachMediaPreparation(
+        () => AttachPreparation(prepare: prepare),
+      );
+      await expectLater(
+        preparation
+            .prepare(
+              attachPreparation().inputOf(
+                AttachItems.photo(FakeMediaLibrary.assetAt(0).id.value),
+              )!,
+              const PreparationIntent.photo(),
+            )
+            .result,
+        throwsA(const PreparationFailed('unavailable')),
+      );
+    });
+  });
+
   test('a file item is named by its path', () {
     const item = AttachItem(
       id: AttachItemId('f'),
@@ -150,4 +216,18 @@ void main() {
       ),
     );
   });
+}
+
+// A library whose every original is in the cloud and does not download
+// (offline): only `original` is read here.
+final class _UndownloadableLibrary implements MediaLibrary {
+  @override
+  Future<LibraryFileLease> original(
+    LibraryAssetId asset, {
+    FetchProgress? onProgress,
+    CancellationToken? cancellation,
+  }) async => throw LibraryDownloadFailed(asset, 'offline');
+
+  @override
+  Object? noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
