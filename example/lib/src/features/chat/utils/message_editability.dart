@@ -3,6 +3,8 @@ import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/giphy_content.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart'
+    show MessageMenuDelivery;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
 
@@ -19,14 +21,21 @@ import 'package:content_model/markdown.dart' show RichTextMarkdown;
 /// Every door to edit mode asks here, so the rule lives in one place and a new
 /// door cannot forget it.
 abstract final class MessageEditability {
-  /// Whether [message] may be edited: unless its body is a sticker or a GIF.
+  /// Whether [message] may be edited: unless its body is a sticker or a GIF,
+  /// or it is on its way ([delivery]): a message still sending or failed has
+  /// no sent text to edit; it is cancelled, retried or deleted instead.
   ///
   /// Who may edit what (a user's own messages) is the chat's policy and is not
   /// decided here; this is only the rule by what the message is.
-  static bool canEdit(IChatMessage message) => switch (message) {
-    UserChatMessage(:final emojiOnly) => !_isStickerOrGif(emojiOnly),
-    _ => true,
-  };
+  static bool canEdit(
+    IChatMessage message, {
+    MessageMenuDelivery delivery = MessageMenuDelivery.sent,
+  }) =>
+      delivery == MessageMenuDelivery.sent &&
+      switch (message) {
+        UserChatMessage(:final emojiOnly) => !_isStickerOrGif(emojiOnly),
+        _ => true,
+      };
 
   /// Whether editing [message] edits a caption: the message carries media
   /// items, so an emptied text is a valid edit (the media stays, uncaptioned).

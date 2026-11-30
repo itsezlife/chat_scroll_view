@@ -71,7 +71,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.da
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart'
     show MessageMenuMediaRows;
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart'
-    show MessageMenuContent;
+    show MessageMenuContent, MessageMenuDelivery;
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_interaction_stub.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/unread_boundary_sender_run_layout.dart';
@@ -1663,7 +1663,16 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   // Whether the message may be edited: not a sticker or a GIF.
   bool _canEdit(int messageId) => switch (_dataSource?.getMessage(messageId)) {
-    final message? => MessageEditability.canEdit(message),
+    final message? => MessageEditability.canEdit(
+      message,
+      delivery: switch (_outboxChat) {
+        final outbox? when outbox.isFailedAt(messageId) =>
+          MessageMenuDelivery.failed,
+        final outbox? when outbox.isSendingAt(messageId) =>
+          MessageMenuDelivery.sending,
+        _ => MessageMenuDelivery.sent,
+      },
+    ),
     null => false,
   };
 
