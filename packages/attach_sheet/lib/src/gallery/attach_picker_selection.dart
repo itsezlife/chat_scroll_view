@@ -152,6 +152,10 @@ final class AttachPickerSelection implements PickerSelection {
       },
       duration: asset.duration,
       mimeType: asset.mimeType,
+      // What a send as a file names and sizes its row by, known before the
+      // original is read (an iCloud one may take a while to download).
+      name: asset.name,
+      byteSize: asset.byteSize,
       modified: asset.modified,
     ),
   );

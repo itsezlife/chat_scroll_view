@@ -12,6 +12,10 @@ package is pre-1.0.
   made) is copied into `AttachPreparation.outputDirectory` even when that
   folder is not there yet: the folder is made first. Before, the copy
   failed and the item was not sent.
+- A library item's facts carry the original's file name and size
+  (`LibraryAsset.name`, `byteSize`), so a send as a file names and sizes
+  its row before the original is read. Before, a library item had no name
+  and no size on any platform, and an iOS one no type either.
 
 ### Fixed (the camera page)
 

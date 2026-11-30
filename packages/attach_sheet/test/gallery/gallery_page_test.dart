@@ -128,6 +128,16 @@ void main() {
     expect(rig.selection.items.single.kind, AttachKind.video);
   });
 
+  test("a library item carries its original's file name, size and type, "
+      'so a send as a file names and sizes its row before it is read', () {
+    final asset = FakeMediaLibrary.assetAt(0);
+    final facts = AttachPickerSelection.itemOf(asset).facts;
+    expect(facts.name, asset.name);
+    expect(facts.name, isNotNull);
+    expect(facts.byteSize, asset.byteSize);
+    expect(facts.mimeType, asset.mimeType);
+  });
+
   testWidgets('the 101st pick is refused and raised to the host', (
     tester,
   ) async {
