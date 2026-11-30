@@ -98,6 +98,7 @@ import 'features/chat/chat_draft_options_test.dart' as chat_draft_options_test;
 import 'features/chat/chat_draft_store_test.dart' as chat_draft_store_test;
 import 'features/chat/chat_messages_copy_format_test.dart'
     as chat_messages_copy_format_test;
+import 'features/chat/chat_open_window_test.dart' as chat_open_window_test;
 import 'features/chat/chat_pack_sheets_test.dart' as chat_pack_sheets_test;
 import 'features/chat/chat_pack_targets_test.dart' as chat_pack_targets_test;
 import 'features/chat/chat_received_link_preview_test.dart'
@@ -667,6 +668,7 @@ void main() {
     animated_emoji_pack_test.main,
   );
   group('features/chat/chat_body_host_test.dart', chat_body_host_test.main);
+  group('features/chat/chat_open_window_test.dart', chat_open_window_test.main);
   group(
     'features/chat/chat_body_markdown_test.dart',
     chat_body_markdown_test.main,

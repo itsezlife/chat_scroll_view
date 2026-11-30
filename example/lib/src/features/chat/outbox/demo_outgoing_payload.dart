@@ -77,6 +77,16 @@ final class DemoOutgoingPayload {
   /// What each media item of the message is, in the send's order.
   final List<DemoOutgoingItem> items;
 
+  /// This payload with [items] in place of its own.
+  DemoOutgoingPayload withItems(List<DemoOutgoingItem> items) =>
+      DemoOutgoingPayload(
+        sender: sender,
+        body: body,
+        linkPreview: linkPreview,
+        invertMedia: invertMedia,
+        items: items,
+      );
+
   @override
   bool operator ==(Object other) =>
       other is DemoOutgoingPayload &&
@@ -119,6 +129,7 @@ final class DemoOutgoingItem {
     this.fileName,
     this.source,
     this.form,
+    this.preview,
   });
 
   /// The key the item's upload is tracked and its picture cached under.
@@ -150,6 +161,28 @@ final class DemoOutgoingItem {
   /// photo or video sent as a file is a file row whose square draws its
   /// picture, which only a picture's form decodes. Null takes [kind]'s form.
   final MediaForm? form;
+
+  /// The item's small preview (`MiniThumbnail.encode`'s form: a PNG at most
+  /// 40 px on its long edge, a few hundred bytes to a few KB), made from its
+  /// thumbnail when it was sent; null until then, and for an item with no
+  /// picture. The message keeps it, as a server keeps a photo's stripped
+  /// thumbnail, so the item's cell draws its blur on the first frame after
+  /// a restart without reading its source or the preview store.
+  final Uint8List? preview;
+
+  /// This item with [preview] as its small preview (none for null).
+  DemoOutgoingItem withPreview(Uint8List? preview) => DemoOutgoingItem(
+    mediaKey: mediaKey,
+    kind: kind,
+    width: width,
+    height: height,
+    byteSize: byteSize,
+    duration: duration,
+    fileName: fileName,
+    source: source,
+    form: form,
+    preview: preview,
+  );
 
   /// The item as the chat's media cells take it, as [id] and under
   /// [localKey] (the outbox's).
@@ -198,6 +231,10 @@ final class DemoOutgoingItem {
       (null, _) || (_, MediaForm.unknown) => null,
       _ => const ThumbnailRef(DemoOutgoingMedia.thumbnailRef),
     },
+    preview: switch (preview) {
+      final bytes? => ContentPreview.raster(bytes),
+      null => null,
+    },
   );
 
   @override
@@ -211,7 +248,8 @@ final class DemoOutgoingItem {
       other.duration == duration &&
       other.fileName == fileName &&
       other.source == source &&
-      other.form == form;
+      other.form == form &&
+      _sameBytes(other.preview, preview);
 
   @override
   int get hashCode => Object.hash(
@@ -224,7 +262,14 @@ final class DemoOutgoingItem {
     fileName,
     source,
     form,
+    preview?.length,
   );
+
+  static bool _sameBytes(Uint8List? a, Uint8List? b) => switch ((a, b)) {
+    (null, null) => true,
+    (final a?, final b?) => listEquals(a, b),
+    _ => false,
+  };
 
   @override
   String toString() => 'DemoOutgoingItem(${mediaKey.encoded}, ${kind.value})';
@@ -365,9 +410,11 @@ final class _Decoder extends Converter<Uint8List, DemoOutgoingPayload> {
 /// | `name` | the file name, a string; left out when unknown |
 /// | `source` | [DemoOutgoingSource.encoded], a string; left out when none |
 /// | `form` | [DemoOutgoingItem.form]'s `MediaForm` name, a string; left out when none |
+/// | `preview` | [DemoOutgoingItem.preview], base64, a string; left out when none |
 ///
 /// A missing field, or a value of the wrong type, throws a
-/// [FormatException] naming the field.
+/// [FormatException] naming the field. An item kept before `preview` was
+/// written reads as one without a preview.
 final class DemoOutgoingItemCodec
     extends Codec<DemoOutgoingItem, Map<String, Object?>> {
   /// The codec.
@@ -392,6 +439,7 @@ abstract final class _ItemKey {
   static const String name = 'name';
   static const String source = 'source';
   static const String form = 'form';
+  static const String preview = 'preview';
 }
 
 final class _ItemEncoder
@@ -409,6 +457,7 @@ final class _ItemEncoder
     _ItemKey.name: ?input.fileName,
     _ItemKey.source: ?input.source?.encoded,
     _ItemKey.form: ?input.form?.name,
+    if (input.preview case final bytes?) _ItemKey.preview: base64Encode(bytes),
   };
 }
 
@@ -457,6 +506,13 @@ final class _ItemDecoder
               MediaForm.values.asNameMap()[name] ??
               (throw FormatException('Unknown form', name)),
           _ItemKey.form,
+        ),
+        null => null,
+      },
+      preview: switch (optionalText(_ItemKey.preview)) {
+        final encoded? => _parsed(
+          () => base64Decode(encoded),
+          _ItemKey.preview,
         ),
         null => null,
       },

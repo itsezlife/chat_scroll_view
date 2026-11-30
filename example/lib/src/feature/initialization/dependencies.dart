@@ -28,7 +28,7 @@ import 'package:flutter/widgets.dart'
 import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart'
-    show AutoDownloadPolicy, PlaybackActivity, TrackedTransfers;
+    show AutoDownloadPolicy, MediaKey, PlaybackActivity, TrackedTransfers;
 import 'package:mpx_library/mpx_library.dart' show FileOpener, MediaSaver;
 import 'package:mpx_transfer/mpx_transfer.dart' show Transfers;
 import 'package:panel_pages/panel_pages.dart';
@@ -135,6 +135,14 @@ class Dependencies {
 
   /// The files the user sent as documents this session.
   late final SentDocuments sentDocuments;
+
+  /// Decodes the previews of the media under the keys given ahead of their
+  /// cells and answers how many are decoded (the media pipeline's
+  /// `AssetPipeline.warmPreviews`): a chat calls it for the window it opens
+  /// at. Warms nothing until the media pipeline is made.
+  Future<int> Function(Iterable<MediaKey> keys) warmPreviews = _warmNothing;
+
+  static Future<int> _warmNothing(Iterable<MediaKey> keys) async => 0;
 
   /// Where the attach sheet's camera keeps each shot: the bytes store the
   /// pipeline and the library players read captures from.

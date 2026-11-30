@@ -144,6 +144,97 @@ void main() {
     expect(codec.decode(codec.encode(payload)), payload);
   });
 
+  test("an item's small preview round-trips and is its descriptor's "
+      'raster preview', () {
+    final preview = Uint8List.fromList([0x89, 0x50, 0x4E, 0x47, 1, 2, 3]);
+    final item = DemoOutgoingItem(
+      mediaKey: const MediaKey.remote('local:a'),
+      kind: MediaItemKind.photo,
+      source: const DemoOutgoingSource.file('/a.jpg'),
+      preview: preview,
+    );
+    const itemCodec = DemoOutgoingItemCodec();
+
+    final stored = itemCodec.encode(item);
+    final restored = itemCodec.decode(stored);
+
+    expect(stored['preview'], base64Encode(preview));
+    expect(restored, item);
+    expect(restored.preview, preview);
+    expect(
+      restored
+          .toMediaItem(
+            id: const MediaItemId('1'),
+            localKey: const ContentKey.document('local:a'),
+          )
+          .descriptor
+          .preview,
+      ContentPreview.raster(preview),
+    );
+    expect(restored.mediaDescriptor?.preview, MediaPreview.raster(preview));
+  });
+
+  test('an item kept before previews were reads as none; a preview that is '
+      'no base64 throws naming it', () {
+    const itemCodec = DemoOutgoingItemCodec();
+
+    expect(
+      itemCodec.decode({
+        'key': const MediaKey.remote('local:a').encoded,
+        'kind': 'photo',
+      }).preview,
+      isNull,
+    );
+    expect(
+      () => itemCodec.decode({
+        'key': const MediaKey.remote('local:a').encoded,
+        'kind': 'photo',
+        'preview': '%%%',
+      }),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          contains('"preview"'),
+        ),
+      ),
+    );
+    expect(
+      () => itemCodec.decode({
+        'key': const MediaKey.remote('local:a').encoded,
+        'kind': 'photo',
+        'preview': 3,
+      }),
+      throwsA(
+        isA<FormatException>().having(
+          (e) => e.message,
+          'message',
+          contains('"preview"'),
+        ),
+      ),
+    );
+  });
+
+  test('withPreview keeps every other fact', () {
+    const item = DemoOutgoingItem(
+      mediaKey: MediaKey.remote('local:a'),
+      kind: MediaItemKind.video,
+      width: 2,
+      height: 3,
+      byteSize: 4,
+      duration: Duration(seconds: 5),
+      fileName: 'a.mp4',
+      source: DemoOutgoingSource.file('/a.mp4'),
+      form: MediaForm.video,
+    );
+    final preview = Uint8List.fromList([1, 2]);
+
+    final withPreview = item.withPreview(preview);
+
+    expect(withPreview.preview, preview);
+    expect(withPreview.withPreview(null), item);
+  });
+
   test('a payload journaled before items were kept reads as none', () {
     final bytes = Uint8List.fromList(
       utf8.encode(jsonEncode({'v': 1, 'sender': 'a', 'body': 'b'})),

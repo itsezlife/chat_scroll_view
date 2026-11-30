@@ -10,11 +10,13 @@ library;
 
 import 'dart:io';
 import 'dart:typed_data';
+import 'dart:ui' as ui;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
@@ -322,6 +324,43 @@ void main() {
         reason: '$name: a thumbnail only for a picture',
       );
     }
+    await dispose(tester);
+  });
+
+  testWidgets("a picked photo's message keeps a small preview of its "
+      'thumbnail: its row describes the item with it, as a restart '
+      'restores it', (tester) async {
+    final bound = demo.chat(chat);
+    final source = GeneratedChatDataSource(messageCount: 3);
+    await tester.runAsync(() => bound.attach(source));
+    final messages = (await tester.runAsync(
+      () => bound.sendPlannedInTurn(
+        [
+          PlannedSend.single(
+            AttachItems.photo('p1', width: 400, height: 300),
+            form: SendForm.media,
+          ),
+        ],
+        bodies: [''],
+      ),
+    ))!;
+    final message = messages.single!;
+
+    final kept = media.keptPreviewOf(message.items.single.localKey.mediaKey);
+    final row = source.getMessage(message.position)!;
+    final preview = row.media.single.descriptor.preview;
+
+    expect(kept, isNotNull);
+    expect(preview, ContentPreview.raster(kept!));
+    final size = (await tester.runAsync(() async {
+      final codec = await ui.instantiateImageCodec(kept);
+      final image = (await codec.getNextFrame()).image;
+      final size = (image.width, image.height);
+      image.dispose();
+      codec.dispose();
+      return size;
+    }))!;
+    expect(size.$1 <= 40 && size.$2 <= 40, isTrue, reason: '$size');
     await dispose(tester);
   });
 
