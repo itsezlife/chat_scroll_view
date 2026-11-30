@@ -21,6 +21,7 @@ final class KeyboardReplacementTuning {
     this.coldOpenDelay = const Duration(milliseconds: 50),
     this.settleTolerance = 2,
     this.sheetCornerRadius = 29,
+    this.keyboardCeilingShare = 0.65,
   });
 
   /// The panel content height, when no keyboard height is known, in a
@@ -68,6 +69,19 @@ final class KeyboardReplacementTuning {
   /// corners show only at rest.
   final double sheetCornerRadius;
 
+  /// The largest share of the window's height a keyboard's content height
+  /// (without the safe area) may take and still count as a keyboard.
+  ///
+  /// A platform can misread a keyboard frame: an empty frame (a hardware
+  /// keyboard, no keyboard to show) read as the distance from the top of the
+  /// screen is the whole window. Remembered, that height would open the
+  /// panel over the whole screen in every later run. A taller reading is
+  /// neither remembered nor trusted when read back, nor used to size the
+  /// panel. The tallest real keyboards (a small phone turned, with its
+  /// suggestion bar) take a little over half of the window. A window of no
+  /// height yet refuses nothing.
+  final double keyboardCeilingShare;
+
   /// The default content height in a window of class [windowClass].
   double defaultHeightFor(PanelWindowClass windowClass) =>
       switch (windowClass) {
@@ -88,7 +102,8 @@ final class KeyboardReplacementTuning {
       other.settleConfirmation == settleConfirmation &&
       other.coldOpenDelay == coldOpenDelay &&
       other.settleTolerance == settleTolerance &&
-      other.sheetCornerRadius == sheetCornerRadius;
+      other.sheetCornerRadius == sheetCornerRadius &&
+      other.keyboardCeilingShare == keyboardCeilingShare;
 
   @override
   int get hashCode => Object.hash(
@@ -102,5 +117,6 @@ final class KeyboardReplacementTuning {
     coldOpenDelay,
     settleTolerance,
     sheetCornerRadius,
+    keyboardCeilingShare,
   );
 }

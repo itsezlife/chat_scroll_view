@@ -212,3 +212,20 @@ a library id. What follows an accepted send stays the outbox's (`accepted`,
 | `sendPressed` | info | `result` (`accepted`, `alreadySent`, `empty`, `captionTooLong`, `denied`, `oneSend`), `items`, `captures` | none |
 | `sheetClosing` | debug | `outcome` (`send`, `cancelled`, `custom`), `covered` (surfaces over the sheet closed first) | none |
 | `sourceResolved` | debug; warning when the source is gone | `source` (`library`, `capture`, `other`), `result` (`leased`, `missing`, `noLibrary`, `asIs`) | a capture's media key |
+
+## Amendment (2026-11-30, proposed): the `presentation` category
+
+Found on iOS simulator feedback S6 (the emoji, GIF and sticker panel opened
+over the whole screen): the journal had no record of which kind the panel was
+shown as, what height it took or where that height came from. The cause was a
+keyboard height of 922 remembered from a reading of the whole window (see
+[ADR 028](028-panel-presentation.md), amendment of the same date).
+`panel_presentation` emits under a new category with its existing closed enum
+`PanelPresentationOp`. Kinds, window classes, sources and heights in logical
+pixels only. `occupancyHold` stays under `overlay`.
+
+| Operation | Level | Fields | Correlation |
+| --------- | ----- | ------ | ----------- |
+| `kindChosen` | debug | `kind` (`keyboardReplacement`, `anchoredPopup`, `docked`), `chosenBy` (`policy`, `host`), `windowClass`, `windowWidthPx`, `windowHeightPx` | none |
+| `slotHeight` | debug | `heightPx` (content, without the safe area), `safePx`, `source` (`stored`, `keyboard`, `fallback`), `refusedPx` (a stored height passed over), `windowHeightPx` | none |
+| `keyboardRefused` | warning, once per distinct reading | `heightPx`, `ceilingPx`, `windowHeightPx` | none |
