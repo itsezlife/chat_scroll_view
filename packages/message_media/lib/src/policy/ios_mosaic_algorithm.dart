@@ -133,7 +133,7 @@ final class IosMosaicAlgorithm implements MosaicAlgorithm {
       }
       frames = null;
     }
-    frames ??= _rows(ratios, maxSize);
+    frames ??= _rows(ratios, maxSize, cap: input.contentWidth);
     var size = Size.zero;
     for (final frame in frames) {
       size = Size(
@@ -292,7 +292,8 @@ final class IosMosaicAlgorithm implements MosaicAlgorithm {
 
   // --- Rows: five or more boxes, or a box wider than 2:1 ---
 
-  List<_Frame> _rows(List<double> ratios, Size maxSize) {
+  // [cap] is the bubble's content width: the rows end there at most.
+  List<_Frame> _rows(List<double> ratios, Size maxSize, {required double cap}) {
     final gap = cellGap;
     final count = ratios.length;
     final average = _averageOf(ratios);
@@ -391,13 +392,19 @@ final class IosMosaicAlgorithm implements MosaicAlgorithm {
       y += h + gap;
     }
     // Rows round up box by box, so their right ends differ: each row's last
-    // box reaches the widest.
-    final right = frames
-        .where((f) => f.edges.hasRight)
-        .fold<double>(0, (r, f) => math.max(r, f.rect.right));
+    // box reaches the widest. The rounding may reach a few points past the
+    // max width. A bubble that grows with its media takes that in, but under
+    // a host's cap it drew past the bubble's edge, so the rows end at the
+    // cap there.
+    final right = math.min(
+      cap,
+      frames
+          .where((f) => f.edges.hasRight)
+          .fold<double>(0, (r, f) => math.max(r, f.rect.right)),
+    );
     return [
       for (final frame in frames)
-        frame.edges.hasRight && frame.rect.right < right
+        frame.edges.hasRight && frame.rect.right != right
             ? _Frame(
                 Rect.fromLTRB(
                   frame.rect.left,

@@ -44,6 +44,7 @@ final class MediaFileRowMetrics {
     this.heightGrowsWithNameLines = false,
     this.placement = MediaFileTextPlacement.fixed,
     this.infoGap = 0,
+    this.centreShift = 0,
   });
 
   /// The row's height with a one-line name.
@@ -85,6 +86,10 @@ final class MediaFileRowMetrics {
   /// (negative overlaps the line boxes).
   final double infoGap;
 
+  /// How far below the leading box's centre the centred text's centre sits
+  /// ([MediaFileTextPlacement.centredOnLeading]).
+  final double centreShift;
+
   /// A copy with the given values replaced.
   MediaFileRowMetrics copyWith({
     double? height,
@@ -98,6 +103,7 @@ final class MediaFileRowMetrics {
     bool? heightGrowsWithNameLines,
     MediaFileTextPlacement? placement,
     double? infoGap,
+    double? centreShift,
   }) => MediaFileRowMetrics(
     height: height ?? this.height,
     leading: leading ?? this.leading,
@@ -111,6 +117,7 @@ final class MediaFileRowMetrics {
         heightGrowsWithNameLines ?? this.heightGrowsWithNameLines,
     placement: placement ?? this.placement,
     infoGap: infoGap ?? this.infoGap,
+    centreShift: centreShift ?? this.centreShift,
   );
 
   @override
@@ -126,7 +133,8 @@ final class MediaFileRowMetrics {
       other.extraNameLineHeight == extraNameLineHeight &&
       other.heightGrowsWithNameLines == heightGrowsWithNameLines &&
       other.placement == placement &&
-      other.infoGap == infoGap;
+      other.infoGap == infoGap &&
+      other.centreShift == centreShift;
 
   @override
   int get hashCode => Object.hash(
@@ -141,6 +149,7 @@ final class MediaFileRowMetrics {
     heightGrowsWithNameLines,
     placement,
     infoGap,
+    centreShift,
   );
 }
 
@@ -517,20 +526,20 @@ enum MediaFileRowBox {
 /// | Part | Android | iOS | Desktop |
 /// | --- | --- | --- | --- |
 /// | [width] | single: max text width, widened; stack: `min(list − 50 − avatar, 300)`; both ≤ content width | text + control area, ≤ content width | 268 to 430 |
-/// | [plain] | 56 high, 44 control at (10, 6) (12 from the bubble's edge), text at 63, name + 4, info + 27 | 65 high (insets 15, 9, 15, 12), 44 control at (18, 9), text at 70, centred | 60 high, padding (12, 8, 10, 8), 44 thumb, skip 11, name 12, status 34 |
-/// | [thumbnail] | 86 thumb at (0, 0) (2 from the bubble's edge), text at 96, name 8, info under it + 13 | 74 thumb at (14, 2), control area 86 | 84 high, padding (6, 6, 10, 6), 72 thumb, skip 14, name 11, status 31, link 55 |
+/// | [plain] | 56 high, 44 control at (10, 6) (12 from the bubble's edge), text at 63, name + 4, info + 27 | 70 high (the file's box 15, 9, 15, 12, less 4), 44 control at (10, 13), text at 62, centred | 60 high, padding (12, 8, 10, 8), 44 thumb, skip 11, name 12, status 34 |
+/// | [thumbnail] | 86 thumb at (0, 0) (2 from the bubble's edge), text at 96, name 8, info under it + 13 | 85 high, 74 thumb at (6, 6), text at 93, centred 2 under the thumb's centre | 84 high, padding (6, 6, 10, 6), 72 thumb, skip 14, name 11, status 31, link 55 |
 /// | [groupedPlain] / [groupedThumbnail] | 54 high, control at (10, 7) / 86 high, thumbnails touching | as alone | padding (12, 5, 10, 5) / (6, 3, 10, 3), name 9 / 8, status 31 / 28, link 52 |
 /// | Name | 15, 2 lines, middle ellipsis, + 16 per extra line | 16, 1 line (2 with a thumbnail) | 13 semibold, 1 line, tooltip when elided |
 /// | Info | `"<size> <EXT>"`, 12 | size, 13, monospaced digits | size, 12 |
 /// | [thumbCorners] | leading from the cell, trailing 4 | 8 | 4 small / 12 large |
-/// | Stack | rows meet | rows overlap 4 | rows meet, an extra footer line |
+/// | Stack | rows meet | rows meet (each file's box overlaps the last by 4) | rows meet, an extra footer line |
 ///
 /// In a stack of two or more, rows take the grouped metrics, except at the
 /// stack's outer edges: the first row keeps a lone row's margin above its
 /// control or thumbnail, the last row a lone row's margin below it
 /// ([layout]). A row's control or thumbnail therefore always fits inside
 /// its own row.
-/// | Time | last row + 12 or + 4 | — | — |
+/// | Time | last row + 12 or + 4 | + 4 without a thumbnail; beside a thumbnail, its width kept | — |
 /// | RTL | not mirrored | not mirrored | mirrored |
 ///
 /// Which rows are boxes, as large as a thumbnail with the disc centred,
@@ -561,6 +570,9 @@ final class MediaFileStackPolicy {
     this.tooltipWhenElided = false,
     this.mirrorsInRtl = false,
     this.box = MediaFileRowBox.pictures,
+    this.namesUnnamedByKind = false,
+    this.reservesProgressWidth = false,
+    this.reservesTimeWidth = false,
   });
 
   /// The Android family's file rows.
@@ -623,24 +635,37 @@ final class MediaFileStackPolicy {
       );
 
   /// The iOS family's file rows.
+  ///
+  /// Each file is its own box in the bubble, 9 in from its left edge, 12
+  /// from its right and 15 from its top and bottom, and the next file's box
+  /// overlaps it by 4. The block sits 2 in from the bubble on every side,
+  /// so a row here is its file's box less 4 (2 + 2, or the overlap) and the
+  /// rows meet.
   const MediaFileStackPolicy.ios()
     : this(
         width: const MediaFileStackWidth.ios(),
+        // The control 3 into the box (12 from the bubble's edge), its text
+        // 8 after it (64 from the edge).
         plain: const MediaFileRowMetrics(
-          height: 65,
-          leading: Rect.fromLTWH(18, 9, 44, 44),
-          textLeft: 70,
-          trailingPadding: 15,
+          height: 70,
+          leading: Rect.fromLTWH(10, 13, 44, 44),
+          textLeft: 62,
+          trailingPadding: 10,
           placement: MediaFileTextPlacement.centredOnLeading,
           infoGap: -1,
         ),
+        // The thumbnail 1 left of the box and 7 above it (8 from the
+        // bubble's edge and top), the text 86 into the box (95 from the
+        // edge), centred on the box's 64 high content, 2 under the
+        // thumbnail's centre.
         thumbnail: const MediaFileRowMetrics(
-          height: 95,
-          leading: Rect.fromLTWH(14, 2, 74, 74),
-          textLeft: 101,
-          trailingPadding: 15,
+          height: 85,
+          leading: Rect.fromLTWH(6, 6, 74, 74),
+          textLeft: 93,
+          trailingPadding: 10,
           placement: MediaFileTextPlacement.centredOnLeading,
           infoGap: -1,
+          centreShift: 2,
         ),
         text: const MediaFileText(
           nameSize: 16,
@@ -649,8 +674,16 @@ final class MediaFileStackPolicy {
         ),
         thumbCorners: const MediaFileThumbCorners.uniform(8),
         nameMaxLinesWithThumbnail: 2,
-        pullUp: 4,
-        pullUpWithThumbnail: 4,
+        // The time takes a line of its own under a row without a
+        // thumbnail, 10 into the box's bottom inset: its 14 less 10.
+        timeGrowth: const MediaFileTimeGrowth(
+          reserve: 0,
+          wrapGrowth: 4,
+          inlineGrowth: 4,
+        ),
+        namesUnnamedByKind: true,
+        reservesProgressWidth: true,
+        reservesTimeWidth: true,
       );
 
   /// The desktop family's file rows.
@@ -767,6 +800,36 @@ final class MediaFileStackPolicy {
   /// Which rows draw their box, and whether an empty box is filled.
   final MediaFileRowBox box;
 
+  /// Whether a file without a name shows the file kind
+  /// (`MediaStrings.fileKind`) as its name. Off, the name is left empty.
+  ///
+  /// The name also sizes the bubble where the width follows the text (iOS):
+  /// without it, a picture sent as a file before its name arrives drew a
+  /// bubble as narrow as its thumbnail.
+  final bool namesUnnamedByKind;
+
+  /// Whether a row with a known size keeps the width of its progress line
+  /// at its widest ([progressMeasure] as received and total), so the bubble
+  /// does not grow when the bytes start to arrive.
+  final bool reservesProgressWidth;
+
+  /// Whether the last row of a thumbnail that carries the time keeps room
+  /// for it beside the thumbnail (`textLeft + timeWidth + trailingPadding`):
+  /// the time sits there, at the thumbnail's bottom, where the text would.
+  final bool reservesTimeWidth;
+
+  /// The size the widest progress line is measured at: three digits, a
+  /// decimal and the unit, as the widest size a file row shows.
+  static const int progressMeasure = 999 * 1024 * 1024 + 512 * 1024;
+
+  /// [item]'s name as its row shows it, worded by the host's [strings].
+  String nameOf(MediaItem item, MediaStrings strings) =>
+      switch (item.descriptor.fileName) {
+        final name? when name.isNotEmpty => name,
+        _ when namesUnnamedByKind => strings.fileKind,
+        _ => '',
+      };
+
   /// Whether [item] draws a thumbnail: an `image/*` or `video/mp4` file, or
   /// one whose descriptor carries a thumbnail.
   static bool hasThumbnail(MediaItem item) {
@@ -862,19 +925,52 @@ final class MediaFileStackPolicy {
         (
           item: item,
           thumbnail: box.boxes(item),
-          name: item.descriptor.fileName ?? '',
+          name: nameOf(item, type.strings),
           info: infoTextOf(item, type.strings),
         ),
     ];
+    // The widest progress line, which a row with a known size keeps room
+    // for where the policy says so.
+    final progress = switch (reservesProgressWidth) {
+      true =>
+        type
+            .measureOf(
+              TextSpan(
+                text: type.strings.fileProgress(
+                  type.strings.size(progressMeasure),
+                  type.strings.size(progressMeasure),
+                ),
+                style: infoStyle,
+              ),
+            )
+            .width,
+      false => 0.0,
+    };
     var need = 0.0;
-    for (final row in prepared) {
+    final last = items.length - 1;
+    for (final (index, row) in prepared.indexed) {
       final metrics = metricsOf(thumbnail: row.thumbnail, grouped: grouped);
       final name = type.measureOf(TextSpan(text: row.name, style: nameStyle));
       final info = type.measureOf(TextSpan(text: row.info, style: infoStyle));
+      final infoWidth = row.item.descriptor.byteSize == null
+          ? info.width
+          : math.max(info.width, progress);
+      final captionBelow =
+          input.fileCaptionHeights.containsKey(row.item.id) ||
+          (index == last &&
+              input.captionPosition == MediaCaptionPosition.below);
+      final time =
+          reservesTimeWidth &&
+              row.thumbnail &&
+              index == last &&
+              isLastBlock &&
+              !captionBelow
+          ? input.chrome.timeWidth
+          : 0.0;
       need = math.max(
         need,
         metrics.textLeft +
-            math.max(name.width, info.width) +
+            math.max(math.max(name.width, infoWidth), time) +
             metrics.trailingPadding,
       );
     }
@@ -883,7 +979,6 @@ final class MediaFileStackPolicy {
     final cells = <MediaCell>[];
     final rows = <MediaFileRow>[];
     var y = top;
-    final last = items.length - 1;
     for (final (index, row) in prepared.indexed) {
       final metrics = stackedMetricsOf(
         thumbnail: row.thumbnail,
@@ -984,6 +1079,7 @@ final class MediaFileStackPolicy {
           nameLines: name.lines,
           info: infoRect,
           infoText: row.info,
+          nameText: row.name,
           link: switch (metrics.linkTop) {
             final linkTop? when row.thumbnail => Rect.fromLTWH(
               metrics.textLeft,
@@ -1026,7 +1122,8 @@ final class MediaFileStackPolicy {
     MediaTextSize info,
   ) {
     final nameTop =
-        metrics.leading.center.dy -
+        metrics.leading.center.dy +
+        metrics.centreShift -
         (name.height + metrics.infoGap + info.height) / 2;
     return (
       Rect.fromLTWH(metrics.textLeft, nameTop, textWidth, name.height),
@@ -1061,6 +1158,9 @@ final class MediaFileStackPolicy {
     MediaFileText? text,
     MediaFileThumbCorners? thumbCorners,
     MediaFileRowBox? box,
+    bool? namesUnnamedByKind,
+    bool? reservesProgressWidth,
+    bool? reservesTimeWidth,
   }) => MediaFileStackPolicy(
     width: width ?? this.width,
     plain: plain ?? this.plain,
@@ -1084,6 +1184,9 @@ final class MediaFileStackPolicy {
     text: text ?? this.text,
     thumbCorners: thumbCorners ?? this.thumbCorners,
     box: box ?? this.box,
+    namesUnnamedByKind: namesUnnamedByKind ?? this.namesUnnamedByKind,
+    reservesProgressWidth: reservesProgressWidth ?? this.reservesProgressWidth,
+    reservesTimeWidth: reservesTimeWidth ?? this.reservesTimeWidth,
   );
 
   @override
@@ -1108,7 +1211,10 @@ final class MediaFileStackPolicy {
       other.mirrorsInRtl == mirrorsInRtl &&
       other.text == text &&
       other.thumbCorners == thumbCorners &&
-      other.box == box;
+      other.box == box &&
+      other.namesUnnamedByKind == namesUnnamedByKind &&
+      other.reservesProgressWidth == reservesProgressWidth &&
+      other.reservesTimeWidth == reservesTimeWidth;
 
   @override
   int get hashCode => Object.hashAll([
@@ -1132,5 +1238,8 @@ final class MediaFileStackPolicy {
     text,
     thumbCorners,
     box,
+    namesUnnamedByKind,
+    reservesProgressWidth,
+    reservesTimeWidth,
   ]);
 }
