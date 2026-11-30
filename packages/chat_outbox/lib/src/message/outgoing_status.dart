@@ -177,6 +177,11 @@ sealed class OutgoingFailure {
   /// A media item is larger than the server takes.
   const factory OutgoingFailure.tooLarge() = OutgoingFailure$TooLarge;
 
+  /// A media item's source is there but could not be read or prepared on
+  /// this device: the platform could not decode it, or cannot prepare its
+  /// type. A retry reads it again; a different file is the user's way out.
+  const factory OutgoingFailure.unreadable() = OutgoingFailure$Unreadable;
+
   /// Anything else, a payload that no longer decodes among them.
   const factory OutgoingFailure.unknown() = OutgoingFailure$Unknown;
 
@@ -184,7 +189,7 @@ sealed class OutgoingFailure {
 
   /// The form's stable name, the reason diagnostics events and debug
   /// snapshots carry: `network`, `rejected`, `denied`, `sourceLost`,
-  /// `tooLarge` or `unknown`. Never the rejection's reason code, which comes
+  /// `tooLarge`, `unreadable` or `unknown`. Never the rejection's reason code, which comes
   /// from the server.
   String get name;
 
@@ -278,6 +283,21 @@ final class OutgoingFailure$TooLarge extends OutgoingFailure {
 
   @override
   int get hashCode => (OutgoingFailure$TooLarge).hashCode;
+}
+
+/// [OutgoingFailure.unreadable].
+final class OutgoingFailure$Unreadable extends OutgoingFailure {
+  /// The unreadable source failure.
+  const OutgoingFailure$Unreadable() : super._();
+
+  @override
+  String get name => 'unreadable';
+
+  @override
+  bool operator ==(Object other) => other is OutgoingFailure$Unreadable;
+
+  @override
+  int get hashCode => (OutgoingFailure$Unreadable).hashCode;
 }
 
 /// [OutgoingFailure.unknown].

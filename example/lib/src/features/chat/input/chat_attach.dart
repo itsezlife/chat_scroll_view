@@ -245,10 +245,15 @@ final class ChatAttach extends AttachSheetHost {
       ? null
       : PlatformIntake.dropSource();
 
-  /// The attach work folder, where prepared items are written; empty where
-  /// there are no files (the web).
+  /// The attach work folder, where prepared items and camera shots are
+  /// written, made when it is not there; empty where there are no files
+  /// (the web).
+  ///
+  /// Made here because the platform encoders write into it and make no
+  /// folder: on a fresh install every library photo failed its
+  /// preparation as unreadable on iOS, where nothing else had made it.
   static Future<String> workDirectory() async =>
-      await $appCacheDirectory('attach') ?? '';
+      await $madeCacheDirectory('attach') ?? '';
 
   SendOptionStore get _store =>
       SendOptionStore(dependencies.keyValueStore, policy: attachPolicy);

@@ -15,6 +15,11 @@ this package is pre-1.0.
 
 ### Added
 
+- `OutgoingFailure.unreadable()` (name `unreadable`): a media item whose
+  source is there but this device could not read or prepare. A job that
+  failed with a preparer's `unreadable` or `unsupported` code reads as it;
+  before, it read as `unknown`. **Breaking** for a host with an exhaustive
+  `switch` on `OutgoingFailure`: it adds the case.
 - `DeliveryMark.of(status, chat:, isRead:)`, the mark by the time of the
   user's own message, and `DeliveryChat`, the kind of chat it weighs
   (`peer`, `group`, `self`, `bot`, `channel`): a clock while sending, one

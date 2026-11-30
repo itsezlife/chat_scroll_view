@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (library items sent from iOS)
+
+- An item sent as it is (a video without compression, a photo kept as
+  made) is copied into `AttachPreparation.outputDirectory` even when that
+  folder is not there yet: the folder is made first. Before, the copy
+  failed and the item was not sent.
+
 ### Fixed (the camera page)
 
 - A send from the camera no longer plays the camera's morph back into its

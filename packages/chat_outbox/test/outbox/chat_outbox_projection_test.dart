@@ -169,6 +169,18 @@ void main() {
       );
     });
 
+    for (final code in ['unreadable', 'unsupported']) {
+      test(
+        'a source the preparer could not read ($code) is unreadable',
+        () async {
+          expect(
+            await failedAt(PublishStage.prepare, code),
+            const OutgoingStatus.failed(OutgoingFailure.unreadable()),
+          );
+        },
+      );
+    }
+
     test("the publisher's rejection keeps its code", () async {
       expect(
         await failedAt(PublishStage.publish, 'chat.rejected:chatClosed'),
@@ -201,7 +213,7 @@ void main() {
 
     test('an unknown code before publish is unknown', () async {
       expect(
-        await failedAt(PublishStage.prepare, 'unreadable'),
+        await failedAt(PublishStage.prepare, 'failed'),
         const OutgoingStatus.failed(OutgoingFailure.unknown()),
       );
     });

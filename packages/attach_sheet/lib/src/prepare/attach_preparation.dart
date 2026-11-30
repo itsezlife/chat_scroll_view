@@ -324,6 +324,9 @@ final class AttachPreparation {
     final extension = dot > leased.lastIndexOf('/')
         ? leased.substring(dot)
         : '';
+    // The host may name a folder it never made, and the platform may empty
+    // a cache folder while the app runs: a copy into a missing folder fails.
+    await Directory(directory).create(recursive: true);
     final kept = await File(leased).copy(
       '$directory/kept-${DateTime.now().microsecondsSinceEpoch}-'
       '${_kept++}$extension',
