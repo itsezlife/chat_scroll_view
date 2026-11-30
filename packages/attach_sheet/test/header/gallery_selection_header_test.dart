@@ -407,6 +407,19 @@ void main() {
     expect(find.byKey(const ValueKey('attach-send-count-tap')), findsNothing);
   });
 
+  testWidgets("at rest, the viewer's own picture is cut where the bottom "
+      'bar starts, though the grid runs on under the screen', (tester) async {
+    await open(tester);
+    await tapCheck(tester, 0);
+    await tapCheck(tester, 1);
+    expect(controller(tester).value.pinned, isFalse);
+    final bar = find.byKey(const ValueKey('attach-sheet-bar'));
+    final band = tester
+        .widget<ViewerOriginScope>(find.byType(ViewerOriginScope))
+        .visibleBand!()!;
+    expect(band.bottom, closeTo(tester.getRect(bar).top, 0.01));
+  });
+
   group('at the top', () {
     Future<PagesRig> pinned(WidgetTester tester) async {
       final rig = await open(tester);
