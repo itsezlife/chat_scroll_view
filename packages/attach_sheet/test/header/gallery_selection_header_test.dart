@@ -8,8 +8,10 @@
 library;
 
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:attach_sheet/attach_sheet.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show GlassSource;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -443,6 +445,35 @@ void main() {
       );
       expect(opacityOf(tester, find.text('2 photos selected')), 0);
       expect(toggle.hitTestable(), findsNothing);
+    });
+
+    testWidgets("the viewer's flight layer lies over the grid, in the "
+        "sheet's glass source and under the sheet's bars; the viewer's own "
+        'picture is cut where the pinned bar and the bottom bar start', (
+      tester,
+    ) async {
+      await pinned(tester);
+      final layer = find.descendant(
+        of: find.byType(LibraryPicker),
+        matching: find.byType(ViewerFlightLayer),
+      );
+      expect(layer, findsOneWidget);
+      expect(
+        find.ancestor(of: layer, matching: find.byType(GlassSource)),
+        findsWidgets,
+      );
+      final bar = find.byKey(const ValueKey('attach-sheet-bar'));
+      expect(find.ancestor(of: layer, matching: pinnedBar), findsNothing);
+      expect(find.ancestor(of: layer, matching: bar), findsNothing);
+      final grid = tester.getRect(layer);
+      final band = tester
+          .widget<ViewerOriginScope>(find.byType(ViewerOriginScope))
+          .visibleBand!()!;
+      expect(
+        band.top,
+        closeTo(math.max(grid.top, tester.getRect(pinnedBar).bottom), 0.01),
+      );
+      expect(band.bottom, closeTo(tester.getRect(bar).top, 0.01));
     });
 
     testWidgets('close over the preview goes back to the grid; a burst '

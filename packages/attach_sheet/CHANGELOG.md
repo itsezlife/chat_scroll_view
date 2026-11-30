@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- The Gallery tells its picker how far the pinned bar covers the grid's top
+  (`LibraryPicker.chromeOverGrid`). The picker's viewer then flies under
+  the sheet's bars (the pinned bar, the caption and send bar) as the cells
+  do, through the flight layer the picker mounts over its grid inside the
+  sheet's glass source: a cell half under a bar opens and lands with no
+  seam at the bar's edge.
+
 ### Fixed (library items sent from iOS)
 
 - An item sent as it is (a video without compression, a photo kept as

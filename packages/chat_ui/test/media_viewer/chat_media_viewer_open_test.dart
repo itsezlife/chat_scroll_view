@@ -49,7 +49,10 @@ void main() {
     addTearDown(state.dispose);
   });
 
-  Future<void> host(WidgetTester tester) async {
+  final composer = find.byKey(const ValueKey('composer'));
+  final copy = find.byKey(const ValueKey('mpx-viewer-flight-copy'));
+
+  Future<void> host(WidgetTester tester, {ViewerFlightLink? link}) async {
     tester.view
       ..physicalSize = const Size(400, 800)
       ..devicePixelRatio = 1;
@@ -64,11 +67,36 @@ void main() {
         ),
         home: AssetCacheProvider(
           scope: cache,
-          child: Builder(
-            builder: (c) {
-              context = c;
-              return const SizedBox.expand();
-            },
+          // The chat's shape: the list and, over it, the flight layer in
+          // the glass source; the composer over the source's bottom.
+          child: GlassSourceScope(
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                GlassSource(
+                  child: Stack(
+                    fit: StackFit.expand,
+                    children: [
+                      Builder(
+                        builder: (c) {
+                          context = c;
+                          return const SizedBox.expand();
+                        },
+                      ),
+                      if (link != null) ViewerFlightLayer(link: link),
+                    ],
+                  ),
+                ),
+                const Positioned(
+                  key: ValueKey('composer'),
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  height: 240,
+                  child: ColoredBox(color: Color(0x80000000)),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -76,7 +104,7 @@ void main() {
   }
 
   // Taps message 150's photo; the open runs on in the background.
-  void tap({Rect? band}) {
+  void tap({Rect? band, ViewerFlightLink? link}) {
     final item = photo('150.0');
     unawaited(
       ChatMediaViewer.open(
@@ -98,6 +126,7 @@ void main() {
             final band? => () => band,
             null => null,
           },
+          flightLink: link,
         ),
       ),
     );
@@ -139,6 +168,37 @@ void main() {
     expect(shown.top, closeTo(500, 0.5));
     await settle(tester);
     await closeViewer(tester);
+  });
+
+  testWidgets('with the chat\'s flight layer the picture flies under the '
+      'composer too: the layer, in the glass source under the composer, '
+      'draws the whole cell where the viewer cuts it at the band', (
+    tester,
+  ) async {
+    final link = ViewerFlightLink();
+    addTearDown(link.dispose);
+    await host(tester, link: link);
+    const band = Rect.fromLTRB(0, 60, 400, 560);
+    tap(band: band, link: link);
+    await tester.pump();
+    await tester.pump();
+    expect(
+      find.descendant(of: find.byType(GlassSource), matching: copy),
+      findsOneWidget,
+    );
+    expect(find.descendant(of: composer, matching: copy), findsNothing);
+    expect(tester.getRect(copy), tester.getRect(morph));
+    // The cell runs to 590, under the composer from 560.
+    expect(tester.getRect(copy).bottom, closeTo(590, 0.5));
+    expect(tester.getRect(composer).top, 560);
+    await settle(tester);
+    expect(copy, findsNothing);
+    unawaited(viewer(tester).close());
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(copy, findsOneWidget);
+    await settle(tester);
+    expect(copy, findsNothing);
   });
 
   testWidgets('the route is up on the tap\'s frame, while the list has not '

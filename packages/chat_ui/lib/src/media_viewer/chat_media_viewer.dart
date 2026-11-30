@@ -41,6 +41,7 @@ final class ChatMediaViewerContext {
     this.actionsOf,
     this.changes,
     this.visibleBand,
+    this.flightLink,
   });
 
   /// The context of the chat over [source], whose messages [entriesOf]
@@ -58,6 +59,7 @@ final class ChatMediaViewerContext {
     List<ViewerAction> Function(ChatMediaEntry entry)? actionsOf,
     Listenable? changes,
     Rect? Function()? visibleBand,
+    ViewerFlightLink? flightLink,
   }) => ChatMediaViewerContext(
     chatId: chatId,
     entriesOf: (id) => switch (source.getMessage(id)) {
@@ -76,6 +78,7 @@ final class ChatMediaViewerContext {
     actionsOf: actionsOf,
     changes: changes,
     visibleBand: visibleBand,
+    flightLink: flightLink,
   );
 
   /// The chat.
@@ -113,10 +116,17 @@ final class ChatMediaViewerContext {
 
   /// Where the chat shows its messages now: the part of its list under its
   /// header and above its composer, in global coordinates as drawn (zoomed
-  /// with the chat behind the viewer). The flight is cut to it, as the
-  /// chat's bars would cut its cells, and it is read on every frame of the
-  /// flight; nothing cuts the flight when null.
+  /// with the chat behind the viewer). The viewer's own flight is cut to
+  /// it, as the chat's bars would cut its cells, and it is read on every
+  /// frame of the flight; nothing cuts the flight when null.
   final Rect? Function()? visibleBand;
+
+  /// The flight layer the chat mounts over its list and under its bars
+  /// (`ViewerFlightLayer`, inside the glass source): the flying picture is
+  /// drawn there too, so the header and the composer cover it, their glass
+  /// blurring it, as they cover the cell. Without it the flight shows only
+  /// inside [visibleBand].
+  final ViewerFlightLink? flightLink;
 }
 
 /// The chat's media viewer, opened from a cell: it pages through the whole
@@ -214,6 +224,7 @@ abstract final class ChatMediaViewer {
                     players: chat.players,
                     chrome: chrome,
                     controller: controller,
+                    flightLink: chat.flightLink,
                     videoStartOf: switch (state) {
                       final state? => (index, _) => switch (gallery.entryAt(
                         index,

@@ -1062,6 +1062,9 @@ class _GalleryViewState extends State<GalleryView> {
         child: grid,
       ),
       headerBuilder: _header,
+      // The bar pinned over the grid's top covers the viewer's flight as it
+      // covers the cells (the bars over its bottom come as its padding).
+      chromeOverGrid: EdgeInsets.only(top: _pinnedOverGrid),
       active: active,
     );
     return switch (widget.active) {
