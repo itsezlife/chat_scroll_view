@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/lottie_sticker_p
 import 'package:chat_scroll_view_example/src/features/chat/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_editability.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_message_body.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -88,6 +89,23 @@ void main() {
         MessageEditability.canEdit(
           _message(StickerMessageBody.of(VideoStickerPack.gifs.first)),
         ),
+        isFalse,
+      );
+    });
+
+    test('only a message the server has: one sending or failed has '
+        'nothing to edit yet, from the selection bar as from the menu', () {
+      final text = _message('hi');
+      expect(
+        MessageEditability.canEdit(text, delivery: MessageMenuDelivery.sent),
+        isTrue,
+      );
+      expect(
+        MessageEditability.canEdit(text, delivery: MessageMenuDelivery.sending),
+        isFalse,
+      );
+      expect(
+        MessageEditability.canEdit(text, delivery: MessageMenuDelivery.failed),
         isFalse,
       );
     });
