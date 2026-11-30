@@ -32,6 +32,7 @@ import 'popup/anchored_popup_hover_test.dart' as anchored_popup_hover_test;
 import 'popup/anchored_popup_style_test.dart' as anchored_popup_style_test;
 import 'popup/anchored_popup_view_test.dart' as anchored_popup_view_test;
 import 'testing/manual_panel_clock_test.dart' as manual_panel_clock_test;
+import 'view/panel_close_input_test.dart' as panel_close_input_test;
 import 'view/panel_presentation_view_test.dart' as panel_presentation_view_test;
 
 void main() {
@@ -73,6 +74,7 @@ void main() {
   group('popup/anchored_popup_style_test.dart', anchored_popup_style_test.main);
   group('popup/anchored_popup_view_test.dart', anchored_popup_view_test.main);
   group('testing/manual_panel_clock_test.dart', manual_panel_clock_test.main);
+  group('view/panel_close_input_test.dart', panel_close_input_test.main);
   group(
     'view/panel_presentation_view_test.dart',
     panel_presentation_view_test.main,
