@@ -10,8 +10,8 @@ import 'package:l/l.dart';
 /// The operation of the `outbox` diagnostics event the demo's fake server
 /// emits.
 enum DemoServerOp implements DiagnosticOp {
-  /// The server played a scripted event (debug): `event` is `peer`,
-  /// `conflict`, `reject`, `deny`, `reupload` or `replay`, with the chat and
+  /// The server played a scripted event (debug): `event` is the script's
+  /// name (`peer`, `conflict`, `reject`, `holdAnswer`, ...), with the chat and
   /// the client message id of the send it acted on (none for a peer posted
   /// on its own).
   fakeServer,
@@ -49,6 +49,12 @@ enum DemoServerScript {
   /// chat drops the delete silently (the row stays gone until the chat
   /// reads the message again).
   rejectDelete,
+
+  /// The next send waits [DemoChatServer.answerHold] before the server
+  /// handles it and answers: a publish after a long upload stays out that
+  /// long, so the app can be sent to the background (or the network cut)
+  /// while it does.
+  holdAnswer,
 }
 
 /// One message as the fake server stores it.
@@ -580,9 +586,11 @@ final class DemoChatServer {
     this.deliveryDelay = Duration.zero,
     this.peerDelay = const Duration(milliseconds: 400),
     this.readDelay,
+    this.answerHold = defaultAnswerHold,
     DateTime Function() now = DateTime.now,
   }) : _now = now,
-       _storage = null;
+       _storage = null,
+       clockOffset = ValueNotifier(Duration.zero);
 
   DemoChatServer._stored(
     KeyValueStore store,
@@ -590,12 +598,16 @@ final class DemoChatServer {
     required this.deliveryDelay,
     required this.peerDelay,
     required this.readDelay,
+    required this.answerHold,
+    required Duration offset,
     required DateTime Function() now,
   }) : _now = now,
-       _storage = store {
+       _storage = store,
+       clockOffset = ValueNotifier(offset) {
     for (final MapEntry(:key, :value) in logs.entries) {
       _$chats[key] = _ChatLog.of(value);
     }
+    clockOffset.addListener(_persistOffset);
   }
 
   /// A server whose chats are the ones [store] keeps, written back there
@@ -607,8 +619,16 @@ final class DemoChatServer {
     Duration deliveryDelay = Duration.zero,
     Duration peerDelay = const Duration(milliseconds: 400),
     Duration? readDelay,
+    Duration answerHold = defaultAnswerHold,
     DateTime Function() now = DateTime.now,
   }) async {
+    var offset = Duration.zero;
+    if (await store.read(namespace, _offsetKey) case StoredValue(
+      version: _offsetVersion,
+      :final value,
+    )) {
+      offset = Duration(microseconds: int.tryParse(value) ?? 0);
+    }
     var logs = const <String, DemoServerLog>{};
     final stored = await store.read(namespace, _stateKey);
     if (stored != null) {
@@ -632,6 +652,8 @@ final class DemoChatServer {
       deliveryDelay: deliveryDelay,
       peerDelay: peerDelay,
       readDelay: readDelay,
+      answerHold: answerHold,
+      offset: offset,
       now: now,
     );
   }
@@ -639,6 +661,40 @@ final class DemoChatServer {
   /// The store namespace a [load]ed server keeps its chats under.
   static const String namespace = 'demo_server';
   static const String _stateKey = 'chats';
+  static const String _offsetKey = 'clockOffset';
+  static const int _offsetVersion = 1;
+
+  /// How far the server's clock is from the device's (debug): every date
+  /// the server stores or answers with is the device's time moved by it, so
+  /// a device check can see the outgoing rows take the server's time. Zero
+  /// unless set; a [load]ed server keeps it across runs, so a clock the app
+  /// has not synced yet (a fresh start) can meet a server behind it.
+  final ValueNotifier<Duration> clockOffset;
+
+  /// How long a send waits under [DemoServerScript.holdAnswer].
+  final Duration answerHold;
+
+  /// The [answerHold] unless given: long enough to send the app to the
+  /// background, or cut the network, while the answer is out.
+  static const Duration defaultAnswerHold = Duration(seconds: 20);
+
+  /// The server's time now: the device's, moved by [clockOffset], in UTC.
+  DateTime _serverNow() => _now().toUtc().add(clockOffset.value);
+
+  void _persistOffset() {
+    final store = _storage;
+    if (store == null || _$disposed) return;
+    final value = StoredValue(
+      '${clockOffset.value.inMicroseconds}',
+      version: _offsetVersion,
+    );
+    _$written = _$written
+        .then((_) => store.write(namespace, _offsetKey, value))
+        .onError<Object>(
+          (error, stack) =>
+              l.w('The demo server clock was not kept: $error', stack),
+        );
+  }
 
   final KeyValueStore? _storage;
 
@@ -757,7 +813,7 @@ final class DemoChatServer {
     Set<String> removedItems = const {},
   }) {
     final chat = _chat(chatId);
-    final at = _now().toUtc();
+    final at = _serverNow();
     if (chat.rows.containsKey(id)) {
       chat.add(
         chat.message(id).edited(at: at, body: body, removedItems: removedItems),
@@ -894,6 +950,17 @@ final class DemoChatServer {
           message,
           missing: chat.between(send.proposedId, message.id),
         );
+      case DemoServerScript.holdAnswer:
+        chat.armed = null;
+        _report(send.chatId, DemoServerScript.holdAnswer, cmid);
+        await Future<void>.delayed(answerHold);
+        // Sent again while held: the earlier attempt's answer.
+        if (chat.byClientId[cmid] case final id?) {
+          return DemoServerAccepted(
+            chat.message(id),
+            missing: chat.between(send.proposedId, id),
+          );
+        }
       case DemoServerScript.peer ||
           DemoServerScript.reupload ||
           DemoServerScript.rejectEdit ||
@@ -948,7 +1015,7 @@ final class DemoChatServer {
       extras: extras,
       clientMessageId: clientMessageId,
       media: media,
-      sentAt: _now().toUtc(),
+      sentAt: _serverNow(),
     );
     chat.add(message);
     _persist();
@@ -989,6 +1056,7 @@ final class DemoChatServer {
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
+    clockOffset.dispose();
     for (final chat in _$chats.values) {
       chat.close();
     }

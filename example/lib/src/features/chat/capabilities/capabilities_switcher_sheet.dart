@@ -1,4 +1,5 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_scroll_view_example/src/common/widgets/example_sheet.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/capabilities_switcher.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -17,16 +18,13 @@ class CapabilitiesSwitcherSheet extends StatelessWidget {
   /// What the rows flip.
   final CapabilitiesSwitcher switcher;
 
-  /// Shows the sheet over [context]'s navigator, under a chrome text root.
+  /// Shows the sheet over [context]'s navigator ([ExampleSheet]).
   static Future<void> show(
     BuildContext context, {
     required CapabilitiesSwitcher switcher,
-  }) => showModalBottomSheet<void>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) =>
-        ChromeTextRoot(child: CapabilitiesSwitcherSheet(switcher: switcher)),
+  }) => ExampleSheet.show<void>(
+    context,
+    builder: (_) => CapabilitiesSwitcherSheet(switcher: switcher),
   );
 
   /// Key of [row]'s switch, for a test to tap.
@@ -84,15 +82,11 @@ class CapabilitiesSwitcherSheet extends StatelessWidget {
     );
     return ListenValueBuilder<ChatCapabilities>(
       listenable: ValueListenableBridge(switcher.host.capabilities),
-      builder: (context, value) => ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * 0.8,
-        ),
-        child: ListView(
-          shrinkWrap: true,
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.paddingOf(context).bottom + 16,
-          ),
+      builder: (context, value) => Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Padding(
               padding: const EdgeInsets.symmetric(horizontal: 16),

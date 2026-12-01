@@ -167,6 +167,8 @@ import 'features/chat/outbox/demo_connection_test.dart'
     as outbox_demo_connection_test;
 import 'features/chat/outbox/demo_delivery_test.dart'
     as outbox_demo_delivery_test;
+import 'features/chat/outbox/demo_held_answer_test.dart'
+    as outbox_demo_held_answer_test;
 import 'features/chat/outbox/demo_local_id_store_test.dart'
     as outbox_demo_local_id_store_test;
 import 'features/chat/outbox/demo_outbox_eviction_test.dart'
@@ -549,6 +551,10 @@ void main() {
   group(
     'features/chat/outbox/demo_outgoing_time_test.dart',
     outbox_demo_outgoing_time_test.main,
+  );
+  group(
+    'features/chat/outbox/demo_held_answer_test.dart',
+    outbox_demo_held_answer_test.main,
   );
   group(
     'features/chat/outbox/demo_transfers_test.dart',
