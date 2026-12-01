@@ -138,6 +138,115 @@ void main() {
     });
   });
 
+  group('a catch-up of the chat', () {
+    // The window: the cache's span shown (rows 1–3 of chunk 0), and a
+    // second chunk loaded (row 70), as the viewport holds them.
+    setUp(() async {
+      await seedCache([_Message(1, 'a'), _Message(2, 'b'), _Message(3, 'c')]);
+      await cache.write(chat, 64, 127, [
+        const _MessageCodec().encode(_Message(70, 'far')),
+      ]);
+      source
+        ..upsertMessages([
+          _Message(1, 'a'),
+          _Message(2, 'b'),
+          _Message(3, 'c'),
+          _Message(70, 'far'),
+        ])
+        ..seedBoundaries(
+          oldestKnownId: 1,
+          newestKnownId: 70,
+          reachedOldest: true,
+          reachedNewest: true,
+        );
+    });
+
+    // What each outcome does to the loaded window.
+    final table = <({String name, CatchUpOutcome outcome, int stale})>[
+      (
+        name: 'applied',
+        outcome: const CatchUpOutcome.applied(upserted: {1}, deleted: {2}),
+        stale: 1,
+      ),
+      (name: 'up to date', outcome: CatchUpOutcome.upToDate, stale: 0),
+      (name: 'too far', outcome: CatchUpOutcome.tooFar, stale: 1),
+      (name: 'unreachable', outcome: CatchUpOutcome.unreachable, stale: 0),
+      (name: 'failed', outcome: CatchUpOutcome.failed(Exception()), stale: 0),
+    ];
+    for (final entry in table) {
+      test('${entry.name}: ${entry.stale} notification', () async {
+        var stale = 0;
+        source
+          ..addDataListener(() => stale++)
+          ..applyCatchUp(entry.outcome);
+
+        expect(stale, entry.stale);
+      });
+    }
+
+    test('applied: only the chunks it touched are refetched, from the cache '
+        'with no refresh', () async {
+      // The catch-up wrote the changes before telling the chat.
+      await cache.put(chat, [
+        const _MessageCodec().encode(_Message(1, 'edited', edits: 1)),
+      ]);
+      await cache.delete(chat, [2]);
+
+      source.applyCatchUp(
+        const CatchUpOutcome.applied(upserted: {1}, deleted: {2}),
+      );
+      final refetched = await source.fetchRange(fromId: 0, toId: 63);
+      await _settle();
+
+      expect(_texts(refetched), {1: 'edited', 3: 'c'});
+      expect(source.serverCalls, 0);
+    });
+
+    test(
+      'applied: a message newer than the newest known moves the tail',
+      () async {
+        await cache.put(chat, [
+          const _MessageCodec().encode(_Message(72, 'new')),
+        ]);
+
+        source.applyCatchUp(
+          const CatchUpOutcome.applied(upserted: {72}, deleted: {}),
+        );
+
+        expect(source.newestKnownId, 72);
+      },
+    );
+
+    test('too far: every loaded span is served again and refreshed', () async {
+      source
+        ..server.addAll({1: _Message(1, 'a'), 3: _Message(3, 'c')})
+        ..applyCatchUp(CatchUpOutcome.tooFar);
+
+      final served = await source.fetchRange(fromId: 0, toId: 63);
+      await _settle();
+
+      expect(_texts(served), {1: 'a', 2: 'b', 3: 'c'}, reason: 'rows kept');
+      expect(source.serverCalls, 1, reason: 'revalidated as it is shown');
+      expect((await cache.read(chat, 2, 2)).messages, isEmpty);
+    });
+
+    test('followCatchUp hears the chat\'s outcomes until dispose', () async {
+      final server = _Changes();
+      final catchUp = MessageCatchUp(cache: cache, server: server);
+      source.followCatchUp(catchUp);
+      var stale = 0;
+      source.addDataListener(() => stale++);
+
+      await catchUp.run([chat]);
+      expect(stale, 1);
+
+      source.dispose();
+      source = _Source()
+        ..useMessageCache(cache, chat: chat, codec: const _MessageCodec());
+      await catchUp.run([chat]);
+    });
+  });
+
   group('rows the chat changes itself', () {
     test(
       'a confirmed insert or update is written, a removal tombstoned',
@@ -340,4 +449,13 @@ final class _Source extends ChatDataSource with CachedChatHistory {
       ..sort();
     return [for (final id in ids) server[id]!];
   }
+}
+
+/// A server that answers every catch-up too far.
+final class _Changes implements MessageChangesSource {
+  @override
+  Future<MessageChanges> changesSince(
+    CachedChatId chat,
+    String? cursor,
+  ) async => const MessageChanges.tooFar(cursor: 'head');
 }

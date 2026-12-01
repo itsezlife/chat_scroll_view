@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- `CachedChatHistory.applyCatchUp` and `followCatchUp`: a catch-up of the
+  chat (`MessageCatchUp` in `content_model`) brings the loaded window up to
+  date. Applied changes refetch only the loaded chunks holding a changed
+  id, from the cache and with no refresh, and a newer id at the chat's end
+  moves it; too far refetches every loaded chunk, served from the cache
+  (rows kept) and refreshed as shown; the other outcomes change nothing.
+
 - `CachedChatHistory.showsUnconfirmed`: a row of the chat's own that shows
   a change the server has not confirmed (a pending edit) is not written to
   the cache when the chat updates it, so the cache keeps the server's

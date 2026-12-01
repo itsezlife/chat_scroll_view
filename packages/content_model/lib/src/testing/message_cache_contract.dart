@@ -192,10 +192,51 @@ abstract final class MessageCacheContract {
         );
       });
 
+      test(
+        'reads a catch-up cursor back, and null for a chat without',
+        () async {
+          await cache.writeCursor(chat, 'c1');
+          await cache.writeCursor(chat, 'c2');
+
+          expect(await cache.readCursor(chat), 'c2');
+          expect(await cache.readCursor(other), isNull);
+        },
+      );
+
+      test('the cursor and the bounds are kept apart', () async {
+        await cache.writeCursor(chat, 'c1');
+        await cache.writeBounds(chat, const CachedChatBounds(newestId: 4));
+        await cache.writeCursor(chat, 'c2');
+
+        expect(
+          await cache.readBounds(chat),
+          const CachedChatBounds(newestId: 4),
+        );
+        expect(await cache.readCursor(chat), 'c2');
+        expect(await cache.readBounds(other), isNull);
+        await cache.writeCursor(other, 'c3');
+        expect(await cache.readBounds(other), isNull);
+      });
+
+      test('lists every chat it holds anything of', () async {
+        const third = CachedChatId('chat.3');
+        expect(await cache.readChats(), isEmpty);
+
+        await cache.put(chat, [message(1)]);
+        await cache.writeBounds(other, const CachedChatBounds(newestId: 1));
+        await cache.writeCursor(third, 'c');
+
+        expect(await cache.readChats(), unorderedEquals([chat, other, third]));
+        await cache.clearChat(other);
+        expect(await cache.readChats(), unorderedEquals([chat, third]));
+      });
+
       test('clearChat drops one chat whole and leaves the others', () async {
         await cache.write(chat, 0, 63, [message(1)]);
         await cache.writeBounds(chat, const CachedChatBounds(newestId: 1));
+        await cache.writeCursor(chat, 'c');
         await cache.write(other, 0, 63, [message(2)]);
+        await cache.writeCursor(other, 'd');
 
         await cache.clearChat(chat);
 
@@ -203,17 +244,22 @@ abstract final class MessageCacheContract {
         expect(mine.messages, isEmpty);
         expect(mine.complete, isFalse);
         expect(await cache.readBounds(chat), isNull);
+        expect(await cache.readCursor(chat), isNull);
         expect((await cache.read(other, 0, 63)).complete, isTrue);
+        expect(await cache.readCursor(other), 'd');
       });
 
       test('clear drops every chat', () async {
         await cache.write(chat, 0, 63, [message(1)]);
         await cache.writeBounds(other, const CachedChatBounds(newestId: 1));
+        await cache.writeCursor(other, 'c');
 
         await cache.clear();
 
         expect((await cache.read(chat, 0, 63)).complete, isFalse);
         expect(await cache.readBounds(other), isNull);
+        expect(await cache.readCursor(other), isNull);
+        expect(await cache.readChats(), isEmpty);
       });
 
       group('rejects', () {

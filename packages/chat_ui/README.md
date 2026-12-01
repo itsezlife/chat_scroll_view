@@ -99,3 +99,9 @@ row. It follows the chat's own confirmed inserts, updates and removals; a
 message the source upserts silently (a realtime one) goes through
 `rememberMessages`. The known span is kept, and `restoreBoundsFromCache`
 seeds it for a launch that cannot reach the server.
+
+After a reconnect the host's `MessageCatchUp` (`content_model`) writes
+what changed on the server into the cache; `followCatchUp(catchUp)` lets
+the open chat show it (`applyCatchUp`): the loaded chunks holding a
+changed id are refetched from the cache, and a catch-up too far behind
+refetches every loaded chunk, which the refresh above revalidates.

@@ -75,6 +75,22 @@ class ChatBounds extends Table {
   Set<Column<Object>> get primaryKey => {chatId};
 }
 
+/// The catch-up cursor of each chat: the server's opaque mark of the last
+/// change the cache has of it. Beside [ChatBounds] rather than in it: the
+/// bounds are rewritten on every boundary change of an open chat, and a
+/// cursor is written only by a catch-up.
+@DataClassName('CursorRow')
+class CatchUpCursors extends Table {
+  /// The host's chat key.
+  TextColumn get chatId => text()();
+
+  /// The server's cursor, never read by the cache.
+  TextColumn get cursor => text()();
+
+  @override
+  Set<Column<Object>> get primaryKey => {chatId};
+}
+
 /// Called when a database was found at another schema version and could
 /// not be moved to this one: it was dropped and made anew, empty. [error] is
 /// the migration's failure, or null when there was no step to take (a
@@ -90,6 +106,7 @@ typedef MessageCacheDropped =
 /// | --- | --- |
 /// | 1 | `cached_messages`, `complete_spans`, `chat_bounds` |
 /// | 2 | the index `cached_messages_updated` on (`chat_id`, `updated_at`), which a catch-up by change time reads |
+/// | 3 | `catch_up_cursors`: each chat's catch-up cursor |
 ///
 /// A new version adds a step to [migration] (`dart run drift_dev
 /// make-migrations` writes the snapshot under `drift_schemas/` and the
@@ -97,7 +114,9 @@ typedef MessageCacheDropped =
 /// database no step leads from (a downgrade, a removed step) or a step that
 /// fails is dropped and made anew: the cache is disposable, and the chats
 /// fill it again from the server ([onDropped] is told).
-@DriftDatabase(tables: [CachedMessages, CompleteSpans, ChatBounds])
+@DriftDatabase(
+  tables: [CachedMessages, CompleteSpans, ChatBounds, CatchUpCursors],
+)
 class MessageCacheDatabase extends _$MessageCacheDatabase {
   /// The schema over [executor]; [onDropped] hears of a database dropped
   /// for a migration.
@@ -107,7 +126,7 @@ class MessageCacheDatabase extends _$MessageCacheDatabase {
   final MessageCacheDropped? _onDropped;
 
   @override
-  int get schemaVersion => 2;
+  int get schemaVersion => 3;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -124,6 +143,7 @@ class MessageCacheDatabase extends _$MessageCacheDatabase {
 
   static final OnUpgrade _steps = stepByStep(
     from1To2: (m, schema) => m.createIndex(schema.cachedMessagesUpdated),
+    from2To3: (m, schema) => m.createTable(schema.catchUpCursors),
   );
 
   Future<void> _dropAndCreate(

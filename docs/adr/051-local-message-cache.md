@@ -173,3 +173,72 @@ already revalidates every span shown.
 `message_cache_drift` joins the graph ([ADR 020](020-package-topology.md),
 amendment of 2026-12-01): `content_model` and `drift` only, nothing in the
 workspace depends on it but the example.
+
+## Amendment (2026-12-01, proposed): media, the web, the catch-up
+
+Spec tickets O7b, O7c and O8 (`.scratch/offline-first/spec.md`); research
+section C (C.1 Android's `getDifference` / `channelDifferenceTooLong`, C.3
+iOS's `differenceTooLong` holes and `HistoryViewStateValidation`).
+
+### Media messages (O7b)
+
+`content_model` gains `MediaItemCodec`: a media item and its descriptor
+as a JSON-ready map (id, kind, spoiler, key, kinds, size, byte size,
+duration, thumbnail, the small preview as base64 or an outline, names,
+pack, MIME type), unversioned on its own: the record that embeds it is
+versioned. The example's body format moves to version 2 with a `media`
+list; version 1 rows (no media) are still read, so a cache written before
+needs no migration. A span holding an album is now served offline.
+
+### The web (O7c)
+
+The example ships drift's `sqlite3.wasm` (sqlite3 3.5.2) and
+`drift_worker.js` (drift 2.34.0) under `web/vendor/drift/`, fetched by
+`tool/fetch_drift_web_assets.sh` with pinned versions and checksums. A
+test fails when a file is missing, differs from its pin, or its pin leaves
+the lock file; at runtime a browser that cannot load them, or keeps the
+database only in memory, logs why and reads every chat from the server.
+The "web opens no cache" consequence above no longer holds.
+
+### The catch-up (O8)
+
+The reference clients replay what they missed from an update sequence
+(`getDifference`); when the gap is too long, iOS marks the history a hole
+and keeps its rows, revalidating the visible ones (Android's per-channel
+path wipes the chat instead, Desktop only logs it). Our backend has no
+update sequence, so it keeps a **change cursor** per chat instead:
+
+| Part | Decision |
+| --- | --- |
+| Server | `messages.changed_at` (set by a trigger on every insert and update, `edit_message`'s included), `message_tombstones` (a trigger on delete; a row flagged `DELETED` counts as a delete), `changes_since(chat, cursor)` answering each message's latest change since `(changed_at, id)`, oldest first, or **too far** with the chat's present cursor (no cursor; one from before the tombstone purge horizon; more than 500 changes) |
+| Seam | `MessageCache.readCursor` / `writeCursor` (opaque) and `readChats`; drift schema **version 3** adds `catch_up_cursors`, a table of its own beside `chat_bounds` (the bounds are rewritten on every boundary change of an open chat; the cursor only by a catch-up) |
+| Engine | `MessageCatchUp` (`content_model`): per chat, ask, `put` / `delete` each message's last change, then write the cursor (rows first: a run cut short repeats harmlessly); runs one at a time; open chats `follow` their chat |
+| Window | `CachedChatHistory.applyCatchUp` / `followCatchUp` (`chat_ui`) |
+| Trigger | the example's `DemoConnection.addCatchUp`: at launch online and on each reconnect, a `ConnectionMonitor` catch-up begun before the server link reports up (Updating), ended when the run ends; the acted catch-up stays for the demo sources |
+
+Outcomes, one policy (the engine's table, table-tested):
+
+| The server answers | The cache | The cursor | The loaded window |
+| --- | --- | --- | --- |
+| changes | each message's last change stored or tombstoned | the answer's | the chunks holding a changed id refetched from the cache, with no refresh; a newer id at the chat's end moves it |
+| no changes | untouched | the answer's | untouched |
+| too far | rows kept | the server's present one | every loaded chunk refetched: served from the cache and refreshed as shown |
+| not reached (offline mid-catch-up) | untouched | kept | untouched; the chats after it are not asked; the next reconnect runs again |
+| a refusal or server error, or the cache failing | what was written stays | kept | untouched; the next reconnect runs again |
+
+"Too far" needs no stale mark in the cache: every span served from the
+cache is refreshed from the server when shown (the refresh-on-serve
+above), which is exactly iOS's "revalidate on view", and the rows stay
+readable offline meanwhile. A chat first cached during a session has no
+cursor until the next catch-up, whose first answer is too far. The
+client's `(chat_id, updated_at)` index (version 2) is not what the
+catch-up reads by: the server orders the changes, and the device keeps
+only its cursor.
+
+Rejected: `updated_at` as the cursor (a client sets it; `changed_at` is the
+server's own clock and does not change what the app shows as edited);
+wiping a chat on too far (Android's per-channel path) — offline reading
+would lose the chat; a cursor age as "too far" (an idle chat would be too
+far forever) — the purge horizon is what makes a delete unknowable; a
+column in `chat_bounds` (its non-null reach flags would make a bounds row
+appear for a chat that only has a cursor).

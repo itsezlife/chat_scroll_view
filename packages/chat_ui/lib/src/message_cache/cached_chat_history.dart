@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_ui/src/message_cache/cached_chat_history_op.dart';
@@ -70,6 +71,10 @@ mixin CachedChatHistory on ChatDataSource {
   /// ignored for a confirmed row.
   bool Function(IChatMessage message)? showsUnconfirmed;
 
+  /// Rows a catch-up just changed in the cache: a span served from it that
+  /// holds one is fresh, and needs no refresh of its own.
+  final Set<int> _$caughtUp = {};
+
   /// The refreshes in flight, by span.
   final Map<(int, int), Future<void>> _$refreshing = {};
 
@@ -114,7 +119,7 @@ mixin CachedChatHistory on ChatDataSource {
         cache,
         fields: {'fromId': fromId, 'toId': toId, 'count': rows.length},
       );
-      if (!_takeFresh(fromId, toId)) {
+      if (!_takeFresh(fromId, toId) && !_takeCaughtUp(fromId, toId)) {
         unawaited(_refresh(cache, fromId, toId, rows));
       }
       return messages;
@@ -178,8 +183,58 @@ mixin CachedChatHistory on ChatDataSource {
     return [for (final row in span.messages) ?_decode(cache, row)];
   }
 
+  /// Brings what the chat shows up to date with one catch-up of its chat
+  /// ([MessageCatchUp]), whose changes are in the cache already. Called by
+  /// [followCatchUp]; a host that runs catch-ups its own way calls it.
+  ///
+  /// | [outcome] | The loaded window |
+  /// | --- | --- |
+  /// | applied | the loaded chunks holding a changed row are refetched, from the cache and with no refresh; an id newer than the newest known, at the chat's end, moves it there |
+  /// | too far | every loaded chunk is refetched ([ChatDataSource.invalidate]): served from the cache, rows kept, and refreshed from the server as it is shown |
+  /// | up to date, unreachable, failed | untouched |
+  ///
+  /// No-op without a cache or once disposed.
+  void applyCatchUp(CatchUpOutcome outcome) {
+    if (_$cache == null || isDisposed) return;
+    switch (outcome) {
+      case CatchUpOutcome$Applied(:final upserted, :final deleted):
+        if ((newestKnownId, reachedNewest) case (final newest?, true)) {
+          final newer = upserted.where((id) => id > newest);
+          if (newer.isNotEmpty) {
+            seedBoundaries(newestKnownId: newer.reduce(math.max));
+          }
+        }
+        for (final id in upserted.union(deleted)) {
+          // Only a row the window holds is refetched; the cache holds the
+          // server's version already, so that refetch needs no refresh.
+          if (getMessage(id) == null) continue;
+          _$caughtUp.add(id);
+          invalidateRange(id, id);
+        }
+      case CatchUpOutcome$TooFar():
+        invalidate();
+      case CatchUpOutcome$UpToDate() ||
+          CatchUpOutcome$Unreachable() ||
+          CatchUpOutcome$Failed():
+        break;
+    }
+  }
+
+  /// Hears every outcome of [catchUp] for this chat ([applyCatchUp]) until
+  /// [dispose]. Called once, after [useMessageCache]; no-op without a cache.
+  void followCatchUp(MessageCatchUp catchUp) {
+    final cache = _$cache;
+    if (cache == null) return;
+    _$unfollowCatchUp?.call();
+    _$unfollowCatchUp = catchUp.follow(cache.chat, applyCatchUp);
+  }
+
+  void Function()? _$unfollowCatchUp;
+
   @override
   void dispose() {
+    _$unfollowCatchUp?.call();
+    _$unfollowCatchUp = null;
     if (_$cache != null) {
       removeMutationListener(_onMutation);
       removeBoundaryListener(_onBoundaries);
@@ -219,6 +274,17 @@ mixin CachedChatHistory on ChatDataSource {
       }
     }
     return false;
+  }
+
+  /// Whether the span holds rows a catch-up just changed; they are
+  /// consumed.
+  bool _takeCaughtUp(int fromId, int toId) {
+    final held = [
+      for (final id in _$caughtUp)
+        if (id >= fromId && id <= toId) id,
+    ];
+    _$caughtUp.removeAll(held);
+    return held.isNotEmpty;
   }
 
   Future<void> _refresh(

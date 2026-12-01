@@ -12,6 +12,7 @@ import 'collection/collection_id_test.dart' as collection_id_test;
 import 'collection/collection_test.dart' as collection_test;
 import 'connection/connection_grace_test.dart' as connection_grace_test;
 import 'connection/connection_monitor_test.dart' as connection_monitor_test;
+import 'data/message_catch_up_test.dart' as message_catch_up_test;
 import 'data/seams_test.dart' as seams_test;
 import 'diagnostics/chat_diagnostics_test.dart' as chat_diagnostics_test;
 import 'emoji/emoji_entry_test.dart' as emoji_entry_test;
@@ -30,6 +31,7 @@ import 'markdown/markdown_list_test.dart' as markdown_list_test;
 import 'markdown/markdown_round_trip_test.dart' as markdown_round_trip_test;
 import 'markdown/markdown_username_hashtag_test.dart'
     as markdown_username_hashtag_test;
+import 'media/media_item_codec_test.dart' as media_item_codec_test;
 import 'media/media_item_test.dart' as media_item_test;
 import 'pack/pack_test.dart' as pack_test;
 import 'rich_text/code_block_test.dart' as code_block_test;
@@ -76,6 +78,7 @@ void main() {
     'connection/connection_monitor_test.dart',
     connection_monitor_test.main,
   );
+  group('data/message_catch_up_test.dart', message_catch_up_test.main);
   group('data/seams_test.dart', seams_test.main);
   group('diagnostics/chat_diagnostics_test.dart', chat_diagnostics_test.main);
   group('emoji/emoji_entry_test.dart', emoji_entry_test.main);
@@ -104,6 +107,7 @@ void main() {
     'markdown/markdown_username_hashtag_test.dart',
     markdown_username_hashtag_test.main,
   );
+  group('media/media_item_codec_test.dart', media_item_codec_test.main);
   group('media/media_item_test.dart', media_item_test.main);
   group('pack/pack_test.dart', pack_test.main);
   group('rich_text/code_block_test.dart', code_block_test.main);

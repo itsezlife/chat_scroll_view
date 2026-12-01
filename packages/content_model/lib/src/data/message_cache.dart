@@ -192,8 +192,22 @@ abstract interface class MessageCache {
   /// Keeps [bounds] as the known span of [chat], replacing the earlier one.
   Future<void> writeBounds(CachedChatId chat, CachedChatBounds bounds);
 
-  /// Drops everything of [chat]: its messages, tombstones, complete spans
-  /// and bounds.
+  /// The catch-up cursor of [chat] last written ([writeCursor]), or null.
+  ///
+  /// The server's opaque mark of the last change the cache has of the chat
+  /// (see `MessageCatchUp`); the cache never reads it.
+  Future<String?> readCursor(CachedChatId chat);
+
+  /// Keeps [cursor] as the catch-up cursor of [chat], replacing the earlier
+  /// one. The bounds are not touched, nor the cursor by [writeBounds].
+  Future<void> writeCursor(CachedChatId chat, String cursor);
+
+  /// Every chat the cache holds anything of (a message or tombstone, bounds,
+  /// a cursor), in no order: the chats a catch-up visits.
+  Future<List<CachedChatId>> readChats();
+
+  /// Drops everything of [chat]: its messages, tombstones, complete spans,
+  /// bounds and cursor.
   Future<void> clearChat(CachedChatId chat);
 
   /// Drops everything of every chat.

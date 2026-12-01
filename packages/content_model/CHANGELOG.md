@@ -8,6 +8,28 @@ package is pre-1.0.
 
 ### Added
 
+- The catch-up after a reconnect: `MessageCatchUp` asks a
+  `MessageChangesSource` what changed in each cached chat since its cursor
+  (`MessageChanges.since` with ordered `MessageChange.upsert` / `delete`,
+  or `MessageChanges.tooFar`), writes each message's last change to the
+  `MessageCache`, then the new cursor, and answers a `CatchUpOutcome` per
+  chat (applied, up to date, too far, unreachable, failed). Runs one at a
+  time; an open chat `follow`s its own. Emits
+  `MessageCatchUpOp.caughtUp` (category `navigation`, ids and counts).
+- `MessageCache.readCursor` / `writeCursor` (a chat's opaque catch-up
+  cursor, kept apart from its bounds) and `readChats`; `clearChat` and
+  `clear` drop cursors too. Every `MessageCache` implementation must add
+  them; `FakeMessageCache` and `MessageCacheContract` cover them.
+
+- `MediaItemCodec`: a media item to a JSON-ready map and back, with every
+  fact its cells draw from before a byte loads (id, kind, spoiler, the
+  descriptor's key, kinds, size, byte size, duration, thumbnail, the small
+  preview as base64 or an outline, names, pack, MIME type). Defaults are
+  left out; an unknown kind or form reads leniently as the model does;
+  anything else unexpected throws a `FormatException` naming the field. A
+  host that stores messages (the message cache's body) embeds it in its own
+  versioned record.
+
 - The `MessageCache` seam: the device's copy of the chats' messages by chat
   (`CachedChatId`) and message id (`CachedMessage`: the query fields and an
   opaque, host-versioned body), with complete spans (`CachedSpan.complete`:
