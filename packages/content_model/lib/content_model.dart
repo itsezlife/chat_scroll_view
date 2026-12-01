@@ -16,6 +16,7 @@ export 'src/data/glyph_support.dart';
 export 'src/data/key_value_store.dart';
 export 'src/data/keyword_source.dart';
 export 'src/data/library_storage.dart';
+export 'src/data/message_cache.dart';
 export 'src/data/pack_source.dart';
 export 'src/data/preference_store.dart';
 export 'src/data/recents_store.dart';

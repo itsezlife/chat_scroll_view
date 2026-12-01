@@ -21,6 +21,7 @@ API.
 **Amended**: 2026-11-12 (native-media tickets 218, 220) — a `viewport_scroll` leaf: the scroll physics (value, fling runner, edge-effect seam and strategies, formerly the root package's `ChatScrollPhysics` family, renamed `ViewportScrollPhysics`) and the keyboard scroll keys, depended on by the root package and `panel_catalog` (the panel catalogue scrolls as the chat does) and by `panel_pages` (its keys); held by convention (the dependency lint is not extended for it)
 **Amended**: 2026-11-13 (media-pipeline ticket 08) — the media packages moved to mpx (github.com/itsezlife/mpx), consumed by git dependencies pinned to one commit: `catalog_assets`' core, `image_decoder` and `frame_texture` are `mpx_core`; `lottie_native` + `lottie_decoder` are `mpx_lottie`; `video_native` + `video_decoder` are `mpx_video_decoder`. What stayed in the chat is two packages: `glyph_atlas` (over `mpx_core`) and `content_assets` (content by `ContentKey` over `mpx_core`'s cache: the glyph route, embeds, chat presets, the `ContentKey` / `MediaKey` mapping). Rule 8 is retired here: native code and its rules are mpx's (mpx ADR 0001). Rows changed below  
 **Amended**: 2026-11-29 (feedback ticket M14) — rule 15 holds for every Flutter package, not only `chat_ui`; `chrome_foundation` holds the one adapter from a pure-Dart seam's `listen` signal to Flutter foundation, and is the only Flutter package that declares `listen` in `dependencies:`, the example host aside (see the amendment at the end)  
+**Amended**: 2026-12-01 (offline-first ticket O7) — a `message_cache_drift` package, the drift-backed `MessageCache` ([ADR 051](051-local-message-cache.md)); see the amendment at the end  
 **Relates to**: [ADR 006](006-panel-catalog-viewport.md) (package list in its Decided table is replaced by this one), [ADR 007](007-keyboard-panel-controller.md), [ADR 012](012-cross-platform-selection-policies.md)
 
 ## Decided
@@ -214,3 +215,16 @@ Rules added, held by convention (the dependency lint is not extended):
 17. A pure-Dart seam whose signal is itself the seam (a chat's capabilities)
     names it in its own package (`ChatCapabilitiesSource`), so a Flutter
     consumer takes it without importing `listen`.
+
+## Amendment (2026-12-01, offline-first ticket O7): `message_cache_drift`
+
+| Package | Role | Depends on |
+| ------- | ---- | ---------- |
+| `message_cache_drift` | The drift-backed `MessageCache` ([ADR 051](051-local-message-cache.md)): messages, tombstones, complete spans and chat bounds in SQLite, stepwise migrations with schema snapshots, dropped and made anew when a migration cannot run. Pure Dart; the host opens the executor | `content_model`; `drift` |
+
+Held by convention (the dependency lint is not extended). Like
+`kv_shared_preferences` for `shared_preferences`, an adapter with a native
+database dependency keeps its own boundary (rule 14), so no consumer of the
+seam inherits SQLite. Nothing in the workspace depends on it but the example.
+`content_model` gains the `MessageCache` seam and `chat_ui` the
+`CachedChatHistory` mixin over it; no other edge changes.

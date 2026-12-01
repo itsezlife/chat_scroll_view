@@ -1,0 +1,431 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_ui/src/message_cache/cached_chat_history_op.dart';
+import 'package:content_model/content_model.dart';
+
+/// A [ChatDataSource] whose history is served from the device's
+/// [MessageCache] first: a chat already read opens and scrolls without a
+/// connection, and after a restart, and the server freshens it behind.
+///
+/// The source implements [fetchFromServer] (its own server read) instead of
+/// [fetchRange], and turns the cache on with [useMessageCache]. Without a
+/// cache every fetch goes to the server, as before.
+///
+/// ## Fetching
+///
+/// | The cache holds the span | [fetchRange] |
+/// | --- | --- |
+/// | whole ([CachedSpan.complete]) and every row decodes | answers from the cache at once, then refreshes the span from the server behind |
+/// | not whole, or a row does not decode, or the cache cannot be read | asks the server; its answer is written to the cache and the span becomes complete; a server failure fails the fetch |
+///
+/// A refresh that finds the server's span different from what was served
+/// writes it to the cache and marks the span's loaded chunks stale
+/// ([ChatDataSource.invalidateRange]). Their refetch is answered from the
+/// cache, now fresh, with no second refresh. So an edit the server made
+/// shows, and an id the server no longer has is a delete: its row goes
+/// absent as with any fetch, and the cache keeps it as a tombstone. A
+/// refresh that fails (offline) is reported ([CachedChatHistoryOp
+/// .refreshFailed]) and changes nothing: the next fetch of the span, the
+/// next [ChatDataSource.invalidate] (an open, a reconnect, a catch-up)
+/// refreshes it again.
+///
+/// ## What the cache holds
+///
+/// Only messages the server has. A provisional row (one
+/// [ChatDataSource.identityOf] names, the outbox's) and a held row are never
+/// written, from a fetch or otherwise. Besides the server's answers the
+/// cache follows the chat's own changes: a confirmed message inserted or
+/// updated through the source's mutations, or a confirmed one the tail move
+/// inserts, is written; a confirmed message removed is a tombstone. A
+/// message the source upserts silently (a live message from a realtime
+/// feed) is written when the source passes it to [rememberMessages].
+///
+/// The chat's known span is kept as it changes, so a launch without a
+/// connection seeds it again ([restoreBoundsFromCache]).
+///
+/// ## Failure
+///
+/// The cache is never the reason a fetch fails: a read or write that fails
+/// is reported ([CachedChatHistoryOp.cacheFailed]) and the source goes on
+/// without it.
+mixin CachedChatHistory on ChatDataSource {
+  _ChatCache? _$cache;
+
+  /// Spans a refresh that found a change marked stale: their refetch is
+  /// answered from the cache, fresh, and needs no refresh of its own.
+  final Set<(int, int)> _$freshSpans = {};
+
+  /// The refreshes in flight, by span.
+  final Map<(int, int), Future<void>> _$refreshing = {};
+
+  bool _$boundsSaving = false;
+  bool _$boundsDirty = false;
+
+  /// The server's messages of `[fromId, toId]`, with the contract of
+  /// [fetchRange] (full chunks, sparse, ids missing are absent). Called for
+  /// a span the cache cannot answer and to refresh one it answered.
+  Future<List<IChatMessage>> fetchFromServer({
+    required int fromId,
+    required int toId,
+  });
+
+  /// Serves this chat ([chat]) from [cache] from here on, through [codec]
+  /// (the host's message encoding; its decoder throws a [FormatException]
+  /// for a body it cannot read, which sends that span to the server).
+  /// Called once, before the source serves its first fetch.
+  void useMessageCache(
+    MessageCache cache, {
+    required CachedChatId chat,
+    required Codec<IChatMessage, CachedMessage> codec,
+  }) {
+    assert(_$cache == null, 'useMessageCache called twice');
+    _$cache = _ChatCache(cache, chat, codec);
+    addMutationListener(_onMutation);
+    addBoundaryListener(_onBoundaries);
+  }
+
+  @override
+  Future<List<IChatMessage>> fetchRange({
+    required int fromId,
+    required int toId,
+  }) async {
+    final cache = _$cache;
+    if (cache == null) return fetchFromServer(fromId: fromId, toId: toId);
+    final served = await _readComplete(cache, fromId, toId);
+    if (served case (:final rows, :final messages)) {
+      _report(
+        ChatEventLevel.debug,
+        CachedChatHistoryOp.servedFromCache,
+        cache,
+        fields: {'fromId': fromId, 'toId': toId, 'count': rows.length},
+      );
+      if (!_takeFresh(fromId, toId)) {
+        unawaited(_refresh(cache, fromId, toId, rows));
+      }
+      return messages;
+    }
+    final messages = await fetchFromServer(fromId: fromId, toId: toId);
+    unawaited(_write(cache, fromId, toId, messages));
+    return messages;
+  }
+
+  /// Writes [messages] to the cache: messages the source upserted silently
+  /// (a live message, an accepted send) that its mutations do not carry.
+  /// Provisional and held rows are left out. No-op without a cache.
+  void rememberMessages(Iterable<IChatMessage> messages) {
+    final cache = _$cache;
+    if (cache == null) return;
+    // One by one: a row that does not encode leaves only itself out.
+    final rows = [
+      for (final message in messages)
+        if (_confirmedRows(cache, [message]) case [final row]) row,
+    ];
+    if (rows.isEmpty) return;
+    unawaited(_guard(cache, 'put', () => cache.store.put(cache.chat, rows)));
+  }
+
+  /// Seeds the chat's known span from the cache, as last kept: for a launch
+  /// that cannot reach the server. Whether there was one; false without a
+  /// cache, or when it cannot be read.
+  Future<bool> restoreBoundsFromCache() async {
+    final cache = _$cache;
+    if (cache == null) return false;
+    final bounds = await _guard(
+      cache,
+      'readBounds',
+      () => cache.store.readBounds(cache.chat),
+    );
+    if (bounds == null || isDisposed) return false;
+    seedBoundaries(
+      oldestKnownId: bounds.oldestId,
+      newestKnownId: bounds.newestId,
+      reachedOldest: bounds.reachedOldest,
+      reachedNewest: bounds.reachedNewest,
+    );
+    return true;
+  }
+
+  /// The messages the cache holds of `[fromId, toId]`, whole or not: the
+  /// rows a chat opens at, read as the device's own. Empty without a cache
+  /// or when it cannot be read; rows that do not decode are left out.
+  Future<List<IChatMessage>> cachedMessages(int fromId, int toId) async {
+    final cache = _$cache;
+    if (cache == null) return const [];
+    final span = await _guard(
+      cache,
+      'read',
+      () => cache.store.read(cache.chat, fromId, toId),
+    );
+    if (span == null) return const [];
+    return [for (final row in span.messages) ?_decode(cache, row)];
+  }
+
+  @override
+  void dispose() {
+    if (_$cache != null) {
+      removeMutationListener(_onMutation);
+      removeBoundaryListener(_onBoundaries);
+    }
+    super.dispose();
+  }
+
+  // --- Fetch --------------------------------------------------------------
+
+  /// The cache's rows of the span and their messages when it holds the span
+  /// whole and every row decodes; null otherwise.
+  Future<({List<CachedMessage> rows, List<IChatMessage> messages})?>
+  _readComplete(_ChatCache cache, int fromId, int toId) async {
+    final span = await _guard(
+      cache,
+      'read',
+      () => cache.store.read(cache.chat, fromId, toId),
+    );
+    if (span == null || !span.complete) return null;
+    final messages = <IChatMessage>[];
+    for (final row in span.messages) {
+      final message = _decode(cache, row);
+      if (message == null) return null;
+      messages.add(message);
+    }
+    return (rows: span.messages, messages: messages);
+  }
+
+  /// Whether the span lies in one a refresh just marked stale: its answer
+  /// from the cache is fresh. The mark is consumed. A wider span (the
+  /// viewport widened its request) is refreshed as usual.
+  bool _takeFresh(int fromId, int toId) {
+    for (final span in _$freshSpans) {
+      if (span.$1 <= fromId && toId <= span.$2) {
+        _$freshSpans.remove(span);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  Future<void> _refresh(
+    _ChatCache cache,
+    int fromId,
+    int toId,
+    List<CachedMessage> served,
+  ) => _$refreshing[(fromId, toId)] ??= () async {
+    try {
+      final List<IChatMessage> fresh;
+      try {
+        fresh = await fetchFromServer(fromId: fromId, toId: toId);
+      } on Object catch (error, stackTrace) {
+        _report(
+          ChatEventLevel.info,
+          CachedChatHistoryOp.refreshFailed,
+          cache,
+          fields: {'fromId': fromId, 'toId': toId},
+          error: error,
+          stackTrace: stackTrace,
+        );
+        return;
+      }
+      if (isDisposed) return;
+      final rows = _confirmedRows(cache, fresh);
+      if (rows == null) return;
+      final changed = !_sameRows(rows, served);
+      _report(
+        ChatEventLevel.debug,
+        CachedChatHistoryOp.refreshed,
+        cache,
+        fields: {'fromId': fromId, 'toId': toId, 'changed': changed},
+      );
+      if (!changed) return;
+      final written = await _guard(cache, 'write', () async {
+        await cache.store.write(cache.chat, fromId, toId, rows);
+        return true;
+      });
+      if (written == null || isDisposed) return;
+      _$freshSpans.add((fromId, toId));
+      invalidateRange(fromId, toId);
+    } finally {
+      unawaited(_$refreshing.remove((fromId, toId)));
+    }
+  }();
+
+  Future<void> _write(
+    _ChatCache cache,
+    int fromId,
+    int toId,
+    List<IChatMessage> messages,
+  ) async {
+    // A span with a row that does not encode is not written: written
+    // without it, the row would read as deleted.
+    final rows = _confirmedRows(cache, messages);
+    if (rows == null) return;
+    await _guard(
+      cache,
+      'write',
+      () => cache.store.write(cache.chat, fromId, toId, rows),
+    );
+  }
+
+  // --- The chat's own changes -----------------------------------------------
+
+  void _onMutation(ChatMutation mutation) {
+    final cache = _$cache;
+    if (cache == null) return;
+    switch (mutation) {
+      // Emitted before the rows are written: read them once they are.
+      case InsertMutation(:final messageId) || UpdateMutation(:final messageId):
+        scheduleMicrotask(() => _rememberIds([messageId]));
+      case InsertBatchMutation(:final ids) || UpdateBatchMutation(:final ids):
+        scheduleMicrotask(() => _rememberIds(ids));
+      case RebaseTailMutation(:final insertedIds):
+        _rememberIds(insertedIds);
+      case RemoveBatchMutation(:final ids):
+        final confirmed = [
+          for (final id in ids)
+            if (getStagedRemovalMessage(id) case final message?
+                when identityOf?.call(message) == null)
+              id,
+        ];
+        if (confirmed.isEmpty) return;
+        unawaited(
+          _guard(
+            cache,
+            'delete',
+            () => cache.store.delete(cache.chat, confirmed),
+          ),
+        );
+    }
+  }
+
+  void _rememberIds(Iterable<int> ids) {
+    if (isDisposed) return;
+    rememberMessages([for (final id in ids) ?getMessage(id)]);
+  }
+
+  void _onBoundaries() {
+    final cache = _$cache;
+    if (cache == null) return;
+    _$boundsDirty = true;
+    if (_$boundsSaving) return;
+    _$boundsSaving = true;
+    // One write per burst of boundary changes, of the latest.
+    scheduleMicrotask(() async {
+      try {
+        while (_$boundsDirty && !isDisposed) {
+          _$boundsDirty = false;
+          final bounds = CachedChatBounds(
+            oldestId: oldestKnownId,
+            newestId: newestKnownId,
+            reachedOldest: reachedOldest,
+            reachedNewest: reachedNewest,
+          );
+          await _guard(
+            cache,
+            'writeBounds',
+            () => cache.store.writeBounds(cache.chat, bounds),
+          );
+        }
+      } finally {
+        _$boundsSaving = false;
+      }
+    });
+  }
+
+  // --- Rows -----------------------------------------------------------------
+
+  /// The cache rows of [messages] the server has (provisional and held rows
+  /// left out), or null when one does not encode (reported).
+  List<CachedMessage>? _confirmedRows(
+    _ChatCache cache,
+    Iterable<IChatMessage> messages,
+  ) {
+    final rows = <int, CachedMessage>{};
+    for (final message in messages) {
+      if (identityOf?.call(message) != null || isHeld(message.id)) continue;
+      try {
+        rows[message.id] = cache.codec.encode(message);
+      } on Object catch (error, stackTrace) {
+        _report(
+          ChatEventLevel.warning,
+          CachedChatHistoryOp.cacheFailed,
+          cache,
+          fields: {'stage': 'encode', 'messageId': message.id},
+          error: error,
+          stackTrace: stackTrace,
+        );
+        return null;
+      }
+    }
+    return rows.values.toList(growable: false);
+  }
+
+  IChatMessage? _decode(_ChatCache cache, CachedMessage row) {
+    try {
+      return cache.codec.decode(row);
+    } on FormatException catch (error, stackTrace) {
+      _report(
+        ChatEventLevel.warning,
+        CachedChatHistoryOp.cacheFailed,
+        cache,
+        fields: {'stage': 'decode', 'messageId': row.id},
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  static bool _sameRows(List<CachedMessage> a, List<CachedMessage> b) {
+    if (a.length != b.length) return false;
+    final byId = {for (final row in b) row.id: row};
+    return a.every((row) => byId[row.id] == row);
+  }
+
+  /// [action]'s result, or null when it failed: the failure is reported as
+  /// [stage] and the caller goes on without the cache.
+  Future<T?> _guard<T>(
+    _ChatCache cache,
+    String stage,
+    Future<T> Function() action,
+  ) async {
+    try {
+      return await action();
+    } on Object catch (error, stackTrace) {
+      _report(
+        ChatEventLevel.warning,
+        CachedChatHistoryOp.cacheFailed,
+        cache,
+        fields: {'stage': stage},
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
+  }
+
+  void _report(
+    ChatEventLevel level,
+    CachedChatHistoryOp op,
+    _ChatCache cache, {
+    required Map<String, Object> fields,
+    Object? error,
+    StackTrace? stackTrace,
+  }) => ChatDiagnostics.current.emit(
+    level,
+    ChatEventCategory.navigation,
+    op,
+    correlation: ChatCorrelation(chatId: cache.chat),
+    error: error,
+    stackTrace: stackTrace,
+    fields: () => fields,
+  );
+}
+
+/// The cache, the chat's key in it, and the host's codec.
+final class _ChatCache {
+  const _ChatCache(this.store, this.chat, this.codec);
+
+  final MessageCache store;
+  final CachedChatId chat;
+  final Codec<IChatMessage, CachedMessage> codec;
+}
