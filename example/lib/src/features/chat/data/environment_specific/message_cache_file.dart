@@ -1,5 +1,6 @@
 /// Opens the device's message cache in a folder, decided by which file the
-/// build picks: a SQLite file on native platforms, none on the web yet.
+/// build picks: a SQLite file on native platforms, the browser's storage
+/// through drift's WebAssembly build on the web.
 library;
 
 export 'message_cache_file_vm.dart'

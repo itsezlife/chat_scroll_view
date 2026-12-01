@@ -8,6 +8,10 @@ package is pre-1.0.
 
 ### Added
 
+- Schema version 3: `catch_up_cursors`, each chat's catch-up cursor
+  (`readCursor` / `writeCursor`), and `readChats`. A version 2 database
+  moves up with its rows and no cursors; migration tests from every older
+  version.
 - `DriftMessageCache`, the drift-backed `MessageCache` of `content_model`:
   messages with tombstones, complete spans and chat bounds in three SQLite
   tables, every multi-row change in one transaction. The host opens the

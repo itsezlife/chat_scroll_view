@@ -111,6 +111,24 @@ final class FakeMessageCache implements MessageCache {
   }
 
   @override
+  Future<String?> readCursor(CachedChatId chat) async {
+    _check(chat);
+    return _chats[chat]?.cursor;
+  }
+
+  @override
+  Future<void> writeCursor(CachedChatId chat, String cursor) async {
+    _check(chat);
+    _chats.putIfAbsent(chat, _FakeChat.new).cursor = cursor;
+  }
+
+  @override
+  Future<List<CachedChatId>> readChats() async {
+    _fail();
+    return _chats.keys.toList(growable: false);
+  }
+
+  @override
   Future<void> clearChat(CachedChatId chat) async {
     _check(chat);
     _chats.remove(chat);
@@ -147,6 +165,7 @@ final class _FakeChat {
   // Disjoint, ascending, never adjacent.
   List<(int, int)> spans = [];
   CachedChatBounds? bounds;
+  String? cursor;
 
   bool covers(int from, int to) =>
       spans.any((span) => span.$1 <= from && to <= span.$2);

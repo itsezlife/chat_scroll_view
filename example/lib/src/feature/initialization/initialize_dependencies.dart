@@ -22,6 +22,8 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipe
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stack_setup.dart';
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_setup.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_setup.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/backend_message_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/environment_specific/message_cache_file.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
@@ -243,20 +245,24 @@ _dependencySteps = <String, _InitializationStep>{
   // Disposable: a migration it cannot take drops it, and the chats fill it
   // again from the server.
   'Open the message cache': (dependencies, context) async {
-    final directory = await _cacheDirectory(
-      context.environment,
-      'message_cache',
-    );
-    final cache = switch (directory) {
-      final directory? => await $openMessageCache(
-        directory,
+    // On the web the folder is null and the hook opens the browser's
+    // storage; without a cache folder at all (a test) or with the disk
+    // tiers off there is none.
+    final environment = context.environment;
+    final cache = switch (environment.cacheDirectory) {
+      final directory? when environment.diskCache => await $openMessageCache(
+        directory: await directory('message_cache'),
         onDropped: (from, to, error, stackTrace) => l.w(
           'Message cache at schema $from dropped for $to: '
           '${error ?? 'no step leads there'}',
           stackTrace,
         ),
+        onUnavailable: (reason, stackTrace) => l.w(
+          'No message cache this launch; chats read from the server: $reason',
+          stackTrace,
+        ),
       ),
-      null => null,
+      _ => null,
     };
     dependencies.messageCache = switch (cache) {
       final DriftMessageCache drift =>
@@ -445,6 +451,48 @@ _dependencySteps = <String, _InitializationStep>{
         grace: AppPlatformPolicy.current().connectionGrace,
       ),
       (connection) => connection.dispose(),
+    );
+  },
+  // After each reconnect, and once at launch online, the backend's cached
+  // chats catch up with the server ("Updating"). Only the backend chat has
+  // a server to ask (CHAT_SOURCE=backend); the demo sources keep the acted
+  // catch-up of the connection.
+  'Catch up the message cache': (dependencies, context) {
+    final cache = dependencies.messageCache;
+    if (DemoConfig.chatSource != 'backend' || cache == null) {
+      dependencies.messageCatchUp = null;
+      return;
+    }
+    final catchUp = dependencies.messageCatchUp = MessageCatchUp(
+      cache: cache,
+      server: BackendMessageChanges(
+        invoke: (name, body) => BackendChatDataSource.invokeFunction(
+          Supabase.instance.client,
+          name,
+          body,
+          timeout: const Duration(seconds: 10),
+        ),
+      ),
+    );
+    context.teardowns.add(
+      dependencies.connection.addCatchUp(() async {
+        final List<CachedChatId> chats;
+        try {
+          chats = [
+            for (final chat in await cache.readChats())
+              if (BackendChatDataSource.chatIdOfCache(chat) != null) chat,
+          ];
+        } on Object catch (error, stackTrace) {
+          l.w(
+            'The catch-up could not list the cached chats: $error',
+            stackTrace,
+          );
+          return;
+        }
+        // Outcomes are reported by the catch-up itself (navigation events)
+        // and reach an open chat through its follow.
+        if (chats.isNotEmpty) await catchUp.run(chats);
+      }),
     );
   },
   // Its budgets follow the memory the platform grants the app (the

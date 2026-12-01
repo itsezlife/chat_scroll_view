@@ -245,9 +245,11 @@ Future<ChatDataSource> _loadCommentsWithShowcase() => CommentsDataSource.load(
 );
 
 // The demo backend's chat, over the client its initialization step started
-// (only with CHAT_SOURCE=backend), served from the message cache first.
+// (only with CHAT_SOURCE=backend), served from the message cache first and
+// brought up to date by each catch-up after a reconnect.
 ChatDataSourceLoader _loadBackend(Dependencies dependencies) =>
     () => BackendChatDataSource.connect(
       client: Supabase.instance.client,
       cache: dependencies.messageCache,
+      catchUp: dependencies.messageCatchUp,
     );

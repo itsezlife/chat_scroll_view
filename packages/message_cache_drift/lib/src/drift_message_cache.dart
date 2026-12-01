@@ -4,8 +4,9 @@ import 'package:content_model/content_model.dart';
 import 'package:drift/drift.dart';
 import 'package:message_cache_drift/src/message_cache_database.dart';
 
-/// The drift-backed [MessageCache]: messages, tombstones, complete spans and
-/// chat bounds in three SQLite tables ([MessageCacheDatabase]).
+/// The drift-backed [MessageCache]: messages, tombstones, complete spans,
+/// chat bounds and catch-up cursors in four SQLite tables
+/// ([MessageCacheDatabase]).
 ///
 /// The host opens the executor for its platform (a file on native, the
 /// sqlite3 WebAssembly build on the web; drift's `drift_flutter` opens
@@ -141,6 +142,44 @@ final class DriftMessageCache implements MessageCache {
   }
 
   @override
+  Future<String?> readCursor(CachedChatId chat) async {
+    _checkChat(chat);
+    final row = await (_db.select(
+      _db.catchUpCursors,
+    )..where((c) => c.chatId.equals(chat))).getSingleOrNull();
+    return row?.cursor;
+  }
+
+  @override
+  Future<void> writeCursor(CachedChatId chat, String cursor) async {
+    _checkChat(chat);
+    await _db
+        .into(_db.catchUpCursors)
+        .insertOnConflictUpdate(
+          CatchUpCursorsCompanion.insert(chatId: chat, cursor: cursor),
+        );
+  }
+
+  @override
+  Future<List<CachedChatId>> readChats() async {
+    final rows = await _db
+        .customSelect(
+          'SELECT chat_id FROM cached_messages '
+          'UNION SELECT chat_id FROM complete_spans '
+          'UNION SELECT chat_id FROM chat_bounds '
+          'UNION SELECT chat_id FROM catch_up_cursors',
+          readsFrom: {
+            _db.cachedMessages,
+            _db.completeSpans,
+            _db.chatBounds,
+            _db.catchUpCursors,
+          },
+        )
+        .get();
+    return [for (final row in rows) CachedChatId(row.read<String>('chat_id'))];
+  }
+
+  @override
   Future<void> clearChat(CachedChatId chat) async {
     _checkChat(chat);
     return _db.transaction(() async {
@@ -153,6 +192,9 @@ final class DriftMessageCache implements MessageCache {
       await (_db.delete(
         _db.chatBounds,
       )..where((b) => b.chatId.equals(chat))).go();
+      await (_db.delete(
+        _db.catchUpCursors,
+      )..where((c) => c.chatId.equals(chat))).go();
     });
   }
 
@@ -161,6 +203,7 @@ final class DriftMessageCache implements MessageCache {
     await _db.delete(_db.cachedMessages).go();
     await _db.delete(_db.completeSpans).go();
     await _db.delete(_db.chatBounds).go();
+    await _db.delete(_db.catchUpCursors).go();
   });
 
   Future<void> _upsert(CachedChatId chat, List<CachedMessage> messages) =>

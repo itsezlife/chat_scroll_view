@@ -21,15 +21,17 @@ final MessageCache cache = DriftMessageCache(
 
 ## Schema
 
-Three tables; times are microseconds since the epoch.
+Four tables; times are microseconds since the epoch.
 
 | Table | Key | Columns |
 | --- | --- | --- |
 | `cached_messages` | `chat_id`, `id` | `sender`, `created_at`, `updated_at`, `deleted` (a tombstone), `body` (the host's encoding of the rest) |
 | `complete_spans` | `chat_id`, `from_id` | `to_id`; disjoint, a write merges the spans it touches |
 | `chat_bounds` | `chat_id` | `oldest_id`, `newest_id`, `reached_oldest`, `reached_newest` |
+| `catch_up_cursors` | `chat_id` | `cursor`, the server's opaque catch-up cursor |
 
-Version 2 adds the index `cached_messages_updated` on (`chat_id`, `updated_at`).
+Version 2 adds the index `cached_messages_updated` on (`chat_id`, `updated_at`);
+version 3 adds `catch_up_cursors`.
 
 ## Migrations
 
@@ -62,7 +64,7 @@ A schema change:
 
 `MessageCacheContract.run` from `content_model/testing.dart` runs against an
 in-memory database; the migration tests check every schema version against
-the snapshots, the data kept from version 1 to 2, and the drop of a database
+the snapshots, the data kept from version 1 to 2 and 2 to 3, and the drop of a database
 no step leads from or whose step fails.
 
 ## Decisions

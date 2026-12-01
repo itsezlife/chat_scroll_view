@@ -1125,6 +1125,220 @@ class ChatBoundsCompanion extends UpdateCompanion<BoundsRow> {
   }
 }
 
+class $CatchUpCursorsTable extends CatchUpCursors
+    with TableInfo<$CatchUpCursorsTable, CursorRow> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  $CatchUpCursorsTable(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _chatIdMeta = const VerificationMeta('chatId');
+  @override
+  late final GeneratedColumn<String> chatId = GeneratedColumn<String>(
+    'chat_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  static const VerificationMeta _cursorMeta = const VerificationMeta('cursor');
+  @override
+  late final GeneratedColumn<String> cursor = GeneratedColumn<String>(
+    'cursor',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+  );
+  @override
+  List<GeneratedColumn> get $columns => [chatId, cursor];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'catch_up_cursors';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<CursorRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('chat_id')) {
+      context.handle(
+        _chatIdMeta,
+        chatId.isAcceptableOrUnknown(data['chat_id']!, _chatIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_chatIdMeta);
+    }
+    if (data.containsKey('cursor')) {
+      context.handle(
+        _cursorMeta,
+        cursor.isAcceptableOrUnknown(data['cursor']!, _cursorMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_cursorMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {chatId};
+  @override
+  CursorRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CursorRow(
+      chatId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chat_id'],
+      )!,
+      cursor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cursor'],
+      )!,
+    );
+  }
+
+  @override
+  $CatchUpCursorsTable createAlias(String alias) {
+    return $CatchUpCursorsTable(attachedDatabase, alias);
+  }
+}
+
+class CursorRow extends DataClass implements Insertable<CursorRow> {
+  /// The host's chat key.
+  final String chatId;
+
+  /// The server's cursor, never read by the cache.
+  final String cursor;
+  const CursorRow({required this.chatId, required this.cursor});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['chat_id'] = Variable<String>(chatId);
+    map['cursor'] = Variable<String>(cursor);
+    return map;
+  }
+
+  CatchUpCursorsCompanion toCompanion(bool nullToAbsent) {
+    return CatchUpCursorsCompanion(
+      chatId: Value(chatId),
+      cursor: Value(cursor),
+    );
+  }
+
+  factory CursorRow.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CursorRow(
+      chatId: serializer.fromJson<String>(json['chatId']),
+      cursor: serializer.fromJson<String>(json['cursor']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'chatId': serializer.toJson<String>(chatId),
+      'cursor': serializer.toJson<String>(cursor),
+    };
+  }
+
+  CursorRow copyWith({String? chatId, String? cursor}) =>
+      CursorRow(chatId: chatId ?? this.chatId, cursor: cursor ?? this.cursor);
+  CursorRow copyWithCompanion(CatchUpCursorsCompanion data) {
+    return CursorRow(
+      chatId: data.chatId.present ? data.chatId.value : this.chatId,
+      cursor: data.cursor.present ? data.cursor.value : this.cursor,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CursorRow(')
+          ..write('chatId: $chatId, ')
+          ..write('cursor: $cursor')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(chatId, cursor);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CursorRow &&
+          other.chatId == this.chatId &&
+          other.cursor == this.cursor);
+}
+
+class CatchUpCursorsCompanion extends UpdateCompanion<CursorRow> {
+  final Value<String> chatId;
+  final Value<String> cursor;
+  final Value<int> rowid;
+  const CatchUpCursorsCompanion({
+    this.chatId = const Value.absent(),
+    this.cursor = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CatchUpCursorsCompanion.insert({
+    required String chatId,
+    required String cursor,
+    this.rowid = const Value.absent(),
+  }) : chatId = Value(chatId),
+       cursor = Value(cursor);
+  static Insertable<CursorRow> custom({
+    Expression<String>? chatId,
+    Expression<String>? cursor,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (chatId != null) 'chat_id': chatId,
+      if (cursor != null) 'cursor': cursor,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CatchUpCursorsCompanion copyWith({
+    Value<String>? chatId,
+    Value<String>? cursor,
+    Value<int>? rowid,
+  }) {
+    return CatchUpCursorsCompanion(
+      chatId: chatId ?? this.chatId,
+      cursor: cursor ?? this.cursor,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (chatId.present) {
+      map['chat_id'] = Variable<String>(chatId.value);
+    }
+    if (cursor.present) {
+      map['cursor'] = Variable<String>(cursor.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CatchUpCursorsCompanion(')
+          ..write('chatId: $chatId, ')
+          ..write('cursor: $cursor, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$MessageCacheDatabase extends GeneratedDatabase {
   _$MessageCacheDatabase(QueryExecutor e) : super(e);
   $MessageCacheDatabaseManager get managers =>
@@ -1132,6 +1346,7 @@ abstract class _$MessageCacheDatabase extends GeneratedDatabase {
   late final $CachedMessagesTable cachedMessages = $CachedMessagesTable(this);
   late final $CompleteSpansTable completeSpans = $CompleteSpansTable(this);
   late final $ChatBoundsTable chatBounds = $ChatBoundsTable(this);
+  late final $CatchUpCursorsTable catchUpCursors = $CatchUpCursorsTable(this);
   late final Index cachedMessagesUpdated = Index(
     'cached_messages_updated',
     'CREATE INDEX cached_messages_updated ON cached_messages (chat_id, updated_at)',
@@ -1144,6 +1359,7 @@ abstract class _$MessageCacheDatabase extends GeneratedDatabase {
     cachedMessages,
     completeSpans,
     chatBounds,
+    catchUpCursors,
     cachedMessagesUpdated,
   ];
 }
@@ -1770,6 +1986,155 @@ typedef $$ChatBoundsTableProcessedTableManager =
       BoundsRow,
       PrefetchHooks Function()
     >;
+typedef $$CatchUpCursorsTableCreateCompanionBuilder =
+    CatchUpCursorsCompanion Function({
+      required String chatId,
+      required String cursor,
+      Value<int> rowid,
+    });
+typedef $$CatchUpCursorsTableUpdateCompanionBuilder =
+    CatchUpCursorsCompanion Function({
+      Value<String> chatId,
+      Value<String> cursor,
+      Value<int> rowid,
+    });
+
+class $$CatchUpCursorsTableFilterComposer
+    extends Composer<_$MessageCacheDatabase, $CatchUpCursorsTable> {
+  $$CatchUpCursorsTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get chatId => $composableBuilder(
+    column: $table.chatId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cursor => $composableBuilder(
+    column: $table.cursor,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $$CatchUpCursorsTableOrderingComposer
+    extends Composer<_$MessageCacheDatabase, $CatchUpCursorsTable> {
+  $$CatchUpCursorsTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get chatId => $composableBuilder(
+    column: $table.chatId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cursor => $composableBuilder(
+    column: $table.cursor,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $$CatchUpCursorsTableAnnotationComposer
+    extends Composer<_$MessageCacheDatabase, $CatchUpCursorsTable> {
+  $$CatchUpCursorsTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get chatId =>
+      $composableBuilder(column: $table.chatId, builder: (column) => column);
+
+  GeneratedColumn<String> get cursor =>
+      $composableBuilder(column: $table.cursor, builder: (column) => column);
+}
+
+class $$CatchUpCursorsTableTableManager
+    extends
+        RootTableManager<
+          _$MessageCacheDatabase,
+          $CatchUpCursorsTable,
+          CursorRow,
+          $$CatchUpCursorsTableFilterComposer,
+          $$CatchUpCursorsTableOrderingComposer,
+          $$CatchUpCursorsTableAnnotationComposer,
+          $$CatchUpCursorsTableCreateCompanionBuilder,
+          $$CatchUpCursorsTableUpdateCompanionBuilder,
+          (
+            CursorRow,
+            BaseReferences<
+              _$MessageCacheDatabase,
+              $CatchUpCursorsTable,
+              CursorRow
+            >,
+          ),
+          CursorRow,
+          PrefetchHooks Function()
+        > {
+  $$CatchUpCursorsTableTableManager(
+    _$MessageCacheDatabase db,
+    $CatchUpCursorsTable table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $$CatchUpCursorsTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $$CatchUpCursorsTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $$CatchUpCursorsTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> chatId = const Value.absent(),
+                Value<String> cursor = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => CatchUpCursorsCompanion(
+                chatId: chatId,
+                cursor: cursor,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String chatId,
+                required String cursor,
+                Value<int> rowid = const Value.absent(),
+              }) => CatchUpCursorsCompanion.insert(
+                chatId: chatId,
+                cursor: cursor,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $$CatchUpCursorsTableProcessedTableManager =
+    ProcessedTableManager<
+      _$MessageCacheDatabase,
+      $CatchUpCursorsTable,
+      CursorRow,
+      $$CatchUpCursorsTableFilterComposer,
+      $$CatchUpCursorsTableOrderingComposer,
+      $$CatchUpCursorsTableAnnotationComposer,
+      $$CatchUpCursorsTableCreateCompanionBuilder,
+      $$CatchUpCursorsTableUpdateCompanionBuilder,
+      (
+        CursorRow,
+        BaseReferences<_$MessageCacheDatabase, $CatchUpCursorsTable, CursorRow>,
+      ),
+      CursorRow,
+      PrefetchHooks Function()
+    >;
 
 class $MessageCacheDatabaseManager {
   final _$MessageCacheDatabase _db;
@@ -1780,4 +2145,6 @@ class $MessageCacheDatabaseManager {
       $$CompleteSpansTableTableManager(_db, _db.completeSpans);
   $$ChatBoundsTableTableManager get chatBounds =>
       $$ChatBoundsTableTableManager(_db, _db.chatBounds);
+  $$CatchUpCursorsTableTableManager get catchUpCursors =>
+      $$CatchUpCursorsTableTableManager(_db, _db.catchUpCursors);
 }
