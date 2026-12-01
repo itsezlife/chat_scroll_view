@@ -1,5 +1,35 @@
 ## Unreleased
 
+### Cache-first history
+- **ADDED**: `CachedChatHistory.applyCatchUp` and `followCatchUp`: a catch-up of the
+  chat (`MessageCatchUp` in `content_model`) brings the loaded window up to
+  date. Applied changes refetch only the loaded chunks holding a changed
+  id, from the cache and with no refresh, and a newer id at the chat's end
+  moves it; too far refetches every loaded chunk, served from the cache
+  (rows kept) and refreshed as shown; the other outcomes change nothing.
+
+- `CachedChatHistory.showsUnconfirmed`: a row of the chat's own that shows
+  a change the server has not confirmed (a pending edit) is not written to
+  the cache when the chat updates it, so the cache keeps the server's
+  version, which a refused or cancelled edit goes back to; the host hands
+  the row to `rememberMessages` once the server applied the change. A
+  server fetch or refresh is written as before. Before, a pending edit's row
+  was cached as if the server held it.
+
+- `CachedChatHistory`, a mixin on `ChatDataSource`: the source implements
+  `fetchFromServer` and turns on a `MessageCache` with `useMessageCache`. A
+  span the cache holds whole is answered from it at once (offline, after a
+  restart) and refreshed from the server behind; a refresh that finds the
+  server's span different rewrites it and refetches the span's loaded chunks
+  from the cache, so edits show and missing ids go absent as deletes. Other
+  spans go to the server and are written back. The cache keeps only what the
+  server has (provisional and held rows never), follows the chat's own
+  confirmed inserts, updates and removals, and the known span
+  (`restoreBoundsFromCache`); `rememberMessages` for silent upserts,
+  `cachedMessages` for an open window. A cache that fails is reported
+  (`CachedChatHistoryOp`, category `navigation`) and never fails a fetch.
+  Moved from `chat_ui`.
+
 ### Refreshing part of the data
 - **ADDED**: `ChatDataSource.invalidateRange(fromId, toId)` marks only the
   loaded chunks of the range stale, as `invalidate` does for all of them:

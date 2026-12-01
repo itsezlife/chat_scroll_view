@@ -15,7 +15,6 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_message_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
-import 'package:chat_ui/chat_ui.dart' show CachedChatHistory;
 import 'package:content_assets/content_assets.dart'
     show ContentKeyMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';

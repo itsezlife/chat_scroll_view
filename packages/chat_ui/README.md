@@ -67,45 +67,6 @@ ConnectionStatusLine(
 );
 ```
 
-## The chat's history from the device
-
-A chat already read opens and scrolls without a connection, and after a
-restart: its source serves the history from the device's `MessageCache`
-(`content_model`; `message_cache_drift` is the SQLite one) first and
-refreshes it from the server behind. The source mixes in `CachedChatHistory`,
-implements `fetchFromServer` in place of `fetchRange`, and turns the cache on
-with the host's message codec:
-
-```dart
-class MyChatSource extends ChatDataSource with CachedChatHistory {
-  @override
-  Future<List<IChatMessage>> fetchFromServer({
-    required int fromId,
-    required int toId,
-  }) => api.loadMessages(fromId, toId);
-}
-
-final source = MyChatSource()
-  ..useMessageCache(cache, chat: CachedChatId('chat.42'), codec: codec);
-```
-
-| The cache holds the span | `fetchRange` |
-| --- | --- |
-| whole, every row decodes | answers from the cache at once; refreshes from the server behind, and a change rewrites the cache and refetches the span's loaded chunks from it |
-| not whole, a row does not decode, the cache fails | asks the server and writes its answer back; a server failure fails the fetch |
-
-The cache keeps only messages the server has: never a provisional or held
-row. It follows the chat's own confirmed inserts, updates and removals; a
-message the source upserts silently (a realtime one) goes through
-`rememberMessages`. The known span is kept, and `restoreBoundsFromCache`
-seeds it for a launch that cannot reach the server.
-
-After a reconnect the host's `MessageCatchUp` (`content_model`) writes
-what changed on the server into the cache; `followCatchUp(catchUp)` lets
-the open chat show it (`applyCatchUp`): the loaded chunks holding a
-changed id are refetched from the cache, and a catch-up too far behind
-refetches every loaded chunk, which the refresh above revalidates.
-
 ## Opening a page with its content
 
 A chat should slide in with its messages already laid out, never as an

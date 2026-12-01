@@ -2,8 +2,10 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:math' as math;
 
-import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_ui/src/message_cache/cached_chat_history_op.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_data_source.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_mutations.dart';
+import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_common.dart';
+import 'package:chat_scroll_view/src/message_cache/cached_chat_history_op.dart';
 import 'package:content_model/content_model.dart';
 
 /// A [ChatDataSource] whose history is served from the device's

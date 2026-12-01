@@ -9,7 +9,6 @@ import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_open_window.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
-import 'package:chat_ui/chat_ui.dart' show CachedChatHistory;
 import 'package:content_model/content_model.dart'
     show CachedChatId, MessageCache, MessageCatchUp;
 import 'package:flutter/foundation.dart'

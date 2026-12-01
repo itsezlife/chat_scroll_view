@@ -82,7 +82,9 @@ step) or a step that fails is dropped and made anew**; the host is told
 executor (a file on a background isolate on native platforms; drift's
 WebAssembly build on the web).
 
-### Cache first, then refresh (`chat_ui`, `CachedChatHistory`)
+### Cache first, then refresh (`chat_scroll_view`, `CachedChatHistory`)
+
+*Amendment 2026-12-02: the mixin moved from `chat_ui` to the root package, beside `ChatDataSource`. It is headless data-source behaviour, not UI; its behaviour is unchanged.*
 
 A mixin on `ChatDataSource`: the source implements `fetchFromServer`, and
 `fetchRange` becomes:
@@ -217,7 +219,7 @@ update sequence, so it keeps a **change cursor** per chat instead:
 | Server | `messages.changed_at` (set by a trigger on every insert and update, `edit_message`'s included), `message_tombstones` (a trigger on delete; a row flagged `DELETED` counts as a delete), `changes_since(chat, cursor)` answering each message's latest change since `(changed_at, id)`, oldest first, or **too far** with the chat's present cursor (no cursor; one from before the tombstone purge horizon; more than 500 changes) |
 | Seam | `MessageCache.readCursor` / `writeCursor` (opaque) and `readChats`; drift schema **version 3** adds `catch_up_cursors`, a table of its own beside `chat_bounds` (the bounds are rewritten on every boundary change of an open chat; the cursor only by a catch-up) |
 | Engine | `MessageCatchUp` (`content_model`): per chat, ask, `put` / `delete` each message's last change, then write the cursor (rows first: a run cut short repeats harmlessly); runs one at a time; open chats `follow` their chat |
-| Window | `CachedChatHistory.applyCatchUp` / `followCatchUp` (`chat_ui`) |
+| Window | `CachedChatHistory.applyCatchUp` / `followCatchUp` (`chat_scroll_view`) |
 | Trigger | the example's `DemoConnection.addCatchUp`: at launch online and on each reconnect, a `ConnectionMonitor` catch-up begun before the server link reports up (Updating), ended when the run ends; the acted catch-up stays for the demo sources |
 
 Outcomes, one policy (the engine's table, table-tested):
