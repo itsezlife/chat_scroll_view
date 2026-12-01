@@ -425,3 +425,42 @@ tested once. A held edit job committed when the send is answered (two
 states to restore, and a send killed during its call could not tell
 whether to fold). Folding after a send's call (the idempotent replay would
 silently drop the edit).
+
+## Amendment (2026-12-02, proposed): the action log
+
+Offline-first spec, ticket O5 (`.scratch/offline-first/spec.md`, research
+`telegram-research.md` A.4, gap 5 / T5). Android and iOS keep the small
+state changes (delete, clear history, archive, pin chat; iOS also
+reactions, read state, mute, drafts) as durable coalescing operations that
+apply locally at once and drop a server error silently; iOS reverts a
+reaction (`TelegramCore/Sources/State/MessageReactions.swift:686-715`).
+Android debounces the read mark 5 s and desktop 3 s, coalesced to the
+highest id (`MessagesController.java:14840-14858`,
+`data/data_histories.cpp:40,302-329`); desktop holds a draft 1 s.
+
+**Kind × trigger** (one policy, `ChatActionPolicy`; table tests
+`packages/chat_outbox/test/actions/chat_action_policy_test.dart` and
+`chat_actions_test.dart` over the real engine; the demo's
+`example/test/features/chat/outbox/demo_action_log_test.dart`):
+
+| Kind (target) | Online | Offline | Restart | Server refuses | Newer one of the kind and target |
+| --- | --- | --- | --- | --- | --- |
+| delete (message) | row gone at once; sent; `applied` | pending, sent once online with the same key | read back; the host hides the row again | dropped silently (row stays gone until reread) | queued: replaced; in call: behind |
+| read mark (chat) | held 3 s, then one call with the highest | held, then pending; sent once online | a held one is journaled at dispose; read back, counted over the server's mark | dropped silently | not above the pending one: ignored; else as delete |
+| reaction (message) | sent | pending | read back | reverted to the base | the whole set, latest wins, the first base kept |
+| clear history, mute, archive, pin chat (chat) | sent | pending | read back | dropped silently | latest wins |
+| draft (chat) | held 1 s | pending | read back | dropped silently | latest wins |
+| any on the user's message on its way | waits for its send | waits | waits | — | — |
+| any on the user's message on its way | its send cancelled | `dropped`, no call | | | |
+| delete of a message | other kinds queued on it | dropped | | | |
+
+| Area | Decision |
+| --- | --- |
+| Home | `chat_outbox`: `ChatOutbox.actions(onSettled:, policy:)` makes `ChatActions` beside `ChatEdits`, over the same engine (no second queue); the host's `ChatActionSender` registers as publisher `chat.action`. |
+| Record | `PendingActionRecord` version 2 holds the new kinds (`delete`, `readMark`, `reaction`, `clearHistory`, `mute`, `archive`, `pinChat`, `draft`); an edit is still written as version 1. Target `s:<id>` / `c:<clientMessageId>` for a message, `chat` for the chat. A delete's payload is one byte (for everyone or not), a read mark's the id as 8 bytes, the other kinds' the host's bytes (`ChatAction.state`). |
+| Order | Group `chat.action:<chat>:<target>`: a message's actions share its edits' line, so a delete waits for an edit in its call. The host cancels a pending edit of a message it deletes (O4). |
+| Delay | A held action is in memory until its window ends (from the first of a burst), `flush`, or `dispose`: a kill inside the window loses it, as Android's in-memory read task does; iOS persists at once. |
+| Not an action | A delete of a message still on its way cancels its send (`ChatOutbox.delete`); only when its answer is out does a delete also go in the log, which waits for the send and is dropped if the cancel wins. |
+| Example | The demo and the backend chat delete through the log (the demo's server after `editLatency`, unreachable while cut, script `rejectDelete`); the backend chat's read mark goes through the log (the screen's own 500 ms debounce removed; a pending mark counts over the stored one at open). Backend: Edge Function `delete_message` (soft delete, the DELETED flag; idempotent; own messages only, `forbidden` otherwise) and migration `20261204000000_message_soft_delete.sql` (the chat list preview leaves a deleted newest message); not applied. The demo sources' T7 history changes are recorded when the server applies the delete. Reactions, clear history, mute, archive, pin chat and drafts sync do not exist in the example: their kinds and rules are ready, no host wiring. |
+| Message cache | A removal through `removeMessages` tombstones the row in the cache at once (local first); a refused delete is corrected by the next refresh of its span. |
+| Diagnostics | `actionQueued`, `actionAttempt`, `actionApplied`, `actionRejected`, `actionUnreachable`, `actionDiscarded`, `actionsRestored`, `actionRecordUnreadable`; none carries an action's bytes. |
