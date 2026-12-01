@@ -8,7 +8,7 @@ import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:flutter/foundation.dart'
-    show Listenable, ValueChanged, VoidCallback;
+    show Listenable, ValueChanged, ValueListenable, ValueNotifier, VoidCallback;
 import 'package:meta/meta.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -155,9 +155,15 @@ class BackendChatDataSource extends ChatDataSource {
 
   final _reconnectGapListeners = <ValueChanged<RealtimeReconnectGap>>[];
 
-  /// Whether the channel is subscribed; `false` before the first subscribe
-  /// and after a drop.
-  bool _realtimeLive = false;
+  /// Whether the live channel is subscribed: `false` before the first
+  /// subscribe and after a drop, `true` again once a resubscribe lands. Null
+  /// without a realtime subscription. The chat's connection link reads it.
+  ValueListenable<bool>? get realtimeLive =>
+      _channel == null ? null : _$realtimeLive;
+  final ValueNotifier<bool> _$realtimeLive = ValueNotifier(false);
+
+  bool get _realtimeLive => _$realtimeLive.value;
+  set _realtimeLive(bool live) => _$realtimeLive.value = live;
 
   /// The drop of the live channel not yet consumed by a resubscribe, with
   /// [newestKnownId] at that moment (`null` for an empty chat); `null` when
@@ -646,6 +652,8 @@ class BackendChatDataSource extends ChatDataSource {
       _channel = null;
     }
     _readElsewhere.dispose();
+    // A second dispose finds it disposed already.
+    if (!isDisposed) _$realtimeLive.dispose();
     _reconnectGapListeners.clear();
     super.dispose();
   }

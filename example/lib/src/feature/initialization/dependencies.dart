@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/deferred_library
 import 'package:chat_scroll_view_example/src/features/chat/data/giphy_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
@@ -263,6 +264,10 @@ class Dependencies {
   /// The outgoing messages of every chat: the outbox, its fake server, each
   /// chat's binding (`DemoOutbox.chat`).
   late final DemoOutbox outbox;
+
+  /// The app's connection status (waiting for network, connecting,
+  /// updating, online) and what the headers show of it.
+  late final DemoConnection connection;
 
   /// The transfer engine the outbox's jobs run in, for a debug panel; null
   /// when the environment gave the outbox a fake.

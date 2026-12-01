@@ -2,6 +2,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart'
     show MediaMenuReach;
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart' show ConnectionGrace;
 import 'package:flutter/foundation.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;
 import 'package:panel_shell/panel_shell.dart';
@@ -111,6 +112,11 @@ sealed class AppPlatformPolicy {
   /// chrome: the Android rows and glass for [ChromeInkKind.ripple], the
   /// pointer menu's rows and card for [ChromeInkKind.pointer].
   ChromeInkKind get inkKind;
+
+  /// How long a connection status waits before the header tells it: 0.3 s
+  /// on a phone; 1 s in a desktop app, never in its first 3 s and never
+  /// "Updating"; 0.4 s in a browser, never in its first 2 s.
+  ConnectionGrace get connectionGrace;
 }
 
 /// A phone: a pack sheet is a bottom sheet, removals are done behind Undo
@@ -150,6 +156,9 @@ final class AppPlatformPolicy$Mobile extends AppPlatformPolicy {
   @override
   Set<MediaItemAction> get fileRowActions =>
       android ? const {MediaItemAction.share} : const {};
+
+  @override
+  ConnectionGrace get connectionGrace => ConnectionGrace.mobile;
 
   @override
   ChromeInkKind get inkKind =>
@@ -212,6 +221,10 @@ final class AppPlatformPolicy$Desktop extends AppPlatformPolicy {
 
   @override
   ChromeInkKind get inkKind => ChromeInkKind.pointer;
+
+  @override
+  ConnectionGrace get connectionGrace =>
+      web ? ConnectionGrace.web : ConnectionGrace.desktop;
 
   @override
   bool operator ==(Object other) =>

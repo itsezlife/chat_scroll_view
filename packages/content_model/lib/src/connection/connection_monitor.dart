@@ -14,7 +14,9 @@ import 'package:listen/listen.dart';
 /// app needs now (a realtime channel, an in-process server's reachability);
 /// with none open the network alone decides. A feeder reports its link down
 /// when its connection drops and up once it is back; the monitor does not
-/// guess a link's state from the network.
+/// guess a link's state from the network. A source that catches up after
+/// its link comes back begins the catch-up before it reports the link up:
+/// the other way round, the status reads online for an instant between.
 ///
 /// Notifies once per change of [value]. After [dispose] it is silent and
 /// every command, its links' and catch-ups' included, does nothing.

@@ -80,6 +80,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_bottom_c
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_dialogs.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_draft_preview_bubble.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_search_bar.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_title_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/date_separator.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_backend_error.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
@@ -238,6 +239,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// into the chat, and the message source it keeps for the app's run.
   /// Null for a chat whose own backend sends.
   DemoOutboxChat? _outboxChat;
+
+  /// Closes the backend chat's link on the app's connection status; null
+  /// for any other chat.
+  VoidCallback? _closeConnectionLink;
 
   /// The transport the link previews are fetched through; closed with the
   /// screen.
@@ -1033,6 +1038,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     if (_dataSource case final BackendChatDataSource source) {
       source.removeReconnectGapListener(_onReconnectGap);
     }
+    _closeConnectionLink?.call();
     _outboxChat?.detach();
     _disposeOwnSource();
     _messageMenu = null;
@@ -1229,6 +1235,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       );
       if (backend case final BackendChatDataSource source) {
         source.addReconnectGapListener(_onReconnectGap);
+        // The app is connecting while the chat's live channel is down.
+        if (source.realtimeLive case final live?) {
+          _closeConnectionLink?.call();
+          _closeConnectionLink = widget.dependencies.connection.followLink(
+            live,
+          );
+        }
       }
       switch (openPosition) {
         case MessageOpenPosition(
@@ -2445,6 +2458,40 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                   ),
                 );
               },
+            ),
+          ),
+        ),
+        // The chat's title and, while the app is not online, the
+        // connection's status under it: below the demo's toolbar, which
+        // leaves a phone no room beside it. Hidden while the search or the
+        // selection bar holds the top.
+        Positioned(
+          top: 0,
+          left: 12,
+          right: 12,
+          child: ValueListenableBuilder<double>(
+            valueListenable: insets.chromeTop,
+            builder: (context, chromeTop, child) => Padding(
+              padding: EdgeInsets.only(top: chromeTop + 56),
+              child: child,
+            ),
+            child: ListenableBuilder(
+              listenable: _selection,
+              builder: (context, _) => ValueListenableBuilder<bool>(
+                valueListenable: search.select(
+                  (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
+                ),
+                builder: (context, searchOpen, _) =>
+                    searchOpen || _selection.isSelectionMode
+                    ? const SizedBox.shrink()
+                    : Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: ChatTitleHeader(
+                          title: widget.title,
+                          status: widget.dependencies.connection.status,
+                        ),
+                      ),
+              ),
             ),
           ),
         ),

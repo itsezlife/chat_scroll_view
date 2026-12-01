@@ -87,6 +87,7 @@ const _steps = [
   'Follow the device',
   'Compose the media pipeline',
   'Open the outbox',
+  'Follow the connection',
   'Open the asset cache',
   'Follow the pause policies',
   'Load the emoji catalogue',

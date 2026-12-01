@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (connection strings)
+
+- `ConnectionStrings` (`ChromeStrings.connection`,
+  `ChromeStringsScope.connectionOf`): "Waiting for network…",
+  "Connecting…" and "Updating…", the lines a header shows while the app is
+  not online; English and Russian in the presets. `ChromeStrings` takes the
+  group as a required argument: a host that builds its own strings adds it.
+
 ### Added (listenable bridge)
 
 - `ListenableBridge` and `ValueListenableBridge<T>`: a pure-Dart

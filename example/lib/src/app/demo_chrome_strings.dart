@@ -321,6 +321,11 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     fileOpenWith: 'ОТКРЫТЬ В',
     fileCancel: 'ОТМЕНА',
   ),
+  connection: const ConnectionStrings(
+    waitingForNetwork: 'Ожидание сети…',
+    connecting: 'Соединение…',
+    updating: 'Обновление…',
+  ),
   semantics: SemanticsStrings(
     panelOpened: 'Панель открыта',
     panelClosed: 'Панель закрыта',

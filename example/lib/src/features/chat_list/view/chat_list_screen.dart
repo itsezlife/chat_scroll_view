@@ -4,6 +4,9 @@ import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.
 import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_tile.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/view/journal_page.dart';
+import 'package:chat_ui/chat_ui.dart' show ConnectionStatusLine;
+import 'package:content_model/content_model.dart' show ConnectionStatus;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 /// The page a chat is opened from: a list of chats, each pushing [chat] with
@@ -23,8 +26,13 @@ class ChatListScreen extends StatelessWidget {
     required this.chat,
     this.entries = demoEntries,
     this.journal,
+    this.connection,
     super.key,
   });
+
+  /// The connection status the title gives way to while the app is not
+  /// online; the title stays without one.
+  final ValueListenable<ConnectionStatus>? connection;
 
   /// The diagnostics journal the Logs action opens; no action when null.
   final DiagnosticsJournal? journal;
@@ -109,7 +117,17 @@ class ChatListScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: const Text('Chats'),
+      title: switch (connection) {
+        final status? => ConnectionStatusLine(
+          status: status,
+          // The app bar's title style, for the status as for the title.
+          style:
+              Theme.of(context).appBarTheme.titleTextStyle ??
+              Theme.of(context).textTheme.titleLarge,
+          child: const Text('Chats'),
+        ),
+        null => const Text('Chats'),
+      },
       actions: [
         if (journal case final journal?)
           IconButton(
