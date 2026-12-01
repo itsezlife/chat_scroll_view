@@ -71,6 +71,8 @@ import 'feature/initialization/listener_errors_test.dart'
     as listener_errors_test;
 import 'features/chat/animated_emoji_pack_test.dart'
     as animated_emoji_pack_test;
+import 'features/chat/backend_message_cache_test.dart'
+    as backend_message_cache_test;
 import 'features/chat/bundled_packs_test.dart' as bundled_packs_test;
 import 'features/chat/capabilities/capabilities_switcher_test.dart'
     as capabilities_switcher_test;
@@ -749,6 +751,10 @@ void main() {
   group(
     'features/chat/joined_collection_source_test.dart',
     joined_collection_source_test.main,
+  );
+  group(
+    'features/chat/backend_message_cache_test.dart',
+    backend_message_cache_test.main,
   );
   group('features/chat/bundled_packs_test.dart', bundled_packs_test.main);
   group(

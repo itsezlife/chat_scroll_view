@@ -1486,28 +1486,59 @@ abstract class ChatDataSource {
     // — the retry step lives on [ChatRangeFetch]).
     _rangeFetch.resetRetryStep();
     for (final chunk in _chunks.values) {
-      // Don't overwrite a chunk that is already dirty (or fetching after a
-      // cancelFetch race) — the goal is "mark stale", not "reset to a
-      // particular flag set".
-      if (chunk.status.isValid || chunk.status.isError) {
-        chunk.status = chunk.status
-            .remove(ChatMessageStatus.error)
-            .add(ChatMessageStatus.dirty);
-        changed = true;
-      }
-      if (chunk.failedAttempts != 0 || chunk.lastError != null) {
-        chunk
-          ..failedAttempts = 0
-          ..lastError = null;
-        changed = true;
-      }
-      // Clear the absent mask so the re-fetch can re-confirm (or refute)
-      // each slot's absent status. A restored message must not be suppressed
-      // by a stale absent flag from a previous fetch cycle.
-      // Unconditional: clearAbsentMask is O(1) and idempotent.
-      chunk.clearAbsentMask();
+      if (_markStale(chunk)) changed = true;
     }
     if (changed) notifyDataChanged();
+  }
+
+  /// Marks the loaded chunks of `[fromId, toId]` stale, as [invalidate] does
+  /// for every loaded chunk: each is refetched on the next pass if it is in
+  /// range, its rows stay in place until the answer lands, and its absent
+  /// marks are cleared.
+  ///
+  /// For a source that learned that part of its data changed (a background
+  /// refresh of a span it served from a local copy found the server's
+  /// different), so only that part is fetched again. Unlike [invalidate] it
+  /// cancels no fetch in flight and keeps the retry backoff: a chunk being
+  /// fetched is left alone, since its answer is on its way. Notifies once
+  /// when a chunk changed, not at all otherwise.
+  void invalidateRange(int fromId, int toId) {
+    if (_disposed || toId < fromId) return;
+    var changed = false;
+    final last = ChatScrollChunk.chunkOf(toId);
+    for (var index = ChatScrollChunk.chunkOf(fromId); index <= last; index++) {
+      final chunk = _chunks[index];
+      if (chunk == null || chunk.status.isFetching) continue;
+      if (_markStale(chunk)) changed = true;
+    }
+    if (changed) notifyDataChanged();
+  }
+
+  /// Marks [chunk] dirty for a refetch, resets its failure count and clears
+  /// its absent marks; whether its status or failure state changed.
+  bool _markStale(ChatScrollChunk chunk) {
+    var changed = false;
+    // Don't overwrite a chunk that is already dirty (or fetching after a
+    // cancelFetch race) — the goal is "mark stale", not "reset to a
+    // particular flag set".
+    if (chunk.status.isValid || chunk.status.isError) {
+      chunk.status = chunk.status
+          .remove(ChatMessageStatus.error)
+          .add(ChatMessageStatus.dirty);
+      changed = true;
+    }
+    if (chunk.failedAttempts != 0 || chunk.lastError != null) {
+      chunk
+        ..failedAttempts = 0
+        ..lastError = null;
+      changed = true;
+    }
+    // Clear the absent mask so the re-fetch can re-confirm (or refute)
+    // each slot's absent status. A restored message must not be suppressed
+    // by a stale absent flag from a previous fetch cycle.
+    // Unconditional: clearAbsentMask is O(1) and idempotent.
+    chunk.clearAbsentMask();
+    return changed;
   }
 
   /// Force an immediate re-fetch of the chunk containing [messageId],

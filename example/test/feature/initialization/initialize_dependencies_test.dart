@@ -82,6 +82,7 @@ const _steps = [
   'Connect the backend',
   'Open the bytes store',
   'Load the stores',
+  'Open the message cache',
   'Start the media decoders',
   'Load the corpus and Giphy',
   'Follow the device',
@@ -1088,9 +1089,29 @@ void main() {
         await fetch(dependencies);
 
         expect(dependencies.glyphCache, isNull);
+        expect(dependencies.messageCache, isNull);
         expect(await files(), isEmpty);
       },
     );
+
+    test('keep the message cache in a SQLite file of its folder', () async {
+      final dependencies = await create(diskCache: true);
+      final cache = dependencies.messageCache!;
+      const chat = CachedChatId('backend.1');
+
+      await cache.write(chat, 0, 63, [
+        CachedMessage(
+          id: 1,
+          sender: 's',
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+          body: '{}',
+        ),
+      ]);
+
+      expect((await cache.read(chat, 0, 63)).complete, isTrue);
+      expect(await files(), contains('/message_cache/messages.sqlite'));
+    });
   });
 
   group('the stickers and GIF page sources', () {

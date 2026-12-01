@@ -1125,8 +1125,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // Only the server-backed source persists read state; the bundled
       // sources open without a stored last-read.
       final lastRead = switch (backend) {
-        final BackendChatDataSource source =>
-          await source.getLastReadMessageId(),
+        final BackendChatDataSource source => await _readMarkOf(source),
         CommentsDataSource() => null,
         _ => null,
       };
@@ -1321,6 +1320,22 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
     if (!mounted) return;
     setState(() => _loading = false);
+  }
+
+  /// The stored read mark of [source]'s chat, or null when the server cannot
+  /// be reached: a chat opened from the device's copy offline opens at its
+  /// saved reading position, without an unread separator.
+  static Future<int?> _readMarkOf(BackendChatDataSource source) async {
+    try {
+      return await source.getLastReadMessageId();
+    } on Object catch (error, stackTrace) {
+      dev.log(
+        'Read mark unreachable; opening without one',
+        error: error,
+        stackTrace: stackTrace,
+      );
+      return null;
+    }
   }
 
   void _onPillBaselineChanged() {

@@ -2,6 +2,19 @@
 
 ## [Unreleased]
 
+- `CachedChatHistory`, a mixin on `ChatDataSource`: the source implements
+  `fetchFromServer` and turns on a `MessageCache` with `useMessageCache`. A
+  span the cache holds whole is answered from it at once (offline, after a
+  restart) and refreshed from the server behind; a refresh that finds the
+  server's span different rewrites it and refetches the span's loaded chunks
+  from the cache, so edits show and missing ids go absent as deletes. Other
+  spans go to the server and are written back. The cache keeps only what the
+  server has (provisional and held rows never), follows the chat's own
+  confirmed inserts, updates and removals, and the known span
+  (`restoreBoundsFromCache`); `rememberMessages` for silent upserts,
+  `cachedMessages` for an open window. A cache that fails is reported
+  (`CachedChatHistoryOp`, category `navigation`) and never fails a fetch.
+
 - `ConnectionStatusLine`: a header's line that says "Waiting for
   network…", "Connecting…" or "Updating…" (the chrome's
   `ConnectionStrings`) in place of its child, the chat's subtitle or the

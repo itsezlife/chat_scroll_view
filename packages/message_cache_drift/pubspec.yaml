@@ -1,0 +1,28 @@
+name: message_cache_drift
+description: >
+  The drift-backed MessageCache: the chats' messages in SQLite on native
+  platforms and the web, dropped and refilled when a migration fails.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  content_model:
+    path: ../content_model
+  # Pinned with drift_dev: drift_dev 2.34.0 is the last release on the
+  # analyzer the workspace resolves (freezed in the example holds it below
+  # 13), and its `make-migrations` does not compile against later drift
+  # 2.34 releases. Raise both together once the analyzer moves.
+  drift: 2.34.0
+
+dev_dependencies:
+  build_runner: ^2.15.1
+  # The generated tables, and `make-migrations` for the schema snapshots
+  # and the migration tests (see the README).
+  drift_dev: 2.34.0
+  # MessageCacheContract is written with package:test; the tests open
+  # in-memory databases through drift's native executor.
+  test: ^1.25.0

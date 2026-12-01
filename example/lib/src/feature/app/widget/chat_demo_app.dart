@@ -44,6 +44,7 @@ class ChatDemoApp extends StatefulWidget {
   /// {@macro chat_demo_app}
   const ChatDemoApp({
     this.chatDataSourceLoader,
+    this.chatDataSourceFor,
     this.softKeyboard = const PlatformSoftKeyboard(),
     this.presentationPolicy,
     this.start = DemoStart.chat,
@@ -62,6 +63,9 @@ class ChatDemoApp extends StatefulWidget {
       'showcase' => _loadShowcase,
       'comments+showcase' => _loadCommentsWithShowcase,
       'sizes' => _loadSizeMix,
+      _ => null,
+    },
+    chatDataSourceFor: switch (DemoConfig.chatSource) {
       'backend' => _loadBackend,
       _ => null,
     },
@@ -77,6 +81,12 @@ class ChatDemoApp extends StatefulWidget {
   /// Replaces the bundled message source; see
   /// [WidgetChatScreen.dataSourceLoader]. The app leaves this null.
   final ChatDataSourceLoader? chatDataSourceLoader;
+
+  /// Replaces the bundled message source with one made over the app's
+  /// [Dependencies] (the backend chat, over the message cache), when
+  /// [chatDataSourceLoader] is null.
+  final ChatDataSourceLoader Function(Dependencies dependencies)?
+  chatDataSourceFor;
 
   /// The soft keyboard's readings and commands; a test passes a fake.
   final SoftKeyboardPort softKeyboard;
@@ -168,6 +178,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         DemoStart.chat => _chat(context),
         DemoStart.chatList => ChatListScreen(
           journal: _dependencies.journal,
+          clearMessageCache: _dependencies.messageCache?.clear,
           connection: _dependencies.connection.status,
           chat: (context, entry) => _chat(
             context,
@@ -190,7 +201,9 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
   }) => ViewerBackdropZoom(
     child: WidgetChatScreen(
       dependencies: _dependencies,
-      dataSourceLoader: widget.chatDataSourceLoader,
+      dataSourceLoader:
+          widget.chatDataSourceLoader ??
+          widget.chatDataSourceFor?.call(_dependencies),
       softKeyboard: widget.softKeyboard,
       presentationPolicy: widget.presentationPolicy,
       kind: kind,
@@ -232,6 +245,9 @@ Future<ChatDataSource> _loadCommentsWithShowcase() => CommentsDataSource.load(
 );
 
 // The demo backend's chat, over the client its initialization step started
-// (only with CHAT_SOURCE=backend).
-Future<ChatDataSource> _loadBackend() =>
-    BackendChatDataSource.connect(client: Supabase.instance.client);
+// (only with CHAT_SOURCE=backend), served from the message cache first.
+ChatDataSourceLoader _loadBackend(Dependencies dependencies) =>
+    () => BackendChatDataSource.connect(
+      client: Supabase.instance.client,
+      cache: dependencies.messageCache,
+    );

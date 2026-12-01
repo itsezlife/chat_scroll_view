@@ -23,6 +23,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stac
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_setup.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_setup.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/environment_specific/message_cache_file.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
@@ -42,6 +43,8 @@ import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:http_bytes_cache/http_bytes_cache.dart' show BytesDiagnostics;
 import 'package:kv_shared_preferences/kv_shared_preferences.dart';
 import 'package:l/l.dart';
+import 'package:message_cache_drift/message_cache_drift.dart'
+    show DriftMessageCache;
 import 'package:mpx/mpx.dart';
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart';
@@ -236,6 +239,35 @@ _dependencySteps = <String, _InitializationStep>{
     context
       ..chatServer = stores.chatServer
       ..packSeed = stores.packSeed;
+  },
+  // Disposable: a migration it cannot take drops it, and the chats fill it
+  // again from the server.
+  'Open the message cache': (dependencies, context) async {
+    final directory = await _cacheDirectory(
+      context.environment,
+      'message_cache',
+    );
+    final cache = switch (directory) {
+      final directory? => await $openMessageCache(
+        directory,
+        onDropped: (from, to, error, stackTrace) => l.w(
+          'Message cache at schema $from dropped for $to: '
+          '${error ?? 'no step leads there'}',
+          stackTrace,
+        ),
+      ),
+      null => null,
+    };
+    dependencies.messageCache = switch (cache) {
+      final DriftMessageCache drift =>
+        context.teardowns.ownAsync<DriftMessageCache>(
+          drift,
+          (cache) => cache.close(),
+          what: 'the message cache',
+          afterDependents: true,
+        ),
+      final other => other,
+    };
   },
   // The memory pressure is shared with the glyph atlas. The texture host
   // (ADR 043) is behind its switch: off, or where the platform has none,

@@ -6,7 +6,12 @@ import 'dart:math' as math;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/chat_message_cache_codec.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/chat_open_window.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
+import 'package:chat_ui/chat_ui.dart' show CachedChatHistory;
+import 'package:content_model/content_model.dart'
+    show CachedChatId, MessageCache;
 import 'package:flutter/foundation.dart'
     show Listenable, ValueChanged, ValueListenable, ValueNotifier, VoidCallback;
 import 'package:meta/meta.dart';
@@ -58,7 +63,20 @@ typedef RealtimeReconnectGap = ({
 /// starts at the newest id that re-read saw, so no missed span is reported
 /// twice. A reconnect with nothing new, the first subscribe (even after
 /// failed attempts), and a failed re-read (logged) report nothing.
-class BackendChatDataSource extends ChatDataSource {
+///
+/// ## The device's copy
+///
+/// With a [MessageCache] ([connect]'s `cache`) the chat's history is served
+/// from the device first ([CachedChatHistory]): a span read before shows at
+/// once, offline and after a restart, and the server freshens it behind.
+/// The rows the chat opens at are read from it ([openWindow]). A connect
+/// that cannot reach the server opens the chat from the cache's last known
+/// span instead of failing, and the first subscribe then counts as a
+/// reconnect after a drop: the newest id is read again, the missed tail
+/// loads, and every loaded span is refreshed.
+class BackendChatDataSource extends ChatDataSource
+    with CachedChatHistory
+    implements ChatOpenWindowSource {
   /// Creates a new [BackendChatDataSource] instance.
   ///
   /// [writeTag] defaults to a fresh random tag, so each instance counts as
@@ -94,31 +112,79 @@ class BackendChatDataSource extends ChatDataSource {
   );
 
   /// Connect via `load_chat` and seed newest boundary from `last_message.id`.
+  ///
+  /// With a [cache] the history is served from it first (see the class
+  /// overview), and a `load_chat` the server cannot answer (no connection,
+  /// a timeout, a transient error) opens the chat from the cache's last
+  /// known span when it has one. Any other failure, or one with nothing
+  /// cached, fails the connect.
   static Future<BackendChatDataSource> connect({
     required SupabaseClient client,
     int? chatId,
-  }) async {
-    final source = BackendChatDataSource(
-      client: client,
-      chatId: chatId ?? DemoConfig.demoChatId,
-    );
-    await source._loadChatAndSeedBoundaries();
-    return source;
-  }
+    MessageCache? cache,
+  }) => BackendChatDataSource(
+    client: client,
+    chatId: chatId ?? DemoConfig.demoChatId,
+  )._connect(cache);
 
   /// Connects to the test backend and seeds boundaries.
   @visibleForTesting
   static Future<BackendChatDataSource> connectForTest(
     EdgeFunctionInvoker invoke, {
     int chatId = 1,
-  }) async {
-    final source = BackendChatDataSource.forTest(
-      invoke: invoke,
-      chatId: chatId,
-    );
-    await source._loadChatAndSeedBoundaries();
-    return source;
+    MessageCache? cache,
+  }) => BackendChatDataSource.forTest(
+    invoke: invoke,
+    chatId: chatId,
+  )._connect(cache);
+
+  /// The key of this chat in the message cache, the same as its key in the
+  /// app's other per-chat stores.
+  CachedChatId get cacheId => CachedChatId('backend.$chatId');
+
+  Future<BackendChatDataSource> _connect(MessageCache? cache) async {
+    if (cache != null) {
+      useMessageCache(
+        cache,
+        chat: cacheId,
+        codec: const ChatMessageCacheCodec(),
+      );
+    }
+    try {
+      await _loadChatAndSeedBoundaries();
+    } on Object catch (error, stackTrace) {
+      final unreachable = switch (error) {
+        BackendConnectionException(:final transient) => transient,
+        // The client's own transport errors: the server was not reached.
+        Exception() => true,
+        _ => false,
+      };
+      if (unreachable && await restoreBoundsFromCache()) {
+        dev.log(
+          'load_chat unreachable; opening chat $chatId from the cache',
+          name: 'backend_chat',
+          error: error,
+        );
+        // The first subscribe reads the newest id again, as after a drop.
+        _drop = (newestKnownId: newestKnownId);
+        _refreshAfterResync = true;
+        return this;
+      }
+      dispose();
+      Error.throwWithStackTrace(error, stackTrace);
+    }
+    return this;
   }
+
+  /// Whether the next resync also refreshes every loaded span: the chat
+  /// opened from the cache, so what it shows may be older than the server.
+  bool _refreshAfterResync = false;
+
+  /// The rows the chat opens at, from the device's copy ([cachedMessages]);
+  /// none without a cache.
+  @override
+  Future<List<IChatMessage>> openWindow(int fromId, int toId) =>
+      cachedMessages(fromId, toId);
 
   static final SupabaseClient _placeholderClient = SupabaseClient(
     'http://127.0.0.1:54321',
@@ -309,6 +375,12 @@ class BackendChatDataSource extends ChatDataSource {
       return;
     }
     if (isDisposed) return;
+    if (_refreshAfterResync) {
+      _refreshAfterResync = false;
+      // Every span the chat shows came from the cache: fetch them again,
+      // so each is answered from it and refreshed from the server.
+      invalidate();
+    }
     final (newest, lastRead) = reread;
     switch ((newest, newestBeforeDrop)) {
       case (null, _):
@@ -384,6 +456,7 @@ class BackendChatDataSource extends ChatDataSource {
     }
     final message = _messageFromProtocolJson(Map<String, dynamic>.from(record));
     upsertMessage(message);
+    rememberMessages([message]);
     final id = message.id;
     final newest = newestKnownId;
     if (newest == null || id > newest) {
@@ -399,7 +472,7 @@ class BackendChatDataSource extends ChatDataSource {
   }
 
   @override
-  Future<List<IChatMessage>> fetchRange({
+  Future<List<IChatMessage>> fetchFromServer({
     required int fromId,
     required int toId,
   }) async {
