@@ -264,7 +264,7 @@ void main() {
       source.dispose();
     });
 
-    test('updateLastReadMessageId invokes update_read_state with this '
+    test('markRead invokes update_read_state with this '
         "client's write tag", () async {
       final source = BackendChatDataSource.forTest(
         writeTag: 'client-a',
@@ -282,7 +282,7 @@ void main() {
         },
       );
 
-      await source.updateLastReadMessageId(10004);
+      expect(await source.markRead(10004), isA<BackendActionAnswer$Applied>());
 
       source.dispose();
     });
@@ -382,7 +382,7 @@ void main() {
       });
     });
 
-    test('read-state error throws BackendConnectionException', () async {
+    test('a read-state error is a refusal with its slug', () async {
       final source = BackendChatDataSource.forTest(
         invoke: (name, _) async => {
           'error': {
@@ -396,8 +396,12 @@ void main() {
       );
 
       expect(
-        () => source.updateLastReadMessageId(9999),
-        throwsA(isA<BackendConnectionException>()),
+        await source.markRead(9999),
+        isA<BackendActionAnswer$Refused>().having(
+          (answer) => answer.slug,
+          'slug',
+          'message_not_found',
+        ),
       );
 
       source.dispose();
@@ -420,6 +424,66 @@ void main() {
       'extra': {'legacy_sender': 'alice'},
       'client_message_id': ?clientMessageId,
     };
+
+    test('deleteMessage names the message by its id or its client message '
+        'id; a deleted answer is applied, a transient error unreachable, '
+        'any other slug refused', () async {
+      final calls = <Map<String, dynamic>>[];
+      var answer = <String, dynamic>{'deleted': true};
+      final source = BackendChatDataSource.forTest(
+        invoke: (name, body) async {
+          expect(name, 'delete_message');
+          calls.add(body);
+          return answer;
+        },
+      );
+
+      expect(
+        await source.deleteMessage(messageId: 7),
+        isA<BackendActionAnswer$Applied>(),
+      );
+      expect(
+        await source.deleteMessage(clientMessageId: 'cm1'),
+        isA<BackendActionAnswer$Applied>(),
+      );
+      expect(calls[0]['message_id'], 7);
+      expect(calls[0].containsKey('client_message_id'), isFalse);
+      expect(calls[1]['client_message_id'], 'cm1');
+      expect(calls[1].containsKey('message_id'), isFalse);
+
+      answer = {
+        'error': {
+          'code': 503,
+          'slug': 'service_unavailable',
+          'message': 'busy',
+          'retry_after_ms': 0,
+          'extra': null,
+        },
+      };
+      expect(
+        await source.deleteMessage(messageId: 7),
+        isA<BackendActionAnswer$Unreachable>(),
+      );
+      answer = {
+        'error': {
+          'code': 403,
+          'slug': 'forbidden',
+          'message': 'not yours',
+          'retry_after_ms': 0,
+          'extra': null,
+        },
+      };
+      expect(
+        await source.deleteMessage(messageId: 7),
+        isA<BackendActionAnswer$Refused>().having(
+          (refused) => refused.slug,
+          'slug',
+          'forbidden',
+        ),
+      );
+
+      source.dispose();
+    });
 
     test('publish sends the body and the client message id, answers the '
         'message as stored and inserts nothing', () async {

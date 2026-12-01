@@ -1,0 +1,202 @@
+/// The demo's deletes through the action log, its outbox and its in-process
+/// server: a delete takes the row out at once, waits out a network cut,
+/// outlives a restart (the row stays hidden), is dropped silently on a
+/// refusal; a message still sending is cancelled instead, and a pending
+/// edit of a deleted message never goes.
+///
+/// **Seam:** `DemoOutbox.chat(...)` bound to a generated chat, over
+/// `FakeOutboxTransfers` (the engine's jobs, which outlive a run) and one
+/// `DemoChatServer`; `networkCut` is the debug panel's switch.
+library;
+
+import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:flutter/foundation.dart' show ValueNotifier;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_transfer/mpx_transfer.dart';
+
+void main() {
+  const chat = 'c1';
+  const history = 20;
+
+  late FakeOutboxTransfers transfers;
+  late DemoChatServer server;
+  late ValueNotifier<bool> cut;
+  late GeneratedChatDataSource source;
+
+  DemoOutbox outboxOver() => DemoOutbox(
+    transfers: transfers,
+    server: server,
+    networkCut: cut,
+    editLatency: Duration.zero,
+  );
+
+  Future<DemoOutboxChat> open(DemoOutbox demo, GeneratedChatDataSource on) {
+    final bound = demo.chat(chat);
+    return bound.attach(on).then((_) => bound);
+  }
+
+  setUp(() {
+    transfers = FakeOutboxTransfers();
+    server = DemoChatServer(peerDelay: Duration.zero);
+    cut = ValueNotifier(false);
+    source = GeneratedChatDataSource(messageCount: history);
+  });
+
+  bool stored(int serverId) =>
+      server.history(chat).any((message) => message.id == serverId);
+
+  // The action jobs still on their way.
+  List<PublishJobSnapshot> actionJobs() => [
+    for (final job in transfers.jobs)
+      if (job.publisher == ChatActions.publisherId &&
+          switch (job.state) {
+            PublishJobState$Completed() => false,
+            _ => true,
+          })
+        job,
+  ];
+
+  // Lets the held action jobs go once the network is back, as the engine
+  // does when its hold ends.
+  void networkBack() {
+    cut.value = false;
+    for (final job in actionJobs()) {
+      transfers.setState(job.id, const PublishJobState.publishing());
+    }
+  }
+
+  // A sent text at local id [history].
+  Future<DemoOutboxChat> sentText(DemoOutbox demo) async {
+    final bound = await open(demo, source);
+    bound.sendText('before');
+    await pumpEventQueue();
+    expect(bound.deliveryOf(history), isNot(DemoDelivery.sending));
+    return bound;
+  }
+
+  test('a sent message deleted leaves the chat at once and the server '
+      'deletes it', () async {
+    final demo = outboxOver();
+    addTearDown(demo.dispose);
+    final bound = await sentText(demo);
+    final serverId = bound.serverIdOf(history);
+
+    bound.deleteMessages([history]);
+    expect(source.getMessage(history), isNull);
+    await pumpEventQueue();
+    expect(stored(serverId), isFalse);
+    expect(actionJobs(), isEmpty);
+  });
+
+  test('with the network cut the delete waits, survives a restart with the '
+      'row hidden, and is applied once the network is back', () async {
+    final demo = outboxOver();
+    final bound = await sentText(demo);
+    final serverId = bound.serverIdOf(history);
+    cut.value = true;
+
+    bound.deleteMessages([history]);
+    await pumpEventQueue();
+    expect(source.getMessage(history), isNull);
+    expect(stored(serverId), isTrue);
+    await demo.dispose();
+
+    // The next run, still cut off: the server's copy comes back with the
+    // history, and the pending delete hides it again.
+    final again = GeneratedChatDataSource(messageCount: history);
+    final restarted = outboxOver();
+    addTearDown(restarted.dispose);
+    await open(restarted, again);
+    await pumpEventQueue();
+    expect(stored(serverId), isTrue);
+    expect([
+      for (var id = history; id <= history + 2; id++)
+        if (again.getMessage(id) != null) id,
+    ], isEmpty);
+
+    networkBack();
+    await pumpEventQueue();
+    expect(stored(serverId), isFalse);
+    expect(actionJobs(), isEmpty);
+  });
+
+  test('a refused delete is dropped silently: the row stays gone here, the '
+      'server keeps the message', () async {
+    final demo = outboxOver();
+    addTearDown(demo.dispose);
+    final bound = await sentText(demo);
+    final serverId = bound.serverIdOf(history);
+    server.script(chat, DemoServerScript.rejectDelete);
+
+    bound.deleteMessages([history]);
+    await pumpEventQueue();
+    expect(source.getMessage(history), isNull);
+    expect(stored(serverId), isTrue);
+    expect(demo.actions.pendingIn(const ChatId(chat)), isEmpty);
+  });
+
+  test('a message of the shipped history deleted offline is kept deleted by '
+      'the server once the network is back', () async {
+    final demo = outboxOver();
+    addTearDown(demo.dispose);
+    final bound = await open(demo, source);
+    cut.value = true;
+
+    bound.deleteMessages([3]);
+    await pumpEventQueue();
+    expect(server.historyChanges(chat).isDeleted(3), isFalse);
+
+    networkBack();
+    await pumpEventQueue();
+    expect(server.historyChanges(chat).isDeleted(3), isTrue);
+  });
+
+  test('a message still sending deleted: its send is cancelled and no '
+      'delete reaches the server', () async {
+    final demo = outboxOver();
+    addTearDown(demo.dispose);
+    final bound = await open(demo, source);
+    cut.value = true;
+    bound.sendText('unsent');
+    await pumpEventQueue();
+    expect(bound.isSendingAt(history), isTrue);
+
+    bound.deleteMessages([history]);
+    await pumpEventQueue();
+    expect(source.getMessage(history), isNull);
+    expect(actionJobs(), isEmpty);
+    expect(demo.actions.pendingIn(const ChatId(chat)), isEmpty);
+  });
+
+  test('a message under a pending edit deleted: the edit never goes, the '
+      'delete does', () async {
+    final demo = outboxOver();
+    addTearDown(demo.dispose);
+    final bound = await sentText(demo);
+    final serverId = bound.serverIdOf(history);
+    cut.value = true;
+    bound.edit(history, 'after');
+    await pumpEventQueue();
+    expect(bound.isEditPendingAt(history), isTrue);
+
+    bound.deleteMessages([history]);
+    expect(
+      demo.edits.pendingIn(const ChatId(chat)),
+      isEmpty,
+      reason: 'the edit is cancelled',
+    );
+
+    networkBack();
+    await pumpEventQueue();
+    expect(stored(serverId), isFalse);
+    expect(
+      server.history(chat).map((message) => message.body),
+      isNot(contains('after')),
+    );
+  });
+}

@@ -44,6 +44,11 @@ enum DemoServerScript {
   /// The next edit is refused: the message goes back to its text before
   /// the edit, and the chat says the edit failed.
   rejectEdit,
+
+  /// The next delete is refused: the server keeps the message, and the
+  /// chat drops the delete silently (the row stays gone until the chat
+  /// reads the message again).
+  rejectDelete,
 }
 
 /// One message as the fake server stores it.
@@ -788,6 +793,24 @@ final class DemoChatServer {
     return true;
   }
 
+  /// Answers a client's delete of message [id] of [chatId]: true once
+  /// applied ([deleteMessages]; a message gone already is applied too, so
+  /// a resent delete is applied once in effect); false when it is refused,
+  /// which a [DemoServerScript.rejectDelete] armed for the chat makes the
+  /// next delete.
+  ///
+  /// Reports `fakeServer` (`rejectDelete`) for a refusal.
+  bool applyDelete(String chatId, int id) {
+    final chat = _chat(chatId);
+    if (chat.armed == DemoServerScript.rejectDelete) {
+      chat.armed = null;
+      _report(chatId, DemoServerScript.rejectDelete, null);
+      return false;
+    }
+    deleteMessages(chatId, [id]);
+    return true;
+  }
+
   /// The id [chatId] stores the message sent under [clientMessageId] at,
   /// or null when it stores none (not sent yet, or deleted).
   int? idOfClientMessage(String chatId, String clientMessageId) =>
@@ -874,6 +897,7 @@ final class DemoChatServer {
       case DemoServerScript.peer ||
           DemoServerScript.reupload ||
           DemoServerScript.rejectEdit ||
+          DemoServerScript.rejectDelete ||
           null:
         break;
     }

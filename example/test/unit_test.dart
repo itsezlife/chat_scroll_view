@@ -159,6 +159,8 @@ import 'features/chat/outbox/bulk_media_send_test.dart'
     as outbox_bulk_media_send_test;
 import 'features/chat/outbox/chat_outbox_screen_test.dart'
     as outbox_chat_outbox_screen_test;
+import 'features/chat/outbox/demo_action_log_test.dart'
+    as outbox_demo_action_log_test;
 import 'features/chat/outbox/demo_chat_server_test.dart'
     as outbox_demo_chat_server_test;
 import 'features/chat/outbox/demo_connection_test.dart'
@@ -521,6 +523,10 @@ void main() {
   group(
     'features/chat/outbox/demo_outbox_test.dart',
     outbox_demo_outbox_test.main,
+  );
+  group(
+    'features/chat/outbox/demo_action_log_test.dart',
+    outbox_demo_action_log_test.main,
   );
   group(
     'features/chat/outbox/demo_pending_edits_test.dart',

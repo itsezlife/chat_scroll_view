@@ -42,7 +42,7 @@ typedef RealtimeReconnectGap = ({
 /// row and advance [newestKnownId]. A read-state change whose `write_tag`
 /// is not [writeTag] — another client's write, or an untagged server move of
 /// the cursor — notifies [readElsewhere]; an echo of this client's own
-/// [updateLastReadMessageId] is dropped. [dispose] removes the channel and
+/// [markRead] is dropped. [dispose] removes the channel and
 /// silences [readElsewhere] and the reconnect gap listeners.
 ///
 /// ## Reconnect gap
@@ -655,42 +655,102 @@ class BackendChatDataSource extends ChatDataSource
     'client_message_id': ?clientMessageId,
   });
 
+  /// Asks the `delete_message` Edge Function to delete the user's message
+  /// for everyone: the action log's sender, which calls it on every
+  /// attempt of one delete. The message is named by [messageId], or by the
+  /// [clientMessageId] it was sent under (a delete made while it was on
+  /// its way, sent once its send landed). The server flags it deleted
+  /// (its id is never reused, and the catch-up reports it), and answers a
+  /// message deleted already, or one it never stored, as deleted: a
+  /// resend after a lost answer changes nothing.
+  ///
+  /// | Server | Answer |
+  /// | --- | --- |
+  /// | deleted (now or before) | [BackendActionAnswer.applied] |
+  /// | a timeout, no connection, an HTTP 5xx / 408 / 429, a transient slug | [BackendActionAnswer.unreachable] |
+  /// | any other slug (`forbidden` for another sender's message, `malformed_frame`) | [BackendActionAnswer.refused] |
+  Future<BackendActionAnswer> deleteMessage({
+    int? messageId,
+    String? clientMessageId,
+  }) => _actionOf('delete_message', <String, dynamic>{
+    'chat_id': chatId,
+    'sender_id': userId,
+    'message_id': ?messageId,
+    'client_message_id': ?clientMessageId,
+  });
+
+  /// Moves the user's read mark to [messageId] (`update_read_state`),
+  /// tagged with [writeTag] so its realtime echo never reaches
+  /// [readElsewhere]: the action log's sender for a read mark. Answers as
+  /// [deleteMessage] does.
+  Future<BackendActionAnswer> markRead(int messageId) =>
+      _actionOf('update_read_state', <String, dynamic>{
+        'chat_id': chatId,
+        'user_id': userId,
+        'last_read_message_id': messageId,
+        'write_tag': writeTag,
+      });
+
   // One call of [function] that answers a stored message, read as an
   // outbox answer: never throws for what the server said.
   Future<BackendPublishAnswer> _answerOf(
     String function,
     Map<String, dynamic> request,
-  ) async {
+  ) => _call(
+    function,
+    request,
+    answered: (body) => BackendPublishAnswer.accepted(
+      messageFromProtocolJson(body['message']! as Map<String, Object?>),
+    ),
+    unreachable: (retryAfter) =>
+        BackendPublishAnswer.unreachable(retryAfter: retryAfter),
+    refused: BackendPublishAnswer.refused,
+  );
+
+  // One call of [function] that changes state, read as an action log
+  // answer: never throws for what the server said.
+  Future<BackendActionAnswer> _actionOf(
+    String function,
+    Map<String, dynamic> request,
+  ) => _call(
+    function,
+    request,
+    answered: (_) => const BackendActionAnswer.applied(),
+    unreachable: (retryAfter) =>
+        BackendActionAnswer.unreachable(retryAfter: retryAfter),
+    refused: BackendActionAnswer.refused,
+  );
+
+  // One call of [function], its answer, a failure that may pass, or a
+  // refusal read through the three mappers.
+  Future<A> _call<A>(
+    String function,
+    Map<String, dynamic> request, {
+    required A Function(Map<String, dynamic> body) answered,
+    required A Function(Duration? retryAfter) unreachable,
+    required A Function(String slug) refused,
+  }) async {
+    A failed(BackendConnectionException error) => switch (error) {
+      BackendConnectionException(transient: true, :final retryAfter) =>
+        unreachable(retryAfter),
+      BackendConnectionException(:final slug) => refused(slug ?? 'unknown'),
+    };
     final Map<String, dynamic> body;
     try {
       body = await _invokeJson(function, body: request);
     } on BackendConnectionException catch (error) {
-      return switch (error) {
-        BackendConnectionException(transient: true, :final retryAfter) =>
-          BackendPublishAnswer.unreachable(retryAfter: retryAfter),
-        BackendConnectionException(:final slug) => BackendPublishAnswer.refused(
-          slug ?? 'unknown',
-        ),
-      };
+      return failed(error);
     } on Exception {
       // The client's own transport errors (a closed socket, a failed
       // lookup): the server was not reached.
-      return const BackendPublishAnswer.unreachable();
+      return unreachable(null);
     }
     if (body['error'] case final Map<String, Object?> error) {
-      return switch (BackendConnectionException.fromError(
-        error,
-        _formatError(error),
-      )) {
-        BackendConnectionException(transient: true, :final retryAfter) =>
-          BackendPublishAnswer.unreachable(retryAfter: retryAfter),
-        BackendConnectionException(:final slug) => BackendPublishAnswer.refused(
-          slug ?? 'unknown',
-        ),
-      };
+      return failed(
+        BackendConnectionException.fromError(error, _formatError(error)),
+      );
     }
-    final messageJson = body['message']! as Map<String, Object?>;
-    return BackendPublishAnswer.accepted(messageFromProtocolJson(messageJson));
+    return answered(body);
   }
 
   /// Whether the user's own message [clientMessageId] is still on its way
@@ -715,28 +775,6 @@ class BackendChatDataSource extends ChatDataSource
 
     final id = body['last_read_message_id'];
     return id is int ? id : null;
-  }
-
-  /// Persists last-read at tail (`update_read_state`), tagged with
-  /// [writeTag] so its realtime echo never reaches [readElsewhere].
-  Future<void> updateLastReadMessageId(int messageId) async {
-    final body = await _invokeJson(
-      'update_read_state',
-      body: <String, dynamic>{
-        'chat_id': chatId,
-        'user_id': userId,
-        'last_read_message_id': messageId,
-        'write_tag': writeTag,
-      },
-    );
-
-    final error = body['error'];
-    if (error is Map<String, Object?>) {
-      Error.throwWithStackTrace(
-        BackendConnectionException(_formatError(error)),
-        StackTrace.current,
-      );
-    }
   }
 
   Future<Map<String, dynamic>> _invokeJson(
@@ -1033,6 +1071,47 @@ final class BackendPublishAnswer$Unreachable extends BackendPublishAnswer {
 final class BackendPublishAnswer$Refused extends BackendPublishAnswer {
   /// See [BackendPublishAnswer.refused].
   const BackendPublishAnswer$Refused(this.slug);
+
+  /// The backend's error slug.
+  final String slug;
+}
+
+/// What the backend answered a state change ([BackendChatDataSource
+/// .deleteMessage], [BackendChatDataSource.markRead]).
+sealed class BackendActionAnswer {
+  const BackendActionAnswer();
+
+  /// The server holds the change (now, or from an earlier attempt).
+  const factory BackendActionAnswer.applied() = BackendActionAnswer$Applied;
+
+  /// The server could not be reached or asked to come back later.
+  const factory BackendActionAnswer.unreachable({Duration? retryAfter}) =
+      BackendActionAnswer$Unreachable;
+
+  /// The server refused the change for [slug].
+  const factory BackendActionAnswer.refused(String slug) =
+      BackendActionAnswer$Refused;
+}
+
+/// [BackendActionAnswer.applied].
+final class BackendActionAnswer$Applied extends BackendActionAnswer {
+  /// See [BackendActionAnswer.applied].
+  const BackendActionAnswer$Applied();
+}
+
+/// [BackendActionAnswer.unreachable].
+final class BackendActionAnswer$Unreachable extends BackendActionAnswer {
+  /// See [BackendActionAnswer.unreachable].
+  const BackendActionAnswer$Unreachable({this.retryAfter});
+
+  /// The wait the server asked for; null for the engine's backoff.
+  final Duration? retryAfter;
+}
+
+/// [BackendActionAnswer.refused].
+final class BackendActionAnswer$Refused extends BackendActionAnswer {
+  /// See [BackendActionAnswer.refused].
+  const BackendActionAnswer$Refused(this.slug);
 
   /// The backend's error slug.
   final String slug;
