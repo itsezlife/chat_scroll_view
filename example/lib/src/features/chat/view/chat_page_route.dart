@@ -1,3 +1,4 @@
+import 'package:chat_ui/chat_ui.dart' show HeldOpenRoute;
 import 'package:flutter/cupertino.dart';
 
 /// The route a chat is pushed with from the chat list: the iOS slide with
@@ -12,8 +13,11 @@ import 'package:flutter/cupertino.dart';
 /// - **220 ms** both ways, shorter than the platform's 500 ms: long enough
 ///   to read as a slide, short enough that a slow first frame shows as a
 ///   visible hitch rather than hiding in the curve.
+/// - **Held.** Opened through a `HeldOpen`, the chat is built at the tap
+///   and slides in once its first rows are laid out (or the hold's timeout
+///   passes), never as an empty page.
 class ChatPageRoute<T> extends PageRoute<T>
-    with CupertinoRouteTransitionMixin<T> {
+    with CupertinoRouteTransitionMixin<T>, HeldOpenRoute<T> {
   /// Pushes [builder]'s chat.
   ChatPageRoute({required this.builder, super.settings});
 

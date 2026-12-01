@@ -22,6 +22,8 @@ import 'media_viewer/scanning_chat_media_history_test.dart'
     as media_viewer_scanning_chat_media_history_test;
 import 'message_cache/cached_chat_history_test.dart'
     as message_cache_cached_chat_history_test;
+import 'open/held_open_policy_test.dart' as open_held_open_policy_test;
+import 'open/held_open_test.dart' as open_held_open_test;
 
 void main() {
   group(
@@ -52,4 +54,6 @@ void main() {
     'message_cache_cached_chat_history_test',
     message_cache_cached_chat_history_test.main,
   );
+  group('open_held_open_policy_test', open_held_open_policy_test.main);
+  group('open_held_open_test', open_held_open_test.main);
 }
