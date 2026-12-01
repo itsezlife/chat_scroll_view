@@ -1176,12 +1176,36 @@ final class DemoOutboxChat {
 
   /// Whether the row at [id] is an outgoing message that failed: its menu
   /// is Retry and Delete.
-  bool isFailedAt(int id) => deliveryOf(id) == DemoDelivery.notSent;
+  bool isFailedAt(int id) => switch (_outboxStatusAt(id)) {
+    OutgoingStatus$Failed() => true,
+    _ => false,
+  };
 
   /// Whether the row at [id] is an outgoing message on its way (preparing,
   /// uploading or publishing): the options of one of its items offer only
   /// Cancel sending.
-  bool isSendingAt(int id) => deliveryOf(id) == DemoDelivery.sending;
+  ///
+  /// A sent message under a pending edit is not: it shows the clock
+  /// ([deliveryOf]), but its menu cancels the edit, never the send.
+  bool isSendingAt(int id) => switch (_outboxStatusAt(id)) {
+    OutgoingStatus$Preparing() ||
+    OutgoingStatus$Uploading() ||
+    OutgoingStatus$Publishing() => true,
+    _ => false,
+  };
+
+  /// The outbox's status of the row at [id]: an outgoing row's, a sent one
+  /// for any other row the chat holds; null for a row it does not hold.
+  OutgoingStatus? _outboxStatusAt(int id) => switch (_$source?.getMessage(id)) {
+    final row? => switch (_$identities[row]) {
+      // A row the outbox placed and has not reported on yet is on its
+      // way.
+      final clientMessageId? =>
+        _$statuses[clientMessageId] ?? const OutgoingStatus.preparing(),
+      null => const OutgoingStatus.sent(),
+    },
+    null => null,
+  };
 
   /// Cancels item [item] of the outgoing message whose row is at [id] (the
   /// Cancel sending of the item's options), as `ChatOutbox.cancelItem`
@@ -1205,14 +1229,8 @@ final class DemoOutboxChat {
   /// outbox no longer holds is sent. Whether it is read is the server's:
   /// once the chat's peers read up to it.
   DemoDelivery? deliveryOf(int id) {
-    final row = _$source?.getMessage(id);
-    if (row == null) return null;
-    final status = switch (_$identities[row]) {
-      // A row the outbox placed and has not reported on yet is on its way.
-      final clientMessageId? =>
-        _$statuses[clientMessageId] ?? const OutgoingStatus.preparing(),
-      null => const OutgoingStatus.sent(),
-    };
+    final status = _outboxStatusAt(id);
+    if (status == null) return null;
     // The backend tells no peer's read point to this client.
     final isRead =
         _$backend == null &&

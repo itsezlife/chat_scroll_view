@@ -200,6 +200,44 @@ void main() {
     expect(rejections, 0);
   });
 
+  test('offline, a message under a pending edit shows the clock but is not '
+      'on its way: its menu cancels the edit, and the row takes its text '
+      'back at once', () async {
+    final demo = outboxOver();
+    addTearDown(demo.dispose);
+    final bound = await sentText(demo);
+    cut.value = true;
+    bound.edit(history, 'after');
+    await pumpEventQueue();
+
+    expect(bound.deliveryOf(history), DemoDelivery.sending, reason: 'clock');
+    // The menu reads these: a message on its way offers Cancel sending
+    // (a delete of an unsent message), never Cancel editing.
+    expect(bound.isSendingAt(history), isFalse);
+    expect(bound.isFailedAt(history), isFalse);
+    expect(bound.isEditPendingAt(history), isTrue);
+
+    expect(bound.cancelEditAt(history), PendingEditCancelOutcome.cancelled);
+    expect(rowAt(source, history).content, 'before');
+    expect(bound.deliveryOf(history), isNot(DemoDelivery.sending));
+  });
+
+  test('a message under a pending edit is edited again: the newest edit '
+      'shows, and a cancel goes back to the text before both', () async {
+    final demo = outboxOver();
+    addTearDown(demo.dispose);
+    final bound = await sentText(demo);
+    cut.value = true;
+    bound
+      ..edit(history, 'first')
+      ..edit(history, 'second');
+    await pumpEventQueue();
+    expect(rowAt(source, history).content, 'second');
+
+    expect(bound.cancelEditAt(history), PendingEditCancelOutcome.cancelled);
+    expect(rowAt(source, history).content, 'before');
+  });
+
   test('a message whose items still upload is not edited: nothing is '
       'rewritten, no edit is queued', () async {
     final demo = outboxOver();

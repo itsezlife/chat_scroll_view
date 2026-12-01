@@ -123,8 +123,12 @@ dropped; the cache may be.
 
 The backend chat mixes in `CachedChatHistory` with a versioned JSON codec of
 its messages (`ChatMessageCacheCodec`). Its connect falls back to the cached
-known span when `load_chat` cannot be reached, and counts its first realtime
+known span when `load_chat` cannot be reached, or has not answered within the
+open's deadline (the chat opens from the cache at once, online too, and the
+late answer is read as a reconnect's), and counts its first realtime
 subscribe as a reconnect (newest id read again, every loaded span refreshed).
+A chat opened so does not wait for its read mark either: it opens at its
+saved reading position.
 Its open window (the warm of the rows a chat opens at) reads the cache. The
 read mark, offline, is none: the saved reading position still opens the
 chat. The cache is a SQLite file in the app's cache folder; the chat list's

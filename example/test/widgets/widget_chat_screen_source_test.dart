@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
@@ -7,12 +9,14 @@ import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_dat
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_backend_error.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:content_model/content_model.dart'
     as model
     show Entity, EntityKind, RichText;
+import 'package:content_model/testing.dart' show FakeMessageCache;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -126,6 +130,35 @@ void main() {
     }
 
     expect(find.byType(PanelCatalogViewport), findsOneWidget);
+  });
+
+  testWidgets('a chat whose messages take a moment to read opens with no '
+      'spinner; one shows only once the read outlasts the grace', (
+    tester,
+  ) async {
+    dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
+    final read = Completer<ChatDataSource>();
+    await tester.pumpWidget(
+      dependencies.inject(
+        ChatDemoApp(
+          softKeyboard: keyboard,
+          chatDataSourceLoader: () => read.future,
+        ),
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 200));
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+
+    await tester.pump(WidgetChatScreen.spinnerGrace);
+    expect(find.byType(CircularProgressIndicator), findsOneWidget);
+
+    read.complete(source);
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(find.byType(CircularProgressIndicator), findsNothing);
+    expect(find.byType(DemoMessageBubble), findsWidgets);
   });
 
   group('over a backend chat', () {
@@ -299,6 +332,59 @@ void main() {
       await openChat(tester);
 
       expect(composerView(tester).controller.richText.plain, isEmpty);
+    });
+
+    testWidgets('a chat read before opens from the message cache with its '
+        'rows, no spinner, while the server is slow to answer', (tester) async {
+      dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
+      final cache = FakeMessageCache();
+      // The first run reads the chat online: its span reaches the cache.
+      await tester.runAsync(() async {
+        final first = await BackendChatDataSource.connectForTest(
+          invoke,
+          cache: cache,
+        );
+        await first.fetchRange(fromId: 0, toId: 63);
+        await Future<void>.delayed(const Duration(milliseconds: 10));
+        first.dispose();
+      });
+
+      // The next run: the server takes its time over the chat and the read
+      // mark; the rows it stores answer at once.
+      final slow = Completer<void>();
+      addTearDown(() {
+        if (!slow.isCompleted) slow.complete();
+      });
+      Future<Map<String, dynamic>> slowInvoke(
+        String name,
+        Map<String, dynamic> body,
+      ) async {
+        if (name == 'load_chat' || name == 'get_read_state') {
+          await slow.future;
+        }
+        return invoke(name, body);
+      }
+
+      await tester.pumpWidget(
+        dependencies.inject(
+          ChatDemoApp(
+            softKeyboard: FakeSoftKeyboard(),
+            chatDataSourceLoader: () async =>
+                source = await BackendChatDataSource.connectForTest(
+                  slowInvoke,
+                  cache: cache,
+                ),
+          ),
+        ),
+      );
+      for (var i = 0; i < 12; i++) {
+        await tester.pump(const Duration(milliseconds: 50));
+        expect(find.byType(CircularProgressIndicator), findsNothing);
+      }
+
+      expect(source!.openedFromCache, isTrue);
+      expect(find.byType(DemoMessageBubble), findsWidgets);
     });
   });
 }

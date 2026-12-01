@@ -70,10 +70,12 @@ typedef RealtimeReconnectGap = ({
 /// from the device first ([CachedChatHistory]): a span read before shows at
 /// once, offline and after a restart, and the server freshens it behind.
 /// The rows the chat opens at are read from it ([openWindow]). A connect
-/// that cannot reach the server opens the chat from the cache's last known
-/// span instead of failing, and the first subscribe then counts as a
-/// reconnect after a drop: the newest id is read again, the missed tail
-/// loads, and every loaded span is refreshed.
+/// that cannot reach the server, or whose `load_chat` has not answered
+/// within the open's deadline, opens the chat from the cache's last known
+/// span instead of failing or waiting ([openedFromCache]); the newest id is
+/// then read again (the late `load_chat`'s answer, and the first subscribe,
+/// as after a drop): the missed tail loads, and every loaded span is
+/// refreshed.
 class BackendChatDataSource extends ChatDataSource
     with CachedChatHistory
     implements ChatOpenWindowSource {
@@ -117,18 +119,20 @@ class BackendChatDataSource extends ChatDataSource
   /// overview), and each [catchUp] of this chat after a reconnect brings
   /// the loaded window up to date (`CachedChatHistory.applyCatchUp`). A
   /// `load_chat` the server cannot answer (no connection, a timeout, a
-  /// transient error) opens the chat from the cache's last known span when
-  /// it has one. Any other failure, or one with nothing
-  /// cached, fails the connect.
+  /// transient error), or has not answered within [openDeadline], opens the
+  /// chat from the cache's last known span when it has one. Any other
+  /// failure within the deadline, or one with nothing cached, fails the
+  /// connect; a refusal after it is logged, as a resync's.
   static Future<BackendChatDataSource> connect({
     required SupabaseClient client,
     int? chatId,
     MessageCache? cache,
     MessageCatchUp? catchUp,
+    Duration openDeadline = ChatOpenWindow.deadline,
   }) => BackendChatDataSource(
     client: client,
     chatId: chatId ?? DemoConfig.demoChatId,
-  )._connect(cache, catchUp);
+  )._connect(cache, catchUp, openDeadline);
 
   /// Connects to the test backend and seeds boundaries.
   @visibleForTesting
@@ -137,10 +141,11 @@ class BackendChatDataSource extends ChatDataSource
     int chatId = 1,
     MessageCache? cache,
     MessageCatchUp? catchUp,
+    Duration openDeadline = ChatOpenWindow.deadline,
   }) => BackendChatDataSource.forTest(
     invoke: invoke,
     chatId: chatId,
-  )._connect(cache, catchUp);
+  )._connect(cache, catchUp, openDeadline);
 
   /// The key of this chat in the message cache, the same as its key in the
   /// app's other per-chat stores.
@@ -159,9 +164,17 @@ class BackendChatDataSource extends ChatDataSource
 
   static const String _cachePrefix = 'backend.';
 
+  /// Whether the chat opened from the device's copy ([connect]): the
+  /// server had not answered within the open's deadline, or could not be
+  /// reached. What it shows may be older than the server until the newest
+  /// id is read again.
+  bool get openedFromCache => _$openedFromCache;
+  bool _$openedFromCache = false;
+
   Future<BackendChatDataSource> _connect(
     MessageCache? cache,
     MessageCatchUp? catchUp,
+    Duration openDeadline,
   ) async {
     if (cache != null) {
       useMessageCache(
@@ -171,8 +184,27 @@ class BackendChatDataSource extends ChatDataSource
       );
       if (catchUp != null) followCatchUp(catchUp);
     }
+    final newest = _loadNewestMessageId();
     try {
-      await _loadChatAndSeedBoundaries();
+      // A chat read before does not wait on the server past the open's
+      // deadline: it opens from the cache, and the newest id is read again
+      // once the server answers.
+      if (cache != null &&
+          !await _answersWithin(newest, openDeadline) &&
+          await restoreBoundsFromCache()) {
+        dev.log(
+          'load_chat slow; opening chat $chatId from the cache',
+          name: 'backend_chat',
+        );
+        _openFromCache();
+        final opened = newestKnownId;
+        final resync = _resyncs.then(
+          (_) => _resyncAfterReconnect(opened, asked: newest),
+        );
+        _resyncs = resync.catchError((Object _) {});
+        return this;
+      }
+      _seedNewest(await newest);
     } on Object catch (error, stackTrace) {
       final unreachable = switch (error) {
         BackendConnectionException(:final transient) => transient,
@@ -186,9 +218,7 @@ class BackendChatDataSource extends ChatDataSource
           name: 'backend_chat',
           error: error,
         );
-        // The first subscribe reads the newest id again, as after a drop.
-        _drop = (newestKnownId: newestKnownId);
-        _refreshAfterResync = true;
+        _openFromCache();
         return this;
       }
       dispose();
@@ -275,8 +305,26 @@ class BackendChatDataSource extends ChatDataSource
     ].join();
   }
 
-  Future<void> _loadChatAndSeedBoundaries() async {
-    switch (await _loadNewestMessageId()) {
+  /// The chat opened from the cache's known span: the first subscribe
+  /// reads the newest id again, as after a drop, and refreshes every span
+  /// the chat shows.
+  void _openFromCache() {
+    _$openedFromCache = true;
+    _drop = (newestKnownId: newestKnownId);
+    _refreshAfterResync = true;
+  }
+
+  /// Whether [future] completes, with a value or an error, within
+  /// [deadline].
+  static Future<bool> _answersWithin(
+    Future<Object?> future,
+    Duration deadline,
+  ) => future
+      .then((_) => true, onError: (Object _) => true)
+      .timeout(deadline, onTimeout: () => false);
+
+  void _seedNewest(int? newestId) {
+    switch (newestId) {
       case final newestId?:
         seedBoundaries(newestKnownId: newestId, reachedNewest: true);
       case null:
@@ -377,7 +425,13 @@ class BackendChatDataSource extends ChatDataSource
   /// [ChatDataSource.newestKnownId]. With neither (the chat was empty), any
   /// newest id counts and reseeds the chat like a fresh connect. A failed
   /// re-read is logged and reports nothing. Callers queue it on [_resyncs].
-  Future<void> _resyncAfterReconnect(int? recordedBeforeDrop) async {
+  ///
+  /// [asked] is a `load_chat` already asked (the connect's, for a chat
+  /// opened from the cache before it answered); it is asked again without.
+  Future<void> _resyncAfterReconnect(
+    int? recordedBeforeDrop, {
+    Future<int?>? asked,
+  }) async {
     if (isDisposed) return;
     final newestBeforeDrop = switch ((recordedBeforeDrop, _rereadNewestId)) {
       (final recorded?, final reread?) => math.max(recorded, reread),
@@ -385,7 +439,10 @@ class BackendChatDataSource extends ChatDataSource
     };
     final (int?, int?) reread;
     try {
-      reread = await (_loadNewestMessageId(), getLastReadMessageId()).wait;
+      reread = await (
+        asked ?? _loadNewestMessageId(),
+        getLastReadMessageId(),
+      ).wait;
     } on Object catch (error, stackTrace) {
       dev.log(
         'Re-read after realtime reconnect failed; the gap is not reported',

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:typed_data';
 
@@ -51,6 +52,51 @@ void main() {
       final window = await offline.openWindow(46, 94);
       expect(window.map((m) => m.id).first, 46);
       expect(window.map((m) => m.id).last, 70);
+    });
+
+    test('online, a chat read before opens from the cache without waiting '
+        'for the server, then reads the newest id again and refreshes the '
+        'spans it shows', () async {
+      final online = await open();
+      await online.fetchRange(fromId: 64, toId: 127);
+      await settle();
+      online.dispose();
+
+      server
+        ..send(71, 'sent while away')
+        ..edit(65, 'edited while away');
+      final slow = server.stall = Completer<void>();
+      final reopened = await BackendChatDataSource.connectForTest(
+        server.invoke,
+        cache: cache,
+        openDeadline: const Duration(milliseconds: 20),
+      ).timeout(const Duration(seconds: 1));
+      addTearDown(reopened.dispose);
+
+      expect(reopened.newestKnownId, 70, reason: 'the cached span');
+      final served = await reopened.fetchRange(fromId: 64, toId: 127);
+      expect(served.map((m) => m.id).last, 70);
+
+      server.stall = null;
+      slow.complete();
+      await settle();
+      expect(reopened.newestKnownId, 71);
+      final refetched = await reopened.fetchRange(fromId: 64, toId: 127);
+      expect(
+        refetched
+            .whereType<UserChatMessage>()
+            .firstWhere((m) => m.id == 65)
+            .content,
+        'edited while away',
+      );
+    });
+
+    test('a server that answers within the open\'s deadline opens the chat '
+        'as before, with nothing cached too', () async {
+      final fresh = await open();
+      addTearDown(fresh.dispose);
+      expect(fresh.newestKnownId, 70);
+      expect(fresh.openedFromCache, isFalse);
     });
 
     test('a span never read fails offline as before', () async {
@@ -491,6 +537,9 @@ final class _Server {
   bool refuse = false;
   String? errorSlug;
 
+  /// While set, every call waits for it: a server slow to answer.
+  Completer<void>? stall;
+
   String get head => 'c${_log.length}';
 
   void edit(int id, String text) {
@@ -532,6 +581,7 @@ final class _Server {
     String name,
     Map<String, dynamic> body,
   ) async {
+    if (stall case final stall?) await stall.future;
     if (offline) {
       throw BackendConnectionException('offline', transient: true);
     }
