@@ -8,6 +8,8 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'connection/connection_status_line_test.dart'
+    as connection_connection_status_line_test;
 import 'media_viewer/chat_media_gallery_test.dart'
     as media_viewer_chat_media_gallery_test;
 import 'media_viewer/chat_media_origins_test.dart'
@@ -20,6 +22,10 @@ import 'media_viewer/scanning_chat_media_history_test.dart'
     as media_viewer_scanning_chat_media_history_test;
 
 void main() {
+  group(
+    'connection_connection_status_line_test',
+    connection_connection_status_line_test.main,
+  );
   group(
     'media_viewer_chat_media_gallery_test',
     media_viewer_chat_media_gallery_test.main,

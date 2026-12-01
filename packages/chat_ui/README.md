@@ -47,3 +47,22 @@ ChatMediaViewer.open(
 | `ChatMediaViewer` | The one entry a cell's tap calls. |
 
 Fakes: `FakeChatMediaHistory` in `testing.dart`.
+
+## The connection status
+
+A header tells the user where the connection stands while the app is not
+online: `ConnectionStatusLine` says "Waiting for network…", "Connecting…" or
+"Updating…" (the chrome's `ConnectionStrings`) in place of the chat's
+subtitle or the chat list's title. It reads the status a header shows,
+`ShownConnectionStatus` from `content_model`, which the host makes once for
+the app over its `ConnectionMonitor` with the platform's `ConnectionGrace`:
+
+```dart
+final monitor = ConnectionMonitor(network: online);
+final shown = ShownConnectionStatus(monitor, grace: ConnectionGrace.mobile);
+
+ConnectionStatusLine(
+  status: ValueListenableBridge(shown),
+  child: Text(subtitle),
+);
+```

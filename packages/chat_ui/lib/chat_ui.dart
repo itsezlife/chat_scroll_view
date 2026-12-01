@@ -6,8 +6,12 @@
 /// viewer pages through (`ChatMediaGallery`), its link to the chat's cells
 /// (`ChatMediaOrigins`), and the one entry a cell's tap calls
 /// (`ChatMediaViewer.open`).
+///
+/// A header shows the connection's status in place of its subtitle or title
+/// while the app is not online (`ConnectionStatusLine`).
 library;
 
+export 'src/connection/connection_status_line.dart';
 export 'src/media_viewer/chat_media_gallery.dart';
 export 'src/media_viewer/chat_media_gallery_state.dart';
 export 'src/media_viewer/chat_media_history.dart';

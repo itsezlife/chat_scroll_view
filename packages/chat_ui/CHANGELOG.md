@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- `ConnectionStatusLine`: a header's line that says "Waiting for
+  network…", "Connecting…" or "Updating…" (the chrome's
+  `ConnectionStrings`) in place of its child, the chat's subtitle or the
+  chat list's title, while the shown connection status is not online,
+  crossfading as it changes and read out as a live region.
+  `ConnectionStatusLine.labelOf` gives a host's own skin the same words.
+
 - `ChatMediaViewerContext.flightLink`: the chat names the flight layer it
   mounts over its list and under its bars (`ViewerFlightLayer`, in the glass
   source). The viewer draws the flying picture there too, so a cell half

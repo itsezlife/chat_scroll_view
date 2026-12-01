@@ -107,6 +107,10 @@ _Avoid_: Preview settings, page flags, webpage options (as part of the page)
 Host-implemented seam that turns a message's candidate URLs, in text order, into one page, as a live state that starts pending and settles on loaded or none. Serves a backend that picks among the URLs and one that tries them in turn; a client-side page fetch is a host choice, never a package default.
 _Avoid_: OG fetcher, link scraper, preview service in the viewport
 
+**Connection status**:
+Where the app's connection to its server stands, as the user is told it: waiting for network, connecting, updating (a source catching up after a reconnect), online. Computed by the **connection monitor** from the device's network, every open **connection link** and every running catch-up, all fed by the host; a header shows it through the platform's **connection grace**, so a drop shorter than the grace is never shown.
+_Avoid_: Network state, online flag, socket state
+
 ### Asset pipeline
 
 **Asset cache**:

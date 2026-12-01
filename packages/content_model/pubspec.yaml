@@ -20,3 +20,7 @@ dependencies:
   # dependency on a package that depends on it, a cycle the workspace
   # dependency lint rejects; adapters and hosts run the suites from here.
   test: ^1.25.0
+
+dev_dependencies:
+  # The connection grace's timers run on fake time in its table test.
+  fake_async: ^1.3.3

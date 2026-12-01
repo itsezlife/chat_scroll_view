@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/app/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/app/system_reduced_motion.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
@@ -22,6 +23,7 @@ import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_stac
 import 'package:chat_scroll_view_example/src/feature/outbox/data/outbox_setup.dart';
 import 'package:chat_scroll_view_example/src/feature/packs/data/packs_setup.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
@@ -400,6 +402,18 @@ _dependencySteps = <String, _InitializationStep>{
     context
       ..networkCut = outbox.networkCut
       ..sentFiles = outbox.sentFiles;
+  },
+  // Beside the outbox: the network cut its engine reads cuts the status's
+  // network too.
+  'Follow the connection': (dependencies, context) {
+    dependencies.connection = context.teardowns.own(
+      DemoConnection(
+        network: context.signals.network,
+        cut: context.networkCut,
+        grace: AppPlatformPolicy.current().connectionGrace,
+      ),
+      (connection) => connection.dispose(),
+    );
   },
   // Its budgets follow the memory the platform grants the app (the
   // chat's preset: a quarter of a phone's memory class for stills), read

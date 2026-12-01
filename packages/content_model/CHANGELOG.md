@@ -8,6 +8,16 @@ package is pre-1.0.
 
 ### Added
 
+- The connection status: `ConnectionStatus` (waiting for network,
+  connecting, updating, online, by the table of `ConnectionStatus.of` over
+  the device's network, the links and the catch-ups), `ConnectionMonitor`
+  (fed by the host: `networkChanged`, `openLink` for each connection the
+  app uses, `beginCatchUp` for a source catching up after a reconnect) and
+  `ShownConnectionStatus`, the status a header shows through the
+  platform's `ConnectionGrace` (`mobile` 0.3 s; `desktop` 1 s, nothing in
+  the first 3 s and no updating; `web` 0.4 s, nothing in the first 2 s).
+  A drop shorter than the grace is never shown; online shows at once.
+
 - `ChatEventCategory.presentation`: the panel's presentation (the kind a
   show chose, the height the keyboard-replacement panel opens at and its
   source, keyboard readings refused;

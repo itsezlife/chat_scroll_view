@@ -2,6 +2,7 @@ import 'package:chrome_foundation/src/strings/attach_strings.dart';
 import 'package:chrome_foundation/src/strings/bulletin_strings.dart';
 import 'package:chrome_foundation/src/strings/chrome_strings.dart';
 import 'package:chrome_foundation/src/strings/composer_strings.dart';
+import 'package:chrome_foundation/src/strings/connection_strings.dart';
 import 'package:chrome_foundation/src/strings/draft_options_strings.dart';
 import 'package:chrome_foundation/src/strings/edit_menu_strings.dart';
 import 'package:chrome_foundation/src/strings/formatting_strings.dart';
@@ -332,6 +333,11 @@ abstract final class ChromeStringsPresets {
       fileDownload: 'DOWNLOAD',
       fileOpenWith: 'OPEN WITH',
       fileCancel: 'CANCEL',
+    ),
+    connection: const ConnectionStrings(
+      waitingForNetwork: 'Waiting for network…',
+      connecting: 'Connecting…',
+      updating: 'Updating…',
     ),
     semantics: SemanticsStrings(
       panelOpened: 'Panel opened',
@@ -664,6 +670,11 @@ abstract final class ChromeStringsPresets {
       fileDownload: 'СКАЧАТЬ',
       fileOpenWith: 'ОТКРЫТЬ В',
       fileCancel: 'ОТМЕНА',
+    ),
+    connection: const ConnectionStrings(
+      waitingForNetwork: 'Ожидание сети…',
+      connecting: 'Соединение…',
+      updating: 'Обновление…',
     ),
     semantics: SemanticsStrings(
       panelOpened: 'Панель открыта',

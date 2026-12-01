@@ -10,6 +10,8 @@ import 'package:test/test.dart';
 
 import 'collection/collection_id_test.dart' as collection_id_test;
 import 'collection/collection_test.dart' as collection_test;
+import 'connection/connection_grace_test.dart' as connection_grace_test;
+import 'connection/connection_monitor_test.dart' as connection_monitor_test;
 import 'data/seams_test.dart' as seams_test;
 import 'diagnostics/chat_diagnostics_test.dart' as chat_diagnostics_test;
 import 'emoji/emoji_entry_test.dart' as emoji_entry_test;
@@ -68,6 +70,11 @@ import 'testing/recording_diagnostics_test.dart' as recording_diagnostics_test;
 void main() {
   group('collection/collection_id_test.dart', collection_id_test.main);
   group('collection/collection_test.dart', collection_test.main);
+  group('connection/connection_grace_test.dart', connection_grace_test.main);
+  group(
+    'connection/connection_monitor_test.dart',
+    connection_monitor_test.main,
+  );
   group('data/seams_test.dart', seams_test.main);
   group('diagnostics/chat_diagnostics_test.dart', chat_diagnostics_test.main);
   group('emoji/emoji_entry_test.dart', emoji_entry_test.main);
