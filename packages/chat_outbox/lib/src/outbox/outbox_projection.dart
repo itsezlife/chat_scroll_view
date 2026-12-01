@@ -89,6 +89,15 @@ final class OutboxProjection {
 
   void _changed(ChatId chatId) => _$changes.remove(chatId)?.complete();
 
+  /// The outbox was disposed: every [nextChange] waiter wakes, to find it
+  /// gone.
+  void disposed() {
+    for (final waiter in [..._$changes.values]) {
+      waiter.complete();
+    }
+    _$changes.clear();
+  }
+
   /// Records what the send of [message] said that its job does not keep:
   /// whether it [hasText], and its items' [mediaKeys] in item order.
   void putSendFacts(

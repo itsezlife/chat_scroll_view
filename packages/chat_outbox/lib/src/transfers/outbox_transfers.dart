@@ -65,8 +65,18 @@ abstract interface class OutboxTransfers {
   /// not failed, or a job that ended any other way than failed.
   bool retryItem(PublishJobId id, String itemId, {SourceBytes? source});
 
-  /// The payload job [id] was made with, as its journal holds it; null for
-  /// a job the engine no longer has.
+  /// Replaces job [id]'s payload, as `PublishJob.setPayload` does: only
+  /// while its publisher has not been called for it, so no call carried
+  /// the old payload under the job's key. Answers false once a call was
+  /// made, for a completed job and for one the engine no longer has.
+  ///
+  /// The outbox rewrites a message on its way through it (an edit made
+  /// before the message's first send).
+  bool setPayload(PublishJobId id, Uint8List payload);
+
+  /// The payload job [id] holds now, as its journal holds it (the one it
+  /// was made with, or the last [setPayload]); null for a job the engine
+  /// no longer has.
   ///
   /// The outbox reads it after a restart, when the job's message is known
   /// only from the journal: it decodes the payload into the host's model to
@@ -107,6 +117,10 @@ final class _OutboxTransfers$Engine implements OutboxTransfers {
   @override
   bool retryItem(PublishJobId id, String itemId, {SourceBytes? source}) =>
       _transfers.publishJob(id)?.retryItem(itemId, source: source) ?? false;
+
+  @override
+  bool setPayload(PublishJobId id, Uint8List payload) =>
+      _transfers.publishJob(id)?.setPayload(payload) ?? false;
 
   @override
   Uint8List? payloadOf(PublishJobId id) => _transfers.publishJob(id)?.payload;

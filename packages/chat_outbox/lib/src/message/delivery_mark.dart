@@ -60,11 +60,18 @@ enum DeliveryMark {
   /// | [DeliveryChat.channel] | [clock] | [none] | [none] | [failed] |
   ///
   /// A cancelled message shows [none] in every chat.
+  ///
+  /// A sent message with an edit the server has not confirmed
+  /// ([editPending], `ChatEdits.isPending`) shows [clock] in every chat,
+  /// a channel post included, until the server answers the edit: the edit
+  /// is on its way as a send is.
   static DeliveryMark of(
     OutgoingStatus status, {
     required DeliveryChat chat,
     required bool isRead,
+    bool editPending = false,
   }) => switch (status) {
+    OutgoingStatus$Sent() when editPending => clock,
     OutgoingStatus$Preparing() ||
     OutgoingStatus$Uploading() ||
     OutgoingStatus$Publishing() => clock,
