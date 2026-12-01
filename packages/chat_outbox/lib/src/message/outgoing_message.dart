@@ -62,6 +62,16 @@ final class OutgoingMessage {
     items: items,
   );
 
+  /// This message carrying [payload] in place of its own.
+  OutgoingMessage withPayload(Uint8List payload) => OutgoingMessage(
+    chatId: chatId,
+    clientMessageId: clientMessageId,
+    position: position,
+    status: status,
+    payload: payload,
+    items: items,
+  );
+
   /// This message at [position] in place of its own.
   OutgoingMessage withPosition(int position) => OutgoingMessage(
     chatId: chatId,

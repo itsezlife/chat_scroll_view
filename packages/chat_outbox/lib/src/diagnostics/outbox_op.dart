@@ -242,4 +242,51 @@ enum OutboxOp implements DiagnosticOp {
   /// answer was in flight, which go once it comes unless it is an accept;
   /// the chat's id only.
   envelopeCancelAll,
+
+  // --- Pending edits (`ChatEdits`) -------------------------------------------
+  // Each carries the chat id, `target` (`sent` or `outgoing`), the client
+  // message id of an outgoing target, the server message id of a sent one
+  // as `serverMessageId`, and the edit's job id; never the edit's content.
+
+  /// A message on its way was rewritten before its first send (debug):
+  /// `ChatOutbox.rewrite`, an edit folded into the send.
+  rewritten,
+
+  /// An edit became a pending action (info): `replaced`, whether it took
+  /// the place of an edit of the same message still queued, and
+  /// `behindCall`, whether an earlier edit of it is in its server call.
+  editQueued,
+
+  /// An edit's server call goes out (debug): `waitedForSend`, whether it
+  /// waited for its message's own send first.
+  editAttempt,
+
+  /// The server applied an edit (info): `superseded` when a later edit of
+  /// the message is pending, which then reverts to this one.
+  editApplied,
+
+  /// The server refused an edit (warning): `superseded`, as for
+  /// `editApplied`; a refusal that is not superseded reverts the message.
+  editRejected,
+
+  /// The server could not be reached for an edit (warning): `retryAfter`
+  /// in ms when the server named a wait; the edit stays pending.
+  editUnreachable,
+
+  /// The user cancelled a pending edit (info): `waits`, whether its server
+  /// call was out (the cancel then waits for the answer).
+  editCancelled,
+
+  /// A pending edit was dropped (info): its message is gone (`reason`:
+  /// `messageGone`), or a cancel's wait ended with the edit applied
+  /// (`tooLate`).
+  editDropped,
+
+  /// A chat's pending edits were read back after a restart (info):
+  /// `pending`, the edits restored, and `settled`, the jobs already ended.
+  editsRestored,
+
+  /// A pending edit's journal record could not be read (error):
+  /// `errorType`; the job is left alone.
+  editRecordUnreadable,
 }

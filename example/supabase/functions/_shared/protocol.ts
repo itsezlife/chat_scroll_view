@@ -51,6 +51,8 @@ export interface MessageRow {
   extra: Record<string, unknown> | null;
   /** The sender's own id of the message, for idempotent sends; null when none. */
   client_message_id?: string | null;
+  /** The edit_id of the last edit_message applied; null when none. */
+  last_edit_id?: string | null;
 }
 
 /** Message object returned by load_messages and send_message. */

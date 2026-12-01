@@ -284,6 +284,53 @@ void main() {
           isFalse,
         );
       });
+
+      test('setPayload replaces the payload until the first call, and is '
+          'refused from then on', () async {
+        final transfers = await open();
+        final id = transfers.publish(textOf('chat:c1:a'));
+        await pumpEventQueue();
+        expect(transfers.setPayload(id, Uint8List.fromList([7])), isTrue);
+        expect(transfers.payloadOf(id), [7]);
+
+        final publisher = FakePublisher(hold: true);
+        transfers.registerPublisher(ChatOutbox.publisherId, publisher);
+        await pumpEventQueue();
+        expect(publisher.calls.single.payload, [7]);
+        expect(transfers.setPayload(id, Uint8List.fromList([8])), isFalse);
+        publisher.answer(const PublishOutcome.unreachable());
+        await pumpEventQueue();
+        expect(transfers.setPayload(id, Uint8List.fromList([8])), isFalse);
+        expect(
+          transfers.setPayload(const PublishJobId.parse('none'), Uint8List(1)),
+          isFalse,
+        );
+      });
+
+      test('jobs of one ordering group publish one after another, and a '
+          'failed one does not hold the next', () async {
+        final transfers = await open();
+        final publisher = FakePublisher(hold: true);
+        transfers.registerPublisher(ChatOutbox.publisherId, publisher);
+        final first = transfers.publish(textOf('chat:c1:a'));
+        transfers.publish(textOf('chat:c1:b'));
+        await pumpEventQueue();
+        expect(publisher.calls, hasLength(1));
+        expect(publisher.calls.single.idempotencyKey, 'chat:c1:a');
+
+        publisher.answer(
+          const PublishOutcome.rejected(reason: 'no', retryable: true),
+        );
+        await pumpEventQueue();
+        expect(publisher.calls, hasLength(2));
+        expect(publisher.calls.last.idempotencyKey, 'chat:c1:b');
+        expect(
+          (await settled(transfers, first)).state,
+          isA<PublishJobState$Failed>(),
+        );
+        publisher.answer();
+        await pumpEventQueue();
+      });
     });
   }
 

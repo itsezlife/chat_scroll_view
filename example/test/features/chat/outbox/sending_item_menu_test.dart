@@ -182,14 +182,16 @@ void main() {
     await tester.runAsync(demo.dispose);
   }, variant: _android);
 
-  testWidgets('a tap beside a sending message offers Copy and Cancel '
-      'sending alone, with no reactions', (tester) async {
+  testWidgets('a tap beside a sending message offers Copy, Edit (the demo\'s '
+      'own: the send carries the edit) and Cancel sending, with no '
+      'reactions', (tester) async {
     final sent = await sendAlbum(tester, body: 'caption');
     await open(tester, sent.id);
 
     expect(find.text('Copy'), findsOneWidget);
+    expect(find.text('Edit'), findsOneWidget);
     expect(find.text('Cancel sending'), findsOneWidget);
-    for (final other in ['Reply', 'Forward', 'Pin', 'Edit', 'Delete']) {
+    for (final other in ['Reply', 'Forward', 'Pin', 'Delete']) {
       expect(find.text(other), findsNothing, reason: other);
     }
     expect(find.text(MessageMenuCatalog.mobileReactions.first), findsNothing);

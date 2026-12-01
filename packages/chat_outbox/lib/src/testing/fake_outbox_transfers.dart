@@ -40,6 +40,11 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// [committed]). [cancelUpload] drops an item as the status control's
 /// cancel of its upload does, which the owner reads from the jobs.
 ///
+/// Jobs of one ordering group publish as the engine's do: one at a time in
+/// the order made, a job held (`paused`) holding those behind it, a failed
+/// one or one waiting for its owner not. [setPayload] replaces a job's
+/// payload until its publisher's first call, and refuses from then on.
+///
 /// [retry] takes a failed job back to the stage it failed at, its failed
 /// items `waiting` again and every other item as it was, so a job failed at
 /// publish publishes again (its publisher called once more, nothing
@@ -155,8 +160,25 @@ final class FakeOutboxTransfers implements OutboxTransfers {
   }
 
   @override
-  Uint8List? payloadOf(PublishJobId id) =>
-      _jobs.any((job) => job.id == id) ? _$requestOf[id]?.payload : null;
+  Uint8List? payloadOf(PublishJobId id) => _jobs.any((job) => job.id == id)
+      ? _$payloads[id] ?? _$requestOf[id]?.payload
+      : null;
+
+  /// The payloads [setPayload] put in place of the requests', by job.
+  final Map<PublishJobId, Uint8List> _$payloads = {};
+
+  @override
+  bool setPayload(PublishJobId id, Uint8List payload) {
+    final index = _jobs.indexWhere((job) => job.id == id);
+    if (index < 0 ||
+        attemptsOf(id) > 0 ||
+        _$attempting.contains(id) ||
+        _jobs[index].state is PublishJobState$Completed) {
+      return false;
+    }
+    _$payloads[id] = Uint8List.fromList(payload);
+    return true;
+  }
 
   /// Moves job [id] to [state]; [items] gives the new state of the items
   /// it names by item id, the others keeping theirs.
@@ -192,6 +214,7 @@ final class FakeOutboxTransfers implements OutboxTransfers {
   void remove(PublishJobId id) {
     _jobs.removeAt(_indexOf(id));
     _changed();
+    _releaseGroups();
   }
 
   /// The jobs the owner cancelled through [cancel], in order.
@@ -361,8 +384,10 @@ final class FakeOutboxTransfers implements OutboxTransfers {
       final name? => _$publishers[name],
       null => null,
     };
-    if (request == null || publisher == null || !_$attempting.add(id)) return;
+    if (request == null || publisher == null || _aheadInGroup(id)) return;
+    if (!_$attempting.add(id)) return;
     _$attempts[id] = attemptsOf(id) + 1;
+    final payload = payloadOf(id)!;
     final left = {for (final item in _jobs[_indexOf(id)].items) item.itemId};
     final refs = {
       for (final item in request.items)
@@ -380,7 +405,7 @@ final class FakeOutboxTransfers implements OutboxTransfers {
     unawaited(
       Future(
         () => publisher.publish(
-          request.payload,
+          payload,
           refs,
           request.idempotencyKey ?? request.tag ?? '$id',
         ),
@@ -396,6 +421,39 @@ final class FakeOutboxTransfers implements OutboxTransfers {
         ),
       ),
     );
+  }
+
+  /// Whether a job of [id]'s ordering group made before it is still on its
+  /// way to publish (not completed, failed or waiting for its owner), as
+  /// the engine's group line: a held job holds its group.
+  bool _aheadInGroup(PublishJobId id) {
+    final group = _$requestOf[id]?.orderingGroup;
+    if (group == null) return false;
+    for (final job in _jobs) {
+      if (job.id == id) return false;
+      if (_$requestOf[job.id]?.orderingGroup != group) continue;
+      switch (job.state) {
+        case PublishJobState$Completed() ||
+            PublishJobState$Failed() ||
+            PublishJobState$AwaitingOwner():
+          continue;
+        case _:
+          return true;
+      }
+    }
+    return false;
+  }
+
+  /// Calls the publisher of each job at `publishing` that its group held
+  /// back and lets go now.
+  void _releaseGroups() {
+    for (final job in [..._jobs]) {
+      if (job.state is PublishJobState$Publishing &&
+          !_$attempting.contains(job.id) &&
+          _$requestOf[job.id]?.orderingGroup != null) {
+        _attempt(job.id);
+      }
+    }
   }
 
   void _answered(PublishJobId id, PublishOutcome outcome) {
@@ -440,6 +498,7 @@ final class FakeOutboxTransfers implements OutboxTransfers {
     // A job removed (cancelled) while its publisher ran has no state left.
     if (!_jobs.any((job) => job.id == id)) return;
     setState(id, state);
+    _releaseGroups();
   }
 
   static PublishJobState _firstStateOf(PublishRequest request) {

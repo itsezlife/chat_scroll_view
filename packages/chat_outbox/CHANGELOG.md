@@ -6,6 +6,40 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (pending edits)
+
+- `ChatOutbox.edits<E>(codec:, fold:, onSettled:)` makes `ChatEdits<E>`:
+  the user's edits of messages until the server confirms them. The host
+  shows an edit at once (with the "edited" mark and, while
+  `isPending`, the clock) and calls `edit(chatId, target, edit:, base:)`;
+  each edit is a publish job of its own (publisher `chat.edit`, registered
+  with `registerSender(OutgoingEditSender)`), so it survives a restart
+  (`pendingFor` reads it back, base and all), goes again with the same
+  `EditId` after a lost connection, and only a refusal ends it as
+  `EditSettlement.rejected`, which the host reverts to the base and tells
+  the user about. `cancel` is the menu's Cancel editing: the base at once,
+  or, with the edit's call out, once it is answered. A second edit of a
+  message still queued replaces it (latest wins, the base kept); edits of
+  one message reach the server in the order made. An edit of the user's
+  own message waits for its send, and is dropped if the send is cancelled.
+  Before, an edit lived only in the host's row and was lost with the
+  connection or the app.
+- `ChatOutbox.rewrite(chatId, clientMessageId, change)`: a message on its
+  way that no send call has carried yet is rewritten in its job (an edit
+  then needs no request of its own: `PendingEditOutcome.folded`). Needs mpx
+  with `PublishJob.setPayload` for any job before its first call.
+- `PendingActionRecord` and its strict, versioned
+  `PendingActionRecordCodec`: the journal record of a pending action (kind
+  `edit` for now; deletes, reactions and read marks can join as kinds).
+- `DeliveryMark.of(editPending:)`: a sent message with an edit pending shows
+  the clock.
+- `OutboxTransfers.setPayload`; `FakeOutboxTransfers` implements it and
+  publishes the jobs of an ordering group one at a time, as the engine
+  does. A host's own `OutboxTransfers` gains the method.
+- `OutboxOp` gains `rewritten`, `editQueued`, `editAttempt`, `editApplied`,
+  `editRejected`, `editUnreachable`, `editCancelled`, `editDropped`,
+  `editsRestored` and `editRecordUnreadable`.
+
 ### Changed (a send the network loses keeps sending)
 
 - `OutgoingSendAnswer.unreachable({retryAfter})`: the sender's answer when

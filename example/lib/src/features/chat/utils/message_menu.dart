@@ -103,6 +103,10 @@ abstract final class MessageMenuActionId {
   /// ([MessageMenuActions.onDeleteUnsent]).
   static const cancelSendingMessage = 'cancel_sending_message';
 
+  /// Cancel an edit on its way: the message goes back to its text before
+  /// ([MessageMenuActions.onCancelEditing]).
+  static const cancelEditing = 'cancel_editing';
+
   /// Forward the one item of an album the press was on
   /// ([MessageMenuActions.onForwardItem]).
   static const forwardItem = 'forward_item';
@@ -151,6 +155,7 @@ abstract final class MessageMenuCatalog {
     MessageMenuEntry.deleteItem => MessageMenuActionId.deleteItem,
     MessageMenuEntry.cancelSending => MessageMenuActionId.cancelSendingMessage,
     MessageMenuEntry.cancelSendingItem => MessageMenuActionId.cancelSending,
+    MessageMenuEntry.cancelEditing => MessageMenuActionId.cancelEditing,
     MessageMenuEntry.deleteUnsent => MessageMenuActionId.deleteUnsent,
     MessageMenuEntry.delete ||
     MessageMenuEntry.deleteSelected => MessageMenuActionId.delete,
@@ -240,6 +245,16 @@ abstract final class MessageMenuCatalog {
       },
       Icons.delete_outline,
     ),
+    // Android names the cancel of an edit as the cancel of a send.
+    MessageMenuEntry.cancelEditing => (
+      switch (policy) {
+        MessageMenuPolicy$Android() => 'Cancel sending',
+        MessageMenuPolicy$IOS() => 'Cancel Editing',
+        MessageMenuPolicy$Desktop() ||
+        MessageMenuPolicy$Web() => 'Cancel editing',
+      },
+      Icons.close,
+    ),
     MessageMenuEntry.deleteUnsent ||
     MessageMenuEntry.delete ||
     MessageMenuEntry.deleteItem => ('Delete', Icons.delete_outline),
@@ -314,6 +329,7 @@ final class MessageMenuActions {
     this.onRetry,
     this.onDeleteUnsent,
     this.onCancelSending,
+    this.onCancelEditing,
     this.onForwardItem,
     this.onDeleteItem,
   });
@@ -331,6 +347,10 @@ final class MessageMenuActions {
   /// is on its way: the item the press was on
   /// ([MessageMenuActionId.cancelSending]).
   final void Function(int messageId, MediaItem item)? onCancelSending;
+
+  /// Cancels the edit on its way of the message with the given id, which
+  /// goes back to its text before ([MessageMenuActionId.cancelEditing]).
+  final ValueChanged<int>? onCancelEditing;
 
   /// Sends the failed message with the given id again
   /// ([MessageMenuActionId.retry]).
@@ -459,6 +479,7 @@ final class MessageMenu {
     this.linkPreviewUrlOf,
     this.isFailed,
     this.isSending,
+    this.isEditPending,
   }) : _reactionsOverride = reactions;
 
   /// Presence + copy text source.
@@ -536,6 +557,10 @@ final class MessageMenu {
   /// Whether the message with the given id is the user's own on its way.
   /// Null sends none.
   final bool Function(int messageId)? isSending;
+
+  /// Whether the message with the given id has an edit the server has not
+  /// applied yet. Null has none.
+  final bool Function(int messageId)? isEditPending;
 
   final List<String>? _reactionsOverride;
 
@@ -669,6 +694,7 @@ final class MessageMenu {
         hasMedia: media.isNotEmpty,
         album: media.length > 1,
         editable: canEdit?.call(id) ?? true,
+        editPending: isEditPending?.call(id) ?? false,
         content: idle ? contentOf?.call(id) : null,
       ),
       point: switch (request.partId) {
@@ -920,6 +946,8 @@ final class MessageMenu {
             if (_pressedItemOf(request) case final item?) {
               actions.onCancelSending?.call(request.messageId, item);
             }
+          case MessageMenuActionId.cancelEditing:
+            actions.onCancelEditing?.call(request.messageId);
           case MessageMenuActionId.forwardItem:
             if (_pressedItemOf(request) case final item?) {
               if (actions.onForwardItem case final onForwardItem?) {

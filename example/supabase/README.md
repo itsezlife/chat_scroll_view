@@ -21,7 +21,7 @@ flutter run --dart-define-from-file=config/development.supabase.json
 1. `supabase link --project-ref <ref>`
 2. `supabase db push`
 3. Apply seed SQL on the target database (or run generator + push seeds)
-4. `supabase functions deploy load_chats load_chat load_messages send_message get_read_state update_read_state`
+4. `supabase functions deploy load_chats load_chat load_messages send_message edit_message get_read_state update_read_state`
 5. Seed order: `seed.sql` (disables last-message trigger) → `demo_messages.sql` → `chat_last_message_backfill.sql` (backfill + re-enable trigger)
 6. Enable Realtime for `public.messages` and `public.chat_read_state` if not already published
 
@@ -53,6 +53,21 @@ client_message_id)`, which also settles two attempts racing (the loser
 reads the winner's row). Apply it with `supabase db push` like the other
 migrations; without it the function's lookup fails as `database_error`,
 which the app reads as transient and keeps retrying.
+
+## Idempotent edits
+
+An edit is a pending action in the app's outbox too: shown at once, kept
+across restarts, sent again with the same `edit_id` after a lost answer.
+`edit_message` takes `{ chat_id, content, edit_id, message_id |
+client_message_id, sender_id }` (the message by its id, or by the client
+message id it was sent under), replaces the text, sets the `EDITED` flag
+and `updated_at`, and keeps `edit_id` in `messages.last_edit_id`; a
+repeat of the last edit answers the message as it stands and writes
+nothing. Only the sender edits a message (`forbidden` otherwise); a
+missing or deleted one is `message_not_found`. It needs migration
+`20261202000000_message_edit_id.sql` (the `last_edit_id` column) and
+`supabase functions deploy edit_message`; neither is applied to any hosted
+project by the change that added them.
 
 Error slugs follow `functions/_shared/errors.ts`: the transient ones
 (`internal_error`, `service_unavailable`, `database_error`,

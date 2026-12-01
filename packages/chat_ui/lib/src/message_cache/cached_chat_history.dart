@@ -35,7 +35,10 @@ import 'package:content_model/content_model.dart';
 ///
 /// Only messages the server has. A provisional row (one
 /// [ChatDataSource.identityOf] names, the outbox's) and a held row are never
-/// written, from a fetch or otherwise. Besides the server's answers the
+/// written, from a fetch or otherwise.
+/// Nor is the chat's own row that shows a change the server has not
+/// confirmed ([showsUnconfirmed], a pending edit): the cache keeps the
+/// server's version of it. Besides the server's answers the
 /// cache follows the chat's own changes: a confirmed message inserted or
 /// updated through the source's mutations, or a confirmed one the tail move
 /// inserts, is written; a confirmed message removed is a tombstone. A
@@ -56,6 +59,16 @@ mixin CachedChatHistory on ChatDataSource {
   /// Spans a refresh that found a change marked stale: their refetch is
   /// answered from the cache, fresh, and needs no refresh of its own.
   final Set<(int, int)> _$freshSpans = {};
+
+  /// Whether a row shows a change of the user's the server has not
+  /// confirmed yet (a pending edit): such a row is not written, so the
+  /// cache keeps the version the server holds, which a refused or
+  /// cancelled change goes back to. Once the server confirms the change
+  /// the host hands the row to [rememberMessages]. Null for none.
+  ///
+  /// Not [ChatDataSource.holdRow], which is the provisional tail's and is
+  /// ignored for a confirmed row.
+  bool Function(IChatMessage message)? showsUnconfirmed;
 
   /// The refreshes in flight, by span.
   final Map<(int, int), Future<void>> _$refreshing = {};
@@ -113,14 +126,17 @@ mixin CachedChatHistory on ChatDataSource {
 
   /// Writes [messages] to the cache: messages the source upserted silently
   /// (a live message, an accepted send) that its mutations do not carry.
-  /// Provisional and held rows are left out. No-op without a cache.
+  /// Provisional and held rows are left out, and so is a row that shows a
+  /// change the server has not confirmed ([showsUnconfirmed]). No-op
+  /// without a cache.
   void rememberMessages(Iterable<IChatMessage> messages) {
     final cache = _$cache;
     if (cache == null) return;
     // One by one: a row that does not encode leaves only itself out.
     final rows = [
       for (final message in messages)
-        if (_confirmedRows(cache, [message]) case [final row]) row,
+        if (!(showsUnconfirmed?.call(message) ?? false))
+          if (_confirmedRows(cache, [message]) case [final row]) row,
     ];
     if (rows.isEmpty) return;
     unawaited(_guard(cache, 'put', () => cache.store.put(cache.chat, rows)));

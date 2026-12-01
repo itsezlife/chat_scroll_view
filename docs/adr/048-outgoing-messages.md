@@ -358,3 +358,70 @@ amendment of the same date (`PublishOutcome.unreachable`, the
 iOS turn the clock into one check on the transport's ack): our transport
 has no ack apart from the answer. A typed exception for the sender beside
 the answer (two ways to say one thing).
+
+## Amendment (2026-12-01, proposed): pending edits
+
+Offline-first spec, ticket O4 (`.scratch/offline-first/spec.md`, research
+`telegram-research.md` A.3). Android applies an edit at once, persists the
+message with `send_state = MESSAGE_SEND_STATE_EDITING` and shows the clock
+and "edited" for the whole round trip
+(`Telegram/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java:3058-3297`,
+`ui/Cells/ChatMessageTransitionParams.java:1021-1024`), resends it at
+launch (`MessagesStorage.java:8778`), and on a refusal shows an alert and
+reverts the text, media and entities (`SendMessagesHelper.java:1511-1547`,
+`:8305`); its menu offers "Cancel sending" for an editing message, which
+reverts (`ui/ChatActivity.java:19686`, `:34939-34947`, `:46488-46496`). iOS
+shows the clock and "edited" from an in-memory pending update, offers
+"Cancel Editing" in place of Delete
+(`TelegramUI/Sources/ChatInterfaceStateContextMenus.swift:2046-2084`) and
+reverts with an alert on failure, but does not persist the edit. Desktop
+and web apply a text edit only on the server's answer. No client edits a
+message still sending. Android keeps the version to revert to in memory
+only, so a failure after a restart has nothing to revert to.
+
+**State × trigger** (one policy, `ChatEdits`; table test
+`packages/chat_outbox/test/edits/chat_edits_test.dart`, the demo's
+`example/test/features/chat/outbox/demo_pending_edits_test.dart`):
+
+| The message | Trigger | Effect |
+| --- | --- | --- |
+| on its way, no send call made yet | edit | the send carries it (`ChatOutbox.rewrite`, mpx `setPayload` before the first call): `folded`, nothing pending, not marked edited |
+| sent, or on its way after a call | edit | shown at once, edited, the clock; a pending edit whose base is the version the server holds; one of a message on its way waits for its send |
+| an edit queued, no call out | edit | latest wins (`replaced`): the queued job is cancelled, the base kept |
+| an edit's call out | edit | queued behind it (one ordering group per message); once the first is applied it becomes the base |
+| an edit pending | the server applies it | clock off (`applied`) |
+| an edit pending | offline, timeout, 5xx, rate limit | still pending; sent again with the same `EditId` once online or after the engine's backoff |
+| an edit pending | the server refuses it | back to the base (`rejected`); the host's notice on the top surface |
+| an edit pending, no call out | Cancel editing | back to the base at once (`cancelled`), nothing reaches the server |
+| an edit's call out | Cancel editing | waits for the answer: `applied` if the server applied it (too late), else `cancelled` |
+| an edit pending | restart | `pendingFor` reads it back with its base; the host shows it again over the row the source gives |
+| an edit of the user's message pending | the message is cancelled or deleted first | `dropped` |
+| an edit pending | the message is deleted | the host cancels the edit first; it never reaches the server |
+
+**Menu × platform** (`MessageMenuPolicy`, cells C12–C15 and P1–P5):
+
+| | Android | iOS | Desktop | Web |
+| --- | --- | --- | --- | --- |
+| sent, an edit on its way | Copy?, Cancel sending (the reference's label), no reactions | the sent menu, Cancel Editing in place of Delete | the sent menu, Cancel editing in place of Delete (no reference) | the same |
+| on its way, editable | Copy?, Edit, Cancel sending | Copy?, Edit, Cancel Sending, Select | Copy?, Edit, Delete / Cancel upload | Edit, Copy? |
+
+| Area | Decision |
+| --- | --- |
+| Home | `chat_outbox`: `ChatOutbox.edits<E>(codec:, fold:, onSettled:)` makes `ChatEdits<E>`; the host's `OutgoingEditSender<E>` registers as publisher `chat.edit`. `E` is the host's edit model (text, entities, media), bytes through its codec. |
+| Store | The engine's publish journal, as for sends: one job per edit (no items), tag `chat.action:<chatId>:<editId>`, idempotency key the `EditId`, payload a `PendingActionRecord` (strict versioned JSON: kind, chat, target, id, the edit's bytes and the base's). Never in the disposable message cache (O7). Keeping the base in the record lets a restart revert, which Android cannot. |
+| Order | An ordering group per message (`chat.action:<chatId>:<target>`): edits of one message reach the server in the order made, a held one holding the next; edits of different messages do not wait for each other. An edit of the user's own message (`EditTarget.outgoing`) waits in its publisher until the send is sent (then goes by client message id) or gone (dropped); a failed send is waited for, since a retry may send it. |
+| Answers | `OutgoingEditAnswer.applied`, `rejected(code)`, `unreachable(retryAfter)`, as the send's: a throw offline is held, online it is a refusal (the engine fails the job; the edits' watch settles it). |
+| Fold | `ChatOutbox.rewrite` replaces a job's payload only while no sender call carried it: after a call the server may hold the old payload under the client message id and would answer a later call with it. mpx ADR 0012 amendment of the same date widens `setPayload` to any job before its first call. |
+| Message cache (O7, ADR 051) | A row under a pending edit shows what the server does not hold: `CachedChatHistory.showsUnconfirmed` keeps the chat's own update of it out of the cache, so the cache keeps the confirmed version a refusal or a cancel goes back to; on `applied` the host hands the row to `rememberMessages`. Server fetches and refreshes are written as before (the host shows the pending edit over the refetched row). `ChatDataSource.holdRow` is not it: it is the provisional tail's and ignores a confirmed row. |
+| Mark | `DeliveryMark.of(editPending: true)` is the clock for a sent message, in every chat (spec rule 3; desktop and web show none in the reference). |
+| Example | Edit any message, also one on its way (deliberate deviations). The in-process server answers after `DemoOutbox.editLatency` (700 ms) and not at all while the debug panel cuts the network (sends too); its script `rejectEdit` refuses the next edit. The backend chat edits through `edit_message` (migration `20261202000000_message_edit_id.sql`, `last_edit_id`; not applied). Removing one item of an album stays a direct change: the reference removes an album item as a delete of its message, O5's ground. |
+| Diagnostics | `rewritten`, `editQueued`, `editAttempt`, `editApplied`, `editRejected`, `editUnreachable`, `editCancelled`, `editDropped`, `editsRestored`, `editRecordUnreadable`; none carries the edit or its base. The spec has no Diagnostics row for O4. |
+| For O5 | The record's `kind`, the per-target ordering group and the coalescing (a queued action of a target replaced, one in its call queued behind) are the pending action log O5 needs; deletes, reactions and read marks join as kinds with their own publishers. |
+
+**Rejected.** A small action queue in `chat_outbox` with its own journal
+over a `KeyValueStore`: it would repeat the engine's durable journal,
+network holds, backoff, idempotency key and restart, which O1 built and
+tested once. A held edit job committed when the send is answered (two
+states to restore, and a send killed during its call could not tell
+whether to fold). Folding after a send's call (the idempotent replay would
+silently drop the edit).

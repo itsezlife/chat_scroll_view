@@ -46,6 +46,19 @@ void main() {
       test('failed shows ${row.$4.name}', () {
         expect(DeliveryMark.of(notSent, chat: chat, isRead: false), row.$4);
       });
+      test('sent with an edit pending shows the clock, read or not', () {
+        for (final isRead in [false, true]) {
+          expect(
+            DeliveryMark.of(
+              sent,
+              chat: chat,
+              isRead: isRead,
+              editPending: true,
+            ),
+            clock,
+          );
+        }
+      });
       test('cancelled shows nothing', () {
         expect(
           DeliveryMark.of(

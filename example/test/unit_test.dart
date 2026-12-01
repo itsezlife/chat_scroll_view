@@ -170,6 +170,8 @@ import 'features/chat/outbox/demo_outgoing_media_test.dart'
     as outbox_demo_outgoing_media_test;
 import 'features/chat/outbox/demo_outgoing_payload_test.dart'
     as outbox_demo_outgoing_payload_test;
+import 'features/chat/outbox/demo_pending_edits_test.dart'
+    as outbox_demo_pending_edits_test;
 import 'features/chat/outbox/demo_server_script_sheet_test.dart'
     as outbox_demo_server_script_sheet_test;
 import 'features/chat/outbox/demo_status_motion_test.dart'
@@ -506,6 +508,10 @@ void main() {
   group(
     'features/chat/outbox/demo_outbox_test.dart',
     outbox_demo_outbox_test.main,
+  );
+  group(
+    'features/chat/outbox/demo_pending_edits_test.dart',
+    outbox_demo_pending_edits_test.main,
   );
   group(
     'features/chat/outbox/demo_outbox_eviction_test.dart',

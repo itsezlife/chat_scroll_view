@@ -8,6 +8,8 @@ import 'package:chat_outbox/src/appearance/outgoing_appearance_policy.dart';
 import 'package:chat_outbox/src/diagnostics/outbox_debug_snapshot.dart';
 import 'package:chat_outbox/src/diagnostics/outbox_op.dart';
 import 'package:chat_outbox/src/diagnostics/outbox_trace.dart';
+import 'package:chat_outbox/src/edits/chat_edits.dart';
+import 'package:chat_outbox/src/edits/pending_edit.dart';
 import 'package:chat_outbox/src/ids/outgoing_id_strategy.dart';
 import 'package:chat_outbox/src/message/outgoing_ids.dart';
 import 'package:chat_outbox/src/message/outgoing_message.dart';
@@ -1276,6 +1278,119 @@ final class ChatOutbox<M> {
     return _cancelMessage(chatId, clientMessageId, trigger: _Trigger.delete);
   }
 
+  // --- Rewrite and edits -----------------------------------------------------
+
+  /// Rewrites the outgoing message [clientMessageId] of [chatId] as
+  /// [change] makes its message model, before the server has heard of it:
+  /// its job will send the new model, after a restart too, and the
+  /// outbox's view of the message carries it. Answers whether it did.
+  ///
+  /// Only while no sender call has carried the message (it prepares,
+  /// uploads or waits for its turn or its publisher; or failed at an
+  /// upload): once a call went out the server may hold the message as it
+  /// was under its client message id, and would answer a later call with
+  /// that copy. Answers false then, for a message sent, cancelled or
+  /// unknown, and for one whose payload the codec cannot read; an edit of
+  /// such a message is a pending edit ([edits]). The host updates its row
+  /// itself. Reports `rewritten`.
+  bool rewrite(
+    ChatId chatId,
+    ClientMessageId clientMessageId,
+    M Function(M payload) change,
+  ) {
+    _checkNotDisposed();
+    final message = _projection.lookup(chatId, clientMessageId);
+    final job = _projection.jobOf(chatId, clientMessageId);
+    if (message == null || job == null) return false;
+    switch (message.status) {
+      case OutgoingStatus$Sent() || OutgoingStatus$Cancelled():
+        return false;
+      case _:
+        break;
+    }
+    if (_projection.phaseOf(chatId, clientMessageId) is! SendPhase$Idle) {
+      return false;
+    }
+    final current = _transfers.payloadOf(job.id);
+    if (current == null) return false;
+    final Uint8List rewritten;
+    try {
+      rewritten = _codec.encode(change(_codec.decode(current)));
+    } on FormatException {
+      return false;
+    }
+    if (!_transfers.setPayload(job.id, rewritten)) return false;
+    _projection.put(message.withPayload(rewritten));
+    ChatDiagnostics.current.emit(
+      ChatEventLevel.debug,
+      ChatEventCategory.outbox,
+      OutboxOp.rewritten,
+      correlation: ChatCorrelation(
+        chatId: chatId,
+        clientMessageId: clientMessageId,
+        jobId: job.id,
+      ),
+      fields: () => {'payloadBytes': rewritten.length},
+    );
+    return true;
+  }
+
+  /// The pending edits of messages of this outbox's chats, kept in their
+  /// own publish jobs beside the sends (see [ChatEdits]).
+  ///
+  /// [codec] turns the host's edit model [E] into bytes, and [fold] applies
+  /// an edit to a message model, for an edit of a message the server has
+  /// not heard of yet ([rewrite]). [onSettled] hears how each pending edit
+  /// ended. Call once per host; register the host's edit sender on the
+  /// answer.
+  ChatEdits<E> edits<E>({
+    required OutgoingPayloadCodec<E> codec,
+    required M Function(M payload, E edit) fold,
+    required void Function(EditSettlement<E> settlement) onSettled,
+    EditId Function()? editIds,
+  }) {
+    _checkNotDisposed();
+    return ChatEdits.internal(
+      transfers: _transfers,
+      codec: codec,
+      onSettled: onSettled,
+      editIds: editIds,
+      rewrite: (chatId, clientMessageId, edit) =>
+          rewrite(chatId, clientMessageId, (payload) => fold(payload, edit)),
+      sendOf: _sendOf,
+    );
+  }
+
+  /// Waits until the outgoing message [clientMessageId] of [chatId] is no
+  /// longer on its way, and answers whether the server has it: true once
+  /// sent (or when this run never knew it after the chat's restore: an
+  /// earlier run sent it), false once cancelled or deleted. A failed
+  /// message is still waited for: a retry may send it.
+  Future<bool> _sendOf(ChatId chatId, ClientMessageId clientMessageId) async {
+    if (_projection.lookup(chatId, clientMessageId) == null) {
+      await _restoredChat(chatId);
+    }
+    while (!_$disposed) {
+      switch (_projection.lookup(chatId, clientMessageId)?.status) {
+        case OutgoingStatus$Sent():
+          return true;
+        case OutgoingStatus$Cancelled():
+          return false;
+        case null:
+          return !_$cancelsAccepted.containsKey((
+            (chatId, clientMessageId),
+            null,
+          ));
+        case OutgoingStatus$Preparing() ||
+            OutgoingStatus$Uploading() ||
+            OutgoingStatus$Publishing() ||
+            OutgoingStatus$Failed():
+          await _projection.nextChange(chatId);
+      }
+    }
+    return false;
+  }
+
   // --- Restart ---------------------------------------------------------------
 
   /// The outgoing messages of [chatId] still on their way or failed, in
@@ -1438,6 +1553,21 @@ final class ChatOutbox<M> {
           .remove(clientMessageId)
           ?.complete(_projection.lookup(chatId, clientMessageId));
     }
+    _$restoredChats.add(chatId);
+    _$chatRestoreWaiters.remove(chatId)?.complete();
+  }
+
+  /// The chats whose restore finished in this run.
+  final Set<ChatId> _$restoredChats = {};
+
+  /// Waiters for a chat's restore, by chat: an edit of the user's message
+  /// waits for it, since only then does the outbox know whether the message
+  /// is still on its way.
+  final Map<ChatId, Completer<void>> _$chatRestoreWaiters = {};
+
+  Future<void> _restoredChat(ChatId chatId) {
+    if (_$disposed || _$restoredChats.contains(chatId)) return Future.value();
+    return (_$chatRestoreWaiters[chatId] ??= Completer<void>()).future;
   }
 
   static int _byCreation(PublishJobSnapshot a, PublishJobSnapshot b) =>
@@ -2073,6 +2203,11 @@ final class ChatOutbox<M> {
       waiter.complete(null);
     }
     _$restoreWaiters.clear();
+    for (final waiter in _$chatRestoreWaiters.values) {
+      waiter.complete();
+    }
+    _$chatRestoreWaiters.clear();
+    _projection.disposed();
     await Future.wait([for (final watch in watches) watch.cancel()]);
   }
 

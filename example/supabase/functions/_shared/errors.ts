@@ -30,7 +30,7 @@
  * |-----:|----------------------|:----:|:-----:|
  * | 1000 | unauthorized         | —    | no    |
  * | 1001 | token_expired        | —    | yes   |
- * | 1002 | forbidden            | —    | no    |
+ * | 1002 | forbidden            | ✓    | no    |
  * | 1003 | session_revoked      | —    | no    |
  * | 1004 | unsupported_version  | —    | no    |
  *
@@ -75,6 +75,7 @@
 
 /** Slugs returned by demo Edge Functions (subset of tables above). */
 export type ErrorSlug =
+  | "forbidden"
   | "chat_not_found"
   | "message_not_found"
   | "message_too_large"
@@ -85,6 +86,7 @@ export type ErrorSlug =
   | "malformed_frame";
 
 const SLUG_TO_CODE: Record<ErrorSlug, number> = {
+  forbidden: 1002,
   chat_not_found: 2000,
   message_not_found: 3000,
   message_too_large: 3001,
@@ -96,6 +98,7 @@ const SLUG_TO_CODE: Record<ErrorSlug, number> = {
 };
 
 const SLUG_TO_HTTP: Record<ErrorSlug, number> = {
+  forbidden: 403,
   chat_not_found: 404,
   message_not_found: 404,
   malformed_frame: 400,

@@ -1108,6 +1108,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         askForSource: _askForLostSource,
         atBottom: () => _controller.isAtTail.value,
         delivery: widget.kind.delivery,
+        // A refused edit: the message went back to its text; the notice
+        // shows on whatever surface is on top, as a denial does.
+        onEditRejected: () =>
+            _surfaces.show(ChatBulletins.editFailed(ChatBulletinStrings.demo)),
       );
       if (!mounted) return;
       // An edit ends when its message is deleted.
@@ -1179,6 +1183,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onDeleteUnsent: (messageId) => _outboxChat?.deleteAt(messageId),
           onCancelSending: (messageId, item) =>
               _outboxChat?.cancelItemAt(messageId, item.id),
+          onCancelEditing: (messageId) => _outboxChat?.cancelEditAt(messageId),
           onForwardItem: (_, _) => _showNotice('forward 1 item'),
           onDeleteItem: _deleteMediaItem,
           onDenied: (actionId, messageId) =>
@@ -1192,6 +1197,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         writeAccess: () => _rights.capabilities.value.writeAccess,
         isFailed: (id) => _outboxChat?.isFailedAt(id) ?? false,
         isSending: (id) => _outboxChat?.isSendingAt(id) ?? false,
+        isEditPending: (id) => _outboxChat?.isEditPendingAt(id) ?? false,
         mediaOf: (id) => backend.getMessage(id)?.media ?? const [],
         itemActionsOf: _menuItemActionsOf,
         saveEntryOf: _saves.entryFor,

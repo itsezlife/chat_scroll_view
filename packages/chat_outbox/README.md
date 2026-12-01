@@ -135,6 +135,31 @@ next message may take its row's position.
 A repeated retry changes nothing (`dropped`) until the message fails
 again; a repeated delete changes nothing either.
 
+## Pending edits
+
+`outbox.edits<E>(codec:, fold:, onSettled:)` makes `ChatEdits<E>`, the
+user's edits until the server confirms them; `registerSender` takes the
+host's `OutgoingEditSender<E>` at start. Each edit is a publish job of its
+own (publisher `chat.edit`, its record a `PendingActionRecord`), so it
+outlives the app and goes again with the same `EditId` after a lost
+connection. The host shows the edit at once with the "edited" mark and,
+while `isPending`, the clock (`DeliveryMark.of(editPending: true)`).
+
+| The message | Trigger | Effect |
+| --- | --- | --- |
+| on its way, no send call made yet | `edit` | its send carries the edit (`rewrite`): `folded`, nothing pending |
+| sent, or on its way after a call | `edit` | pending, its base the version the host passes; one of a message on its way waits for its send |
+| an edit queued | `edit` | latest wins (`replaced`), the base kept |
+| an edit's call out | `edit` | queued behind it; once the first is applied it is the base |
+| an edit pending | the server applies it / refuses it | `onSettled(applied)` / `onSettled(rejected)`: back to the base, the host tells the user on the top surface |
+| an edit pending | no network, timeout, 5xx, rate limit | still pending, sent again with the same key |
+| an edit pending | `cancel` (Cancel editing) | `cancelled`, back to the base; with its call out, `pending` until the answer (`applied` if the server applied it) |
+| an edit pending | restart | `pendingFor(chatId)` reads it back for the host to show again |
+| an edit of the user's message pending | the message is deleted before the server had it | `dropped` |
+
+Edits of one message reach the server in the order made; edits of
+different messages do not wait for each other.
+
 ## System envelope
 
 | The envelope | The outbox does |
