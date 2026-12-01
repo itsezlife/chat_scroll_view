@@ -136,6 +136,7 @@ abstract final class OutboxSetup {
       media: outgoingMedia,
       positions: OutgoingPositionStore(storage),
       localIds: DemoLocalIdStore(storage),
+      network: network,
       networkCut: networkCut,
       // A stand-in engine (a test's fake) answers edits at once; the app
       // takes its time, so an edit's clock shows.

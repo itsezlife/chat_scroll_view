@@ -23,6 +23,7 @@ import 'package:flutter/foundation.dart'
     show Listenable, ValueListenable, ValueNotifier;
 import 'package:l/l.dart';
 import 'package:listen/listen.dart' as listen;
+import 'package:mpx/mpx.dart' show NetworkClass;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart'
     show IntakeKind, LibraryAssetId, LibraryKeys;
@@ -61,9 +62,10 @@ final class DemoOutbox {
   /// which local id shows each server message, for the history after a
   /// restart; without it the map lasts the run.
   ///
-  /// While [networkCut] is on (the debug panel's switch) the in-process
-  /// server cannot be reached: a send or an edit answers unreachable and
-  /// keeps its clock until the switch goes off. An edit takes
+  /// The in-process server stands in for a remote one: while [network] is
+  /// none, or [networkCut] is on (the debug panel's switch), it cannot be
+  /// reached, and a send or an edit answers unreachable and keeps its clock
+  /// until the device is online again. An edit takes
   /// [editLatency] to reach the server, so its clock shows.
   DemoOutbox({
     required OutboxTransfers transfers,
@@ -72,12 +74,14 @@ final class DemoOutbox {
     OutgoingAppearancePolicy? appearance,
     OutgoingPositionStore? positions,
     DemoLocalIdStore? localIds,
+    ValueListenable<NetworkClass>? network,
     ValueListenable<bool>? networkCut,
     this.editLatency = defaultEditLatency,
     this.sender = 'Hixie',
   }) : server = server ?? DemoChatServer(),
        media = media ?? DemoOutgoingMedia(),
        _localIds = localIds,
+       _network = network,
        _networkCut = networkCut {
     outbox = ChatOutbox<DemoOutgoingPayload>(
       transfers: transfers,
@@ -119,10 +123,13 @@ final class DemoOutbox {
   /// How long an edit takes to reach the in-process server.
   final Duration editLatency;
 
+  final ValueListenable<NetworkClass>? _network;
   final ValueListenable<bool>? _networkCut;
 
-  /// Whether the debug panel cut the network: the server cannot be reached.
-  bool get _cut => _networkCut?.value ?? false;
+  /// Whether the server cannot be reached: the device is offline, or the
+  /// debug panel cut the network.
+  bool get _cut =>
+      _network?.value == NetworkClass.none || (_networkCut?.value ?? false);
 
   /// The user's edits until the server confirms them: each shows at once
   /// with the clock, outlives the app and goes again when the server can
@@ -1479,7 +1486,7 @@ final class _ServerSender
     if (_owner._$chats['${request.chatId}']?._$backend case final backend?) {
       return _sendToBackend(backend, request);
     }
-    // The debug panel cut the network: the in-process server is not
+    // Offline (or the debug panel's cut): the in-process server is not
     // reached, and the message keeps its clock.
     if (_owner._cut) return const OutgoingSendAnswer.unreachable();
     final answer = await _owner.server.send(
@@ -1568,7 +1575,7 @@ final class _ServerSender
 ///
 /// | The server | Answer |
 /// | --- | --- |
-/// | cut off (the debug panel), at the call or by its end | unreachable: the edit keeps its clock and goes again when the switch goes off |
+/// | offline, or cut off by the debug panel, at the call or by its end | unreachable: the edit keeps its clock and goes again once online |
 /// | applies it | applied |
 /// | refuses it (a `rejectEdit` armed), or no longer stores the message | rejected |
 final class _EditSender implements OutgoingEditSender<DemoMessageEdit> {
