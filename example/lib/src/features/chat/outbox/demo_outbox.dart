@@ -66,6 +66,11 @@ final class DemoOutbox {
   /// reached, and a send or an edit answers unreachable and keeps its clock
   /// until the device is online again. An edit takes
   /// [editLatency] to reach the server, so its clock shows.
+  ///
+  /// [clock] dates the outgoing rows: each send is stamped with the
+  /// server's clock as the answers of the server taught it, never before
+  /// its chat's newest message, and a confirmed row takes the date the
+  /// server stored it at.
   DemoOutbox({
     required OutboxTransfers transfers,
     DemoChatServer? server,
@@ -77,7 +82,9 @@ final class DemoOutbox {
     ValueListenable<bool>? networkCut,
     this.editLatency = defaultEditLatency,
     this.sender = 'Hixie',
-  }) : server = server ?? DemoChatServer(),
+    OutgoingClock? clock,
+  }) : clock = clock ?? OutgoingClock(),
+       server = server ?? DemoChatServer(),
        media = media ?? DemoOutgoingMedia(),
        _localIds = localIds,
        _network = network,
@@ -147,6 +154,9 @@ final class DemoOutbox {
 
   /// The server every chat sends to.
   final DemoChatServer server;
+
+  /// The clock the outgoing rows are dated by; see [DemoOutbox.new].
+  final OutgoingClock clock;
 
   /// The outgoing items' keys and where their pictures come from.
   final DemoOutgoingMedia media;
@@ -817,7 +827,20 @@ final class DemoOutboxChat {
     body: body,
     extras: extras,
     items: items,
+    sentAt: _stamp(),
   );
+
+  /// The time a message sent now shows until the server stores it: the
+  /// server's clock, never before the chat's newest confirmed message
+  /// (whatever brought it: a fetch, a delivery, a send's answer).
+  DateTime _stamp() {
+    final clock = _owner.clock;
+    if (_$source?.getMessage(_ids.tip) case final newest?
+        when _$identities[newest] == null) {
+      clock.observeMessage(chatId, newest.createdAt);
+    }
+    return clock.stamp(chatId);
+  }
 
   // What [item] is, for its row: sent as a file it is one, its picture
   // still described as the picture it is; its size the prepared file's,
@@ -1384,12 +1407,16 @@ final class DemoOutboxChat {
   // --- The outbox's hooks ---------------------------------------------------
 
   UserChatMessage _rowOf(OutgoingMessage message, DemoOutgoingPayload payload) {
-    final now = DateTime.now();
+    // The time it was stamped with, raised to a message the server stored
+    // since; a payload of an earlier build has none, and shows now.
+    final at = _owner.clock
+        .shown(chatId, payload.sentAt ?? DateTime.now())
+        .toLocal();
     final row = UserChatMessage(
       id: message.position,
       sender: payload.sender,
-      createdAt: now,
-      updatedAt: now,
+      createdAt: at,
+      updatedAt: at,
       content: payload.body,
       payload: payload.extras,
       media: _mediaOf(message, payload),
@@ -1445,10 +1472,17 @@ final class DemoOutboxChat {
       final at? => source.getMessage(at),
       null => null,
     };
-    // Sending is not editing: the confirmed row keeps the time the user
-    // sent it, and its update time is that time, so it does not read as
-    // edited.
-    final sentAt = previous?.createdAt ?? DateTime.now();
+    // The confirmed row takes the date the server stored it at (a row
+    // stamped before midnight and stored after it moves under the next
+    // day), else the time it was stamped with. Sending is not editing: its
+    // update time is that date, so it does not read as edited.
+    final sentAt = _owner.clock
+        .confirm(
+          chatId,
+          stamped: sent.payload.sentAt ?? previous?.createdAt ?? DateTime.now(),
+          serverDate: sent.serverDate,
+        )
+        .toLocal();
     final confirmed = UserChatMessage(
       id: sent.position,
       sender: payload.sender,
@@ -1485,9 +1519,40 @@ final class DemoOutboxChat {
       case null:
         break;
     }
+    _raisePendingAfter(sent.position, sentAt);
     // An edit made while it was on its way shows over the text it was
     // sent with.
     _showPendingEdits();
+  }
+
+  /// The outgoing rows after [position] still dated before [at], the date
+  /// the server stored the message there: each shows [at] instead, so no
+  /// pending row reads older than a confirmed one above it.
+  void _raisePendingAfter(int position, DateTime at) {
+    final source = _source;
+    final raised = <IChatMessage>[];
+    for (var id = position + 1; id < source.nextInsertId; id++) {
+      if (source.getMessage(id) case final UserChatMessage row
+          when row.createdAt.isBefore(at)) {
+        final identity = _$identities[row];
+        if (identity == null) continue;
+        final moved = UserChatMessage.preParsed(
+          id: row.id,
+          sender: row.sender,
+          createdAt: at,
+          updatedAt: at,
+          body: row.body,
+          payload: row.payload,
+          isProtected: row.isProtected,
+          media: row.media,
+        );
+        _$identities[moved] = identity;
+        raised.add(moved);
+      }
+    }
+    if (raised.isNotEmpty) {
+      source.updateMessages(raised, reason: 'outbox-raised');
+    }
   }
 
   // The end of a send is announced: sent, or not sent.
@@ -1588,12 +1653,14 @@ final class _ServerSender
     OutgoingSendRequest<DemoOutgoingPayload> request,
   ) async {
     final payload = request.payload;
+    final clock = _owner.clock;
     if (_owner._$chats['${request.chatId}']?._$backend case final backend?) {
-      return _sendToBackend(backend, request);
+      return _sendToBackend(backend, request, clock);
     }
     // Offline (or the debug panel's cut): the in-process server is not
     // reached, and the message keeps its clock.
     if (_owner._cut) return const OutgoingSendAnswer.unreachable();
+    final asked = clock.now();
     final answer = await _owner.server.send(
       DemoServerSend(
         chatId: request.chatId,
@@ -1619,6 +1686,7 @@ final class _ServerSender
       DemoServerAccepted(:final message, :final missing) =>
         OutgoingSendAnswer.sent(
           serverMessageId: message.id,
+          serverDate: _learn(clock, message.sentAt, asked),
           payloadAsStored: DemoOutgoingPayload.fromWire(
             sender: message.sender,
             body: message.body,
@@ -1651,14 +1719,17 @@ final class _ServerSender
   static Future<OutgoingSendAnswer<DemoOutgoingPayload>> _sendToBackend(
     BackendChatDataSource backend,
     OutgoingSendRequest<DemoOutgoingPayload> request,
+    OutgoingClock clock,
   ) async {
     final payload = request.payload;
+    final asked = clock.now();
     return switch (await backend.publish(
       content: payload.body,
       clientMessageId: '${request.clientMessageId}',
     )) {
       BackendPublishAnswer$Accepted(:final message) => OutgoingSendAnswer.sent(
         serverMessageId: message.id,
+        serverDate: _learn(clock, message.createdAt, asked),
         payloadAsStored: DemoOutgoingPayload.fromWire(
           sender: payload.sender,
           body: message.content,
@@ -1672,6 +1743,14 @@ final class _ServerSender
         retryable: true,
       ),
     };
+  }
+
+  /// The date [stored] the server answered a send asked at [asked] (the
+  /// clock's time then) with: it teaches [clock] the server's time, and is
+  /// the date the confirmed row shows.
+  static DateTime _learn(OutgoingClock clock, DateTime stored, DateTime asked) {
+    clock.observeServerTime(stored, requestedAt: asked);
+    return stored;
   }
 }
 

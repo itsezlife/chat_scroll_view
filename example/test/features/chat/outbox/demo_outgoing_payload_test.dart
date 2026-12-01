@@ -27,6 +27,36 @@ void main() {
     });
   });
 
+  test('the stamp the row shows round-trips in UTC; a payload written '
+      'without one reads back without one', () {
+    final payload = DemoOutgoingPayload(
+      sender: 'Hixie',
+      body: 'hi',
+      sentAt: DateTime.utc(2026, 12, 1, 23, 59, 59, 900),
+    );
+    final bytes = codec.encode(payload);
+    expect(codec.decode(bytes), payload);
+    expect(
+      (jsonDecode(utf8.decode(bytes)) as Map<String, Object?>)['at'],
+      DateTime.utc(2026, 12, 1, 23, 59, 59, 900).microsecondsSinceEpoch,
+    );
+    expect(payload.withBody('edited').sentAt, payload.sentAt);
+    expect(payload.withItems(const []).sentAt, payload.sentAt);
+
+    final old = utf8.encode(
+      jsonEncode({'v': 1, 'sender': 'Hixie', 'body': 'hi'}),
+    );
+    expect(codec.decode(old).sentAt, isNull);
+    expect(
+      () => codec.decode(
+        utf8.encode(
+          jsonEncode({'v': 1, 'sender': 'Hixie', 'body': 'hi', 'at': 'x'}),
+        ),
+      ),
+      throwsFormatException,
+    );
+  });
+
   test('a payload read from the wire holds its link preview fields typed, '
       'equal whatever order the wire wrote its keys in', () {
     final wire = {

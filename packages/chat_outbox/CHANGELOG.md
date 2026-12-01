@@ -26,6 +26,27 @@ this package is pre-1.0.
   `clearHistory`, `mute`, `archive`, `pinChat`, `draft`; their records are
   version 2 (an edit's stays version 1).
 
+### Added (the time an outgoing row shows)
+
+- `OutgoingClock`: the time an outgoing message shows, host-fed. It reads
+  the server's clock as the answers taught it (`observeServerTime`, the
+  first answer syncing it to the middle of its round trip, then monotonic
+  time, raised by any later server date, `observeMessage`); `stamp(chat)`
+  dates a send, never before the chat's newest server message nor its
+  previous stamp; `confirm(chat, stamped:, serverDate:)` is the date of the
+  confirmed row; `shown(chat, stamp)` raises a row still sending to a date
+  confirmed above it.
+- `OutgoingSendAnswer.sent(serverDate:)` and `OutgoingSent.serverDate`:
+  the date the server stored the message at, for the confirmed row.
+
+### Changed (pending work keeps the app running)
+
+- Needs mpx with publish work holding the OS envelope: a text or an edit
+  pending (its call out, or held for the network) keeps the app running in
+  the background where the platform starts an envelope for every job (an
+  iOS background task), and an envelope a long upload started stays until
+  its publish answers.
+
 ### Added (pending edits)
 
 - `ChatOutbox.edits<E>(codec:, fold:, onSettled:)` makes `ChatEdits<E>`:

@@ -24,13 +24,14 @@ import 'package:mpx_core/mpx_core.dart';
 @immutable
 final class DemoOutgoingPayload {
   /// A payload of [body] from [sender], with its [linkPreview],
-  /// [invertMedia] and [items].
+  /// [invertMedia] and [items], stamped [sentAt].
   const DemoOutgoingPayload({
     required this.sender,
     required this.body,
     this.linkPreview,
     this.invertMedia = false,
     this.items = const [],
+    this.sentAt,
   });
 
   /// A payload whose link preview fields come in their wire form
@@ -42,12 +43,14 @@ final class DemoOutgoingPayload {
     required String body,
     Map<String, Object?> extras = const {},
     List<DemoOutgoingItem> items = const [],
+    DateTime? sentAt,
   }) => DemoOutgoingPayload(
     sender: sender,
     body: body,
     linkPreview: LinkPreviewWire.readLinkPreview(extras),
     invertMedia: LinkPreviewWire.readInvertMedia(extras),
     items: items,
+    sentAt: sentAt,
   );
 
   /// Who sends it: the demo's signed-in user.
@@ -77,6 +80,13 @@ final class DemoOutgoingPayload {
   /// What each media item of the message is, in the send's order.
   final List<DemoOutgoingItem> items;
 
+  /// The time the row shows until the server stores the message: the
+  /// server's clock as the device reckoned it at the send
+  /// (`OutgoingClock.stamp`), in UTC. Kept with the message, so a row put
+  /// back after a restart shows the time it was sent, not the restart's.
+  /// Null for a payload written before stamps were kept.
+  final DateTime? sentAt;
+
   /// This payload with [body] in place of its own: an edit made before the
   /// message went to the server, which its send carries.
   DemoOutgoingPayload withBody(String body) => DemoOutgoingPayload(
@@ -85,6 +95,7 @@ final class DemoOutgoingPayload {
     linkPreview: linkPreview,
     invertMedia: invertMedia,
     items: items,
+    sentAt: sentAt,
   );
 
   /// This payload with [items] in place of its own.
@@ -95,6 +106,7 @@ final class DemoOutgoingPayload {
         linkPreview: linkPreview,
         invertMedia: invertMedia,
         items: items,
+        sentAt: sentAt,
       );
 
   @override
@@ -104,7 +116,8 @@ final class DemoOutgoingPayload {
       other.body == body &&
       other.linkPreview == linkPreview &&
       other.invertMedia == invertMedia &&
-      listEquals(other.items, items);
+      listEquals(other.items, items) &&
+      other.sentAt == sentAt;
 
   @override
   int get hashCode => Object.hash(
@@ -113,6 +126,7 @@ final class DemoOutgoingPayload {
     linkPreview,
     invertMedia,
     Object.hashAll(items),
+    sentAt,
   );
 
   // The body is user content: it stays out of logs.
@@ -298,6 +312,7 @@ final class DemoOutgoingItem {
 /// | `body` | [DemoOutgoingPayload.body], a string |
 /// | `extras` | [DemoOutgoingPayload.linkPreview] and [DemoOutgoingPayload.invertMedia] in `LinkPreviewWire`'s form, an object; left out when both say nothing |
 /// | `items` | [DemoOutgoingPayload.items], a list of objects; left out when empty, and read as none when absent |
+/// | `at` | [DemoOutgoingPayload.sentAt], microseconds since the epoch, UTC; left out when null, and read as null when absent |
 ///
 /// Each item is an object as [DemoOutgoingItemCodec] writes it.
 ///
@@ -326,6 +341,7 @@ abstract final class _Key {
   static const String body = 'body';
   static const String extras = 'extras';
   static const String items = 'items';
+  static const String sentAt = 'at';
 }
 
 final class _Encoder extends Converter<DemoOutgoingPayload, Uint8List> {
@@ -344,6 +360,8 @@ final class _Encoder extends Converter<DemoOutgoingPayload, Uint8List> {
           for (final item in input.items)
             const DemoOutgoingItemCodec().encode(item),
         ],
+      if (input.sentAt case final at?)
+        _Key.sentAt: at.toUtc().microsecondsSinceEpoch,
     }),
   );
 }
@@ -379,6 +397,16 @@ final class _Decoder extends Converter<Uint8List, DemoOutgoingPayload> {
         ],
         _ => throw const FormatException(
           'Payload field "${_Key.items}" is not a list',
+        ),
+      },
+      sentAt: switch (map[_Key.sentAt]) {
+        null => null,
+        final int micros => DateTime.fromMicrosecondsSinceEpoch(
+          micros,
+          isUtc: true,
+        ),
+        _ => throw const FormatException(
+          'Payload field "${_Key.sentAt}" is not an integer',
         ),
       },
     );

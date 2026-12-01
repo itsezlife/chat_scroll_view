@@ -506,6 +506,7 @@ final class ChatSendPublisher<M> implements Publisher {
           payload: model,
           payloadAsStored: result.payloadAsStored,
           serverKeys: result.serverKeys,
+          serverDate: result.serverDate,
         ),
       );
     } on Object catch (error) {

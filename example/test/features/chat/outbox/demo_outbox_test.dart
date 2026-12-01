@@ -93,18 +93,17 @@ void main() {
     expect(server.nextIdOf(chat), history + 1);
   });
 
-  test('a sent message reads as sent at the time it was sent, not as '
-      'edited', () async {
+  test('a sent message reads as sent at the date the server stored it, not '
+      'as edited', () async {
     final bound = await openChat();
 
     bound.sendText('hello');
-    final sending = source.getMessage(history)!;
     await Future<void>.delayed(const Duration(milliseconds: 5));
     await pumpEventQueue();
 
     final sent = source.getMessage(history)!;
     expect(source.identityOf!(sent), isNull, reason: 'confirmed');
-    expect(sent.createdAt, sending.createdAt);
+    expect(sent.createdAt, server.history(chat).last.sentAt.toLocal());
     expect(
       sent.updatedAt,
       sent.createdAt,
