@@ -289,4 +289,45 @@ enum OutboxOp implements DiagnosticOp {
   /// A pending edit's journal record could not be read (error):
   /// `errorType`; the job is left alone.
   editRecordUnreadable,
+
+  // --- The action log (`ChatActions`) ----------------------------------------
+  // Each carries the chat id, `kind`, `target` (`sent`, `outgoing` or
+  // `chat`), the client message id of an outgoing target, the server
+  // message id of a sent one as `serverMessageId`, and the action's job id
+  // once journaled; never what the action sets.
+
+  /// An action was put in the log (info): `put`, what it did beside the
+  /// pending one (`queued`, `replaced`, `behind`), and `held`, whether it
+  /// waits out its kind's delay first.
+  actionQueued,
+
+  /// An action's server call goes out (debug): `waitedForSend`, whether it
+  /// waited for its message's own send first.
+  actionAttempt,
+
+  /// The server applied an action (info): `superseded` when a later one of
+  /// its kind and target is pending.
+  actionApplied,
+
+  /// The server refused an action (warning): `superseded`, and `revert`,
+  /// whether its target goes back (a reaction) or it is dropped silently.
+  actionRejected,
+
+  /// The server could not be reached for an action (warning): `retryAfter`
+  /// in ms when the server named a wait; the action stays pending.
+  actionUnreachable,
+
+  /// An action was dropped before any call (info): `reason`, `messageGone`
+  /// (its message's send was cancelled) or `deleted` (a delete of its
+  /// message took its place).
+  actionDiscarded,
+
+  /// A chat's pending actions were read back after a restart (info):
+  /// `pending`, the actions restored, and `settled`, the jobs already
+  /// ended.
+  actionsRestored,
+
+  /// A pending action's journal record could not be read (error):
+  /// `errorType`; the job is left alone.
+  actionRecordUnreadable,
 }

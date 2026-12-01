@@ -144,6 +144,33 @@ void main() {
     expect(bound.isFailedAt(message.position), isTrue);
     expect(server.stored, isEmpty);
   });
+
+  test('a delete and a read mark made offline go to the backend once the '
+      'network is back: the delete by the message id, the read mark the '
+      'highest of the burst', () async {
+    await open(online: false);
+    final bound = await bind();
+    server.reachable = false;
+
+    bound
+      ..deleteMessages([3])
+      ..markRead(2)
+      ..markRead(4)
+      ..flushActions();
+    expect(bound.source!.getMessage(3), isNull, reason: 'gone at once');
+    expect(bound.pendingReadMark, 4);
+    await until(() => server.calls > 0, 'the first attempt');
+
+    server.reachable = true;
+    transfers.connectivityChanged(online: true);
+    await until(
+      () => server.deletes.isNotEmpty && server.readMarks.isNotEmpty,
+      'the actions',
+    );
+    expect(server.deletes.single['message_id'], 3);
+    expect(server.readMarks, [4]);
+    await until(() => bound.pendingReadMark == null, 'the read mark settled');
+  });
 }
 
 /// The `send_message` function: it stores each message once per client
@@ -157,6 +184,12 @@ final class _Backend {
   String? refuseNext;
   int calls = 0;
 
+  /// Each delete_message request, in order.
+  final List<Map<String, dynamic>> deletes = [];
+
+  /// Each read mark update_read_state stored, in order.
+  final List<int> readMarks = [];
+
   /// The stored bodies, by client message id, in the order stored.
   final Map<String, String> stored = {};
   final Map<String, int> _ids = {};
@@ -165,11 +198,19 @@ final class _Backend {
     String name,
     Map<String, dynamic> body,
   ) async {
-    expect(name, 'send_message');
     calls++;
     if (!reachable) {
       throw BackendConnectionException('no route', transient: true);
     }
+    switch (name) {
+      case 'delete_message':
+        deletes.add(body);
+        return {'deleted': true};
+      case 'update_read_state':
+        readMarks.add(body['last_read_message_id'] as int);
+        return {'last_read_message_id': body['last_read_message_id']};
+    }
+    expect(name, 'send_message');
     if (refuseNext case final slug?) {
       refuseNext = null;
       return {

@@ -50,6 +50,7 @@ class DemoServerScriptSheet extends StatelessWidget {
     DemoServerScript.reupload => 'The next send asks for its media again',
     DemoServerScript.replay => 'The next send lands at another id',
     DemoServerScript.rejectEdit => 'The next edit is refused',
+    DemoServerScript.rejectDelete => 'The next delete is refused',
   };
 
   @override

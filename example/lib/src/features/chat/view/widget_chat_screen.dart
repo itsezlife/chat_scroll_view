@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:developer' as dev;
+import 'dart:math' as math;
 
 import 'package:attach_model/attach_model.dart' show AttachItemId, PlannedSend;
 import 'package:attach_sheet/attach_sheet.dart' show AttachDropOverlay;
@@ -412,14 +413,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       .select((c) => c.sending.stickers);
 
   ChatSearchController? _search;
-
-  /// Coalesces progressive baseline bumps while scrolling into a single
-  /// `update_read_state` call; tail arrival flushes immediately.
-  Timer? _persistLastReadTimer;
-
-  static const Duration _persistLastReadDebounce = Duration(milliseconds: 500);
-
-  int? _pendingLastReadBaseline;
 
   ChatInputSet get _input => _inputSet!;
 
@@ -1019,8 +1012,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // The viewport has detached by now; the keeper writes where the reader
     // was while it was attached.
     _readingPosition?.dispose();
-    _flushPendingLastRead();
-    _persistLastReadTimer?.cancel();
+    // A read mark still held in the action log's delay goes now.
+    if (_dataSource is BackendChatDataSource) _outboxChat?.flushActions();
     _pillLastSeenBaseline.dispose();
     _pageDownChromeVisible.dispose();
     _unreadBoundary?.dispose();
@@ -1143,8 +1136,16 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
       // Only the server-backed source persists read state; the bundled
       // sources open without a stored last-read.
+      // A read mark of this device the server has not confirmed yet
+      // counts over the server's.
       final lastRead = switch (backend) {
-        final BackendChatDataSource source => await _readMarkOf(source),
+        final BackendChatDataSource source => switch ((
+          await _readMarkOf(source),
+          outboxChat.pendingReadMark,
+        )) {
+          (final server?, final pending?) => math.max(server, pending),
+          (final server, final pending) => server ?? pending,
+        },
         CommentsDataSource() => null,
         _ => null,
       };
@@ -1364,36 +1365,15 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     }
   }
 
+  // The server-backed chat keeps the read mark: each move goes to the
+  // action log, which holds a burst for a moment, sends the highest, and
+  // keeps it across a lost connection or a restart.
   void _onPillBaselineChanged() {
-    final newest = _dataSource?.newestKnownId;
     final baseline = _pillLastSeenBaseline.value;
-    if (newest == null || baseline == null) return;
-    final backend = _dataSource;
-    if (backend is! BackendChatDataSource) return;
-
-    _pendingLastReadBaseline = baseline;
-    _persistLastReadTimer?.cancel();
-
-    if (baseline >= newest) {
-      _flushPendingLastRead();
-      return;
+    if (baseline == null || _dataSource?.newestKnownId == null) return;
+    if (_dataSource case BackendChatDataSource()) {
+      _outboxChat?.markRead(baseline);
     }
-
-    _persistLastReadTimer = Timer(
-      _persistLastReadDebounce,
-      _flushPendingLastRead,
-    );
-  }
-
-  void _flushPendingLastRead() {
-    _persistLastReadTimer?.cancel();
-    _persistLastReadTimer = null;
-    final baseline = _pendingLastReadBaseline;
-    if (baseline == null) return;
-    final backend = _dataSource;
-    if (backend is! BackendChatDataSource) return;
-    _pendingLastReadBaseline = null;
-    unawaited(backend.updateLastReadMessageId(baseline));
   }
 
   /// Opens the Logs screen on the events of the message with [messageId],

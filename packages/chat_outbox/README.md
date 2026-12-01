@@ -160,6 +160,37 @@ while `isPending`, the clock (`DeliveryMark.of(editPending: true)`).
 Edits of one message reach the server in the order made; edits of
 different messages do not wait for each other.
 
+## The action log
+
+`outbox.actions(onSettled:)` makes `ChatActions`, the log of the user's
+small changes until the server confirms them: a delete, a read mark,
+reactions, mute, archive, a pinned chat, a draft, a cleared history
+(`PendingActionKind`). The host applies each one locally at once and calls
+`put(chatId, action, base:)`; `registerSender` takes its
+`ChatActionSender` at start. Each action is a publish job of its own
+(publisher `chat.action`, record version 2), so it outlives the app and
+goes again with the same `ActionId` after a lost connection.
+`ChatActionPolicy` holds each kind's rule:
+
+| Kind | Target | Coalescing | Delay | Refused |
+| --- | --- | --- | --- | --- |
+| delete | message | latest wins | none | dropped silently |
+| reaction | message | latest wins (the whole set) | none | reverted to the base |
+| read mark | chat | highest | 3 s | dropped silently |
+| clear history, mute, archive, pin chat | chat | latest wins | none | dropped silently |
+| draft | chat | latest wins | 1 s | dropped silently |
+
+A new action beside a queued one of its kind and target takes its place;
+beside one whose call is out it waits behind it. The actions on one
+message share its edits' line, so a delete waits for an edit in flight; an
+action on the user's own message waits for its send and is dropped when
+the send is cancelled. A delete drops the queued actions on its message.
+A held action (read mark, draft) is journaled at the end of its delay, on
+`flush`, or on `dispose`. After a restart `pendingFor(chatId)` reads the
+actions back for the host to apply again; `readMarkOf` answers the highest
+read mark not confirmed yet. A delete of a message still on its way is no
+action: `delete` cancels its send.
+
 ## System envelope
 
 | The envelope | The outbox does |

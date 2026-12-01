@@ -21,7 +21,7 @@ flutter run --dart-define-from-file=config/development.supabase.json
 1. `supabase link --project-ref <ref>`
 2. `supabase db push`
 3. Apply seed SQL on the target database (or run generator + push seeds)
-4. `supabase functions deploy load_chats load_chat load_messages send_message edit_message changes_since get_read_state update_read_state`
+4. `supabase functions deploy load_chats load_chat load_messages send_message edit_message delete_message changes_since get_read_state update_read_state`
 5. Seed order: `seed.sql` (disables last-message trigger) → `demo_messages.sql` → `chat_last_message_backfill.sql` (backfill + re-enable trigger)
 6. Enable Realtime for `public.messages` and `public.chat_read_state` if not already published
 
@@ -73,6 +73,26 @@ Error slugs follow `functions/_shared/errors.ts`: the transient ones
 (`internal_error`, `service_unavailable`, `database_error`,
 `rate_limited` with `retry_after_ms`) keep a message sending; every other
 slug fails it with Retry.
+
+## Deletes and read marks from the action log
+
+The app keeps a delete or a read mark as a pending action too: the row
+leaves (or the chat counts as read) at once, the action outlives a
+restart and is sent again after a lost answer, and a refusal is dropped
+silently. `delete_message` takes `{ chat_id, message_id |
+client_message_id, sender_id }` and deletes the sender's message for
+everyone by flagging it `DELETED` (content, rich content and extra
+cleared): the id is never reused, `load_messages` leaves it out and
+`changes_since` reports it as a delete. A message deleted already, or one
+never stored, answers `{ deleted: true }` and writes nothing, so a resend
+is harmless; another sender's message is `forbidden`. The read mark goes
+through `update_read_state` as before, once per burst (the app holds it a
+few seconds and sends the highest).
+
+Migration `20261204000000_message_soft_delete.sql` adds the trigger that
+moves the chat list's preview off a newest message just deleted; then
+`supabase functions deploy delete_message`. Neither is applied to any
+hosted project by the change that added them.
 
 ## Catch-up after a reconnect
 
