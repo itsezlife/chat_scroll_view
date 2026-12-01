@@ -1,6 +1,7 @@
 import 'package:chrome_foundation/src/strings/attach_strings.dart';
 import 'package:chrome_foundation/src/strings/bulletin_strings.dart';
 import 'package:chrome_foundation/src/strings/composer_strings.dart';
+import 'package:chrome_foundation/src/strings/connection_strings.dart';
 import 'package:chrome_foundation/src/strings/edit_menu_strings.dart';
 import 'package:chrome_foundation/src/strings/formatting_strings.dart';
 import 'package:chrome_foundation/src/strings/media_strings.dart';
@@ -10,7 +11,8 @@ import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 
 /// All **chrome strings**: grouped, host-provided text for the panel, the
 /// composer, the formatting menu, the pointer menu, the pack sheets, the
-/// bulletins, the attach sheet, message media and assistive technology.
+/// bulletins, the attach sheet, message media, the connection status and
+/// assistive technology.
 ///
 /// Labels are never tokens and no package here owns a language: the host fills
 /// this from its own localisation or server language packs and supplies it
@@ -19,7 +21,7 @@ import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 ///
 /// The UI locale is independent of the search language set.
 final class ChromeStrings {
-  /// Strings made of the nine groups.
+  /// Strings made of the ten groups.
   const ChromeStrings({
     required this.panel,
     required this.composer,
@@ -29,6 +31,7 @@ final class ChromeStrings {
     required this.bulletin,
     required this.attach,
     required this.media,
+    required this.connection,
     required this.semantics,
   });
 
@@ -55,6 +58,9 @@ final class ChromeStrings {
 
   /// Message media copy: spoken item and card labels, file row words.
   final MediaStrings media;
+
+  /// The connection status a header shows while the app is not online.
+  final ConnectionStrings connection;
 
   /// Announcements and labels for assistive technology.
   final SemanticsStrings semantics;

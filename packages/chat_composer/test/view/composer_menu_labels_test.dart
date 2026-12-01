@@ -198,6 +198,7 @@ void main() {
         bulletin: russian.bulletin,
         attach: russian.attach,
         media: russian.media,
+        connection: russian.connection,
         semantics: russian.semantics,
       );
       await MenuRig.show(tester, size: const Size(900, 700), strings: strings);

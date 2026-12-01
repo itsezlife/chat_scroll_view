@@ -2,6 +2,7 @@ import 'package:chrome_foundation/src/strings/attach_strings.dart';
 import 'package:chrome_foundation/src/strings/bulletin_strings.dart';
 import 'package:chrome_foundation/src/strings/chrome_strings.dart';
 import 'package:chrome_foundation/src/strings/composer_strings.dart';
+import 'package:chrome_foundation/src/strings/connection_strings.dart';
 import 'package:chrome_foundation/src/strings/edit_menu_strings.dart';
 import 'package:chrome_foundation/src/strings/formatting_strings.dart';
 import 'package:chrome_foundation/src/strings/media_strings.dart';
@@ -82,6 +83,10 @@ class ChromeStringsScope extends InheritedWidget {
 
   /// The message media strings at [context]; see [of].
   static MediaStrings mediaOf(BuildContext context) => of(context).media;
+
+  /// The connection strings at [context]; see [of].
+  static ConnectionStrings connectionOf(BuildContext context) =>
+      of(context).connection;
 
   /// The semantics strings at [context]; see [of].
   static SemanticsStrings semanticsOf(BuildContext context) =>
