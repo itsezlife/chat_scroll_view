@@ -63,6 +63,13 @@ final class PublishCounters {
 /// makes them: the order the messages are ready, so a text sent while an
 /// earlier media message uploads goes before it. A message cancelled while
 /// it waits for its turn is answered as cancelled and never sent.
+///
+/// A message the server could not hear (`unreachable`, or a throw) is
+/// held by the engine and sent again later; until it is sent, failed or
+/// cancelled, the chat's messages ready after it wait here without a call,
+/// so a backoff of one message never lets a later one overtake it: the
+/// server stores a chat's messages in the order they were ready, also
+/// across a lost connection.
 @internal
 final class ChatSendPublisher<M> implements Publisher {
   /// The publisher over [projection], running [sender].
@@ -107,6 +114,43 @@ final class ChatSendPublisher<M> implements Publisher {
   /// completes it once its answer is handled.
   final Map<ChatId, Completer<void>> _$lines = {};
 
+  /// The messages of each chat the server could not hear, in the order
+  /// they were held: the chat's later messages wait for them.
+  final Map<ChatId, List<ClientMessageId>> _$held = {};
+
+  /// Whether message [clientMessageId] of [chatId] waits for a message of
+  /// its chat held before it. Messages no longer on their way (sent,
+  /// failed, cancelled, gone) leave the hold first.
+  bool _behindHeld(ChatId chatId, ClientMessageId clientMessageId) {
+    final held = _$held[chatId];
+    if (held == null) return false;
+    held.removeWhere(
+      (other) => switch (_projection.lookup(chatId, other)?.status) {
+        null ||
+        OutgoingStatus$Sent() ||
+        OutgoingStatus$Failed() ||
+        OutgoingStatus$Cancelled() => true,
+        OutgoingStatus$Preparing() ||
+        OutgoingStatus$Uploading() ||
+        OutgoingStatus$Publishing() => false,
+      },
+    );
+    if (held.isEmpty) {
+      _$held.remove(chatId);
+      return false;
+    }
+    // Not held itself: it was ready after every held one.
+    return held.indexOf(clientMessageId) != 0;
+  }
+
+  void _hold(ChatId chatId, ClientMessageId clientMessageId) {
+    final held = _$held[chatId] ??= [];
+    if (!held.contains(clientMessageId)) held.add(clientMessageId);
+  }
+
+  void _release(ChatId chatId, ClientMessageId clientMessageId) =>
+      _$held[chatId]?.remove(clientMessageId);
+
   /// The message [clientMessageId] once its chat is restored; null when it
   /// never will be in this run.
   final Future<OutgoingMessage?> Function(ClientMessageId clientMessageId)
@@ -146,6 +190,11 @@ final class ChatSendPublisher<M> implements Publisher {
       throw StateError('No outgoing message $clientMessageId in this run.');
     }
     final chatId = message.chatId;
+    // Behind a message of the chat the server could not hear: wait for it
+    // to be sent (or to fail, or leave) before going out.
+    while (_behindHeld(chatId, clientMessageId)) {
+      await _projection.nextChange(chatId);
+    }
     // One sender call of a chat at a time, in the order the engine hands the
     // messages over, which is the order they are ready (a text at once, a
     // media message once its uploads are done). Without the line two calls
@@ -248,6 +297,9 @@ final class ChatSendPublisher<M> implements Publisher {
           'errorType': '${error.runtimeType}',
         });
         _projection.endSend(chatId, clientMessageId, accepted: false)?.call();
+        // Offline the engine holds a throw as unreachable; online it fails
+        // the message, which ends the hold.
+        _hold(chatId, clientMessageId);
         Error.throwWithStackTrace(error, stackTrace);
       }
       final waiting = _projection.endSend(
@@ -289,6 +341,12 @@ final class ChatSendPublisher<M> implements Publisher {
         }
       }
       switch (answer) {
+        case OutgoingSendAnswer$Unreachable<M>():
+          _hold(chatId, clientMessageId);
+        case _:
+          _release(chatId, clientMessageId);
+      }
+      switch (answer) {
         case OutgoingSendResult<M>():
           return _published(
             message,
@@ -328,6 +386,11 @@ final class ChatSendPublisher<M> implements Publisher {
             ),
             retryable: retryable,
           );
+        case OutgoingSendAnswer$Unreachable<M>(:final retryAfter):
+          _report(ChatEventLevel.warning, OutboxOp.unreachable, correlation(), {
+            'retryAfter': ?retryAfter?.inMilliseconds,
+          });
+          return PublishOutcome.unreachable(retryAfter: retryAfter);
         case OutgoingSendAnswer$Denied<M>(:final action, :final reason):
           _report(ChatEventLevel.info, OutboxOp.denied, correlation(), {
             'action': action,

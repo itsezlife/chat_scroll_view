@@ -40,6 +40,25 @@ cursor itself (a deleted read message). `chat_read_state` is in the Realtime
 publication: a client that tags its writes drops changes carrying its own
 tag and treats every other change as a read on another client.
 
+## Idempotent sends
+
+The app sends every message through its outbox, which retries a send
+whose answer was lost (a timeout, a dropped connection, a 5xx, a rate
+limit) with the same `client_message_id`. `send_message` takes it (1–64
+characters) and answers a repeat with the message it stored the first
+time. That needs migration `20261201000000_message_client_id.sql`: the
+`messages.client_message_id` column and the partial unique index
+`messages_client_message_id_key` on `(chat_id, sender_id,
+client_message_id)`, which also settles two attempts racing (the loser
+reads the winner's row). Apply it with `supabase db push` like the other
+migrations; without it the function's lookup fails as `database_error`,
+which the app reads as transient and keeps retrying.
+
+Error slugs follow `functions/_shared/errors.ts`: the transient ones
+(`internal_error`, `service_unavailable`, `database_error`,
+`rate_limited` with `retry_after_ms`) keep a message sending; every other
+slug fails it with Retry.
+
 ## Keys
 
 | Key | Use |

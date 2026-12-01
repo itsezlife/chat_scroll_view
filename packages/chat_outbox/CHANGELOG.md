@@ -6,6 +6,22 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (a send the network loses keeps sending)
+
+- `OutgoingSendAnswer.unreachable({retryAfter})`: the sender's answer when
+  it could not reach the server or heard no answer (no connection, a
+  timeout, a server error, a rate limit). The message keeps sending (the
+  clock, `publishing`) and goes again with the same client message id once
+  the network is back, or after the engine's backoff, or after
+  `retryAfter`; it survives a restart and keeps its place in its chat's
+  order. Only `rejected` and `denied` fail a message. A sender that throws
+  while the device is offline is held the same way; online a throw still
+  fails it as `unknown`. Before, every failure to send showed the failed
+  mark at once and waited for the user's Retry. A switch over
+  `OutgoingSendAnswer` gains a case; `OutboxOp.unreachable` reports it.
+- `FakeOutboxTransfers` holds a job whose publisher answers `unreachable`
+  `paused(awaitingRetry)` until the test moves it.
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency. `sendInFlight` is a

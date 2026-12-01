@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chat_outbox/src/message/outgoing_ids.dart';
 import 'package:chat_outbox/src/message/outgoing_message.dart';
 import 'package:chat_outbox/src/message/outgoing_status.dart';
@@ -77,6 +79,16 @@ final class OutboxProjection {
   /// has no sender call out and no accept ([SendPhase]).
   final Map<OutgoingRef, SendPhase> _$phases = {};
 
+  /// Completes at the next change of a chat's messages, by chat.
+  final Map<ChatId, Completer<void>> _$changes = {};
+
+  /// Completes the next time a message of [chatId] is put or removed: what
+  /// a send waiting behind another of its chat waits for.
+  Future<void> nextChange(ChatId chatId) =>
+      (_$changes[chatId] ??= Completer<void>()).future;
+
+  void _changed(ChatId chatId) => _$changes.remove(chatId)?.complete();
+
   /// Records what the send of [message] said that its job does not keep:
   /// whether it [hasText], and its items' [mediaKeys] in item order.
   void putSendFacts(
@@ -122,6 +134,7 @@ final class OutboxProjection {
     if (drop case final drop?) {
       origins.dropMessage(message.chatId, message.clientMessageId, drop);
     }
+    _changed(message.chatId);
   }
 
   /// Makes the message [clientMessageId] of [chatId] Absent.
@@ -140,6 +153,7 @@ final class OutboxProjection {
     _$withText.remove(_ref(chatId, clientMessageId));
     _$phases.remove(_ref(chatId, clientMessageId));
     origins.dropMessage(chatId, clientMessageId, SendOriginDrop.cancelled);
+    _changed(chatId);
   }
 
   /// Marks the message [clientMessageId] of [chatId] as restored with a payload the host's codec

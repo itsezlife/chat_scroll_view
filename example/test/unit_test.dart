@@ -147,6 +147,8 @@ import 'features/chat/media_viewer/viewer_open_time_test.dart'
     as media_viewer_viewer_open_time_test;
 import 'features/chat/message_editability_test.dart'
     as message_editability_test;
+import 'features/chat/outbox/backend_outbox_test.dart'
+    as outbox_backend_outbox_test;
 import 'features/chat/outbox/bulk_media_send_test.dart'
     as outbox_bulk_media_send_test;
 import 'features/chat/outbox/chat_outbox_screen_test.dart'
@@ -526,6 +528,10 @@ void main() {
   group(
     'features/chat/outbox/library_upload_reuse_test.dart',
     outbox_library_upload_reuse_test.main,
+  );
+  group(
+    'features/chat/outbox/backend_outbox_test.dart',
+    outbox_backend_outbox_test.main,
   );
   group(
     'features/chat/outbox/send_order_test.dart',

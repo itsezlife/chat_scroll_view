@@ -19,8 +19,14 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 abstract interface class OutgoingMessageSender<M> {
   /// Publishes [request]'s message and answers what the server said.
   ///
-  /// A throw fails the message as `unknown` (a retry calls again); a
-  /// server's refusal is an answer, not a throw.
+  /// A failure to reach the server or to hear its answer (no connection, a
+  /// timeout, a server error, a rate limit) is an answer, not a throw:
+  /// [OutgoingSendAnswer.unreachable], and the message keeps sending (the
+  /// clock) until it is sent again with the same client message id. A
+  /// server's refusal is an answer too ([OutgoingSendAnswer.rejected]),
+  /// and only it fails the message. A throw is held as unreachable while
+  /// the device is offline; online it fails the message as `unknown` (a
+  /// retry calls again): an error the sender did not classify.
   Future<OutgoingSendAnswer<M>> send(OutgoingSendRequest<M> request);
 }
 
@@ -69,7 +75,8 @@ final class OutgoingSendRequest<M> {
 }
 
 /// What the server answered a sender: published ([OutgoingSendResult]),
-/// [reuploadItems], [conflict], [rejected] or [denied].
+/// [reuploadItems], [conflict], [rejected] or [denied]; or that it could
+/// not be reached ([unreachable]).
 @immutable
 sealed class OutgoingSendAnswer<M> {
   /// The server published the message; see [OutgoingSendResult].
@@ -110,6 +117,15 @@ sealed class OutgoingSendAnswer<M> {
     CapabilityAction action,
     DenialReason reason,
   ) = OutgoingSendAnswer$Denied<M>;
+
+  /// The server could not be reached, or did not answer in time, or
+  /// answered that it may take the message later (a server error, a rate
+  /// limit): nothing was refused. The message keeps sending and goes again
+  /// with the same client message id: once connectivity comes back while
+  /// the device is offline, else after the engine's backoff, or after
+  /// [retryAfter] when the server named a wait. It never fails for this.
+  const factory OutgoingSendAnswer.unreachable({Duration? retryAfter}) =
+      OutgoingSendAnswer$Unreachable<M>;
 
   const OutgoingSendAnswer._();
 
@@ -303,4 +319,19 @@ final class OutgoingSent<M> {
   @override
   String toString() =>
       'OutgoingSent($chatId, $clientMessageId at $position, row $rowAt)';
+}
+
+/// [OutgoingSendAnswer.unreachable].
+final class OutgoingSendAnswer$Unreachable<M> extends OutgoingSendAnswer<M> {
+  /// See [OutgoingSendAnswer.unreachable].
+  const OutgoingSendAnswer$Unreachable({this.retryAfter}) : super._();
+
+  /// The wait the server asked for; null for the engine's backoff.
+  final Duration? retryAfter;
+
+  @override
+  String get name => 'unreachable';
+
+  @override
+  String toString() => 'OutgoingSendAnswer.unreachable($retryAfter)';
 }

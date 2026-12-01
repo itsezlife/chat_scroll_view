@@ -49,6 +49,8 @@ export interface MessageRow {
   /** Array of RichSpan objects when present; each span has style (RichStyle bits). */
   rich_content: unknown | null;
   extra: Record<string, unknown> | null;
+  /** The sender's own id of the message, for idempotent sends; null when none. */
+  client_message_id?: string | null;
 }
 
 /** Message object returned by load_messages and send_message. */
@@ -64,6 +66,8 @@ export interface MessageJson {
   content: string;
   rich_content: unknown | null;
   extra: Record<string, unknown> | null;
+  /** The sender's own id of the message, for idempotent sends; null when none. */
+  client_message_id?: string | null;
 }
 
 /** Paginated history response from load_messages. */
@@ -98,5 +102,6 @@ export function rowToMessageJson(row: MessageRow): MessageJson {
     content: deleted ? "" : row.content,
     rich_content: row.rich_content,
     extra: row.extra,
+    client_message_id: row.client_message_id ?? null,
   };
 }
