@@ -468,18 +468,48 @@ class BackendChatDataSource extends ChatDataSource {
   Future<BackendPublishAnswer> publish({
     required String content,
     required String clientMessageId,
-  }) async {
+  }) => _answerOf('send_message', <String, dynamic>{
+    'chat_id': chatId,
+    'content': content,
+    'sender_id': userId,
+    'client_message_id': clientMessageId,
+  });
+
+  /// Asks the `edit_message` Edge Function to make the user's message
+  /// [content], once per [editId]: the outbox's edit sender, which calls it
+  /// on every attempt of one edit with the same id. The message is named
+  /// by [messageId], or by the [clientMessageId] it was sent under (an
+  /// edit made while it was on its way). The server keeps the last edit id
+  /// beside the message and answers a repeat with the message as it
+  /// stands, applying nothing again.
+  ///
+  /// Answers as [publish] does: the edited message as stored, unreachable
+  /// for a failure that may pass, refused with the slug for any other
+  /// (`message_not_found`, `forbidden` for another user's message,
+  /// `message_too_large`, `malformed_frame`).
+  Future<BackendPublishAnswer> edit({
+    required String content,
+    required String editId,
+    int? messageId,
+    String? clientMessageId,
+  }) => _answerOf('edit_message', <String, dynamic>{
+    'chat_id': chatId,
+    'content': content,
+    'sender_id': userId,
+    'edit_id': editId,
+    'message_id': ?messageId,
+    'client_message_id': ?clientMessageId,
+  });
+
+  // One call of [function] that answers a stored message, read as an
+  // outbox answer: never throws for what the server said.
+  Future<BackendPublishAnswer> _answerOf(
+    String function,
+    Map<String, dynamic> request,
+  ) async {
     final Map<String, dynamic> body;
     try {
-      body = await _invokeJson(
-        'send_message',
-        body: <String, dynamic>{
-          'chat_id': chatId,
-          'content': content,
-          'sender_id': userId,
-          'client_message_id': clientMessageId,
-        },
-      );
+      body = await _invokeJson(function, body: request);
     } on BackendConnectionException catch (error) {
       return switch (error) {
         BackendConnectionException(transient: true, :final retryAfter) =>

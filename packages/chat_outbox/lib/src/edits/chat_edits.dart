@@ -176,6 +176,14 @@ final class ChatEdits<E> {
   PendingEdit<E>? pendingOf(ChatId chatId, EditTarget target) =>
       _$latest[(chatId, target.key)]?.pending;
 
+  /// The newest pending edit of each message of [chatId] this run knows
+  /// (after [pendingFor] for an earlier run's): what the host shows over
+  /// rows it loads again, a refetch having brought the server's version.
+  List<PendingEdit<E>> pendingIn(ChatId chatId) => [
+    for (final MapEntry(key: (chat, _), :value) in _$latest.entries)
+      if (chat == chatId) value.pending,
+  ];
+
   /// Cancels the pending edit of [target] of [chatId] (the message menu's
   /// Cancel editing): the message goes back to the version the server
   /// holds. See [PendingEditCancelOutcome]; guarded against a burst, since a

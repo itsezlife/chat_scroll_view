@@ -136,6 +136,12 @@ abstract final class OutboxSetup {
       media: outgoingMedia,
       positions: OutgoingPositionStore(storage),
       localIds: DemoLocalIdStore(storage),
+      networkCut: networkCut,
+      // A stand-in engine (a test's fake) answers edits at once; the app
+      // takes its time, so an edit's clock shows.
+      editLatency: transfers == null
+          ? DemoOutbox.defaultEditLatency
+          : Duration.zero,
     );
     // It stops watching the jobs and frees the chats' message sources.
     teardowns.addAsync('the outbox', outbox.dispose);

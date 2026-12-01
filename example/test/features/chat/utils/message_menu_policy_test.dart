@@ -39,6 +39,23 @@ const _sendingCaptioned = MessageMenuSubject(
   hasText: true,
   hasMedia: true,
 );
+const _sendingEditable = MessageMenuSubject(
+  delivery: MessageMenuDelivery.sending,
+  hasText: true,
+  editable: true,
+);
+const _editPending = MessageMenuSubject(
+  hasText: true,
+  editable: true,
+  editPending: true,
+);
+const _editPendingAlbum = MessageMenuSubject(
+  hasText: true,
+  hasMedia: true,
+  album: true,
+  editable: true,
+  editPending: true,
+);
 const _failedText = MessageMenuSubject(
   delivery: MessageMenuDelivery.failed,
   hasText: true,
@@ -343,6 +360,73 @@ final List<_Cell> _cells = [
   ('C10 mouse', _webMouse, _q(_sendingCaptioned), [_E.copy], false),
   ('C10 no text', _webMouse, _q(_sendingMedia), [], false),
   ('C11', _webTouch, _q(_sendingCaptioned, point: _media), [], false),
+
+  // C. On its way and editable (the demo's own: its send carries the edit).
+  (
+    'C12',
+    _android,
+    _q(_sendingEditable),
+    [_E.copy, _E.edit, _E.cancelSending],
+    false,
+  ),
+  (
+    'C13',
+    _iOS,
+    _q(_sendingEditable),
+    [_E.copy, _E.edit, _E.cancelSending, _E.select],
+    false,
+  ),
+  (
+    'C14',
+    _desktop,
+    _q(_sendingEditable),
+    [_E.copy, _E.edit, _E.deleteUnsent],
+    false,
+  ),
+  ('C15', _webMouse, _q(_sendingEditable), [_E.edit, _E.copy], false),
+
+  // P. Sent, an edit on its way (the clock): Cancel editing takes it back.
+  ('P1', _android, _q(_editPending), [_E.copy, _E.cancelEditing], false),
+  (
+    'P2',
+    _iOS,
+    _q(_editPending),
+    [
+      _E.reply, _E.copy, _E.edit, _E.pin, _E.forward, _E.cancelEditing, //
+      _E.select,
+    ],
+    true,
+  ),
+  (
+    'P3',
+    _desktop,
+    _q(_editPending),
+    [
+      _E.reply, _E.edit, _E.pin, _E.copy, _E.forward, _E.cancelEditing, //
+      _E.select,
+    ],
+    true,
+  ),
+  (
+    'P4',
+    _webMouse,
+    _q(_editPending),
+    [
+      _E.reply, _E.edit, _E.copy, _E.pin, _E.forward, _E.select, //
+      _E.cancelEditing,
+    ],
+    true,
+  ),
+  (
+    'P5 album item',
+    _iOS,
+    _q(_editPendingAlbum, point: _media),
+    [
+      _E.reply, _E.copy, _E.media, _E.edit, _E.pin, _E.forwardItem, //
+      _E.cancelEditing, _E.select,
+    ],
+    true,
+  ),
 
   // D. Failed.
   (

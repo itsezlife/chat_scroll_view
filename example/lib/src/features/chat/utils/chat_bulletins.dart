@@ -33,6 +33,7 @@ final class ChatBulletinStrings {
     required this.linkCopied,
     required this.formatOffer,
     required this.notSent,
+    required this.editFailed,
   });
 
   /// The English texts.
@@ -51,6 +52,7 @@ final class ChatBulletinStrings {
     linkCopied: 'Link copied to clipboard',
     formatOffer: 'Apply formatting',
     notSent: _englishNotSent,
+    editFailed: "Sorry, you can't edit this message.",
   );
 
   /// The demo's Russian.
@@ -69,6 +71,7 @@ final class ChatBulletinStrings {
     linkCopied: 'Ссылка скопирована в буфер обмена',
     formatOffer: 'Применить форматирование',
     notSent: _russianNotSent,
+    editFailed: 'К сожалению, это сообщение нельзя изменить.',
   );
 
   /// The set the demo shows: [russian], the language of its chrome strings.
@@ -115,6 +118,10 @@ final class ChatBulletinStrings {
 
   /// A send the plan refused, saying why.
   final String Function(SendRejection rejection) notSent;
+
+  /// The server refused an edit of a message, which went back to its text
+  /// before the edit.
+  final String editFailed;
 }
 
 String _englishFavouritesLimit(int limit) => 'Limit of $limit Stickers Reached';
@@ -275,6 +282,10 @@ abstract final class ChatBulletins {
     SendRejection rejection,
     ChatBulletinStrings strings,
   ) => error(strings.notSent(rejection));
+
+  /// An edit the server refused: an [error] in [strings]' words.
+  static Bulletin editFailed(ChatBulletinStrings strings) =>
+      error(strings.editFailed);
 
   /// A plain notice; the factory's length rule picks its duration.
   static Bulletin notice(String message) => Bulletin(message: message);

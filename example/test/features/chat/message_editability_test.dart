@@ -93,8 +93,8 @@ void main() {
       );
     });
 
-    test('only a message the server has: one sending or failed has '
-        'nothing to edit yet, from the selection bar as from the menu', () {
+    test('a sent message and one on its way (its send carries the edit); '
+        'never a failed one, from the selection bar as from the menu', () {
       final text = _message('hi');
       expect(
         MessageEditability.canEdit(text, delivery: MessageMenuDelivery.sent),
@@ -102,7 +102,7 @@ void main() {
       );
       expect(
         MessageEditability.canEdit(text, delivery: MessageMenuDelivery.sending),
-        isFalse,
+        isTrue,
       );
       expect(
         MessageEditability.canEdit(text, delivery: MessageMenuDelivery.failed),

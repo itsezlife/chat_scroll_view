@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_store.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_message_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
 import 'package:content_assets/content_assets.dart'
@@ -58,6 +59,11 @@ final class DemoOutbox {
   /// says, the running platform's preset unless given. [localIds] keeps
   /// which local id shows each server message, for the history after a
   /// restart; without it the map lasts the run.
+  ///
+  /// While [networkCut] is on (the debug panel's switch) the in-process
+  /// server cannot be reached: a send or an edit answers unreachable and
+  /// keeps its clock until the switch goes off. An edit takes
+  /// [editLatency] to reach the server, so its clock shows.
   DemoOutbox({
     required OutboxTransfers transfers,
     DemoChatServer? server,
@@ -65,10 +71,13 @@ final class DemoOutbox {
     OutgoingAppearancePolicy? appearance,
     OutgoingPositionStore? positions,
     DemoLocalIdStore? localIds,
+    ValueListenable<bool>? networkCut,
+    this.editLatency = defaultEditLatency,
     this.sender = 'Hixie',
   }) : server = server ?? DemoChatServer(),
        media = media ?? DemoOutgoingMedia(),
-       _localIds = localIds {
+       _localIds = localIds,
+       _networkCut = networkCut {
     outbox = ChatOutbox<DemoOutgoingPayload>(
       transfers: transfers,
       codec: const DemoOutgoingPayloadCodec(),
@@ -91,7 +100,30 @@ final class DemoOutbox {
       appearance: appearance,
       positions: positions,
     )..registerSender(_ServerSender(this));
+    edits = outbox.edits<DemoMessageEdit>(
+      codec: const DemoMessageEditCodec(),
+      fold: (payload, edit) => payload.withBody(edit.body),
+      onSettled: (settlement) =>
+          chat('${settlement.pending.chatId}')._onEditSettled(settlement),
+    )..registerSender(_EditSender(this));
   }
+
+  /// How long an edit takes to reach the in-process server by default: long
+  /// enough for its clock to show.
+  static const Duration defaultEditLatency = Duration(milliseconds: 700);
+
+  /// How long an edit takes to reach the in-process server.
+  final Duration editLatency;
+
+  final ValueListenable<bool>? _networkCut;
+
+  /// Whether the debug panel cut the network: the server cannot be reached.
+  bool get _cut => _networkCut?.value ?? false;
+
+  /// The user's edits until the server confirms them: each shows at once
+  /// with the clock, outlives the app and goes again when the server can
+  /// be reached; a refusal takes the message back.
+  late final ChatEdits<DemoMessageEdit> edits;
 
   /// The server every chat sends to.
   final DemoChatServer server;
@@ -265,6 +297,7 @@ final class DemoOutbox {
     for (final chat in _$chats.values) {
       chat._dispose();
     }
+    await edits.dispose();
     await outbox.dispose();
     server.dispose();
   }
@@ -294,6 +327,7 @@ final class DemoOutboxChat {
   CapabilityDeniedHandler? _onDenied;
   void Function(String announcement)? _announce;
   bool Function()? _atBottom;
+  void Function()? _onEditRejected;
 
   /// Whether the list showed its newest message as each outgoing message
   /// was sent, for its row's appearance: the row may be built only once
@@ -431,7 +465,9 @@ final class DemoOutboxChat {
     Future<SourceBytes?> Function(MediaItemId item)? askForSource,
     bool Function()? atBottom,
     DeliveryChat delivery = DeliveryChat.group,
+    void Function()? onEditRejected,
   }) async {
+    _onEditRejected = onEditRejected;
     if (_$source case final held? when !identical(held, source)) {
       throw StateError('Chat $chatId is bound to another message source.');
     }
@@ -459,6 +495,7 @@ final class DemoOutboxChat {
       for (final message in await _outbox.pendingFor(chatId)) {
         _$statuses.putIfAbsent(message.clientMessageId, () => message.status);
       }
+      await _restoreEdits();
       return;
     }
     if (_$source == null) {
@@ -484,6 +521,7 @@ final class DemoOutboxChat {
       _$statuses.putIfAbsent(message.clientMessageId, () => message.status);
     }
     unplaced.forEach(_placeStored);
+    await _restoreEdits();
   }
 
   // The messages the server stores, each back at the local id it had,
@@ -562,6 +600,7 @@ final class DemoOutboxChat {
     _announce = null;
     _askForSource = null;
     _atBottom = null;
+    _onEditRejected = null;
   }
 
   /// Whether a send of the chat is in flight; see [ChatOutbox.sendInFlight].
@@ -877,6 +916,9 @@ final class DemoOutboxChat {
   void deleteMessages(Iterable<int> ids) {
     final confirmed = <int>[];
     for (final id in ids) {
+      // A pending edit of a message deleted goes with it, never to the
+      // server.
+      if (_owner.edits.isPending(chatId, _targetOf(id))) cancelEditAt(id);
       if (deleteAt(id) == null) confirmed.add(id);
     }
     if (confirmed.isEmpty) return;
@@ -924,27 +966,162 @@ final class DemoOutboxChat {
   }
 
   /// Edits the message at [id]: its text becomes [body]; its media and
-  /// payload stay. A confirmed message's edit is the server's to keep; an
-  /// outgoing one's changes the row alone.
+  /// payload stay. The row shows the edit at once, marked edited, with the
+  /// clock until the server applies it ([isEditPendingAt]); the edit is the
+  /// outbox's pending edit, which outlives the app and goes again until
+  /// the server answers. A refusal takes the row back to its text before
+  /// and tells the user ([attach]'s `onEditRejected`).
+  ///
+  /// A message on its way that the server has not heard of yet carries the
+  /// edit in its send instead: its row is not marked edited.
   void edit(int id, String body) {
     if (_source.getMessage(id) case final UserChatMessage message) {
-      if (_outgoingAt(id) == null && _$backend == null) {
-        _owner.server.editMessage(chatId, serverIdOf(id), body: body);
-      }
-      _source.updateMessage(
-        UserChatMessage(
-          id: message.id,
-          sender: message.sender,
-          createdAt: message.createdAt,
-          updatedAt: DateTime.now(),
-          content: body,
-          isProtected: message.isProtected,
-          media: message.media,
-          payload: message.payload,
-        ),
-        reason: 'demo-edit',
+      final now = DateTime.now();
+      final outcome = _owner.edits.edit(
+        chatId,
+        _targetOf(id),
+        edit: DemoMessageEdit(body: body, editedAt: now.toUtc()),
+        base: _contentOf(message),
       );
+      _showEdit(
+        id,
+        DemoMessageEdit(
+          body: body,
+          editedAt: switch (outcome) {
+            PendingEditOutcome.folded => null,
+            PendingEditOutcome.queued || PendingEditOutcome.replaced => now,
+          },
+        ),
+      );
+      _$statusRevision.value++;
     }
+  }
+
+  /// Whether the message at [id] has an edit the server has not applied
+  /// yet: its menu offers Cancel editing, and its pill shows the clock.
+  bool isEditPendingAt(int id) =>
+      _$source?.getMessage(id) != null &&
+      _owner.edits.isPending(chatId, _targetOf(id));
+
+  /// Cancels the pending edit of the message at [id] (Cancel editing): the
+  /// row goes back to its text before the edit, at once or, with the
+  /// edit's request out, once the server answers it.
+  PendingEditCancelOutcome cancelEditAt(int id) =>
+      _owner.edits.cancel(chatId, _targetOf(id));
+
+  /// The message at [id] as an edit names it: by the client message id it
+  /// was sent under when the user sent it (on its way or not), else by its
+  /// server id.
+  EditTarget _targetOf(int id) => switch (clientMessageIdAt(id)) {
+    final clientMessageId? => EditTarget.outgoing(clientMessageId),
+    null => EditTarget.sent(serverIdOf(id)),
+  };
+
+  /// The local id of the row [target] names, or null when the chat shows it
+  /// nowhere.
+  int? _rowIdOf(EditTarget target) => switch (target) {
+    EditTarget$Sent(:final serverMessageId) =>
+      _$localIds[serverMessageId] ?? serverMessageId,
+    EditTarget$Outgoing(:final clientMessageId) =>
+      _$sentClientIds.entries
+              .where((entry) => entry.value == clientMessageId)
+              .firstOrNull
+              ?.key ??
+          _outbox.byClientMessageId(chatId, clientMessageId)?.position,
+  };
+
+  /// The text of [message] as the server holds it: an edit's base.
+  static DemoMessageEdit _contentOf(UserChatMessage message) => DemoMessageEdit(
+    body: message.content,
+    editedAt: message.updatedAt == message.createdAt
+        ? null
+        : message.updatedAt.toUtc(),
+  );
+
+  /// Shows [content] in the row at [id], when the chat holds it and it
+  /// shows something else; an outgoing row stays the outbox's.
+  void _showEdit(int id, DemoMessageEdit content) {
+    if (_$source case final source?) {
+      if (source.getMessage(id) case final UserChatMessage row) {
+        _showOver(source, row, content);
+      }
+    }
+  }
+
+  void _showOver(
+    ChatDataSource source,
+    UserChatMessage row,
+    DemoMessageEdit content,
+  ) {
+    final updatedAt = content.editedAt?.toLocal() ?? row.createdAt;
+    if (row.content == content.body && row.updatedAt == updatedAt) return;
+    final edited = UserChatMessage(
+      id: row.id,
+      sender: row.sender,
+      createdAt: row.createdAt,
+      updatedAt: updatedAt,
+      content: content.body,
+      isProtected: row.isProtected,
+      media: row.media,
+      payload: row.payload,
+    );
+    if (_$identities[row] case final clientMessageId?) {
+      _$identities[edited] = clientMessageId;
+    }
+    source.updateMessage(edited, reason: 'demo-edit');
+  }
+
+  /// Each pending edit over the row it names, wherever the chat holds the
+  /// row again with the server's text: a restart, a refetch, the confirm
+  /// of a send.
+  void _showPendingEdits() {
+    for (final pending in _owner.edits.pendingIn(chatId)) {
+      if (_rowIdOf(pending.target) case final id?) _showEdit(id, pending.edit);
+    }
+  }
+
+  bool _$editsScheduled = false;
+
+  // A data change may be a fetch that brought a row back with the server's
+  // text: the pending edits show again, once the change is through.
+  void _onData() {
+    if (_$editsScheduled || _owner.edits.pendingIn(chatId).isEmpty) return;
+    _$editsScheduled = true;
+    scheduleMicrotask(() {
+      _$editsScheduled = false;
+      if (_$source != null) _showPendingEdits();
+    });
+  }
+
+  bool _$followsEdits = false;
+
+  // The chat's pending edits read back (after a restart), shown, and
+  // followed over the rows the source loads from now on.
+  Future<void> _restoreEdits() async {
+    await _owner.edits.pendingFor(chatId);
+    if (!_$followsEdits) {
+      _$followsEdits = true;
+      _source.addDataListener(_onData);
+    }
+    _showPendingEdits();
+    _$statusRevision.value++;
+  }
+
+  // How a pending edit ended: the row shows the edit, or its text before.
+  void _onEditSettled(EditSettlement<DemoMessageEdit> settlement) {
+    final id = _rowIdOf(settlement.pending.target);
+    switch (settlement) {
+      case EditSettlement$Applied(:final pending):
+        if (id != null) _showEdit(id, pending.edit);
+      case EditSettlement$Rejected(:final pending):
+        if (id != null) _showEdit(id, pending.base);
+        _onEditRejected?.call();
+      case EditSettlement$Cancelled(:final pending):
+        if (id != null) _showEdit(id, pending.base);
+      case EditSettlement$Dropped():
+        break;
+    }
+    _$statusRevision.value++;
   }
 
   /// Takes [item] out of the album at [id]; its other items and its
@@ -1028,7 +1205,12 @@ final class DemoOutboxChat {
         _$backend == null &&
         (_owner.server.readUpTo(chatId).value ?? -1) >= serverIdOf(id);
     return DemoDelivery.of(
-      DeliveryMark.of(status, chat: _$delivery, isRead: isRead),
+      DeliveryMark.of(
+        status,
+        chat: _$delivery,
+        isRead: isRead,
+        editPending: _owner.edits.isPending(chatId, _targetOf(id)),
+      ),
     );
   }
 
@@ -1185,6 +1367,9 @@ final class DemoOutboxChat {
       case null:
         break;
     }
+    // An edit made while it was on its way shows over the text it was
+    // sent with.
+    _showPendingEdits();
   }
 
   // The end of a send is announced: sent, or not sent.
@@ -1257,6 +1442,7 @@ final class DemoOutboxChat {
 
   void _dispose() {
     _$statusRevision.dispose();
+    if (_$followsEdits) _$source?.removeDataListener(_onData);
     unawaited(_$deliveries?.cancel());
     _$source?.dispose();
     _$source = null;
@@ -1287,6 +1473,9 @@ final class _ServerSender
     if (_owner._$chats['${request.chatId}']?._$backend case final backend?) {
       return _sendToBackend(backend, request);
     }
+    // The debug panel cut the network: the in-process server is not
+    // reached, and the message keeps its clock.
+    if (_owner._cut) return const OutgoingSendAnswer.unreachable();
     final answer = await _owner.server.send(
       DemoServerSend(
         chatId: request.chatId,
@@ -1366,4 +1555,73 @@ final class _ServerSender
       ),
     };
   }
+}
+
+/// The edits' sender: each attempt is one edit on the in-process server,
+/// [DemoOutbox.editLatency] away, or on the backend for a chat bound to it.
+///
+/// | The server | Answer |
+/// | --- | --- |
+/// | cut off (the debug panel), at the call or by its end | unreachable: the edit keeps its clock and goes again when the switch goes off |
+/// | applies it | applied |
+/// | refuses it (a `rejectEdit` armed), or no longer stores the message | rejected |
+final class _EditSender implements OutgoingEditSender<DemoMessageEdit> {
+  _EditSender(this._owner);
+
+  final DemoOutbox _owner;
+
+  static const String _refusedCode = 'demo.edit_refused';
+  static const String _notFoundCode = 'demo.message_not_found';
+
+  @override
+  Future<OutgoingEditAnswer> send(
+    OutgoingEditRequest<DemoMessageEdit> request,
+  ) async {
+    final chatId = '${request.chatId}';
+    if (_owner._$chats[chatId]?._$backend case final backend?) {
+      return _editOnBackend(backend, request);
+    }
+    if (_owner._cut) return const OutgoingEditAnswer.unreachable();
+    await Future<void>.delayed(_owner.editLatency);
+    if (_owner._cut || _owner._$disposed) {
+      return const OutgoingEditAnswer.unreachable();
+    }
+    final server = _owner.server;
+    final id = switch (request.target) {
+      EditTarget$Sent(:final serverMessageId) => serverMessageId,
+      EditTarget$Outgoing(:final clientMessageId) => server.idOfClientMessage(
+        chatId,
+        '$clientMessageId',
+      ),
+    };
+    if (id == null) return const OutgoingEditAnswer.rejected(_notFoundCode);
+    return server.applyEdit(chatId, id, body: request.edit.body)
+        ? const OutgoingEditAnswer.applied()
+        : const OutgoingEditAnswer.rejected(_refusedCode);
+  }
+
+  /// One attempt on the backend, under the edit's id, which the backend
+  /// applies once. A failure that may pass keeps the edit pending.
+  static Future<OutgoingEditAnswer> _editOnBackend(
+    BackendChatDataSource backend,
+    OutgoingEditRequest<DemoMessageEdit> request,
+  ) async => switch (await backend.edit(
+    content: request.edit.body,
+    editId: '${request.id}',
+    messageId: switch (request.target) {
+      EditTarget$Sent(:final serverMessageId) => serverMessageId,
+      EditTarget$Outgoing() => null,
+    },
+    clientMessageId: switch (request.target) {
+      EditTarget$Outgoing(:final clientMessageId) => '$clientMessageId',
+      EditTarget$Sent() => null,
+    },
+  )) {
+    BackendPublishAnswer$Accepted() => const OutgoingEditAnswer.applied(),
+    BackendPublishAnswer$Unreachable(:final retryAfter) =>
+      OutgoingEditAnswer.unreachable(retryAfter: retryAfter),
+    BackendPublishAnswer$Refused(:final slug) => OutgoingEditAnswer.rejected(
+      slug,
+    ),
+  };
 }

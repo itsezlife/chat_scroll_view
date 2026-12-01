@@ -77,6 +77,16 @@ final class DemoOutgoingPayload {
   /// What each media item of the message is, in the send's order.
   final List<DemoOutgoingItem> items;
 
+  /// This payload with [body] in place of its own: an edit made before the
+  /// message went to the server, which its send carries.
+  DemoOutgoingPayload withBody(String body) => DemoOutgoingPayload(
+    sender: sender,
+    body: body,
+    linkPreview: linkPreview,
+    invertMedia: invertMedia,
+    items: items,
+  );
+
   /// This payload with [items] in place of its own.
   DemoOutgoingPayload withItems(List<DemoOutgoingItem> items) =>
       DemoOutgoingPayload(

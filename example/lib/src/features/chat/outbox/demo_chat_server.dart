@@ -40,6 +40,10 @@ enum DemoServerScript {
   /// The next send is stored past a peer's message, at an id other than its
   /// proposal, as a replay of an earlier attempt would be answered.
   replay,
+
+  /// The next edit is refused: the message goes back to its text before
+  /// the edit, and the chat says the edit failed.
+  rejectEdit,
 }
 
 /// One message as the fake server stores it.
@@ -766,6 +770,29 @@ final class DemoChatServer {
     _persist();
   }
 
+  /// Answers a client's edit of message [id] of [chatId] to [body]: true
+  /// once applied ([editMessage]); false when it is refused, which a
+  /// [DemoServerScript.rejectEdit] armed for the chat makes the next edit.
+  /// Applying the same body again changes nothing a client sees, so a
+  /// resent edit is applied once in effect.
+  ///
+  /// Reports `fakeServer` (`rejectEdit`) for a refusal.
+  bool applyEdit(String chatId, int id, {required String body}) {
+    final chat = _chat(chatId);
+    if (chat.armed == DemoServerScript.rejectEdit) {
+      chat.armed = null;
+      _report(chatId, DemoServerScript.rejectEdit, null);
+      return false;
+    }
+    editMessage(chatId, id, body: body);
+    return true;
+  }
+
+  /// The id [chatId] stores the message sent under [clientMessageId] at,
+  /// or null when it stores none (not sent yet, or deleted).
+  int? idOfClientMessage(String chatId, String clientMessageId) =>
+      _chat(chatId).byClientId[clientMessageId];
+
   /// Arms [script] for the chat's next send; a later arm replaces it.
   void script(String chatId, DemoServerScript script) =>
       _chat(chatId).armed = script;
@@ -844,7 +871,10 @@ final class DemoChatServer {
           message,
           missing: chat.between(send.proposedId, message.id),
         );
-      case DemoServerScript.peer || DemoServerScript.reupload || null:
+      case DemoServerScript.peer ||
+          DemoServerScript.reupload ||
+          DemoServerScript.rejectEdit ||
+          null:
         break;
     }
     if (send.proposedId case final proposed? when proposed != chat.nextId) {

@@ -77,6 +77,10 @@ enum MessageMenuEntry {
   /// Cancel the sending of the one item the press was on.
   cancelSendingItem,
 
+  /// Cancel an edit the server has not applied yet: the message goes back
+  /// to its text before the edit.
+  cancelEditing,
+
   /// Delete a message the server does not have (failed, or on its way where
   /// the platform calls it Delete): its send is cancelled and its row goes.
   deleteUnsent,
@@ -251,6 +255,7 @@ final class MessageMenuSubject {
     this.hasMedia = false,
     this.album = false,
     this.editable = false,
+    this.editPending = false,
     this.content,
   });
 
@@ -268,8 +273,13 @@ final class MessageMenuSubject {
   final bool album;
 
   /// Whether the user may edit it: the host's rule (whose it is, what it
-  /// is, how old). Only a sent message is ever edited.
+  /// is, how old). A sent message, and one on its way (whose send then
+  /// carries the edit); never a failed one.
   final bool editable;
+
+  /// Whether a sent message has an edit the server has not applied yet
+  /// (the clock): the menu offers Cancel editing.
+  final bool editPending;
 
   /// The sticker or GIF it is, or null.
   final MessageMenuContent? content;
@@ -348,10 +358,15 @@ final class MessageMenuAnswer {
 /// | | Android | iOS | desktop | web |
 /// |---|---|---|---|---|
 /// | opens on ([outcomeOf]) | a tap on or beside the bubble, an item's options, the failed badge; a long press on a failed message (any other long press selects) | as Android, beside the bubble too (a deliberate choice: a long press stays free for text selection) | a secondary click (beside: Select only); no tap, not even on the failed badge | touch: a tap on or beside the bubble (the badge included), never on media or links, a long press selects; mouse: a secondary click |
-/// | sending | Copy, Cancel sending (the item, from its options) | Copy, Cancel Sending, Select | Copy, Delete (text) / Cancel upload | Copy |
+/// | sending | Copy, Edit, Cancel sending (the item, from its options) | Copy, Edit, Cancel Sending, Select | Copy, Edit, Delete (text) / Cancel upload | Edit, Copy |
+/// | sent, an edit on its way | Copy, Cancel editing (no reactions) | the sent menu, Cancel editing for Delete | the same | the same |
 /// | failed | Retry, Copy (text), Delete | badge: Retry, Delete; bubble: Copy, Delete, Select | Copy, Delete | Copy, Delete |
 /// | selection | no menu | no menu | the selection's entries | touch: no menu; mouse: the selection's entries |
 /// | reactions | sent | sent | sent, on the bubble | sent, outside a selection |
+///
+/// Edit on a message on its way (where the subject is editable) is the
+/// demo's own: the send then carries the edit. An edit on its way shows
+/// the clock on every platform, and its cancel takes the message back.
 ///
 /// The web is never the desktop preset: its entries branch on the input
 /// (touch or mouse), not on the window's width, which changes only how the
@@ -438,6 +453,9 @@ final class MessageMenuPolicy$Android extends MessageMenuPolicy {
     return switch (ask.subject.delivery) {
       MessageMenuDelivery.sending => MessageMenuAnswer([
         if (ask.hasCopyableText) MessageMenuEntry.copy,
+        // An item's options act on the item, which has no text to edit.
+        if (ask.subject.editable && ask.query.point != MessageMenuPoint.options)
+          MessageMenuEntry.edit,
         // From an item's options the menu is that item's; elsewhere the
         // whole message's (an album cancels all).
         if (ask.query.point == MessageMenuPoint.options)
@@ -451,6 +469,13 @@ final class MessageMenuPolicy$Android extends MessageMenuPolicy {
         if (ask.hasCopyableText && !ask.subject.hasMedia) MessageMenuEntry.copy,
         MessageMenuEntry.deleteUnsent,
       ], reactions: false),
+      // An edit on its way: the message reads as one on its way, its menu
+      // Copy and the cancel, which takes the edit back.
+      MessageMenuDelivery.sent when ask.subject.editPending =>
+        MessageMenuAnswer([
+          if (ask.hasCopyableText) MessageMenuEntry.copy,
+          MessageMenuEntry.cancelEditing,
+        ], reactions: false),
       MessageMenuDelivery.sent => MessageMenuAnswer([
         ...ask.mobileInline,
         if (ask.canWrite) MessageMenuEntry.reply,
@@ -505,6 +530,7 @@ final class MessageMenuPolicy$IOS extends MessageMenuPolicy {
     return switch (ask.subject.delivery) {
       MessageMenuDelivery.sending => MessageMenuAnswer([
         if (ask.hasCopyableText) MessageMenuEntry.copy,
+        if (ask.subject.editable && !onItem) MessageMenuEntry.edit,
         if (onItem)
           MessageMenuEntry.cancelSendingItem
         else
@@ -545,10 +571,8 @@ final class MessageMenuPolicy$IOS extends MessageMenuPolicy {
           MessageMenuEntry.forwardItem
         else
           MessageMenuEntry.forward,
-        if (ask.onAlbumItem)
-          MessageMenuEntry.deleteItem
-        else
-          MessageMenuEntry.delete,
+        // An edit on its way: its cancel stands where Delete does.
+        ask.deleteOrCancelEditing,
         MessageMenuEntry.select,
       ], reactions: true),
     };
@@ -614,6 +638,7 @@ final class MessageMenuPolicy$Desktop extends MessageMenuPolicy {
             MessageMenuEntry.cancelSendingItem
           else ...[
             if (ask.hasCopyableText) MessageMenuEntry.copy,
+            if (ask.subject.editable) MessageMenuEntry.edit,
             // An upload is cancelled; a text message on its way is deleted.
             if (ask.subject.hasMedia)
               MessageMenuEntry.cancelSending
@@ -647,10 +672,7 @@ final class MessageMenuPolicy$Desktop extends MessageMenuPolicy {
         MessageMenuEntry.forwardItem
       else
         MessageMenuEntry.forward,
-      if (ask.onAlbumItem)
-        MessageMenuEntry.deleteItem
-      else
-        MessageMenuEntry.delete,
+      ask.deleteOrCancelEditing,
       ...ask.selectEntries,
     ];
     // A press on the media: its rows, and no Copy.
@@ -734,6 +756,7 @@ final class MessageMenuPolicy$Web extends MessageMenuPolicy {
     return switch (ask.subject.delivery) {
       // No Delete while it is on its way, no resend once it failed.
       MessageMenuDelivery.sending => MessageMenuAnswer([
+        if (ask.subject.editable) MessageMenuEntry.edit,
         if (ask.hasCopyableText) MessageMenuEntry.copy,
       ], reactions: false),
       MessageMenuDelivery.failed => MessageMenuAnswer([
@@ -761,10 +784,7 @@ final class MessageMenuPolicy$Web extends MessageMenuPolicy {
         else
           MessageMenuEntry.forward,
         MessageMenuEntry.select,
-        if (ask.onAlbumItem)
-          MessageMenuEntry.deleteItem
-        else
-          MessageMenuEntry.delete,
+        ask.deleteOrCancelEditing,
       ], reactions: true),
     };
   }
@@ -810,6 +830,16 @@ final class _Ask {
   // Text of its own: a sticker or a GIF has none to copy. Protection is
   // applied to the answer as a whole.
   bool get hasCopyableText => subject.hasText && subject.content == null;
+
+  // The destructive row of a sent message's menu: Delete (that item's, on
+  // an album's item), or, with an edit on its way, Cancel editing in its
+  // place (a message is not deleted under a pending edit).
+  MessageMenuEntry get deleteOrCancelEditing =>
+      switch ((subject.editPending, onAlbumItem)) {
+        (true, _) => MessageMenuEntry.cancelEditing,
+        (false, true) => MessageMenuEntry.deleteItem,
+        (false, false) => MessageMenuEntry.delete,
+      };
 
   MessageMenuEntry get favouriteEntry => switch (subject.content) {
     MessageMenuContent$Sticker(favourite: true) =>

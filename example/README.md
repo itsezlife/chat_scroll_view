@@ -269,7 +269,15 @@ app's key-value store) puts it back where it was. The host wiring is under
 The demo server scripts its next answer per chat from the script sheet in the
 chat's debug chrome: a peer message during an upload, a peer the server
 stored first (a conflict under server ids; here the peer lands below the
-sent message), a rejection, a denial, a re-upload, a replay.
+sent message), a rejection, a denial, a re-upload, a replay, a refused edit.
+
+An edit goes through the outbox too (`ChatEdits`): the message shows the
+new text at once, marked edited, with the clock until the server applies
+it (about 0.7 s here; until the network comes back while the debug panel
+cuts it, after a restart too). The message menu then offers Cancel editing,
+which takes the text back; a refused edit takes it back and says so. An
+edit of a message still on its way goes with its send. The backend chat
+edits through its `edit_message` function (see `supabase/README.md`).
 
 In a debug build, the chat's top chrome also opens the outbox debug panel. It
 reads `outbox.debugSnapshot(chatId)` and the transfer engine's snapshot every
