@@ -12,6 +12,10 @@
 /// `OutgoingPayloadCodec` for its message model.
 library;
 
+export 'src/actions/chat_action.dart';
+export 'src/actions/chat_action_policy.dart';
+export 'src/actions/chat_action_sender.dart';
+export 'src/actions/chat_actions.dart';
 export 'src/appearance/outgoing_appearance_policy.dart';
 export 'src/appearance/outgoing_batch_pace.dart';
 export 'src/diagnostics/outbox_debug_snapshot.dart';

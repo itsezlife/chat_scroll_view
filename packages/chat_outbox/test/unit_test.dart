@@ -8,6 +8,9 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'actions/chat_action_policy_test.dart'
+    as actions_chat_action_policy_test;
+import 'actions/chat_actions_test.dart' as actions_chat_actions_test;
 import 'appearance/outgoing_appearance_policy_test.dart'
     as appearance_outgoing_appearance_policy_test;
 import 'appearance/outgoing_batch_pace_test.dart'
@@ -55,6 +58,11 @@ import 'transfers/outbox_transfers_test.dart'
     as transfers_outbox_transfers_test;
 
 void main() {
+  group(
+    'actions/chat_action_policy_test.dart',
+    actions_chat_action_policy_test.main,
+  );
+  group('actions/chat_actions_test.dart', actions_chat_actions_test.main);
   group(
     'appearance/outgoing_appearance_policy_test.dart',
     appearance_outgoing_appearance_policy_test.main,

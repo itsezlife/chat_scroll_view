@@ -1,25 +1,28 @@
 /// One pending action of a chat as its publish job's payload carries it:
 /// the journal record of a user's change the server has not confirmed.
 ///
-/// ## Format (version 1)
+/// ## Format (versions 1 and 2)
 ///
 /// UTF-8 JSON, one object:
 ///
 /// | Key | Type | Meaning |
 /// | --- | --- | --- |
-/// | `v` | int | the format version, `1` |
-/// | `kind` | string | the action's kind ([PendingActionKind.name]): `edit` |
+/// | `v` | int | the format version: `1` for an edit, `2` for every other kind |
+/// | `kind` | string | the action's kind ([PendingActionKind.name]); version 1 holds `edit` alone |
 /// | `chat` | string | the chat's id |
-/// | `target` | string | what the action changes, in the kind's form (an edit: `EditTarget.key`) |
+/// | `target` | string | what the action changes, in the kind's form (a message: `EditTarget.key`; the chat itself: `chat`) |
 /// | `id` | string | the action's id, its server calls' key; no `:` |
 /// | `payload` | string | the host's bytes of the change, base64 |
 /// | `base` | string or absent | the host's bytes of what the target goes back to when the server refuses the change, base64 |
 ///
 /// The record lives in the transfer engine's journal, which is never a
 /// cache: a record that does not decode is reported and its job left alone,
-/// never dropped. A later version adds keys or kinds with a new `v`; this
-/// decoder refuses any `v` but 1, a missing or mistyped key, an unknown
-/// kind and bad base64, each with a [FormatException] naming the field.
+/// never dropped. A later version adds keys or kinds with a new `v`:
+/// version 2 added every kind but `edit` (an edit is still written as
+/// version 1, so a build that knew edits alone reads it). This decoder
+/// refuses any other `v`, a kind its version does not hold, a missing or
+/// mistyped key, an unknown kind and bad base64, each with a
+/// [FormatException] naming the field.
 library;
 
 import 'dart:convert';
@@ -29,10 +32,41 @@ import 'package:chat_outbox/src/message/outgoing_ids.dart';
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
 
-/// The kinds of pending action. Closed: a kind is added with its publisher.
+/// The kinds of pending action. Closed: a kind is added with its rule
+/// (`ChatActionPolicy`) and a new record version.
+///
+/// | Kind | Target | Since |
+/// | --- | --- | --- |
+/// | [edit] | a message | version 1 (`ChatEdits`) |
+/// | [delete], [reaction] | a message | version 2 (`ChatActions`) |
+/// | [readMark], [clearHistory], [mute], [archive], [pinChat], [draft] | the chat | version 2 (`ChatActions`) |
 enum PendingActionKind {
   /// An edit of a message (`ChatEdits`).
   edit,
+
+  /// A delete of a message, for the user or for everyone.
+  delete,
+
+  /// The chat read up to a message.
+  readMark,
+
+  /// The user's reactions on a message, the whole set.
+  reaction,
+
+  /// The chat's history cleared up to a message.
+  clearHistory,
+
+  /// The chat's notifications muted or back on.
+  mute,
+
+  /// The chat moved to or out of the archive.
+  archive,
+
+  /// The chat pinned to or unpinned from the top of the chat list.
+  pinChat,
+
+  /// The chat's unsent draft, synced to the user's other clients.
+  draft,
 }
 
 /// One pending action as its journal holds it.
@@ -104,8 +138,11 @@ final class PendingActionRecordCodec
   /// The codec.
   const PendingActionRecordCodec();
 
-  /// The format version this codec writes and reads.
+  /// The format version this codec writes for an edit, the first one.
   static const int version = 1;
+
+  /// The format version this codec writes for every other kind.
+  static const int actionsVersion = 2;
 
   @override
   Converter<PendingActionRecord, Uint8List> get encoder => const _Encoder();
@@ -130,7 +167,9 @@ final class _Encoder extends Converter<PendingActionRecord, Uint8List> {
   @override
   Uint8List convert(PendingActionRecord input) => utf8.encode(
     jsonEncode({
-      _Key.version: PendingActionRecordCodec.version,
+      _Key.version: input.kind == PendingActionKind.edit
+          ? PendingActionRecordCodec.version
+          : PendingActionRecordCodec.actionsVersion,
       _Key.kind: input.kind.name,
       _Key.chat: '${input.chatId}',
       _Key.target: input.target,
@@ -157,13 +196,21 @@ final class _Decoder extends Converter<Uint8List, PendingActionRecord> {
       _ => throw const FormatException('A pending action is a JSON object'),
     };
     final version = _int(json, _Key.version);
-    if (version != PendingActionRecordCodec.version) {
+    if (version != PendingActionRecordCodec.version &&
+        version != PendingActionRecordCodec.actionsVersion) {
       throw FormatException('Unknown pending action version', version);
     }
     final kindName = _string(json, _Key.kind);
     final kind =
         PendingActionKind.values.asNameMap()[kindName] ??
         (throw FormatException('Unknown pending action "kind"', kindName));
+    if (version == PendingActionRecordCodec.version &&
+        kind != PendingActionKind.edit) {
+      throw FormatException(
+        'A version 1 pending action "kind" is edit alone',
+        kindName,
+      );
+    }
     final id = _string(json, _Key.id);
     if (id.isEmpty || id.contains(':')) {
       throw FormatException('A pending action "id" is empty or holds ":"', id);
