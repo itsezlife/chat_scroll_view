@@ -76,30 +76,3 @@ class _ChatSearchBarState extends State<ChatSearchBar> {
     );
   }
 }
-
-/// Toolbar toggle that opens / closes global search.
-class ChatSearchToggleButton extends StatelessWidget {
-  /// Creates the search open/close icon button.
-  const ChatSearchToggleButton({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final controller = context.controllerOf<ChatSearchController>();
-    return ValueListenableBuilder(
-      valueListenable: controller.select(
-        (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
-      ),
-      builder: (context, isOpen, _) => IconButton.filledTonal(
-        tooltip: isOpen ? 'Close search' : 'Search',
-        onPressed: () {
-          if (isOpen) {
-            controller.close();
-          } else {
-            controller.open();
-          }
-        },
-        icon: Icon(isOpen ? Icons.close : Icons.search, size: 20),
-      ),
-    );
-  }
-}

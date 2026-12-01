@@ -12,9 +12,11 @@ import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/debug/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_panel.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:flutter/material.dart';
@@ -193,13 +195,19 @@ void main() {
     expect(bubbleOf('rejected one'), findsOneWidget);
   });
 
-  testWidgets("the chat's debug chrome opens the outbox debug panel on the "
+  testWidgets("the chat's debug tools open the outbox debug panel on the "
       'chat', (tester) async {
     final dependencies = await pumpApp(tester);
     dependencies.outbox.server.script(chat, DemoServerScript.reject);
     await sendFromComposer(tester, 'kept in the tail');
 
-    await tester.tap(find.byKey(OutboxDebugPanel.openKey));
+    await tester.tap(find.byKey(ChatHeader.menuKey));
+    await settle(tester);
+    await tester.tap(find.byKey(ChatHeaderMenu.entryKey('debug')));
+    await settle(tester);
+    await tester.tap(
+      find.byKey(ChatDebugSheet.toolKey(ChatDebugToolId.outbox)),
+    );
     await settle(tester);
 
     final panel = tester.widget<OutboxDebugPanel>(

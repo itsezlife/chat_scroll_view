@@ -118,12 +118,35 @@ void main() {
       expect(insets.topPadding.value, 128);
     });
 
+    test("the chat's header and the selection bar share the top: the "
+        'taller one is reserved', () {
+      insets
+        ..setSafeTop(20)
+        ..setHeaderBar(56);
+
+      expect(insets.chromeTop.value, 76);
+      expect(insets.topPadding.value, 76);
+
+      insets.headerReserve.value = 52;
+      expect(insets.chromeTop.value, 76, reason: 'the bar covers the header');
+
+      insets.headerReserve.value = 60;
+      expect(insets.chromeTop.value, 80);
+
+      insets
+        ..headerReserve.value = 0
+        ..setSearchReserve(48);
+      expect(insets.chromeTop.value, 76);
+      expect(insets.topPadding.value, 124);
+    });
+
     test('identical values do not notify', () {
       var ticks = 0;
       insets.topPadding.addListener(() => ticks++);
 
       insets
         ..setSafeTop(0)
+        ..setHeaderBar(0)
         ..setSearchReserve(0)
         ..headerReserve.value = 0;
 
