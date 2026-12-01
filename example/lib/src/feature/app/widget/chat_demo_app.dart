@@ -26,6 +26,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_chat_the
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/unread_separator.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
+import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show BackdropSnapshotSource, GlassSource, SurfaceKeyboardObserver;
 import 'package:flutter/material.dart';
@@ -177,15 +178,21 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       child: switch (widget.start) {
         DemoStart.chat => _chat(context),
         DemoStart.chatList => ChatListScreen(
-          journal: _dependencies.journal,
-          clearMessageCache: _dependencies.messageCache.clear,
           connection: _dependencies.connection.status,
+          settings: () => SettingsPage.route(
+            largeEmoji: _dependencies.largeEmoji,
+            messageCorners: _dependencies.messageCorners,
+            clipboard: _dependencies.clipboard,
+            journal: _dependencies.journal,
+            clearMessageCache: _dependencies.messageCache.clear,
+          ),
           chat: (context, entry) => _chat(
             context,
             kind: entry.kind,
             title: entry.title,
             chatId: entry.id,
             rights: entry.rights,
+            avatarColor: entry.color,
           ),
         ),
       },
@@ -198,6 +205,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     String title = 'Chat',
     String chatId = 'chat',
     DemoChatRights? rights,
+    Color? avatarColor,
   }) => ViewerBackdropZoom(
     child: WidgetChatScreen(
       dependencies: _dependencies,
@@ -210,6 +218,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       title: title,
       chatId: chatId,
       rights: rights,
+      avatarColor: avatarColor ?? WidgetChatScreen.defaultAvatarColor,
       attachPicker: widget.attachPicker,
     ),
   );

@@ -9,7 +9,7 @@ import 'package:panel_presentation/panel_presentation.dart';
 /// ```text
 /// bottomPadding = composer extent + max(safe bottom, occupancy.bottom)
 /// inlineEnd     = presentation occupancy.inlineEnd   // applied in layout
-/// topPadding    = safe top + header reserve + search reserve
+/// topPadding    = safe top + max(header bar, header reserve) + search reserve
 /// ```
 ///
 /// The composer extent leaves out the bottom safe-area pad; the host adds the
@@ -55,6 +55,7 @@ final class ChatViewportInsets {
   double _safeTop;
   double _safeBottom = 0;
   double _searchReserve = 0;
+  double _headerBar = 0;
   var _disposed = false;
 
   /// Tick-driven header occupancy written by selection chrome.
@@ -71,13 +72,13 @@ final class ChatViewportInsets {
   /// Top edge for overlay chrome that sits below the safe area / selection
   /// bar but is not itself part of the viewport reserve.
   ///
-  /// `safeTop + headerReserve`. Search field and demo toolbar position
+  /// `safeTop + max(header bar, headerReserve)`. Search field and demo toolbar position
   /// against this so the search reserve does not displace them.
   ValueListenable<double> get chromeTop => _chromeTop;
 
   /// Reserved top inset for the viewport `topPadding`.
   ///
-  /// `safeTop + headerReserve + searchReserve`.
+  /// `safeTop + max(header bar, headerReserve) + searchReserve`.
   ValueListenable<double> get topPadding => _topPadding;
 
   /// Reserved bottom inset for the viewport `bottomPadding`.
@@ -113,6 +114,17 @@ final class ChatViewportInsets {
     _publishBottom();
   }
 
+  /// The height of the chat's own header below the safe area, which stays
+  /// over the top of the chat while no selection bar is up.
+  ///
+  /// The selection bar slides in over the header, in the same band: the top
+  /// reserves the taller of the two ([headerReserve]), never their sum.
+  void setHeaderBar(double value) {
+    if (_headerBar == value) return;
+    _headerBar = value;
+    _publishTop();
+  }
+
   /// Measured open-search occupancy, including its outer pad above the field.
   ///
   /// Zero while search chrome is closed. Does **not** include the safe top or
@@ -139,7 +151,7 @@ final class ChatViewportInsets {
   }
 
   void _publishTop() {
-    final chrome = _safeTop + headerReserve.value;
+    final chrome = _safeTop + math.max(_headerBar, headerReserve.value);
     _chromeTop.value = chrome;
     _topPadding.value = chrome + _searchReserve;
   }

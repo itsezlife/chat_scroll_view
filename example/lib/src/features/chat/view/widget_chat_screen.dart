@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/common/panel_trace.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/utils/mapped_value_listenable.dart';
+import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/measure_size.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/capabilities_switcher.dart';
@@ -37,6 +38,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_so
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/http_open_graph_resolver.dart';
+import 'package:chat_scroll_view_example/src/features/chat/debug/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/chat/files/chat_file_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_confirm_box.dart';
@@ -80,21 +82,20 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/body_prefill.
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_bottom_chrome.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_dialogs.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_draft_preview_bubble.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_search_bar.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_title_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/date_separator.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_backend_error.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_row_appearance.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/large_emoji_limit_button.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/notes_dialog.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/selection_app_bar.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/side_controls/chat_side_controls.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/unread_separator.dart';
 import 'package:chat_scroll_view_example/src/features/logs/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/features/logs/view/journal_page.dart';
+import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
@@ -167,9 +168,13 @@ class WidgetChatScreen extends StatefulWidget {
     this.title = 'Chat',
     this.chatId = 'chat',
     this.rights,
+    this.avatarColor = defaultAvatarColor,
     this.attachPicker,
     super.key,
   });
+
+  /// The avatar's fill when the opener names none.
+  static const Color defaultAvatarColor = Color(0xFF5A8FD6);
 
   /// How long the chat prepares its messages before a spinner shows: a
   /// chat read from the device (the bundled history, the message cache)
@@ -213,6 +218,9 @@ class WidgetChatScreen extends StatefulWidget {
   /// What the user may do in the chat, resolved into its capabilities; null
   /// for the rights of its [kind] (`DemoChatRights.forKind`).
   final DemoChatRights? rights;
+
+  /// The fill of the chat's avatar in its header.
+  final Color avatarColor;
 
   @override
   State<WidgetChatScreen> createState() => _WidgetChatScreenState();
@@ -320,9 +328,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   Timer? _$spinnerGrace;
   String? _errorMessage;
   MessageMenu? _messageMenu;
-
-  /// Demo settings: message corner radius (0–17).
-  double _bubbleRadius = ChatMessageThemeData.fallback.bubbleRadius;
 
   /// Highest message id counted as read for [ChatScrollToBottomButton]. Seeded
   /// to stored last-read on off-tail open; advanced by the FAB while scrolling.
@@ -635,6 +640,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         safeBottom: safe.bottom,
       )
       ..applyTheme(ChromeThemeScope.composerOf(context));
+    input.insets.setHeaderBar(GlassHeaderMetrics.barHeight);
   }
 
   void _onSelectionInteraction(ChatSelectionInteraction interaction) {
@@ -1624,22 +1630,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     return SourceLostPrompt.ask(context, intake: intake);
   }
 
-  /// The notes field: the one composer of the demo with lists on.
-  ///
-  /// The app's navigator closes the keyboard for the dialog (and every
-  /// surface): `AppSurfaceKeyboard`.
-  Future<void> _openNotes() =>
-      showNotesDialog(context, clipboard: widget.dependencies.clipboard);
-
-  Future<void> _openBubbleRadiusSettings() async {
-    final selected = await showBubbleRadiusDialog(
-      context,
-      initial: _bubbleRadius,
-    );
-    if (selected == null || !mounted) return;
-    setState(() => _bubbleRadius = selected);
-  }
-
   /// Stable per-state tear-off — same reference for the widget's lifetime,
   /// so the viewport's skip-rebuild cache stays warm across parent rebuilds.
   /// Sender-run chrome comes from viewport [MessageRunLayout], not ad-hoc
@@ -1951,7 +1941,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     }
     final chatScrollTheme = ChatScrollTheme.of(context);
     final messageTheme = chatScrollTheme.message;
-    final newMessageTheme = messageTheme?.copyWith(bubbleRadius: _bubbleRadius);
     final search = _search!;
     final mobilePanel = _input.panelInKeyboardPlace;
 
@@ -1988,8 +1977,17 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           final navigator = Navigator.of(context);
           if (navigator.canPop()) navigator.pop();
         },
-        child: ChatScrollTheme(
-          data: chatScrollTheme.copyWith(message: newMessageTheme),
+        // The user's message corners (the settings), as they move.
+        child: ValueListenableBuilder<double>(
+          valueListenable: widget.dependencies.messageCorners.radius,
+          builder: (context, radius, child) => ChatScrollTheme(
+            data: chatScrollTheme.copyWith(
+              message: (messageTheme ?? ChatMessageThemeData.fallback).copyWith(
+                bubbleRadius: radius,
+              ),
+            ),
+            child: child!,
+          ),
           child: AnnotatedRegion<SystemUiOverlayStyle>(
             value: const SystemUiOverlayStyle(
               statusBarColor: Colors.transparent,
@@ -2310,140 +2308,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             },
           ),
         ),
-        // Demo: search + bubble radius — top-right chrome. Position
-        // against [chromeTop] (not [topPadding]) so search reserve does not
-        // push this row further down. [Positioned] must be a *direct* Stack
-        // child; wrapping it in ValueListenableBuilder makes the builder
-        // expand and cover the chat.
-        Positioned(
-          top: 0,
-          right: 12,
-          child: ValueListenableBuilder<double>(
-            valueListenable: insets.chromeTop,
-            builder: (context, chromeTop, child) => Padding(
-              padding: EdgeInsets.only(top: chromeTop + 8),
-              child: child,
-            ),
-            child: ListenableBuilder(
-              listenable: _selection,
-              builder: (context, _) {
-                if (_selection.isSelectionMode) {
-                  return const SizedBox.shrink();
-                }
-                return Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    const ChatSearchToggleButton(),
-                    const SizedBox(width: 4),
-                    ValueListenableBuilder<bool>(
-                      valueListenable: widget.dependencies.largeEmoji.enabled,
-                      builder: (context, enabled, _) => IconButton.filledTonal(
-                        tooltip: enabled
-                            ? 'Large emoji: on'
-                            : 'Large emoji: off',
-                        isSelected: enabled,
-                        onPressed: () => unawaited(
-                          widget.dependencies.largeEmoji.set(enabled: !enabled),
-                        ),
-                        icon: const Icon(
-                          Icons.emoji_emotions_outlined,
-                          size: 20,
-                        ),
-                        selectedIcon: const Icon(
-                          Icons.emoji_emotions,
-                          size: 20,
-                        ),
-                      ),
-                    ),
-                    // Desktop only: the other families have no cap.
-                    LargeEmojiLimitButton(
-                      setting: widget.dependencies.largeEmoji,
-                    ),
-                    const SizedBox(width: 4),
-                    IconButton.filledTonal(
-                      tooltip: 'Notes (lists)',
-                      onPressed: _openNotes,
-                      icon: const Icon(Icons.checklist, size: 20),
-                    ),
-                    if (kDebugMode && _outboxChat != null) ...[
-                      const SizedBox(width: 4),
-                      IconButton.filledTonal(
-                        key: DemoServerScriptSheet.openKey,
-                        tooltip: 'Fake server',
-                        onPressed: () => unawaited(
-                          DemoServerScriptSheet.show(
-                            context,
-                            server: widget.dependencies.outbox.server,
-                            chatId: widget.chatId,
-                          ),
-                        ),
-                        icon: const Icon(Icons.dns_outlined, size: 20),
-                      ),
-                      if (widget.dependencies.debugActions
-                          case final debugActions?) ...[
-                        const SizedBox(width: 4),
-                        IconButton.filledTonal(
-                          key: OutboxDebugPanel.openKey,
-                          tooltip: 'Outbox debug',
-                          onPressed: () => unawaited(
-                            Navigator.of(context).push(
-                              OutboxDebugPanel.route(
-                                outbox: widget.dependencies.outbox,
-                                chatId: widget.chatId,
-                                actions: debugActions,
-                                journal: widget.dependencies.journal,
-                                transport: widget.dependencies.uploadTransport,
-                              ),
-                            ),
-                          ),
-                          icon: const Icon(Icons.bug_report_outlined, size: 20),
-                        ),
-                      ],
-                    ],
-                    if (kDebugMode) ...[
-                      const SizedBox(width: 4),
-                      IconButton.filledTonal(
-                        key: const ValueKey('chat-rights-switcher'),
-                        tooltip: 'Chat rights',
-                        onPressed: () => unawaited(
-                          CapabilitiesSwitcherSheet.show(
-                            context,
-                            switcher: _switcher,
-                          ),
-                        ),
-                        icon: const Icon(Icons.admin_panel_settings, size: 20),
-                      ),
-                    ],
-                    if (widget.dependencies.saveDebug
-                        case final saveDebug?) ...[
-                      const SizedBox(width: 4),
-                      IconButton.filledTonal(
-                        key: SaveDebugPanel.openKey,
-                        tooltip: 'Save debug',
-                        onPressed: () => unawaited(
-                          Navigator.of(
-                            context,
-                          ).push(SaveDebugPanel.route(actions: saveDebug)),
-                        ),
-                        icon: const Icon(Icons.save_alt, size: 20),
-                      ),
-                    ],
-                    const SizedBox(width: 4),
-                    IconButton.filledTonal(
-                      tooltip: 'Message corners',
-                      onPressed: _openBubbleRadiusSettings,
-                      icon: const Icon(Icons.rounded_corner, size: 20),
-                    ),
-                  ],
-                );
-              },
-            ),
-          ),
-        ),
         Positioned(
           top: 0,
           left: 12,
-          right: 162,
+          right: 12,
           child: ValueListenableBuilder<double>(
             valueListenable: insets.chromeTop,
             builder: (context, chromeTop, _) => ValueListenableBuilder<bool>(
@@ -2468,42 +2336,153 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             ),
           ),
         ),
-        // The chat's title and, while the app is not online, the
-        // connection's status under it: below the demo's toolbar, which
-        // leaves a phone no room beside it. Hidden while the search or the
-        // selection bar holds the top.
+        // The chat's header: back, the chat with its subtitle (the
+        // connection's status while the app is not online), search and the
+        // more-options menu. The selection bar takes its place.
         Positioned(
           top: 0,
-          left: 12,
-          right: 12,
-          child: ValueListenableBuilder<double>(
-            valueListenable: insets.chromeTop,
-            builder: (context, chromeTop, child) => Padding(
-              padding: EdgeInsets.only(top: chromeTop + 56),
-              child: child,
-            ),
-            child: ListenableBuilder(
-              listenable: _selection,
-              builder: (context, _) => ValueListenableBuilder<bool>(
-                valueListenable: search.select(
-                  (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
-                ),
-                builder: (context, searchOpen, _) =>
-                    searchOpen || _selection.isSelectionMode
-                    ? const SizedBox.shrink()
-                    : Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: ChatTitleHeader(
-                          title: widget.title,
-                          status: widget.dependencies.connection.status,
-                        ),
-                      ),
+          left: 0,
+          right: 0,
+          child: ListenableBuilder(
+            listenable: _selection,
+            builder: (context, child) =>
+                _selection.isSelectionMode ? const SizedBox.shrink() : child!,
+            child: ChatHeader(
+              title: widget.title,
+              subtitle: _headerSubtitle,
+              status: widget.dependencies.connection.status,
+              avatarColor: widget.avatarColor,
+              onBack: (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
+                  ? _leave
+                  : null,
+              onSearch: () => search.state.maybeMap(
+                closed: (_) => search.open(),
+                orElse: search.close,
               ),
+              menu: _headerMenu(),
             ),
           ),
         ),
       ],
     );
+  }
+
+  /// Leaves the chat from the header's back. `pop`, not `maybePop`: the
+  /// chat's pop scope vetoes every pop to close its own chrome first, and
+  /// the header's back leaves at once.
+  Future<bool> _leave() async {
+    final navigator = Navigator.of(context);
+    if (!navigator.canPop()) return false;
+    navigator.pop();
+    return true;
+  }
+
+  /// What the header says under the chat's name while online: the demo has
+  /// no presence or member counts of its own, so a line of its [ChatKind].
+  String? get _headerSubtitle => switch (widget.kind) {
+    ChatKind.privateChat => 'last seen recently',
+    ChatKind.savedMessages => null,
+    ChatKind.group => '${widget.chatId.length * 7 + 3} members',
+    ChatKind.channel => '${widget.chatId.length * 113 + 9} subscribers',
+  };
+
+  /// The rows of the header's more-options menu.
+  List<ChatHeaderMenuEntry> _headerMenu() {
+    final tools = _debugTools();
+    final dependencies = widget.dependencies;
+    return [
+      if (tools.isNotEmpty)
+        ChatHeaderMenuEntry(
+          id: 'debug',
+          icon: Icons.bug_report_outlined,
+          label: 'Debug tools',
+          onSelected: () => unawaited(_openDebugTools()),
+        ),
+      ChatHeaderMenuEntry(
+        id: 'settings',
+        icon: Icons.settings_outlined,
+        label: 'Settings',
+        onSelected: () => unawaited(
+          Navigator.of(context).push(
+            SettingsPage.route(
+              largeEmoji: dependencies.largeEmoji,
+              messageCorners: dependencies.messageCorners,
+              clipboard: dependencies.clipboard,
+              journal: dependencies.journal,
+            ),
+          ),
+        ),
+      ),
+    ];
+  }
+
+  /// Opens the chat's debug tools; a tool opens once the sheet has gone.
+  Future<void> _openDebugTools() =>
+      ChatDebugSheet.show(context, tools: _debugTools());
+
+  /// The tools of this chat's debug sheet: those its build has.
+  List<ChatDebugTool> _debugTools() {
+    final dependencies = widget.dependencies;
+    return [
+      if (kDebugMode && _outboxChat != null)
+        ChatDebugTool(
+          id: ChatDebugToolId.fakeServer,
+          icon: Icons.dns_outlined,
+          title: 'Fake server',
+          description:
+              "Script the server's next answer in this chat: a peer's "
+              'message, a conflict, a reject or denial, a failed edit or '
+              'delete.',
+          open: () => DemoServerScriptSheet.show(
+            context,
+            server: dependencies.outbox.server,
+            chatId: widget.chatId,
+          ),
+        ),
+      if ((kDebugMode && _outboxChat != null, dependencies.debugActions) case (
+        true,
+        final actions?,
+      ))
+        ChatDebugTool(
+          id: ChatDebugToolId.outbox,
+          icon: Icons.outbox_outlined,
+          title: 'Outbox',
+          description:
+              "The chat's outgoing messages, their jobs and logs; fail or "
+              'slow the upload transport.',
+          open: () => Navigator.of(context).push(
+            OutboxDebugPanel.route(
+              outbox: dependencies.outbox,
+              chatId: widget.chatId,
+              actions: actions,
+              journal: dependencies.journal,
+              transport: dependencies.uploadTransport,
+            ),
+          ),
+        ),
+      if (kDebugMode)
+        ChatDebugTool(
+          id: ChatDebugToolId.chatRights,
+          icon: Icons.admin_panel_settings_outlined,
+          title: 'Chat rights',
+          description:
+              'Switch what you may do here: member, read only, banned, '
+              'slow mode.',
+          open: () =>
+              CapabilitiesSwitcherSheet.show(context, switcher: _switcher),
+        ),
+      if (dependencies.saveDebug case final saveDebug?)
+        ChatDebugTool(
+          id: ChatDebugToolId.saves,
+          icon: Icons.save_alt_outlined,
+          title: 'Saves',
+          description:
+              'Saves to the device: their jobs, permission and failures.',
+          open: () => Navigator.of(
+            context,
+          ).push(SaveDebugPanel.route(actions: saveDebug)),
+        ),
+    ];
   }
 
   void _onSearchStateChanged(

@@ -102,6 +102,7 @@ import 'features/chat/chat_data_source_bodies_test.dart'
     as chat_data_source_bodies_test;
 import 'features/chat/chat_draft_options_test.dart' as chat_draft_options_test;
 import 'features/chat/chat_draft_store_test.dart' as chat_draft_store_test;
+import 'features/chat/chat_header_screen_test.dart' as chat_header_screen_test;
 import 'features/chat/chat_messages_copy_format_test.dart'
     as chat_messages_copy_format_test;
 import 'features/chat/chat_open_window_test.dart' as chat_open_window_test;
@@ -151,6 +152,8 @@ import 'features/chat/media_viewer/chat_wide_viewer_test.dart'
     as media_viewer_chat_wide_viewer_test;
 import 'features/chat/media_viewer/viewer_open_time_test.dart'
     as media_viewer_viewer_open_time_test;
+import 'features/chat/message_corner_setting_test.dart'
+    as message_corner_setting_test;
 import 'features/chat/message_editability_test.dart'
     as message_editability_test;
 import 'features/chat/outbox/backend_outbox_test.dart'
@@ -312,6 +315,7 @@ import 'widgets/chat_drafts_test.dart' as chat_drafts_test;
 import 'widgets/chat_edit_focus_screen_test.dart'
     as chat_edit_focus_screen_test;
 import 'widgets/chat_edit_focus_test.dart' as chat_edit_focus_test;
+import 'widgets/chat_header_test.dart' as chat_header_test;
 import 'widgets/chat_input_set_test.dart' as chat_input_set_test;
 import 'widgets/chat_input_wire_test.dart' as chat_input_wire_test;
 import 'widgets/chat_link_preview_test.dart' as chat_link_preview_test;
@@ -337,8 +341,6 @@ import 'widgets/desktop_key_focus_test.dart' as desktop_key_focus_test;
 import 'widgets/document_row_bubble_test.dart' as document_row_bubble_test;
 import 'widgets/emoji_selection_clear_test.dart' as emoji_selection_clear_test;
 import 'widgets/glyph_warmup_test.dart' as glyph_warmup_test;
-import 'widgets/large_emoji_limit_button_test.dart'
-    as large_emoji_limit_button_test;
 import 'widgets/link_preview_card_containment_test.dart'
     as link_preview_card_containment_test;
 import 'widgets/lottie_sticker_message_test.dart'
@@ -373,6 +375,7 @@ import 'widgets/widget_chat_screen_source_test.dart'
     as widget_chat_screen_source_test;
 
 void main() {
+  group('widgets/chat_header_test.dart', chat_header_test.main);
   group('widgets/chat_list_held_open_test.dart', chat_list_held_open_test.main);
   group('widgets/document_row_bubble_test.dart', document_row_bubble_test.main);
   group(
@@ -863,7 +866,15 @@ void main() {
     'features/chat/capabilities/chat_protection_host_test.dart',
     chat_protection_host_test.main,
   );
+  group(
+    'features/chat/chat_header_screen_test.dart',
+    chat_header_screen_test.main,
+  );
   group('features/chat/large_emoji_test.dart', large_emoji_test.main);
+  group(
+    'features/chat/message_corner_setting_test.dart',
+    message_corner_setting_test.main,
+  );
   group(
     'features/chat/deferred_library_view_test.dart',
     deferred_library_view_test.main,
@@ -992,10 +1003,6 @@ void main() {
     emoji_selection_clear_test.main,
   );
   group('widgets/glyph_warmup_test.dart', glyph_warmup_test.main);
-  group(
-    'widgets/large_emoji_limit_button_test.dart',
-    large_emoji_limit_button_test.main,
-  );
   group('widgets/message_emoji_packs_test.dart', message_emoji_packs_test.main);
   group(
     'widgets/message_menu_album_item_test.dart',

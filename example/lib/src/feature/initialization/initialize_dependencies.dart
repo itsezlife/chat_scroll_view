@@ -296,6 +296,7 @@ _dependencySteps = <String, _InitializationStep>{
       ..keyboardHeights = stores.keyboardHeights
       ..dockWidths = stores.dockWidths
       ..largeEmoji = stores.largeEmoji
+      ..messageCorners = stores.messageCorners
       ..centerBands = stores.centerBands
       ..drafts = stores.drafts
       ..clipboard = context.environment.clipboard;
