@@ -1,5 +1,13 @@
 ## Unreleased
 
+### Refreshing part of the data
+- **ADDED**: `ChatDataSource.invalidateRange(fromId, toId)` marks only the
+  loaded chunks of the range stale, as `invalidate` does for all of them:
+  for a source that learned one span changed (a background refresh of a
+  span it served from a local copy). Unlike `invalidate` it cancels no
+  fetch in flight, keeps the retry backoff, and leaves a chunk being
+  fetched alone.
+
 ### Saving the reading position
 - **DOCS**: `ChatScrollController.centerBand` states that it reads `null`
   once the viewport detaches. A host that saved the Center Band from its

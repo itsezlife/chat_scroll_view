@@ -1,0 +1,12 @@
+# drift_dev's options: the database whose schema versions are kept, and where
+# `dart run drift_dev make-migrations` writes the snapshots and the generated
+# migration test helpers.
+targets:
+  $default:
+    builders:
+      drift_dev:
+        options:
+          databases:
+            message_cache: lib/src/message_cache_database.dart
+          schema_dir: drift_schemas/
+          test_dir: test/drift/

@@ -60,6 +60,7 @@ import 'testing/fake_keyword_source_test.dart' as fake_keyword_source_test;
 import 'testing/fake_library_storage_test.dart' as fake_library_storage_test;
 import 'testing/fake_link_preview_resolver_test.dart'
     as fake_link_preview_resolver_test;
+import 'testing/fake_message_cache_test.dart' as fake_message_cache_test;
 import 'testing/fake_pack_source_test.dart' as fake_pack_source_test;
 import 'testing/fake_preference_store_test.dart' as fake_preference_store_test;
 import 'testing/fake_recents_store_test.dart' as fake_recents_store_test;
@@ -153,6 +154,7 @@ void main() {
     fake_key_value_store_test.main,
   );
   group('testing/fake_keyword_source_test.dart', fake_keyword_source_test.main);
+  group('testing/fake_message_cache_test.dart', fake_message_cache_test.main);
   group(
     'testing/fake_library_storage_test.dart',
     fake_library_storage_test.main,

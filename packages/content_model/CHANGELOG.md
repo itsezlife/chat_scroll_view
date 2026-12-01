@@ -8,6 +8,15 @@ package is pre-1.0.
 
 ### Added
 
+- The `MessageCache` seam: the device's copy of the chats' messages by chat
+  (`CachedChatId`) and message id (`CachedMessage`: the query fields and an
+  opaque, host-versioned body), with complete spans (`CachedSpan.complete`:
+  written whole from the server; every other id is a hole), tombstones for
+  deletes, the chat's known span (`CachedChatBounds`), and `clearChat` /
+  `clear`. `write` stores a span, tombstones what it left out and marks it
+  complete in one step. `FakeMessageCache` and `MessageCacheContract` in
+  `testing.dart`.
+
 - The connection status: `ConnectionStatus` (waiting for network,
   connecting, updating, online, by the table of `ConnectionStatus.of` over
   the device's network, the links and the catch-ups), `ConnectionMonitor`

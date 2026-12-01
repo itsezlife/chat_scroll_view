@@ -116,6 +116,56 @@ void main() {
     });
   });
 
+  group('ChatDataSource.invalidateRange (unit)', () {
+    test('marks only the loaded chunks of the range dirty', () {
+      final ds = _ProgrammableDataSource(256);
+      addTearDown(ds.dispose);
+      var notifications = 0;
+      ds
+        ..addDataListener(() => notifications++)
+        ..invalidateRange(64, 191);
+
+      expect(
+        {
+          for (final chunk in ds.loadedChunks)
+            chunk.index: chunk.status.isDirty,
+        },
+        {0: false, 1: true, 2: true, 3: false},
+      );
+      expect(notifications, 1);
+    });
+
+    test('keeps the rows, clears the absent marks of the range', () {
+      final ds = _ProgrammableDataSource(60);
+      addTearDown(ds.dispose);
+      final chunk = ds.loadedChunks.single..markAbsentSlot(62);
+
+      ds.invalidateRange(0, 63);
+
+      expect(chunk.isAbsentSlot(62), isFalse);
+      expect(ds.getMessage(3), isNotNull);
+    });
+
+    test(
+      'leaves a fetching chunk alone and is silent when nothing changes',
+      () {
+        final ds = _ProgrammableDataSource(64);
+        addTearDown(ds.dispose);
+        final chunk = ds.loadedChunks.single
+          ..status = ChatMessageStatus.fetching;
+        var notifications = 0;
+        ds
+          ..addDataListener(() => notifications++)
+          ..invalidateRange(0, 63)
+          ..invalidateRange(64, 127);
+
+        expect(chunk.status.isFetching, isTrue);
+        expect(chunk.status.isDirty, isFalse);
+        expect(notifications, 0);
+      },
+    );
+  });
+
   group('viewport behaviour around invalidate', () {
     testWidgets('visible chunks refetch after invalidate; stale data stays', (
       tester,

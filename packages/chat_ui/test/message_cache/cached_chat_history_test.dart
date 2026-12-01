@@ -1,0 +1,319 @@
+import 'dart:async';
+import 'dart:convert';
+
+import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_ui/chat_ui.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  const chat = CachedChatId('chat.1');
+  late FakeMessageCache cache;
+  late _Source source;
+
+  setUp(() {
+    cache = FakeMessageCache();
+    source = _Source()
+      ..useMessageCache(cache, chat: chat, codec: const _MessageCodec());
+  });
+  tearDown(() => source.dispose());
+
+  Future<void> seedCache(List<_Message> messages) => cache.write(chat, 0, 63, [
+    for (final message in messages) const _MessageCodec().encode(message),
+  ]);
+
+  group('a span the cache does not hold whole', () {
+    test('is fetched from the server and written to the cache', () async {
+      source.server.addAll({1: _Message(1, 'a'), 5: _Message(5, 'b')});
+
+      final fetched = await source.fetchRange(fromId: 0, toId: 63);
+      await _settle();
+
+      expect(_texts(fetched), {1: 'a', 5: 'b'});
+      final span = await cache.read(chat, 0, 63);
+      expect(span.complete, isTrue);
+      expect(span.messages.map((m) => m.id), [1, 5]);
+    });
+
+    test('fails with the server when the server fails', () async {
+      source.failure = Exception('offline');
+      await cache.put(chat, [const _MessageCodec().encode(_Message(1, 'a'))]);
+
+      await expectLater(
+        source.fetchRange(fromId: 0, toId: 63),
+        throwsException,
+      );
+    });
+
+    test('leaves the outbox\'s provisional rows out of the cache', () async {
+      source
+        ..server.addAll({1: _Message(1, 'a'), 2: _Message(2, 'mine')})
+        ..identityOf = (message) =>
+            (message as _Message).text == 'mine' ? 'client-2' : null;
+
+      final fetched = await source.fetchRange(fromId: 0, toId: 63);
+      await _settle();
+
+      expect(fetched, hasLength(2));
+      expect((await cache.read(chat, 0, 63)).messages.map((m) => m.id), [1]);
+    });
+  });
+
+  group('a span the cache holds whole', () {
+    test('is answered from the cache before the server answers', () async {
+      await seedCache([_Message(1, 'cached')]);
+      source.server[1] = _Message(1, 'cached');
+      final gate = source.gate = Completer<void>();
+
+      final fetched = await source.fetchRange(fromId: 0, toId: 63);
+
+      expect(_texts(fetched), {1: 'cached'});
+      expect(source.serverCalls, 1, reason: 'the refresh is on its way');
+      gate.complete();
+      await _settle();
+      expect(cache.writeCount, 1, reason: 'an unchanged span is not written');
+    });
+
+    test('is answered offline, and the failed refresh is reported', () async {
+      final events = RecordingDiagnostics.install();
+      await seedCache([_Message(1, 'cached')]);
+      source.failure = Exception('offline');
+
+      final fetched = await source.fetchRange(fromId: 0, toId: 63);
+      await _settle();
+
+      expect(_texts(fetched), {1: 'cached'});
+      expect(events.whereOp(CachedChatHistoryOp.refreshFailed), hasLength(1));
+    });
+
+    test('a refresh that finds the server changed rewrites the cache and '
+        'refetches the loaded chunks from it once', () async {
+      await seedCache([_Message(1, 'old'), _Message(2, 'gone')]);
+      source
+        ..server[1] = _Message(1, 'edited', edits: 1)
+        ..server[3] = _Message(3, 'new')
+        // The viewport holds what the cache served.
+        ..upsertMessages([_Message(1, 'old'), _Message(2, 'gone')]);
+      var stale = 0;
+      source.addDataListener(() => stale++);
+
+      await source.fetchRange(fromId: 0, toId: 63);
+      await _settle();
+
+      expect(stale, 1, reason: 'the loaded chunk was marked stale');
+      final refetched = await source.fetchRange(fromId: 0, toId: 63);
+      await _settle();
+      expect(_texts(refetched), {1: 'edited', 3: 'new'});
+      expect(source.serverCalls, 1, reason: 'the refetch is the refresh');
+    });
+
+    test('an undecodable message is fetched from the server again', () async {
+      await cache.write(chat, 0, 63, [
+        CachedMessage(
+          id: 1,
+          sender: 's',
+          createdAt: DateTime.utc(2026),
+          updatedAt: DateTime.utc(2026),
+          body: '{"v":99}',
+        ),
+      ]);
+      source.server[1] = _Message(1, 'fresh');
+
+      final fetched = await source.fetchRange(fromId: 0, toId: 63);
+
+      expect(_texts(fetched), {1: 'fresh'});
+    });
+
+    test('a cache that cannot be read sends the fetch to the server', () async {
+      final events = RecordingDiagnostics.install();
+      await seedCache([_Message(1, 'cached')]);
+      source.server[1] = _Message(1, 'server');
+      cache.failure = Exception('disk');
+
+      final fetched = await source.fetchRange(fromId: 0, toId: 63);
+
+      expect(_texts(fetched), {1: 'server'});
+      expect(events.whereOp(CachedChatHistoryOp.cacheFailed), isNotEmpty);
+    });
+  });
+
+  group('rows the chat changes itself', () {
+    test(
+      'a confirmed insert or update is written, a removal tombstoned',
+      () async {
+        await seedCache([_Message(1, 'a'), _Message(2, 'b')]);
+        source
+          ..upsertMessages([_Message(1, 'a'), _Message(2, 'b')])
+          ..seedBoundaries(oldestKnownId: 1, newestKnownId: 2)
+          ..insertMessage(_Message(3, 'sent'))
+          ..updateMessage(_Message(1, 'edited', edits: 1))
+          ..removeMessages([2]);
+        await _settle();
+
+        final span = await cache.read(chat, 0, 63);
+        expect(
+          {
+            for (final m in span.messages)
+              m.id: (const _MessageCodec().decode(m) as _Message).text,
+          },
+          {1: 'edited', 3: 'sent'},
+        );
+        expect(span.complete, isTrue);
+      },
+    );
+
+    test('a provisional row is not written', () async {
+      source
+        ..identityOf = ((message) => 'client')
+        ..insertMessage(_Message(3, 'on its way'));
+      await _settle();
+
+      expect((await cache.read(chat, 0, 63)).messages, isEmpty);
+    });
+
+    test('rememberMessages writes rows the source upserts silently', () async {
+      source.rememberMessages([_Message(7, 'live')]);
+      await _settle();
+
+      expect((await cache.read(chat, 0, 63)).messages.map((m) => m.id), [7]);
+    });
+  });
+
+  group('bounds', () {
+    test('are kept as they change and restored into another source', () async {
+      source.seedBoundaries(
+        oldestKnownId: 1,
+        newestKnownId: 90,
+        reachedOldest: true,
+        reachedNewest: true,
+      );
+      await _settle();
+
+      final restored = _Source()
+        ..useMessageCache(cache, chat: chat, codec: const _MessageCodec());
+      addTearDown(restored.dispose);
+
+      expect(await restored.restoreBoundsFromCache(), isTrue);
+      expect(restored.oldestKnownId, 1);
+      expect(restored.newestKnownId, 90);
+      expect(restored.reachedOldest, isTrue);
+    });
+
+    test('a chat with none restores nothing', () async {
+      expect(await source.restoreBoundsFromCache(), isFalse);
+      expect(source.newestKnownId, isNull);
+    });
+  });
+
+  test(
+    'cachedMessages reads any span the cache holds, complete or not',
+    () async {
+      await cache.put(chat, [
+        const _MessageCodec().encode(_Message(4, 'a')),
+        const _MessageCodec().encode(_Message(70, 'b')),
+      ]);
+
+      expect(_texts(await source.cachedMessages(0, 80)), {4: 'a', 70: 'b'});
+    },
+  );
+
+  test('without a cache every fetch goes to the server', () async {
+    final plain = _Source();
+    addTearDown(plain.dispose);
+    plain.server[1] = _Message(1, 'a');
+
+    expect(_texts(await plain.fetchRange(fromId: 0, toId: 63)), {1: 'a'});
+    expect(await plain.cachedMessages(0, 63), isEmpty);
+  });
+}
+
+Map<int, String> _texts(List<IChatMessage> messages) => {
+  for (final message in messages) message.id: (message as _Message).text,
+};
+
+Future<void> _settle() async {
+  for (var i = 0; i < 20; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}
+
+final class _Message implements IChatMessage {
+  _Message(this.id, this.text, {int edits = 0})
+    : createdAt = DateTime.utc(2026, 1, 1, 0, 0, id),
+      updatedAt = DateTime.utc(2026, 1, 1, 0, 0, id + edits);
+
+  _Message._(this.id, this.text, this.createdAt, this.updatedAt);
+
+  @override
+  final int id;
+
+  final String text;
+
+  @override
+  String get sender => 'user$id';
+
+  @override
+  final DateTime createdAt;
+
+  @override
+  final DateTime updatedAt;
+}
+
+final class _MessageCodec extends Codec<IChatMessage, CachedMessage> {
+  const _MessageCodec();
+
+  @override
+  Converter<IChatMessage, CachedMessage> get encoder => const _Encoder();
+
+  @override
+  Converter<CachedMessage, IChatMessage> get decoder => const _Decoder();
+}
+
+final class _Encoder extends Converter<IChatMessage, CachedMessage> {
+  const _Encoder();
+
+  @override
+  CachedMessage convert(IChatMessage input) => CachedMessage(
+    id: input.id,
+    sender: input.sender,
+    createdAt: input.createdAt,
+    updatedAt: input.updatedAt,
+    body: jsonEncode({'v': 1, 'text': (input as _Message).text}),
+  );
+}
+
+final class _Decoder extends Converter<CachedMessage, IChatMessage> {
+  const _Decoder();
+
+  @override
+  _Message convert(CachedMessage input) => switch (jsonDecode(input.body)) {
+    {'v': 1, 'text': final String text} => _Message._(
+      input.id,
+      text,
+      input.createdAt,
+      input.updatedAt,
+    ),
+    _ => throw const FormatException('Unknown message body'),
+  };
+}
+
+final class _Source extends ChatDataSource with CachedChatHistory {
+  final server = <int, _Message>{};
+  int serverCalls = 0;
+  Completer<void>? gate;
+  Exception? failure;
+
+  @override
+  Future<List<IChatMessage>> fetchFromServer({
+    required int fromId,
+    required int toId,
+  }) async {
+    serverCalls++;
+    if (gate case final gate?) await gate.future;
+    if (failure case final failure?) throw failure;
+    final ids = server.keys.where((id) => id >= fromId && id <= toId).toList()
+      ..sort();
+    return [for (final id in ids) server[id]!];
+  }
+}

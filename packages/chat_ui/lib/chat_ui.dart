@@ -9,6 +9,9 @@
 ///
 /// A header shows the connection's status in place of its subtitle or title
 /// while the app is not online (`ConnectionStatusLine`).
+///
+/// A chat's source serves its history from the device's message cache first
+/// and refreshes it from the server behind (`CachedChatHistory`).
 library;
 
 export 'src/connection/connection_status_line.dart';
@@ -21,3 +24,5 @@ export 'src/media_viewer/chat_media_viewer_op.dart';
 export 'src/media_viewer/chat_message_archive.dart';
 export 'src/media_viewer/chat_viewer_chrome.dart';
 export 'src/media_viewer/scanning_chat_media_history.dart';
+export 'src/message_cache/cached_chat_history.dart';
+export 'src/message_cache/cached_chat_history_op.dart';
