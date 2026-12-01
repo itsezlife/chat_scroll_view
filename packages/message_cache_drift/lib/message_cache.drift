@@ -1,0 +1,76 @@
+-- The message cache's tables: the device's copy of the chats' messages.
+--
+-- A host's database takes them by including this file
+-- (`@DriftDatabase(include: {'package:message_cache_drift/message_cache.drift'})`)
+-- and hands itself to `DriftMessageCache`. Every table is disposable: it
+-- holds only what the server has, so a migration of these tables that is
+-- missing or fails drops them and the chats fill them again
+-- (`MessageCacheMigration`).
+--
+-- Times are microseconds since the epoch: a message's `updated_at` is
+-- compared exactly, and drift's own date columns keep whole seconds.
+--
+-- The tables carry no `meta_updated_at` trigger: `updated_at` is the
+-- server's change time of the message, written as received, and nothing
+-- reads when a row was last written on the device.
+
+-- The cached messages, one row per chat and message id. Tombstones stay as
+-- rows with `deleted` set.
+CREATE TABLE IF NOT EXISTS cached_messages (
+    -- The host's chat key.
+    chat_id TEXT NOT NULL CHECK (chat_id <> ''),
+    -- The message id in its chat.
+    id INTEGER NOT NULL,
+    -- The message's sender.
+    sender TEXT NOT NULL,
+    -- When the message was made.
+    created_at INTEGER NOT NULL,
+    -- When the message last changed on the server.
+    updated_at INTEGER NOT NULL,
+    -- Whether the message is a tombstone.
+    deleted BOOLEAN NOT NULL DEFAULT FALSE CHECK (deleted IN (0, 1)),
+    -- The host's encoding of the rest of the message.
+    body TEXT NOT NULL,
+    PRIMARY KEY (chat_id, id)
+) STRICT AS MessageRow;
+
+-- A catch-up by change time, and the trim's least recently changed chat.
+CREATE INDEX IF NOT EXISTS cached_messages_updated
+    ON cached_messages (chat_id, updated_at);
+
+-- The complete spans of each chat: disjoint, never adjacent (a write merges
+-- the spans it touches into one row).
+CREATE TABLE IF NOT EXISTS complete_spans (
+    -- The host's chat key.
+    chat_id TEXT NOT NULL CHECK (chat_id <> ''),
+    -- The first id of the span.
+    from_id INTEGER NOT NULL,
+    -- The last id of the span.
+    to_id INTEGER NOT NULL CHECK (to_id >= from_id),
+    PRIMARY KEY (chat_id, from_id)
+) STRICT AS SpanRow;
+
+-- The known span of each chat, kept for a launch without a connection.
+CREATE TABLE IF NOT EXISTS chat_bounds (
+    -- The host's chat key.
+    chat_id TEXT NOT NULL PRIMARY KEY CHECK (chat_id <> ''),
+    -- The oldest id known.
+    oldest_id INTEGER,
+    -- The newest id known.
+    newest_id INTEGER,
+    -- Whether the oldest end of the chat was reached.
+    reached_oldest BOOLEAN NOT NULL CHECK (reached_oldest IN (0, 1)),
+    -- Whether the newest end of the chat was reached.
+    reached_newest BOOLEAN NOT NULL CHECK (reached_newest IN (0, 1))
+) STRICT AS BoundsRow;
+
+-- The catch-up cursor of each chat: the server's opaque mark of the last
+-- change the cache has of it. Beside `chat_bounds` rather than in it: the
+-- bounds are rewritten on every boundary change of an open chat, and a
+-- cursor is written only by a catch-up.
+CREATE TABLE IF NOT EXISTS catch_up_cursors (
+    -- The host's chat key.
+    chat_id TEXT NOT NULL PRIMARY KEY CHECK (chat_id <> ''),
+    -- The server's cursor, never read by the cache.
+    cursor TEXT NOT NULL
+) STRICT AS CursorRow;

@@ -1,30 +1,46 @@
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
-import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
 import 'package:message_cache_drift/message_cache_drift.dart';
 import 'package:test/test.dart';
+
+import 'support/message_extras.drift.dart';
+import 'support/test_database.dart';
 
 void main() {
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
   tearDownAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = false);
 
-  MessageCacheContract.run(
-    () => DriftMessageCache(NativeDatabase.memory()),
-    close: (cache) => (cache as DriftMessageCache).close(),
+  final databases = Expando<TestDatabase>();
+
+  MessageCacheContract.run(() {
+    final database = TestDatabase(NativeDatabase.memory());
+    final cache = DriftMessageCache(database);
+    databases[cache] = database;
+    return cache;
+  }, close: (cache) => databases[cache]!.close());
+
+  CachedMessage message(int id, {DateTime? updatedAt}) => CachedMessage(
+    id: id,
+    sender: 's',
+    createdAt: DateTime.utc(2026),
+    updatedAt: updatedAt ?? DateTime.utc(2026),
+    body: 'b$id',
   );
 
+  late TestDatabase database;
+  late DriftMessageCache cache;
+
+  setUp(() {
+    database = TestDatabase(NativeDatabase.memory());
+    cache = DriftMessageCache(database);
+  });
+  tearDown(() => database.close());
+
   test('a write that breaks a rule leaves the cache as it was', () async {
-    final cache = DriftMessageCache(NativeDatabase.memory());
-    addTearDown(cache.close);
     const chat = CachedChatId('c');
-    final kept = CachedMessage(
-      id: 1,
-      sender: 's',
-      createdAt: DateTime.utc(2026),
-      updatedAt: DateTime.utc(2026),
-      body: 'b',
-    );
+    final kept = message(1);
     await cache.write(chat, 0, 63, [kept]);
 
     await expectLater(
@@ -35,5 +51,75 @@ void main() {
     final span = await cache.read(chat, 0, 63);
     expect(span.messages, [kept]);
     expect(span.complete, isTrue);
+  });
+
+  test('the tables are STRICT: a value of another type is refused', () async {
+    await expectLater(
+      database.customStatement(
+        "INSERT INTO cached_messages VALUES ('c', 'one', 's', 1, 1, 0, 'b')",
+      ),
+      throwsA(isA<SqliteException>()),
+    );
+  });
+
+  test('the host\'s own table beside the cache\'s is left alone by clear and '
+      'clearChat', () async {
+    const chat = CachedChatId('c');
+    await cache.write(chat, 0, 63, [message(1)]);
+    await database
+        .into(database.messageExtras)
+        .insert(
+          MessageExtrasCompanion.insert(chatId: 'c', id: 1, note: 'pinned'),
+        );
+
+    await cache.clearChat(chat);
+    await cache.clear();
+
+    expect((await cache.read(chat, 0, 63)).messages, isEmpty);
+    expect(await database.select(database.messageExtras).get(), [
+      const ExtraRow(chatId: 'c', id: 1, note: 'pinned'),
+    ]);
+  });
+
+  group('trim', () {
+    test('clears whole chats, the least recently changed first, until the '
+        'messages fit', () async {
+      await cache.write(const CachedChatId('old'), 0, 63, [
+        for (var id = 1; id <= 3; id++)
+          message(id, updatedAt: DateTime.utc(2024)),
+      ]);
+      await cache.write(const CachedChatId('mid'), 0, 63, [
+        for (var id = 1; id <= 3; id++)
+          message(id, updatedAt: DateTime.utc(2025)),
+      ]);
+      await cache.write(const CachedChatId('new'), 0, 63, [
+        for (var id = 1; id <= 3; id++)
+          message(id, updatedAt: DateTime.utc(2026)),
+      ]);
+
+      await cache.trim(maxMessages: 6);
+
+      expect(await cache.readChats(), unorderedEquals(['mid', 'new']));
+      expect(
+        (await cache.read(const CachedChatId('old'), 0, 63)).complete,
+        isFalse,
+      );
+      expect(
+        (await cache.read(const CachedChatId('mid'), 0, 63)).complete,
+        isTrue,
+      );
+    });
+
+    test('counts tombstones, and leaves a cache that fits as it is', () async {
+      const chat = CachedChatId('c');
+      await cache.write(chat, 0, 63, [message(1), message(2)]);
+      await cache.delete(chat, [2]);
+
+      await cache.trim(maxMessages: 2);
+      expect(await cache.readChats(), [chat]);
+
+      await cache.trim(maxMessages: 1);
+      expect(await cache.readChats(), isEmpty);
+    });
   });
 }

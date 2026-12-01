@@ -4,6 +4,8 @@ import 'package:chat_scroll_view_example/src/app/environment_specific/cache_dire
 import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/app/video_playback.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
+import 'package:chat_scroll_view_example/src/common/database/platform/database.dart'
+    as database_platform;
 import 'package:chat_scroll_view_example/src/common/emoji_glyph_cache.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/giphy_client.dart';
@@ -38,6 +40,7 @@ final class InitializationEnvironment {
   const InitializationEnvironment({
     this.ownsProcess = true,
     this.cacheDirectory = environment_specific.$appCacheDirectory,
+    this.databaseDirectory = database_platform.$databaseDirectory,
     this.diskCache = DemoConfig.diskCache,
     this.keyValueStore,
     this.assetLoader,
@@ -73,10 +76,17 @@ final class InitializationEnvironment {
   /// the diagnostics journal each have a folder.
   final Future<String?> Function(String name)? cacheDirectory;
 
+  /// The folder the app database's file is kept in, or null where there are
+  /// no files (the web keeps it in the browser's storage); null itself keeps
+  /// it in memory, as in a test. Not the cache folder: the database holds the
+  /// app's own values beside the disposable message cache, and the platform
+  /// may clear a cache folder under storage pressure.
+  final Future<String?> Function()? databaseDirectory;
+
   /// The one switch over every disk tier (see [DemoConfig.diskCache]):
-  /// false keeps the glyph pages, the Lottie frames and the bytes store in
-  /// memory for this launch only. The transfer engine's journal is the
-  /// outbox's truth, not a cache, and stays on disk.
+  /// false keeps the glyph pages, the Lottie frames, the bytes store and the
+  /// app database in memory for this launch only. The transfer engine's
+  /// journal is the outbox's truth, not a cache, and stays on disk.
   final bool diskCache;
 
   /// The adapter every store writes through; the platform's

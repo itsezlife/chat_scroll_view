@@ -1,9 +1,9 @@
 #!/usr/bin/env bash
 # Fetches the two files drift needs to open SQLite on the web into
 # web/vendor/drift/: sqlite3.wasm (the sqlite3 package's WebAssembly build)
-# and drift_worker.js (drift's prebuilt worker). The web message cache opens
-# through them (`WasmDatabase.open`); without them the web reads every chat
-# from the server.
+# and drift_worker.js (drift's prebuilt worker). The web app database opens
+# through them (`WasmDatabase.open`); without them the web app fails to start
+# at "Connect to database".
 #
 #   tool/fetch_drift_web_assets.sh
 #

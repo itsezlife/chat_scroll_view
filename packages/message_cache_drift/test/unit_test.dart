@@ -8,10 +8,10 @@ library;
 
 import 'package:test/test.dart';
 
-import 'drift/message_cache/migration_test.dart' as migration_test;
 import 'drift_message_cache_test.dart' as drift_message_cache_test;
+import 'message_cache_migration_test.dart' as message_cache_migration_test;
 
 void main() {
-  group('drift/message_cache/migration_test.dart', migration_test.main);
   group('drift_message_cache_test.dart', drift_message_cache_test.main);
+  group('message_cache_migration_test.dart', message_cache_migration_test.main);
 }
