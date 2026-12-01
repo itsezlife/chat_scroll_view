@@ -6,6 +6,26 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the action log)
+
+- `ChatOutbox.actions(onSettled:, policy:)` makes `ChatActions`: the
+  user's small changes (delete, read mark, reaction, clear history, mute,
+  archive, pin chat, draft) as durable, coalescing pending actions over
+  the same publish engine as the sends and the edits (publisher
+  `chat.action`, `registerSender(ChatActionSender)`). Latest wins per
+  kind, chat and target (a read mark: the highest); a read mark is held
+  3 s and a draft 1 s so a burst makes one call; a refusal drops an action
+  silently, or reverts a reaction (`ActionSettlement.rejected(revert:)`);
+  `pendingFor` reads them back after a restart; `readMarkOf`, `flush`.
+  `ChatAction` (`delete`, `readMark`, `state`), `ActionTarget`,
+  `PendingAction`, `ActionSettlement`, `ChatActionPolicy` / `ChatActionRule`
+  / `ActionPut`. New `outbox` ops `actionQueued`, `actionAttempt`,
+  `actionApplied`, `actionRejected`, `actionUnreachable`,
+  `actionDiscarded`, `actionsRestored`, `actionRecordUnreadable`.
+- `PendingActionKind` gains `delete`, `readMark`, `reaction`,
+  `clearHistory`, `mute`, `archive`, `pinChat`, `draft`; their records are
+  version 2 (an edit's stays version 1).
+
 ### Added (pending edits)
 
 - `ChatOutbox.edits<E>(codec:, fold:, onSettled:)` makes `ChatEdits<E>`:
