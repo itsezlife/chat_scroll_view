@@ -425,3 +425,69 @@ tested once. A held edit job committed when the send is answered (two
 states to restore, and a send killed during its call could not tell
 whether to fold). Folding after a send's call (the idempotent replay would
 silently drop the edit).
+
+## Amendment (2026-12-02, proposed): the time an outgoing row shows
+
+Offline-first spec, ticket O9 (`.scratch/offline-first/spec.md`, research
+`telegram-research.md` A.1 "Timestamp", E gap 8 / T9). Every reference
+client dates a sending message by a server-corrected clock and swaps in
+the server's date once the message is stored: Android
+`getConnectionsManager().getCurrentTime()` then `newMsgObj.date = res.date`
+(`SendMessagesHelper.java:5052`, `:8326`); iOS `globalTime()` raised to at
+least the chat's newest cloud message (`EnqueueMessage.swift:753-760`), the
+server date replacing it and later pending ones shifting up
+(`ApplyUpdateMessage.swift:200-228`); desktop `base::unixtime::now()`;
+web `getServerTime()`. Before, the demo stamped a row `DateTime.now()` at
+each build (a restored row took the restart's time) and kept that time
+when confirmed.
+
+**One policy, `OutgoingClock`** (`chat_outbox`, pure; table test
+`packages/chat_outbox/test/send/outgoing_clock_test.dart`; the demo's
+`example/test/features/chat/outbox/demo_outgoing_time_test.dart`):
+
+| Clock | Heard | `now()` |
+| --- | --- | --- |
+| unsynced | nothing | the device's wall clock |
+| unsynced | an answer dated `d`, asked at `r`, heard at `h` (`observeServerTime(d, requestedAt: r)`) | `d + (h − r) / 2`, up or down |
+| synced | time passes, the wall clock jumps | moves by the monotonic time only (`Stopwatch`) |
+| any | a server date after `now()` (an answer, a fetched or delivered message: `observeMessage`) | raised to it |
+| synced | an answer dated before its asking (a replay), an older date | unchanged |
+
+| The row | Shows |
+| --- | --- |
+| sending | `stamp(chat)`: `now()`, never before the chat's newest server message nor its previous stamp; kept in the host's payload, so a restart shows it again |
+| sent | `confirm(chat, stamped:, serverDate:)`: the server's date (`OutgoingSendAnswer.sent(serverDate:)` → `OutgoingSent.serverDate`), else the stamp; a row stamped before midnight and stored after it moves under the next day (the viewport derives day headers from `createdAt` at each layout) |
+| still sending below a row just confirmed | `shown(chat, stamp)`: raised to the confirmed date |
+
+| Area | Decision |
+| --- | --- |
+| Home | `chat_outbox`, host-fed: the host owns one clock per app, feeds it the answers and dates it sees, stamps its payload, and dates the confirmed row. The outbox only carries `serverDate` from the sender's answer to `onSent`; it never dates a row (the row and its time are the host's model). |
+| Offset learning | Only the first answer may lower the clock (a device ahead of the server); after it, monotonic time plus valid lower bounds (no server date is after the server's now), so a replay's old date cannot drag it back. A real resync after a long sleep is the next raise. |
+| Retry | Keeps the stamp (Android re-dates a retry unless `resendAsIs`; not ported: the row's place does not move on a retry here). |
+| Example | `DemoOutbox(clock:)`; the payload's `sentAt` (codec key `at`, optional, v1 unchanged); both senders (in-process server, backend `send_message`) answer `serverDate` and teach the clock; `_stamp` feeds the tip row's date before stamping. |
+
+## Amendment (2026-12-02, proposed): pending work keeps the app running
+
+Offline-first spec, ticket O10 (research D). The reference: iOS counts
+pending messages, edits and uploads as important tasks and holds a
+background task (`beginBackgroundTask`, up to `min(30 s, remaining − 5 s)`)
+while any is pending (`SharedWakeupManager.swift:1043-1098`); Android uses
+a foreground service only for video conversion and upload
+(`VideoEncodingService.java:121-145`), no WorkManager for messages, and
+resumes everything unsent at the next launch. Before, mpx's envelope held
+only transfer jobs: a text, an edit, and a publish call after its uploads
+drained ran with nothing holding the process.
+
+| Pending | iOS (rule `always`) | Android (rule `long`) |
+| --- | --- | --- |
+| a text or an edit (its call out, held for the network or its backoff) | the background task holds the process until the answer; no Live Activity | nothing (the process lives while it may) |
+| a long upload, then its publish call | the background task, and on iOS 26 the continued-processing task with its progress | the foreground service and its notification, kept until the publish answers |
+| a kill | the next start publishes again with the same key | the same |
+
+Home: mpx `mpx_transfer` (ADR 0012 amendment 2026-12-02, branch
+`feat/background-publish`), `PublishJobs.hasBackgroundWork`; the outbox
+and the edits need nothing new, their jobs being `system` publish jobs.
+Tests: `packages/chat_outbox/test/transfers/outbox_background_test.dart`
+(the envelope per pending kind and rule, a kill with a text's or an edit's
+call out). No WorkManager or `BGProcessingTask` (no reference client
+schedules message sends).

@@ -735,6 +735,21 @@ void main() {
     ]);
   });
 
+  test('the server date of the stored message reaches the host; none '
+      'when the answer gives none', () async {
+    final stored = DateTime.utc(2026, 12, 2, 0, 0, 1);
+    sender
+      ..answerWith(OutgoingSendAnswer.sent(serverDate: stored))
+      ..answerWith(const OutgoingSendAnswer.sent());
+    outbox.registerSender(sender);
+
+    sendText('one');
+    sendText('two');
+    await pumpEventQueue();
+
+    expect([for (final one in sent) one.serverDate], [stored, null]);
+  });
+
   test('registering and each attempt are reported', () async {
     final diagnostics = RecordingDiagnostics.install();
     sendText('one');

@@ -85,6 +85,7 @@ sealed class OutgoingSendAnswer<M> {
     Map<MediaItemId, MediaKey> serverKeys,
     M? payloadAsStored,
     List<IChatMessage> missing,
+    DateTime? serverDate,
   }) = OutgoingSendResult<M>;
 
   /// The server lost the uploads of [itemIds] (an expired reference): they
@@ -149,6 +150,10 @@ sealed class OutgoingSendAnswer<M> {
 /// [serverMessageId] when the host has them (fetched, or from the answer):
 /// they take their positions before the row, so it lands at the server's
 /// id. Messages the chat already holds are skipped.
+///
+/// [serverDate] is the date the server stored the message at, when its
+/// answer gave one: the confirmed row shows it in place of the time the
+/// send was stamped with (`OutgoingClock.confirm`).
 final class OutgoingSendResult<M> extends OutgoingSendAnswer<M> {
   /// See [OutgoingSendAnswer.sent].
   const OutgoingSendResult({
@@ -156,6 +161,7 @@ final class OutgoingSendResult<M> extends OutgoingSendAnswer<M> {
     this.serverKeys = const {},
     this.payloadAsStored,
     this.missing = const [],
+    this.serverDate,
   }) : super._();
 
   /// The server's id of the message; see the class.
@@ -169,6 +175,10 @@ final class OutgoingSendResult<M> extends OutgoingSendAnswer<M> {
 
   /// Confirmed messages to place before the row; see the class.
   final List<IChatMessage> missing;
+
+  /// The date the server stored the message at; null when its answer gave
+  /// none.
+  final DateTime? serverDate;
 
   @override
   String get name => 'sent';
@@ -268,7 +278,8 @@ final class OutgoingSendAnswer$Denied<M> extends OutgoingSendAnswer<M> {
 /// the confirmed message (one `updateMessage` at that id, a message the
 /// data source's `identityOf` answers null for), from [payloadAsStored]
 /// when given (the reconcile of the rich-text wire, ADR 034), else
-/// [payload]. When [rowAt] is null the row has left the list, since it
+/// [payload], dated [serverDate] when given (else the time the send was
+/// stamped with). When [rowAt] is null the row has left the list, since it
 /// could not sit at the server's id: a replay at an id the chat does not
 /// reach yet, or a peer's message delivered (or a fetch's rows) while the
 /// call was out moved the tail past the id the server gave it. The host
@@ -287,6 +298,7 @@ final class OutgoingSent<M> {
     this.rowAt,
     this.serverMessageId,
     this.payloadAsStored,
+    this.serverDate,
   }) : serverKeys = Map.unmodifiable(serverKeys);
 
   /// The chat.
@@ -314,6 +326,12 @@ final class OutgoingSent<M> {
 
   /// The server's key of each item, by item.
   final Map<MediaItemId, MediaKey> serverKeys;
+
+  /// The date the server stored the message at, as its sender answered;
+  /// null when it gave none. The confirmed row shows it
+  /// (`OutgoingClock.confirm`), so a message stored after midnight moves
+  /// under its day.
+  final DateTime? serverDate;
 
   // The payloads stay out: they are the host's message.
   @override
