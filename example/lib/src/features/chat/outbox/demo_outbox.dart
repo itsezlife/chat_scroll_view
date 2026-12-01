@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_message_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
+import 'package:chat_ui/chat_ui.dart' show CachedChatHistory;
 import 'package:content_assets/content_assets.dart'
     show ContentKeyMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';
@@ -483,6 +484,10 @@ final class DemoOutboxChat {
         _$source = source;
         _$backend = backend;
         source.identityOf = (message) => _$identities[message];
+        // A row under a pending edit shows what the server does not hold:
+        // the message cache keeps the server's version until it applies it.
+        backend.showsUnconfirmed = (message) =>
+            _owner.edits.isPending(chatId, _targetOf(message.id));
         // The echo of a message still on its way is the outbox's to place.
         backend.isPendingSend = (clientMessageId) =>
             switch (_$statuses[clientMessageId]) {
@@ -1112,7 +1117,13 @@ final class DemoOutboxChat {
     final id = _rowIdOf(settlement.pending.target);
     switch (settlement) {
       case EditSettlement$Applied(:final pending):
-        if (id != null) _showEdit(id, pending.edit);
+        if (id != null) {
+          _showEdit(id, pending.edit);
+          // Confirmed now: the message cache may keep it.
+          if (_$source case final CachedChatHistory cached) {
+            cached.rememberMessages([?cached.getMessage(id)]);
+          }
+        }
       case EditSettlement$Rejected(:final pending):
         if (id != null) _showEdit(id, pending.base);
         _onEditRejected?.call();

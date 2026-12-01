@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- `CachedChatHistory.showsUnconfirmed`: a row of the chat's own that shows
+  a change the server has not confirmed (a pending edit) is not written to
+  the cache when the chat updates it, so the cache keeps the server's
+  version, which a refused or cancelled edit goes back to; the host hands
+  the row to `rememberMessages` once the server applied the change. A
+  server fetch or refresh is written as before. Before, a pending edit's row
+  was cached as if the server held it.
+
 - `CachedChatHistory`, a mixin on `ChatDataSource`: the source implements
   `fetchFromServer` and turns on a `MessageCache` with `useMessageCache`. A
   span the cache holds whole is answered from it at once (offline, after a

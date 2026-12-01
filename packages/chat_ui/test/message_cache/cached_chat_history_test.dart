@@ -172,6 +172,30 @@ void main() {
       expect((await cache.read(chat, 0, 63)).messages, isEmpty);
     });
 
+    test('a row showing an unconfirmed change (a pending edit) is not '
+        'written: the cache keeps the server\'s version until the host '
+        'hands the confirmed row over', () async {
+      await seedCache([_Message(1, 'a')]);
+      var pending = true;
+      source
+        ..showsUnconfirmed = ((message) => pending && message.id == 1)
+        ..upsertMessages([_Message(1, 'a')])
+        ..seedBoundaries(oldestKnownId: 1, newestKnownId: 1)
+        ..updateMessage(_Message(1, 'edited', edits: 1));
+      await _settle();
+      Future<String> cachedText() async {
+        final row = (await cache.read(chat, 0, 63)).messages.single;
+        return (const _MessageCodec().decode(row) as _Message).text;
+      }
+
+      expect(await cachedText(), 'a');
+
+      pending = false;
+      source.rememberMessages([source.getMessage(1)!]);
+      await _settle();
+      expect(await cachedText(), 'edited');
+    });
+
     test('rememberMessages writes rows the source upserts silently', () async {
       source.rememberMessages([_Message(7, 'live')]);
       await _settle();
