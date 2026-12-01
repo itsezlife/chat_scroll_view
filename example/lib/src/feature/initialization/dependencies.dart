@@ -112,6 +112,11 @@ class Dependencies {
   /// The unsent text of each chat's composer.
   late final ChatDraftStore drafts;
 
+  /// The device's copy of the chats' messages, which a chat already read
+  /// opens from without a connection and after a restart; null where there
+  /// are no files (the web, a test, disk caches off).
+  late final MessageCache? messageCache;
+
   /// Whether an emoji-only message is shown large and without a bubble.
   late final LargeEmojiSetting largeEmoji;
 

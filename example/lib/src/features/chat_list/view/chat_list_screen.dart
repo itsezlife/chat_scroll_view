@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
@@ -27,8 +29,18 @@ class ChatListScreen extends StatelessWidget {
     this.entries = demoEntries,
     this.journal,
     this.connection,
+    this.clearMessageCache,
     super.key,
   });
+
+  /// Drops the device's copy of the chats' messages: every chat is read
+  /// from the server again. No action when null.
+  final Future<void> Function()? clearMessageCache;
+
+  /// Key of the clear message cache action, for a test to tap.
+  static const ValueKey<String> clearMessageCacheKey = ValueKey<String>(
+    'chat-list-clear-message-cache',
+  );
 
   /// The connection status the title gives way to while the app is not
   /// online; the title stays without one.
@@ -129,6 +141,13 @@ class ChatListScreen extends StatelessWidget {
         null => const Text('Chats'),
       },
       actions: [
+        if (clearMessageCache case final clear?)
+          IconButton(
+            key: clearMessageCacheKey,
+            tooltip: 'Clear message cache',
+            onPressed: () => unawaited(clear()),
+            icon: const Icon(Icons.cleaning_services_outlined),
+          ),
         if (journal case final journal?)
           IconButton(
             tooltip: 'Logs',
