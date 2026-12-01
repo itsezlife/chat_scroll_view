@@ -1,6 +1,12 @@
+import 'dart:convert';
+import 'dart:typed_data';
+
+import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/backend_message_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_message_cache_codec.dart';
+import 'package:chat_ui/chat_ui.dart' show CachedChatHistory;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -127,6 +133,153 @@ void main() {
     });
   });
 
+  group('the catch-up after a reconnect', () {
+    late FakeMessageCache cache;
+    late _Server server;
+    late MessageCatchUp catchUp;
+    const chat = CachedChatId('backend.1');
+
+    setUp(() {
+      cache = FakeMessageCache();
+      server = _Server()
+        ..messages.addAll({for (var id = 1; id <= 70; id++) id: 'message $id'});
+      catchUp = MessageCatchUp(
+        cache: cache,
+        server: BackendMessageChanges(invoke: server.invoke),
+      );
+    });
+
+    Future<BackendChatDataSource> open() =>
+        BackendChatDataSource.connectForTest(
+          server.invoke,
+          cache: cache,
+          catchUp: catchUp,
+        );
+
+    Future<void> settle() async {
+      for (var i = 0; i < 20; i++) {
+        await Future<void>.delayed(Duration.zero);
+      }
+    }
+
+    Future<Map<int, String>> cached() async => {
+      for (final row in (await cache.read(chat, 0, 127)).messages)
+        row.id: (const ChatMessageCacheCodec().decode(row) as UserChatMessage)
+            .content,
+    };
+
+    test('a chat read before catches up while closed, and reads the server\'s '
+        'edits, deletes and new messages offline after', () async {
+      final first = await open();
+      await first.fetchRange(fromId: 64, toId: 127);
+      await settle();
+      first.dispose();
+      await catchUp.run([chat]);
+      expect(await cache.readCursor(chat), isNotNull, reason: 'first cursor');
+
+      server
+        ..edit(65, 'edited')
+        ..remove(66)
+        ..send(71, 'new');
+      final outcomes = await catchUp.run(await cache.readChats());
+
+      expect(outcomes, {
+        chat: const CatchUpOutcome.applied(upserted: {65, 71}, deleted: {66}),
+      });
+      final rows = await cached();
+      expect(rows[65], 'edited');
+      expect(rows.containsKey(66), isFalse);
+      expect(rows[71], 'new');
+    });
+
+    test('an open chat shows the changes at once, from the cache', () async {
+      await catchUp.run([chat]);
+      final source = await open();
+      addTearDown(source.dispose);
+      await source.fetchRange(fromId: 64, toId: 127);
+      await settle();
+      server
+        ..edit(65, 'edited')
+        ..remove(66);
+
+      await catchUp.run([chat]);
+      server.offline = true;
+      final shown = await source.fetchRange(fromId: 64, toId: 127);
+
+      expect(shown.map((m) => m.id), isNot(contains(66)));
+      expect(
+        shown
+            .whereType<UserChatMessage>()
+            .firstWhere((m) => m.id == 65)
+            .content,
+        'edited',
+      );
+    });
+
+    test(
+      'too far keeps every row and the cursor moves to the server\'s',
+      () async {
+        final first = await open();
+        await first.fetchRange(fromId: 64, toId: 127);
+        await settle();
+        first.dispose();
+        await catchUp.run([chat]);
+        server
+          ..remove(66)
+          ..forgetChanges();
+
+        final outcomes = await catchUp.run([chat]);
+
+        expect(outcomes, {chat: CatchUpOutcome.tooFar});
+        expect((await cached()).containsKey(66), isTrue, reason: 'kept, stale');
+        expect(await cache.readCursor(chat), server.head);
+      },
+    );
+
+    test(
+      'offline, the catch-up changes nothing and keeps the cursor',
+      () async {
+        await catchUp.run([chat]);
+        final cursor = await cache.readCursor(chat);
+        server
+          ..edit(65, 'edited')
+          ..offline = true;
+
+        expect(await catchUp.run([chat]), {chat: CatchUpOutcome.unreachable});
+        expect(await cache.readCursor(chat), cursor);
+      },
+    );
+
+    test(
+      'a refusal fails the catch-up; a transient slug is unreachable',
+      () async {
+        server.errorSlug = 'chat_not_found';
+        expect((await catchUp.run([chat]))[chat], isA<CatchUpOutcome$Failed>());
+        server.errorSlug = 'service_unavailable';
+        expect(await catchUp.run([chat]), {chat: CatchUpOutcome.unreachable});
+      },
+    );
+
+    test('a message the server keeps as a tombstone reads as deleted, '
+        'from a chunk and from the catch-up', () async {
+      await catchUp.run([chat]);
+      server.tombstone(65);
+
+      final changes = await BackendMessageChanges(
+        invoke: server.invoke,
+      ).changesSince(chat, await cache.readCursor(chat));
+      expect(
+        (changes as MessageChanges$Since).changes.single,
+        isA<MessageChange$Delete>().having((c) => c.id, 'id', 65),
+      );
+
+      final source = await open();
+      addTearDown(source.dispose);
+      final chunk = await source.fetchFromServer(fromId: 64, toId: 127);
+      expect(chunk.map((m) => m.id), isNot(contains(65)));
+    });
+  });
+
   group('ChatMessageCacheCodec', () {
     const codec = ChatMessageCacheCodec();
     final time = DateTime.utc(2026, 3, 4, 5, 6, 7, 8, 9);
@@ -170,25 +323,113 @@ void main() {
       expect((back as SystemChatMessage).content, 'joined');
     });
 
-    test('does not encode a message with media', () {
+    MediaItem photo(String id, {bool spoiler = false}) => MediaItem(
+      id: MediaItemId(id),
+      kind: MediaItemKind.photo,
+      spoiler: spoiler,
+      descriptor: ContentDescriptor(
+        key: ContentKey.document('photo-$id'),
+        mediaForm: MediaForm.still,
+        size: const ContentSize(1280, 853),
+        byteSize: 120400,
+        preview: ContentPreview.raster(Uint8List.fromList([1, 2, 3, 4])),
+      ),
+    );
+
+    test('round-trips a message with media: an album, a video and a file', () {
+      final media = [
+        photo('a'),
+        photo('b', spoiler: true),
+        MediaItem(
+          id: const MediaItemId('v'),
+          kind: MediaItemKind.video,
+          descriptor: const ContentDescriptor(
+            key: ContentKey.document('video'),
+            mediaForm: MediaForm.video,
+            size: ContentSize(1920, 1080),
+            duration: Duration(seconds: 42),
+            streamable: true,
+          ),
+        ),
+        MediaItem(
+          id: const MediaItemId('f'),
+          kind: MediaItemKind.file,
+          descriptor: const ContentDescriptor(
+            key: ContentKey.document('file'),
+            fileName: 'notes.pdf',
+            byteSize: 2048,
+            mimeType: 'application/pdf',
+          ),
+        ),
+      ];
       final message = UserChatMessage(
-        id: 1,
-        sender: 's',
+        id: 9,
+        sender: 'ada',
+        createdAt: time,
+        updatedAt: time,
+        content: 'trip',
+        media: media,
+      );
+
+      final row = codec.encode(message);
+      final back = codec.decode(row) as UserChatMessage;
+
+      expect((jsonDecode(row.body) as Map)['v'], ChatMessageCacheCodec.version);
+      expect(back.media, media);
+      expect(back.hasMedia, isTrue);
+      expect(back.content, 'trip');
+    });
+
+    test('reads a row of the first version, written before media', () {
+      final back =
+          codec.decode(
+                CachedMessage(
+                  id: 3,
+                  sender: 's',
+                  createdAt: time,
+                  updatedAt: time,
+                  body:
+                      '{"v":1,"kind":"user","content":"old","protected":true}',
+                ),
+              )
+              as UserChatMessage;
+
+      expect(back.content, 'old');
+      expect(back.isProtected, isTrue);
+      expect(back.media, isEmpty);
+    });
+
+    test('a chunk with an album is served from the cache offline', () async {
+      final cache = FakeMessageCache();
+      final album = UserChatMessage(
+        id: 5,
+        sender: 'ada',
         createdAt: time,
         updatedAt: time,
         content: '',
-        media: [
-          MediaItem(
-            id: const MediaItemId('p'),
-            kind: MediaItemKind.photo,
-            descriptor: const ContentDescriptor(
-              key: ContentKey.document('photo'),
-            ),
-          ),
-        ],
+        media: [photo('a'), photo('b'), photo('c', spoiler: true)],
       );
+      final online = _AlbumSource({
+        5: album,
+        6: UserChatMessage(
+          id: 6,
+          sender: 'bob',
+          createdAt: time,
+          updatedAt: time,
+          content: 'nice',
+        ),
+      })..useMessageCache(cache, chat: const CachedChatId('c'), codec: codec);
+      await online.fetchRange(fromId: 0, toId: 63);
+      await Future<void>.delayed(Duration.zero);
+      online.dispose();
 
-      expect(() => codec.encode(message), throwsUnsupportedError);
+      final offline = _AlbumSource(null)
+        ..useMessageCache(cache, chat: const CachedChatId('c'), codec: codec);
+      addTearDown(offline.dispose);
+      final served = await offline.fetchRange(fromId: 0, toId: 63);
+
+      expect(served.map((m) => m.id), [5, 6]);
+      expect((served.first as UserChatMessage).media, album.media);
     });
 
     test('names the field of a body it cannot read', () {
@@ -201,7 +442,7 @@ void main() {
       );
 
       expect(
-        () => codec.decode(row('{"v":2,"kind":"user","content":""}')),
+        () => codec.decode(row('{"v":3,"kind":"user","content":""}')),
         throwsA(
           isA<FormatException>().having(
             (e) => e.message,
@@ -235,11 +476,57 @@ void main() {
 }
 
 /// The demo backend's Edge Functions over [messages], which can be cut off
-/// ([offline]) or refuse the chat ([refuse]).
+/// ([offline]), refuse the chat ([refuse]) or answer an error slug
+/// ([errorSlug]). [edit], [remove], [send] and [tombstone] change it as
+/// another client would, and log the change for `changes_since`, whose
+/// cursor is the log's length; [forgetChanges] drops the log as a
+/// retention window would.
 final class _Server {
   final messages = <int, String>{};
+  final _edits = <int, int>{};
+  final _tombstones = <int>{};
+  final _log = <({int id, bool deleted})>[];
+  int _forgotten = 0;
   bool offline = false;
   bool refuse = false;
+  String? errorSlug;
+
+  String get head => 'c${_log.length}';
+
+  void edit(int id, String text) {
+    messages[id] = text;
+    _edits[id] = (_edits[id] ?? 0) + 1;
+    _log.add((id: id, deleted: false));
+  }
+
+  void send(int id, String text) {
+    messages[id] = text;
+    _log.add((id: id, deleted: false));
+  }
+
+  void remove(int id) {
+    messages.remove(id);
+    _log.add((id: id, deleted: true));
+  }
+
+  /// A soft delete: the row stays, flagged DELETED, and is logged as an
+  /// edit of the row (the server reports it as a delete).
+  void tombstone(int id) {
+    _tombstones.add(id);
+    _log.add((id: id, deleted: false));
+  }
+
+  void forgetChanges() => _forgotten = _log.length;
+
+  Map<String, Object?> _json(int id) => {
+    'id': id,
+    'chat_id': 1,
+    'sender_id': 1,
+    'created_at': 1583108356 + id,
+    'updated_at': 1583108356 + id + (_edits[id] ?? 0),
+    'flags': _tombstones.contains(id) ? 2 : 0,
+    'content': _tombstones.contains(id) ? '' : messages[id],
+  };
 
   Future<Map<String, dynamic>> invoke(
     String name,
@@ -251,6 +538,11 @@ final class _Server {
     if (refuse) {
       return {
         'error': {'slug': 'chat_not_found', 'message': 'missing'},
+      };
+    }
+    if (errorSlug case final slug?) {
+      return {
+        'error': {'slug': slug, 'message': 'error'},
       };
     }
     final ids = messages.keys.toList()..sort();
@@ -265,21 +557,10 @@ final class _Server {
       case 'load_messages':
         final from = body['from_id'] as int;
         final to = body['to_id'] as int;
-        final inRange = [
-          for (final id in ids)
-            if (id >= from && id <= to) id,
-        ];
         return {
           'messages': [
-            for (final id in inRange)
-              {
-                'id': id,
-                'chat_id': 1,
-                'sender_id': 1,
-                'created_at': 1583108356 + id,
-                'updated_at': 1583108356 + id,
-                'content': messages[id],
-              },
+            for (final id in ids)
+              if (id >= from && id <= to) _json(id),
           ],
           'has_older': ids.isNotEmpty && ids.first < from,
           'has_newer': ids.isNotEmpty && ids.last > to,
@@ -288,7 +569,48 @@ final class _Server {
           'requested_from': from,
           'requested_to': to,
         };
+      case 'changes_since':
+        final since = switch (body['cursor']) {
+          final String cursor => int.parse(cursor.substring(1)),
+          _ => null,
+        };
+        if (since == null || since < _forgotten) {
+          return {'changes': <Object?>[], 'cursor': head, 'too_far': true};
+        }
+        return {
+          'changes': [
+            for (final change in _log.skip(since))
+              change.deleted
+                  ? {'id': change.id, 'deleted': true}
+                  : {
+                      'id': change.id,
+                      'deleted': false,
+                      'message': _json(change.id),
+                    },
+          ],
+          'cursor': head,
+          'too_far': false,
+        };
     }
     throw StateError('unexpected $name');
   }
+}
+
+/// A chat whose server holds [server], or is offline when it is null.
+final class _AlbumSource extends ChatDataSource with CachedChatHistory {
+  _AlbumSource(this.server);
+
+  final Map<int, IChatMessage>? server;
+
+  @override
+  Future<List<IChatMessage>> fetchFromServer({
+    required int fromId,
+    required int toId,
+  }) async => switch (server) {
+    final server? => [
+      for (final MapEntry(:key, :value) in server.entries)
+        if (key >= fromId && key <= toId) value,
+    ],
+    null => throw BackendConnectionException('offline', transient: true),
+  };
 }

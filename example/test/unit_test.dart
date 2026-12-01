@@ -15,6 +15,7 @@ import 'app/app_surface_keyboard_test.dart' as app_surface_keyboard_test;
 import 'app/cache_directory_test.dart' as cache_directory_test;
 import 'app/demo_media_loading_style_test.dart'
     as demo_media_loading_style_test;
+import 'app/drift_web_assets_test.dart' as drift_web_assets_test;
 import 'app/lottie_playback_cache_test.dart' as lottie_playback_cache_test;
 import 'app/lottie_playback_pixel_test.dart' as lottie_playback_pixel_test;
 import 'app/lottie_playback_test.dart' as lottie_playback_test;
@@ -419,6 +420,7 @@ void main() {
     demo_media_loading_style_test.main,
   );
   group('app/cache_directory_test.dart', cache_directory_test.main);
+  group('app/drift_web_assets_test.dart', drift_web_assets_test.main);
   group('feature/initialization/error_log_test.dart', error_log_test.main);
   group(
     'feature/initialization/listener_errors_test.dart',

@@ -13,11 +13,16 @@ import 'package:mpx/mpx.dart' show NetworkClass;
 ///
 /// The demo server answers in the process, so its link and catch-up are
 /// acted: a stand-in for a real connection's reconnect and for a source's
-/// catch-up after it, until the chat catches up for real. A backend chat
-/// opens a link of its own on [monitor] while it is open.
+/// catch-up after it, for the demo sources, whose history is in the
+/// process. A backend chat opens a link of its own on [monitor] while it is
+/// open.
 ///
-/// At launch the link is up when the network is, with no catch-up: the
-/// demo's history is already in the process.
+/// A real catch-up ([addCatchUp], the message cache's against the backend)
+/// runs at each reconnect beside the acted one, and once at launch when
+/// the network is up; the status reads Updating while any runs.
+///
+/// At launch the link is up when the network is, with no acted catch-up:
+/// the demo's history is already in the process.
 final class DemoConnection {
   /// Follows [network], offline whatever it says while [cut] is on, and
   /// shows the status through [grace].
@@ -62,6 +67,8 @@ final class DemoConnection {
   Timer? _$handshake;
   Timer? _$catchUpTimer;
   ConnectionCatchUp? _$catchUp;
+  final List<Future<void> Function()> _$catchUps = [];
+  final Set<ConnectionCatchUp> _$running = {};
 
   bool _onlineNow() =>
       _network.value != NetworkClass.none && !(_cut?.value ?? false);
@@ -81,6 +88,7 @@ final class DemoConnection {
       // The catch-up first: the link up alone would read online for an
       // instant, and the header would show online between the two.
       _$catchUp = monitor.beginCatchUp();
+      List.of(_$catchUps).forEach(_run);
       _$server.reachable = true;
       _$catchUpTimer = Timer(catchUp, _endCatchUp);
     });
@@ -97,6 +105,32 @@ final class DemoConnection {
     _$handshake?.cancel();
     _$handshake = null;
     _endCatchUp();
+  }
+
+  /// Runs [catchUp] after every reconnect, and now when the server is up
+  /// (the app starting online); the returned function stops that.
+  ///
+  /// Each run is a catch-up on [monitor] (Updating), begun before the
+  /// server's link reports up so the status never reads online between,
+  /// and ended when [catchUp] completes or fails (a failure is the
+  /// catch-up's own to report).
+  foundation.VoidCallback addCatchUp(Future<void> Function() catchUp) {
+    _$catchUps.add(catchUp);
+    if (_$online && _$server.reachable) _run(catchUp);
+    return () => _$catchUps.remove(catchUp);
+  }
+
+  void _run(Future<void> Function() catchUp) {
+    final running = monitor.beginCatchUp();
+    _$running.add(running);
+    unawaited(
+      Future.sync(
+        catchUp,
+      ).then<void>((_) {}, onError: (Object _) {}).whenComplete(() {
+        running.end();
+        _$running.remove(running);
+      }),
+    );
   }
 
   /// Opens a link on [monitor] that is up while [reachable] is true (a
@@ -119,6 +153,11 @@ final class DemoConnection {
     _network.removeListener(_follow);
     _cut?.removeListener(_follow);
     _stopReconnect();
+    for (final running in _$running) {
+      running.end();
+    }
+    _$running.clear();
+    _$catchUps.clear();
     shown.dispose();
     monitor.dispose();
   }

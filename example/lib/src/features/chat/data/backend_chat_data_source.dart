@@ -11,7 +11,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/chat_open_window
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:chat_ui/chat_ui.dart' show CachedChatHistory;
 import 'package:content_model/content_model.dart'
-    show CachedChatId, MessageCache;
+    show CachedChatId, MessageCache, MessageCatchUp;
 import 'package:flutter/foundation.dart'
     show Listenable, ValueChanged, ValueListenable, ValueNotifier, VoidCallback;
 import 'package:meta/meta.dart';
@@ -114,18 +114,21 @@ class BackendChatDataSource extends ChatDataSource
   /// Connect via `load_chat` and seed newest boundary from `last_message.id`.
   ///
   /// With a [cache] the history is served from it first (see the class
-  /// overview), and a `load_chat` the server cannot answer (no connection,
-  /// a timeout, a transient error) opens the chat from the cache's last
-  /// known span when it has one. Any other failure, or one with nothing
+  /// overview), and each [catchUp] of this chat after a reconnect brings
+  /// the loaded window up to date (`CachedChatHistory.applyCatchUp`). A
+  /// `load_chat` the server cannot answer (no connection, a timeout, a
+  /// transient error) opens the chat from the cache's last known span when
+  /// it has one. Any other failure, or one with nothing
   /// cached, fails the connect.
   static Future<BackendChatDataSource> connect({
     required SupabaseClient client,
     int? chatId,
     MessageCache? cache,
+    MessageCatchUp? catchUp,
   }) => BackendChatDataSource(
     client: client,
     chatId: chatId ?? DemoConfig.demoChatId,
-  )._connect(cache);
+  )._connect(cache, catchUp);
 
   /// Connects to the test backend and seeds boundaries.
   @visibleForTesting
@@ -133,22 +136,40 @@ class BackendChatDataSource extends ChatDataSource
     EdgeFunctionInvoker invoke, {
     int chatId = 1,
     MessageCache? cache,
+    MessageCatchUp? catchUp,
   }) => BackendChatDataSource.forTest(
     invoke: invoke,
     chatId: chatId,
-  )._connect(cache);
+  )._connect(cache, catchUp);
 
   /// The key of this chat in the message cache, the same as its key in the
   /// app's other per-chat stores.
-  CachedChatId get cacheId => CachedChatId('backend.$chatId');
+  CachedChatId get cacheId => cacheIdOf(chatId);
 
-  Future<BackendChatDataSource> _connect(MessageCache? cache) async {
+  /// The message cache's key of the backend chat [chatId]: `backend.` and
+  /// the id.
+  static CachedChatId cacheIdOf(int chatId) =>
+      CachedChatId('$_cachePrefix$chatId');
+
+  /// The backend chat id of the message cache's key [chat], or null when
+  /// the key is not a backend chat's (another source's chat).
+  static int? chatIdOfCache(CachedChatId chat) => chat.startsWith(_cachePrefix)
+      ? int.tryParse(chat.substring(_cachePrefix.length))
+      : null;
+
+  static const String _cachePrefix = 'backend.';
+
+  Future<BackendChatDataSource> _connect(
+    MessageCache? cache,
+    MessageCatchUp? catchUp,
+  ) async {
     if (cache != null) {
       useMessageCache(
         cache,
         chat: cacheId,
         codec: const ChatMessageCacheCodec(),
       );
+      if (catchUp != null) followCatchUp(catchUp);
     }
     try {
       await _loadChatAndSeedBoundaries();
@@ -454,7 +475,7 @@ class BackendChatDataSource extends ChatDataSource
         when isPendingSend?.call(clientMessageId) ?? false) {
       return;
     }
-    final message = _messageFromProtocolJson(Map<String, dynamic>.from(record));
+    final message = messageFromProtocolJson(Map<String, dynamic>.from(record));
     upsertMessage(message);
     rememberMessages([message]);
     final id = message.id;
@@ -502,8 +523,12 @@ class BackendChatDataSource extends ChatDataSource
 
     final list = (batch['messages'] as List<Object?>? ?? const <Object?>[])
         .cast<Map<String, Object?>>();
+    // A message the server keeps as a tombstone (the DELETED flag) is
+    // left out: an id missing from a chunk is a delete, as the catch-up
+    // reports it.
     final messages = <IChatMessage>[
-      for (final item in list) _messageFromProtocolJson(item),
+      for (final item in list)
+        if (!isTombstone(item)) messageFromProtocolJson(item),
     ];
 
     _applyBoundaryUpdate(
@@ -609,7 +634,7 @@ class BackendChatDataSource extends ChatDataSource
       };
     }
     final messageJson = body['message']! as Map<String, Object?>;
-    return BackendPublishAnswer.accepted(_messageFromProtocolJson(messageJson));
+    return BackendPublishAnswer.accepted(messageFromProtocolJson(messageJson));
   }
 
   /// Whether the user's own message [clientMessageId] is still on its way
@@ -665,10 +690,23 @@ class BackendChatDataSource extends ChatDataSource
     if (_invokeOverride != null) {
       return _invokeOverride(functionName, body);
     }
+    return invokeFunction(_client, functionName, body, timeout: requestTimeout);
+  }
+
+  /// Calls the Edge Function [functionName] of [client] with [body] and
+  /// answers its JSON, waiting [timeout] at most. A timeout, a 5xx, a 408
+  /// or a 429 throws a transient [BackendConnectionException]; a structured
+  /// error throws one with its slug.
+  static Future<Map<String, dynamic>> invokeFunction(
+    SupabaseClient client,
+    String functionName,
+    Map<String, dynamic> body, {
+    required Duration timeout,
+  }) async {
     try {
-      final response = await _client.functions
+      final response = await client.functions
           .invoke(functionName, body: body)
-          .timeout(requestTimeout);
+          .timeout(timeout);
       final data = response.data;
       if (data is Map<String, dynamic>) {
         return data;
@@ -679,7 +717,7 @@ class BackendChatDataSource extends ChatDataSource
       return <String, dynamic>{};
     } on TimeoutException {
       throw BackendConnectionException(
-        'Timed out after ${requestTimeout.inSeconds}s calling $functionName\n'
+        'Timed out after ${timeout.inSeconds}s calling $functionName\n'
         'Is Supabase running locally?\n'
         '  supabase start\n'
         '  supabase db reset\n'
@@ -744,7 +782,18 @@ class BackendChatDataSource extends ChatDataSource
     );
   }
 
-  UserChatMessage _messageFromProtocolJson(Map<String, Object?> json) {
+  /// Whether a `MessageJson` is a deleted message the server keeps as a
+  /// tombstone: its `flags` hold DELETED (`0x0002`).
+  static bool isTombstone(Map<String, Object?> json) => switch (json['flags']) {
+    final int flags => flags & _deletedFlag != 0,
+    _ => false,
+  };
+
+  static const int _deletedFlag = 0x0002;
+
+  /// The message a `MessageJson` of the Edge Functions describes
+  /// (`load_messages`, `send_message`, `changes_since`, realtime rows).
+  static UserChatMessage messageFromProtocolJson(Map<String, Object?> json) {
     final extra = json['extra'];
     final legacySender = extra is Map<String, Object?>
         ? extra['legacy_sender'] as String?
@@ -779,7 +828,7 @@ class BackendChatDataSource extends ChatDataSource
     );
   }
 
-  String _formatError(Map<String, Object?> error) {
+  static String _formatError(Map<String, Object?> error) {
     final slug = error['slug'];
     final message = error['message'];
     final base = slug != null ? '[$slug] $message' : '$message';

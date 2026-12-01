@@ -117,6 +117,11 @@ class Dependencies {
   /// are no files (the web, a test, disk caches off).
   late final MessageCache? messageCache;
 
+  /// Brings [messageCache] up to date with the server after each reconnect
+  /// (the backend's chats); null without a cache or a backend. An open
+  /// backend chat follows it.
+  late final MessageCatchUp? messageCatchUp;
+
   /// Whether an emoji-only message is shown large and without a bubble.
   late final LargeEmojiSetting largeEmoji;
 

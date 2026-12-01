@@ -45,6 +45,58 @@ void main() {
     });
   });
 
+  test('a real catch-up runs at launch online and at each reconnect, begun '
+      'before the link is up, and holds Updating until it ends', () {
+    fakeAsync((async) {
+      final network = ValueNotifier(NetworkClass.unmetered);
+      final cut = ValueNotifier(false);
+      final connection = DemoConnection(
+        network: network,
+        cut: cut,
+        grace: ConnectionGrace.mobile,
+      );
+      final raw = <ConnectionStatus>[];
+      connection.monitor.addListener(() => raw.add(connection.monitor.value));
+      var runs = 0;
+      var fail = false;
+      connection.addCatchUp(() async {
+        runs++;
+        await Future<void>.delayed(const Duration(seconds: 3));
+        if (fail) throw StateError('server error');
+      });
+
+      expect(runs, 1, reason: 'the app started online');
+      expect(connection.monitor.value, ConnectionStatus.updating);
+      async.elapse(const Duration(seconds: 3));
+      expect(connection.monitor.value, ConnectionStatus.online);
+
+      raw.clear();
+      fail = true;
+      cut.value = true;
+      cut.value = false;
+      async.elapse(connection.handshake);
+      expect(runs, 2);
+      async.elapse(connection.catchUp);
+      expect(
+        connection.monitor.value,
+        ConnectionStatus.updating,
+        reason: 'the acted catch-up ended; the real one has not',
+      );
+      async.elapse(const Duration(seconds: 3));
+      expect(connection.monitor.value, ConnectionStatus.online);
+      expect(raw, [
+        ConnectionStatus.waitingForNetwork,
+        ConnectionStatus.connecting,
+        ConnectionStatus.updating,
+        ConnectionStatus.online,
+      ]);
+
+      connection.dispose();
+      cut.dispose();
+      network.dispose();
+    });
+  });
+
   test('the device losing its network mid-reconnect stops the reconnect', () {
     fakeAsync((async) {
       final network = ValueNotifier(NetworkClass.none);
