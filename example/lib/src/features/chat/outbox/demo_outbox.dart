@@ -1196,17 +1196,16 @@ final class DemoOutboxChat {
 
   /// The outbox's status of the row at [id]: an outgoing row's, a sent one
   /// for any other row the chat holds; null for a row it does not hold.
-  OutgoingStatus? _outboxStatusAt(int id) =>
-      switch (_$source?.getMessage(id)) {
-        final row? => switch (_$identities[row]) {
-          // A row the outbox placed and has not reported on yet is on its
-          // way.
-          final clientMessageId? =>
-            _$statuses[clientMessageId] ?? const OutgoingStatus.preparing(),
-          null => const OutgoingStatus.sent(),
-        },
-        null => null,
-      };
+  OutgoingStatus? _outboxStatusAt(int id) => switch (_$source?.getMessage(id)) {
+    final row? => switch (_$identities[row]) {
+      // A row the outbox placed and has not reported on yet is on its
+      // way.
+      final clientMessageId? =>
+        _$statuses[clientMessageId] ?? const OutgoingStatus.preparing(),
+      null => const OutgoingStatus.sent(),
+    },
+    null => null,
+  };
 
   /// Cancels item [item] of the outgoing message whose row is at [id] (the
   /// Cancel sending of the item's options), as `ChatOutbox.cancelItem`

@@ -170,6 +170,12 @@ class WidgetChatScreen extends StatefulWidget {
     super.key,
   });
 
+  /// How long the chat prepares its messages before a spinner shows: a
+  /// chat read from the device (the bundled history, the message cache)
+  /// is ready well within it and opens with no spinner at all, its
+  /// wallpaper alone until the rows land.
+  static const Duration spinnerGrace = Duration(milliseconds: 600);
+
   /// Picks what to send in place of the attach sheet and the confirm box
   /// ([ChatAttach.picker]), so a harness sends through the real attach flow
   /// without a device library's grid. The app leaves this null.
@@ -304,6 +310,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   PanelTrace? _trace;
 
   bool _loading = true;
+
+  /// Whether the open has outlasted [WidgetChatScreen.spinnerGrace]: only
+  /// then does the loading page show a spinner.
+  bool _loadingLong = false;
+  Timer? _$spinnerGrace;
   String? _errorMessage;
   MessageMenu? _messageMenu;
 
@@ -999,6 +1010,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   @override
   void dispose() {
+    _$spinnerGrace?.cancel();
     _flightLink.dispose();
     _pillLastSeenBaseline.removeListener(_onPillBaselineChanged);
     _lifecycle.dispose();
@@ -1068,7 +1080,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     final sinceOpen = Stopwatch()..start();
     setState(() {
       _loading = true;
+      _loadingLong = false;
       _errorMessage = null;
+    });
+    _$spinnerGrace?.cancel();
+    _$spinnerGrace = Timer(WidgetChatScreen.spinnerGrace, () {
+      if (mounted && _loading) setState(() => _loadingLong = true);
     });
 
     try {
@@ -1318,14 +1335,19 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _errorMessage = error.toString();
     }
 
+    _$spinnerGrace?.cancel();
     if (!mounted) return;
     setState(() => _loading = false);
   }
 
   /// The stored read mark of [source]'s chat, or null when the server cannot
   /// be reached: a chat opened from the device's copy offline opens at its
-  /// saved reading position, without an unread separator.
+  /// saved reading position, without an unread separator. A chat opened from
+  /// the device's copy online (the server was slow) does not wait for it
+  /// either: it opens at its saved reading position, and the newest id read
+  /// again reports what came while away ([BackendChatDataSource.openedFromCache]).
   static Future<int?> _readMarkOf(BackendChatDataSource source) async {
+    if (source.openedFromCache) return null;
     try {
       return await source.getLastReadMessageId();
     } on Object catch (error, stackTrace) {
@@ -1933,9 +1955,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       return DemoBackendError(message: _errorMessage!, onRetry: _init);
     }
     if (_loading || _dataSource == null || _search == null) {
-      return const Scaffold(
+      // A chat read from the device is ready within the grace: its wallpaper
+      // alone shows until the rows land, never a spinner.
+      return Scaffold(
         body: DemoChatWallpaper(
-          child: Center(child: CircularProgressIndicator()),
+          child: _loadingLong
+              ? const Center(child: CircularProgressIndicator())
+              : const SizedBox.expand(),
         ),
       );
     }
