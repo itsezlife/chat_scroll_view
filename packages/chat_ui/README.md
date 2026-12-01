@@ -105,3 +105,32 @@ what changed on the server into the cache; `followCatchUp(catchUp)` lets
 the open chat show it (`applyCatchUp`): the loaded chunks holding a
 changed id are refetched from the cache, and a catch-up too far behind
 refetches every loaded chunk, which the refresh above revalidates.
+
+## Opening a page with its content
+
+A chat should slide in with its messages already laid out, never as an
+empty page that fills in. `HeldOpen` pushes the page at the tap, so it
+starts preparing at once, and holds its open transition at its start until
+the page says its first frame is ready, or a short timeout passes, after
+which it slides in with whatever it has.
+
+```dart
+class ChatRoute<T> extends PageRoute<T>
+    with CupertinoRouteTransitionMixin<T>, HeldOpenRoute<T> { /* ... */ }
+
+final opens = HeldOpen(); // one per opening page, disposed with it
+
+onTap: () => opens.push(Navigator.of(context), ChatRoute(builder: ...)),
+
+// In the chat, once its rows are in hand:
+HeldOpenScope.ready(context);
+```
+
+| Phase | Open | Ready / timeout | Back | Transition ends |
+| --- | --- | --- | --- | --- |
+| idle | pushes, held | — | — | — |
+| holding | refused | starts the transition | refused | idle (page gone) |
+| opening | refused | — | refused | idle |
+
+`HeldOpenPolicy` holds the table. A route mixing in `HeldOpenRoute` but
+pushed another way (a deep link, a restored route) opens at once.

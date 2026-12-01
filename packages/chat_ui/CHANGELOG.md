@@ -2,6 +2,14 @@
 
 ## [Unreleased]
 
+- `HeldOpen`, `HeldOpenRoute`, `HeldOpenScope`, `HeldOpenPolicy`: a page
+  opened held is pushed at the tap, so it prepares itself at once, but its
+  open transition waits at its start until the page calls
+  `HeldOpenScope.ready` or `HeldOpenPolicy.timeout` (200 ms) passes. While
+  one open is held or sliding in, `HeldOpen.push` refuses another (the
+  same page or a different one) and the page refuses back. A route mixing
+  in `HeldOpenRoute` that is pushed any other way opens as before.
+
 - `CachedChatHistory.applyCatchUp` and `followCatchUp`: a catch-up of the
   chat (`MessageCatchUp` in `content_model`) brings the loaded window up to
   date. Applied changes refetch only the loaded chunks holding a changed

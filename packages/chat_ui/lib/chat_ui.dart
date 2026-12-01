@@ -12,6 +12,9 @@
 ///
 /// A chat's source serves its history from the device's message cache first
 /// and refreshes it from the server behind (`CachedChatHistory`).
+///
+/// A page pushed at a tap prepares itself while its open transition waits
+/// for its first frame, or a short timeout (`HeldOpen`, `HeldOpenRoute`).
 library;
 
 export 'src/connection/connection_status_line.dart';
@@ -26,3 +29,5 @@ export 'src/media_viewer/chat_viewer_chrome.dart';
 export 'src/media_viewer/scanning_chat_media_history.dart';
 export 'src/message_cache/cached_chat_history.dart';
 export 'src/message_cache/cached_chat_history_op.dart';
+export 'src/open/held_open.dart';
+export 'src/open/held_open_policy.dart';

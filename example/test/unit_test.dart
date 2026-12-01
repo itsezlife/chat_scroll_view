@@ -309,6 +309,7 @@ import 'widgets/chat_edit_focus_test.dart' as chat_edit_focus_test;
 import 'widgets/chat_input_set_test.dart' as chat_input_set_test;
 import 'widgets/chat_input_wire_test.dart' as chat_input_wire_test;
 import 'widgets/chat_link_preview_test.dart' as chat_link_preview_test;
+import 'widgets/chat_list_held_open_test.dart' as chat_list_held_open_test;
 import 'widgets/chat_media_viewer_test.dart' as chat_media_viewer_test;
 import 'widgets/chat_open_at_last_read_test.dart'
     as chat_open_at_last_read_test;
@@ -366,6 +367,7 @@ import 'widgets/widget_chat_screen_source_test.dart'
     as widget_chat_screen_source_test;
 
 void main() {
+  group('widgets/chat_list_held_open_test.dart', chat_list_held_open_test.main);
   group('widgets/document_row_bubble_test.dart', document_row_bubble_test.main);
   group(
     'features/chat/reference_media_sizes_test.dart',

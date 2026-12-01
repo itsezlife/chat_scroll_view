@@ -6,7 +6,7 @@ import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.
 import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_tile.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/view/journal_page.dart';
-import 'package:chat_ui/chat_ui.dart' show ConnectionStatusLine;
+import 'package:chat_ui/chat_ui.dart' show ConnectionStatusLine, HeldOpen;
 import 'package:content_model/content_model.dart' show ConnectionStatus;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -22,7 +22,10 @@ import 'package:flutter/material.dart';
 /// exists so that a chat opens
 /// the way it does in a product, slid in over a page that keeps painting,
 /// with the wallpaper and glass scopes above the navigator.
-class ChatListScreen extends StatelessWidget {
+///
+/// A chat opens held ([HeldOpen]): it is built at the tap and slides in
+/// with its first rows, and taps while one opens open nothing more.
+class ChatListScreen extends StatefulWidget {
   /// Lists [entries]; a tap pushes [chat].
   const ChatListScreen({
     required this.chat,
@@ -127,9 +130,30 @@ class ChatListScreen extends StatelessWidget {
   ];
 
   @override
+  State<ChatListScreen> createState() => _ChatListScreenState();
+}
+
+class _ChatListScreenState extends State<ChatListScreen> {
+  /// The chats this list opens, one at a time.
+  final HeldOpen _opens = HeldOpen();
+
+  @override
+  void dispose() {
+    _opens.dispose();
+    super.dispose();
+  }
+
+  void _open(ChatListEntry entry) => unawaited(
+    _opens.push(
+      Navigator.of(context),
+      ChatPageRoute<void>(builder: (context) => widget.chat(context, entry)),
+    ),
+  );
+
+  @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
-      title: switch (connection) {
+      title: switch (widget.connection) {
         final status? => ConnectionStatusLine(
           status: status,
           // The app bar's title style, for the status as for the title.
@@ -141,14 +165,14 @@ class ChatListScreen extends StatelessWidget {
         null => const Text('Chats'),
       },
       actions: [
-        if (clearMessageCache case final clear?)
+        if (widget.clearMessageCache case final clear?)
           IconButton(
-            key: clearMessageCacheKey,
+            key: ChatListScreen.clearMessageCacheKey,
             tooltip: 'Clear message cache',
             onPressed: () => unawaited(clear()),
             icon: const Icon(Icons.cleaning_services_outlined),
           ),
-        if (journal case final journal?)
+        if (widget.journal case final journal?)
           IconButton(
             tooltip: 'Logs',
             onPressed: () =>
@@ -158,15 +182,11 @@ class ChatListScreen extends StatelessWidget {
       ],
     ),
     body: ListView.builder(
-      itemCount: entries.length,
+      itemCount: widget.entries.length,
       itemBuilder: (context, index) => ChatListTile(
-        key: tileKey(index),
-        entry: entries[index],
-        onTap: () => Navigator.of(context).push<void>(
-          ChatPageRoute<void>(
-            builder: (context) => chat(context, entries[index]),
-          ),
-        ),
+        key: ChatListScreen.tileKey(index),
+        entry: widget.entries[index],
+        onTap: () => _open(widget.entries[index]),
       ),
     ),
   );

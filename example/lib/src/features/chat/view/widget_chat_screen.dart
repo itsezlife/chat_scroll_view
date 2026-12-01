@@ -173,7 +173,9 @@ class WidgetChatScreen extends StatefulWidget {
   /// How long the chat prepares its messages before a spinner shows: a
   /// chat read from the device (the bundled history, the message cache)
   /// is ready well within it and opens with no spinner at all, its
-  /// wallpaper alone until the rows land.
+  /// wallpaper alone until the rows land. Opened held from the chat list,
+  /// it slides in only once it is ready (`HeldOpenScope.ready`) or the
+  /// hold's timeout passes, so the wallpaper alone shows only past that.
   static const Duration spinnerGrace = Duration(milliseconds: 600);
 
   /// Picks what to send in place of the attach sheet and the confirm box
@@ -1338,6 +1340,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _$spinnerGrace?.cancel();
     if (!mounted) return;
     setState(() => _loading = false);
+    // A chat pushed held slides in now, its rows built in this frame.
+    HeldOpenScope.ready(context);
   }
 
   /// The stored read mark of [source]'s chat, or null when the server cannot
