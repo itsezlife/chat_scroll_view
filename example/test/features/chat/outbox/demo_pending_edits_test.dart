@@ -200,8 +200,8 @@ void main() {
     expect(rejections, 0);
   });
 
-  test('an edit of a message whose items still upload goes with its send, '
-      'not edited', () async {
+  test('a message whose items still upload is not edited: nothing is '
+      'rewritten, no edit is queued', () async {
     final demo = outboxOver();
     addTearDown(demo.dispose);
     final bound = await open(demo, source);
@@ -223,15 +223,8 @@ void main() {
     bound.edit(history, 'new caption');
     expect(bound.isEditPendingAt(history), isFalse);
     final row = rowAt(source, history);
-    expect(row.content, 'new caption');
+    expect(row.content, 'caption');
     expect(row.updatedAt, row.createdAt);
-
-    transfers.setState(
-      transfers.jobs.single.id,
-      const PublishJobState.publishing(),
-    );
-    await pumpEventQueue();
-    expect(storedBody(bound.serverIdOf(history)), 'new caption');
     expect(
       transfers.jobs.where((job) => job.publisher == ChatEdits.publisherId),
       isEmpty,

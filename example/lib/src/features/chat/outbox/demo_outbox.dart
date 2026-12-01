@@ -103,7 +103,10 @@ final class DemoOutbox {
     )..registerSender(_ServerSender(this));
     edits = outbox.edits<DemoMessageEdit>(
       codec: const DemoMessageEditCodec(),
-      fold: (payload, edit) => payload.withBody(edit.body),
+      // The demo edits a sent message alone (an unsent one is not
+      // editable), so no edit is ever folded into a send.
+      fold: (payload, edit) =>
+          throw StateError('An unsent message is not edited: $edit'),
       onSettled: (settlement) =>
           chat('${settlement.pending.chatId}')._onEditSettled(settlement),
     )..registerSender(_EditSender(this));
@@ -977,27 +980,19 @@ final class DemoOutboxChat {
   /// the server answers. A refusal takes the row back to its text before
   /// and tells the user ([attach]'s `onEditRejected`).
   ///
-  /// A message on its way that the server has not heard of yet carries the
-  /// edit in its send instead: its row is not marked edited.
+  /// A message that is not sent yet (sending, uploading or failed) is not
+  /// edited: nothing happens.
   void edit(int id, String body) {
+    if (isSendingAt(id) || isFailedAt(id)) return;
     if (_source.getMessage(id) case final UserChatMessage message) {
       final now = DateTime.now();
-      final outcome = _owner.edits.edit(
+      _owner.edits.edit(
         chatId,
         _targetOf(id),
         edit: DemoMessageEdit(body: body, editedAt: now.toUtc()),
         base: _contentOf(message),
       );
-      _showEdit(
-        id,
-        DemoMessageEdit(
-          body: body,
-          editedAt: switch (outcome) {
-            PendingEditOutcome.folded => null,
-            PendingEditOutcome.queued || PendingEditOutcome.replaced => now,
-          },
-        ),
-      );
+      _showEdit(id, DemoMessageEdit(body: body, editedAt: now.toUtc()));
       _$statusRevision.value++;
     }
   }

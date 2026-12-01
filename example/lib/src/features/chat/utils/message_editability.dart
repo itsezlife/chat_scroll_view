@@ -22,10 +22,8 @@ import 'package:content_model/markdown.dart' show RichTextMarkdown;
 /// door cannot forget it.
 abstract final class MessageEditability {
   /// Whether [message] may be edited: unless its body is a sticker or a GIF,
-  /// or it failed to send ([delivery]): a failed message is retried or
-  /// deleted instead. A message on its way may be edited (the demo's own
-  /// choice; the reference clients edit only a sent one): its send carries
-  /// the edit, or the edit follows the send.
+  /// or it is on its way ([delivery]): a message still sending or failed
+  /// has no sent text to edit; it is cancelled, retried or deleted instead.
   ///
   /// Who may edit what (a user's own messages) is the chat's policy and is not
   /// decided here; this is only the rule by what the message is.
@@ -33,7 +31,7 @@ abstract final class MessageEditability {
     IChatMessage message, {
     MessageMenuDelivery delivery = MessageMenuDelivery.sent,
   }) =>
-      delivery != MessageMenuDelivery.failed &&
+      delivery == MessageMenuDelivery.sent &&
       switch (message) {
         UserChatMessage(:final emojiOnly) => !_isStickerOrGif(emojiOnly),
         _ => true,

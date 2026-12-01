@@ -275,8 +275,8 @@ An edit goes through the outbox too (`ChatEdits`): the message shows the
 new text at once, marked edited, with the clock until the server applies
 it (about 0.7 s here; until the network comes back while the debug panel
 cuts it, after a restart too). The message menu then offers Cancel editing,
-which takes the text back; a refused edit takes it back and says so. An
-edit of a message still on its way goes with its send. The backend chat
+which takes the text back; a refused edit takes it back and says so. A
+message not sent yet is not edited. The backend chat
 edits through its `edit_message` function (see `supabase/README.md`).
 
 In a debug build, the chat's top chrome also opens the outbox debug panel. It
