@@ -110,6 +110,31 @@ void main() {
     );
   });
 
+  test('the server clock offset (debug) moves the dates the server answers '
+      'with: a server 5 min behind the device pulls the clock back on the '
+      'first answer', () async {
+    setUpAt(DateTime.utc(2026, 12, 1, 12), serverAhead: Duration.zero);
+    server.clockOffset.value = const Duration(minutes: -5);
+    final bound = await openChat();
+
+    bound.sendText('one');
+    await pumpEventQueue();
+    expect(createdAt(history), DateTime.utc(2026, 12, 1, 12).toLocal());
+
+    await publish(0);
+    expect(createdAt(history), DateTime.utc(2026, 12, 1, 11, 55).toLocal());
+
+    expect(demo.clock.now(), DateTime.utc(2026, 12, 1, 11, 55));
+
+    run(const Duration(minutes: 6));
+    bound.sendText('two');
+    expect(
+      createdAt(history + 1),
+      DateTime.utc(2026, 12, 1, 12, 1).toLocal(),
+      reason: 'stamped by the server clock, not the device (12:06)',
+    );
+  });
+
   test('a row is never dated before the chat\'s newest message', () async {
     setUpAt(DateTime.utc(2025, 12, 30));
     final bound = await openChat();

@@ -1679,6 +1679,10 @@ final class _ServerSender
         ),
       ),
     );
+    // Cut off while the call was out (a held answer): the answer is lost
+    // on the way back. The server may have stored the message; the next
+    // attempt, under the same client message id, gets it back.
+    if (_owner._cut) return const OutgoingSendAnswer.unreachable();
     List<IChatMessage> rows(List<DemoServerMessage> messages) => [
       for (final message in messages) DemoOutbox.rowOfServer(message),
     ];

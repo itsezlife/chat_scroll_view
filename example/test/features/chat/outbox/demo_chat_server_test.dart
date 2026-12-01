@@ -443,4 +443,89 @@ void main() {
       );
     });
   });
+
+  group('server clock offset', () {
+    final device = DateTime.utc(2026, 12, 1, 12);
+
+    test('the server dates what it stores and its edits by its clock, '
+        'the device time moved by the offset', () async {
+      final server = DemoChatServer(now: () => device)
+        ..open(chat, nextId: 0)
+        ..clockOffset.value = const Duration(minutes: -5);
+
+      final answer = await server.send(sendOf('m1', proposedId: 0));
+      final peer = server.postPeer(chat);
+      server.editMessage(chat, 0, body: 'edited');
+
+      expect(
+        (answer as DemoServerAccepted).message.sentAt,
+        DateTime.utc(2026, 12, 1, 11, 55),
+      );
+      expect(peer.sentAt, DateTime.utc(2026, 12, 1, 11, 55));
+      expect(
+        server.history(chat).first.editedAt,
+        DateTime.utc(2026, 12, 1, 11, 55),
+      );
+    });
+
+    test('the offset starts at zero', () async {
+      final server = DemoChatServer(now: () => device)..open(chat, nextId: 0);
+
+      final answer = await server.send(sendOf('m1', proposedId: 0));
+
+      expect(server.clockOffset.value, Duration.zero);
+      expect((answer as DemoServerAccepted).message.sentAt, device);
+    });
+
+    test(
+      'a loaded server keeps the offset an earlier one was set to',
+      () async {
+        final storage = FakeKeyValueStore();
+        final first = await DemoChatServer.load(storage, now: () => device);
+        first.clockOffset.value = const Duration(minutes: 5);
+        await pumpEventQueue();
+        first.dispose();
+
+        final second = await DemoChatServer.load(storage, now: () => device);
+        addTearDown(second.dispose);
+        second.open(chat, nextId: 0);
+
+        expect(second.clockOffset.value, const Duration(minutes: 5));
+        final answer = await second.send(sendOf('m1', proposedId: 0));
+        expect(
+          (answer as DemoServerAccepted).message.sentAt,
+          DateTime.utc(2026, 12, 1, 12, 5),
+        );
+      },
+    );
+  });
+
+  group('held answer', () {
+    test('holdAnswer, armed, makes the next send wait answerHold before '
+        'its answer, once', () {
+      fakeAsync((async) {
+        final server = DemoChatServer(answerHold: const Duration(seconds: 20))
+          ..open(chat, nextId: 0)
+          ..script(chat, DemoServerScript.holdAnswer);
+
+        DemoServerAnswer? first;
+        server.send(sendOf('m1', proposedId: 0)).then((a) => first = a);
+        async.elapse(const Duration(seconds: 19));
+        expect(first, isNull, reason: 'held');
+        expect(server.armedOf(chat), isNull, reason: 'played once');
+
+        async.elapse(const Duration(seconds: 1));
+        expect(first, isA<DemoServerAccepted>());
+
+        DemoServerAnswer? second;
+        server.send(sendOf('m2', proposedId: 1)).then((a) => second = a);
+        async.flushMicrotasks();
+        expect(second, isA<DemoServerAccepted>(), reason: 'not held again');
+      });
+    });
+
+    test('the server holds the answer twenty seconds by default', () {
+      expect(DemoChatServer().answerHold, const Duration(seconds: 20));
+    });
+  });
 }

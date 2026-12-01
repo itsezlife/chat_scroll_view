@@ -88,7 +88,12 @@ abstract final class AppStores {
         (setting) => teardowns.own(setting, (setting) => setting.dispose()),
       ),
       ShippedPacksSeed.load(storage),
-      DemoChatServer.load(storage, readDelay: peerReadDelay),
+      // The outbox disposes it too once open; a second dispose does
+      // nothing.
+      DemoChatServer.load(
+        storage,
+        readDelay: peerReadDelay,
+      ).then((server) => teardowns.own(server, (server) => server.dispose())),
     ).wait;
     return (
       recents: recents,
