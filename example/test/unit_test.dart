@@ -65,6 +65,7 @@ import 'common/mouse_back_button_test.dart' as mouse_back_button_test;
 import 'common/pointer_tape_test.dart' as pointer_tape_test;
 import 'common/russian_plural_test.dart' as russian_plural_test;
 import 'common/scroll_lab_glass_test.dart' as scroll_lab_glass_test;
+import 'common/widgets/example_sheet_test.dart' as example_sheet_test;
 import 'drift/app/migration_test.dart' as app_database_migration_test;
 import 'feature/initialization/app_migrator_test.dart' as app_migrator_test;
 import 'feature/initialization/error_log_test.dart' as error_log_test;
@@ -437,6 +438,7 @@ void main() {
   group('app/drift_web_assets_test.dart', drift_web_assets_test.main);
   group('feature/initialization/error_log_test.dart', error_log_test.main);
   group('common/database/database_test.dart', app_database_test.main);
+  group('common/widgets/example_sheet_test.dart', example_sheet_test.main);
   group('drift/app/migration_test.dart', app_database_migration_test.main);
   group(
     'feature/initialization/app_migrator_test.dart',
