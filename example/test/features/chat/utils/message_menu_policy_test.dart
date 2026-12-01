@@ -39,11 +39,6 @@ const _sendingCaptioned = MessageMenuSubject(
   hasText: true,
   hasMedia: true,
 );
-const _sendingEditable = MessageMenuSubject(
-  delivery: MessageMenuDelivery.sending,
-  hasText: true,
-  editable: true,
-);
 const _editPending = MessageMenuSubject(
   hasText: true,
   editable: true,
@@ -360,30 +355,6 @@ final List<_Cell> _cells = [
   ('C10 mouse', _webMouse, _q(_sendingCaptioned), [_E.copy], false),
   ('C10 no text', _webMouse, _q(_sendingMedia), [], false),
   ('C11', _webTouch, _q(_sendingCaptioned, point: _media), [], false),
-
-  // C. On its way and editable (the demo's own: its send carries the edit).
-  (
-    'C12',
-    _android,
-    _q(_sendingEditable),
-    [_E.copy, _E.edit, _E.cancelSending],
-    false,
-  ),
-  (
-    'C13',
-    _iOS,
-    _q(_sendingEditable),
-    [_E.copy, _E.edit, _E.cancelSending, _E.select],
-    false,
-  ),
-  (
-    'C14',
-    _desktop,
-    _q(_sendingEditable),
-    [_E.copy, _E.edit, _E.deleteUnsent],
-    false,
-  ),
-  ('C15', _webMouse, _q(_sendingEditable), [_E.edit, _E.copy], false),
 
   // P. Sent, an edit on its way (the clock): Cancel editing takes it back.
   ('P1', _android, _q(_editPending), [_E.copy, _E.cancelEditing], false),

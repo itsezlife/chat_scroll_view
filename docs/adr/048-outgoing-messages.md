@@ -403,7 +403,7 @@ only, so a failure after a restart has nothing to revert to.
 | | Android | iOS | Desktop | Web |
 | --- | --- | --- | --- | --- |
 | sent, an edit on its way | Copy?, Cancel sending (the reference's label), no reactions | the sent menu, Cancel Editing in place of Delete | the sent menu, Cancel editing in place of Delete (no reference) | the same |
-| on its way, editable | Copy?, Edit, Cancel sending | Copy?, Edit, Cancel Sending, Select | Copy?, Edit, Delete / Cancel upload | Edit, Copy? |
+| on its way | Copy?, Cancel sending | Copy?, Cancel Sending, Select | Copy?, Delete / Cancel upload | Copy? |
 
 | Area | Decision |
 | --- | --- |
@@ -414,7 +414,7 @@ only, so a failure after a restart has nothing to revert to.
 | Fold | `ChatOutbox.rewrite` replaces a job's payload only while no sender call carried it: after a call the server may hold the old payload under the client message id and would answer a later call with it. mpx ADR 0012 amendment of the same date widens `setPayload` to any job before its first call. |
 | Message cache (O7, ADR 051) | A row under a pending edit shows what the server does not hold: `CachedChatHistory.showsUnconfirmed` keeps the chat's own update of it out of the cache, so the cache keeps the confirmed version a refusal or a cancel goes back to; on `applied` the host hands the row to `rememberMessages`. Server fetches and refreshes are written as before (the host shows the pending edit over the refetched row). `ChatDataSource.holdRow` is not it: it is the provisional tail's and ignores a confirmed row. |
 | Mark | `DeliveryMark.of(editPending: true)` is the clock for a sent message, in every chat (spec rule 3; desktop and web show none in the reference). |
-| Example | Edit any message, also one on its way (deliberate deviations). The in-process server answers after `DemoOutbox.editLatency` (700 ms) and not at all while the debug panel cuts the network (sends too); its script `rejectEdit` refuses the next edit. The backend chat edits through `edit_message` (migration `20261202000000_message_edit_id.sql`, `last_edit_id`; not applied). Removing one item of an album stays a direct change: the reference removes an album item as a delete of its message, O5's ground. |
+| Example | Edit any sent message (a deliberate deviation); a message not sent yet (sending, uploading, publishing or failed) is not editable on any platform (user decision 2026-12-01: the example never reaches `ChatOutbox.rewrite`, which stays a capability of the package). The in-process server answers after `DemoOutbox.editLatency` (700 ms) and not at all while the debug panel cuts the network (sends too); its script `rejectEdit` refuses the next edit. The backend chat edits through `edit_message` (migration `20261202000000_message_edit_id.sql`, `last_edit_id`; not applied). Removing one item of an album stays a direct change: the reference removes an album item as a delete of its message, O5's ground. |
 | Diagnostics | `rewritten`, `editQueued`, `editAttempt`, `editApplied`, `editRejected`, `editUnreachable`, `editCancelled`, `editDropped`, `editsRestored`, `editRecordUnreadable`; none carries the edit or its base. The spec has no Diagnostics row for O4. |
 | For O5 | The record's `kind`, the per-target ordering group and the coalescing (a queued action of a target replaced, one in its call queued behind) are the pending action log O5 needs; deletes, reactions and read marks join as kinds with their own publishers. |
 
