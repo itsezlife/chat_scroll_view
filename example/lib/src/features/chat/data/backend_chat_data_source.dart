@@ -378,6 +378,10 @@ class BackendChatDataSource extends ChatDataSource {
   /// Shared by Realtime subscription and tests (US5).
   void _applyRealtimeInsert(Map<String, Object?> record) {
     if (record.isEmpty) return;
+    if (record['client_message_id'] case final String clientMessageId
+        when isPendingSend?.call(clientMessageId) ?? false) {
+      return;
+    }
     final message = _messageFromProtocolJson(Map<String, dynamic>.from(record));
     upsertMessage(message);
     final id = message.id;
@@ -440,38 +444,75 @@ class BackendChatDataSource extends ChatDataSource {
     return messages;
   }
 
-  /// Sends a text message via the `send_message` Edge Function.
+  /// Asks the `send_message` Edge Function to store a text message, once
+  /// per [clientMessageId]: the outbox's sender, which calls it on every
+  /// attempt of one message with the same id. The server keeps the id
+  /// beside the message (a unique index on chat, sender and id) and answers
+  /// a repeat with the message it stored the first time, so a resend after
+  /// a lost answer never stores a second copy.
   ///
   /// [content] is the markdown body the composer sent, already detected and
-  /// encoded ([ChatBodyMarkdown.send]); it goes to the server as given.
+  /// encoded ([ChatBodyMarkdown.send]); it goes to the server as given. The
+  /// accepted message is the one the server returns, not [content]: the
+  /// body the backend stored (it trims the body, and a stricter ingest
+  /// could rewrite it further), so every client shows the same text.
   ///
-  /// The message inserted is the one the server returns, not [content]: the
-  /// body the backend stored (it trims the body, and a stricter ingest could
-  /// rewrite it further) replaces whatever the sender had, so every client
-  /// shows the same text. The demo backend returns what it stored.
-  Future<UserChatMessage> sendMessage(String content) async {
-    final body = await _invokeJson(
-      'send_message',
-      body: <String, dynamic>{
-        'chat_id': chatId,
-        'content': content,
-        'sender_id': userId,
-      },
-    );
-
-    final error = body['error'];
-    if (error is Map<String, Object?>) {
-      Error.throwWithStackTrace(
-        BackendConnectionException(_formatError(error)),
-        StackTrace.current,
+  /// Nothing is inserted here: the outbox's row becomes the message once it
+  /// is sent. Answers what the server said, never throws for it:
+  ///
+  /// | Server | Answer |
+  /// | --- | --- |
+  /// | the stored message | [BackendPublishAnswer.accepted] |
+  /// | a timeout, no connection, an HTTP 5xx / 408 / 429, a transient slug (`internal_error`, `service_unavailable`, `database_error`, `rate_limited`) | [BackendPublishAnswer.unreachable], with `retry_after_ms` when given |
+  /// | any other error slug | [BackendPublishAnswer.refused] with the slug |
+  Future<BackendPublishAnswer> publish({
+    required String content,
+    required String clientMessageId,
+  }) async {
+    final Map<String, dynamic> body;
+    try {
+      body = await _invokeJson(
+        'send_message',
+        body: <String, dynamic>{
+          'chat_id': chatId,
+          'content': content,
+          'sender_id': userId,
+          'client_message_id': clientMessageId,
+        },
       );
+    } on BackendConnectionException catch (error) {
+      return switch (error) {
+        BackendConnectionException(transient: true, :final retryAfter) =>
+          BackendPublishAnswer.unreachable(retryAfter: retryAfter),
+        BackendConnectionException(:final slug) => BackendPublishAnswer.refused(
+          slug ?? 'unknown',
+        ),
+      };
+    } on Exception {
+      // The client's own transport errors (a closed socket, a failed
+      // lookup): the server was not reached.
+      return const BackendPublishAnswer.unreachable();
     }
-
+    if (body['error'] case final Map<String, Object?> error) {
+      return switch (BackendConnectionException.fromError(
+        error,
+        _formatError(error),
+      )) {
+        BackendConnectionException(transient: true, :final retryAfter) =>
+          BackendPublishAnswer.unreachable(retryAfter: retryAfter),
+        BackendConnectionException(:final slug) => BackendPublishAnswer.refused(
+          slug ?? 'unknown',
+        ),
+      };
+    }
     final messageJson = body['message']! as Map<String, Object?>;
-    final message = _messageFromProtocolJson(messageJson);
-    insertMessage(message, reason: 'backend-send');
-    return message;
+    return BackendPublishAnswer.accepted(_messageFromProtocolJson(messageJson));
   }
+
+  /// Whether the user's own message [clientMessageId] is still on its way
+  /// in this client: its realtime echo is not inserted, since the outbox's
+  /// row becomes the message once its send is answered. Null for none.
+  bool Function(String clientMessageId)? isPendingSend;
 
   /// Fetches persisted last-read message id from Postgres (`get_read_state`).
   Future<int?> getLastReadMessageId() async {
@@ -540,16 +581,17 @@ class BackendChatDataSource extends ChatDataSource {
         '  supabase start\n'
         '  supabase db reset\n'
         '  supabase functions serve',
+        transient: true,
       );
     } on FunctionException catch (e) {
       final details = e.details;
       if (details is Map<String, dynamic> && details['error'] is Map) {
-        throw BackendConnectionException(
-          _formatError(details['error']! as Map<String, Object?>),
-        );
+        final error = details['error']! as Map<String, Object?>;
+        throw BackendConnectionException.fromError(error, _formatError(error));
       }
       throw BackendConnectionException(
         '$functionName failed (${e.status}): ${e.reasonPhrase ?? e.details}',
+        transient: e.status >= 500 || e.status == 408 || e.status == 429,
       );
     }
   }
@@ -690,11 +732,100 @@ final class _ReadElsewhereSignal implements Listenable {
 /// Thrown when the demo backend is unreachable or returns an error status.
 class BackendConnectionException implements Exception {
   /// Creates a new [BackendConnectionException] instance.
-  BackendConnectionException(this.message);
+  BackendConnectionException(
+    this.message, {
+    this.slug,
+    this.transient = false,
+    this.retryAfter,
+  });
+
+  /// The exception for the backend's structured [error] (`slug`,
+  /// `retry_after_ms`), read as [message].
+  factory BackendConnectionException.fromError(
+    Map<String, Object?> error,
+    String message,
+  ) {
+    final slug = switch (error['slug']) {
+      final String slug => slug,
+      _ => null,
+    };
+    return BackendConnectionException(
+      message,
+      slug: slug,
+      transient: _transientSlugs.contains(slug),
+      retryAfter: switch (error['retry_after_ms']) {
+        final int ms when ms > 0 => Duration(milliseconds: ms),
+        _ => null,
+      },
+    );
+  }
+
+  /// The slugs the backend's errors table marks safe to retry with
+  /// backoff; every other slug needs the user.
+  static const Set<String> _transientSlugs = {
+    'internal_error',
+    'service_unavailable',
+    'database_error',
+    'rate_limited',
+  };
 
   /// The error message.
   final String message;
 
+  /// The backend's error slug, when it answered one.
+  final String? slug;
+
+  /// Whether the failure may pass on its own: no answer in time, a server
+  /// error, a rate limit.
+  final bool transient;
+
+  /// The wait the backend asked for, with a rate limit.
+  final Duration? retryAfter;
+
   @override
   String toString() => message;
+}
+
+/// What the backend answered a publish ([BackendChatDataSource.publish]).
+sealed class BackendPublishAnswer {
+  const BackendPublishAnswer();
+
+  /// The server stored [message] (now, or on an earlier attempt).
+  const factory BackendPublishAnswer.accepted(UserChatMessage message) =
+      BackendPublishAnswer$Accepted;
+
+  /// The server could not be reached or asked to come back later.
+  const factory BackendPublishAnswer.unreachable({Duration? retryAfter}) =
+      BackendPublishAnswer$Unreachable;
+
+  /// The server refused the message for [slug].
+  const factory BackendPublishAnswer.refused(String slug) =
+      BackendPublishAnswer$Refused;
+}
+
+/// [BackendPublishAnswer.accepted].
+final class BackendPublishAnswer$Accepted extends BackendPublishAnswer {
+  /// See [BackendPublishAnswer.accepted].
+  const BackendPublishAnswer$Accepted(this.message);
+
+  /// The message as the server stored it.
+  final UserChatMessage message;
+}
+
+/// [BackendPublishAnswer.unreachable].
+final class BackendPublishAnswer$Unreachable extends BackendPublishAnswer {
+  /// See [BackendPublishAnswer.unreachable].
+  const BackendPublishAnswer$Unreachable({this.retryAfter});
+
+  /// The wait the server asked for; null for the engine's backoff.
+  final Duration? retryAfter;
+}
+
+/// [BackendPublishAnswer.refused].
+final class BackendPublishAnswer$Refused extends BackendPublishAnswer {
+  /// See [BackendPublishAnswer.refused].
+  const BackendPublishAnswer$Refused(this.slug);
+
+  /// The backend's error slug.
+  final String slug;
 }

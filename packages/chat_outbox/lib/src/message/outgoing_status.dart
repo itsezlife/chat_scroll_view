@@ -156,7 +156,9 @@ final class OutgoingStatus$Cancelled extends OutgoingStatus {
 /// the whole message with one of these. Equal by value.
 @immutable
 sealed class OutgoingFailure {
-  /// The network failed and the job gave up.
+  /// The network failed and the job gave up. The engine holds a send
+  /// whose network fails (the message keeps sending) instead, so this
+  /// reads a job an earlier build failed for it.
   const factory OutgoingFailure.network() = OutgoingFailure$Network;
 
   /// The server rejected the publish for [reason], an opaque code from the

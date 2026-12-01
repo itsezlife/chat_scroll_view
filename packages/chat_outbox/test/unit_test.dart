@@ -33,6 +33,8 @@ import 'outbox/chat_outbox_interruption_test.dart'
     as outbox_chat_outbox_interruption_test;
 import 'outbox/chat_outbox_local_ids_test.dart'
     as outbox_chat_outbox_local_ids_test;
+import 'outbox/chat_outbox_offline_test.dart'
+    as outbox_chat_outbox_offline_test;
 import 'outbox/chat_outbox_projection_test.dart'
     as outbox_chat_outbox_projection_test;
 import 'outbox/chat_outbox_restart_test.dart'
@@ -103,6 +105,10 @@ void main() {
   group(
     'outbox/chat_outbox_interruption_test.dart',
     outbox_chat_outbox_interruption_test.main,
+  );
+  group(
+    'outbox/chat_outbox_offline_test.dart',
+    outbox_chat_outbox_offline_test.main,
   );
   group(
     'outbox/chat_outbox_projection_test.dart',

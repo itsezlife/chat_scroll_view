@@ -1093,22 +1093,23 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // Owned from here on: `dispose()` and the catch below free it, unless
       // the outbox's binding holds it.
       _dataSource = backend;
-      if (backend is! BackendChatDataSource) {
-        _outboxChat = outboxChat;
-        _rights.followSendInFlight(outboxChat.sendInFlight);
-        // Messages an earlier run left sending come back first.
-        await outboxChat.attach(
-          backend,
-          capabilities: _rights.capabilities,
-          denialText: _rights.denialText,
-          onDenied: _rights.showDenied,
-          announce: _announceOutgoing,
-          askForSource: _askForLostSource,
-          atBottom: () => _controller.isAtTail.value,
-          delivery: widget.kind.delivery,
-        );
-        if (!mounted) return;
-      }
+      // Every chat sends through the outbox, the backend's too: a send shows
+      // at once with the clock, outlives a restart and goes again, with the
+      // same client message id, until the server answers.
+      _outboxChat = outboxChat;
+      _rights.followSendInFlight(outboxChat.sendInFlight);
+      // Messages an earlier run left sending come back first.
+      await outboxChat.attach(
+        backend,
+        capabilities: _rights.capabilities,
+        denialText: _rights.denialText,
+        onDenied: _rights.showDenied,
+        announce: _announceOutgoing,
+        askForSource: _askForLostSource,
+        atBottom: () => _controller.isAtTail.value,
+        delivery: widget.kind.delivery,
+      );
+      if (!mounted) return;
       // An edit ends when its message is deleted.
       _input.bindMessages(backend);
       // The composer keeps this chat's unsent text; a chat that does not
@@ -1406,21 +1407,20 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// an interval, and this one is pending until it lands. [payload] is the
   /// rest of the message (its link preview, `invertMedia`).
   ///
-  /// A chat the outbox sends for sends through it: its row shows at once
-  /// and the outbox's own checks hold a send slow mode refuses.
+  /// Every chat sends through the outbox, the backend's too: its row shows
+  /// at once and the outbox's own checks hold a send slow mode refuses. A
+  /// send before the chat is bound has nowhere to go.
   Future<void> _sendInChat(
     String text, {
     Map<String, Object?> payload = const {},
   }) async {
     if (_outboxChat case final chat?) {
       _sent(chat.sendText(text, extras: payload) != null);
-      return;
     }
-    return _rights.send(() => _handleSendMessage(text, payload: payload));
   }
 
   /// Sends the attach sheet's plan through the outbox, or each text as a
-  /// message where the chat's backend sends.
+  /// message where the chat's backend sends (it takes text alone).
   void _sendPlanned(
     List<PlannedSend> sends, {
     required List<String> bodies,
@@ -1428,7 +1428,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     required Map<AttachItemId, PublishSource> sources,
     required List<List<Rect?>> origins,
   }) {
-    if (_outboxChat case final chat?) {
+    if (_outboxChat case final chat?
+        when _dataSource is! BackendChatDataSource) {
       // An outbox row shows its items as media: its text is the caption.
       // The messages go in at the platform's pace, each once its previews
       // are read; the first accepted starts slow mode's wait.
@@ -1471,31 +1472,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// and the bubbles read as a received message's.
   Future<void> _sendComposed(ChatOutgoingMessage message) =>
       _sendInChat(message.body, payload: message.toJson()..remove('body'));
-
-  /// Sends [text] as the signed-in user through the chat's backend (the
-  /// other sources send through the outbox). A send that succeeds clears
-  /// the unread boundary of the open it was sent from, whether or not the
-  /// tail holding the sent message is loaded. The backend keeps the body
-  /// alone.
-  Future<void> _handleSendMessage(
-    String text, {
-    Map<String, Object?> payload = const {},
-  }) async {
-    final boundary = _unreadBoundary;
-    switch (_dataSource) {
-      case final BackendChatDataSource ds:
-        try {
-          await ds.sendMessage(text);
-        } on BackendConnectionException catch (error) {
-          if (!mounted) return;
-          _surfaces.show(ChatBulletins.error(error.message));
-          rethrow;
-        }
-      case _:
-        return;
-    }
-    boundary?.clear();
-  }
 
   // A chat the outbox sends for deletes through it: the server keeps the
   // delete, so the message stays gone after a restart.

@@ -7,6 +7,7 @@ import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
@@ -42,6 +43,13 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// each message the server stores, at the local id it had, its media known
 /// to the app's pipeline again. Only then are the outbox's own messages
 /// restored, the failed ones in the holes between.
+///
+/// A chat bound to the backend's source ([BackendChatDataSource]) sends
+/// through the same outbox, to the backend instead of the in-process
+/// server: its rows are numbered as the backend numbers its messages
+/// (`SequentialServerIds`), each attempt carries the message's client
+/// message id, which the backend stores once, and a send the backend cannot
+/// hear keeps sending until it can.
 final class DemoOutbox {
   /// An outbox making its jobs through [transfers], sending as [sender] to
   /// [server] (a new one unless given); the outgoing items' pictures are
@@ -351,12 +359,28 @@ final class DemoOutboxChat {
   /// The server id of the message at local id [id].
   int serverIdOf(int id) => _$serverIds[id] ?? id;
 
-  /// The chat's id strategy: the demo's own ids, made for the outbox on
-  /// the chat's first send (the source is attached by then).
-  late final LocalIds _ids = LocalIds(
+  /// The chat's id strategy, made for the outbox on the chat's first send
+  /// (the source is attached by then): the demo's own ids, or the backend's
+  /// for a chat bound to it, whose rows sit at the ids the backend gives
+  /// its messages (the next one per chat).
+  OutgoingIdStrategy get _ids => switch (_$backend) {
+    null => _demoIds,
+    _ => _backendIds,
+  };
+
+  /// The demo's own ids, which its server's messages are mapped to.
+  late final LocalIds _demoIds = LocalIds(
     chatId: chatId,
     tail: OutgoingTailTarget.of(_source),
   );
+
+  late final SequentialServerIds _backendIds = SequentialServerIds(
+    chatId: chatId,
+    tail: OutgoingTailTarget.of(_source),
+  );
+
+  /// The backend's source, for a chat bound to it: its sends go there.
+  BackendChatDataSource? _$backend;
 
   /// The outgoing rows, by the row objects the outbox built: a moved row
   /// keeps its object, so its identity follows it.
@@ -418,6 +442,25 @@ final class DemoOutboxChat {
     _announce = announce;
     _askForSource = askForSource;
     _atBottom = atBottom;
+    if (source case final BackendChatDataSource backend) {
+      if (_$source == null) {
+        _$source = source;
+        _$backend = backend;
+        source.identityOf = (message) => _$identities[message];
+        // The echo of a message still on its way is the outbox's to place.
+        backend.isPendingSend = (clientMessageId) =>
+            switch (_$statuses[clientMessageId]) {
+              null ||
+              OutgoingStatus$Sent() ||
+              OutgoingStatus$Cancelled() => false,
+              _ => true,
+            };
+      }
+      for (final message in await _outbox.pendingFor(chatId)) {
+        _$statuses.putIfAbsent(message.clientMessageId, () => message.status);
+      }
+      return;
+    }
     if (_$source == null) {
       _$source = source;
       source.identityOf = (message) => _$identities[message];
@@ -497,7 +540,7 @@ final class DemoOutboxChat {
   // [message] at the id the host numbers it: above the rows still sending,
   // below every other.
   IChatMessage _place(DemoServerMessage message) {
-    final strategy = _ids;
+    final strategy = _demoIds;
     final row = DemoOutbox.rowOfServer(
       message,
       id: strategy.nextIncomingId,
@@ -837,6 +880,11 @@ final class DemoOutboxChat {
       if (deleteAt(id) == null) confirmed.add(id);
     }
     if (confirmed.isEmpty) return;
+    // The backend keeps no delete: the rows leave this client only.
+    if (_$backend != null) {
+      _source.removeMessages(confirmed, reason: 'demo-delete');
+      return;
+    }
     _owner.server.deleteMessages(chatId, [
       for (final id in confirmed) serverIdOf(id),
     ]);
@@ -849,6 +897,7 @@ final class DemoOutboxChat {
   /// position saved on a message since deleted lands, before any row of
   /// the chat is loaded.
   int keptAtOrBefore(int id) {
+    if (_$backend != null) return id;
     final source = _source;
     final changes = _owner.server.historyChanges('$chatId');
     final oldest = source.oldestKnownId ?? 0;
@@ -879,7 +928,7 @@ final class DemoOutboxChat {
   /// outgoing one's changes the row alone.
   void edit(int id, String body) {
     if (_source.getMessage(id) case final UserChatMessage message) {
-      if (_outgoingAt(id) == null) {
+      if (_outgoingAt(id) == null && _$backend == null) {
         _owner.server.editMessage(chatId, serverIdOf(id), body: body);
       }
       _source.updateMessage(
@@ -912,7 +961,7 @@ final class DemoOutboxChat {
         deleteMessages([id]);
         return;
       }
-      if (_outgoingAt(id) == null) {
+      if (_outgoingAt(id) == null && _$backend == null) {
         _owner.server.editMessage(
           chatId,
           serverIdOf(id),
@@ -974,7 +1023,9 @@ final class DemoOutboxChat {
         _$statuses[clientMessageId] ?? const OutgoingStatus.preparing(),
       null => const OutgoingStatus.sent(),
     };
+    // The backend tells no peer's read point to this client.
     final isRead =
+        _$backend == null &&
         (_owner.server.readUpTo(chatId).value ?? -1) >= serverIdOf(id);
     return DemoDelivery.of(
       DeliveryMark.of(status, chat: _$delivery, isRead: isRead),
@@ -1233,6 +1284,9 @@ final class _ServerSender
     OutgoingSendRequest<DemoOutgoingPayload> request,
   ) async {
     final payload = request.payload;
+    if (_owner._$chats['${request.chatId}']?._$backend case final backend?) {
+      return _sendToBackend(backend, request);
+    }
     final answer = await _owner.server.send(
       DemoServerSend(
         chatId: request.chatId,
@@ -1280,6 +1334,36 @@ final class _ServerSender
       DemoServerReupload(:final itemIds) => OutgoingSendAnswer.reuploadItems([
         for (final id in itemIds) MediaItemId.parse(id),
       ]),
+    };
+  }
+
+  /// One attempt to the backend: its body under the message's client
+  /// message id, which the backend stores once. A send it cannot hear is
+  /// unreachable (the message keeps sending), only its refusal fails it.
+  /// The backend takes text alone.
+  static Future<OutgoingSendAnswer<DemoOutgoingPayload>> _sendToBackend(
+    BackendChatDataSource backend,
+    OutgoingSendRequest<DemoOutgoingPayload> request,
+  ) async {
+    final payload = request.payload;
+    return switch (await backend.publish(
+      content: payload.body,
+      clientMessageId: '${request.clientMessageId}',
+    )) {
+      BackendPublishAnswer$Accepted(:final message) => OutgoingSendAnswer.sent(
+        serverMessageId: message.id,
+        payloadAsStored: DemoOutgoingPayload.fromWire(
+          sender: payload.sender,
+          body: message.content,
+          extras: payload.extras,
+        ),
+      ),
+      BackendPublishAnswer$Unreachable(:final retryAfter) =>
+        OutgoingSendAnswer.unreachable(retryAfter: retryAfter),
+      BackendPublishAnswer$Refused(:final slug) => OutgoingSendAnswer.rejected(
+        slug,
+        retryable: true,
+      ),
     };
   }
 }

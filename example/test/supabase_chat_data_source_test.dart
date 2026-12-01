@@ -403,70 +403,57 @@ void main() {
       source.dispose();
     });
 
-    test('sendMessage upserts message and advances newest boundary', () async {
-      final source = BackendChatDataSource.forTest(
-        invoke: (name, body) async {
-          expect(name, 'send_message');
-          expect(body['content'], 'hello');
-          return {
-            'message': {
-              'id': 10005,
-              'chat_id': 1,
-              'sender_id': 1,
-              'created_at': 1583108356,
-              'updated_at': 1583108356,
-              'kind': 0,
-              'flags': 0,
-              'reply_to_id': null,
-              'content': 'hello',
-              'rich_content': null,
-              'extra': {'legacy_sender': 'alice'},
-            },
-          };
-        },
-      )..seedBoundaries(newestKnownId: 10004, reachedNewest: true);
+    Map<String, Object?> messageJson(
+      String content, {
+      String? clientMessageId,
+    }) => {
+      'id': 10005,
+      'chat_id': 1,
+      'sender_id': 1,
+      'created_at': 1583108356,
+      'updated_at': 1583108356,
+      'kind': 0,
+      'flags': 0,
+      'reply_to_id': null,
+      'content': content,
+      'rich_content': null,
+      'extra': {'legacy_sender': 'alice'},
+      'client_message_id': ?clientMessageId,
+    };
 
-      final message = await source.sendMessage('hello');
-
-      expect(message.id, 10005);
-      expect(message.content, 'hello');
-      expect(_userContent(source.getMessage(10005)), 'hello');
-      expect(source.newestKnownId, 10005);
-      expect(source.reachedNewest, isTrue);
-
-      source.dispose();
-    });
-
-    test('sendMessage replaces what was sent with the body the backend '
-        'stored', () async {
+    test('publish sends the body and the client message id, answers the '
+        'message as stored and inserts nothing', () async {
       const sent = '[a.com](https://a.com)  ';
       final source = BackendChatDataSource.forTest(
         invoke: (name, body) async {
+          expect(name, 'send_message');
           expect(body['content'], sent, reason: 'sent as given, not rewritten');
+          expect(body['client_message_id'], 'cm1');
           return {
-            'message': {
-              'id': 10005,
-              'chat_id': 1,
-              'sender_id': 1,
-              'created_at': 1583108356,
-              'updated_at': 1583108356,
-              'kind': 0,
-              'flags': 0,
-              'reply_to_id': null,
-              // What an ingest rule kept: trimmed, and one more link-class
-              // entity than was sent.
-              'content': '[a.com](https://a.com) [@bob](username:bob)',
-              'rich_content': null,
-              'extra': {'legacy_sender': 'alice'},
-            },
+            // What an ingest rule kept: trimmed, and one more link-class
+            // entity than was sent.
+            'message': messageJson(
+              '[a.com](https://a.com) [@bob](username:bob)',
+            ),
           };
         },
       )..seedBoundaries(newestKnownId: 10004, reachedNewest: true);
 
-      final message = await source.sendMessage(sent);
+      final answer = await source.publish(
+        content: sent,
+        clientMessageId: 'cm1',
+      );
 
-      expect(message.content, '[a.com](https://a.com) [@bob](username:bob)');
-      expect(_userContent(source.getMessage(10005)), message.content);
+      expect(
+        answer,
+        isA<BackendPublishAnswer$Accepted>().having(
+          (accepted) => (accepted.message.id, accepted.message.content),
+          'message',
+          (10005, '[a.com](https://a.com) [@bob](username:bob)'),
+        ),
+      );
+      expect(source.getMessage(10005), isNull, reason: "the outbox's to place");
+      expect(source.newestKnownId, 10004);
 
       source.dispose();
     });
@@ -475,101 +462,100 @@ void main() {
         'is materialised', () async {
       final source = BackendChatDataSource.forTest(
         invoke: (name, body) async => {
-          'message': {
-            'id': 10005,
-            'chat_id': 1,
-            'sender_id': 1,
-            'created_at': 1583108356,
-            'updated_at': 1583108356,
-            'kind': 0,
-            'flags': 0,
-            'reply_to_id': null,
-            'content': 'see https://example.com',
-            'rich_content': null,
-            'extra': {'legacy_sender': 'alice'},
-          },
+          'message': messageJson('see https://example.com'),
         },
-      )..seedBoundaries(newestKnownId: 10004, reachedNewest: true);
+      );
 
-      final message = await source.sendMessage('see https://example.com');
-
-      expect(message.content, 'see [https://example.com](https://example.com)');
-
-      source.dispose();
-    });
-
-    test('sendMessage error throws without advancing boundary', () async {
-      final source = BackendChatDataSource.forTest(
-        invoke: (name, _) async {
-          expect(name, 'send_message');
-          return {
-            'error': {
-              'code': 503,
-              'slug': 'service_unavailable',
-              'message': 'down',
-              'retry_after_ms': 0,
-              'extra': null,
-            },
-          };
-        },
-      )..seedBoundaries(newestKnownId: 10004, reachedNewest: true);
+      final answer = await source.publish(
+        content: 'see https://example.com',
+        clientMessageId: 'cm1',
+      );
 
       expect(
-        () => source.sendMessage('fail'),
-        throwsA(isA<BackendConnectionException>()),
+        (answer as BackendPublishAnswer$Accepted).message.content,
+        'see [https://example.com](https://example.com)',
       );
-      expect(source.newestKnownId, 10004);
-      expect(source.getMessage(10005), isNull);
 
       source.dispose();
     });
 
-    test('sendMessage persists through subsequent fetchRange', () async {
-      final sent = {
-        'id': 10005,
-        'chat_id': 1,
-        'sender_id': 1,
-        'created_at': 1583108356,
-        'updated_at': 1583108356,
-        'kind': 0,
-        'flags': 0,
-        'reply_to_id': null,
-        'content': 'persist me',
-        'rich_content': null,
-        'extra': {'legacy_sender': 'alice'},
-      };
-
-      final source = BackendChatDataSource.forTest(
-        invoke: (name, body) async {
-          if (name == 'send_message') {
-            return {'message': sent};
-          }
-          if (name == 'load_messages') {
-            expect(body['from_id'], 10000);
-            return {
-              'messages': [sent],
-              'has_more': false,
-              'has_older': true,
-              'has_newer': false,
-              'oldest_id': 1,
-              'newest_id': 10005,
-              'requested_from': 10000,
-              'requested_to': 10005,
-            };
-          }
-          fail('unexpected $name');
+    /// What publish answers for each failure: only a refusal the user must
+    /// see is refused; everything that may pass is unreachable.
+    final failures = <(String, Map<String, dynamic> Function(), Matcher)>[
+      for (final slug in [
+        'internal_error',
+        'service_unavailable',
+        'database_error',
+      ])
+        (
+          'error slug $slug',
+          () => {
+            'error': {'code': 5000, 'slug': slug, 'message': 'down'},
+          },
+          isA<BackendPublishAnswer$Unreachable>().having(
+            (a) => a.retryAfter,
+            'retryAfter',
+            isNull,
+          ),
+        ),
+      (
+        'error slug rate_limited with retry_after_ms',
+        () => {
+          'error': {
+            'code': 3003,
+            'slug': 'rate_limited',
+            'message': 'slow down',
+            'retry_after_ms': 4000,
+          },
         },
-      )..seedBoundaries(newestKnownId: 10004, reachedNewest: true);
+        isA<BackendPublishAnswer$Unreachable>().having(
+          (a) => a.retryAfter,
+          'retryAfter',
+          const Duration(seconds: 4),
+        ),
+      ),
+      for (final slug in ['message_too_large', 'chat_not_found'])
+        (
+          'error slug $slug',
+          () => {
+            'error': {'code': 3001, 'slug': slug, 'message': 'no'},
+          },
+          isA<BackendPublishAnswer$Refused>().having(
+            (a) => a.slug,
+            'slug',
+            slug,
+          ),
+        ),
+      (
+        'a timeout',
+        () => throw BackendConnectionException('timed out', transient: true),
+        isA<BackendPublishAnswer$Unreachable>(),
+      ),
+      (
+        "the client's own transport error",
+        () => throw const _SocketClosed(),
+        isA<BackendPublishAnswer$Unreachable>(),
+      ),
+    ];
+    for (final (name, answer, matcher) in failures) {
+      test(
+        'publish reads $name as ${matcher.describe(StringDescription())}',
+        () async {
+          final source = BackendChatDataSource.forTest(
+            invoke: (_, _) async => answer(),
+          )..seedBoundaries(newestKnownId: 10004, reachedNewest: true);
 
-      await source.sendMessage('persist me');
-      final messages = await source.fetchRange(fromId: 10000, toId: 10005);
+          expect(
+            await source.publish(content: 'x', clientMessageId: 'cm1'),
+            matcher,
+          );
+          expect(source.getMessage(10005), isNull);
+          expect(source.newestKnownId, 10004);
 
-      expect(messages, hasLength(1));
-      expect(messages.first.id, 10005);
-      expect(_userContent(messages.first), 'persist me');
-
-      source.dispose();
-    });
+          source.dispose();
+        },
+      );
+    }
 
     test('realtime INSERT updates message and newest boundary', () async {
       final source =
@@ -597,45 +583,33 @@ void main() {
       source.dispose();
     });
 
-    test(
-      'sendMessage and realtime INSERT for same id are idempotent',
-      () async {
-        final messageJson = {
-          'id': 10005,
-          'chat_id': 1,
-          'sender_id': 1,
-          'created_at': 1583108356,
-          'updated_at': 1583108356,
-          'kind': 0,
-          'flags': 0,
-          'reply_to_id': null,
-          'content': 'once',
-          'rich_content': null,
-          'extra': {'legacy_sender': 'alice'},
-        };
+    test("the realtime echo of a message still sending is the outbox's, "
+        'not inserted; once sent, it upserts', () async {
+      var pending = true;
+      final source =
+          BackendChatDataSource.forTest(
+              invoke: (name, _) async => fail('unexpected $name'),
+            )
+            ..seedBoundaries(newestKnownId: 10004, reachedNewest: true)
+            ..isPendingSend = (id) => pending && id == 'cm1';
 
-        final source = BackendChatDataSource.forTest(
-          invoke: (name, _) async {
-            expect(name, 'send_message');
-            return {'message': messageJson};
-          },
-        )..seedBoundaries(newestKnownId: 10004, reachedNewest: true);
+      source.applyRealtimeInsertForTest(
+        messageJson('once', clientMessageId: 'cm1'),
+      );
+      expect(source.getMessage(10005), isNull);
 
-        await source.sendMessage('once');
-        source.applyRealtimeInsertForTest(messageJson);
+      pending = false;
+      source.applyRealtimeInsertForTest(
+        messageJson('once', clientMessageId: 'cm1'),
+      );
+      expect(_userContent(source.getMessage(10005)), 'once');
 
-        expect(_userContent(source.getMessage(10005)), 'once');
-        var slotsWithId = 0;
-        // ignore: invalid_use_of_internal_member
-        for (final chunk in source.loadedChunks) {
-          for (final message in chunk.messages) {
-            if (message?.id == 10005) slotsWithId++;
-          }
-        }
-        expect(slotsWithId, 1);
-
-        source.dispose();
-      },
-    );
+      source.dispose();
+    });
   });
+}
+
+/// A transport error of the client's own, as a closed socket throws.
+final class _SocketClosed implements Exception {
+  const _SocketClosed();
 }

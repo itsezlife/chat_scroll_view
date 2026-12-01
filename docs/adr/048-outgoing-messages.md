@@ -321,3 +321,40 @@ to it.
 | Rules | Sending: `clock` in every chat. Failed: `failed`. Cancelled: `none`. Sent: `read` once `isRead` in a `peer` or `group` chat, else `sent`; `read` at once in `self` (Android and desktop force it; iOS leaves it to the server's read point) and `bot`; `none` on a channel post (views stand there). |
 | Host | `isRead` is the server's read point, owned by the host; a message the chat holds from the server is `sent`. Scheduled messages (one check, never read) are out of scope until the chat has them. |
 | Demo | The example's chat kinds map to `DeliveryChat` (a Saved Messages chat added); its server reads what the user sent after `DemoChatServer.peerReadDelay`. Before, an emoji-only, sticker or GIF message always showed two checks and every other message one. |
+
+## Amendment (2026-12-01, proposed): a send the network loses keeps sending
+
+Offline-first spec, tickets O2 and O3 (`.scratch/offline-first/spec.md`,
+research `telegram-research.md` sections 0, A.1 and E). Every reference
+client separates a transport failure from a server's rejection: a send
+that cannot reach the server is held and resent with the same random id,
+in the chat's order (Android `RequestFlagInvokeAfter`,
+`Telegram/TMessagesProj/src/main/java/org/telegram/messenger/SendMessagesHelper.java:8585`;
+iOS's request dependency per peer, `TelegramCore/Sources/State/PendingMessageManager.swift:198-203`;
+desktop's `afterRequest`, `tdesktop/Telegram/SourceFiles/data/data_histories.cpp:1150-1172`),
+keeps the clock until the server answers, and only a rejection shows the
+failed mark (Android `SendMessagesHelper.java:8556-8578`, iOS
+`PendingMessageManager.swift:2245-2268`). The engine side is mpx ADR 0012's
+amendment of the same date (`PublishOutcome.unreachable`, the
+`awaitingNetwork` / `awaitingRetry` holds, `TransientBackoff`).
+
+| Sender's answer | Offline | Online |
+| --- | --- | --- |
+| `OutgoingSendAnswer.unreachable(retryAfter?)` | `publishing` (clock); sent again when connectivity comes back | `publishing` (clock); sent again after the engine's backoff (1 s doubling to 60 s, no limit) or `retryAfter` |
+| a throw | as `unreachable` | `failed(unknown)` (an error the sender did not classify) |
+| `rejected` / `denied` | `failed(rejected / denied)` | the same |
+
+| Area | Decision |
+| ---- | -------- |
+| Contract | `OutgoingSendAnswer.unreachable({Duration? retryAfter})` joins the sealed answer; the chat publisher answers the engine `PublishOutcome.unreachable` and reports `OutboxOp.unreachable` (with `retryAfter` in ms, no content). A sender classifies its client's errors: a timeout, no connection, a 5xx, a rate limit are unreachable; only the server's refusal is `rejected`. |
+| Status | A held job reads `paused(awaitingNetwork / awaitingRetry)`, which `JobProjection` already maps to its stage (`publishing`): the clock, never failed. `OutgoingFailure.network` is no longer produced by a publish or an upload that may pass. |
+| Order | Chats publish without an ordering group (amendment of 2026-11-30), so the engine's holds alone would let a later text overtake a message backing off. The chat publisher keeps, per chat, the messages it saw held in the order held; a later message of the chat waits in the publisher, with no sender call, until each held one is sent, failed or gone (`OutboxProjection.nextChange`). Offline every message of the chat is held and released together, in order. Three texts sent offline reach the server 1, 2, 3, once each. |
+| Restart | The hold is the run's; the job is journaled as any job, so a restart reads the message back as sending (`pendingFor`) and publishes again at once with the same client message id. |
+| Fake | `FakeOutboxTransfers` holds a job answered `unreachable` `paused(awaitingRetry)` until the test moves it. |
+| Example (O3) | The backend chat sends through the outbox like the demo chats: the screen binds every source to its `DemoOutboxChat`; a chat bound to `BackendChatDataSource` numbers its rows as the backend does (`SequentialServerIds`) and its sender calls `BackendChatDataSource.publish(content, clientMessageId)`, which maps the backend's error slugs (transient `internal_error`, `service_unavailable`, `database_error`, `rate_limited` with `retry_after_ms`, a timeout, the client's transport errors) to unreachable and every other slug to a rejection. The realtime echo of a message still on its way is not inserted (`isPendingSend`); once sent it upserts in place. The direct `sendMessage` path is gone. The backend keeps no edit or delete yet: those stay local to the client, as before. Attach-sheet media in a backend chat still go as texts (the backend takes text alone). |
+| Backend | `send_message` takes `client_message_id` (1–64 characters) and answers a repeat with the message stored the first time; migration `20261201000000_message_client_id.sql` adds `messages.client_message_id` and the partial unique index `messages_client_message_id_key` on `(chat_id, sender_id, client_message_id)`, which also settles two racing attempts (the loser reads the winner's row). Documented in `example/supabase/README.md`; not applied to any hosted project by this change. |
+
+**Not taken.** A quick-ack check before the server's answer (Android and
+iOS turn the clock into one check on the transport's ack): our transport
+has no ack apart from the answer. A typed exception for the sender beside
+the answer (two ways to say one thing).

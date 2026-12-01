@@ -13,12 +13,13 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// | `publishing` | `publishing` | publish |
 /// | `completed` | `sent` | none |
 /// | `failed(stage, reason)` | `failed`, the reason read by [failureOf] | the failed stage |
-/// | `awaitingPublisher`, `paused(any reason)` | by stage: `uploading` while an item is not uploaded, else `publishing` | the same |
+/// | `awaitingPublisher`, `paused(any reason)` (a publish held for the network, `awaitingNetwork` / `awaitingRetry`, included) | by stage: `uploading` while an item is not uploaded, else `publishing` | the same |
 /// | `awaitingOwner` | unchanged: the owner decides what the message becomes | none |
 ///
 /// A paused or waiting job keeps reading as sending, so a system
-/// interruption or a missing publisher never shows a message as stuck in a
-/// state of its own. `cancelled` never comes from a job: the engine removes
+/// interruption, a missing publisher or a send held while the network is
+/// out (offline, or backing off after a timeout or a server error) never
+/// shows a message as stuck or failed: it keeps the clock. `cancelled` never comes from a job: the engine removes
 /// a cancelled job, and the outbox, which cancelled it, reports it.
 @internal
 abstract final class JobProjection {

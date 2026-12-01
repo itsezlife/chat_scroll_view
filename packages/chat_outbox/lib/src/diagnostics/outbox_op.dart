@@ -140,6 +140,12 @@ enum OutboxOp implements DiagnosticOp {
   /// (`rejected`; never the server's code) and `retryable`.
   rejected,
 
+  /// The sender could not reach the server, or heard no answer (warning):
+  /// `retryAfter` in ms when the server named a wait. The message keeps
+  /// sending: the engine holds it and sends it again with the same client
+  /// message id, once connectivity comes back or after its backoff.
+  unreachable,
+
   /// The server denied the message's action in the chat (info): `action`
   /// and the reason's form. The host's `onDenied` hears of it once, as
   /// `capabilities` / `denied` with consumer `outbox`.

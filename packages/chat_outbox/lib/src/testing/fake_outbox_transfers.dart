@@ -24,7 +24,10 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// called with the job's payload, an item reference per item (none for a
 /// `remote` one) and the job's idempotency key, and its answer ends the
 /// job: `published` completes it, `rejected` fails it at the publish stage,
-/// a throw fails it as `publisherError`. A `reuploadItems` answer is
+/// a throw fails it as `publisherError`, and `unreachable` holds it
+/// `paused(awaitingRetry)` until the test moves it (a [setState] to
+/// `publishing` calls the publisher again, as the engine does once the
+/// hold ends; the fake has no connectivity, so a throw always fails). A `reuploadItems` answer is
 /// recorded in [reuploadsOf] and the job publishes again at once, as if the
 /// items had uploaded; a second one fails it as `reuploadRefused`. With no
 /// publisher registered a job at `publishing` stays there until the test
@@ -408,6 +411,10 @@ final class FakeOutboxTransfers implements OutboxTransfers {
             retryable: retryable,
           ),
         );
+      case PublishOutcome$Unreachable():
+        // The engine holds it and publishes again on its own; the fake has
+        // no clock or connectivity, so the test moves it on.
+        _end(id, const PublishJobState.paused(PauseReason.awaitingRetry));
       case PublishOutcome$ReuploadItems(:final itemIds):
         final reuploads = _$reuploads[id] ??= [];
         final refused = reuploads.isNotEmpty;
