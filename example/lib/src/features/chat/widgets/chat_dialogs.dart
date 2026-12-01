@@ -89,48 +89,6 @@ Future<void> showLinkActionsSheet(
   );
 }
 
-/// Asks for the message corner radius (0 to 17), starting from [initial];
-/// null when cancelled.
-Future<double?> showBubbleRadiusDialog(
-  BuildContext context, {
-  required double initial,
-}) => showDialog<double>(
-  context: context,
-  requestFocus: false,
-  builder: (dialogContext) {
-    var value = initial;
-    return StatefulBuilder(
-      builder: (context, setDialogState) => AlertDialog(
-        title: const Text('Message corners'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text('${value.round()}'),
-            Slider(
-              value: value,
-              min: 0,
-              max: 17,
-              divisions: 17,
-              label: '${value.round()}',
-              onChanged: (next) => setDialogState(() => value = next),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(value),
-            child: const Text('Apply'),
-          ),
-        ],
-      ),
-    );
-  },
-);
-
 /// Shows what a paste of media would send: each image, each file by name.
 /// Completes with whether the user chose to send. The demo sends no media,
 /// so the caller only reports the choice.
