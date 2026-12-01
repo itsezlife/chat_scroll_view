@@ -226,5 +226,5 @@ Held by convention (the dependency lint is not extended). Like
 `kv_shared_preferences` for `shared_preferences`, an adapter with a native
 database dependency keeps its own boundary (rule 14), so no consumer of the
 seam inherits SQLite. Nothing in the workspace depends on it but the example.
-`content_model` gains the `MessageCache` seam and `chat_ui` the
-`CachedChatHistory` mixin over it; no other edge changes.
+`content_model` gains the `MessageCache` seam and `chat_scroll_view` the
+`CachedChatHistory` mixin over it (moved from `chat_ui`, 2026-12-02); no other edge changes.

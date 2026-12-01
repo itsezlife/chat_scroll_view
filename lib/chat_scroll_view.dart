@@ -96,3 +96,5 @@ export 'src/chat_widgets/chat_tail_fold.dart' show ChatTailFold;
 export 'src/chat_widgets/chat_tap_highlight.dart';
 export 'src/chat_widgets/message_menu/chat_message_menu.dart';
 export 'src/chat_widgets/message_menu/chat_pre_ime_back.dart';
+export 'src/message_cache/cached_chat_history.dart';
+export 'src/message_cache/cached_chat_history_op.dart';
