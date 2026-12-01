@@ -450,9 +450,11 @@ highest id (`MessagesController.java:14840-14858`,
 | reaction (message) | sent | pending | read back | reverted to the base | the whole set, latest wins, the first base kept |
 | clear history, mute, archive, pin chat (chat) | sent | pending | read back | dropped silently | latest wins |
 | draft (chat) | held 1 s | pending | read back | dropped silently | latest wins |
-| any on the user's message on its way | waits for its send | waits | waits | — | — |
-| any on the user's message on its way | its send cancelled | `dropped`, no call | | | |
-| delete of a message | other kinds queued on it | dropped | | | |
+
+An action on the user's own message still on its way (`c:` target)
+waits for its send, and is `dropped` with no call when the send is
+cancelled. A delete drops the queued actions of other kinds on its
+message.
 
 | Area | Decision |
 | --- | --- |
