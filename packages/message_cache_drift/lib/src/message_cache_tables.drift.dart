@@ -1,0 +1,35 @@
+// dart format width=80
+// ignore_for_file: type=lint
+import 'package:drift/drift.dart' as i0;
+import 'package:drift/src/runtime/api/runtime_api.dart' as i1;
+import 'package:message_cache_drift/message_cache.drift.dart' as i2;
+import 'package:drift/internal/modular.dart' as i3;
+
+mixin $MessageCacheTablesMixin on i0.DatabaseAccessor<i1.GeneratedDatabase> {
+  i2.CachedMessages get cachedMessages => i3.ReadDatabaseContainer(
+    attachedDatabase,
+  ).resultSet<i2.CachedMessages>('cached_messages');
+  i2.CompleteSpans get completeSpans => i3.ReadDatabaseContainer(
+    attachedDatabase,
+  ).resultSet<i2.CompleteSpans>('complete_spans');
+  i2.ChatBounds get chatBounds => i3.ReadDatabaseContainer(
+    attachedDatabase,
+  ).resultSet<i2.ChatBounds>('chat_bounds');
+  i2.CatchUpCursors get catchUpCursors => i3.ReadDatabaseContainer(
+    attachedDatabase,
+  ).resultSet<i2.CatchUpCursors>('catch_up_cursors');
+  MessageCacheTablesManager get managers => MessageCacheTablesManager(this);
+}
+
+class MessageCacheTablesManager {
+  final $MessageCacheTablesMixin _db;
+  MessageCacheTablesManager(this._db);
+  i2.$CachedMessagesTableManager get cachedMessages =>
+      i2.$CachedMessagesTableManager(_db.attachedDatabase, _db.cachedMessages);
+  i2.$CompleteSpansTableManager get completeSpans =>
+      i2.$CompleteSpansTableManager(_db.attachedDatabase, _db.completeSpans);
+  i2.$ChatBoundsTableManager get chatBounds =>
+      i2.$ChatBoundsTableManager(_db.attachedDatabase, _db.chatBounds);
+  i2.$CatchUpCursorsTableManager get catchUpCursors =>
+      i2.$CatchUpCursorsTableManager(_db.attachedDatabase, _db.catchUpCursors);
+}

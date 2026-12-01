@@ -221,6 +221,25 @@ memory. `--dart-define=DISK_CACHE=false` turns them all off for a launch that
 must start cold and leave no file: a test, a measured run, a recorded net
 tape.
 
+## App database
+
+One SQLite database (`lib/src/common/database/`): the app's key-value
+values and the message cache's tables, which `message_cache_drift` ships as
+`message_cache.drift`. It is a file in the platform's application support
+folder (not the cache folder: it holds the app's own values too), the
+browser's storage on the web (through the files in `web/vendor/drift/`),
+and in memory with `DISK_CACHE=false` and under tests. A schema change:
+edit the `.drift` files and raise `schemaVersion`, then
+
+```shell
+dart run build_runner build
+dart run drift_dev make-migrations
+```
+
+which writes the snapshot under `drift_schemas/app/`, the step helpers and
+the migration test helpers under `test/drift/app/`; write the step (the
+message cache's part inside `MessageCacheMigration.step`).
+
 ## Local sticker corpus (not in the repository)
 
 A maintainer's local corpus of Lottie stickers (one folder per pack) can be

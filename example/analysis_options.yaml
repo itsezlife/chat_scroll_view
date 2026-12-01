@@ -7,6 +7,8 @@ analyzer:
     - ".test_coverage.dart"
     # Assets
     - "assets/**"
+    # drift_dev's migration test helpers, generated with raw TableInfo types
+    - "test/drift/*/generated/**"
 
   # Enable the following options to enable strong mode.
   language:

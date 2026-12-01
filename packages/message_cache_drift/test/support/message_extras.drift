@@ -1,0 +1,8 @@
+-- A host's own table beside the message cache's: an extra per message,
+-- keyed as the cache keys its messages.
+CREATE TABLE IF NOT EXISTS message_extras (
+    chat_id TEXT NOT NULL,
+    id INTEGER NOT NULL,
+    note TEXT NOT NULL,
+    PRIMARY KEY (chat_id, id)
+) STRICT AS ExtraRow;

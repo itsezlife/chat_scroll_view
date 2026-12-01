@@ -1,12 +1,20 @@
-# drift_dev's options: the database whose schema versions are kept, and where
-# `dart run drift_dev make-migrations` writes the snapshots and the generated
-# migration test helpers.
+# drift_dev in modular mode: each `.drift` file and each annotated Dart file
+# gets a `.drift.dart` library of its own. A host's database that includes
+# `message_cache.drift` then imports the table classes generated here instead
+# of generating a second copy, so `DriftMessageCache` reads the host's tables
+# through these classes.
 targets:
   $default:
     builders:
       drift_dev:
-        options:
-          databases:
-            message_cache: lib/src/message_cache_database.dart
-          schema_dir: drift_schemas/
-          test_dir: test/drift/
+        enabled: false
+      drift_dev:analyzer:
+        enabled: true
+        options: &options
+          sql:
+            dialect: sqlite
+            options:
+              version: "3.45"
+      drift_dev:modular:
+        enabled: true
+        options: *options

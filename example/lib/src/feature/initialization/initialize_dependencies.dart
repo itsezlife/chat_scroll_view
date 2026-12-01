@@ -4,6 +4,8 @@ import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/app/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/app/system_reduced_motion.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
+import 'package:chat_scroll_view_example/src/common/database/database.dart';
+import 'package:chat_scroll_view_example/src/common/database/platform/database.dart';
 import 'package:chat_scroll_view_example/src/common/emoji_glyph_probe.dart';
 import 'package:chat_scroll_view_example/src/common/frame_rate_boost.dart';
 import 'package:chat_scroll_view_example/src/common/lab_media_trace.dart';
@@ -11,6 +13,7 @@ import 'package:chat_scroll_view_example/src/common/pointer_tape.dart';
 import 'package:chat_scroll_view_example/src/common/pre_ime_back.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/app_migrator.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/controller_observer.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/error_log.dart';
@@ -25,7 +28,6 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/packs_setup.dart
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_message_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/environment_specific/message_cache_file.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
@@ -192,6 +194,65 @@ _dependencySteps = <String, _InitializationStep>{
             (journal) => journal.dispose(),
           );
   },
+  // The app database: in memory under a test and with the disk tiers off,
+  // else a file in the app's database folder (the browser's storage on the
+  // web). Its first query opens it and makes or migrates its schema; a
+  // failed migration of the app's own tables fails this step, one of the
+  // message cache's tables drops them (they refill from the server).
+  'Connect to database': (dependencies, context) async {
+    final environment = context.environment;
+    void dropped(int from, int to, Object? error, StackTrace? stackTrace) =>
+        l.w(
+          'The message cache at schema $from was dropped for $to: '
+          '${error ?? 'no step keeps it'}',
+          stackTrace,
+        );
+    final database = switch (environment.databaseDirectory) {
+      final directory? when environment.diskCache => Database.lazy(
+        path: switch (await directory()) {
+          final folder? => '$folder/${Database.defaultName}.sqlite',
+          null => null,
+        },
+        onMessageCacheDropped: dropped,
+      ),
+      _ => Database.memory(onMessageCacheDropped: dropped),
+    };
+    dependencies.database = context.teardowns.ownAsync(
+      database,
+      (database) => database.close(),
+      what: 'the app database',
+      // The message cache and the catch-up write into it to the end.
+      afterDependents: true,
+    );
+    await database.refresh();
+    dependencies.messageCache = DriftMessageCache(database);
+  },
+  // The message cache grows with every chat read; it is held to a number of
+  // messages, the least recently changed chats cleared first. The file is
+  // rewritten without its free pages once a week.
+  'Shrink database': (dependencies, _) async {
+    final database = dependencies.database;
+    await DriftMessageCache(database).trim(maxMessages: _maxCachedMessages);
+    if (await database.vacuumIfDue(now: DateTime.now())) {
+      l.i('The app database was vacuumed');
+    }
+  },
+  // Once per app version, keyed by the version the database holds. The first
+  // launch with the app database deletes the message cache file of the
+  // builds before it (disposable, and nothing reads it any more).
+  'Migrate app from previous version': (dependencies, context) async {
+    final cacheDirectory = context.environment.cacheDirectory;
+    await AppMigrator.migrate(
+      dependencies.database,
+      deleteLegacyStores: () async => $deleteDatabase(
+        'message_cache',
+        path: switch (await cacheDirectory?.call('message_cache')) {
+          final folder? => '$folder/messages.sqlite',
+          null => null,
+        },
+      ),
+    );
+  },
   // Only a chat that reads the backend needs it (CHAT_SOURCE=backend).
   'Connect the backend': (_, _) async {
     if (DemoConfig.chatSource != 'backend') return;
@@ -241,39 +302,6 @@ _dependencySteps = <String, _InitializationStep>{
     context
       ..chatServer = stores.chatServer
       ..packSeed = stores.packSeed;
-  },
-  // Disposable: a migration it cannot take drops it, and the chats fill it
-  // again from the server.
-  'Open the message cache': (dependencies, context) async {
-    // On the web the folder is null and the hook opens the browser's
-    // storage; without a cache folder at all (a test) or with the disk
-    // tiers off there is none.
-    final environment = context.environment;
-    final cache = switch (environment.cacheDirectory) {
-      final directory? when environment.diskCache => await $openMessageCache(
-        directory: await directory('message_cache'),
-        onDropped: (from, to, error, stackTrace) => l.w(
-          'Message cache at schema $from dropped for $to: '
-          '${error ?? 'no step leads there'}',
-          stackTrace,
-        ),
-        onUnavailable: (reason, stackTrace) => l.w(
-          'No message cache this launch; chats read from the server: $reason',
-          stackTrace,
-        ),
-      ),
-      _ => null,
-    };
-    dependencies.messageCache = switch (cache) {
-      final DriftMessageCache drift =>
-        context.teardowns.ownAsync<DriftMessageCache>(
-          drift,
-          (cache) => cache.close(),
-          what: 'the message cache',
-          afterDependents: true,
-        ),
-      final other => other,
-    };
   },
   // The memory pressure is shared with the glyph atlas. The texture host
   // (ADR 043) is behind its switch: off, or where the platform has none,
@@ -459,7 +487,7 @@ _dependencySteps = <String, _InitializationStep>{
   // catch-up of the connection.
   'Catch up the message cache': (dependencies, context) {
     final cache = dependencies.messageCache;
-    if (DemoConfig.chatSource != 'backend' || cache == null) {
+    if (DemoConfig.chatSource != 'backend') {
       dependencies.messageCatchUp = null;
       return;
     }
@@ -770,6 +798,10 @@ _dependencySteps = <String, _InitializationStep>{
     }
   },
 };
+
+/// How many messages the message cache keeps, tombstones counted, after the
+/// launch's shrink: a few hundred chats read deep, some tens of megabytes.
+const int _maxCachedMessages = 20000;
 
 /// The bundled photo the save debug panel saves.
 const String _saveDemoAsset = 'assets/media_photos/harbour.jpg';

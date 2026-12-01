@@ -242,3 +242,67 @@ would lose the chat; a cursor age as "too far" (an idle chat would be too
 far forever) — the purge horizon is what makes a delete unknowable; a
 column in `chat_bounds` (its non-null reach flags would make a bounds row
 appear for a chat that only has a cursor).
+
+## Amendment (2026-12-01): the app-owned database
+
+The cache's tables move into the host's own database, which the example
+owns (`example/lib/src/common/database/`), shaped after a reference app the
+maintainer chose (an SQL-first drift database with a key-value table and an
+app migrator).
+
+### Layout
+
+| Part | Decision |
+| --- | --- |
+| DDL | The package ships its tables as SQL: `package:message_cache_drift/message_cache.drift` (`cached_messages`, the `(chat_id, updated_at)` index, `complete_spans`, `chat_bounds`, `catch_up_cursors`), all `STRICT`, with `CHECK`s on the keys and flags. No `updated_at` trigger: `updated_at` is the server's change time, written as received |
+| Generation | drift_dev in **modular** mode in the package and in the host: the host's `@DriftDatabase(include: {'package:message_cache_drift/message_cache.drift', ...})` imports the table classes the package generated instead of generating a second copy |
+| Cache | `DriftMessageCache(GeneratedDatabase)`: any database that includes the file; it reads its tables through a `@DriftAccessor` (`resultSet` by name). The host opens, migrates and closes the database; the cache owns nothing. `trim(maxMessages:)` clears whole chats, least recently changed first |
+| Extension point | A host adds its own tables, columns-by-join and indexes in the same database, e.g. an extra per message keyed by (`chat_id`, `id`) in a `.drift` file of its own. The cache never reads, clears or drops them, so they survive a dropped cache (a host's table that must follow the cache's rows keys them and clears with them itself) |
+| Example | One database (`Database`): `kv` (`ddl/kv.drift`, `STRICT`, a `meta_updated_at` trigger) with a key-value mixin read synchronously after `refresh()`, plus the cache's tables. `Database.lazy` / `.memory` / `.connect`; `$createQueryExecutor` in `platform/database{,_vm,_js}.dart` (a background isolate on native, `closeExistingInstances` for a debug hot restart, `WasmDatabase.open` over the vendored files on the web, the missing browser features logged); closed on `AppLifecycleState.detached` |
+| Where | The platform's application support folder: kept across launches (a cache folder may be purged, and the database now holds the app's own values), not shown to the user as documents are. In memory under tests and with `DISK_CACHE=false`, where the cache lasts the launch |
+
+### Versioning
+
+The database keeps drift's `schemaVersion` with stepwise `onUpgrade`
+(`database.steps.dart`, snapshots under `example/drift_schemas/app/`, the
+migration test over every version pair). It is a new lineage at version 1:
+the old standalone `messages.sqlite` (schema 3) is not migrated but
+deleted on the first launch of the new layout, by the app migrator; the
+cache refills from the server.
+
+The disposable rule is narrowed to the cache's tables:
+
+| A migration step | Fails | Outcome |
+| --- | --- | --- |
+| of the app's own tables | yes | the open fails ("Connect to database"): the data is not the server's |
+| of the cache's tables, run in `MessageCacheMigration.step` (a savepoint) | yes | held; after the steps `finish` drops the cache's tables and makes them at the current schema; `MessageCacheDropped` is told |
+| of the cache's tables | missing (`MessageCacheMigration.rebuild`) | the same drop, told without an error |
+| any | the database is newer than the build (a downgrade) | the open fails: no step leads back, and the app's tables are not dropped to make one |
+
+### Startup
+
+The example's steps, after the diagnostics journal: **Connect to database**
+(open, migrate, read the key-value values, make the cache), **Shrink
+database** (the cache trimmed to 20,000 messages; `VACUUM` at most weekly,
+its time in the key-value table), **Migrate app from previous version**
+(`AppMigrator`, keyed by the app version in the key-value table, separate
+from schema migrations: the first launch deletes the legacy cache file),
+then the rest as before; "Open the message cache" is gone, and the
+catch-up runs over the same cache. The cache is never null.
+
+### Consequences
+
+- The web app needs the vendored drift files to start at all, where it
+  used to read every chat from the server without them; their pin test is
+  what guards that.
+- The cache is in memory, not absent, under tests and `DISK_CACHE=false`.
+- A downgrade across a schema change fails the start until the app's data
+  is cleared.
+
+Rejected: the package keeping a database of its own (a host's extras per
+message would live in a second file, with no join and two migrations);
+non-modular generation (each database generates its own table classes,
+which the package's queries cannot read through); dropping the whole
+database on a failed migration (the key-value values are the app's); a
+version of the cache's tables of its own inside the host's database (a
+second version beside drift's, for tables the host already versions).

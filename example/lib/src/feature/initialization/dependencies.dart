@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/app/notification_prompt.dart';
 import 'package:chat_scroll_view_example/src/app/scrolling_surfaces.dart';
+import 'package:chat_scroll_view_example/src/common/database/database.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/initialization_context.dart'
     show InitializationContext;
@@ -83,6 +84,11 @@ class Dependencies {
 
   // --- Stores ---
 
+  /// The app database: the app's key-value values and the message cache's
+  /// tables; a file on native platforms, the browser's storage on the web,
+  /// in memory in a test or with the disk tiers off.
+  late final Database database;
+
   /// The adapter every store writes through.
   late final KeyValueStore keyValueStore;
 
@@ -113,12 +119,12 @@ class Dependencies {
   late final ChatDraftStore drafts;
 
   /// The device's copy of the chats' messages, which a chat already read
-  /// opens from without a connection and after a restart; null where there
-  /// are no files (the web, a test, disk caches off).
-  late final MessageCache? messageCache;
+  /// opens from without a connection and after a restart: tables of the
+  /// [database] (for this launch only where that is in memory).
+  late final MessageCache messageCache;
 
   /// Brings [messageCache] up to date with the server after each reconnect
-  /// (the backend's chats); null without a cache or a backend. An open
+  /// (the backend's chats); null without a backend. An open
   /// backend chat follows it.
   late final MessageCatchUp? messageCatchUp;
 

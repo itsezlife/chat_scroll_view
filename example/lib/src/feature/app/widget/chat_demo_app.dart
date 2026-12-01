@@ -178,7 +178,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         DemoStart.chat => _chat(context),
         DemoStart.chatList => ChatListScreen(
           journal: _dependencies.journal,
-          clearMessageCache: _dependencies.messageCache?.clear,
+          clearMessageCache: _dependencies.messageCache.clear,
           connection: _dependencies.connection.status,
           chat: (context, entry) => _chat(
             context,

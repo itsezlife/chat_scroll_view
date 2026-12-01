@@ -44,8 +44,8 @@ import 'package:mpx_library/testing.dart';
 /// is the one [mediaLibrary] makes, the platform's unless given.
 ///
 /// [cacheDirectory] gives the disk tiers folders (none: everything in
-/// memory), [diskCache] is their switch and [glyphCache] keeps the baked
-/// pages.
+/// memory), [databaseDirectory] the app database's (none: in memory),
+/// [diskCache] is their switch and [glyphCache] keeps the baked pages.
 InitializationEnvironment testEnvironment({
   KeyValueStore? storage,
   EmojiAssetLoader? loader,
@@ -60,11 +60,13 @@ InitializationEnvironment testEnvironment({
   MediaSaverStarter startSaver = _fakeSaver,
   MediaLibrary? Function()? mediaLibrary,
   Future<String?> Function(String name)? cacheDirectory,
+  Future<String?> Function()? databaseDirectory,
   bool diskCache = true,
   GlyphCacheStore? glyphCache,
 }) => InitializationEnvironment(
   ownsProcess: false,
   cacheDirectory: cacheDirectory,
+  databaseDirectory: databaseDirectory,
   diskCache: diskCache,
   glyphCache: () => (cache: glyphCache, artVersion: null),
   startSaver: startSaver,

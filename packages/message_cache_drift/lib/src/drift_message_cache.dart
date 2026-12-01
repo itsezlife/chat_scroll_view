@@ -2,31 +2,30 @@ import 'dart:math' as math;
 
 import 'package:content_model/content_model.dart';
 import 'package:drift/drift.dart';
-import 'package:message_cache_drift/src/message_cache_database.dart';
+import 'package:message_cache_drift/message_cache.drift.dart';
+import 'package:message_cache_drift/src/message_cache_tables.dart';
 
 /// The drift-backed [MessageCache]: messages, tombstones, complete spans,
-/// chat bounds and catch-up cursors in four SQLite tables
-/// ([MessageCacheDatabase]).
+/// chat bounds and catch-up cursors in the four tables of
+/// `message_cache.drift`, inside the host's own database.
 ///
-/// The host opens the executor for its platform (a file on native, the
-/// sqlite3 WebAssembly build on the web; drift's `drift_flutter` opens
-/// either by name) and hands it here; this package opens no file itself.
-/// [close] releases it.
+/// The host owns the database: it includes `message_cache.drift` in its
+/// `@DriftDatabase`, opens it for its platform, migrates it (the cache's part
+/// through `MessageCacheMigration`) and closes it. Its own tables, columns
+/// and indexes sit beside the cache's in the same file, an extra table keyed
+/// by (`chat_id`, `id`) included; the cache never reads or drops them.
 ///
 /// Every call that changes more than one row runs in one transaction, so a
 /// [write] (the span's messages, its tombstones and its complete span) lands
 /// whole or not at all.
 final class DriftMessageCache implements MessageCache {
-  /// A cache over [executor]. A database at an older schema is moved to the
-  /// current one step by step; one that cannot be is dropped and made anew,
-  /// and [onDropped] is told ([MessageCacheDatabase]).
-  DriftMessageCache(QueryExecutor executor, {MessageCacheDropped? onDropped})
-    : _db = MessageCacheDatabase(executor, onDropped: onDropped);
+  /// A cache over the tables [database] includes.
+  DriftMessageCache(GeneratedDatabase database)
+    : _db = database,
+      _t = MessageCacheTables(database);
 
-  final MessageCacheDatabase _db;
-
-  /// Closes the database. No call may follow.
-  Future<void> close() => _db.close();
+  final GeneratedDatabase _db;
+  final MessageCacheTables _t;
 
   @override
   Future<CachedSpan> read(CachedChatId chat, int fromId, int toId) async {
@@ -36,7 +35,7 @@ final class DriftMessageCache implements MessageCache {
     }
     return _db.transaction(() async {
       final rows =
-          await (_db.select(_db.cachedMessages)
+          await (_db.select(_t.cachedMessages)
                 ..where(
                   (m) =>
                       m.chatId.equals(chat) &
@@ -46,7 +45,7 @@ final class DriftMessageCache implements MessageCache {
                 ..orderBy([(m) => OrderingTerm.asc(m.id)]))
               .get();
       final cover =
-          await (_db.select(_db.completeSpans)
+          await (_db.select(_t.completeSpans)
                 ..where(
                   (s) =>
                       s.chatId.equals(chat) &
@@ -79,7 +78,7 @@ final class DriftMessageCache implements MessageCache {
     }
     return _db.transaction(() async {
       final given = [for (final message in messages) message.id];
-      await (_db.update(_db.cachedMessages)..where(
+      await (_db.update(_t.cachedMessages)..where(
             (m) =>
                 m.chatId.equals(chat) &
                 m.id.isBetweenValues(fromId, toId) &
@@ -103,7 +102,7 @@ final class DriftMessageCache implements MessageCache {
     _checkChat(chat);
     final list = ids.toList(growable: false);
     if (list.isEmpty) return;
-    await (_db.update(_db.cachedMessages)
+    await (_db.update(_t.cachedMessages)
           ..where((m) => m.chatId.equals(chat) & m.id.isIn(list)))
         .write(const CachedMessagesCompanion(deleted: Value(true)));
   }
@@ -112,7 +111,7 @@ final class DriftMessageCache implements MessageCache {
   Future<CachedChatBounds?> readBounds(CachedChatId chat) async {
     _checkChat(chat);
     final row = await (_db.select(
-      _db.chatBounds,
+      _t.chatBounds,
     )..where((b) => b.chatId.equals(chat))).getSingleOrNull();
     return switch (row) {
       null => null,
@@ -129,7 +128,7 @@ final class DriftMessageCache implements MessageCache {
   Future<void> writeBounds(CachedChatId chat, CachedChatBounds bounds) async {
     _checkChat(chat);
     await _db
-        .into(_db.chatBounds)
+        .into(_t.chatBounds)
         .insertOnConflictUpdate(
           ChatBoundsCompanion.insert(
             chatId: chat,
@@ -145,7 +144,7 @@ final class DriftMessageCache implements MessageCache {
   Future<String?> readCursor(CachedChatId chat) async {
     _checkChat(chat);
     final row = await (_db.select(
-      _db.catchUpCursors,
+      _t.catchUpCursors,
     )..where((c) => c.chatId.equals(chat))).getSingleOrNull();
     return row?.cursor;
   }
@@ -154,7 +153,7 @@ final class DriftMessageCache implements MessageCache {
   Future<void> writeCursor(CachedChatId chat, String cursor) async {
     _checkChat(chat);
     await _db
-        .into(_db.catchUpCursors)
+        .into(_t.catchUpCursors)
         .insertOnConflictUpdate(
           CatchUpCursorsCompanion.insert(chatId: chat, cursor: cursor),
         );
@@ -169,10 +168,10 @@ final class DriftMessageCache implements MessageCache {
           'UNION SELECT chat_id FROM chat_bounds '
           'UNION SELECT chat_id FROM catch_up_cursors',
           readsFrom: {
-            _db.cachedMessages,
-            _db.completeSpans,
-            _db.chatBounds,
-            _db.catchUpCursors,
+            _t.cachedMessages,
+            _t.completeSpans,
+            _t.chatBounds,
+            _t.catchUpCursors,
           },
         )
         .get();
@@ -184,31 +183,55 @@ final class DriftMessageCache implements MessageCache {
     _checkChat(chat);
     return _db.transaction(() async {
       await (_db.delete(
-        _db.cachedMessages,
+        _t.cachedMessages,
       )..where((m) => m.chatId.equals(chat))).go();
       await (_db.delete(
-        _db.completeSpans,
+        _t.completeSpans,
       )..where((s) => s.chatId.equals(chat))).go();
       await (_db.delete(
-        _db.chatBounds,
+        _t.chatBounds,
       )..where((b) => b.chatId.equals(chat))).go();
       await (_db.delete(
-        _db.catchUpCursors,
+        _t.catchUpCursors,
       )..where((c) => c.chatId.equals(chat))).go();
     });
   }
 
   @override
   Future<void> clear() => _db.transaction(() async {
-    await _db.delete(_db.cachedMessages).go();
-    await _db.delete(_db.completeSpans).go();
-    await _db.delete(_db.chatBounds).go();
-    await _db.delete(_db.catchUpCursors).go();
+    await _db.delete(_t.cachedMessages).go();
+    await _db.delete(_t.completeSpans).go();
+    await _db.delete(_t.chatBounds).go();
+    await _db.delete(_t.catchUpCursors).go();
   });
+
+  /// Keeps the cache within [maxMessages] rows, tombstones counted: whole
+  /// chats are cleared, the one whose newest change is oldest first, until
+  /// the rest fit. A chat is cleared whole so that what stays is still a
+  /// cache the [MessageCache] rules hold for (its spans, bounds and cursor
+  /// go with its rows); the chat reads from the server again when opened.
+  Future<void> trim({required int maxMessages}) async {
+    if (maxMessages < 0) {
+      throw ArgumentError.value(maxMessages, 'maxMessages', 'is negative');
+    }
+    final chats = await _db
+        .customSelect(
+          'SELECT chat_id, COUNT(*) AS n, MAX(updated_at) AS changed '
+          'FROM cached_messages GROUP BY chat_id ORDER BY changed ASC',
+          readsFrom: {_t.cachedMessages},
+        )
+        .get();
+    var total = chats.fold(0, (sum, row) => sum + row.read<int>('n'));
+    for (final row in chats) {
+      if (total <= maxMessages) break;
+      await clearChat(CachedChatId(row.read<String>('chat_id')));
+      total -= row.read<int>('n');
+    }
+  }
 
   Future<void> _upsert(CachedChatId chat, List<CachedMessage> messages) =>
       _db.batch(
-        (batch) => batch.insertAllOnConflictUpdate(_db.cachedMessages, [
+        (batch) => batch.insertAllOnConflictUpdate(_t.cachedMessages, [
           for (final message in messages)
             CachedMessagesCompanion.insert(
               chatId: chat,
@@ -227,7 +250,7 @@ final class DriftMessageCache implements MessageCache {
   /// finds a covering span in one row.
   Future<void> _cover(CachedChatId chat, int fromId, int toId) async {
     final touching =
-        await (_db.select(_db.completeSpans)..where(
+        await (_db.select(_t.completeSpans)..where(
               (s) =>
                   s.chatId.equals(chat) &
                   s.toId.isBiggerOrEqualValue(fromId - 1) &
@@ -239,14 +262,14 @@ final class DriftMessageCache implements MessageCache {
       lo = math.min(lo, span.fromId);
       hi = math.max(hi, span.toId);
     }
-    await (_db.delete(_db.completeSpans)..where(
+    await (_db.delete(_t.completeSpans)..where(
           (s) =>
               s.chatId.equals(chat) &
               s.fromId.isIn([for (final span in touching) span.fromId]),
         ))
         .go();
     await _db
-        .into(_db.completeSpans)
+        .into(_t.completeSpans)
         .insert(
           CompleteSpansCompanion.insert(chatId: chat, fromId: lo, toId: hi),
         );

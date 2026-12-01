@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/app/video_playback.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/app_migrator.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
@@ -79,10 +80,12 @@ final class _FailingStore implements KeyValueStore {
 /// these and nothing else.
 const _steps = [
   'Open the diagnostics journal',
+  'Connect to database',
+  'Shrink database',
+  'Migrate app from previous version',
   'Connect the backend',
   'Open the bytes store',
   'Load the stores',
-  'Open the message cache',
   'Start the media decoders',
   'Load the corpus and Giphy',
   'Follow the device',
@@ -1023,6 +1026,7 @@ void main() {
             (_) async => http.Response.bytes([1], 200),
           ),
           cacheDirectory: (name) async => '${dir.path}/$name',
+          databaseDirectory: () async => '${dir.path}/database',
           diskCache: diskCache,
         ),
       );
@@ -1090,14 +1094,13 @@ void main() {
         await fetch(dependencies);
 
         expect(dependencies.glyphCache, isNull);
-        expect(dependencies.messageCache, isNull);
         expect(await files(), isEmpty);
       },
     );
 
     test('keep the message cache in a SQLite file of its folder', () async {
       final dependencies = await create(diskCache: true);
-      final cache = dependencies.messageCache!;
+      final cache = dependencies.messageCache;
       const chat = CachedChatId('backend.1');
 
       await cache.write(chat, 0, 63, [
@@ -1111,7 +1114,42 @@ void main() {
       ]);
 
       expect((await cache.read(chat, 0, 63)).complete, isTrue);
-      expect(await files(), contains('/message_cache/messages.sqlite'));
+      expect(await files(), contains('/database/app.sqlite'));
+    });
+
+    test('keep the app database\'s values across a launch: the second is no '
+        'first launch', () async {
+      final first = await create(diskCache: true);
+      expect(
+        first.database.getKey<int>(AppMigrator.versionMajorKey),
+        AppMigrator.current.major,
+      );
+      first.dispose();
+      await first.database.close();
+
+      // The message cache file of the builds before the app database: the
+      // second launch is no first launch, so it is not looked for again.
+      final legacy = File('${dir.path}/message_cache/messages.sqlite')
+        ..createSync(recursive: true);
+      await create(diskCache: true);
+
+      expect(legacy.existsSync(), isTrue);
+    });
+
+    test('delete the message cache file of the builds before the app '
+        'database on the first launch', () async {
+      final legacy = File('${dir.path}/message_cache/messages.sqlite')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('an old cache');
+
+      final dependencies = await create(diskCache: true);
+
+      expect(legacy.existsSync(), isFalse);
+      expect(Directory('${dir.path}/message_cache').existsSync(), isFalse);
+      expect(
+        dependencies.database.getKey<int>(AppMigrator.versionMajorKey),
+        AppMigrator.current.major,
+      );
     });
   });
 

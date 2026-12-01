@@ -1,0 +1,440 @@
+{
+  "_meta": {
+    "description": "This file contains a serialized version of schema entities for drift.",
+    "version": "1.3.0"
+  },
+  "options": {
+    "store_date_time_values_as_text": false
+  },
+  "entities": [
+    {
+      "id": 0,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "cached_messages",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "chat_id",
+            "getter_name": "chatId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (chat_id <> '')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "id",
+            "getter_name": "id",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "sender",
+            "getter_name": "sender",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "created_at",
+            "getter_name": "createdAt",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "updated_at",
+            "getter_name": "updatedAt",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "deleted",
+            "getter_name": "deleted",
+            "moor_type": "bool",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT FALSE CHECK (deleted IN (0, 1))",
+            "default_dart": "const CustomExpression('FALSE')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "body",
+            "getter_name": "body",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "PRIMARY KEY(chat_id, id)"
+        ],
+        "strict": true,
+        "explicit_pk": [
+          "chat_id",
+          "id"
+        ]
+      }
+    },
+    {
+      "id": 1,
+      "references": [
+        0
+      ],
+      "type": "index",
+      "data": {
+        "on": 0,
+        "name": "cached_messages_updated",
+        "sql": "CREATE INDEX IF NOT EXISTS cached_messages_updated\n    ON cached_messages (chat_id, updated_at);",
+        "unique": false,
+        "columns": []
+      }
+    },
+    {
+      "id": 2,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "complete_spans",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "chat_id",
+            "getter_name": "chatId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (chat_id <> '')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "from_id",
+            "getter_name": "fromId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "to_id",
+            "getter_name": "toId",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (to_id >= from_id)",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "PRIMARY KEY(chat_id, from_id)"
+        ],
+        "strict": true,
+        "explicit_pk": [
+          "chat_id",
+          "from_id"
+        ]
+      }
+    },
+    {
+      "id": 3,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "chat_bounds",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "chat_id",
+            "getter_name": "chatId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (chat_id <> '')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "oldest_id",
+            "getter_name": "oldestId",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "newest_id",
+            "getter_name": "newestId",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "reached_oldest",
+            "getter_name": "reachedOldest",
+            "moor_type": "bool",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (reached_oldest IN (0, 1))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "reached_newest",
+            "getter_name": "reachedNewest",
+            "moor_type": "bool",
+            "nullable": false,
+            "customConstraints": "NOT NULL CHECK (reached_newest IN (0, 1))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "strict": true
+      }
+    },
+    {
+      "id": 4,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "catch_up_cursors",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "chat_id",
+            "getter_name": "chatId",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (chat_id <> '')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "cursor",
+            "getter_name": "cursor",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [],
+        "strict": true
+      }
+    },
+    {
+      "id": 5,
+      "references": [],
+      "type": "table",
+      "data": {
+        "name": "kv",
+        "was_declared_in_moor": true,
+        "columns": [
+          {
+            "name": "k",
+            "getter_name": "k",
+            "moor_type": "string",
+            "nullable": false,
+            "customConstraints": "NOT NULL PRIMARY KEY CHECK (k <> '')",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": [
+              "primary-key"
+            ]
+          },
+          {
+            "name": "vstring",
+            "getter_name": "vstring",
+            "moor_type": "string",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "vint",
+            "getter_name": "vint",
+            "moor_type": "int",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "vdouble",
+            "getter_name": "vdouble",
+            "moor_type": "double",
+            "nullable": true,
+            "customConstraints": "",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "vbool",
+            "getter_name": "vbool",
+            "moor_type": "bool",
+            "nullable": true,
+            "customConstraints": "CHECK (vbool IN (0, 1))",
+            "default_dart": null,
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "meta_created_at",
+            "getter_name": "metaCreatedAt",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT (strftime('%s', 'now'))",
+            "default_dart": "const CustomExpression('strftime(\\'%s\\', \\'now\\')')",
+            "default_client_dart": null,
+            "dsl_features": []
+          },
+          {
+            "name": "meta_updated_at",
+            "getter_name": "metaUpdatedAt",
+            "moor_type": "int",
+            "nullable": false,
+            "customConstraints": "NOT NULL DEFAULT (strftime('%s', 'now')) CHECK (meta_updated_at >= meta_created_at)",
+            "default_dart": "const CustomExpression('strftime(\\'%s\\', \\'now\\')')",
+            "default_client_dart": null,
+            "dsl_features": []
+          }
+        ],
+        "is_virtual": false,
+        "without_rowid": false,
+        "constraints": [
+          "CHECK((vstring IS NOT NULL)+(vint IS NOT NULL)+(vdouble IS NOT NULL)+(vbool IS NOT NULL)<= 1)"
+        ],
+        "strict": true
+      }
+    },
+    {
+      "id": 6,
+      "references": [
+        5
+      ],
+      "type": "trigger",
+      "data": {
+        "on": 5,
+        "references_in_body": [
+          5
+        ],
+        "name": "kv_meta_updated_at_trig",
+        "sql": "CREATE TRIGGER IF NOT EXISTS kv_meta_updated_at_trig AFTER UPDATE ON kv\n    BEGIN\n        UPDATE kv SET meta_updated_at = strftime('%s', 'now') WHERE k = NEW.k;\n    END;"
+      }
+    }
+  ],
+  "fixed_sql": [
+    {
+      "name": "cached_messages",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"cached_messages\" (\"chat_id\" TEXT NOT NULL CHECK (chat_id <> ''), \"id\" INTEGER NOT NULL, \"sender\" TEXT NOT NULL, \"created_at\" INTEGER NOT NULL, \"updated_at\" INTEGER NOT NULL, \"deleted\" INTEGER NOT NULL DEFAULT FALSE CHECK (deleted IN (0, 1)), \"body\" TEXT NOT NULL, PRIMARY KEY(chat_id, id)) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "cached_messages_updated",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE INDEX IF NOT EXISTS cached_messages_updated ON cached_messages (chat_id, updated_at)"
+        }
+      ]
+    },
+    {
+      "name": "complete_spans",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"complete_spans\" (\"chat_id\" TEXT NOT NULL CHECK (chat_id <> ''), \"from_id\" INTEGER NOT NULL, \"to_id\" INTEGER NOT NULL CHECK (to_id >= from_id), PRIMARY KEY(chat_id, from_id)) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "chat_bounds",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"chat_bounds\" (\"chat_id\" TEXT NOT NULL PRIMARY KEY CHECK (chat_id <> ''), \"oldest_id\" INTEGER, \"newest_id\" INTEGER, \"reached_oldest\" INTEGER NOT NULL CHECK (reached_oldest IN (0, 1)), \"reached_newest\" INTEGER NOT NULL CHECK (reached_newest IN (0, 1))) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "catch_up_cursors",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"catch_up_cursors\" (\"chat_id\" TEXT NOT NULL PRIMARY KEY CHECK (chat_id <> ''), \"cursor\" TEXT NOT NULL) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "kv",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TABLE IF NOT EXISTS \"kv\" (\"k\" TEXT NOT NULL PRIMARY KEY CHECK (k <> ''), \"vstring\" TEXT, \"vint\" INTEGER, \"vdouble\" REAL, \"vbool\" INTEGER CHECK (vbool IN (0, 1)), \"meta_created_at\" INTEGER NOT NULL DEFAULT (strftime('%s', 'now')), \"meta_updated_at\" INTEGER NOT NULL DEFAULT (strftime('%s', 'now')) CHECK (meta_updated_at >= meta_created_at), CHECK((vstring IS NOT NULL)+(vint IS NOT NULL)+(vdouble IS NOT NULL)+(vbool IS NOT NULL)<= 1)) STRICT;"
+        }
+      ]
+    },
+    {
+      "name": "kv_meta_updated_at_trig",
+      "sql": [
+        {
+          "dialect": "sqlite",
+          "sql": "CREATE TRIGGER IF NOT EXISTS kv_meta_updated_at_trig AFTER UPDATE ON kv BEGIN UPDATE kv SET meta_updated_at = strftime('%s', 'now') WHERE k = NEW.k;END"
+        }
+      ]
+    }
+  ]
+}

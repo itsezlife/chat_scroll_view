@@ -1,0 +1,54 @@
+// dart format width=80
+// ignore_for_file: type=lint
+import 'package:drift/drift.dart' as i0;
+import 'package:message_cache_drift/message_cache.drift.dart' as i1;
+import 'package:chat_scroll_view_example/src/common/database/ddl/kv.drift.dart'
+    as i2;
+
+abstract class $Database extends i0.GeneratedDatabase {
+  $Database(i0.QueryExecutor e) : super(e);
+  $DatabaseManager get managers => $DatabaseManager(this);
+  late final i1.CachedMessages cachedMessages = i1.CachedMessages(this);
+  late final i1.CompleteSpans completeSpans = i1.CompleteSpans(this);
+  late final i1.ChatBounds chatBounds = i1.ChatBounds(this);
+  late final i1.CatchUpCursors catchUpCursors = i1.CatchUpCursors(this);
+  late final i2.Kv kv = i2.Kv(this);
+  @override
+  Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
+      allSchemaEntities.whereType<i0.TableInfo<i0.Table, Object?>>();
+  @override
+  List<i0.DatabaseSchemaEntity> get allSchemaEntities => [
+    cachedMessages,
+    i1.cachedMessagesUpdated,
+    completeSpans,
+    chatBounds,
+    catchUpCursors,
+    kv,
+    i2.kvMetaUpdatedAtTrig,
+  ];
+  @override
+  i0.StreamQueryUpdateRules get streamUpdateRules =>
+      const i0.StreamQueryUpdateRules([
+        i0.WritePropagation(
+          on: i0.TableUpdateQuery.onTableName(
+            'kv',
+            limitUpdateKind: i0.UpdateKind.update,
+          ),
+          result: [i0.TableUpdate('kv', kind: i0.UpdateKind.update)],
+        ),
+      ]);
+}
+
+class $DatabaseManager {
+  final $Database _db;
+  $DatabaseManager(this._db);
+  i1.$CachedMessagesTableManager get cachedMessages =>
+      i1.$CachedMessagesTableManager(_db, _db.cachedMessages);
+  i1.$CompleteSpansTableManager get completeSpans =>
+      i1.$CompleteSpansTableManager(_db, _db.completeSpans);
+  i1.$ChatBoundsTableManager get chatBounds =>
+      i1.$ChatBoundsTableManager(_db, _db.chatBounds);
+  i1.$CatchUpCursorsTableManager get catchUpCursors =>
+      i1.$CatchUpCursorsTableManager(_db, _db.catchUpCursors);
+  i2.$KvTableManager get kv => i2.$KvTableManager(_db, _db.kv);
+}

@@ -58,12 +58,15 @@ import 'chat_perf/trace_counts_test.dart' as chat_perf_trace_counts_test;
 import 'chat_viewport_insets_test.dart' as chat_viewport_insets_test;
 import 'common/capture_media_test.dart' as capture_media_test;
 import 'common/chat_message_markdown_test.dart' as chat_message_markdown_test;
+import 'common/database/database_test.dart' as app_database_test;
 import 'common/lab_net_test.dart' as lab_net_test;
 import 'common/lab_texture_host_test.dart' as lab_texture_host_test;
 import 'common/mouse_back_button_test.dart' as mouse_back_button_test;
 import 'common/pointer_tape_test.dart' as pointer_tape_test;
 import 'common/russian_plural_test.dart' as russian_plural_test;
 import 'common/scroll_lab_glass_test.dart' as scroll_lab_glass_test;
+import 'drift/app/migration_test.dart' as app_database_migration_test;
+import 'feature/initialization/app_migrator_test.dart' as app_migrator_test;
 import 'feature/initialization/error_log_test.dart' as error_log_test;
 import 'feature/initialization/initialization_test.dart' as boot_test;
 import 'feature/initialization/initialize_dependencies_test.dart'
@@ -422,6 +425,12 @@ void main() {
   group('app/cache_directory_test.dart', cache_directory_test.main);
   group('app/drift_web_assets_test.dart', drift_web_assets_test.main);
   group('feature/initialization/error_log_test.dart', error_log_test.main);
+  group('common/database/database_test.dart', app_database_test.main);
+  group('drift/app/migration_test.dart', app_database_migration_test.main);
+  group(
+    'feature/initialization/app_migrator_test.dart',
+    app_migrator_test.main,
+  );
   group(
     'feature/initialization/listener_errors_test.dart',
     listener_errors_test.main,
