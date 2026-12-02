@@ -18,7 +18,6 @@ import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/utils/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
-import 'package:chat_scroll_view_example/src/common/widgets/measure_size.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/capabilities_switcher.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/capabilities_switcher_sheet.dart';
@@ -55,6 +54,7 @@ import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entrie
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_progress_dialog.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_back_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_copy.dart';
@@ -83,14 +83,14 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_bottom_c
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_dialogs.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_draft_preview_bubble.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_search_bar.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_search_field.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/date_separator.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_backend_error.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_row_appearance.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/scroll_to_bottom_button.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/selection_app_bar.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/side_controls/chat_side_controls.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/unread_separator.dart';
 import 'package:chat_scroll_view_example/src/features/logs/model/journal_view.dart';
@@ -237,6 +237,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// little more than a screen of rows each way.
   final MarkdownPainterCache _bodyPainters = MarkdownPainterCache(capacity: 96);
   late final ChatSelectionController _selection;
+
+  /// The actions on the selected messages, for the header.
+  late final ChatSelectionActions _selectionActions;
+
+  /// Whether the header's more-options menu is up.
+  var _optionsMenuOpen = false;
 
   /// Which messages have their spoilers revealed. The screen owns it (the
   /// facade is only given it) to turn the dust's motion off with the
@@ -490,6 +496,22 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       selection: _selection,
       messageProtected: (id) =>
           _dataSource?.getMessage(id)?.isProtected ?? false,
+    );
+    _selectionActions = ChatSelectionActions(
+      selection: _selection,
+      onSelectText: _selectTextFromBar,
+      onCopy: _copySelected,
+      canCopy: (id) => _protection.canCopy(id),
+      onEdit: _editSelectedFromBar,
+      canEdit: _canEdit,
+      onDelete: () => _handleDeleteSelected(_selection.selectedIds),
+      saveEntryOf: (ids) => _saves.selectionEntryOf(ids),
+      // A started save ends the selection, as a delete does.
+      onSave: (entry) {
+        if (_saves.saveSelection(_selection.selectedIds, entry) != null) {
+          _selection.clear();
+        }
+      },
     );
     _emojiPolicy = ValueNotifier(_currentEmojiPolicy());
     _stickersRight.addListener(_refreshEmojiPolicy);
@@ -1031,6 +1053,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _saveFeedback.dispose();
     _files.dispose();
     _protection.dispose();
+    _selectionActions.dispose();
     _selection.dispose();
     _spoilers.dispose();
     _stickersRight.removeListener(_refreshEmojiPolicy);
@@ -1950,32 +1973,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         canPop: false,
         onPopInvokedWithResult: (didPop, result) {
           if (didPop) return;
-          final isOpenSearch = search.state.maybeMap(
-            closed: (_) => false,
-            orElse: () => true,
-          );
-          if (isOpenSearch) {
-            search.close();
-          }
-          if (_messageMenu?.isPresenting ?? false) return;
-          if (_selection.isTextSelectionActive) {
-            _selection.clearTextSelection();
-            return;
-          }
-          final hasSelection = _selection.isSelectionMode;
-          if (hasSelection) {
-            _selection.clear();
-            return;
-          }
-          if (_input.isPanelVisible) {
-            unawaited(_input.handleBack());
-            return;
-          }
-          // Nothing of the chat's own is left to close: leave the chat
-          // when it was pushed over the chat list. `pop`, not `maybePop`:
-          // this scope vetoes every pop, so `maybePop` would land here again.
-          final navigator = Navigator.of(context);
-          if (navigator.canPop()) navigator.pop();
+          _runBack(ChatBackTrigger.system);
         },
         // The user's message corners (the settings), as they move.
         child: ValueListenableBuilder<double>(
@@ -2281,85 +2279,43 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             bulletins: _bulletins,
             onAttachPressed: () => unawaited(_attach.open(context)),
             onVoicePressed: () => _showNotice('Voice is not in the demo'),
-          ),
-        ),
-        // Contextual selection bar — overlays the top. [headerReserve] is
-        // driven every animation frame so the floating day header tracks the
-        // slide.
-        Positioned(
-          top: 0,
-          left: 0,
-          right: 0,
-          child: SelectionAppBar(
-            selection: _selection,
-            topInset: insets.headerReserve,
-            onSelectText: _selectTextFromBar,
-            onCopy: _copySelected,
-            canCopy: _protection.canCopy,
-            onEdit: _editSelectedFromBar,
-            canEdit: _canEdit,
-            onDelete: () => _handleDeleteSelected(_selection.selectedIds),
-            saveEntryOf: _saves.selectionEntryOf,
-            // A started save ends the selection, as a delete does.
-            onSave: (entry) {
-              if (_saves.saveSelection(_selection.selectedIds, entry) != null) {
-                _selection.clear();
-              }
-            },
-          ),
-        ),
-        Positioned(
-          top: 0,
-          left: 12,
-          right: 12,
-          child: ValueListenableBuilder<double>(
-            valueListenable: insets.chromeTop,
-            builder: (context, chromeTop, _) => ValueListenableBuilder<bool>(
-              valueListenable: search.select(
-                (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
-              ),
-              builder: (context, isOpen, _) {
-                if (!isOpen) return const SizedBox.shrink();
-                // Position against chromeTop; measure only the local pad +
-                // field into searchReserve.
-                return Padding(
-                  padding: EdgeInsets.only(top: chromeTop),
-                  child: MeasureSize(
-                    onChange: (size) => insets.setSearchReserve(size.height),
-                    child: const Padding(
-                      padding: EdgeInsets.only(top: 8),
-                      child: ChatSearchBar(),
-                    ),
-                  ),
-                );
-              },
+            searching: search.select(
+              (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
             ),
+            searchPanel: const ChatSearchPanel(),
           ),
         ),
         // The chat's header: back, the chat with its subtitle (the
         // connection's status while the app is not online), search and the
-        // more-options menu. The selection bar takes its place.
+        // more-options menu; the search field while searching, the count
+        // and the actions on them while messages are selected.
         Positioned(
           top: 0,
           left: 0,
           right: 0,
-          child: ListenableBuilder(
-            listenable: _selection,
-            builder: (context, child) =>
-                _selection.isSelectionMode ? const SizedBox.shrink() : child!,
-            child: ChatHeader(
-              title: widget.title,
-              subtitle: _headerSubtitle,
-              status: widget.dependencies.connection.status,
-              avatarColor: widget.avatarColor,
-              onBack: (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
-                  ? _leave
-                  : null,
-              onSearch: () => search.state.maybeMap(
-                closed: (_) => search.open(),
-                orElse: search.close,
+          child: ValueListenableBuilder<ChatHeaderSelection>(
+            valueListenable: _selectionActions,
+            builder: (context, selected, _) => ValueListenableBuilder<bool>(
+              valueListenable: search.select(
+                (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
               ),
-              menu: _headerMenu(),
+              builder: (context, searchOpen, _) => ChatHeader(
+                title: widget.title,
+                subtitle: _headerSubtitle,
+                status: widget.dependencies.connection.status,
+                avatarColor: widget.avatarColor,
+                onBack: _headerBack,
+                backInChat:
+                    ModalRoute.of(context)?.impliesAppBarDismissal ?? false,
+                onSearch: search.open,
+                searchOpen: searchOpen,
+                searchField: const ChatSearchField(),
+                menu: _headerMenu(),
+                onMenuOpenChanged: (open) => _optionsMenuOpen = open,
+                selectionCount: selected.count,
+                selectionActions: selected.actions,
+                selectionCapHits: _selection.capHits,
+              ),
             ),
           ),
         ),
@@ -2367,15 +2323,56 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     );
   }
 
-  /// Leaves the chat from the header's back. `pop`, not `maybePop`: the
-  /// chat's pop scope vetoes every pop to close its own chrome first, and
-  /// the header's back leaves at once.
-  Future<bool> _leave() async {
-    final navigator = Navigator.of(context);
-    if (!navigator.canPop()) return false;
-    navigator.pop();
-    return true;
+  /// What of the chat is open, for a back ([ChatBackPolicy]).
+  ChatBackState get _backState => ChatBackState(
+    optionsMenuOpen: _optionsMenuOpen,
+    keyboardOpen: _input.keyboardUp,
+    messageMenuOpen: _messageMenu?.isPresenting ?? false,
+    textSelection: _selection.isTextSelectionActive,
+    selection: _selection.isSelectionMode,
+    panelOpen: _input.isPanelVisible,
+    searchOpen: _search?.isOpen ?? false,
+  );
+
+  /// One back from [trigger]: closes the chat's innermost layer, or leaves
+  /// the chat; returns whether it left.
+  bool _runBack(ChatBackTrigger trigger) {
+    switch (ChatBackPolicy.resolve(_backState, trigger)) {
+      case ChatBackStep.closeOptionsMenu || ChatBackStep.messageMenu:
+        // Their own surfaces take the back.
+        return false;
+      case ChatBackStep.closeKeyboard:
+        FocusManager.instance.primaryFocus?.unfocus();
+        unawaited(widget.softKeyboard.hide());
+        return false;
+      case ChatBackStep.clearTextSelection:
+        _selection.clearTextSelection();
+        return false;
+      case ChatBackStep.clearSelection:
+        _selection.clear();
+        return false;
+      case ChatBackStep.closePanel:
+        unawaited(_input.handleBack());
+        return false;
+      case ChatBackStep.endSearch:
+        // The field goes with the search, and the keyboard with the field;
+        // the chat stays where the last result put it.
+        FocusManager.instance.primaryFocus?.unfocus();
+        _search?.close();
+        return false;
+      case ChatBackStep.leave:
+        // `pop`, not `maybePop`: the chat's pop scope vetoes every pop to
+        // close its own layers first, so `maybePop` would land here again.
+        final navigator = Navigator.of(context);
+        if (!navigator.canPop()) return false;
+        navigator.pop();
+        return true;
+    }
   }
+
+  /// The header's back: ends the selection or the search it shows, or
+  /// leaves.
+  Future<bool> _headerBack() async => _runBack(ChatBackTrigger.header);
 
   /// What the header says under the chat's name while online: the demo has
   /// no presence or member counts of its own, so a line of its [ChatKind].
@@ -2387,20 +2384,20 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   };
 
   /// The rows of the header's more-options menu.
-  List<ChatHeaderMenuEntry> _headerMenu() {
+  List<GlassMenuEntry> _headerMenu() {
     final tools = _debugTools();
     final dependencies = widget.dependencies;
     return [
       if (tools.isNotEmpty)
-        ChatHeaderMenuEntry(
+        GlassMenuEntry.action(
           id: 'debug',
-          icon: Icons.bug_report_outlined,
+          icon: const Icon(Icons.bug_report_outlined),
           label: 'Debug tools',
           onSelected: () => unawaited(_openDebugTools()),
         ),
-      ChatHeaderMenuEntry(
+      GlassMenuEntry.action(
         id: 'settings',
-        icon: Icons.settings_outlined,
+        icon: const Icon(Icons.settings_outlined),
         label: 'Settings',
         onSelected: () => unawaited(
           Navigator.of(context).push(
@@ -2491,12 +2488,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     ChatSearchState previous,
     ChatSearchState current,
   ) {
-    final wasOpen = previous.maybeMap(closed: (_) => false, orElse: () => true);
-    final isOpen = current.maybeMap(closed: (_) => false, orElse: () => true);
-    if (wasOpen && !isOpen) {
-      _input.insets.setSearchReserve(0);
-    }
-
     final prevPopulated = previous.mapOrNull(populated: (s) => s);
     final nextPopulated = current.mapOrNull(populated: (s) => s);
     if (nextPopulated == null) return;

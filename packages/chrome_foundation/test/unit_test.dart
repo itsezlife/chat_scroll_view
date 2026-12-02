@@ -32,6 +32,7 @@ import 'icons/chrome_icon_registry_test.dart' as chrome_icon_registry_test;
 import 'icons/chrome_icon_test.dart' as chrome_icon_test;
 import 'keyboard/surface_keyboard_test.dart' as surface_keyboard_test;
 import 'listenable/listenable_bridge_test.dart' as listenable_bridge_test;
+import 'menu/glass_menu_test.dart' as glass_menu_test;
 import 'menu/overlay_back_button_listener_test.dart'
     as overlay_back_button_listener_test;
 import 'menu/pointer_menu_aim_test.dart' as pointer_menu_aim_test;
@@ -114,6 +115,7 @@ void main() {
   group('icons/chrome_icon_test.dart', chrome_icon_test.main);
   group('keyboard/surface_keyboard_test.dart', surface_keyboard_test.main);
   group('listenable/listenable_bridge_test.dart', listenable_bridge_test.main);
+  group('menu/glass_menu_test.dart', glass_menu_test.main);
   group(
     'menu/overlay_back_button_listener_test.dart',
     overlay_back_button_listener_test.main,

@@ -9,7 +9,7 @@ import 'package:panel_presentation/panel_presentation.dart';
 /// ```text
 /// bottomPadding = composer extent + max(safe bottom, occupancy.bottom)
 /// inlineEnd     = presentation occupancy.inlineEnd   // applied in layout
-/// topPadding    = safe top + max(header bar, header reserve) + search reserve
+/// topPadding    = safe top + header bar
 /// ```
 ///
 /// The composer extent leaves out the bottom safe-area pad; the host adds the
@@ -34,13 +34,10 @@ final class ChatViewportInsets {
   }) : _composerExtent = composerExtent,
        _occupancy = occupancy,
        _safeTop = safeTop,
-       headerReserve = ValueNotifier<double>(0),
-       _chromeTop = ValueNotifier<double>(safeTop),
        _topPadding = ValueNotifier<double>(safeTop),
        _bottomPadding = ValueNotifier<double>(0),
        _inlineEnd = ValueNotifier<double>(0) {
     _publishBottom();
-    headerReserve.addListener(_publishTop);
     composerExtent.addListener(_publishBottom);
     occupancy.addListener(_publishBottom);
   }
@@ -54,31 +51,17 @@ final class ChatViewportInsets {
   final ValueListenable<PanelOccupancy> _occupancy;
   double _safeTop;
   double _safeBottom = 0;
-  double _searchReserve = 0;
   double _headerBar = 0;
   var _disposed = false;
 
-  /// Tick-driven header occupancy written by selection chrome.
-  ///
-  /// Selection UI assigns `progress × barHeight` on each animation tick.
-  /// Safe-area top is **not** included; feed that through [setSafeTop].
-  final ValueNotifier<double> headerReserve;
-
-  final ValueNotifier<double> _chromeTop;
   final ValueNotifier<double> _topPadding;
   final ValueNotifier<double> _bottomPadding;
   final ValueNotifier<double> _inlineEnd;
 
-  /// Top edge for overlay chrome that sits below the safe area / selection
-  /// bar but is not itself part of the viewport reserve.
-  ///
-  /// `safeTop + max(header bar, headerReserve)`. Search field and demo toolbar position
-  /// against this so the search reserve does not displace them.
-  ValueListenable<double> get chromeTop => _chromeTop;
-
   /// Reserved top inset for the viewport `topPadding`.
   ///
-  /// `safeTop + max(header bar, headerReserve) + searchReserve`.
+  /// `safeTop + header bar`: the header keeps its height in every mode
+  /// (the chat, the search, the message selection).
   ValueListenable<double> get topPadding => _topPadding;
 
   /// Reserved bottom inset for the viewport `bottomPadding`.
@@ -115,23 +98,10 @@ final class ChatViewportInsets {
   }
 
   /// The height of the chat's own header below the safe area, which stays
-  /// over the top of the chat while no selection bar is up.
-  ///
-  /// The selection bar slides in over the header, in the same band: the top
-  /// reserves the taller of the two ([headerReserve]), never their sum.
+  /// over the top of the chat in each of its modes.
   void setHeaderBar(double value) {
     if (_headerBar == value) return;
     _headerBar = value;
-    _publishTop();
-  }
-
-  /// Measured open-search occupancy, including its outer pad above the field.
-  ///
-  /// Zero while search chrome is closed. Does **not** include the safe top or
-  /// [headerReserve]; those are added in [topPadding] / [chromeTop].
-  void setSearchReserve(double value) {
-    if (_searchReserve == value) return;
-    _searchReserve = value;
     _publishTop();
   }
 
@@ -140,20 +110,15 @@ final class ChatViewportInsets {
   void dispose() {
     if (_disposed) return;
     _disposed = true;
-    headerReserve.removeListener(_publishTop);
     _composerExtent.removeListener(_publishBottom);
     _occupancy.removeListener(_publishBottom);
-    headerReserve.dispose();
-    _chromeTop.dispose();
     _topPadding.dispose();
     _bottomPadding.dispose();
     _inlineEnd.dispose();
   }
 
   void _publishTop() {
-    final chrome = _safeTop + math.max(_headerBar, headerReserve.value);
-    _chromeTop.value = chrome;
-    _topPadding.value = chrome + _searchReserve;
+    _topPadding.value = _safeTop + _headerBar;
   }
 
   void _publishBottom() {

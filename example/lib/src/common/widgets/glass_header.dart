@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -267,6 +268,93 @@ class _BackArrowPainter extends CustomPainter {
   @override
   bool shouldRepaint(_BackArrowPainter oldDelegate) =>
       oldDelegate.color != color || oldDelegate.mirrored != mirrored;
+}
+
+/// The back arrow that turns into a close X, [progress] 0 the arrow and 1
+/// the X: its shaft and wings turn by 135 degrees as the wings fold into a
+/// line across the shaft. Turning back ([returning]) it goes on round, by
+/// 225 degrees, rather than unwinding.
+class GlassHeaderBackMorph extends StatelessWidget {
+  /// The glyph at [progress].
+  const GlassHeaderBackMorph({
+    required this.progress,
+    this.returning = false,
+    super.key,
+  });
+
+  /// From the arrow (0) to the X (1).
+  final double progress;
+
+  /// Whether the X is turning back into the arrow.
+  final bool returning;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    painter: _BackMorphPainter(
+      IconTheme.of(context).color ??
+          ChromeThemeScope.paletteOf(context).onSurface,
+      progress: progress,
+      returning: returning,
+      mirrored: Directionality.of(context) == TextDirection.rtl,
+    ),
+  );
+}
+
+/// The morph on a 24 square, stroke 2 with round caps.
+class _BackMorphPainter extends CustomPainter {
+  const _BackMorphPainter(
+    this.color, {
+    required this.progress,
+    required this.returning,
+    required this.mirrored,
+  });
+
+  final Color color;
+  final double progress;
+  final bool returning;
+  final bool mirrored;
+
+  static const double _stroke = 2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final r = progress.clamp(0.0, 1.0);
+    canvas.save();
+    if (mirrored) {
+      canvas
+        ..translate(size.width, 0)
+        ..scale(-1, 1);
+    }
+    canvas
+      ..scale(size.width / 24)
+      ..translate(12 - 0.66, 12)
+      ..rotate(r * (returning ? -225 : 135) * math.pi / 180);
+    final paint = Paint()
+      ..color = color
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = _stroke
+      ..strokeCap = StrokeCap.round;
+    double lerp(double a, double b) => a + (b - a) * r;
+    const startY = -0.25;
+    final endY = lerp(7, 8) - (_stroke / 4) * (1 - r);
+    final startX = lerp(-7.25, 0);
+    canvas
+      ..drawLine(
+        Offset(lerp(-6.75, -8), 0),
+        Offset(8 - (_stroke / 2) * (1 - r), 0),
+        paint,
+      )
+      ..drawLine(Offset(startX, -startY), Offset(0, -endY), paint)
+      ..drawLine(Offset(startX, startY), Offset(0, endY), paint)
+      ..restore();
+  }
+
+  @override
+  bool shouldRepaint(_BackMorphPainter oldDelegate) =>
+      oldDelegate.color != color ||
+      oldDelegate.progress != progress ||
+      oldDelegate.returning != returning ||
+      oldDelegate.mirrored != mirrored;
 }
 
 /// The header's guard against a burst of taps: one action at a time.

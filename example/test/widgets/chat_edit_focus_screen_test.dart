@@ -10,6 +10,8 @@ library;
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_selection_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -72,7 +74,9 @@ void main() {
       await _frames(tester);
       expect(find.byType(ComposerView), findsNothing);
 
-      await tester.tap(find.byTooltip('Изменить'));
+      await tester.tap(
+        find.byKey(ChatHeader.actionKey(ChatSelectionActions.editId)),
+      );
       await _frames(tester, 30);
 
       final controller = _composer(tester).controller;

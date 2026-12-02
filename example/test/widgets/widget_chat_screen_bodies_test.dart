@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/static_sticker_p
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
 import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show GlassMenuRow;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -306,7 +307,7 @@ void main() {
       Future<void> flip() async {
         await tester.tap(find.byKey(ChatHeader.menuKey));
         await wait();
-        await tester.tap(find.byKey(ChatHeaderMenu.entryKey('settings')));
+        await tester.tap(find.byKey(GlassMenuRow.keyOf('settings')));
         await wait();
         await tester.tap(find.byKey(SettingsPage.largeEmojiKey));
         await tester.pump(const Duration(milliseconds: 100));

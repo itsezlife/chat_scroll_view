@@ -93,6 +93,7 @@ import 'features/chat/chat_attach_messages_test.dart'
 import 'features/chat/chat_attach_ownership_test.dart'
     as chat_attach_ownership_test;
 import 'features/chat/chat_attach_spam_test.dart' as chat_attach_spam_test;
+import 'features/chat/chat_back_policy_test.dart' as chat_back_policy_test;
 import 'features/chat/chat_body_host_test.dart' as chat_body_host_test;
 import 'features/chat/chat_body_markdown_test.dart' as chat_body_markdown_test;
 import 'features/chat/chat_bulletins_test.dart' as chat_bulletins_test;
@@ -868,6 +869,7 @@ void main() {
     'features/chat/capabilities/chat_protection_host_test.dart',
     chat_protection_host_test.main,
   );
+  group('features/chat/chat_back_policy_test.dart', chat_back_policy_test.main);
   group(
     'features/chat/chat_header_screen_test.dart',
     chat_header_screen_test.main,

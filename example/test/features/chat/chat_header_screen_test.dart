@@ -15,8 +15,10 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_p
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_search_field.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show GlassMenuRow;
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
@@ -74,7 +76,7 @@ void main() {
   Future<void> openMenuRow(WidgetTester tester, String id) async {
     await tester.tap(find.byKey(ChatHeader.menuKey));
     await settle(tester);
-    await tester.tap(find.byKey(ChatHeaderMenu.entryKey(id)));
+    await tester.tap(find.byKey(GlassMenuRow.keyOf(id)));
     await settle(tester);
   }
 
@@ -259,5 +261,151 @@ void main() {
     await tester.drag(find.byType(ListView).last, const Offset(0, -2000));
     await settle(tester);
     expect(tester.takeException(), isNull);
+  });
+
+  // --- The header's modes and the back -------------------------------------
+
+  Future<void> openChat(WidgetTester tester) async {
+    await pumpApp(tester, start: DemoStart.chatList);
+    await tester.tap(find.byKey(ChatListScreen.tileKey(0)));
+    await settle(tester);
+    expect(find.byType(WidgetChatScreen), findsOneWidget);
+  }
+
+  ChatScrollView chatView(WidgetTester tester) =>
+      tester.widget<ChatScrollView>(find.byType(ChatScrollView));
+
+  Future<void> systemBack(WidgetTester tester) async {
+    await tester.binding.handlePopRoute();
+    await settle(tester);
+  }
+
+  testWidgets('the search opens in the header with the panel in place of '
+      'the composer; in it a back lowers the keyboard, the next ends the '
+      'search where the chat stands, and only the one after leaves', (
+    tester,
+  ) async {
+    await openChat(tester);
+
+    await tester.tap(find.byKey(ChatHeader.searchKey));
+    await settle(tester);
+    expect(find.byType(ChatSearchField), findsOneWidget);
+    expect(find.byType(ChatSearchPanel), findsOneWidget);
+    expectChromeText(tester, within: find.byType(ChatHeader));
+
+    keyboard.rest(300);
+    await settle(tester);
+    final anchor = chatView(tester).controller.anchorMessageId;
+
+    await systemBack(tester);
+    expect(keyboard.hideCount, 1, reason: 'the keyboard goes first');
+    expect(find.byType(ChatSearchField), findsOneWidget);
+
+    keyboard.rest(0);
+    await settle(tester);
+    await systemBack(tester);
+    expect(find.byType(ChatSearchField), findsNothing);
+    expect(find.byType(ChatSearchPanel), findsNothing);
+    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(chatView(tester).controller.anchorMessageId, anchor);
+
+    await systemBack(tester);
+    expect(find.byType(WidgetChatScreen), findsNothing);
+  });
+
+  testWidgets("the search's back in the header ends the search, keyboard "
+      'and all; the next leaves', (tester) async {
+    await openChat(tester);
+    await tester.tap(find.byKey(ChatHeader.searchKey));
+    await settle(tester);
+    keyboard.rest(300);
+    await settle(tester);
+
+    await tester.tap(find.byKey(ChatHeader.backKey));
+    await settle(tester);
+    expect(find.byType(ChatSearchField), findsNothing);
+    expect(find.byType(WidgetChatScreen), findsOneWidget);
+
+    keyboard.rest(0);
+    await settle(tester);
+    await tester.tap(find.byKey(ChatHeader.backKey));
+    await settle(tester);
+    expect(find.byType(WidgetChatScreen), findsNothing);
+  });
+
+  testWidgets('a back ends the message selection before the chat: the '
+      'system back and the header X alike', (tester) async {
+    await openChat(tester);
+    final view = chatView(tester);
+    final selection = view.selectionController!;
+    final newest = view.dataSource.newestKnownId!;
+
+    selection.startSelection(newest);
+    await settle(tester);
+    expect(find.byKey(ChatHeader.countKey), findsOneWidget);
+    expectChromeText(tester, within: find.byType(ChatHeader));
+
+    await systemBack(tester);
+    expect(selection.isSelectionMode, isFalse);
+    expect(find.byType(WidgetChatScreen), findsOneWidget);
+
+    selection.startSelection(newest);
+    await settle(tester);
+    await tester.tap(find.byKey(ChatHeader.backKey));
+    await settle(tester);
+    expect(selection.isSelectionMode, isFalse);
+    expect(find.byType(WidgetChatScreen), findsOneWidget);
+  });
+
+  testWidgets('a selection over the search ends first, then the search', (
+    tester,
+  ) async {
+    await openChat(tester);
+    await tester.tap(find.byKey(ChatHeader.searchKey));
+    await settle(tester);
+    final view = chatView(tester);
+    view.selectionController!.startSelection(view.dataSource.newestKnownId!);
+    await settle(tester);
+    expect(find.byKey(ChatHeader.countKey), findsOneWidget);
+
+    await systemBack(tester);
+    expect(view.selectionController!.isSelectionMode, isFalse);
+    expect(find.byType(ChatSearchField), findsOneWidget);
+
+    await systemBack(tester);
+    expect(find.byType(ChatSearchField), findsNothing);
+    expect(find.byType(WidgetChatScreen), findsOneWidget);
+  });
+
+  testWidgets('a back with the menu open closes the menu, not the chat', (
+    tester,
+  ) async {
+    await openChat(tester);
+    await tester.tap(find.byKey(ChatHeader.menuKey));
+    await settle(tester);
+    expect(find.byKey(GlassMenuRow.keyOf('settings')), findsOneWidget);
+    expectChromeText(
+      tester,
+      within: find.byKey(GlassMenuRow.keyOf('settings')),
+    );
+
+    await systemBack(tester);
+    expect(find.byKey(GlassMenuRow.keyOf('settings')), findsNothing);
+    expect(find.byType(WidgetChatScreen), findsOneWidget);
+  });
+
+  testWidgets('a burst of taps on search opens one search', (tester) async {
+    await openChat(tester);
+
+    for (var i = 0; i < 4; i++) {
+      await tester.tap(find.byKey(ChatHeader.searchKey), warnIfMissed: false);
+      await tester.pump(const Duration(milliseconds: 20));
+    }
+    await settle(tester);
+
+    expect(find.byType(ChatSearchField), findsOneWidget);
+    await systemBack(tester);
+    expect(find.byType(ChatSearchField), findsNothing);
+    expect(find.byType(WidgetChatScreen), findsOneWidget);
   });
 }

@@ -308,6 +308,10 @@ _Avoid_: The platform selection menu extended, context menu (alone)
 The desktop presentation of the composer field's context menu: the reference desktop client's popup list (`PointerMenu` in `chrome_foundation`) opened at the pointer by a secondary click, with Undo, Redo, Cut, Copy, Paste, Delete, a Formatting submenu and Select All, each with a shortcut hint, greyed when it cannot apply and never hidden. It leaves the caret and selection alone, takes focus as a child of the field's node, and is chosen by the composer menu policy (`$Desktop`); the **selection menu** stays for touch.
 _Avoid_: Context menu (alone), popup (alone), right-click menu
 
+**Glass menu**:
+The menu of a control on glass (`GlassMenuAnchor` in `chrome_foundation`, [ADR 052](../adr/052-glass-menu.md)): one glass shape that starts as the control and grows into the menu, then pours back into it. It opens on a tap or on a press held on the control (`GlassMenuTrigger`), which then slides over the rows and chooses the one it lifts on. Hangs below a control at the top, stands above one at the bottom. One row runs per open; a back, Escape or a press outside closes it.
+_Avoid_: Popup menu (alone), overflow menu, a popup route for a glass control
+
 **Composer editable**:
 The composer's one editable: the package `composer_editable`, a patched copy of the framework's text field kept as a patch series over a baseline of the pinned SDK. It supplies the touch gesture matrix, the handle and magnifier motion and the toolbar fade; a host reaches it only through the composer view.
 _Avoid_: Extended text, a stock text field fallback, a second editable beside it
