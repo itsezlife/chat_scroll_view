@@ -4,6 +4,8 @@ import 'package:chrome_foundation/src/menu/chrome_menu_style.dart';
 import 'package:chrome_foundation/src/menu/classic_menu_look.dart';
 import 'package:chrome_foundation/src/menu/glass_menu_look.dart';
 import 'package:chrome_foundation/src/motion/appear_motion.dart';
+import 'package:chrome_foundation/src/motion/chrome_menu_timing.dart';
+import 'package:chrome_foundation/src/motion/motion_spec.dart';
 import 'package:chrome_foundation/src/palette/chrome_palette.dart';
 import 'package:flutter/widgets.dart';
 
@@ -49,8 +51,8 @@ abstract class ChromeMenuLook {
   /// Where the menu stands against its anchor unless a host says otherwise.
   ChromeMenuPlacement get placement;
 
-  /// How long a page of the menu takes to open or close.
-  Duration get pageDuration => const Duration(milliseconds: 300);
+  /// How a page of the menu opens and closes.
+  MotionSpec get page => ChromeMenuTiming.page;
 
   /// How long the anchor settles after the menu has gone; zero for none.
   Duration get settleDuration => Duration.zero;

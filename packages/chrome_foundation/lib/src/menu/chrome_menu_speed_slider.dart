@@ -1,0 +1,290 @@
+import 'dart:async';
+
+import 'package:chrome_foundation/src/menu/chrome_menu.dart';
+import 'package:chrome_foundation/src/menu/chrome_menu_entry.dart';
+import 'package:chrome_foundation/src/motion/chrome_menu_timing.dart';
+import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
+import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
+import 'package:chrome_foundation/src/theme/chrome_typography.dart';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/widgets.dart';
+
+/// Called as a speed slider moves: [isFinal] once the press that moved it
+/// has ended (or a tap set it).
+typedef ChromeMenuSpeedChanged =
+    void Function(double speed, {required bool isFinal});
+
+/// The arithmetic of a menu's **speed slider**: where a speed sits on the
+/// track, the stops it snaps to, and how it is written.
+abstract final class ChromeMenuSpeed {
+  /// The slowest speed.
+  static const double min = 0.2;
+
+  /// The fastest speed.
+  static const double max = 3;
+
+  /// The stops drawn on the track, which a drag or a tap snaps to.
+  static const List<double> stops = [0.5, 1, 1.5, 2, 2.5];
+
+  /// How near a dragged value snaps to a stop, as a share of the track.
+  static const double dragSnap = 0.05;
+
+  /// How near a tapped value snaps to a stop, as a share of the track.
+  static const double tapSnap = 0.1;
+
+  /// Where [speed] sits on the track, 0 to 1.
+  static double valueOf(double speed) =>
+      ((speed - min) / (max - min)).clamp(0.0, 1.0);
+
+  /// The speed at track position [value].
+  static double speedOf(double value) => min + (max - min) * value;
+
+  /// [value] snapped to a stop within [within] of it.
+  static double snap(double value, {double within = dragSnap}) {
+    for (final stop in stops) {
+      final at = valueOf(stop);
+      if ((value - at).abs() <= within) return at;
+    }
+    return value.clamp(0.0, 1.0);
+  }
+
+  /// [speed] as the slider writes it: one decimal, none for a whole number
+  /// ("1x", "1.5x").
+  static String format(double speed) {
+    final tenths = (speed * 10).round();
+    final text = tenths % 10 == 0
+        ? '${tenths ~/ 10}'
+        : '${tenths ~/ 10}.${tenths % 10}';
+    return '${text}x';
+  }
+}
+
+/// A playback **speed slider** row for a chrome menu: [height] tall, the
+/// whole row its track, filled from the start to the speed in the accent
+/// (light toward 1x, full from 2x), with thin ticks at the stops, [label] at
+/// the start and the speed at the end in bold, white over the fill.
+///
+/// A drag moves the value by the finger's travel over the row's width (it
+/// does not jump to the finger) and snaps to a stop near it; a quick tap
+/// sets the speed under the finger, snapping more loosely. A speed given
+/// from outside slides to its place. The row keeps the menu open.
+class ChromeMenuSpeedSlider extends StatefulWidget {
+  /// A slider at [speed] named [label].
+  const ChromeMenuSpeedSlider({
+    required this.speed,
+    required this.label,
+    required this.onChanged,
+    super.key,
+  });
+
+  /// The row's height.
+  static const double height = 44;
+
+  /// From the row's sides to its words.
+  static const double textInset = 20;
+
+  /// A menu row holding a slider at [speed] named [label].
+  static ChromeMenuEntry entry({
+    required double speed,
+    required String label,
+    required ChromeMenuSpeedChanged onChanged,
+  }) => ChromeMenuEntry.custom(
+    height: height,
+    builder: (context, menu) =>
+        ChromeMenuSpeedSlider(speed: speed, label: label, onChanged: onChanged),
+  );
+
+  /// The speed shown.
+  final double speed;
+
+  /// The words at the start ("Speed").
+  final String label;
+
+  /// Hears each move.
+  final ChromeMenuSpeedChanged onChanged;
+
+  @override
+  State<ChromeMenuSpeedSlider> createState() => _ChromeMenuSpeedSliderState();
+}
+
+class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _$value = AnimationController(
+    vsync: this,
+    value: ChromeMenuSpeed.valueOf(widget.speed),
+  );
+  double _dragFrom = 0;
+  double _dragDx = 0;
+
+  @override
+  void didUpdateWidget(ChromeMenuSpeedSlider oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final target = ChromeMenuSpeed.valueOf(widget.speed);
+    if (oldWidget.speed == widget.speed ||
+        (_$value.value - target).abs() < 1e-6) {
+      return;
+    }
+    final settle = ChromeMenuTiming.sliderSettle.withSpeed(
+      ChromeMotionScope.of(context).speed,
+    );
+    unawaited(
+      _$value.animateTo(target, duration: settle.duration, curve: settle.curve),
+    );
+  }
+
+  @override
+  void dispose() {
+    _$value.dispose();
+    super.dispose();
+  }
+
+  double get _width => context.size?.width ?? 1;
+
+  void _report(double value, {required bool isFinal}) {
+    _$value.value = value;
+    widget.onChanged(ChromeMenuSpeed.speedOf(value), isFinal: isFinal);
+  }
+
+  void _start(DragStartDetails details) {
+    _$value.stop();
+    _dragFrom = _$value.value;
+    _dragDx = 0;
+  }
+
+  void _update(DragUpdateDetails details) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    _dragDx += rtl ? -details.delta.dx : details.delta.dx;
+    _report(ChromeMenuSpeed.snap(_dragFrom + _dragDx / _width), isFinal: false);
+  }
+
+  void _end(DragEndDetails details) => _report(_$value.value, isFinal: true);
+
+  void _tap(TapUpDetails details) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final x = details.localPosition.dx / _width;
+    _report(
+      ChromeMenuSpeed.snap(rtl ? 1 - x : x, within: ChromeMenuSpeed.tapSnap),
+      isFinal: true,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ChromeThemeScope.paletteOf(context);
+    final colors = ChromeMenuScope.colorsOf(context);
+    final text = ChromeTypography.of(
+      context,
+    ).copyWith(fontSize: 14, fontWeight: FontWeight.w600);
+    return Semantics(
+      slider: true,
+      label: widget.label,
+      value: ChromeMenuSpeed.format(widget.speed),
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        dragStartBehavior: DragStartBehavior.down,
+        onHorizontalDragStart: _start,
+        onHorizontalDragUpdate: _update,
+        onHorizontalDragEnd: _end,
+        onTapUp: _tap,
+        child: AnimatedBuilder(
+          animation: _$value,
+          builder: (context, _) => CustomPaint(
+            size: const Size.fromHeight(ChromeMenuSpeedSlider.height),
+            painter: _SpeedPainter(
+              value: _$value.value,
+              label: widget.label,
+              textStyle: text,
+              textColor: colors?.text ?? palette.onSurface,
+              onFill: palette.onAccent,
+              light: Color.lerp(palette.accent, palette.onAccent, 0.35)!,
+              full: palette.accent,
+              direction: Directionality.of(context),
+              scaler: MediaQuery.textScalerOf(context),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _SpeedPainter extends CustomPainter {
+  _SpeedPainter({
+    required this.value,
+    required this.label,
+    required this.textStyle,
+    required this.textColor,
+    required this.onFill,
+    required this.light,
+    required this.full,
+    required this.direction,
+    required this.scaler,
+  });
+
+  final double value;
+  final String label;
+  final TextStyle textStyle;
+  final Color textColor;
+  final Color onFill;
+  final Color light;
+  final Color full;
+  final TextDirection direction;
+  final TextScaler scaler;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rtl = direction == TextDirection.rtl;
+    final speed = ChromeMenuSpeed.speedOf(value);
+    final fillColor = Color.lerp(light, full, (speed - 1).clamp(0.0, 1.0))!;
+    final fillWidth = size.width * value;
+    final fill = rtl
+        ? Rect.fromLTWH(size.width - fillWidth, 0, fillWidth, size.height)
+        : Rect.fromLTWH(0, 0, fillWidth, size.height);
+    canvas.drawRect(fill, Paint()..color = fillColor);
+
+    final tick = Paint()..color = const Color(0x33FFFFFF);
+    for (final stop in ChromeMenuSpeed.stops) {
+      final at = ChromeMenuSpeed.valueOf(stop) * size.width;
+      final x = rtl ? size.width - at : at;
+      canvas.drawRect(Rect.fromLTWH(x - 0.33, 0, 0.66, size.height), tick);
+    }
+
+    void words(String text, {required bool atStart}) {
+      TextPainter painterOf(Color color) => TextPainter(
+        text: TextSpan(
+          text: text,
+          style: textStyle.copyWith(color: color),
+        ),
+        textDirection: direction,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final plain = painterOf(textColor);
+      final startEdge = atStart != rtl;
+      final left = startEdge
+          ? ChromeMenuSpeedSlider.textInset
+          : size.width - ChromeMenuSpeedSlider.textInset - plain.width;
+      final at = Offset(left, (size.height - plain.height) / 2);
+      plain.paint(canvas, at);
+      plain.dispose();
+      // Over the fill the words are drawn again in the fill's own colour.
+      canvas
+        ..save()
+        ..clipRect(fill);
+      final over = painterOf(onFill)..paint(canvas, at);
+      over.dispose();
+      canvas.restore();
+    }
+
+    words(label, atStart: true);
+    words(ChromeMenuSpeed.format(speed), atStart: false);
+  }
+
+  @override
+  bool shouldRepaint(_SpeedPainter oldDelegate) =>
+      oldDelegate.value != value ||
+      oldDelegate.label != label ||
+      oldDelegate.textColor != textColor ||
+      oldDelegate.full != full ||
+      oldDelegate.direction != direction;
+}

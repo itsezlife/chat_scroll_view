@@ -8,6 +8,7 @@ import 'package:chrome_foundation/src/menu/chrome_menu_look.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_row.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_style.dart';
 import 'package:chrome_foundation/src/menu/overlay_back_button_listener.dart';
+import 'package:chrome_foundation/src/motion/chrome_menu_timing.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/sheet/chrome_sheet_route.dart'
     show ChromeTextRoot;
@@ -36,9 +37,8 @@ import 'package:flutter/widgets.dart';
 /// control that knows its own rectangle (a button inside a sheet).
 abstract final class ChromeMenu {
   /// How soon after the open a press inside the anchor's box closes the
-  /// menu: the second tap of a double tap on the control. Pointer timing,
-  /// which a motion speed does not stretch.
-  static const Duration doubleTapWindow = Duration(milliseconds: 300);
+  /// menu: the second tap of a double tap on the control.
+  static const Duration doubleTapWindow = ChromeMenuTiming.doubleTapWindow;
 
   /// Opens a menu of [entries] at [anchor] (global) in [look], at the look's
   /// placement unless [placement] is given. [byHold] when a held press
@@ -437,6 +437,7 @@ class _MenuViewState extends State<_MenuView> with TickerProviderStateMixin {
     value: 1,
   );
   Rect? _pageFrom;
+  Curve _pageCurve = Curves.linear;
   bool _forward = true;
 
   @override
@@ -469,8 +470,10 @@ class _MenuViewState extends State<_MenuView> with TickerProviderStateMixin {
       _pageFrom = _session.stage.menu;
       _forward = forward;
     });
+    final page = _session.look.page.withSpeed(speed);
+    _pageCurve = page.curve;
     _$page
-      ..duration = speed.scale(_session.look.pageDuration)
+      ..duration = page.duration
       ..value = 0;
     unawaited(_$page.forward().orCancel.then((_) {}, onError: (Object _) {}));
   }
@@ -499,7 +502,7 @@ class _MenuViewState extends State<_MenuView> with TickerProviderStateMixin {
       placement: session.placement,
       textDirection: Directionality.of(context),
     );
-    final t = Curves.ease.transform(_$page.value);
+    final t = _pageCurve.transform(_$page.value);
     final rect = switch (_pageFrom) {
       final from? when _$page.isAnimating => Rect.lerp(from, fitted.rect, t)!,
       _ => fitted.rect,
@@ -947,7 +950,7 @@ class ChromeMenuTrigger extends StatelessWidget {
   /// How long a press is held to open the menu: the platform's long press
   /// (400 ms on Android). Pointer timing, which a motion speed does not
   /// stretch.
-  static const Duration holdDuration = Duration(milliseconds: 400);
+  static const Duration holdDuration = ChromeMenuTiming.hold;
 
   /// The control.
   final Widget child;
