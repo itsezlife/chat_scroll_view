@@ -8,6 +8,26 @@ package is pre-1.0.
 
 ### Added
 
+- Account sync's engine and chat list. `SyncEngine` applies the account's
+  live batches by the cursor (fits, duplicate, or held past a gap for 1 s),
+  asks for the difference one at a time on launch (with the launch count
+  cutoff), the foreground after a pause (mobile only), a reconnect, a push
+  and a gap wait that ended, applies slices, and on too long reloads the
+  chat list's first page, keeps every row, tells open chats and runs each
+  cached chat's `MessageCatchUp`. Its sealed `SyncPhase` holds a
+  `ConnectionMonitor` catch-up while it catches up; failures retry with a
+  doubling wait. Every write goes through `SyncStore.apply`; followers hear
+  committed writes (`SyncCommit`, `SyncChatChanges`, `SyncEcho`). A chat an
+  update names that the list lacks is fetched by `chatsById`. `SyncPolicy`
+  presets `mobile`, `desktop` and `web`; `SyncOp` diagnostics (cursors and
+  counts only). `ChatList` is the headless chat list over it (cached first,
+  paged, per folder) and `ChatListPatch` the rule per update kind.
+- `SyncSource.difference` takes an optional `limit`: more updates than it
+  answer too long (the first difference after a launch). An implementation
+  of the seam adds the parameter; `FakeSyncSource` honours it and records
+  each request's limit, state requests, page tokens and ids asked, and
+  `SyncSourceContract` checks it.
+
 - Account sync's domain and seams (`src/sync/`). `SyncState` is the device's
   place in the account's update log; `UpdateBatch` is a batch of the log, and
   `placeAfter(local)` says whether it fits the cursor, is a duplicate or is

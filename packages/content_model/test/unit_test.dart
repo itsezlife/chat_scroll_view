@@ -52,8 +52,11 @@ import 'store/key_value_recents_store_test.dart'
     as key_value_recents_store_test;
 import 'store/loaded_stores_only_test.dart' as loaded_stores_only_test;
 import 'store/stored_content_library_test.dart' as stored_content_library_test;
+import 'sync/chat_list_patch_test.dart' as chat_list_patch_test;
+import 'sync/chat_list_test.dart' as chat_list_test;
 import 'sync/chat_summary_test.dart' as chat_summary_test;
 import 'sync/sync_application_test.dart' as sync_application_test;
+import 'sync/sync_engine_test.dart' as sync_engine_test;
 import 'sync/update_batch_test.dart' as update_batch_test;
 import 'testing/fake_collection_source_test.dart'
     as fake_collection_source_test;
@@ -145,8 +148,11 @@ void main() {
     'store/stored_content_library_test.dart',
     stored_content_library_test.main,
   );
+  group('sync/chat_list_patch_test.dart', chat_list_patch_test.main);
+  group('sync/chat_list_test.dart', chat_list_test.main);
   group('sync/chat_summary_test.dart', chat_summary_test.main);
   group('sync/sync_application_test.dart', sync_application_test.main);
+  group('sync/sync_engine_test.dart', sync_engine_test.main);
   group('sync/update_batch_test.dart', update_batch_test.main);
   group(
     'testing/fake_collection_source_test.dart',

@@ -153,6 +153,21 @@ void main() {
       },
     );
 
+    test('records the count cutoff of each difference asked', () async {
+      final start = source.current;
+      source.append([read(1), read(2)], live: false);
+
+      expect(
+        await source.difference(start, limit: 1),
+        isA<Difference$TooLong>(),
+      );
+      expect(
+        await source.difference(start, limit: 2),
+        isA<Difference$Complete>(),
+      );
+      expect(source.differenceLimits, [1, 2]);
+    });
+
     test('stops a feed: no callback after, the count drops', () {
       var batches = 0;
       final stop = source.listen(

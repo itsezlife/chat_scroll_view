@@ -9,7 +9,8 @@ import 'package:content_model/src/testing/fake_gate.dart';
 /// sends any batch as is (late, twice, out of order), and [resubscribe]
 /// plays a feed coming back after a drop. The difference answers from the
 /// log: a slice past [sliceLimit] updates, too long from before [horizon]
-/// or past [tooLongPast] updates. Requests wait at [gate], and fail with
+/// or past [tooLongPast] updates (or the request's own limit). Every
+/// request is recorded before it waits, so a test sees one in flight. Requests wait at [gate], and fail with
 /// [SyncUnreachable] while [unreachable], or with [failure] when set.
 final class FakeSyncSource implements SyncSource {
   /// An empty log at cursor 0, dated [date] (by default the start of 2026,
@@ -42,6 +43,20 @@ final class FakeSyncSource implements SyncSource {
 
   /// The state of every [difference] asked, oldest first.
   final List<SyncState> differenceRequests = [];
+
+  /// The count cutoff of every [difference] asked (null when none), in the
+  /// order of [differenceRequests].
+  final List<int?> differenceLimits = [];
+
+  /// How many times [state] was asked.
+  int stateRequests = 0;
+
+  /// The `after` token of every [chats] page asked (null for the first),
+  /// oldest first.
+  final List<PageToken?> chatPageRequests = [];
+
+  /// The ids of every [chatsById] asked, oldest first.
+  final List<Set<CachedChatId>> chatsByIdRequests = [];
 
   final List<({SyncUpdate update, int pts, DateTime date})> _$log = [];
   final Map<CachedChatId, ChatSummary> _$chats = {};
@@ -104,14 +119,16 @@ final class FakeSyncSource implements SyncSource {
 
   @override
   Future<SyncState> state() async {
+    stateRequests++;
     await _request();
     return current;
   }
 
   @override
-  Future<Difference> difference(SyncState from) async {
-    await _request();
+  Future<Difference> difference(SyncState from, {int? limit}) async {
     differenceRequests.add(from);
+    differenceLimits.add(limit);
+    await _request();
     if (from.pts > pts) {
       throw StateError('Cursor ${from.pts} is ahead of the log ($pts)');
     }
@@ -121,8 +138,10 @@ final class FakeSyncSource implements SyncSource {
         if (entry.pts > from.pts) entry,
     ];
     if (pending.isEmpty) return Difference.empty(current);
-    if (tooLongPast case final limit? when pending.length > limit) {
-      return Difference.tooLong(current);
+    for (final cutoff in [tooLongPast, limit]) {
+      if (cutoff != null && pending.length > cutoff) {
+        return Difference.tooLong(current);
+      }
     }
     if (pending.length > sliceLimit) {
       final part = pending.take(sliceLimit).toList();
@@ -137,6 +156,7 @@ final class FakeSyncSource implements SyncSource {
 
   @override
   Future<ChatListPage> chats({required int limit, PageToken? after}) async {
+    chatPageRequests.add(after);
     await _request();
     if (limit < 1) throw ArgumentError.value(limit, 'limit', 'is below 1');
     final all = [..._$chats.values]..sort(ChatSummary.compare);
@@ -153,6 +173,7 @@ final class FakeSyncSource implements SyncSource {
 
   @override
   Future<List<ChatSummary>> chatsById(Iterable<CachedChatId> ids) async {
+    chatsByIdRequests.add(ids.toSet());
     await _request();
     return [for (final id in ids.toSet()) ?_$chats[id]];
   }

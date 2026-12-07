@@ -69,7 +69,12 @@ abstract interface class SyncSource {
   /// What changed since [from], in order: [Difference.empty],
   /// [Difference.complete], [Difference.slice] (ask again from its state)
   /// or [Difference.tooLong].
-  Future<Difference> difference(SyncState from);
+  ///
+  /// With a [limit] (the count cutoff of the first difference after a
+  /// launch), more than [limit] updates since [from] answer
+  /// [Difference.tooLong] at once: past that many, reloading the chat list
+  /// costs less than listing them.
+  Future<Difference> difference(SyncState from, {int? limit});
 
   /// A page of the user's chat list, in its order: the first when [after]
   /// is null, else the page [after] names (a [ChatListPage.next] of this
