@@ -16,7 +16,7 @@ major_version = 15
 
 [db.seed]
 enabled = true
-sql_paths = ["./seed.sql", "./seeds/demo_messages.sql", "./seeds/chat_last_message_backfill.sql"]
+sql_paths = ["./seed.sql", "./seeds/demo_messages.sql", "./seeds/chat_last_message_backfill.sql", "./seeds/sync_demo.sql"]
 
 [realtime]
 enabled = true
@@ -35,6 +35,8 @@ enabled = true
 [auth]
 enabled = true
 site_url = "http://127.0.0.1:3000"
+# Account sync: each device signs in anonymously (README "Account sync").
+enable_anonymous_sign_ins = true
 
 [edge_runtime]
 enabled = true
