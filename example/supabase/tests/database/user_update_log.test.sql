@@ -4,7 +4,7 @@
 begin;
 create extension if not exists pgtap with schema extensions;
 
-select plan(49);
+select plan(50);
 
 -- Three users; a group of all three (9101) and a direct chat of two (9102).
 insert into auth.users (id) values
@@ -62,10 +62,10 @@ select results_eq(
 );
 
 select results_eq(
-  $$select user_id, (payload ->> 'mentions_me')::boolean from public.user_updates
-    where user_id between 9101 and 9103 order by user_id$$,
-  $$values (9101, false), (9102, false), (9103, true)$$,
-  'mentions_me is true for the member a MENTION span names'
+  $$select user_id, (payload ->> 'outgoing')::boolean, (payload ->> 'mentions_me')::boolean
+    from public.user_updates where user_id between 9101 and 9103 order by user_id$$,
+  $$values (9101, true, false), (9102, false, false), (9103, false, true)$$,
+  'outgoing for the sender, mentions_me for the member a MENTION span names'
 );
 
 select is(
@@ -128,11 +128,13 @@ select is(
 update public.messages set flags = flags | 2, content = '' where chat_id = 9101 and id = 2;
 
 select results_eq(
-  $$select user_id, payload -> 'ids', (payload -> 'new_top' ->> 'id')::int4
+  $$select user_id, payload -> 'ids', (payload ->> 'top_changed')::boolean,
+      (payload -> 'new_top' ->> 'id')::int4
     from public.user_updates where kind = 'delete_messages' and user_id between 9101 and 9103
     order by user_id$$,
-  $$values (9101, '[2]'::jsonb, 1), (9102, '[2]'::jsonb, 1), (9103, '[2]'::jsonb, 1)$$,
-  'a soft delete is a delete_messages for every member, with the new top message'
+  $$values (9101, '[2]'::jsonb, true, 1), (9102, '[2]'::jsonb, true, 1),
+           (9103, '[2]'::jsonb, true, 1)$$,
+  'a soft delete of the top is a delete_messages for every member, with the new top'
 );
 
 select results_eq(
@@ -372,6 +374,17 @@ select throws_ok(
 );
 
 reset role;
+
+insert into public.messages (chat_id, id, sender_id, created_at, updated_at, content)
+values (9102, 2, 9102, now(), now(), 'newer');
+update public.messages set flags = flags | 2 where chat_id = 9102 and id = 1;
+
+select results_eq(
+  $$select (payload ->> 'top_changed')::boolean, (payload -> 'new_top' ->> 'id')::int4
+    from public.user_updates where user_id = 9102 and chat_id = 9102 and kind = 'delete_messages'$$,
+  $$values (false, 2)$$,
+  'deleting a message below the top leaves the top'
+);
 
 -- --- Chats and membership -------------------------------------------------
 

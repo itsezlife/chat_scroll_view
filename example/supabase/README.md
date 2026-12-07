@@ -211,9 +211,9 @@ they are and never computes a counter itself.
 
 | `kind` | To | `payload` |
 | --- | --- | --- |
-| `new_message` | every member, the sender too (its `client_message_id` names the echo) | `{ message, mentions_me }` |
+| `new_message` | every member, the sender too (its `client_message_id` names the echo) | `{ message, outgoing, mentions_me }` |
 | `edit_message` | every member | `{ message }` |
-| `delete_messages` | every member | `{ ids, new_top }`: the chat's preview after it, or null |
+| `delete_messages` | every member | `{ ids, top_changed, new_top }`: whether the top message went, and the chat's preview after it (null when none is left) |
 | `read_inbox` | the reader | `{ max_id, still_unread_count }` |
 | `read_outbox` | each other member with a message of theirs newly read | `{ max_id }` |
 | `chat_summary` | the member (on joining, on a settings change); every member (a new title, avatar, kind or parent) | `{ dialog }` |
@@ -229,12 +229,13 @@ Unread counters are kept per message sent and deleted, and counted again on
 a read; an edit does not move them.
 
 A dialog (`load_dialogs`, `get_peer_dialogs`, `chat_summary`): `{ chat_id,
-kind, parent_id, title, avatar_url, member_count, top_message: { id,
-sender_id, created_at, kind, flags, content_preview } | null,
+kind, parent_id, title, peer_id, avatar_url, member_count, top_message: {
+id, sender_id, created_at, kind, flags, content_preview } | null,
 unread_count, unread_mentions, read_inbox_max_id, read_outbox_max_id,
 marked_unread, pinned_rank, folder, muted_until, draft, order_date }`.
-Times are Unix seconds; a message is outgoing when its `sender_id` is the
-device's user. The list is ordered by `pinned_rank`, then `order_date` (the
+A direct chat names its other member (`peer_id`) and, without a title or
+picture of its own, takes theirs. Times are Unix seconds; a top message is
+outgoing when its `sender_id` is the device's user. The list is ordered by `pinned_rank`, then `order_date` (the
 newer of the top message's and the draft's) descending, then `chat_id`
 descending.
 
@@ -244,7 +245,7 @@ descending.
 | --- | --- | --- |
 | `get_state` | `{}` | `{ user_id, pts, date }` |
 | `get_difference` | `{ pts, limit? (1–1000, 200), total_limit? }` | `{ updates, state: { pts, date }, slice, too_long }` |
-| `load_dialogs` | `{ limit? (1–500, 100), offset?: { date, chat_id } }` | `{ dialogs, next_offset, state }` |
+| `load_dialogs` | `{ limit? (1–500, 100), page_token? }` | `{ dialogs, next_page_token, state }` |
 | `get_peer_dialogs` | `{ chat_ids }` (1–100) | `{ dialogs, state }` |
 
 - `get_difference`: complete (every update after `pts`, `state` the present
@@ -255,16 +256,17 @@ descending.
   on Wi-Fi, 1000 otherwise), or it is ahead of the server. On too long a
   device reloads its chat list's first page, keeps its cached rows, and
   starts from `state`. An update is the log row as Realtime sends it.
-- `load_dialogs`: the first page has every pinned chat and up to `limit`
-  others; pass `next_offset` for the next. Its `state` comes from the same
-  snapshot: a device without a sync state starts from it.
+- `load_dialogs`: at most `limit` entries in list order; pass
+  `next_page_token` (an opaque string, null on the last page) for the next.
+  Its `state` comes from the same snapshot: a device without a sync state
+  starts from it.
 - `get_peer_dialogs`: the entries of chats an update named that the device
   has no entry for; a chat the caller is not in is left out.
 
 Errors: `unauthorized` (not signed in, or not joined), `malformed_frame`,
 `database_error` (transient). The SQL functions behind them
 (`get_state()`, `get_difference(p_pts, p_limit, p_total_limit)`,
-`load_dialogs(p_limit, p_offset_date, p_offset_chat_id)`,
+`load_dialogs(p_limit, p_page_token)`,
 `get_peer_dialogs(p_chat_ids)`) are callable as RPCs too.
 
 ### Writing

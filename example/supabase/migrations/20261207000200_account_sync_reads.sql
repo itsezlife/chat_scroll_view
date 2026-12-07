@@ -131,26 +131,27 @@ begin
 end;
 $$;
 
--- load_dialogs — a page of the caller's chat list, in its order: pinned
--- chats by rank, then the rest by order_date (the newer of the top
--- message's date and the draft's) descending, then chat id descending.
+-- load_dialogs — a page of at most [p_limit] entries of the caller's chat
+-- list, in its order: pinned chats by rank, then the rest by order_date
+-- (the newer of the top message's date and the draft's) descending, then
+-- chat id descending.
 --
--- The first page (no offset) has every pinned chat and up to [p_limit]
--- others; a next page passes the next_offset of the one before
--- ({ date, chat_id } of its last entry) and has only unpinned chats after
--- it. Answers { dialogs, next_offset (null on the last page), state }:
+-- The first page takes no token; a next page takes the next_page_token of
+-- the one before. The token is the server's cursor, opaque to a client:
+-- "p:<rank>" after a pinned chat, "d:<order_date>:<chat_id>" after another.
+-- Answers { dialogs, next_page_token (null on the last page), state }:
 -- state is the caller's pts in the same snapshot, so a device without a
 -- sync state starts from it with this list.
 --
--- A dialog: { chat_id, kind, parent_id, title, avatar_url, member_count,
--- top_message: { id, sender_id, created_at, kind, flags, content_preview }
--- | null, unread_count, unread_mentions, read_inbox_max_id,
--- read_outbox_max_id, marked_unread, pinned_rank, folder, muted_until,
--- draft: { text, …, date } | null, order_date }; times in Unix seconds.
+-- A dialog: { chat_id, kind, parent_id, title, peer_id, avatar_url,
+-- member_count, top_message: { id, sender_id, created_at, kind, flags,
+-- content_preview } | null, unread_count, unread_mentions,
+-- read_inbox_max_id, read_outbox_max_id, marked_unread, pinned_rank, folder,
+-- muted_until, draft: { text, …, date } | null, order_date }; times in Unix
+-- seconds.
 create or replace function public.load_dialogs(
   p_limit int4 default 100,
-  p_offset_date int8 default null,
-  p_offset_chat_id int4 default null
+  p_page_token text default null
 )
 returns jsonb
 language plpgsql
@@ -160,8 +161,9 @@ set search_path = ''
 as $$
 declare
   me int4 := public.require_user_id();
-  first_page boolean := p_offset_date is null;
-  pinned jsonb;
+  after_rank int4;
+  after_date int8;
+  after_chat int4;
   page jsonb;
   more boolean;
   last_entry jsonb;
@@ -169,24 +171,27 @@ begin
   if p_limit is null or p_limit < 1 or p_limit > 500 then
     raise exception 'limit must be 1 to 500' using errcode = '22023';
   end if;
-  if (p_offset_date is null) <> (p_offset_chat_id is null) then
-    raise exception 'offset takes both date and chat_id' using errcode = '22023';
+  if p_page_token ~ '^p:\d{1,9}$' then
+    after_rank := split_part(p_page_token, ':', 2)::int4;
+  elsif p_page_token ~ '^d:-?\d{1,18}:\d{1,9}$' then
+    after_date := split_part(p_page_token, ':', 2)::int8;
+    after_chat := split_part(p_page_token, ':', 3)::int4;
+  elsif p_page_token is not null then
+    raise exception 'page_token is not one of this server''s' using errcode = '22023';
   end if;
 
-  select coalesce(jsonb_agg(d.dialog order by d.pinned_rank), '[]'::jsonb)
-  into pinned
-  from public.user_dialogs(me) d
-  where first_page and d.pinned_rank is not null;
-
-  select coalesce(jsonb_agg(p.dialog order by p.order_date desc, p.chat_id desc), '[]'::jsonb),
+  select
+    coalesce(jsonb_agg(p.dialog order by p.pinned_rank nulls last, p.order_date desc, p.chat_id desc), '[]'::jsonb),
     count(*) > p_limit
   into page, more
   from (
-    select d.dialog, d.order_date, d.chat_id
+    select d.dialog, d.pinned_rank, d.order_date, d.chat_id
     from public.user_dialogs(me) d
-    where d.pinned_rank is null
-      and (first_page or (d.order_date, d.chat_id) < (p_offset_date, p_offset_chat_id))
-    order by d.order_date desc, d.chat_id desc
+    where p_page_token is null
+      or (after_rank is not null and (d.pinned_rank > after_rank or d.pinned_rank is null))
+      or (after_date is not null and d.pinned_rank is null
+        and (d.order_date, d.chat_id) < (after_date, after_chat))
+    order by d.pinned_rank nulls last, d.order_date desc, d.chat_id desc
     limit p_limit + 1
   ) p;
 
@@ -196,11 +201,12 @@ begin
   end if;
 
   return jsonb_build_object(
-    'dialogs', pinned || page,
-    'next_offset', case when more then jsonb_build_object(
-      'date', last_entry -> 'order_date',
-      'chat_id', last_entry -> 'chat_id'
-    ) end,
+    'dialogs', page,
+    'next_page_token', case
+      when not more then null
+      when last_entry ->> 'pinned_rank' is not null then 'p:' || (last_entry ->> 'pinned_rank')
+      else 'd:' || (last_entry ->> 'order_date') || ':' || (last_entry ->> 'chat_id')
+    end,
     'state', public.sync_state_json(me)
   );
 end;
@@ -238,9 +244,9 @@ $$;
 revoke execute on function public.sync_state_json(int4) from public, anon, authenticated;
 revoke execute on function public.get_state() from public, anon;
 revoke execute on function public.get_difference(int8, int4, int4) from public, anon;
-revoke execute on function public.load_dialogs(int4, int8, int4) from public, anon;
+revoke execute on function public.load_dialogs(int4, text) from public, anon;
 revoke execute on function public.get_peer_dialogs(int4[]) from public, anon;
 grant execute on function public.get_state() to authenticated;
 grant execute on function public.get_difference(int8, int4, int4) to authenticated;
-grant execute on function public.load_dialogs(int4, int8, int4) to authenticated;
+grant execute on function public.load_dialogs(int4, text) to authenticated;
 grant execute on function public.get_peer_dialogs(int4[]) to authenticated;

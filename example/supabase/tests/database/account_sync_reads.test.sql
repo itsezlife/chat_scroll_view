@@ -9,15 +9,18 @@ select plan(31);
 insert into auth.users (id) values
   ('00000000-0000-0000-0000-000000009201'),
   ('00000000-0000-0000-0000-000000009209');
-insert into public.users (id, auth_id) values
-  (9201, '00000000-0000-0000-0000-000000009201'),
-  (9202, null);
-insert into public.chats (id, kind, title) values
-  (9201, 1, 'A'), (9202, 1, 'B'), (9203, 1, 'Pinned'), (9204, 1, 'Drafted'), (9205, 1, 'E');
+insert into public.users (id, auth_id, first_name, last_name) values
+  (9201, '00000000-0000-0000-0000-000000009201', 'Sam', null),
+  (9202, null, 'Pat', 'Lee');
+insert into public.chats (id, kind, title, created_at) values
+  (9201, 1, 'A', now()), (9202, 1, 'B', now()), (9203, 1, 'Pinned', now()),
+  (9204, 1, 'Drafted', now()), (9205, 1, 'E', now()),
+  (9206, 0, null, now() - interval '10 hours');
 insert into public.chat_members (chat_id, user_id)
-select c, u from unnest(array[9201, 9202, 9203, 9204, 9205]) c, unnest(array[9201, 9202]) u;
+select c, u from unnest(array[9201, 9202, 9203, 9204, 9205, 9206]) c, unnest(array[9201, 9202]) u;
 
--- Top messages an hour apart: A newest, then B, E, Pinned, Drafted.
+-- Top messages an hour apart: A newest, then B, E, Pinned, Drafted; the
+-- direct chat (9206) has none and dates from its creation, oldest.
 insert into public.messages (chat_id, id, sender_id, created_at, updated_at, content)
 values
   (9201, 1, 9202, now() - interval '1 hour', now(), 'a'),
@@ -44,32 +47,35 @@ select results_eq(
 -- --- load_dialogs ---------------------------------------------------------
 
 select is(
-  (select jsonb_agg(d -> 'chat_id') from jsonb_array_elements(public.load_dialogs(2) -> 'dialogs') d),
-  '[9203, 9204, 9201]'::jsonb,
-  'the first page: every pinned chat, then the newest (a fresh draft counts)'
+  (select jsonb_agg(d -> 'chat_id') from jsonb_array_elements(public.load_dialogs(10) -> 'dialogs') d),
+  '[9203, 9204, 9201, 9202, 9205, 9206]'::jsonb,
+  'the list: pinned first, then the newest (a fresh draft counts), then by chat id'
 );
 
-select is(
-  public.load_dialogs(2) -> 'next_offset' -> 'chat_id',
-  '9201'::jsonb,
-  'next_offset names the page''s last entry'
+create temp table pages (n int4, token text, ids jsonb) on commit drop;
+grant all on pages to public;
+insert into pages
+select 1, p ->> 'next_page_token', (select jsonb_agg(d -> 'chat_id') from jsonb_array_elements(p -> 'dialogs') d)
+from (select public.load_dialogs(2) p) t;
+insert into pages
+select 2, p ->> 'next_page_token', (select jsonb_agg(d -> 'chat_id') from jsonb_array_elements(p -> 'dialogs') d)
+from (select public.load_dialogs(2, (select token from pages where n = 1)) p) t;
+insert into pages
+select 3, p ->> 'next_page_token', (select jsonb_agg(d -> 'chat_id') from jsonb_array_elements(p -> 'dialogs') d)
+from (select public.load_dialogs(2, (select token from pages where n = 2)) p) t;
+
+select results_eq(
+  $$select n, ids, token is null from pages order by n$$,
+  $$values (1, '[9203, 9204]'::jsonb, false), (2, '[9201, 9202]'::jsonb, false),
+           (3, '[9205, 9206]'::jsonb, true)$$,
+  'pages of at most the limit follow each other by their tokens; the last has none'
 );
 
 select is(
   (select jsonb_agg(d -> 'chat_id') from jsonb_array_elements(
-    public.load_dialogs(
-      2,
-      (public.load_dialogs(2) -> 'next_offset' ->> 'date')::int8,
-      (public.load_dialogs(2) -> 'next_offset' ->> 'chat_id')::int4
-    ) -> 'dialogs') d),
-  '[9202, 9205]'::jsonb,
-  'the next page goes on after the offset, without the pinned chats'
-);
-
-select is(
-  public.load_dialogs(2, 0, 1) -> 'next_offset',
-  'null'::jsonb,
-  'the last page has no next_offset'
+    public.load_dialogs(1, public.load_dialogs(1) ->> 'next_page_token') -> 'dialogs') d),
+  '[9204]'::jsonb,
+  'a page that ends among the pinned chats goes on past them'
 );
 
 select is(
@@ -89,10 +95,18 @@ select results_eq(
   'a dialog has the chat, its top message, the counters, pinned rank and draft'
 );
 
+select results_eq(
+  $$select d ->> 'title', (d ->> 'peer_id')::int4
+    from jsonb_array_elements(public.load_dialogs(10) -> 'dialogs') d
+    where (d ->> 'chat_id')::int4 = 9206$$,
+  $$values ('Pat Lee'::text, 9202)$$,
+  'a direct chat without a title takes its other member''s name'
+);
+
 select throws_ok(
-  $$select public.load_dialogs(10, 5, null)$$,
+  $$select public.load_dialogs(10, 'x:1')$$,
   '22023', null,
-  'an offset needs both its date and its chat'
+  'a token this server did not make is refused'
 );
 
 select throws_ok(

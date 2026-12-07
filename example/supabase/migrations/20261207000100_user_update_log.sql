@@ -213,7 +213,8 @@ $$;
 -- The chat list's entries of a user (of the chats in [p_chat_ids], or all),
 -- each with the key the list is ordered by: pinned rank first, then
 -- order_date descending (the newer of the top message and the draft), then
--- chat id descending.
+-- chat id descending. A direct chat names its other member (peer_id) and,
+-- without a title of its own, takes theirs.
 create or replace function public.user_dialogs(p_user_id int4, p_chat_ids int4[] default null)
 returns table (chat_id int4, pinned_rank int4, order_date int8, dialog jsonb)
 language sql
@@ -229,8 +230,9 @@ as $$
       'chat_id', d.chat_id,
       'kind', d.kind,
       'parent_id', d.parent_id,
-      'title', d.title,
-      'avatar_url', d.avatar_url,
+      'title', coalesce(d.title, d.peer_name),
+      'peer_id', d.peer_id,
+      'avatar_url', coalesce(d.avatar_url, d.peer_avatar_url),
       'member_count', d.member_count,
       'top_message', public.chat_top_json(d.chat_id),
       'unread_count', d.unread_count,
@@ -256,19 +258,33 @@ as $$
       public.unix_seconds(greatest(
         coalesce(clm.created_at, c.created_at),
         coalesce(cm.draft_at, '-infinity'::timestamptz)
-      )) as order_date
+      )) as order_date,
+      peer.id as peer_id,
+      nullif(coalesce(
+        nullif(trim(concat_ws(' ', peer.first_name, peer.last_name)), ''),
+        peer.username
+      ), '') as peer_name,
+      peer.avatar_url as peer_avatar_url
     from public.chat_members cm
     join public.chats c on c.id = cm.chat_id
     left join public.chat_last_message clm on clm.chat_id = cm.chat_id
+    left join lateral (
+      select u.id, u.first_name, u.last_name, u.username, u.avatar_url
+      from public.chat_members o
+      join public.users u on u.id = o.user_id
+      where c.kind = 0 and o.chat_id = cm.chat_id and o.user_id <> cm.user_id
+      order by o.user_id
+      limit 1
+    ) peer on true
     where cm.user_id = p_user_id
       and (p_chat_ids is null or cm.chat_id = any (p_chat_ids))
   ) d;
 $$;
 
 -- --- Messages -----------------------------------------------------------
--- new_message   { message, mentions_me }            to every member
+-- new_message   { message, outgoing, mentions_me }  to every member
 -- edit_message  { message }                         to every member
--- delete_messages { ids, new_top }                  to every member
+-- delete_messages { ids, top_changed, new_top }     to every member
 -- Each also carries the member's counters after it. A message sent, or
 -- deleted, moves the counters of the members it is unread for: incoming,
 -- above their read mark. The sender's other devices hear their own message
@@ -288,6 +304,7 @@ declare
   members int4[];
   mentioned int4[];
   gone public.messages;
+  new_top jsonb;
 begin
   if tg_op = 'INSERT' then
     if (new.flags & 2) <> 0 then
@@ -320,10 +337,13 @@ begin
 
     perform public.append_user_update(
       members, 'new_message', new.chat_id, new.id,
-      jsonb_build_object('message', public.message_json(new), 'mentions_me', false),
+      jsonb_build_object('message', public.message_json(new)),
       (
-        select jsonb_object_agg(u::text, jsonb_build_object('mentions_me', true))
-        from unnest(mentioned) u
+        select jsonb_object_agg(u::text, jsonb_build_object(
+          'outgoing', u = new.sender_id,
+          'mentions_me', u = any (mentioned)
+        ))
+        from unnest(members) u
       )
     );
     return null;
@@ -378,11 +398,15 @@ begin
     and cm.user_id <> gone.sender_id
     and gone.id > cm.read_inbox_max_id;
 
+  -- The top is the newest message left, so the deleted one was the top
+  -- exactly when it is newer than the top now.
+  new_top := public.chat_top_json(gone.chat_id);
   perform public.append_user_update(
     members, 'delete_messages', gone.chat_id, gone.id,
     jsonb_build_object(
       'ids', jsonb_build_array(gone.id),
-      'new_top', public.chat_top_json(gone.chat_id)
+      'top_changed', new_top is null or gone.id > (new_top ->> 'id')::int4,
+      'new_top', new_top
     )
   );
   return null;

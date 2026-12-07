@@ -28,6 +28,7 @@ function dialog(chatId: number, pinnedRank: number | null = null) {
     kind: 1,
     parent_id: null,
     title: `Chat ${chatId}`,
+    peer_id: null,
     avatar_url: null,
     member_count: 2,
     top_message: {
@@ -59,11 +60,11 @@ async function answer(
   return { status: response.status, json: await response.json() };
 }
 
-Deno.test("the first page: no offset, the server's default limit", async () => {
+Deno.test("the first page: no token, the server's default limit", async () => {
   const calls: Rpc[] = [];
   const page = {
     dialogs: [dialog(4, 1), dialog(9)],
-    next_offset: { date: 1796630400, chat_id: 9 },
+    next_page_token: "d:1796630400:9",
     state: { pts: 12, date: 1796630400 },
   };
   const { status, json } = await answer(
@@ -75,37 +76,29 @@ Deno.test("the first page: no offset, the server's default limit", async () => {
   assertEquals(json, page);
   assertEquals(calls, [{
     name: "load_dialogs",
-    args: {
-      p_limit: undefined,
-      p_offset_date: undefined,
-      p_offset_chat_id: undefined,
-    },
+    args: { p_limit: undefined, p_page_token: undefined },
   }]);
 });
 
-Deno.test("a next page passes the previous next_offset", async () => {
+Deno.test("a next page passes the previous next_page_token as it is", async () => {
   const calls: Rpc[] = [];
   await answer(
     mockSupabase({
-      data: { dialogs: [], next_offset: null, state: { pts: 1, date: 1 } },
+      data: { dialogs: [], next_page_token: null, state: { pts: 1, date: 1 } },
     }, calls),
-    { limit: 20, offset: { date: 1796630400, chat_id: 9 } },
+    { limit: 20, page_token: "p:2" },
   );
 
-  assertEquals(calls[0].args, {
-    p_limit: 20,
-    p_offset_date: 1796630400,
-    p_offset_chat_id: 9,
-  });
+  assertEquals(calls[0].args, { p_limit: 20, p_page_token: "p:2" });
 });
 
-Deno.test("rejects a fractional limit or an incomplete offset", async () => {
+Deno.test("rejects a fractional limit or a token that is not a string", async () => {
   for (
     const body of [
       { limit: 1.5 },
-      { offset: { date: 1 } },
-      { offset: { chat_id: 1 } },
-      { offset: "1:2" },
+      { page_token: 5 },
+      { page_token: "" },
+      { page_token: { date: 1, chat_id: 2 } },
     ]
   ) {
     const calls: Rpc[] = [];
@@ -114,6 +107,20 @@ Deno.test("rejects a fractional limit or an incomplete offset", async () => {
     assertEquals(json.error.slug, "malformed_frame");
     assertEquals(calls, []);
   }
+});
+
+Deno.test("a token the server did not make is malformed_frame", async () => {
+  const { json } = await answer(
+    mockSupabase({
+      error: {
+        code: "22023",
+        message: "page_token is not one of this server's",
+      },
+    }),
+    { page_token: "x:1" },
+  );
+
+  assertEquals(json.error.slug, "malformed_frame");
 });
 
 Deno.test("a limit the server refuses is malformed_frame", async () => {
