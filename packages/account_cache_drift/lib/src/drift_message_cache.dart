@@ -1,31 +1,33 @@
 import 'dart:math' as math;
 
+import 'package:account_cache_drift/account_cache.drift.dart';
+import 'package:account_cache_drift/src/account_cache_tables.dart';
 import 'package:content_model/content_model.dart';
 import 'package:drift/drift.dart';
-import 'package:message_cache_drift/message_cache.drift.dart';
-import 'package:message_cache_drift/src/message_cache_tables.dart';
 
 /// The drift-backed [MessageCache]: messages, tombstones, complete spans,
-/// chat bounds and catch-up cursors in the four tables of
-/// `message_cache.drift`, inside the host's own database.
+/// chat bounds and catch-up cursors in the four message tables of
+/// `account_cache.drift`, inside the host's own database. A
+/// `DriftSyncStore` over the same database holds one as its `messages`.
 ///
-/// The host owns the database: it includes `message_cache.drift` in its
+/// The host owns the database: it includes `account_cache.drift` in its
 /// `@DriftDatabase`, opens it for its platform, migrates it (the cache's part
-/// through `MessageCacheMigration`) and closes it. Its own tables, columns
+/// through `AccountCacheMigration`) and closes it. Its own tables, columns
 /// and indexes sit beside the cache's in the same file, an extra table keyed
 /// by (`chat_id`, `id`) included; the cache never reads or drops them.
 ///
 /// Every call that changes more than one row runs in one transaction, so a
 /// [write] (the span's messages, its tombstones and its complete span) lands
-/// whole or not at all.
+/// whole or not at all. Inside a transaction of the caller (a sync store's
+/// apply) those run as savepoints of it.
 final class DriftMessageCache implements MessageCache {
   /// A cache over the tables [database] includes.
   DriftMessageCache(GeneratedDatabase database)
     : _db = database,
-      _t = MessageCacheTables(database);
+      _t = AccountCacheTables(database);
 
   final GeneratedDatabase _db;
-  final MessageCacheTables _t;
+  final AccountCacheTables _t;
 
   @override
   Future<CachedSpan> read(CachedChatId chat, int fromId, int toId) async {

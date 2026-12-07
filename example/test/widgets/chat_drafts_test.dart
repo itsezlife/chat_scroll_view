@@ -10,7 +10,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/chat_draft_store
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_link_preview.dart';
-import 'package:content_model/content_model.dart';
+import 'package:content_model/content_model.dart' hide ChatDraft;
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart' show SizedBox;
 import 'package:flutter_test/flutter_test.dart';

@@ -1,5 +1,5 @@
-# drift_dev in modular mode, as message_cache_drift runs it: the app
-# database includes the package's `message_cache.drift`, and modular code
+# drift_dev in modular mode, as account_cache_drift runs it: the app
+# database includes the package's `account_cache.drift`, and modular code
 # imports the table classes generated there instead of generating a second,
 # incompatible copy (which `DriftMessageCache` could not read through).
 #
@@ -25,6 +25,8 @@ targets:
             dialect: sqlite
             options:
               version: "3.45"
+              # json_valid() in the account cache's CHECKs.
+              modules: [json1]
       drift_dev:modular:
         enabled: true
         generate_for:

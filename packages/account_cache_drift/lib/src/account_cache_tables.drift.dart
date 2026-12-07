@@ -2,10 +2,10 @@
 // ignore_for_file: type=lint
 import 'package:drift/drift.dart' as i0;
 import 'package:drift/src/runtime/api/runtime_api.dart' as i1;
-import 'package:message_cache_drift/message_cache.drift.dart' as i2;
+import 'package:account_cache_drift/account_cache.drift.dart' as i2;
 import 'package:drift/internal/modular.dart' as i3;
 
-mixin $MessageCacheTablesMixin on i0.DatabaseAccessor<i1.GeneratedDatabase> {
+mixin $AccountCacheTablesMixin on i0.DatabaseAccessor<i1.GeneratedDatabase> {
   i2.CachedMessages get cachedMessages => i3.ReadDatabaseContainer(
     attachedDatabase,
   ).resultSet<i2.CachedMessages>('cached_messages');
@@ -18,12 +18,18 @@ mixin $MessageCacheTablesMixin on i0.DatabaseAccessor<i1.GeneratedDatabase> {
   i2.CatchUpCursors get catchUpCursors => i3.ReadDatabaseContainer(
     attachedDatabase,
   ).resultSet<i2.CatchUpCursors>('catch_up_cursors');
-  MessageCacheTablesManager get managers => MessageCacheTablesManager(this);
+  i2.SyncState get syncState => i3.ReadDatabaseContainer(
+    attachedDatabase,
+  ).resultSet<i2.SyncState>('sync_state');
+  i2.ChatSummaries get chatSummaries => i3.ReadDatabaseContainer(
+    attachedDatabase,
+  ).resultSet<i2.ChatSummaries>('chat_summaries');
+  AccountCacheTablesManager get managers => AccountCacheTablesManager(this);
 }
 
-class MessageCacheTablesManager {
-  final $MessageCacheTablesMixin _db;
-  MessageCacheTablesManager(this._db);
+class AccountCacheTablesManager {
+  final $AccountCacheTablesMixin _db;
+  AccountCacheTablesManager(this._db);
   i2.$CachedMessagesTableManager get cachedMessages =>
       i2.$CachedMessagesTableManager(_db.attachedDatabase, _db.cachedMessages);
   i2.$CompleteSpansTableManager get completeSpans =>
@@ -32,4 +38,8 @@ class MessageCacheTablesManager {
       i2.$ChatBoundsTableManager(_db.attachedDatabase, _db.chatBounds);
   i2.$CatchUpCursorsTableManager get catchUpCursors =>
       i2.$CatchUpCursorsTableManager(_db.attachedDatabase, _db.catchUpCursors);
+  i2.$SyncStateTableManager get syncState =>
+      i2.$SyncStateTableManager(_db.attachedDatabase, _db.syncState);
+  i2.$ChatSummariesTableManager get chatSummaries =>
+      i2.$ChatSummariesTableManager(_db.attachedDatabase, _db.chatSummaries);
 }

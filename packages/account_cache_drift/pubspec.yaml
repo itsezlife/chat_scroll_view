@@ -1,7 +1,7 @@
-name: message_cache_drift
+name: account_cache_drift
 description: >
-  The drift-backed MessageCache: the chats' messages in SQLite tables a
-  host's own database includes, dropped and refilled when their migration fails.
+  The drift-backed account cache: messages, chat list and sync state in
+  SQLite tables a host's database includes, dropped together when stale.
 version: 0.1.0
 publish_to: none
 resolution: workspace
@@ -23,6 +23,7 @@ dev_dependencies:
   # The generated table classes (modular, see build.yaml), which a host's
   # generated database imports.
   drift_dev: 2.34.0
-  # MessageCacheContract is written with package:test; the tests open a
-  # host's database in memory or in a file through drift's native executor.
+  # MessageCacheContract and SyncStoreContract are written with package:test;
+  # the tests open a host's database in memory or in a file through drift's
+  # native executor.
   test: ^1.25.0

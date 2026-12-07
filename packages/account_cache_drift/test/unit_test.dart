@@ -8,10 +8,14 @@ library;
 
 import 'package:test/test.dart';
 
+import 'account_cache_migration_test.dart' as account_cache_migration_test;
+import 'chat_summary_codec_test.dart' as chat_summary_codec_test;
 import 'drift_message_cache_test.dart' as drift_message_cache_test;
-import 'message_cache_migration_test.dart' as message_cache_migration_test;
+import 'drift_sync_store_test.dart' as drift_sync_store_test;
 
 void main() {
+  group('account_cache_migration_test.dart', account_cache_migration_test.main);
+  group('chat_summary_codec_test.dart', chat_summary_codec_test.main);
   group('drift_message_cache_test.dart', drift_message_cache_test.main);
-  group('message_cache_migration_test.dart', message_cache_migration_test.main);
+  group('drift_sync_store_test.dart', drift_sync_store_test.main);
 }

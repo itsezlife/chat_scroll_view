@@ -11,6 +11,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # The account cache's tables in the app database, and the stores over them.
+  account_cache_drift:
+    path: ../packages/account_cache_drift
   attach_model:
     path: ../packages/attach_model
   attach_sheet:
@@ -55,11 +58,9 @@ dependencies:
   kv_shared_preferences:
     path: ../packages/kv_shared_preferences
   # The app database (lib/src/common/database): the key-value table, the
-  # message cache's tables, and the executors it opens on each platform (the
-  # same drift the message cache pins).
+  # account cache's tables, and the executors it opens on each platform (the
+  # same drift the account cache pins).
   drift: 2.34.0
-  message_cache_drift:
-    path: ../packages/message_cache_drift
   # The chat's media messages and link preview cards: layout, cells, hits.
   message_media:
     path: ../packages/message_media

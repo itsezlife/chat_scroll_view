@@ -1,3 +1,5 @@
+import 'package:account_cache_drift/account_cache_drift.dart'
+    show DriftSyncStore;
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
@@ -184,7 +186,9 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             messageCorners: _dependencies.messageCorners,
             clipboard: _dependencies.clipboard,
             journal: _dependencies.journal,
-            clearMessageCache: _dependencies.messageCache.clear,
+            // The whole account cache goes together: messages, chat list
+            // and sync state.
+            clearMessageCache: DriftSyncStore(_dependencies.database).reset,
           ),
           chat: (context, entry) => _chat(
             context,

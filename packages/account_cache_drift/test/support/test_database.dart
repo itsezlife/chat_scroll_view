@@ -3,12 +3,12 @@ import 'package:drift/drift.dart';
 import 'test_database.drift.dart';
 
 /// A host's database made the way a host makes one: it includes
-/// `message_cache.drift`, and a table of its own beside the cache's.
+/// `account_cache.drift`, and a table of its own beside the cache's.
 ///
 /// [schemaVersion] and [onUpgrade] stand in for the host's migrations.
 @DriftDatabase(
   include: {
-    'package:message_cache_drift/message_cache.drift',
+    'package:account_cache_drift/account_cache.drift',
     'message_extras.drift',
   },
 )
