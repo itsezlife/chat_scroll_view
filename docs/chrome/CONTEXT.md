@@ -309,7 +309,7 @@ The desktop presentation of the composer field's context menu (a component of it
 _Avoid_: Context menu (alone), popup (alone), right-click menu
 
 **Chrome menu**:
-The menu a control opens (`ChromeMenuAnchor`, `ChromeMenu.show` in `chrome_foundation`, [ADR 053](../adr/053-chrome-menu-family.md)): one headless core (entries, one gesture and dismissal policy, the anchored fit, an overlay session with its guards) under a **menu look**. It opens on a tap, or on a press held on the control (`ChromeMenuTrigger`) that slides over the rows and chooses the one it lifts on. Rows are actions, pages (a nested page with a back row), gaps, subheaders and host rows. One row runs per open; a back steps out of a page and then closes it, as Escape does; a press outside closes it and goes no further.
+The menu a control opens (`ChromeMenuAnchor`, `ChromeMenu.show` in `chrome_foundation`, [ADR 054](../adr/054-chrome-menu-family.md)): one headless core (entries, one gesture and dismissal policy, the anchored fit, an overlay session with its guards) under a **menu look**. It opens on a tap, or on a press held on the control (`ChromeMenuTrigger`) that slides over the rows and chooses the one it lifts on. Rows are actions, pages (a nested page with a back row), gaps, subheaders and host rows. One row runs per open; a back steps out of a page and then closes it, as Escape does; a press outside closes it and goes no further.
 _Avoid_: Popup menu (alone), overflow menu, a popup route for a control's menu, a menu written into one screen
 
 **Menu look**:
