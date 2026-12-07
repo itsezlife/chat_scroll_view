@@ -9,6 +9,8 @@ import 'package:attach_sheet/src/sheet/attach_sheet.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:mpx_ui/mpx_ui.dart'
+    show LibraryAlbumCover, LibraryAlbumMenu, PresentedMenu;
 
 /// The **attach panel**: the caption field and the counter send button.
 ///
@@ -774,6 +776,71 @@ abstract final class AttachMenu {
     );
     return handle.closed;
   }
+
+  /// The album switcher's list: the classic popup dropped down from the
+  /// switcher, lined up with its start.
+  static const ChromeMenuLook albumLook = ChromeMenuLook.classic(
+    placement: ChromeMenuPlacement(covers: true, align: ChromeMenuAlign.start),
+    // A row of the album list: the 30 square cover 16 in from the start,
+    // the name 12 after it, then the count.
+    style: ChromeMenuStyle(rowInset: 16, iconSize: 30, labelInset: 42),
+  );
+
+  /// Shows the albums of [menu] at the switcher (the library picker's
+  /// `albumMenu` seam): each row the album's cover, its name and its count,
+  /// in the library's order. A tap on a row, or a press slid down out of the
+  /// switcher and lifted on one, switches to it.
+  static PresentedMenu presentAlbums(
+    BuildContext context,
+    LibraryAlbumMenu menu,
+  ) {
+    SurfaceKeyboard.closeForOpen();
+    final placeholder = ChromeThemeScope.paletteOf(context).surfaceSelected;
+    return _AlbumMenu(
+      ChromeMenu.show(
+        context,
+        anchor: menu.anchor,
+        look: albumLook,
+        byHold: menu.held,
+        entries: [
+          for (final album in menu.albums)
+            ChromeMenuEntry.action(
+              id: 'attach-album-${album.id.value}',
+              label: menu.labels.titleOf(album),
+              detail: '${album.count}',
+              icon: LibraryAlbumCover(
+                album: album,
+                extent: 30,
+                placeholder: placeholder,
+              ),
+              onSelected: () => menu.onSelected(album),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+// A chrome menu as the library picker's seam sees it.
+final class _AlbumMenu implements PresentedMenu {
+  const _AlbumMenu(this.handle);
+
+  final ChromeMenuHandle handle;
+
+  @override
+  Future<void> get closed => handle.closed;
+
+  @override
+  void close() => handle.close();
+
+  @override
+  void track(Offset global) => handle.track(global);
+
+  @override
+  void release() => handle.release();
+
+  @override
+  void cancel() => handle.cancel();
 }
 
 /// The panel taking the tab bar's place while something is selected: it

@@ -19,7 +19,8 @@ sealed class ChromeMenuEntry {
   /// chosen. A [destructive] row is drawn in the destructive colour; a row
   /// that is not [enabled] is drawn faded and cannot be chosen. A [checked]
   /// row carries a check mark at its end (true), an empty slot (false) or
-  /// nothing (null).
+  /// nothing (null). A [detail] follows the label in smaller, fainter words
+  /// (an album's count after its name).
   const factory ChromeMenuEntry.action({
     required String id,
     required String label,
@@ -28,6 +29,7 @@ sealed class ChromeMenuEntry {
     bool destructive,
     bool enabled,
     bool? checked,
+    String? detail,
   }) = ChromeMenuAction;
 
   /// A row named [label] that opens [entries] as a page of their own, with a
@@ -85,6 +87,7 @@ final class ChromeMenuAction extends ChromeMenuEntry {
     this.destructive = false,
     this.enabled = true,
     this.checked,
+    this.detail,
   }) : super._();
 
   /// The row's name for a test or a host's own lookup.
@@ -92,6 +95,9 @@ final class ChromeMenuAction extends ChromeMenuEntry {
 
   /// The row's words, which name it to assistive technology too.
   final String label;
+
+  /// Words after the label, smaller and fainter; none when null.
+  final String? detail;
 
   /// What the row does. It runs as the menu starts to close.
   final VoidCallback onSelected;

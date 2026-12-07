@@ -33,7 +33,9 @@ abstract final class ClassicMenuMotion {
 /// The **classic popup** look: a raised card with rounded corners and a
 /// soft shadow, opening from its corner at the control that opened it, by
 /// [motion] (the platform family's, [ClassicMenuMotion.forPlatform], when
-/// null). The screen is not dimmed unless [dim] says so.
+/// null). The screen is not dimmed unless [dim] says so. A [palette] of its
+/// own colours the card, the rows and their custom rows (a dark popup over
+/// a dark viewer in a light app); the theme's palette when null.
 ///
 /// Its default placement drops it down from the control's end corner,
 /// covering the control ([dropDown]), and turns it up when it does not fit
@@ -47,6 +49,7 @@ final class ClassicMenuLook extends ChromeMenuLook {
     this.motion,
     this.cornerRadius = 12,
     this.dim = 0,
+    this.palette,
   });
 
   /// Over the control, its top end corner on the control's, turned up when
@@ -75,17 +78,27 @@ final class ClassicMenuLook extends ChromeMenuLook {
   /// How dark the screen behind the open popup is (black at this opacity).
   final double dim;
 
+  /// The popup's own palette; the theme's when null.
+  final ChromePalette? palette;
+
   /// The motion this look plays on the running platform.
   AppearMotion get motionNow =>
       motion ?? ClassicMenuMotion.forPlatform(defaultTargetPlatform);
 
   @override
   ChromeMenuColors colorsOf(ChromePalette palette) =>
-      ChromeMenuColors.classic(palette);
+      ChromeMenuColors.classic(this.palette ?? palette);
 
   @override
-  Widget buildMenu(BuildContext context, ChromeMenuStage stage, Widget rows) =>
-      _ClassicMenuView(look: this, stage: stage, rows: rows);
+  Widget buildMenu(BuildContext context, ChromeMenuStage stage, Widget rows) {
+    final view = _ClassicMenuView(look: this, stage: stage, rows: rows);
+    // The rows are built under the view, so a custom row (the speed
+    // slider) reads the popup's palette, not the screen's.
+    return switch (palette) {
+      final palette? => ChromeThemeScope(palette: palette, child: view),
+      null => view,
+    };
+  }
 }
 
 class _ClassicMenuView extends StatefulWidget {

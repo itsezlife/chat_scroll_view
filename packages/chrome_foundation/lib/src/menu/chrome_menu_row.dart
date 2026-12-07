@@ -23,6 +23,7 @@ class ChromeMenuRow extends StatelessWidget {
     required this.onTap,
     this.icon,
     this.trailing,
+    this.detail,
     this.destructive = false,
     this.enabled = true,
     this.hit,
@@ -39,6 +40,7 @@ class ChromeMenuRow extends StatelessWidget {
     this.hit,
     this.marked,
   }) : label = action.label,
+       detail = action.detail,
        icon = action.icon,
        trailing = switch (action.checked) {
          null => null,
@@ -57,6 +59,7 @@ class ChromeMenuRow extends StatelessWidget {
     this.hit,
     this.marked,
   }) : label = page.label,
+       detail = null,
        icon = page.icon,
        trailing = page.trailing,
        destructive = false,
@@ -70,6 +73,10 @@ class ChromeMenuRow extends StatelessWidget {
 
   /// The row's words.
   final String label;
+
+  /// Words after the label, smaller and fainter (40% of the label's
+  /// colour).
+  final String? detail;
 
   /// The row's glyph.
   final Widget? icon;
@@ -119,15 +126,43 @@ class ChromeMenuRow extends StatelessWidget {
               ),
             ),
             Expanded(
-              child: Text(
-                label,
-                maxLines: 1,
-                softWrap: false,
-                overflow: TextOverflow.ellipsis,
-                style: ChromeTypography.of(
-                  context,
-                ).copyWith(fontSize: style.fontSize, color: color),
-              ),
+              child: switch (detail) {
+                null => Text(
+                  label,
+                  maxLines: 1,
+                  softWrap: false,
+                  overflow: TextOverflow.ellipsis,
+                  style: ChromeTypography.of(
+                    context,
+                  ).copyWith(fontSize: style.fontSize, color: color),
+                ),
+                // The label gives way first: the detail (a count) is short.
+                final detail => Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        label,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: ChromeTypography.of(
+                          context,
+                        ).copyWith(fontSize: style.fontSize, color: color),
+                      ),
+                    ),
+                    SizedBox(width: style.detailGap),
+                    Text(
+                      detail,
+                      maxLines: 1,
+                      softWrap: false,
+                      style: ChromeTypography.of(context).copyWith(
+                        fontSize: style.detailFontSize,
+                        color: color.withValues(alpha: color.a * 0.4),
+                      ),
+                    ),
+                  ],
+                ),
+              },
             ),
             if (trailing case final trailing?)
               Padding(
@@ -154,7 +189,10 @@ class ChromeMenuRow extends StatelessWidget {
     return Semantics(
       button: true,
       enabled: enabled,
-      label: label,
+      label: switch (detail) {
+        final detail? => '$label, $detail',
+        null => label,
+      },
       excludeSemantics: true,
       child: Opacity(
         opacity: enabled ? 1 : style.disabledOpacity,
