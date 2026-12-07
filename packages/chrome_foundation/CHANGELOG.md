@@ -6,6 +6,18 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (menus over another theme, row details)
+
+- `ClassicMenuLook.palette` (and `ChromeMenuLook.classic(palette:)`): a
+  popup's own palette for its card, rows and custom rows, such as a dark
+  popup over a dark viewer in a light app. Without it the popup takes the
+  theme's palette, as before.
+- `ChromeMenuEntry.action(detail:)`: smaller, fainter words after a row's
+  label (an album's count after its name), at
+  `ChromeMenuStyle.detailFontSize` (13) and `detailGap` (8) from the label,
+  in the label's colour at 40%. The menu measures them in its width, and the
+  row's semantics label reads "label, detail".
+
 ### Changed (the chrome menu family)
 
 - **Breaking:** the glass menu is now the glass look of one menu family,

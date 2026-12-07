@@ -133,13 +133,9 @@ glass is built for it.
   `ChromeMenuTrigger`, `ChromeMenuEntry`, `ChromeMenuStyle`,
   `GlassMenuLook.hangFrom` / `standOn`, `ChromeMenuRow`. `GlassMenuMotion`
   stays (its `hold` and `doubleTapWindow` moved to `ChromeMenuTiming`).
-- Listed, not converted (they live in mpx, which this repo pins):
-  - the media viewer's ⋮ and its video settings menu (`mpx_ui`
-    `ViewerChromeOverlay`, a plain container): mpx needs a menu seam
-    (`ViewerChrome` handing the actions and the anchor rectangle to a host
-    builder) before `chat_ui` can open the classic menu there with the speed
-    slider and the five preset rows;
-  - the library picker's album switcher (`mpx_ui` `LibraryAlbumSwitcher`).
+- Converted through mpx menu seams (amendment 2026-12-08 below): the media
+  viewer's ⋮ and its video settings menu, and the library picker's album
+  switcher.
 - Listed, not converted (no behaviour behind them yet): the composer send
   button's held options (the reference now opens a send preview with an
   options list; the outbox has no silent or scheduled send to run), the chat
@@ -149,3 +145,34 @@ glass is built for it.
   slide and the card resizes), a swipe right to go back, the classic header
   button's press-and-drag-down open, `ItemOptions`' blur and anchor redraw
   above the dim.
+
+## Amendment 2026-12-08: the viewer's menus and the album list
+
+mpx now has menu seams (its ADR 0006 and 0011, amendments 2026-12-08):
+`ViewerChrome.presentMenu` hands a host the viewer's overflow menu
+(`ViewerMoreMenu`) or video settings (`ViewerSettingsMenu` with
+`ViewerVideoSettings`: the speed as a listenable, the speed rule, the
+qualities), and `LibraryPicker.albumMenu` the album list
+(`LibraryAlbumMenu`), each with the control's rectangle; the host returns a
+`PresentedMenu`, and mpx keeps one up at a time, holds the viewer's controls
+while it is up and closes it when they hide or the item changes. A press
+dragged down out of the control opens the menu held: mpx forwards it to
+`track` / `release`, the classic header button's press-and-drag-down open,
+which this family had not ported yet.
+
+| Site | Look | Rows |
+| --- | --- | --- |
+| Viewer ⋮ (`chat_ui` `ChatViewerMenu`) | classic, its own dark palette (card `F9222222`, rows `FAFAFA`, gap band `181818`, accent `6BB6F9`), drop-down over the button | the item's menu actions with their icons |
+| Viewer video settings (`ChatViewerMenu`) | as above | `ChromeMenuSpeedSlider`, a gap, then the five named speeds (0.2, 0.5, 1, 1.5, 2) with the speed playing checked, or a Quality subheader and the qualities with the one playing checked when there are two or more. The slider keeps the menu open and sets the speed (settled by the policy's rule) as it moves; a speed or a quality closes it |
+| Attach album switcher (`attach_sheet` `AttachMenu.presentAlbums`) | classic, theme palette, drop-down at the switcher's start | per album: its 30 cover 16 in, the name 12 after it, the count after the name in 13 at 40% |
+
+For these the family gained `ClassicMenuLook.palette` (a popup over a
+surface of another theme) and `ChromeMenuEntry.action(detail:)` (the
+count after the name).
+
+Not done: the ⋮ menu's Save to gallery → download quality page. The chat's
+viewer offers no qualities (no host passes `qualitiesOf`), and the actions
+carry no download qualities; the page needs both before it means anything.
+The opening hold plays the long-press feedback (`byHold`), where the
+reference's classic drag-down plays none.
+

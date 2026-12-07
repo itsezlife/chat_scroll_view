@@ -18,6 +18,8 @@ final class ChromeMenuStyle {
     this.subheaderHeight = 34,
     this.subheaderFontSize = 14,
     this.checkSize = 22,
+    this.detailFontSize = 13,
+    this.detailGap = 8,
     this.minWidth = 196,
     this.maxWidth = double.infinity,
     this.screenMargin = 8,
@@ -59,6 +61,12 @@ final class ChromeMenuStyle {
   /// The check mark's slot at the end of a row that has one.
   final double checkSize;
 
+  /// The font size of a row's detail (the words after its label).
+  final double detailFontSize;
+
+  /// From a row's label to its detail.
+  final double detailGap;
+
   /// The narrowest the menu gets.
   final double minWidth;
 
@@ -83,6 +91,8 @@ final class ChromeMenuStyle {
     double? subheaderHeight,
     double? subheaderFontSize,
     double? checkSize,
+    double? detailFontSize,
+    double? detailGap,
     double? minWidth,
     double? maxWidth,
     double? screenMargin,
@@ -98,6 +108,8 @@ final class ChromeMenuStyle {
     subheaderHeight: subheaderHeight ?? this.subheaderHeight,
     subheaderFontSize: subheaderFontSize ?? this.subheaderFontSize,
     checkSize: checkSize ?? this.checkSize,
+    detailFontSize: detailFontSize ?? this.detailFontSize,
+    detailGap: detailGap ?? this.detailGap,
     minWidth: minWidth ?? this.minWidth,
     maxWidth: maxWidth ?? this.maxWidth,
     screenMargin: screenMargin ?? this.screenMargin,
@@ -117,6 +129,8 @@ final class ChromeMenuStyle {
       other.subheaderHeight == subheaderHeight &&
       other.subheaderFontSize == subheaderFontSize &&
       other.checkSize == checkSize &&
+      other.detailFontSize == detailFontSize &&
+      other.detailGap == detailGap &&
       other.minWidth == minWidth &&
       other.maxWidth == maxWidth &&
       other.screenMargin == screenMargin &&
@@ -134,6 +148,8 @@ final class ChromeMenuStyle {
     subheaderHeight,
     subheaderFontSize,
     checkSize,
+    detailFontSize,
+    detailGap,
     minWidth,
     maxWidth,
     screenMargin,

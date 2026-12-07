@@ -566,9 +566,14 @@ class _MenuViewState extends State<_MenuView> with TickerProviderStateMixin {
     ).copyWith(fontSize: style.fontSize);
     final scaler = MediaQuery.textScalerOf(context);
     final direction = Directionality.of(context);
-    double labelWidth(String label) {
+    double labelWidth(String label, {double? fontSize}) {
       final painter = TextPainter(
-        text: TextSpan(text: label, style: textStyle),
+        text: TextSpan(
+          text: label,
+          style: fontSize == null
+              ? textStyle
+              : textStyle.copyWith(fontSize: fontSize),
+        ),
         textDirection: direction,
         textScaler: scaler,
         maxLines: 1,
@@ -587,9 +592,13 @@ class _MenuViewState extends State<_MenuView> with TickerProviderStateMixin {
     }
     for (final entry in page.entries) {
       switch (entry) {
-        case ChromeMenuAction(:final label, :final checked):
+        case ChromeMenuAction(:final label, :final checked, :final detail):
           final check = checked == null ? 0 : style.checkSize + 8;
-          width = math.max(width, rowExtra + labelWidth(label) + check);
+          final after = detail == null
+              ? 0
+              : style.detailGap +
+                    labelWidth(detail, fontSize: style.detailFontSize);
+          width = math.max(width, rowExtra + labelWidth(label) + after + check);
           height += style.rowHeight;
         case ChromeMenuPage(:final label, :final trailing):
           final end = trailing == null ? 0 : style.checkSize * 2;
