@@ -94,9 +94,10 @@ sealed class ChromeStrokeGlyph {
   /// [ChromeStrokeGlyph.polylines] with as many strokes, stroke for stroke as
   /// many points) move point by point: a hand-drawn morph stays exact. Any
   /// other pair is resampled: every contour becomes a polyline of
-  /// [morphSamples] points evenly spaced along it, contours are paired by
-  /// nearest centre, and a contour without a partner shrinks into its own
-  /// centre or grows out of it. [b]'s grid wins; [a] is scaled onto it.
+  /// [morphSamples] points evenly spaced along it, contours are paired
+  /// longest first with the one nearest in centre and in length, and a
+  /// contour without a partner shrinks into its own centre or grows out of
+  /// it. [b]'s grid wins; [a] is scaled onto it.
   // ignore: prefer_constructors_over_static_methods
   static ChromeStrokeGlyph lerp(
     ChromeStrokeGlyph a,
@@ -153,11 +154,14 @@ sealed class ChromeStrokeGlyph {
     return true;
   }
 
-  // Pairs contours by nearest centre, greedily (an icon has a handful), and
-  // lets an unpaired one collapse into, or grow out of, its own centre. A
-  // greedy pairing is not optimal; it only has to keep a contour from
-  // flying across the glyph while a near one is free, and with a handful of
-  // contours it does.
+  // Pairs contours greedily (an icon has a handful), the longest first, each
+  // with the free contour nearest in centre and in length, and lets an
+  // unpaired one collapse into, or grow out of, its own centre. Longest
+  // first, because by centre alone a glyph's outline (a face's circle)
+  // pairs with whatever small mark sits at the other glyph's centre (a
+  // key's dot), and the outline shrinks to a dot mid-morph while the other
+  // outline grows from nothing. Greedy is not optimal; it only has to keep
+  // big shapes on big shapes and marks near marks, and it does.
   static List<List<Offset>> _morphSampled(
     List<List<Offset>> from,
     List<List<Offset>> to,
@@ -165,24 +169,33 @@ sealed class ChromeStrokeGlyph {
   ) {
     final fromCentres = [for (final c in from) _centre(c)];
     final toCentres = [for (final c in to) _centre(c)];
+    final fromLengths = [for (final c in from) _length(c)];
+    final toLengths = [for (final c in to) _length(c)];
+    final order = List<int>.generate(from.length, (i) => i)
+      ..sort((a, b) => fromLengths[b].compareTo(fromLengths[a]));
     final freeTo = List<bool>.filled(to.length, true);
     final result = <List<Offset>>[];
-    for (var i = 0; i < from.length; i++) {
+    for (final i in order) {
       var best = -1;
-      var bestDistance = double.infinity;
+      var bestCost = double.infinity;
       for (var j = 0; j < to.length; j++) {
         if (!freeTo[j]) continue;
-        final distance = (fromCentres[i] - toCentres[j]).distanceSquared;
-        if (distance < bestDistance) {
+        // A quarter of the length difference weighs as much as that much
+        // distance between centres: a circle of the full grid and a dot are
+        // far apart even when they share a centre.
+        final dLength = (fromLengths[i] - toLengths[j]) / 4;
+        final cost =
+            (fromCentres[i] - toCentres[j]).distanceSquared + dLength * dLength;
+        if (cost < bestCost) {
           best = j;
-          bestDistance = distance;
+          bestCost = cost;
         }
       }
       final target = best < 0
           ? List<Offset>.filled(from[i].length, fromCentres[i])
           : to[best];
       if (best >= 0) freeTo[best] = false;
-      result.add(_lerpPoints(from[i], target, t));
+      result.add(_lerpPoints(from[i], _aligned(from[i], target), t));
     }
     for (var j = 0; j < to.length; j++) {
       if (!freeTo[j]) continue;
@@ -191,6 +204,62 @@ sealed class ChromeStrokeGlyph {
       );
     }
     return result;
+  }
+
+  // A closed contour has no natural first point: its samples start wherever
+  // its path data does (a circle at its right, a rounded rectangle at its
+  // top left). Mixed point by point from different starts, the points cut
+  // across the shape and it shrinks mid-morph. So [target]'s loop is turned
+  // (and, if that fits better, reversed) to line up with [from]'s before the
+  // mix. An open contour keeps its ends but may run either way (a stroke
+  // drawn backwards is the same stroke): it is reversed when that fits
+  // better, or a chevron flipping over would cross itself mid-morph.
+  static List<Offset> _aligned(List<Offset> from, List<Offset> target) {
+    bool closed(List<Offset> c) =>
+        c.length > 2 && (c.first - c.last).distanceSquared < 1e-6;
+    if (from.length != target.length) return target;
+    if (!closed(from) || !closed(target)) {
+      double cost(List<Offset> to) {
+        var sum = 0.0;
+        for (var i = 0; i < from.length; i++) {
+          sum += (from[i] - to[i]).distanceSquared;
+        }
+        return sum;
+      }
+
+      final reversed = target.reversed.toList();
+      return cost(reversed) < cost(target) ? reversed : target;
+    }
+    // The loop without its repeated closing point.
+    final loop = target.sublist(0, target.length - 1);
+    final n = loop.length;
+    var best = target;
+    var bestCost = double.infinity;
+    for (final reversed in [false, true]) {
+      final ring = reversed ? loop.reversed.toList() : loop;
+      for (var shift = 0; shift < n; shift++) {
+        var cost = 0.0;
+        for (var i = 0; i < n && cost < bestCost; i++) {
+          cost += (from[i] - ring[(i + shift) % n]).distanceSquared;
+        }
+        if (cost < bestCost) {
+          bestCost = cost;
+          best = [
+            for (var i = 0; i < n; i++) ring[(i + shift) % n],
+            ring[shift],
+          ];
+        }
+      }
+    }
+    return best;
+  }
+
+  static double _length(List<Offset> points) {
+    var length = 0.0;
+    for (var i = 1; i < points.length; i++) {
+      length += (points[i] - points[i - 1]).distance;
+    }
+    return length;
   }
 
   static Offset _centre(List<Offset> points) {

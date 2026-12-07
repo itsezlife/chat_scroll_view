@@ -138,6 +138,20 @@ void main() {
       final bounds = mid.path.getBounds();
       expect(const Rect.fromLTWH(0, 0, 24, 24).contains(bounds.center), isTrue);
     });
+
+    test('pairs outline with outline, not with a mark at the centre', () {
+      // The face's circle (63 long) goes to the keyboard's frame, so
+      // mid-morph the glyph keeps its size; paired with a key's dot it
+      // would shrink to a point and the frame would grow from nothing.
+      final mid = ChromeStrokeGlyph.lerp(
+        LucideGlyphs.smile,
+        LucideGlyphs.keyboard,
+        0.5,
+      );
+      final bounds = mid.path.getBounds();
+      expect(bounds.width, greaterThan(18));
+      expect(bounds.height, greaterThan(14));
+    });
   });
 
   group('joints', () {
