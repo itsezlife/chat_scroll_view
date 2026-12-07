@@ -38,15 +38,21 @@ void main() {
         match: 'own',
       ),
       (
-        held: 'a message publishing',
-        status: const OutgoingStatus.publishing(),
-        match: 'settled',
+        held: 'a message preparing',
+        status: const OutgoingStatus.preparing(),
+        match: 'own',
       ),
       (
         held: 'a message uploading',
         status: const OutgoingStatus.uploading(),
-        match: 'settled',
+        match: 'own',
       ),
+      (
+        held: 'a message publishing',
+        status: const OutgoingStatus.publishing(),
+        match: 'own',
+      ),
+      (held: _failed, status: _failure, match: 'settled'),
     ];
     for (final row in table) {
       test('${row.held}: ${row.match}', () {
@@ -73,10 +79,7 @@ void main() {
     test('a settled message is sent at the echo\'s id, and a second echo '
         'finds it its own', () {
       projection.put(
-        outgoingNote(
-          const ClientMessageId('m1'),
-          status: const OutgoingStatus.publishing(),
-        ),
+        outgoingNote(const ClientMessageId('m1'), status: _failure),
       );
 
       final first = receipts.matchEcho(
@@ -152,12 +155,9 @@ void main() {
       },
     );
 
-    test('an echo settles the message still on its way', () async {
+    test('an echo settles a failed message the server stored', () async {
       projection.put(
-        outgoingNote(
-          const ClientMessageId('m1'),
-          status: const OutgoingStatus.publishing(),
-        ),
+        outgoingNote(const ClientMessageId('m1'), status: _failure),
       );
       final (source, _) = await engineOver();
 
@@ -179,3 +179,8 @@ void main() {
     });
   });
 }
+
+const _failed = 'a failed message';
+const OutgoingStatus _failure = OutgoingStatus.failed(
+  OutgoingFailure.rejected('lost'),
+);

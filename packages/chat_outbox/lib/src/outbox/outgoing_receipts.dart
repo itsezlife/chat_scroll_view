@@ -12,14 +12,19 @@ import 'package:flutter/foundation.dart';
 /// | Match | The outbox held | The host |
 /// | --- | --- | --- |
 /// | [none] | no message by that id (another device's send, or one cancelled or deleted here) | shows the server's message as any other |
-/// | [own] | the message, sent already: its row is the server's message | shows nothing more |
-/// | [settled] | the message, not sent yet (its answer was lost, or is still on its way): settled as sent now, its row left the provisional tail | shows the server's message in its place |
+/// | [own] | the message, sent, or still on its way (its answer is coming, and a retry under the same client message id is answered with the stored message): its row is the server's message, or becomes it | shows nothing more |
+/// | [settled] | the message, failed (its answer was lost, though the server stored it): settled as sent now, its row left the provisional tail | shows the server's message in its place |
+///
+/// A message on its way is not settled by its echo: the echo and the send's
+/// answer race, and settling first would swap the row the user is
+/// watching for another instead of letting it turn sent in place.
 @immutable
 sealed class EchoMatch {
-  /// The outgoing [message] was sent already; its row is the echo.
+  /// The outgoing [message] was sent, or is on its way; its row is the
+  /// echo.
   const factory EchoMatch.own(OutgoingMessage message) = EchoMatch$Own._;
 
-  /// The outgoing [message] was not sent yet and is settled by the echo.
+  /// The outgoing [message] had failed and is settled by the echo.
   const factory EchoMatch.settled(OutgoingMessage message) =
       EchoMatch$Settled._;
 
@@ -82,10 +87,9 @@ final class EchoMatch$Settled extends EchoMatch {
 /// A message the user sent comes back in the account's update log with the
 /// sending device's client message id. [matchEcho] tells the host whether
 /// the outbox holds it ([EchoMatch]): the outbox confirms its own message
-/// instead of a duplicate row arriving, and a send whose answer was lost
-/// (the network cut while it was out, the app gone before the answer) is
-/// settled by the echo, as a restart settles one from fetched history
-/// ([ChatOutbox.settleFromHistory]).
+/// instead of a duplicate row arriving, and a send that failed though the
+/// server stored it (its answer was lost) is settled by the echo, as a
+/// restart settles one from fetched history ([ChatOutbox.settleFromHistory]).
 ///
 /// ## Read points
 ///
@@ -120,12 +124,16 @@ final class OutgoingReceipts {
     final held = _outbox.byClientMessageId(chatId, clientMessageId);
     return switch (held) {
       null => EchoMatch.none,
-      OutgoingMessage(status: OutgoingStatus$Sent()) => EchoMatch.own(held),
-      OutgoingMessage() => switch (_outbox.settleFromHistory(
-        chatId,
-        clientMessageId,
-        serverId: serverId,
-      )) {
+      OutgoingMessage(
+        status: OutgoingStatus$Sent() ||
+            OutgoingStatus$Preparing() ||
+            OutgoingStatus$Uploading() ||
+            OutgoingStatus$Publishing() ||
+            OutgoingStatus$Cancelled(),
+      ) =>
+        EchoMatch.own(held),
+      OutgoingMessage(status: OutgoingStatus$Failed()) => switch (_outbox
+          .settleFromHistory(chatId, clientMessageId, serverId: serverId)) {
         final settled? => EchoMatch.settled(settled),
         // Settled between the lookup and now: it is the outbox's own.
         null => EchoMatch.own(held),
