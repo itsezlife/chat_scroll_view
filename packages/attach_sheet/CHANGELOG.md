@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- The sheet's menus (the send button's held menu, the overflow menu, the
+  confirm box's menus) are the classic chrome menu instead of a pushed route
+  of plain rows: the send menu stands above the button and opens as the
+  context popup over a light dim, the others drop over their control. A
+  row runs as the menu starts to close (it ran after the close), and its
+  key is `ChromeMenuRow.keyOf('attach-menu-<id>')` (it was
+  `ValueKey('attach-menu-<id>')`). `AttachMenu.show` takes a `look`.
+
 - The Gallery's camera cell and the capture surface turn with the
   interface through the whole open: a camera opened in landscape stands
   upright after a turn to portrait, the half turns between the two
