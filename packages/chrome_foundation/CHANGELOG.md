@@ -37,6 +37,28 @@ package is pre-1.0.
   drawn by any family (it would draw as a dot of its caps); the last frames
   of an eased morph no longer keep one in view.
 
+### Changed (menu padding per look, rolling text, play and pause)
+
+- The room above a menu's first row and below its last is the look's: none
+  on the classic popup (`ChromeMenuStyle.standard`, the rows start at the
+  card's edge), 5 on the glass menu (`ChromeMenuStyle.glass`, the
+  `GlassMenuLook` default). Before, every look had 5. A classic popup is 10
+  shorter; a site that wants room says so with `copyWith(verticalPadding:)`.
+- `ChromeMenuEntry.action(accented:)`: a toggle row that is on, its label
+  and icon in the accent colour (a video's loop).
+- `ChromeRollingText`, `ChromeTextRoll`, `ChromeRollingLine`,
+  `ChromeRollingMotion`, `ChromeRollingSplit`: a line whose changed parts
+  roll as it changes (a part that goes drops and fades, a new one drops in),
+  split by characters or words and matched from the end, a change during a
+  roll waiting for it. Moved here from the example app, where the selection
+  count and the search line rolled by words.
+- `ChromeMenuSpeedSlider`: the speed's words roll as the speed changes
+  (165 ms, character by character from the end).
+- `ChromePlayPauseGlyph` (`ChromePlayPauseGlyphState.play` / `.pause`): the
+  play triangle that leans back, then turns a quarter as its halves flatten
+  into the pause bars, and back. `ChromeGlyphTiming.playPause` (300 ms) and
+  `.playPauseQuick` (200 ms, a media viewer's play button).
+
 ### Added (menus over another theme, row details)
 
 - `ChromeMenuHandle.replaceEntries`: an open menu takes new first rows

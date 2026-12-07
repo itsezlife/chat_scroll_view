@@ -144,8 +144,9 @@ void main() {
       expect(card.top, closeTo(trigger.top, 0.5));
       expect(card.right, closeTo(trigger.right, 0.5));
       expect(card.width, greaterThanOrEqualTo(196));
-      // 5, a row, a subheader, a page row, a gap, a row, 5.
-      expect(card.height, closeTo(5 + 48 + 34 + 48 + 8 + 48 + 5, 0.5));
+      // A row, a subheader, a page row, a gap, a row: the first and the
+      // last at the card's edges.
+      expect(card.height, closeTo(48 + 34 + 48 + 8 + 48, 0.5));
 
       await tester.tap(rig.row('a'));
       await tester.tap(rig.row('b'), warnIfMissed: false);

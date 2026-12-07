@@ -25,6 +25,7 @@ class ChromeMenuRow extends StatelessWidget {
     this.trailing,
     this.detail,
     this.destructive = false,
+    this.accented = false,
     this.enabled = true,
     this.hit,
     this.marked,
@@ -47,6 +48,7 @@ class ChromeMenuRow extends StatelessWidget {
          final checked => _Check(checked: checked),
        },
        destructive = action.destructive,
+       accented = action.accented,
        enabled = action.enabled,
        super(key: keyOf(action.id));
 
@@ -63,6 +65,7 @@ class ChromeMenuRow extends StatelessWidget {
        icon = page.icon,
        trailing = page.trailing,
        destructive = false,
+       accented = false,
        enabled = page.enabled,
        super(key: keyOf(page.id));
 
@@ -87,6 +90,10 @@ class ChromeMenuRow extends StatelessWidget {
   /// Whether the row is drawn in the destructive colour.
   final bool destructive;
 
+  /// Whether the label and the icon take the accent colour (a toggle that
+  /// is on); a destructive row stays destructive.
+  final bool accented;
+
   /// Whether the row can be chosen.
   final bool enabled;
 
@@ -107,8 +114,11 @@ class ChromeMenuRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = destructive ? colors.destructive : colors.text;
-    final iconColor = destructive ? colors.destructive : colors.icon;
+    final (color, iconColor) = switch ((destructive, accented)) {
+      (true, _) => (colors.destructive, colors.destructive),
+      (false, true) => (colors.accent, colors.accent),
+      (false, false) => (colors.text, colors.icon),
+    };
     final row = SizedBox(
       height: style.rowHeight,
       child: Padding(

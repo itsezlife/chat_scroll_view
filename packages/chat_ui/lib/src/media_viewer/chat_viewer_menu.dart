@@ -1,13 +1,15 @@
 import 'dart:async';
 
+import 'package:chat_ui/src/media_viewer/chat_viewer_icons.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
-/// The chat viewer's menus in the classic popup, dark over the viewer: the
-/// overflow menu of the item's actions, and the video settings (the speed
+/// The chat viewer's menus in the classic popup, dark over the viewer, the
+/// first row at the card's top edge: the overflow menu of the item's
+/// actions (a gap after each group), and the video settings (the speed
 /// slider over the five speed presets, or over the qualities when the video
-/// has a choice of them). It fills the viewer's menu seam
+/// has a choice of them, then the loop). It fills the viewer's menu seam
 /// (`ViewerChrome.presentMenu`), which `ChatViewerChrome.of` sets.
 ///
 /// Both drop down over their button from its end corner. A press dragged
@@ -69,20 +71,29 @@ abstract final class ChatViewerMenu {
   }
 
   /// The overflow menu's rows as they are now ([ViewerMoreMenu.liveActions]):
-  /// each action with its icon, in order.
-  static List<ChromeMenuEntry> moreEntries(ViewerMoreMenu menu) => [
-    for (final (index, action) in menu.liveActions.value.indexed)
-      ChromeMenuEntry.action(
-        id: 'viewer-more-$index',
-        label: action.label,
-        icon: action.icon,
-        onSelected: () => menu.onSelected(action),
-      ),
-  ];
+  /// each action with its icon, in order, a gap after one that ends a group
+  /// ([ViewerAction.endsGroup]) when rows follow it.
+  static List<ChromeMenuEntry> moreEntries(ViewerMoreMenu menu) {
+    final actions = menu.liveActions.value;
+    return [
+      for (final (index, action) in actions.indexed) ...[
+        ChromeMenuEntry.action(
+          id: 'viewer-more-$index',
+          label: action.label,
+          icon: action.icon,
+          onSelected: () => menu.onSelected(action),
+        ),
+        if (action.endsGroup && index < actions.length - 1)
+          const ChromeMenuEntry.gap(),
+      ],
+    ];
+  }
 
   /// The settings' rows: the speed slider, a gap, then the qualities with
   /// the one playing checked when there is a choice, else the speed presets
-  /// with the speed playing checked.
+  /// with the speed playing checked; last the loop, a toggle drawn in the
+  /// accent while the video loops (when the viewer offers it). Choosing it
+  /// turns the loop over and closes the settings.
   static List<ChromeMenuEntry> settingsEntries(ViewerSettingsMenu menu) {
     final settings = menu.settings;
     final rule = settings.speedRule;
@@ -119,6 +130,17 @@ abstract final class ChatViewerMenu {
             checked: _isSpeed(speed, preset),
             onSelected: () => settings.onSpeed(preset),
           ),
+      if ((settings.looping, settings.onLooping) case (
+        final looping?,
+        final onLooping?,
+      ))
+        ChromeMenuEntry.action(
+          id: 'viewer-loop',
+          label: menu.strings.loop,
+          icon: ChatViewerGlyph.loop.icon,
+          accented: looping.value,
+          onSelected: () => onLooping(!looping.value),
+        ),
     ];
   }
 

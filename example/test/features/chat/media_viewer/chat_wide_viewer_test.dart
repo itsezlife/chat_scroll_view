@@ -355,7 +355,8 @@ void main() {
         action.label,
     ];
 
-    expect(labelsAt(1), ['Forward', 'Delete', 'Save to Gallery', 'Share']);
+    // Delete is a row of the menu, after Share.
+    expect(labelsAt(1), ['Forward', 'Save to Gallery', 'Share', 'Delete']);
     expect(labelsAt(4), ['Delete']);
     await close(tester);
   });

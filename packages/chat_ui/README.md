@@ -43,7 +43,8 @@ ChatMediaViewer.open(
 | `ChatMessageArchive` | A chat's history by id range; `ChatMessageArchive.of(source)` is the source itself when it holds its history, else its range fetch in full chunks. |
 | `ChatMediaGallery` | The viewer's `GallerySource`: a window over one list, loading neighbours as the reader nears an edge, following the list as it changes. Pages the message alone for a message on its way, a link preview's media, or a list with no place for the item. |
 | `ChatMediaOrigins` | The viewer's bridge to the chat's cells, by item id. |
-| `ChatViewerChrome` | The chrome per entry: sender, date, caption, the entry's actions, the strip of its message's pictures. |
+| `ChatViewerChrome` | The chrome per entry: sender, date, caption, the entry's actions (Forward in the bar; Save, Show in chat, Reply, Share and Delete in the menu), the strip of its message's pictures, the play button morphing between play and pause. |
+| `ChatViewerSettingsIcon`, `ChatViewerGlyph` | The settings button's icon with the speed playing in a rolling badge, and the viewer's own stroke glyphs (loop, message). |
 | `ChatMediaViewer` | The one entry a cell's tap calls. |
 
 Fakes: `FakeChatMediaHistory` in `testing.dart`.

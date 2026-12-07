@@ -3,7 +3,6 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:chat_scroll_view_example/src/common/widgets/cap_hit_shake.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
-import 'package:chat_scroll_view_example/src/common/widgets/rolling_words_text.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/selection_cap_haptic.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header_motion.dart';
 import 'package:chat_ui/chat_ui.dart' show ConnectionStatusLine;
@@ -109,6 +108,10 @@ class ChatHeader extends StatefulWidget {
 
   /// Key of the more-options button.
   static const ValueKey<String> menuKey = ValueKey<String>('chat-header-menu');
+
+  /// What the more-options menu's rows measure: the glass menu's, 5 above
+  /// the first row and below the last.
+  static const ChromeMenuStyle menuStyle = ChromeMenuStyle.glass;
 
   /// Key of the selection's count.
   static const ValueKey<String> countKey = ValueKey<String>(
@@ -408,11 +411,11 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
   Widget _countOf(BuildContext context, double shown) {
     final palette = ChromeThemeScope.paletteOf(context);
     final text = _count == 1 ? '1 message' : '$_count messages';
-    final count = RollingWordsText(
+    final count = ChromeRollingText(
       key: ChatHeader.countKey,
       text: text,
       motion: ChatHeaderMotion.countRoll,
-      distance: ChatHeaderMotion.countRollDistance,
+      split: ChromeRollingSplit.words,
       style: ChromeTypography.of(context).copyWith(
         fontSize: 18,
         fontWeight: FontWeight.w600,
@@ -519,6 +522,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
         // keeping the menu's own shape and frost.
         anchorMaterial: GlassMaterial.header,
         material: GlassMaterial.menu.copyWith(colorRole: GlassColorRole.header),
+        style: ChatHeader.menuStyle,
         content: SizedBox(
           width: width,
           height: GlassHeaderMetrics.pillHeight,

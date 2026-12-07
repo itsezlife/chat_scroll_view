@@ -942,6 +942,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               saveLabel: viewerSaves.entryOf(entry.item)?.label,
               canForward: !_forwardDeniedOf(entry.messageId),
               canDelete: true,
+              canShowInChat: true,
+              canReply: true,
               onAction: (item, action) =>
                   _onViewerAction(viewerSaves, item, action),
             );
@@ -961,8 +963,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       .contains(ProtectionFlags.forward);
 
   /// A viewer action on [item] of the viewer's message ([saves]'): save goes
-  /// through the viewer's saves, share where the menu's does; forward and
-  /// delete are stubs that say what they would do.
+  /// through the viewer's saves, share where the menu's does, show in chat
+  /// scrolls the chat to the message (the viewer has closed), and so does
+  /// reply; forward, delete and the reply itself are stubs that say what
+  /// they would do, as the message menu's are.
   void _onViewerAction(
     ChatViewerSaves saves,
     MediaItem item,
@@ -977,7 +981,28 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         _showNotice('Would forward the message');
       case ChatViewerAction.delete:
         _showNotice('Would delete the message');
+      case ChatViewerAction.showInChat:
+        _showMessage(saves.messageId);
+      case ChatViewerAction.reply:
+        // The chat at the message, as Show in chat; the reply itself is a
+        // stub, as the message menu's is.
+        _showMessage(saves.messageId);
+        _showNotice('Would reply to the message');
     }
+  }
+
+  /// Scrolls the chat to [messageId] and highlights it: where a viewer
+  /// action that leaves the viewer lands.
+  void _showMessage(int messageId) {
+    if (!mounted) return;
+    unawaited(
+      _controller.animateTo(
+        messageId,
+        highlight: true,
+        alignment: 0.5,
+        loadPolicy: AnimateToLoadPolicy.immediate,
+      ),
+    );
   }
 
   /// The item's options from its semantics action: the per-item rows over

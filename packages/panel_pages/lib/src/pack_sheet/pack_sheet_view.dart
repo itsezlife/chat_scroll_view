@@ -1460,7 +1460,7 @@ class _MenuButton extends StatelessWidget {
     final strings = ChromeStringsScope.packSheetOf(context);
     final palette = ChromeThemeScope.of(context).palette;
     return ChromeMenuAnchor(
-      look: const ChromeMenuLook.classic(),
+      look: PackSheet.menuLook,
       entries: () => [
         ChromeMenuEntry.action(
           id: 'share',

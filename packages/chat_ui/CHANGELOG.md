@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+- The viewer's overflow menu has the media viewer's list for a chat item:
+  Save, a gap, Show in chat, Reply, Share and Delete; Forward stays in the
+  bar. Delete moved out of the bar into the menu.
+  `ChatViewerChrome.actionsFor` takes `canShowInChat` and `canReply`; Show in
+  chat and Reply close the viewer before the host's handler runs
+  (`ChatViewerAction.closesViewer`). **Breaking:** `ChatViewerChrome.iconOf`
+  returns the icon widget (a stock chrome icon, or `ChatViewerGlyph`'s for
+  Show in chat), not a `ChromeIconId`.
+- The video settings end with Loop, drawn in the accent while the video
+  loops; choosing it turns the loop over and closes the settings.
+- The play button morphs between play and pause
+  (`ChatViewerChrome.playPauseGlyph`), and the settings button carries the
+  speed playing in a badge that rolls as it changes
+  (`ChatViewerSettingsIcon`, none at normal speed).
+- The viewer's menus start their first row at the card's top edge (the
+  classic popup has no room above or below its rows).
+
 - The viewer's open overflow menu follows the item's actions (the mpx
   seam's `ViewerMoreMenu.liveActions`): a row the host takes away while it
   is up (a save that protection now denies) leaves it on the next frame, and

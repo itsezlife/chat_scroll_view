@@ -17,6 +17,7 @@ const ChromeMenuGlyph _menu = ChromeMenuGlyph();
 const ChromeSearchGlyph _search = ChromeSearchGlyph();
 const ChromeCloseGlyph _close = ChromeCloseGlyph();
 const ChromeChevronGlyph _chevron = ChromeChevronGlyph();
+const ChromePlayPauseGlyph _playPause = ChromePlayPauseGlyph();
 
 // A family with its states. Its methods build controllers and poses of
 // the family's own state type, which a loop over every family (typed by
@@ -64,6 +65,11 @@ const _Family<ChromeChevronGlyphState> _chevronFamily = _Family(
   ChromeChevronGlyphState.values,
 );
 
+const _Family<ChromePlayPauseGlyphState> _playPauseFamily = _Family(
+  _playPause,
+  ChromePlayPauseGlyphState.values,
+);
+
 // Every family, for the tables.
 const List<_Family<Enum>> _families = [
   _backFamily,
@@ -71,6 +77,7 @@ const List<_Family<Enum>> _families = [
   _searchFamily,
   _closeFamily,
   _chevronFamily,
+  _playPauseFamily,
 ];
 
 // The largest distance a point moves between two frames of one shape. A
@@ -268,6 +275,68 @@ void main() {
       });
     }
 
+    test('the play glyph leans back, then turns a quarter as it flattens '
+        'into the bars', () {
+      // (progress toward pause, shape, degrees).
+      final table = <(double, double, double)>[
+        (0, 0, 0),
+        (0.1, 0, -5 * Curves.easeInOut.transform(0.5)),
+        (0.2, 0, -5),
+        (0.332, 0, -5 + 95 * Curves.easeInOut.transform(66 / 384)),
+        (0.5, 84 / 217, -5 + 95 * Curves.easeInOut.transform(150 / 384)),
+        (0.766, 1, -5 + 95 * Curves.easeInOut.transform(283 / 384)),
+        (0.968, 1, 90),
+        (1, 1, 90),
+      ];
+      for (final (p, shape, degrees) in table) {
+        final (s, d) = ChromePlayPauseGlyph.poseAt(p);
+        expect(s, closeTo(shape, 1e-9), reason: 'shape at $p');
+        expect(d, closeTo(degrees, 1e-9), reason: 'turn at $p');
+      }
+      // Toward play runs the same timeline backwards.
+      for (final value in const [0.0, 0.3, 0.6, 1.0]) {
+        expect(
+          _jump(
+            _playPause.strokesAt(
+              ChromePlayPauseGlyphState.pause,
+              ChromePlayPauseGlyphState.play,
+              value,
+              null,
+            ),
+            _playPause.strokesAt(
+              ChromePlayPauseGlyphState.play,
+              ChromePlayPauseGlyphState.pause,
+              1 - value,
+              null,
+            ),
+          ),
+          lessThan(1e-9),
+        );
+      }
+      // The top half becomes the right bar, the bottom half the left.
+      final bars = _playPause.strokesAt(
+        ChromePlayPauseGlyphState.pause,
+        ChromePlayPauseGlyphState.pause,
+        1,
+        null,
+      );
+      final top = _playPause
+          .strokesAt(
+            ChromePlayPauseGlyphState.play,
+            ChromePlayPauseGlyphState.play,
+            1,
+            null,
+          )
+          .first;
+      expect(top.every((p) => p.dy <= 12 + 1e-9), isTrue);
+      expect(bars.first.every((p) => p.dx >= 14 - 1e-9), isTrue);
+      expect(bars.last.every((p) => p.dx <= 10 + 1e-9), isTrue);
+      // Each bar is closed.
+      for (final bar in bars) {
+        expect(bar.first - bar.last, within(distance: 1e-9, from: Offset.zero));
+      }
+    });
+
     test('the close glyph winds in and out over one cycle', () {
       List<List<Offset>> at(int ms) => _close.strokesAt(
         ChromeCloseGlyphState.progress,
@@ -343,6 +412,20 @@ void main() {
         _chevronFamily,
         ChromeChevronGlyphState.down,
         ChromeChevronGlyphState.up,
+        false,
+        false,
+      ),
+      (
+        _playPauseFamily,
+        ChromePlayPauseGlyphState.play,
+        ChromePlayPauseGlyphState.pause,
+        false,
+        false,
+      ),
+      (
+        _playPauseFamily,
+        ChromePlayPauseGlyphState.pause,
+        ChromePlayPauseGlyphState.play,
         false,
         false,
       ),
@@ -672,6 +755,37 @@ void main() {
                   const Offset(12, 12) + _dir(315) * 8,
                 ],
               ]),
+            ),
+          ),
+          (
+            'play triangle',
+            (c, s) => _playPause.paint(
+              c,
+              s,
+              _ink,
+              const ChromeMorphGlyphPose(ChromePlayPauseGlyphState.play),
+            ),
+            // Two halves, each from the back edge's middle round its corner
+            // to the tip, where their round caps make one round tip.
+            _ideal(
+              _polylines(const [
+                [Offset(6, 12), Offset(6, 4), Offset(20, 12)],
+                [Offset(6, 12), Offset(6, 20), Offset(20, 12)],
+              ]),
+            ),
+          ),
+          (
+            'pause bars',
+            (c, s) => _playPause.paint(
+              c,
+              s,
+              _ink,
+              const ChromeMorphGlyphPose(ChromePlayPauseGlyphState.pause),
+            ),
+            _ideal(
+              Path()
+                ..addRect(const Rect.fromLTRB(6, 4, 10, 20))
+                ..addRect(const Rect.fromLTRB(14, 4, 18, 20)),
             ),
           ),
           (

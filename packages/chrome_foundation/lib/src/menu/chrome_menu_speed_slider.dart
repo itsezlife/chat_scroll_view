@@ -4,6 +4,8 @@ import 'package:chrome_foundation/src/menu/chrome_menu.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_entry.dart';
 import 'package:chrome_foundation/src/motion/chrome_menu_timing.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
+import 'package:chrome_foundation/src/motion/chrome_motion_speed.dart';
+import 'package:chrome_foundation/src/text/chrome_rolling_text.dart';
 import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
 import 'package:chrome_foundation/src/theme/chrome_typography.dart';
 import 'package:flutter/gestures.dart';
@@ -67,7 +69,9 @@ abstract final class ChromeMenuSpeed {
 /// A drag moves the value by the finger's travel over the row's width (it
 /// does not jump to the finger) and snaps to a stop near it; a quick tap
 /// sets the speed under the finger, snapping more loosely. A speed given
-/// from outside slides to its place. The row keeps the menu open.
+/// from outside slides to its place. The speed's words roll as they change
+/// ([ChromeRollingMotion.quick], character by character from the end: "1.5x"
+/// to "2.5x" rolls the first digit). The row keeps the menu open.
 class ChromeMenuSpeedSlider extends StatefulWidget {
   /// A slider at [speed] named [label].
   const ChromeMenuSpeedSlider({
@@ -108,13 +112,31 @@ class ChromeMenuSpeedSlider extends StatefulWidget {
 }
 
 class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _$value = AnimationController(
     vsync: this,
     value: ChromeMenuSpeed.valueOf(widget.speed),
+  )..addListener(_rollWords);
+  // The speed's words, rolling to the speed the track shows.
+  late final ChromeTextRoll _$words = ChromeTextRoll(
+    vsync: this,
+    text: ChromeMenuSpeed.format(ChromeMenuSpeed.speedOf(_$value.value)),
+    motion: ChromeRollingMotion.quick,
   );
+  ChromeMotionSpeed _speed = ChromeMotionSpeed.normal;
   double _dragFrom = 0;
   double _dragDx = 0;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _speed = ChromeMotionScope.of(context).speed;
+  }
+
+  void _rollWords() => _$words.go(
+    ChromeMenuSpeed.format(ChromeMenuSpeed.speedOf(_$value.value)),
+    speed: _speed,
+  );
 
   @override
   void didUpdateWidget(ChromeMenuSpeedSlider oldWidget) {
@@ -135,7 +157,38 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
   @override
   void dispose() {
     _$value.dispose();
+    _$words.dispose();
+    for (final line in _$lines.values) {
+      line.dispose();
+    }
     super.dispose();
+  }
+
+  // The speed's words laid out per colour, kept while the roll's texts hold.
+  final Map<Color, ChromeRollingLine> _$lines = {};
+  Object? _$linesOf;
+
+  ChromeRollingLine _wordsIn(
+    Color color,
+    TextStyle style,
+    TextDirection direction,
+    TextScaler scaler,
+  ) {
+    final of = (_$words.from, _$words.to, style, direction, scaler);
+    if (_$linesOf != of) {
+      for (final line in _$lines.values) {
+        line.dispose();
+      }
+      _$lines.clear();
+      _$linesOf = of;
+    }
+    return _$lines[color] ??= ChromeRollingLine(
+      from: _$words.from,
+      to: _$words.to,
+      style: style.copyWith(color: color),
+      direction: direction,
+      scaler: scaler,
+    );
   }
 
   double get _width => context.size?.width ?? 1;
@@ -187,21 +240,34 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
         onHorizontalDragEnd: _end,
         onTapUp: _tap,
         child: AnimatedBuilder(
-          animation: _$value,
-          builder: (context, _) => CustomPaint(
-            size: const Size.fromHeight(ChromeMenuSpeedSlider.height),
-            painter: _SpeedPainter(
-              value: _$value.value,
-              label: widget.label,
-              textStyle: text,
-              textColor: colors?.text ?? palette.onSurface,
-              onFill: palette.onAccent,
-              light: Color.lerp(palette.accent, palette.onAccent, 0.35)!,
-              full: palette.accent,
-              direction: Directionality.of(context),
-              scaler: MediaQuery.textScalerOf(context),
-            ),
-          ),
+          animation: Listenable.merge([_$value, _$words]),
+          builder: (context, _) {
+            final direction = Directionality.of(context);
+            final scaler = MediaQuery.textScalerOf(context);
+            final textColor = colors?.text ?? palette.onSurface;
+            return CustomPaint(
+              size: const Size.fromHeight(ChromeMenuSpeedSlider.height),
+              painter: _SpeedPainter(
+                value: _$value.value,
+                label: widget.label,
+                textStyle: text,
+                textColor: textColor,
+                onFill: palette.onAccent,
+                light: Color.lerp(palette.accent, palette.onAccent, 0.35)!,
+                full: palette.accent,
+                direction: direction,
+                scaler: scaler,
+                words: _wordsIn(textColor, text, direction, scaler),
+                wordsOnFill: _wordsIn(
+                  palette.onAccent,
+                  text,
+                  direction,
+                  scaler,
+                ),
+                roll: _$words.value,
+              ),
+            );
+          },
         ),
       ),
     );
@@ -219,6 +285,9 @@ class _SpeedPainter extends CustomPainter {
     required this.full,
     required this.direction,
     required this.scaler,
+    required this.words,
+    required this.wordsOnFill,
+    required this.roll,
   });
 
   final double value;
@@ -230,6 +299,13 @@ class _SpeedPainter extends CustomPainter {
   final Color full;
   final TextDirection direction;
   final TextScaler scaler;
+
+  /// The speed's words in the text colour and in the colour over the fill.
+  final ChromeRollingLine words;
+  final ChromeRollingLine wordsOnFill;
+
+  /// How far the words' roll is.
+  final double roll;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -277,12 +353,26 @@ class _SpeedPainter extends CustomPainter {
     }
 
     words(label, atStart: true);
-    words(ChromeMenuSpeed.format(speed), atStart: false);
+
+    // The speed at the end edge, rolling as it changes.
+    final width = this.words.sizeAt(roll).width;
+    final left = rtl
+        ? ChromeMenuSpeedSlider.textInset
+        : size.width - ChromeMenuSpeedSlider.textInset - width;
+    final at = Offset(left, (size.height - this.words.height) / 2);
+    this.words.paint(canvas, at, roll, alignEnd: true);
+    canvas
+      ..save()
+      ..clipRect(fill);
+    wordsOnFill.paint(canvas, at, roll, alignEnd: true);
+    canvas.restore();
   }
 
   @override
   bool shouldRepaint(_SpeedPainter oldDelegate) =>
       oldDelegate.value != value ||
+      oldDelegate.roll != roll ||
+      !identical(oldDelegate.words, words) ||
       oldDelegate.label != label ||
       oldDelegate.textColor != textColor ||
       oldDelegate.full != full ||
