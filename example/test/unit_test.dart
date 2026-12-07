@@ -262,6 +262,12 @@ import 'features/chat/sticker_interaction_stub_test.dart'
     as sticker_interaction_stub_test;
 import 'features/chat/sticker_message_body_test.dart'
     as sticker_message_body_test;
+import 'features/chat/sync/chat_list_sync_test.dart'
+    as sync_chat_list_sync_test;
+import 'features/chat/sync/demo_outbox_sync_test.dart'
+    as sync_demo_outbox_sync_test;
+import 'features/chat/sync/demo_update_log_test.dart'
+    as sync_demo_update_log_test;
 import 'features/chat/utils/message_menu_policy_test.dart'
     as utils_message_menu_policy_test;
 import 'features/chat/video_sticker_pack_test.dart' as video_sticker_pack_test;
@@ -663,6 +669,18 @@ void main() {
   group(
     'features/chat/save/chat_save_wiring_test.dart',
     save_chat_save_wiring_test.main,
+  );
+  group(
+    'features/chat/sync/chat_list_sync_test.dart',
+    sync_chat_list_sync_test.main,
+  );
+  group(
+    'features/chat/sync/demo_update_log_test.dart',
+    sync_demo_update_log_test.main,
+  );
+  group(
+    'features/chat/sync/demo_outbox_sync_test.dart',
+    sync_demo_outbox_sync_test.main,
   );
   group(
     'features/chat/files/chat_file_actions_test.dart',

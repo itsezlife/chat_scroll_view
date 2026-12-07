@@ -465,6 +465,85 @@ final class _StateDecoder
       };
 }
 
+/// One change the fake server made to a chat, as its account's update log
+/// hears it ([DemoChatServer.changes]).
+@immutable
+sealed class DemoServerChange {
+  /// [message] was stored in [chatId]: a send's or a peer's.
+  const factory DemoServerChange.stored(
+    String chatId,
+    DemoServerMessage message,
+  ) = DemoServerChange$Stored;
+
+  /// The stored [message] of [chatId] was edited; it is as it is now.
+  const factory DemoServerChange.edited(
+    String chatId,
+    DemoServerMessage message,
+  ) = DemoServerChange$Edited;
+
+  /// The messages [ids] of [chatId] were deleted.
+  const factory DemoServerChange.deleted(String chatId, List<int> ids) =
+      DemoServerChange$Deleted;
+
+  /// A peer read [chatId] up to [upTo].
+  const factory DemoServerChange.peerRead(String chatId, int upTo) =
+      DemoServerChange$PeerRead;
+
+  /// The user read [chatId] up to [upTo].
+  const factory DemoServerChange.userRead(String chatId, int upTo) =
+      DemoServerChange$UserRead;
+
+  const DemoServerChange._(this.chatId);
+
+  /// The chat.
+  final String chatId;
+}
+
+/// [DemoServerChange.stored].
+final class DemoServerChange$Stored extends DemoServerChange {
+  /// See [DemoServerChange.stored].
+  const DemoServerChange$Stored(super.chatId, this.message) : super._();
+
+  /// The message stored.
+  final DemoServerMessage message;
+}
+
+/// [DemoServerChange.edited].
+final class DemoServerChange$Edited extends DemoServerChange {
+  /// See [DemoServerChange.edited].
+  const DemoServerChange$Edited(super.chatId, this.message) : super._();
+
+  /// The message as it is now.
+  final DemoServerMessage message;
+}
+
+/// [DemoServerChange.deleted].
+final class DemoServerChange$Deleted extends DemoServerChange {
+  /// See [DemoServerChange.deleted].
+  const DemoServerChange$Deleted(super.chatId, this.ids) : super._();
+
+  /// The messages deleted.
+  final List<int> ids;
+}
+
+/// [DemoServerChange.peerRead].
+final class DemoServerChange$PeerRead extends DemoServerChange {
+  /// See [DemoServerChange.peerRead].
+  const DemoServerChange$PeerRead(super.chatId, this.upTo) : super._();
+
+  /// The newest message read.
+  final int upTo;
+}
+
+/// [DemoServerChange.userRead].
+final class DemoServerChange$UserRead extends DemoServerChange {
+  /// See [DemoServerChange.userRead].
+  const DemoServerChange$UserRead(super.chatId, this.upTo) : super._();
+
+  /// The newest message read.
+  final int upTo;
+}
+
 /// One send as a client hands it to the fake server.
 @immutable
 final class DemoServerSend {
@@ -605,7 +684,7 @@ final class DemoChatServer {
        _storage = store,
        clockOffset = ValueNotifier(offset) {
     for (final MapEntry(:key, :value) in logs.entries) {
-      _$chats[key] = _ChatLog.of(value);
+      _$chats[key] = _ChatLog.of(key, value);
     }
     clockOffset.addListener(_persistOffset);
   }
@@ -731,8 +810,34 @@ final class DemoChatServer {
   /// the client already holds; a chat already open keeps its counter.
   void open(String chatId, {required int nextId}) {
     if (_$chats.containsKey(chatId)) return;
-    _$chats[chatId] = _ChatLog(nextId);
+    _$chats[chatId] = _ChatLog(chatId, nextId);
     _persist();
+  }
+
+  /// Whether [chatId] is open on the server.
+  bool isOpen(String chatId) => _$chats.containsKey(chatId);
+
+  /// The ids of the chats open on the server.
+  Iterable<String> get chatIds => _$chats.keys;
+
+  /// The message [chatId] stores at [id], or null when it stores none
+  /// there (or the chat is not open).
+  DemoServerMessage? messageAt(String chatId, int id) =>
+      switch (_$chats[chatId]) {
+        final chat? when chat.rows.containsKey(id) => chat.message(id),
+        _ => null,
+      };
+
+  /// Every change the server makes to a chat from now on, as it makes it
+  /// (synchronously, so a listener sees them in the server's order): what
+  /// the account's update log is written from.
+  Stream<DemoServerChange> get changes => _$changes.stream;
+
+  final StreamController<DemoServerChange> _$changes =
+      StreamController.broadcast(sync: true);
+
+  void _changed(DemoServerChange change) {
+    if (!_$changes.isClosed) _$changes.add(change);
   }
 
   /// Every message [chatId] stores, oldest first: the chat's history as a
@@ -783,6 +888,15 @@ final class DemoChatServer {
     if ((read.value ?? -1) >= id) return;
     read.value = id;
     _persist();
+    _changed(DemoServerChange.peerRead(chatId, id));
+  }
+
+  /// The user read [chatId] up to [id] (a read mark the user's device
+  /// sent): kept by the account's update log, which counts what is still
+  /// unread.
+  void markReadByUser(String chatId, int id) {
+    _chat(chatId);
+    _changed(DemoServerChange.userRead(chatId, id));
   }
 
   /// The deletes and edits [chatId] keeps of the messages it does not store
@@ -795,11 +909,13 @@ final class DemoChatServer {
   /// store is kept as deleted ([historyChanges]).
   void deleteMessages(String chatId, Iterable<int> ids) {
     final chat = _chat(chatId);
-    for (final id in ids) {
+    final deleted = ids.toList();
+    for (final id in deleted) {
       if (chat.remove(id)) continue;
       chat.changes.record(id, const HistoryChange.deleted());
     }
     _persist();
+    if (deleted.isNotEmpty) _changed(DemoServerChange.deleted(chatId, deleted));
   }
 
   /// Edits the message [id] of [chatId]: its text becomes [body] when
@@ -815,10 +931,15 @@ final class DemoChatServer {
     final chat = _chat(chatId);
     final at = _serverNow();
     if (chat.rows.containsKey(id)) {
-      chat.add(
-        chat.message(id).edited(at: at, body: body, removedItems: removedItems),
-      );
+      final edited = chat
+          .message(id)
+          .edited(at: at, body: body, removedItems: removedItems);
+      chat.add(edited);
+      _changed(DemoServerChange.edited(chatId, edited));
     } else {
+      // The client's shipped history: the server keeps the edit beside it
+      // and has no row of it to put in the update log; the chat applies
+      // it from the kept changes.
       chat.changes.record(
         id,
         HistoryChange.revised(
@@ -1019,6 +1140,7 @@ final class DemoChatServer {
     );
     chat.add(message);
     _persist();
+    _changed(DemoServerChange.stored(chat.id, message));
     return message;
   }
 
@@ -1056,6 +1178,7 @@ final class DemoChatServer {
   void dispose() {
     if (_$disposed) return;
     _$disposed = true;
+    unawaited(_$changes.close());
     clockOffset.dispose();
     for (final chat in _$chats.values) {
       chat.close();
@@ -1065,13 +1188,14 @@ final class DemoChatServer {
 
 /// One chat on the fake server: its rows by id, in their stored form.
 final class _ChatLog {
-  _ChatLog(this.nextId, {int? readUpTo, HistoryChanges? changes})
+  _ChatLog(this.id, this.nextId, {int? readUpTo, HistoryChanges? changes})
     : readUpTo = ValueNotifier(readUpTo),
       changes = changes ?? HistoryChanges();
 
   /// The chat as [log] kept it.
-  factory _ChatLog.of(DemoServerLog log) {
+  factory _ChatLog.of(String id, DemoServerLog log) {
     final chat = _ChatLog(
+      id,
       log.nextId,
       readUpTo: log.readUpTo,
       changes: HistoryChanges(log.changes),
@@ -1079,6 +1203,9 @@ final class _ChatLog {
     log.messages.forEach(chat.add);
     return chat;
   }
+
+  /// The chat's id.
+  final String id;
 
   int nextId;
   final Map<int, Map<String, Object?>> rows = {};

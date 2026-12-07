@@ -105,6 +105,7 @@ import 'package:content_model/content_model.dart'
         ChatDiagnostics,
         ChatEventCategory,
         ChatEventLevel,
+        ChatSummary,
         ContentDescriptor,
         ContentKey,
         LibraryPackEdit,
@@ -352,6 +353,22 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// Writes this chat's reading position and draft when the app hides.
   late final AppLifecycleListener _lifecycle;
 
+  /// Whether the reader can see the chat: the app is shown. Read marks move
+  /// only while it is true (and the chat's page is on top): a message that
+  /// arrived and followed at the tail while the app was hidden is not read
+  /// until the reader sees it.
+  final ValueNotifier<bool> _reading = ValueNotifier<bool>(true);
+
+  /// The server's unread count of this chat, for the page-down counter
+  /// (account sync's; null for a chat not on it).
+  MappedValueListenable<List<ChatSummary>, int?>? _serverUnread;
+
+  /// Whether this chat follows account sync: a demo chat while the app runs
+  /// it (the backend's chat is not on it yet).
+  bool get _onAccountSync =>
+      widget.dependencies.accountSync != null &&
+      _dataSource is! BackendChatDataSource;
+
   /// Page-down chrome show-intent — drives [ChatSideControlsBar] stack slot.
   ///
   /// A notifier, not screen state: it flips whenever the viewport leaves or
@@ -531,8 +548,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _pillLastSeenBaseline.addListener(_onPillBaselineChanged);
     _lifecycle = AppLifecycleListener(
       onHide: () {
+        _reading.value = false;
         _readingPosition?.flush();
         _inputSet?.flushDraft();
+      },
+      onShow: () {
+        _reading.value = true;
+        // What shows now is seen: the read mark catches up with it.
+        _onPillBaselineChanged();
       },
     );
     _init();
@@ -1041,8 +1064,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // was while it was attached.
     _readingPosition?.dispose();
     // A read mark still held in the action log's delay goes now.
-    if (_dataSource is BackendChatDataSource) _outboxChat?.flushActions();
+    if (_dataSource is BackendChatDataSource || _onAccountSync) {
+      _outboxChat?.flushActions();
+    }
     _pillLastSeenBaseline.dispose();
+    _reading.dispose();
+    _serverUnread?.dispose();
+    _outboxChat?.historyStale.removeListener(_onHistoryStale);
     _pageDownChromeVisible.dispose();
     _unreadBoundary?.dispose();
     _search?.dispose();
@@ -1285,9 +1313,18 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         },
         readElsewhere: switch (backend) {
           final BackendChatDataSource source => source.readElsewhere,
+          _ when _onAccountSync => outboxChat.readElsewhere,
           _ => null,
         },
       );
+      if (_onAccountSync) {
+        outboxChat.historyStale
+          ..removeListener(_onHistoryStale)
+          ..addListener(_onHistoryStale);
+        _serverUnread ??= widget.dependencies.accountSync?.unreadOf(
+          widget.chatId,
+        );
+      }
       if (backend case final BackendChatDataSource source) {
         source.addReconnectGapListener(_onReconnectGap);
         // The app is connecting while the chat's live channel is down.
@@ -1397,12 +1434,36 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   // The server-backed chat keeps the read mark: each move goes to the
   // action log, which holds a burst for a moment, sends the highest, and
   // keeps it across a lost connection or a restart.
+  //
+  // A chat on account sync puts its read mark at the server's id of the
+  // newest message read. Read marks move only while the chat can be seen:
+  // the app shown and the chat's page on top.
   void _onPillBaselineChanged() {
+    if (!mounted) return;
     final baseline = _pillLastSeenBaseline.value;
     if (baseline == null || _dataSource?.newestKnownId == null) return;
-    if (_dataSource case BackendChatDataSource()) {
-      _outboxChat?.markRead(baseline);
+    if (!_reading.value || !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return;
     }
+    switch ((_dataSource, _outboxChat)) {
+      case (BackendChatDataSource(), final chat?):
+        chat.markRead(baseline);
+      case (_, final chat?) when _onAccountSync:
+        chat.markRead(chat.serverReadMarkAt(baseline));
+      case _:
+        break;
+    }
+  }
+
+  // Account sync could not list what changed in the chat: the boundary
+  // goes back to the first unread message after the read mark, found as
+  // its row loads.
+  void _onHistoryStale() {
+    final from = switch (_pillLastSeenBaseline.value) {
+      final mark? => mark + 1,
+      null => _dataSource?.newestKnownId,
+    };
+    if (from != null) _unreadBoundary?.setPendingBoundary(from);
   }
 
   /// Opens the Logs screen on the events of the message with [messageId],
@@ -2238,6 +2299,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             dataSource: _dataSource!,
             isSelfMessage: _isSelfMessage,
             lastSeenNewestId: _pillLastSeenBaseline,
+            reading: _reading,
+            serverUnread: _serverUnread,
             interceptTap: _pageDownToUnseenBoundary,
             onChromeVisibleChanged: (visible) =>
                 _pageDownChromeVisible.value = visible,
@@ -2454,6 +2517,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               actions: actions,
               journal: dependencies.journal,
               transport: dependencies.uploadTransport,
+              accountSync: dependencies.accountSync,
             ),
           ),
         ),

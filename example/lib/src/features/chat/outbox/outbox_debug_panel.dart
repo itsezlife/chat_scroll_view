@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_server_sc
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_transfers.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/demo_account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/features/logs/view/journal_page.dart';
@@ -31,9 +32,20 @@ class OutboxDebugPanel extends StatefulWidget {
     required this.actions,
     required this.journal,
     this.transport,
+    this.accountSync,
     this.refresh = defaultRefresh,
     super.key,
   });
+
+  /// The demo account's sync, for its state and the "send while away"
+  /// check; null where the app runs without it.
+  final DemoAccountSync? accountSync;
+
+  /// How many messages the peer posts while the app is away.
+  static const int awayPosts = 5;
+
+  /// Key of the "send while away" button.
+  static const ValueKey<String> awayKey = ValueKey('outbox-debug-away');
 
   /// The outbox and its fake server.
   final DemoOutbox outbox;
@@ -98,6 +110,7 @@ class OutboxDebugPanel extends StatefulWidget {
     required OutboxDebugActions actions,
     required DiagnosticsJournal journal,
     DemoUploadTransport? transport,
+    DemoAccountSync? accountSync,
   }) => MaterialPageRoute<void>(
     settings: const RouteSettings(name: 'outbox/debug'),
     builder: (_) => ChromeTextRoot(
@@ -107,6 +120,7 @@ class OutboxDebugPanel extends StatefulWidget {
         actions: actions,
         journal: journal,
         transport: transport,
+        accountSync: accountSync,
       ),
     ),
   );
@@ -279,6 +293,42 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
                   : null,
             ),
           ),
+
+          // --- Account sync --------------------------------------------------
+          if (widget.accountSync case final sync?) ...[
+            section('Account sync'),
+            rows({
+              'Cursor': '${sync.engine.state?.pts ?? '-'}',
+              'Phase': '${sync.engine.value}',
+              'Chats': '${sync.chatList.value.length}',
+            }),
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: OutlinedButton(
+                key: OutboxDebugPanel.awayKey,
+                // One arm at a time: a second tap while one waits for the
+                // app to leave changes nothing.
+                onPressed: sync.awayArmed
+                    ? null
+                    : () => setState(
+                        () => sync.sendWhileAway(OutboxDebugPanel.awayPosts),
+                      ),
+                child: Text(
+                  sync.awayArmed
+                      ? 'Armed: leave the app, then come back'
+                      : 'Peer posts ${OutboxDebugPanel.awayPosts} while away',
+                  style: base,
+                ),
+              ),
+            ),
+            Text(
+              'At the next background the live feed is lost and a peer '
+              'posts into the chats; back in the app the list and the open '
+              'chat catch up from the update log. With the network cut the '
+              'peer posts at once.',
+              style: small,
+            ),
+          ],
 
           // --- Transport -----------------------------------------------------
           section('Upload transport'),

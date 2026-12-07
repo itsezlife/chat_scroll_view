@@ -23,6 +23,11 @@ import 'package:mpx/mpx.dart' show NetworkClass;
 ///
 /// At launch the link is up when the network is, with no acted catch-up:
 /// the demo's history is already in the process.
+///
+/// With account sync on the demo server ([actsCatchUp] false) the acted
+/// catch-up is gone: the sync engine's own differences show Updating, and
+/// the link coming back ([serverReachable]) is its live feed's
+/// resubscribe.
 final class DemoConnection {
   /// Follows [network], offline whatever it says while [cut] is on, and
   /// shows the status through [grace].
@@ -32,10 +37,12 @@ final class DemoConnection {
     foundation.ValueListenable<bool>? cut,
     this.handshake = const Duration(milliseconds: 700),
     this.catchUp = const Duration(milliseconds: 900),
+    this.actsCatchUp = true,
   }) : _network = network,
        _cut = cut {
     final online = _onlineNow();
     _$online = online;
+    _$serverUp.value = online;
     monitor = ConnectionMonitor(network: online);
     _$server = monitor.openLink(reachable: online);
     shown = ShownConnectionStatus(monitor, grace: grace);
@@ -51,6 +58,17 @@ final class DemoConnection {
 
   /// How long the acted catch-up after a reconnect runs.
   final Duration catchUp;
+
+  /// Whether a reconnect acts a catch-up of [catchUp] (Updating) for the
+  /// demo sources; false where account sync catches up for real.
+  final bool actsCatchUp;
+
+  /// Whether the demo server's link is up: down with the network, up
+  /// again [handshake] after it.
+  foundation.ValueListenable<bool> get serverReachable => _$serverUp;
+  final foundation.ValueNotifier<bool> _$serverUp = foundation.ValueNotifier(
+    false,
+  );
 
   /// The status as it is; a backend chat opens its link here.
   late final ConnectionMonitor monitor;
@@ -81,16 +99,18 @@ final class DemoConnection {
     _stopReconnect();
     if (!online) {
       _$server.reachable = false;
+      _$serverUp.value = false;
       return;
     }
     _$handshake = Timer(handshake, () {
       _$handshake = null;
       // The catch-up first: the link up alone would read online for an
       // instant, and the header would show online between the two.
-      _$catchUp = monitor.beginCatchUp();
+      if (actsCatchUp) _$catchUp = monitor.beginCatchUp();
       List.of(_$catchUps).forEach(_run);
       _$server.reachable = true;
-      _$catchUpTimer = Timer(catchUp, _endCatchUp);
+      _$serverUp.value = true;
+      if (actsCatchUp) _$catchUpTimer = Timer(catchUp, _endCatchUp);
     });
   }
 
@@ -158,6 +178,7 @@ final class DemoConnection {
     }
     _$running.clear();
     _$catchUps.clear();
+    _$serverUp.dispose();
     shown.dispose();
     monitor.dispose();
   }

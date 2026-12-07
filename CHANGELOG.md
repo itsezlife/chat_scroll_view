@@ -1,6 +1,14 @@
 ## Unreleased
 
 ### Cache-first history
+- **ADDED**: `CachedChatHistory.applyUpdates(SyncChatChanges)` and
+  `followSync(SyncEngine)`: the open chat on account sync. A new message
+  past the chat's known end moves it there (no jump for a reader scrolled
+  up: the viewport keeps its anchor), an edited or deleted loaded row is
+  refetched from the cache with no refresh, too long refetches every loaded
+  chunk with its rows kept; read marks and a chat left change nothing here.
+  A row the outbox still holds is not refetched. `applyCatchUp` shares the
+  same rule for its applied outcome, unchanged in effect.
 - **ADDED**: `CachedChatHistory.applyCatchUp` and `followCatchUp`: a catch-up of the
   chat (`MessageCatchUp` in `content_model`) brings the loaded window up to
   date. Applied changes refetch only the loaded chunks holding a changed

@@ -151,6 +151,16 @@ the open chat show it (`applyCatchUp`): the loaded chunks holding a
 changed id are refetched from the cache, and a catch-up too far behind
 refetches every loaded chunk, which the refresh above revalidates.
 
+With account sync (`SyncEngine`, `content_model`) the open chat follows the
+engine instead: `followSync(engine)` hands each committed change of the
+chat to `applyUpdates`. A new message at the chat's end moves the newest
+known id there (the viewport follows at the tail and keeps its anchor when
+the reader is scrolled up), an edited or deleted loaded row is refetched
+from the cache the engine already wrote, and a history too long to list
+refetches every loaded chunk, rows kept. Read marks are not the history's:
+the host's unread boundary and the outbox read them. A row the outbox
+still holds is left to the outbox, which confirms its echo.
+
 ## Example
 
 ```sh

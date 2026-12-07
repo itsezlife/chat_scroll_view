@@ -700,6 +700,34 @@ void main() {
       });
     });
 
+    test('an empty difference that moves only the date is stored, '
+        'and no follower hears it', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+        final before = h.store.applied.length;
+        h.source.date = _at(30);
+        h.engine.reconnected();
+        h.flush();
+        expect(h.store.applied.length, before + 1);
+        expect(h.store.applied.last.state, SyncState(pts: 0, date: _at(30)));
+        expect(h.store.applied.last.chats, isEmpty);
+        expect(h.engine.state, SyncState(pts: 0, date: _at(30)));
+        expect(h.commits, hasLength(1), reason: 'only the start was heard');
+        expect(h.phase, SyncPhase.idle);
+      });
+    });
+
+    test('an empty difference at the stored state writes nothing', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+        final before = h.store.applied.length;
+        h.engine.reconnected();
+        h.flush();
+        expect(h.store.applied.length, before);
+        expect(h.source.differenceRequests, hasLength(1));
+      });
+    });
+
     test('Updating shows while a difference runs', () {
       fakeAsync((async) {
         final h = _H(async)..synced();

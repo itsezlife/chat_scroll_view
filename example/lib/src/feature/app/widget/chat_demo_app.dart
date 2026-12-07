@@ -180,6 +180,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       child: switch (widget.start) {
         DemoStart.chat => _chat(context),
         DemoStart.chatList => ChatListScreen(
+          summaries: _dependencies.accountSync?.summaries,
           connection: _dependencies.connection.status,
           settings: () => SettingsPage.route(
             largeEmoji: _dependencies.largeEmoji,
