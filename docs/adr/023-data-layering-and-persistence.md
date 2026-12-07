@@ -12,6 +12,7 @@ of this repository.
 **Amended**: 2026-10-16 — change notification is [`package:listen`](https://pub.dev/packages/listen), see [Amendment](#amendment-change-notification-is-packagelisten)  
 **Amended**: 2026-10-17 — a recents list belongs to the page that files into it, see [Amendment](#amendment-one-recents-list-per-page)  
 **Amended**: 2026-11-09 — sticker and GIF recents are most-recently-used lists of the content library ([ADR 044](044-content-library-packs-and-preview.md)), see [Amendment](#amendment-recents-order-per-kind)  
+**Amended**: 2026-12-07 — the `SyncSource` and `SyncStore` seams ([ADR 053](053-account-sync.md)), see [Amendment](#amendment-2026-12-07-the-account-sync-seams)  
 **Relates to**: [ADR 020](020-package-topology.md), [ADR 021](021-content-identity-and-collections.md), [ADR 022](022-asset-cache-and-media-pipeline.md)
 
 ## Decided
@@ -206,3 +207,16 @@ files stickers and GIFs in the library instead.
 | Candidates | A list, in text order, so a backend that picks among every URL and one that tries them in order both fit. |
 | Implementations | Host-implemented. The workspace ships a fake and a contract suite in `content_model`'s `testing.dart`. A client-side Open Graph fetch lives in the example only, never in a package: fetching a third-party page leaks the user's address and follows redirects. |
 | Model | `LinkPreview` (the page; its `type` is an opaque string) and `LinkPreviewOptions` (the message's choices, persisted per [ADR 034](034-rich-text-wire-and-persistence.md)) are `content_model` values, as are the media item values `MediaItem`, `MediaItemId` and `MediaItemKind` ([ADR 047](047-message-media.md)). |
+
+## Amendment (2026-12-07): the account sync seams
+
+`content_model` gains two data seams for account sync
+([ADR 053](053-account-sync.md)): `SyncSource` (the server: the update
+log's state and difference, the live feed, the chat list's pages and
+summaries by id) and `SyncStore` (the device: the sync state, the chat
+summaries and the `MessageCache` of the same storage, written in one
+transaction, dropped together). Both follow this ADR's shape: pure Dart,
+fakes and contract suites in `testing.dart`, adapters in the host or their
+own package. The live feed is a callback registration with a stop function,
+as `MessageCatchUp.follow` is, not a `Listenable`: its batches are events,
+not state.

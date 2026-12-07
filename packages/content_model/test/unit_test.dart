@@ -52,6 +52,9 @@ import 'store/key_value_recents_store_test.dart'
     as key_value_recents_store_test;
 import 'store/loaded_stores_only_test.dart' as loaded_stores_only_test;
 import 'store/stored_content_library_test.dart' as stored_content_library_test;
+import 'sync/chat_summary_test.dart' as chat_summary_test;
+import 'sync/sync_application_test.dart' as sync_application_test;
+import 'sync/update_batch_test.dart' as update_batch_test;
 import 'testing/fake_collection_source_test.dart'
     as fake_collection_source_test;
 import 'testing/fake_content_library_test.dart' as fake_content_library_test;
@@ -68,6 +71,8 @@ import 'testing/fake_preference_store_test.dart' as fake_preference_store_test;
 import 'testing/fake_recents_store_test.dart' as fake_recents_store_test;
 import 'testing/fake_rich_clipboard_test.dart' as fake_rich_clipboard_test;
 import 'testing/fake_search_source_test.dart' as fake_search_source_test;
+import 'testing/fake_sync_source_test.dart' as fake_sync_source_test;
+import 'testing/fake_sync_store_test.dart' as fake_sync_store_test;
 import 'testing/recording_diagnostics_test.dart' as recording_diagnostics_test;
 
 void main() {
@@ -140,6 +145,9 @@ void main() {
     'store/stored_content_library_test.dart',
     stored_content_library_test.main,
   );
+  group('sync/chat_summary_test.dart', chat_summary_test.main);
+  group('sync/sync_application_test.dart', sync_application_test.main);
+  group('sync/update_batch_test.dart', update_batch_test.main);
   group(
     'testing/fake_collection_source_test.dart',
     fake_collection_source_test.main,
@@ -175,6 +183,8 @@ void main() {
   group('testing/fake_recents_store_test.dart', fake_recents_store_test.main);
   group('testing/fake_rich_clipboard_test.dart', fake_rich_clipboard_test.main);
   group('testing/fake_search_source_test.dart', fake_search_source_test.main);
+  group('testing/fake_sync_source_test.dart', fake_sync_source_test.main);
+  group('testing/fake_sync_store_test.dart', fake_sync_store_test.main);
   group(
     'testing/recording_diagnostics_test.dart',
     recording_diagnostics_test.main,
