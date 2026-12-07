@@ -30,6 +30,7 @@ import 'glass/glass_surface_route_test.dart' as glass_surface_route_test;
 import 'glass/glass_surface_test.dart' as glass_surface_test;
 import 'icons/chrome_icon_registry_test.dart' as chrome_icon_registry_test;
 import 'icons/chrome_icon_test.dart' as chrome_icon_test;
+import 'icons/chrome_morph_glyph_test.dart' as chrome_morph_glyph_test;
 import 'icons/chrome_stroke_glyph_test.dart' as chrome_stroke_glyph_test;
 import 'keyboard/surface_keyboard_test.dart' as surface_keyboard_test;
 import 'listenable/listenable_bridge_test.dart' as listenable_bridge_test;
@@ -120,6 +121,7 @@ void main() {
   group('glass/glass_surface_test.dart', glass_surface_test.main);
   group('icons/chrome_icon_registry_test.dart', chrome_icon_registry_test.main);
   group('icons/chrome_icon_test.dart', chrome_icon_test.main);
+  group('icons/chrome_morph_glyph_test.dart', chrome_morph_glyph_test.main);
   group('icons/chrome_stroke_glyph_test.dart', chrome_stroke_glyph_test.main);
   group('keyboard/surface_keyboard_test.dart', surface_keyboard_test.main);
   group('listenable/listenable_bridge_test.dart', listenable_bridge_test.main);

@@ -344,6 +344,16 @@ final class ChromeStrokeGlyph$Polylines extends ChromeStrokeGlyph {
     for (final stroke in strokes) {
       if (stroke.isEmpty) continue;
       path.moveTo(stroke.first.dx, stroke.first.dy);
+      // A stroke that ends where it starts (a ring) is closed: its ends
+      // join. Left open, the two round caps overlap there and the overlap
+      // antialiases into a bump on the ring.
+      if (_isLoop(stroke)) {
+        for (final point in stroke.skip(1).take(stroke.length - 2)) {
+          path.lineTo(point.dx, point.dy);
+        }
+        path.close();
+        continue;
+      }
       for (final point in stroke.skip(1)) {
         path.lineTo(point.dx, point.dy);
       }
@@ -352,6 +362,14 @@ final class ChromeStrokeGlyph$Polylines extends ChromeStrokeGlyph {
       if (stroke.length == 1) path.lineTo(stroke.first.dx, stroke.first.dy);
     }
     return path;
+  }
+
+  // Three points or more, the last on the first (as close as a sampled
+  // circle's ends come), and not all on one spot (a dot, drawn by caps).
+  static bool _isLoop(List<Offset> stroke) {
+    if (stroke.length < 3) return false;
+    if ((stroke.first - stroke.last).distanceSquared >= 1e-6) return false;
+    return stroke.any((p) => (p - stroke.first).distanceSquared >= 1e-6);
   }
 
   @override

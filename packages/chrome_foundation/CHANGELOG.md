@@ -18,6 +18,31 @@ package is pre-1.0.
   in the label's colour at 40%. The menu measures them in its width, and the
   row's semantics label reads "label, detail".
 
+### Added (morph glyphs)
+
+- **Morph glyphs**: stroke glyphs with a closed set of states that morph
+  between them. `ChromeMorphGlyph` is the family (its strokes in every
+  pose, all of one shape); `ChromeBackGlyph`, `ChromeMenuGlyph`,
+  `ChromeSearchGlyph`, `ChromeCloseGlyph` and `ChromeChevronGlyph` are the
+  families shipped, each a const value whose fields are its look and
+  motion (defaults in `ChromeGlyphTiming`).
+- `ChromeMorphGlyphController`: the headless state machine. A request
+  waits for a family's delay (busy on the search glyph) or for a spinner to
+  come round (leaving busy); a request mid-morph moves on from the frame on
+  screen instead of snapping; an instant speed lands every change at once
+  and stills the spinner.
+- `AnimatedChromeGlyph<S>`: the widget over the controller. Its ticker runs
+  only while something moves and the glyph is visible (a disabled
+  `TickerMode` mutes it), and frames repaint without a rebuild.
+  `ChromeMorphGlyphPainter` paints a pose a host drives itself.
+
+### Changed (morph glyphs)
+
+- `ChromeStrokeGlyph.polylines`: a stroke whose last point is its first
+  (a ring) is closed, so its ends join. Before, its two round caps
+  overlapped there and antialiased into a bump; an open stroke draws as
+  before.
+
 ### Changed (the chrome menu family)
 
 - **Breaking:** the glass menu is now the glass look of one menu family,
