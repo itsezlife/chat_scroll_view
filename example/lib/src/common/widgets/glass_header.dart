@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:math' as math;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
@@ -26,6 +25,10 @@ abstract final class GlassHeaderMetrics {
 
   /// The size of an action's icon.
   static const double iconSize = 24;
+
+  /// The back arrow's glyph; a back that turns into an X (a selection's)
+  /// morphs it with its own motion.
+  static const ChromeBackGlyph backGlyph = ChromeBackGlyph();
 
   /// The largest text scale the header's words take: a title and a
   /// subtitle fit the pill's height up to it, and the header stays a bar,
@@ -220,139 +223,22 @@ class GlassHeaderDots extends StatelessWidget {
   );
 }
 
+/// The back arrow, the back glyph settled: the same arrow the chat header's
+/// back turns into its X from.
 class _BackArrow extends StatelessWidget {
   const _BackArrow();
 
   @override
   Widget build(BuildContext context) => CustomPaint(
-    painter: _BackArrowPainter(
-      IconTheme.of(context).color ??
+    painter: ChromeMorphGlyphPainter(
+      glyph: GlassHeaderMetrics.backGlyph,
+      pose: const ChromeMorphGlyphPose(ChromeBackGlyphState.back),
+      color:
+          IconTheme.of(context).color ??
           ChromeThemeScope.paletteOf(context).onSurface,
       mirrored: Directionality.of(context) == TextDirection.rtl,
     ),
   );
-}
-
-/// A back arrow on a 24 square: a shaft and two wings, stroke 2 with round
-/// caps and join, pointing to the start edge.
-class _BackArrowPainter extends CustomPainter {
-  const _BackArrowPainter(this.color, {required this.mirrored});
-
-  final Color color;
-  final bool mirrored;
-
-  // The wings are one stroke through the tip, so the tip is a round join.
-  static const ChromeStrokeGlyph _glyph = ChromeStrokeGlyph.polylines([
-    [Offset(11.5, 5.5), Offset(5, 12), Offset(11.5, 18.5)],
-    [Offset(19, 12), Offset(5.5, 12)],
-  ]);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (mirrored) {
-      canvas
-        ..translate(size.width, 0)
-        ..scale(-1, 1);
-    }
-    _glyph.paint(canvas, size, color);
-  }
-
-  @override
-  bool shouldRepaint(_BackArrowPainter oldDelegate) =>
-      oldDelegate.color != color || oldDelegate.mirrored != mirrored;
-}
-
-/// The back arrow that turns into a close X, [progress] 0 the arrow and 1
-/// the X: its shaft and wings turn by 135 degrees as the wings fold into a
-/// line across the shaft. Turning back ([returning]) it goes on round, by
-/// 225 degrees, rather than unwinding.
-class GlassHeaderBackMorph extends StatelessWidget {
-  /// The glyph at [progress].
-  const GlassHeaderBackMorph({
-    required this.progress,
-    this.returning = false,
-    super.key,
-  });
-
-  /// From the arrow (0) to the X (1).
-  final double progress;
-
-  /// Whether the X is turning back into the arrow.
-  final bool returning;
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: _BackMorphPainter(
-      IconTheme.of(context).color ??
-          ChromeThemeScope.paletteOf(context).onSurface,
-      progress: progress,
-      returning: returning,
-      mirrored: Directionality.of(context) == TextDirection.rtl,
-    ),
-  );
-}
-
-/// The morph on a 24 square, stroke 2 with round caps and joins.
-///
-/// The arrow and the X are polylines about the turn's pivot, and the glyph
-/// between them is their point-by-point mix, turned. The wings are one
-/// stroke through the tip: drawn as two segments with round caps, their
-/// ends (a quarter unit off the axis, which a whole-pixel renderer rounds
-/// away) leave a bump at the tip.
-class _BackMorphPainter extends CustomPainter {
-  const _BackMorphPainter(
-    this.color, {
-    required this.progress,
-    required this.returning,
-    required this.mirrored,
-  });
-
-  final Color color;
-  final double progress;
-  final bool returning;
-  final bool mirrored;
-
-  // The arrow: the wings 6.5 out from a tip 7.25 behind the pivot, the
-  // shaft from just inside the tip to 7 ahead (its end held a half stroke
-  // short of 8, the wings a quarter stroke short of 7).
-  static const ChromeStrokeGlyph _arrow = ChromeStrokeGlyph.polylines([
-    [Offset(0, -6.5), Offset(-7.25, 0), Offset(0, 6.5)],
-    [Offset(-6.75, 0), Offset(7, 0)],
-  ]);
-
-  // The X before its turn: the wings folded into one line across the
-  // shaft, both 16 long.
-  static const ChromeStrokeGlyph _cross = ChromeStrokeGlyph.polylines([
-    [Offset(0, -8), Offset.zero, Offset(0, 8)],
-    [Offset(-8, 0), Offset(8, 0)],
-  ]);
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = progress.clamp(0.0, 1.0);
-    canvas.save();
-    if (mirrored) {
-      canvas
-        ..translate(size.width, 0)
-        ..scale(-1, 1);
-    }
-    canvas
-      ..scale(size.width / 24)
-      ..translate(12 - 0.66, 12)
-      ..rotate(r * (returning ? -225 : 135) * math.pi / 180)
-      ..drawPath(
-        ChromeStrokeGlyph.lerp(_arrow, _cross, r).path,
-        ChromeStrokeGlyph.strokePaint(color),
-      )
-      ..restore();
-  }
-
-  @override
-  bool shouldRepaint(_BackMorphPainter oldDelegate) =>
-      oldDelegate.color != color ||
-      oldDelegate.progress != progress ||
-      oldDelegate.returning != returning ||
-      oldDelegate.mirrored != mirrored;
 }
 
 /// The header's guard against a burst of taps: one action at a time.

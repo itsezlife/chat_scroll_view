@@ -1022,6 +1022,8 @@ class _GalleryViewState extends State<GalleryView> {
       ),
       policy: widget.panel.policy.libraryGrid,
       tokens: _tokens(context),
+      // The album list in the sheet's classic menu.
+      albumMenu: AttachMenu.presentAlbums,
       players: widget.players,
       // A checked photo shows HD while the send options are high quality.
       highQuality: widget.panel.options.value.highQuality,

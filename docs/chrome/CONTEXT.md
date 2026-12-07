@@ -65,6 +65,10 @@ _Avoid_: Literal durations in components
 A semantic icon id resolved through the foundation registry; hosts register painters for custom ids.
 _Avoid_: Icon widgets named by shape in composer or tab descriptors
 
+**Morph glyph**:
+A stroke glyph with a closed set of states that morphs between them (back arrow and close X; menu bars and back arrow; magnifier, back chevron and busy arc; close X and busy ring; chevron up and down). One headless state machine runs every family: one state shown, one progress, a family's delay into a state, a spinner that must come round before its state is left, and a change mid-morph that moves on from the frame on screen. A family's look (stroke, measures, timing) is a value; a stock look is its default. A spinner turns only while it is visible.
+_Avoid_: A painter per screen with its own animation controller; a busy spinner swapped in for an icon rather than morphed from it
+
 **Chrome strings**:
 Required scope of grouped, host-provided strings, including plural functions. No production default language.
 _Avoid_: Per-package label classes, hard-coded English defaults

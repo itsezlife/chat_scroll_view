@@ -1,5 +1,6 @@
 import 'package:chat_ui/src/media_viewer/chat_media_gallery.dart';
 import 'package:chat_ui/src/media_viewer/chat_media_history.dart';
+import 'package:chat_ui/src/media_viewer/chat_viewer_menu.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIcon, ChromeIconId;
 import 'package:content_model/content_model.dart';
@@ -42,11 +43,17 @@ abstract final class ChatViewerChrome {
   /// registry in scope draws them in the viewer's foreground colour at the
   /// size the viewer gives each, and a host restyles them with the chat's
   /// other icons.
+  ///
+  /// The overflow menu and the video settings open in [presentMenu]: the
+  /// classic dark popup ([ChatViewerMenu.present]) unless a host gives its
+  /// own.
   static ViewerChrome of(
     ChatMediaGallery gallery, {
     String Function(DateTime date)? dateOf,
     List<ViewerAction> Function(ChatMediaEntry entry)? actionsOf,
+    ViewerMenuPresenter presentMenu = ChatViewerMenu.present,
   }) => ViewerChrome(
+    presentMenu: presentMenu,
     title: (context, index, item) => switch (gallery.entryAt(index)) {
       final entry? => Text(entry.sender),
       null => null,

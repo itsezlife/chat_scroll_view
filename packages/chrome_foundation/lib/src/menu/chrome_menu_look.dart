@@ -43,6 +43,7 @@ abstract class ChromeMenuLook {
     AppearMotion? motion,
     double cornerRadius,
     double dim,
+    ChromePalette? palette,
   }) = ClassicMenuLook;
 
   /// What the rows measure.

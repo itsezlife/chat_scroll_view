@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- The viewer's overflow menu and video settings open in the classic chrome
+  menu, dark over the viewer (`ChatViewerMenu`, set by
+  `ChatViewerChrome.of(presentMenu:)` through the mpx viewer's menu seam):
+  dropped over their button from its end corner, by a tap or by a press
+  slid down out of the button and lifted on a row. The settings hold the
+  speed slider (it sets the speed as it moves and keeps the menu open) over
+  the five named speeds (Very slow 0.2x to Very fast 2x, the one playing
+  checked), or over the qualities with the one playing checked when the
+  video has a choice; a speed or a quality chosen closes them. Before, both
+  were mpx's plain containers.
+
 - The video controls' play and pause glyphs are chrome icons too:
   `ChatViewerChrome.of` gives the viewer `ChromeIconId.play` and `pause` for
   its centre button (through the mpx viewer's play and pause icon slots), so
