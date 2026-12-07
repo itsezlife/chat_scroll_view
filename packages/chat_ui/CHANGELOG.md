@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- The video controls' play and pause glyphs are chrome icons too:
+  `ChatViewerChrome.of` gives the viewer `ChromeIconId.play` and `pause` for
+  its centre button (through the mpx viewer's play and pause icon slots), so
+  they come from the registry in scope like the bar's icons; the stock ones
+  are stroke glyphs of the Lucide set.
+
 - The viewer's icons are chrome icons: `ChatViewerChrome.of` gives the
   back, more and video settings buttons `ChromeIconId.back`, `more` and
   `settings` in place of the viewer's own drawn glyphs, and each action of

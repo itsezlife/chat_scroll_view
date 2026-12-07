@@ -161,6 +161,28 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('the video controls take play, pause and settings as chrome '
+        'icons', (tester) async {
+      await openViewer(tester);
+      final chrome = tester
+          .widget<MediaViewer>(find.byType(MediaViewer))
+          .chrome!;
+      expect(
+        [
+          for (final icon in [
+            chrome.playIcon,
+            chrome.pauseIcon,
+            chrome.settingsIcon,
+          ])
+            (icon! as ChromeIcon).id,
+        ],
+        [ChromeIconId.play, ChromeIconId.pause, ChromeIconId.settings],
+      );
+      for (final id in [ChromeIconId.play, ChromeIconId.pause]) {
+        expect(ChromeIconRegistry.stock.contains(id), isTrue, reason: id.value);
+      }
+    });
+
     testWidgets('the menu rows draw save and share as chrome icons beside '
         'their labels', (tester) async {
       await openViewer(tester);

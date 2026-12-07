@@ -37,10 +37,11 @@ abstract final class ChatViewerChrome {
   /// The strip shows the pictures of the message shown, not the whole
   /// chat's.
   ///
-  /// Every icon of the viewer is a chrome icon (back, more, settings, and
-  /// each action's), so the chrome icon registry in scope draws them in the
-  /// viewer's foreground colour at the bar's icon size, and a host restyles
-  /// them with the chat's other icons.
+  /// Every icon of the viewer is a chrome icon (back, more, settings, the
+  /// video's play and pause, and each action's), so the chrome icon
+  /// registry in scope draws them in the viewer's foreground colour at the
+  /// size the viewer gives each, and a host restyles them with the chat's
+  /// other icons.
   static ViewerChrome of(
     ChatMediaGallery gallery, {
     String Function(DateTime date)? dateOf,
@@ -79,6 +80,8 @@ abstract final class ChatViewerChrome {
     backIcon: const ChromeIcon(ChromeIconId.back),
     moreIcon: const ChromeIcon(ChromeIconId.more),
     settingsIcon: const ChromeIcon(ChromeIconId.settings),
+    playIcon: const ChromeIcon(ChromeIconId.play),
+    pauseIcon: const ChromeIcon(ChromeIconId.pause),
   );
 
   /// The chrome icon of [action].
