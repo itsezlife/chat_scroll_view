@@ -131,6 +131,13 @@ final class ChromeMenuHandle {
   /// The held press was cancelled: unmarks the row.
   void cancel() => _session?.dispatch(const ChromeMenuEvent.cancel());
 
+  /// Puts [entries] in place of the menu's first rows while it is up, as the
+  /// host's rows change under it (an action taken away): the menu fits
+  /// itself around them again. A page opened over the first rows stays;
+  /// a closing menu keeps what it shows.
+  void replaceEntries(List<ChromeMenuEntry> entries) =>
+      _session?.replaceRoot(entries);
+
   void _finish() {
     if (_closed.isCompleted) return;
     _closed.complete();
@@ -306,6 +313,18 @@ final class _MenuSession implements ChromeMenuRowHandle {
         stage._close();
     }
     if (step.phase case ChromeMenuPhase$Closed()) discard();
+  }
+
+  /// Puts [entries] in place of the root page's rows. On the root page a
+  /// finger's mark is dropped first: the row it marked may have moved.
+  void replaceRoot(List<ChromeMenuEntry> entries) {
+    if (handle._closed.isCompleted || stage.closing) return;
+    if (pages.length == 1) {
+      dispatch(const ChromeMenuEvent.slide(ChromeMenuHit.none()));
+      rowKeys.clear();
+    }
+    pages[0] = (entries: entries, backLabel: null);
+    view.currentState?._relayout();
   }
 
   /// Takes the menu away at once.

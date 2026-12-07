@@ -282,18 +282,27 @@ void main() {
       }
     }
 
+    // Opens the menu and taps its save row three times as fast as the frames
+    // come: the menu runs one row per open and takes no taps while it
+    // closes. Then the menu closes and goes, so the button opens it again.
     Future<void> tapSave(WidgetTester tester) async {
       await tester.tap(more);
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 16));
-      await tester.tap(find.text(label));
-      await tester.pump(const Duration(milliseconds: 16));
+      for (var tap = 0; tap < 3; tap++) {
+        await tester.tap(find.text(label), warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump();
     }
 
     testWidgets('a burst of taps on the viewer\'s save starts one job', (
       tester,
     ) async {
       await openViewer(tester, savesOn(ChatSaveEntries.android));
-      for (var tap = 0; tap < 5; tap++) {
+      // Twice inside the save's guard: the second open's save is dropped.
+      for (var open = 0; open < 2; open++) {
         await tapSave(tester);
       }
       expect(saver.contentBatches, hasLength(1));
@@ -301,7 +310,7 @@ void main() {
         saver.contentBatches.single.destination,
         ChatSaveEntries.android.photo.destination,
       );
-      expect(diagnostics.whereOp(ChatSaveOp.saveDropped), hasLength(4));
+      expect(diagnostics.whereOp(ChatSaveOp.saveDropped), hasLength(1));
       expect(
         diagnostics.whereOp(ChatSaveOp.saveStarted).single.fields,
         containsPair('source', 'viewer'),
@@ -330,6 +339,9 @@ void main() {
       expect(find.text(label), findsOneWidget);
 
       protectChat();
+      // The viewer reads its actions again on the next frame, and the open
+      // menu, an overlay of its own, drops the row on the frame after.
+      await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
       expect(find.text(label), findsNothing);
       expect(diagnostics.whereOp(ChatSaveOp.entriesHidden).single.fields, {

@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- The viewer's open overflow menu follows the item's actions (the mpx
+  seam's `ViewerMoreMenu.liveActions`): a row the host takes away while it
+  is up (a save that protection now denies) leaves it on the next frame, and
+  the menu closes once no row is left. Before, it kept the rows it opened
+  with.
+
 - The viewer's overflow menu and video settings open in the classic chrome
   menu, dark over the viewer (`ChatViewerMenu`, set by
   `ChatViewerChrome.of(presentMenu:)` through the mpx viewer's menu seam):
