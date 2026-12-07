@@ -99,6 +99,28 @@ abstract final class SyncSourceContract {
         expect(await source().difference(last.state), isA<Difference$Empty>());
       });
 
+      test('a difference past its limit is too long', () async {
+        final before = await source().state();
+
+        await harness.change();
+        final answer = await source().difference(before, limit: 0);
+
+        expect(answer, isA<Difference$TooLong>());
+        expect(answer.state.pts, greaterThan(before.pts));
+      });
+
+      test('a difference within its limit lists the changes', () async {
+        final before = await source().state();
+
+        await harness.change();
+        final answer = await source().difference(before, limit: 1000000);
+
+        expect(
+          answer,
+          anyOf(isA<Difference$Complete>(), isA<Difference$Slice>()),
+        );
+      });
+
       test('the live feed delivers a change past the old state', () async {
         final before = await source().state();
         final delivered = Completer<UpdateBatch>();

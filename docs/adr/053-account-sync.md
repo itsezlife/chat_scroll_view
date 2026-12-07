@@ -148,7 +148,7 @@ knows only which rows changed.
 | `ChatSummary` | What the chat list holds of one chat: title, kind, avatar version, top message, unread / mention / reaction counts, read inbox and outbox marks, marked unread, pinned rank, folder, draft, muted |
 | `ChatOrder` | A summary's place in the list, computed once: pinned by rank first, then the latest of the top message's and the draft's date (newest first), then the chat id |
 | `ChatListPage` | One page of the server's chat list and the opaque `PageToken` of the next |
-| `SyncSource` | The server side: `state()`, `difference(from)`, `chats(after:, limit:)`, `chatsById(ids)`, `listen(onBatch:, onResubscribed:)` (the live feed; the returned function stops it). Throws `SyncUnreachable` for transport failures |
+| `SyncSource` | The server side: `state()`, `difference(from, limit:)` (the limit is the launch count cutoff: past it the answer is too long), `chats(after:, limit:)`, `chatsById(ids)`, `listen(onBatch:, onResubscribed:)` (the live feed; the returned function stops it). Throws `SyncUnreachable` for transport failures |
 | `SyncStore` | The device side: `readState()`, `readChats()` (in order), `apply(SyncApplication)` (one transaction), `reset()` (the account cache dropped), and `messages`, the `MessageCache` over the same storage |
 | `SyncApplication` | The engine's resolved write: messages put and deleted per chat, summaries upserted, chats removed, the new state. Its constructor rejects a write that contradicts itself |
 
@@ -164,6 +164,9 @@ Differences from the spec's sketch, decided here:
   writes the preview the chat list shows.
 - `SyncStore.messages` names the `MessageCache` of the same storage, so the
   whole account cache is one object, and `reset()` drops all of it.
+- `difference` takes the count cutoff as an optional `limit` (S3): the
+  server answers too long past it without listing, as D5 asks of the first
+  difference after a launch.
 
 Fakes and contract suites in `testing.dart` (ADR 030): `FakeSyncSource` (a
 small in-memory server: an update log with a horizon, slices, the live feed
@@ -175,7 +178,7 @@ and `SyncStoreContract.run`.
 ### The engine (`SyncEngine`, `content_model`; ticket S3)
 
 A phase, sealed and hand-written (the control skill's shape without
-`control`, since `content_model` is a leaf): `idle`, `holding(gapSince)`,
+`control`, since `content_model` is a leaf): `idle`, `holding(gapAfter)` (the cursor the missing batches follow),
 `catchingUp(trigger)`, `paused`, `failed(error)`, exposed as a
 `ValueListenable`. `catchingUp` begins a `ConnectionMonitor` catch-up
 (Updating) and ends it. The difference runs single-flight; live batches that
@@ -215,7 +218,7 @@ confirmed to the outbox, and later the notification sink. Diagnostics
 (ADR 050): applied, gap held, gap filled, difference, slice, too long,
 reset, unreachable, failed; counts and cursors only.
 
-`SyncPolicy` presets `$Mobile`, `$Desktop` and `$Web`: the gap wait (1 s on
+`SyncPolicy` presets `mobile`, `desktop` and `web` (constant values, as `ConnectionGrace`'s; they differ in data only, the background pause): the gap wait (1 s on
 every platform, D3), the first difference's count cutoff (D5) and the chat
 list page (100).
 
