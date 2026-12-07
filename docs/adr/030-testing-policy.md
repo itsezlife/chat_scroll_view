@@ -12,6 +12,7 @@ reproducibility; performance benchmarks report nightly and never block a merge.
 **Amended**: 2026-11-05 — golden baselines belong to one host, the CI runner (`linux_x64`): `golden_baseline`'s `useGoldenBaselines` compares them there only (a test on another host is reported skipped) and refuses to regenerate them anywhere else; `scripts/goldens` runs them in a `linux/amd64` container from any machine, and the Goldens workflow regenerates them on the runner. A scene that needs a platform's own fonts names its own baseline host. `GoldenBaselineLint` keeps every golden test on it  
 **Amended**: 2026-11-06 — native decoders: a fake binding per native package, the frame renderer's contract suite, the alpha golden on both builds, and the fuzz rule (section *Amendment: native decoders*)  
 **Amended**: 2026-11-10 — the catalog overscroll sink's fake and contract join the table  
+**Amended**: 2026-12-07 — `SyncSource` and `SyncStore` join the `content_model` row: `FakeSyncSource`, `FakeSyncStore`, `SyncSourceContract.run`, `SyncStoreContract.run` ([ADR 053](053-account-sync.md))  
 **Relates to**: [ADR 020](020-package-topology.md), [ADR 022](022-asset-cache-and-media-pipeline.md), [ADR 023](023-data-layering-and-persistence.md)
 
 ## Decided
