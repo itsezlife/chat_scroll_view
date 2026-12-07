@@ -34,6 +34,11 @@ void main() {
   group('the overflow menu', () {
     late BuildContext context;
     late List<ChatViewerAction> chosen;
+    // The host's rights: the save leaves when this turns false and
+    // [changes] says so.
+    var saveAllowed = true;
+    final changes = ValueNotifier(0);
+    tearDown(() => saveAllowed = true);
 
     Future<void> openViewer(WidgetTester tester) async {
       chosen = [];
@@ -83,12 +88,13 @@ void main() {
           chat: ChatMediaViewerContext(
             chatId: 'chat-1',
             entriesOf: (_) => entries,
+            changes: changes,
             actionsOf: (entry) => ChatViewerChrome.actionsFor(
               entry.item,
               allowed: {MediaItemAction.share},
               canForward: true,
               canDelete: true,
-              saveLabel: 'Save to Gallery',
+              saveLabel: saveAllowed ? 'Save to Gallery' : null,
               onAction: (_, action) => chosen.add(action),
             ),
           ),
@@ -133,6 +139,26 @@ void main() {
       await tester.pumpAndSettle();
       expect(chosen, [ChatViewerAction.share]);
       expect(find.text('Share'), findsNothing);
+    });
+
+    testWidgets('the open menu loses a row the host takes away and stays up', (
+      tester,
+    ) async {
+      await openViewer(tester);
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(find.text('Save to Gallery'), findsOneWidget);
+
+      saveAllowed = false;
+      changes.value++;
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Save to Gallery'), findsNothing);
+      expect(find.text('Share'), findsOneWidget);
+
+      await tester.tap(find.text('Share'));
+      await tester.pumpAndSettle();
+      expect(chosen, [ChatViewerAction.share]);
     });
 
     testWidgets('a burst of taps on the button opens one menu', (tester) async {

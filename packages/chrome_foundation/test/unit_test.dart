@@ -39,6 +39,7 @@ import 'keyboard/surface_keyboard_test.dart' as surface_keyboard_test;
 import 'listenable/listenable_bridge_test.dart' as listenable_bridge_test;
 import 'menu/chrome_menu_fit_test.dart' as chrome_menu_fit_test;
 import 'menu/chrome_menu_gesture_test.dart' as chrome_menu_gesture_test;
+import 'menu/chrome_menu_replace_test.dart' as chrome_menu_replace_test;
 import 'menu/chrome_menu_speed_slider_test.dart'
     as chrome_menu_speed_slider_test;
 import 'menu/classic_menu_look_test.dart' as classic_menu_look_test;
@@ -137,6 +138,7 @@ void main() {
   group('menu/classic_menu_palette_test.dart', classic_menu_palette_test.main);
   group('menu/chrome_menu_fit_test.dart', chrome_menu_fit_test.main);
   group('menu/chrome_menu_gesture_test.dart', chrome_menu_gesture_test.main);
+  group('menu/chrome_menu_replace_test.dart', chrome_menu_replace_test.main);
   group(
     'menu/chrome_menu_speed_slider_test.dart',
     chrome_menu_speed_slider_test.main,

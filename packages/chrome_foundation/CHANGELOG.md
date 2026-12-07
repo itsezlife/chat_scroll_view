@@ -8,6 +8,10 @@ package is pre-1.0.
 
 ### Added (menus over another theme, row details)
 
+- `ChromeMenuHandle.replaceEntries`: an open menu takes new first rows
+  as the host's change under it (an action taken away) and fits itself
+  around them; a finger's mark on the first page is dropped, a page open
+  over them stays, and a closing menu keeps what it shows.
 - `ClassicMenuLook.palette` (and `ChromeMenuLook.classic(palette:)`): a
   popup's own palette for its card, rows and custom rows, such as a dark
   popup over a dark viewer in a light app. Without it the popup takes the
