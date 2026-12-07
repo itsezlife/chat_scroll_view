@@ -31,6 +31,7 @@ import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_s
 import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show BackdropSnapshotSource, GlassSource, SurfaceKeyboardObserver;
+import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:flutter/material.dart';
 import 'package:mpx_ui/mpx_ui.dart'
     show ViewerBackdropScope, ViewerBackdropZoom;
@@ -86,9 +87,9 @@ class ChatDemoApp extends StatefulWidget {
   final ChatDataSourceLoader? chatDataSourceLoader;
 
   /// Replaces the bundled message source with one made over the app's
-  /// [Dependencies] (the backend chat, over the message cache), when
-  /// [chatDataSourceLoader] is null.
-  final ChatDataSourceLoader Function(Dependencies dependencies)?
+  /// [Dependencies] for the chat a row opens (the backend's chat by its
+  /// id, over the message cache), when [chatDataSourceLoader] is null.
+  final ChatDataSourceLoader Function(Dependencies dependencies, String chatId)?
   chatDataSourceFor;
 
   /// The soft keyboard's readings and commands; a test passes a fake.
@@ -180,7 +181,9 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       child: switch (widget.start) {
         DemoStart.chat => _chat(context),
         DemoStart.chatList => ChatListScreen(
-          summaries: _dependencies.accountSync?.summaries,
+          chatList: _dependencies.accountSync?.chatList,
+          unsentStatusOf: _dependencies.outbox.unsentStatusOf,
+          unsentChanges: _dependencies.outbox.unsentChanges,
           connection: _dependencies.connection.status,
           settings: () => SettingsPage.route(
             largeEmoji: _dependencies.largeEmoji,
@@ -204,11 +207,17 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     ),
   );
 
+  // The chat opened straight away (`START_AT=chat`): the backend's demo
+  // chat under its account sync id, else the demo's own.
+  static String get _startChatId => DemoConfig.chatSource == 'backend'
+      ? BackendChatDataSource.cacheIdOf(DemoConfig.demoChatId).value
+      : 'chat';
+
   Widget _chat(
     BuildContext context, {
     ChatKind kind = ChatKind.standard,
     String title = 'Chat',
-    String chatId = 'chat',
+    String? chatId,
     DemoChatRights? rights,
     Color? avatarColor,
   }) => ViewerBackdropZoom(
@@ -216,12 +225,12 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       dependencies: _dependencies,
       dataSourceLoader:
           widget.chatDataSourceLoader ??
-          widget.chatDataSourceFor?.call(_dependencies),
+          widget.chatDataSourceFor?.call(_dependencies, chatId ?? _startChatId),
       softKeyboard: widget.softKeyboard,
       presentationPolicy: widget.presentationPolicy,
       kind: kind,
       title: title,
-      chatId: chatId,
+      chatId: chatId ?? _startChatId,
       rights: rights,
       avatarColor: avatarColor ?? WidgetChatScreen.defaultAvatarColor,
       attachPicker: widget.attachPicker,
@@ -258,12 +267,24 @@ Future<ChatDataSource> _loadCommentsWithShowcase() => CommentsDataSource.load(
   tailMedia: DemoMediaMessages.all,
 );
 
-// The demo backend's chat, over the client its initialization step started
-// (only with CHAT_SOURCE=backend), served from the message cache first and
-// brought up to date by each catch-up after a reconnect.
-ChatDataSourceLoader _loadBackend(Dependencies dependencies) =>
-    () => BackendChatDataSource.connect(
-      client: Supabase.instance.client,
-      cache: dependencies.messageCache,
-      catchUp: dependencies.messageCatchUp,
-    );
+// The demo backend's chat [chatId] (`backend.<id>`; the demo chat for any
+// other), over the client its initialization step started (only with
+// CHAT_SOURCE=backend), served from the message cache first and kept
+// current by account sync. It sends and reads as the session's user, which
+// it waits for (signed in and joined on the first launch).
+ChatDataSourceLoader _loadBackend(Dependencies dependencies, String chatId) =>
+    () async {
+      final backend = dependencies.backendSync;
+      return BackendChatDataSource.connect(
+        client: Supabase.instance.client,
+        chatId: BackendChatDataSource.chatIdOfCache(CachedChatId(chatId)),
+        userId: switch (backend) {
+          final backend? => await backend.session.userId(),
+          null => 1,
+        },
+        cache: dependencies.messageCache,
+        sync: dependencies.accountSync?.engine,
+        catchUp: dependencies.accountSync?.chatBoxes,
+        transport: backend?.transport,
+      );
+    };

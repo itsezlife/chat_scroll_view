@@ -356,7 +356,10 @@ final class FakeBackendServer implements BackendTransport {
     required void Function(Map<String, dynamic> row) onInsert,
     required void Function({required bool up}) onLink,
   }) {
-    assert(table == 'user_updates' && column == 'user_id');
+    assert(
+      table == 'user_updates' && column == 'user_id',
+      'Only the user log is followed: $table.$column',
+    );
     final follower = _Follower(value as int, onInsert, onLink);
     _followers.add(follower);
     scheduleMicrotask(() {

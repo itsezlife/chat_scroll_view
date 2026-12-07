@@ -28,8 +28,6 @@ import 'app/system_reduced_motion_test.dart' as system_reduced_motion_test;
 import 'app/video_playback_pixel_test.dart' as video_playback_pixel_test;
 import 'app/video_playback_test.dart' as video_playback_test;
 import 'backend_chat_data_source_test.dart' as backend_chat_data_source_test;
-import 'backend_realtime_reconnect_test.dart'
-    as backend_realtime_reconnect_test;
 import 'chat_center_band_store_test.dart' as chat_center_band_store_test;
 import 'chat_perf/churn_test.dart' as chat_perf_churn_test;
 import 'chat_perf/corpus_test.dart' as chat_perf_corpus_test;
@@ -262,6 +260,12 @@ import 'features/chat/sticker_interaction_stub_test.dart'
     as sticker_interaction_stub_test;
 import 'features/chat/sticker_message_body_test.dart'
     as sticker_message_body_test;
+import 'features/chat/sync/backend_account_sync_test.dart'
+    as sync_backend_account_sync_test;
+import 'features/chat/sync/backend_sync_adapter_test.dart'
+    as sync_backend_sync_adapter_test;
+import 'features/chat/sync/backend_sync_source_test.dart'
+    as sync_backend_sync_source_test;
 import 'features/chat/sync/chat_list_sync_test.dart'
     as sync_chat_list_sync_test;
 import 'features/chat/sync/demo_outbox_sync_test.dart'
@@ -481,10 +485,6 @@ void main() {
     'backend_chat_data_source_test.dart',
     backend_chat_data_source_test.main,
   );
-  group(
-    'backend_realtime_reconnect_test.dart',
-    backend_realtime_reconnect_test.main,
-  );
   group('chat_center_band_store_test.dart', chat_center_band_store_test.main);
   group('chat_perf/churn_test.dart', chat_perf_churn_test.main);
   group('chat_perf/corpus_test.dart', chat_perf_corpus_test.main);
@@ -669,6 +669,18 @@ void main() {
   group(
     'features/chat/save/chat_save_wiring_test.dart',
     save_chat_save_wiring_test.main,
+  );
+  group(
+    'features/chat/sync/backend_account_sync_test.dart',
+    sync_backend_account_sync_test.main,
+  );
+  group(
+    'features/chat/sync/backend_sync_adapter_test.dart',
+    sync_backend_sync_adapter_test.main,
+  );
+  group(
+    'features/chat/sync/backend_sync_source_test.dart',
+    sync_backend_sync_source_test.main,
   );
   group(
     'features/chat/sync/chat_list_sync_test.dart',

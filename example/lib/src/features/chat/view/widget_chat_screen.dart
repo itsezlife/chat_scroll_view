@@ -264,10 +264,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// Null for a chat whose own backend sends.
   DemoOutboxChat? _outboxChat;
 
-  /// Closes the backend chat's link on the app's connection status; null
-  /// for any other chat.
-  VoidCallback? _closeConnectionLink;
-
   /// The transport the link previews are fetched through; closed with the
   /// screen.
   final http.Client _http = http.Client();
@@ -363,11 +359,18 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// (account sync's; null for a chat not on it).
   MappedValueListenable<List<ChatSummary>, int?>? _serverUnread;
 
-  /// Whether this chat follows account sync: a demo chat while the app runs
-  /// it (the backend's chat is not on it yet).
-  bool get _onAccountSync =>
-      widget.dependencies.accountSync != null &&
-      _dataSource is! BackendChatDataSource;
+  /// Whether this chat follows account sync: every chat while the app runs
+  /// it (the demo chats over the demo server's log, the backend's chat
+  /// over the backend's).
+  bool get _onAccountSync => widget.dependencies.accountSync != null;
+
+  /// Notifies when account sync could not list what changed in the chat;
+  /// null for a chat not on it.
+  Listenable? get _historyStale => switch ((_dataSource, _outboxChat)) {
+    (final BackendChatDataSource source, _) => source.historyStale,
+    (_, final chat?) when _onAccountSync => chat.historyStale,
+    _ => null,
+  };
 
   /// Page-down chrome show-intent — drives [ChatSideControlsBar] stack slot.
   ///
@@ -1070,7 +1073,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _pillLastSeenBaseline.dispose();
     _reading.dispose();
     _serverUnread?.dispose();
-    _outboxChat?.historyStale.removeListener(_onHistoryStale);
+    _historyStale?.removeListener(_onHistoryStale);
     _pageDownChromeVisible.dispose();
     _unreadBoundary?.dispose();
     _search?.dispose();
@@ -1099,10 +1102,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _http.close();
     _trace?.dispose();
     _inputSet?.dispose();
-    if (_dataSource case final BackendChatDataSource source) {
-      source.removeReconnectGapListener(_onReconnectGap);
-    }
-    _closeConnectionLink?.call();
     _outboxChat?.detach();
     _disposeOwnSource();
     _messageMenu = null;
@@ -1119,14 +1118,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     if (source == null || (_outboxChat?.holds(source) ?? false)) return;
     source.dispose();
   }
-
-  /// Makes the unread boundary pending where a realtime reconnect may have
-  /// missed messages.
-  void _onReconnectGap(RealtimeReconnectGap gap) =>
-      _unreadBoundary?.markReconnectGap(
-        newestBeforeDrop: gap.newestBeforeDrop,
-        readMark: gap.lastReadMessageId,
-      );
 
   Future<void> _init() async {
     final sinceOpen = Stopwatch()..start();
@@ -1318,22 +1309,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         },
       );
       if (_onAccountSync) {
-        outboxChat.historyStale
-          ..removeListener(_onHistoryStale)
+        _historyStale
+          ?..removeListener(_onHistoryStale)
           ..addListener(_onHistoryStale);
         _serverUnread ??= widget.dependencies.accountSync?.unreadOf(
           widget.chatId,
         );
-      }
-      if (backend case final BackendChatDataSource source) {
-        source.addReconnectGapListener(_onReconnectGap);
-        // The app is connecting while the chat's live channel is down.
-        if (source.realtimeLive case final live?) {
-          _closeConnectionLink?.call();
-          _closeConnectionLink = widget.dependencies.connection.followLink(
-            live,
-          );
-        }
       }
       switch (openPosition) {
         case MessageOpenPosition(

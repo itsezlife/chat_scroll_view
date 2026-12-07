@@ -79,7 +79,7 @@ void main() {
           ),
         ]);
         expect(await database.select(database.kv).get(), hasLength(1));
-        expect(await database.select(database.syncStateTable).get(), isEmpty);
+        expect(await database.select(database.syncState).get(), isEmpty);
         expect(await database.select(database.chatSummaries).get(), isEmpty);
       },
     );

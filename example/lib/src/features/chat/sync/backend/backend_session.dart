@@ -84,6 +84,15 @@ final class BackendSession {
         final other => throw FormatException('join_demo answered $other'),
       };
 
+  /// The user id a join stored, without asking the server; null before
+  /// the first join.
+  Future<int?> storedUserId() async =>
+      _$userId ??
+      switch (await _store.read(_namespace, _key)) {
+        StoredValue(version: _version, :final value) => int.tryParse(value),
+        _ => null,
+      };
+
   Future<int?> _stored() async => switch (await _store.read(_namespace, _key)) {
     StoredValue(version: _version, :final value) => int.tryParse(value),
     _ => null,

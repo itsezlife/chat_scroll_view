@@ -157,20 +157,40 @@ void main() {
       await expectLater(open(), throwsA(isA<BackendConnectionException>()));
     });
 
-    test('a live message is kept', () async {
-      final source = await open();
+    test('a message account sync writes reaches the open chat from the '
+        'cache: its end moves to it', () async {
+      final log = FakeSyncSource();
+      final engine = SyncEngine(
+        source: log,
+        store: FakeSyncStore(messages: cache),
+      )..launched();
+      addTearDown(engine.dispose);
+      await settle();
+      final source = await BackendChatDataSource.connectForTest(
+        server.invoke,
+        cache: cache,
+        sync: engine,
+      );
       addTearDown(source.dispose);
 
-      source.applyRealtimeInsertForTest({
-        'id': 71,
-        'chat_id': 1,
-        'sender_id': 2,
-        'created_at': 1583108356,
-        'updated_at': 1583108356,
-        'content': 'live',
-      });
+      log.append([
+        SyncUpdate.newMessage(
+          source.cacheId,
+          const ChatMessageCacheCodec().encode(
+            UserChatMessage(
+              id: 71,
+              sender: 'user2',
+              createdAt: DateTime.utc(2026),
+              updatedAt: DateTime.utc(2026),
+              content: 'live',
+            ),
+          ),
+          preview: 'live',
+        ),
+      ]);
       await settle();
 
+      expect(source.newestKnownId, 71);
       expect(
         (await cache.read(source.cacheId, 64, 127)).messages.map((m) => m.id),
         [71],

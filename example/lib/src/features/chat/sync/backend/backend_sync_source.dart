@@ -57,6 +57,9 @@ final class BackendSyncSource implements SyncSource {
 
   final BackendTransport _transport;
 
+  /// The calls' transport, for the other calls made as the same user.
+  BackendTransport get transport => _transport;
+
   /// The user the source acts as.
   final BackendSession session;
 

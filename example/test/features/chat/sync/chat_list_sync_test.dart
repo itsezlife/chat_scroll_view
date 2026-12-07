@@ -1,6 +1,6 @@
-/// The app composed with account sync: the chat list rows show the
-/// server's newest message and unread count, and a peer's post reaches
-/// them through the update log.
+/// The app composed with account sync: the chat list is the chat list
+/// skin over the synced chats, its rows show the server's newest message
+/// and unread count, and a peer's post reaches them through the update log.
 ///
 /// **Seam:** the app's own initialization with account sync on, over the
 /// test environment, and the chat list screen it opens on.
@@ -8,6 +8,8 @@ library;
 
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatListBadge;
+import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -38,7 +40,7 @@ void main() {
     final ada = ChatListScreen.demoEntries[1];
     expect(find.text(ada.preview), findsOneWidget);
 
-    sync.log.postPeer(ada.id, body: 'Are you there?');
+    sync.log!.postPeer(ada.id, body: 'Are you there?');
     await tester.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 300)),
     );
@@ -47,11 +49,24 @@ void main() {
     expect(find.text('Are you there?'), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byKey(ValueKey<String>('chat-list-unread-${ada.id}')),
-        matching: find.text('1'),
+        of: find.byKey(ValueKey<Object>(CachedChatId(ada.id))),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ChatListBadge && widget.text == '1',
+        ),
       ),
       findsOneWidget,
     );
-    expect(find.text(ChatListScreen.demoEntries[0].preview), findsOneWidget);
+    expect(
+      find.textContaining(
+        ChatListScreen.demoEntries[0].preview,
+        findRichText: true,
+      ),
+      findsOneWidget,
+    );
+    // The row's slide to the top runs to its end, and the list's first
+    // page, asked while the list was empty at its first build, is answered
+    // after the demo server's latency.
+    await tester.pump(const Duration(milliseconds: 300));
+    await tester.pumpAndSettle();
   });
 }
