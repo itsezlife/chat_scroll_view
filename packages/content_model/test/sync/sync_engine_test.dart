@@ -752,7 +752,7 @@ void main() {
           _new(6),
           SyncUpdate.editMessage(_a, _row(5), preview: 'e'),
           const SyncUpdate.deleteMessages(_a, [6]),
-          SyncUpdate.readInbox(_a, maxId: 5, stillUnread: 0),
+          const SyncUpdate.readInbox(_a, maxId: 5, stillUnread: 0),
           const SyncUpdate.readOutbox(_a, maxId: 4),
           _new(9, _b),
         ]);
@@ -763,8 +763,8 @@ void main() {
         expect(heard, [
           SyncChatChanges(
             _a,
-            upserted: {5},
-            deleted: {6},
+            upserted: const {5},
+            deleted: const {6},
             newestId: 6,
             readInboxMaxId: 5,
             stillUnread: 0,

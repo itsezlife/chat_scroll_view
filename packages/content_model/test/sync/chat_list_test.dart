@@ -38,9 +38,7 @@ CachedMessage _row(int id) => CachedMessage(
 
 final class _H {
   _H(this.async, {List<ChatSummary> server = const []}) {
-    for (final summary in server) {
-      source.putChat(summary);
-    }
+    server.forEach(source.putChat);
     engine = SyncEngine(source: source, store: store);
     list = ChatList(engine: engine, store: store, source: source, pageSize: 2)
       ..addListener(() => notified++);
@@ -143,8 +141,8 @@ void main() {
       expect(h.source.chatPageRequests, [
         null,
         null,
-        PageToken('2'),
-        PageToken('4'),
+        const PageToken('2'),
+        const PageToken('4'),
       ]);
     });
   });

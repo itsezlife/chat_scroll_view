@@ -24,7 +24,7 @@ ChatTopMessage _top(int id, {String preview = 'p', bool outgoing = false}) =>
       outgoing: outgoing,
     );
 
-final _draft = ChatDraft(text: RichText.plain('draft'), date: _at(30));
+final _draft = ChatDraft(text: const RichText.plain('draft'), date: _at(30));
 
 ChatSummary _summary(
   CachedChatId chat, {
@@ -180,7 +180,7 @@ final List<_Row> _table = [
     before: [_summary(_a, top: _top(5), unread: 3, mentions: 1)],
     update: SyncUpdate.deleteMessages(
       _a,
-      [5],
+      const [5],
       topChanged: true,
       newTop: _top(4),
       unreadCount: 2,
@@ -194,7 +194,7 @@ final List<_Row> _table = [
   (
     name: 'deleteMessages emptying the chat: no top',
     before: [_summary(_a, top: _top(5))],
-    update: SyncUpdate.deleteMessages(_a, [5], topChanged: true),
+    update: const SyncUpdate.deleteMessages(_a, [5], topChanged: true),
     after: [_summary(_a)],
     upserted: {_a},
     removed: {},
@@ -203,7 +203,7 @@ final List<_Row> _table = [
   (
     name: 'deleteMessages below the top, no counts: nothing changes',
     before: [_summary(_a, top: _top(5), unread: 3)],
-    update: SyncUpdate.deleteMessages(_a, [2]),
+    update: const SyncUpdate.deleteMessages(_a, [2]),
     after: [_summary(_a, top: _top(5), unread: 3)],
     upserted: {},
     removed: {},
@@ -212,7 +212,7 @@ final List<_Row> _table = [
   (
     name: 'deleteMessages, absent: fetched',
     before: [],
-    update: SyncUpdate.deleteMessages(_absent, [2]),
+    update: const SyncUpdate.deleteMessages(_absent, [2]),
     after: [],
     upserted: {},
     removed: {},
@@ -221,7 +221,7 @@ final List<_Row> _table = [
   (
     name: 'readInbox: mark raised, the server count, mentions capped',
     before: [_summary(_a, top: _top(9), unread: 5, mentions: 3, reactions: 1)],
-    update: SyncUpdate.readInbox(_a, maxId: 7, stillUnread: 2),
+    update: const SyncUpdate.readInbox(_a, maxId: 7, stillUnread: 2),
     after: [
       _summary(
         _a,
@@ -248,7 +248,7 @@ final List<_Row> _table = [
         markedUnread: true,
       ),
     ],
-    update: SyncUpdate.readInbox(_a, maxId: 9, stillUnread: 0),
+    update: const SyncUpdate.readInbox(_a, maxId: 9, stillUnread: 0),
     after: [_summary(_a, top: _top(9), readInbox: 9)],
     upserted: {_a},
     removed: {},
@@ -257,7 +257,7 @@ final List<_Row> _table = [
   (
     name: 'readInbox below the mark: nothing changes',
     before: [_summary(_a, unread: 1, readInbox: 8)],
-    update: SyncUpdate.readInbox(_a, maxId: 7, stillUnread: 2),
+    update: const SyncUpdate.readInbox(_a, maxId: 7, stillUnread: 2),
     after: [_summary(_a, unread: 1, readInbox: 8)],
     upserted: {},
     removed: {},
@@ -266,7 +266,7 @@ final List<_Row> _table = [
   (
     name: 'readInbox, absent: fetched',
     before: [],
-    update: SyncUpdate.readInbox(_absent, maxId: 7, stillUnread: 0),
+    update: const SyncUpdate.readInbox(_absent, maxId: 7, stillUnread: 0),
     after: [],
     upserted: {},
     removed: {},
@@ -275,7 +275,7 @@ final List<_Row> _table = [
   (
     name: 'readOutbox: mark raised',
     before: [_summary(_a, readOutbox: 3)],
-    update: SyncUpdate.readOutbox(_a, maxId: 6),
+    update: const SyncUpdate.readOutbox(_a, maxId: 6),
     after: [_summary(_a, readOutbox: 6)],
     upserted: {_a},
     removed: {},
@@ -284,7 +284,7 @@ final List<_Row> _table = [
   (
     name: 'readOutbox below the mark: nothing changes',
     before: [_summary(_a, readOutbox: 6)],
-    update: SyncUpdate.readOutbox(_a, maxId: 3),
+    update: const SyncUpdate.readOutbox(_a, maxId: 3),
     after: [_summary(_a, readOutbox: 6)],
     upserted: {},
     removed: {},
@@ -293,7 +293,7 @@ final List<_Row> _table = [
   (
     name: 'readOutbox, absent: fetched',
     before: [],
-    update: SyncUpdate.readOutbox(_absent, maxId: 3),
+    update: const SyncUpdate.readOutbox(_absent, maxId: 3),
     after: [],
     upserted: {},
     removed: {},
