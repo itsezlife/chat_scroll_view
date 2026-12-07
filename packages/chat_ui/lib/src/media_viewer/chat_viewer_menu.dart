@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mpx_ui/mpx_ui.dart';
@@ -40,25 +42,36 @@ abstract final class ChatViewerMenu {
   ];
 
   /// Presents [menu] at its button; the seam's [ViewerMenuPresenter].
+  ///
+  /// The overflow menu follows the item's actions while it is up: a row
+  /// the host takes away (a save that protection now denies) leaves the
+  /// open menu.
   static PresentedMenu present(BuildContext context, ViewerMenu menu) {
     final entries = switch (menu) {
       final ViewerMoreMenu more => moreEntries(more),
       final ViewerSettingsMenu settings => settingsEntries(settings),
     };
-    return _ChromePresentedMenu(
-      ChromeMenu.show(
-        context,
-        anchor: menu.anchor,
-        entries: entries,
-        look: look,
-        byHold: menu.held,
-      ),
+    final handle = ChromeMenu.show(
+      context,
+      anchor: menu.anchor,
+      entries: entries,
+      look: look,
+      byHold: menu.held,
     );
+    if (menu case final ViewerMoreMenu more) {
+      void follow() => handle.replaceEntries(moreEntries(more));
+      more.liveActions.addListener(follow);
+      unawaited(
+        handle.closed.then((_) => more.liveActions.removeListener(follow)),
+      );
+    }
+    return _ChromePresentedMenu(handle);
   }
 
-  /// The overflow menu's rows: each action with its icon, in order.
+  /// The overflow menu's rows as they are now ([ViewerMoreMenu.liveActions]):
+  /// each action with its icon, in order.
   static List<ChromeMenuEntry> moreEntries(ViewerMoreMenu menu) => [
-    for (final (index, action) in menu.actions.indexed)
+    for (final (index, action) in menu.liveActions.value.indexed)
       ChromeMenuEntry.action(
         id: 'viewer-more-$index',
         label: action.label,
