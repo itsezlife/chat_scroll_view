@@ -225,6 +225,17 @@
   block at a time across as many short slices as a long body takes.
 
 ### Example
+- **CHANGED**: with `CHAT_SOURCE=backend` the backend's chats follow
+  account sync: the engine over the backend's update log
+  (`BackendSyncSource`: the account sync Edge Functions and the Realtime
+  inserts of `user_updates`, as the anonymously signed-in user joined as
+  the demo's user 1), the chat list is the backend's chats, and the open
+  backend chat follows the engine instead of its own Realtime channel; its
+  reconnect re-read (`RealtimeReconnectGap`) and the init step "Catch up
+  the message cache" are gone (the per-chat catch-up runs only when the log
+  answers too long). Read marks go through `read_history`. The chat list is
+  `chat_ui`'s `ChatListView` for the demo chats and the backend alike, with
+  the outbox's clock and failed marks.
 - **ADDED**: `tool/scroll_lab/`, the device scripts behind the scroll lab:
   record the user's gestures as a tape, replay it under a trace, run one A/B
   arm with the battery temperature per run, trace a cold open or a jump, and

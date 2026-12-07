@@ -325,6 +325,33 @@ to the background the live feed is lost and a peer posts into the chats one
 after another; back in the app, the list and the open chat catch up from
 the log. With the network cut in the same panel the peer posts at once.
 
+The chat list is `chat_ui`'s skin (`ChatListView` over a
+`ChatListController`) over the engine's chat list: the rows move as the
+order changes, and the mark of the user's own top message is the outbox's
+clock or failed mark while it holds an unsent message of the chat, else one
+check or two by the others' read mark. With account sync off (the tests'
+default) the list shows the demo entries as they are.
+
+## Account sync on the backend
+
+With `CHAT_SOURCE=backend` the engine follows the backend's update log
+instead (`BackendSyncSource`, under `lib/src/features/chat/sync/backend/`):
+the account sync Edge Functions (`get_state`, `get_difference`,
+`load_dialogs`, `get_peer_dialogs`) and the Realtime inserts of
+`public.user_updates` for the signed-in user. The first launch signs in
+anonymously and calls `join_demo` as the demo's user 1 (a new guest user
+when another device holds it); the user id is kept, so later launches need
+no request to know it. The chat list is the backend's chats; a row opens
+that chat (`backend.<id>`), which sends, edits and deletes through the older
+chat functions as that same user and moves its read mark with the RPC
+`read_history`. The feed's link is the connection status's; after it comes
+back, on the return to the foreground, and at launch (5000 updates at most
+on Wi-Fi, 1000 otherwise, else the chat list's first page is reloaded) the
+engine asks `get_difference`. When the log answers too long, each cached
+chat catches up on its own (`changes_since`). The account cache remembers
+whose log filled it: switching between the demo chats and the backend, or
+to another backend user, drops it once.
+
 Uploads go to an in-process transport by default. To send them over the
 network to the development upload server, run `dart run tool/upload_server.dart` in
 mpx's `packages/mpx/example` on a computer on the same network, then launch
