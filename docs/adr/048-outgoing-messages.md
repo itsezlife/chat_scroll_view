@@ -425,3 +425,110 @@ tested once. A held edit job committed when the send is answered (two
 states to restore, and a send killed during its call could not tell
 whether to fold). Folding after a send's call (the idempotent replay would
 silently drop the edit).
+
+## Amendment (2026-12-02, proposed): the action log
+
+Offline-first spec, ticket O5 (`.scratch/offline-first/spec.md`, research
+`telegram-research.md` A.4, gap 5 / T5). Android and iOS keep the small
+state changes (delete, clear history, archive, pin chat; iOS also
+reactions, read state, mute, drafts) as durable coalescing operations that
+apply locally at once and drop a server error silently; iOS reverts a
+reaction (`TelegramCore/Sources/State/MessageReactions.swift:686-715`).
+Android debounces the read mark 5 s and desktop 3 s, coalesced to the
+highest id (`MessagesController.java:14840-14858`,
+`data/data_histories.cpp:40,302-329`); desktop holds a draft 1 s.
+
+**Kind × trigger** (one policy, `ChatActionPolicy`; table tests
+`packages/chat_outbox/test/actions/chat_action_policy_test.dart` and
+`chat_actions_test.dart` over the real engine; the demo's
+`example/test/features/chat/outbox/demo_action_log_test.dart`):
+
+| Kind (target) | Online | Offline | Restart | Server refuses | Newer one of the kind and target |
+| --- | --- | --- | --- | --- | --- |
+| delete (message) | row gone at once; sent; `applied` | pending, sent once online with the same key | read back; the host hides the row again | dropped silently (row stays gone until reread) | queued: replaced; in call: behind |
+| read mark (chat) | held 3 s, then one call with the highest | held, then pending; sent once online | a held one is journaled at dispose; read back, counted over the server's mark | dropped silently | not above the pending one: ignored; else as delete |
+| reaction (message) | sent | pending | read back | reverted to the base | the whole set, latest wins, the first base kept |
+| clear history, mute, archive, pin chat (chat) | sent | pending | read back | dropped silently | latest wins |
+| draft (chat) | held 1 s | pending | read back | dropped silently | latest wins |
+
+An action on the user's own message still on its way (`c:` target)
+waits for its send, and is `dropped` with no call when the send is
+cancelled. A delete drops the queued actions of other kinds on its
+message.
+
+| Area | Decision |
+| --- | --- |
+| Home | `chat_outbox`: `ChatOutbox.actions(onSettled:, policy:)` makes `ChatActions` beside `ChatEdits`, over the same engine (no second queue); the host's `ChatActionSender` registers as publisher `chat.action`. |
+| Record | `PendingActionRecord` version 2 holds the new kinds (`delete`, `readMark`, `reaction`, `clearHistory`, `mute`, `archive`, `pinChat`, `draft`); an edit is still written as version 1. Target `s:<id>` / `c:<clientMessageId>` for a message, `chat` for the chat. A delete's payload is one byte (for everyone or not), a read mark's the id as 8 bytes, the other kinds' the host's bytes (`ChatAction.state`). |
+| Order | Group `chat.action:<chat>:<target>`: a message's actions share its edits' line, so a delete waits for an edit in its call. The host cancels a pending edit of a message it deletes (O4). |
+| Delay | A held action is in memory until its window ends (from the first of a burst), `flush`, or `dispose`: a kill inside the window loses it, as Android's in-memory read task does; iOS persists at once. |
+| Not an action | A delete of a message still on its way cancels its send (`ChatOutbox.delete`); only when its answer is out does a delete also go in the log, which waits for the send and is dropped if the cancel wins. |
+| Example | The demo and the backend chat delete through the log (the demo's server after `editLatency`, unreachable while cut, script `rejectDelete`); the backend chat's read mark goes through the log (the screen's own 500 ms debounce removed; a pending mark counts over the stored one at open). Backend: Edge Function `delete_message` (soft delete, the DELETED flag; idempotent; own messages only, `forbidden` otherwise) and migration `20261204000000_message_soft_delete.sql` (the chat list preview leaves a deleted newest message); not applied. The demo sources' T7 history changes are recorded when the server applies the delete. Reactions, clear history, mute, archive, pin chat and drafts sync do not exist in the example: their kinds and rules are ready, no host wiring. |
+| Message cache | A removal through `removeMessages` tombstones the row in the cache at once (local first); a refused delete is corrected by the next refresh of its span. |
+| Diagnostics | `actionQueued`, `actionAttempt`, `actionApplied`, `actionRejected`, `actionUnreachable`, `actionDiscarded`, `actionsRestored`, `actionRecordUnreadable`; none carries an action's bytes. |
+
+## Amendment (2026-12-02, proposed): the time an outgoing row shows
+
+Offline-first spec, ticket O9 (`.scratch/offline-first/spec.md`, research
+`telegram-research.md` A.1 "Timestamp", E gap 8 / T9). Every reference
+client dates a sending message by a server-corrected clock and swaps in
+the server's date once the message is stored: Android
+`getConnectionsManager().getCurrentTime()` then `newMsgObj.date = res.date`
+(`SendMessagesHelper.java:5052`, `:8326`); iOS `globalTime()` raised to at
+least the chat's newest cloud message (`EnqueueMessage.swift:753-760`), the
+server date replacing it and later pending ones shifting up
+(`ApplyUpdateMessage.swift:200-228`); desktop `base::unixtime::now()`;
+web `getServerTime()`. Before, the demo stamped a row `DateTime.now()` at
+each build (a restored row took the restart's time) and kept that time
+when confirmed.
+
+**One policy, `OutgoingClock`** (`chat_outbox`, pure; table test
+`packages/chat_outbox/test/send/outgoing_clock_test.dart`; the demo's
+`example/test/features/chat/outbox/demo_outgoing_time_test.dart`):
+
+| Clock | Heard | `now()` |
+| --- | --- | --- |
+| unsynced | nothing | the device's wall clock |
+| unsynced | an answer dated `d`, asked at `r`, heard at `h` (`observeServerTime(d, requestedAt: r)`) | `d + (h − r) / 2`, up or down |
+| synced | time passes, the wall clock jumps | moves by the monotonic time only (`Stopwatch`) |
+| any | a server date after `now()` (an answer, a fetched or delivered message: `observeMessage`) | raised to it |
+| synced | an answer dated before its asking (a replay), an older date | unchanged |
+
+| The row | Shows |
+| --- | --- |
+| sending | `stamp(chat)`: `now()`, never before the chat's newest server message nor its previous stamp; kept in the host's payload, so a restart shows it again |
+| sent | `confirm(chat, stamped:, serverDate:)`: the server's date (`OutgoingSendAnswer.sent(serverDate:)` → `OutgoingSent.serverDate`), else the stamp; a row stamped before midnight and stored after it moves under the next day (the viewport derives day headers from `createdAt` at each layout) |
+| still sending below a row just confirmed | `shown(chat, stamp)`: raised to the confirmed date |
+
+| Area | Decision |
+| --- | --- |
+| Home | `chat_outbox`, host-fed: the host owns one clock per app, feeds it the answers and dates it sees, stamps its payload, and dates the confirmed row. The outbox only carries `serverDate` from the sender's answer to `onSent`; it never dates a row (the row and its time are the host's model). |
+| Offset learning | Only the first answer may lower the clock (a device ahead of the server); after it, monotonic time plus valid lower bounds (no server date is after the server's now), so a replay's old date cannot drag it back. A real resync after a long sleep is the next raise. |
+| Retry | Keeps the stamp (Android re-dates a retry unless `resendAsIs`; not ported: the row's place does not move on a retry here). |
+| Example | `DemoOutbox(clock:)`; the payload's `sentAt` (codec key `at`, optional, v1 unchanged); both senders (in-process server, backend `send_message`) answer `serverDate` and teach the clock; `_stamp` feeds the tip row's date before stamping. |
+
+## Amendment (2026-12-02, proposed): pending work keeps the app running
+
+Offline-first spec, ticket O10 (research D). The reference: iOS counts
+pending messages, edits and uploads as important tasks and holds a
+background task (`beginBackgroundTask`, up to `min(30 s, remaining − 5 s)`)
+while any is pending (`SharedWakeupManager.swift:1043-1098`); Android uses
+a foreground service only for video conversion and upload
+(`VideoEncodingService.java:121-145`), no WorkManager for messages, and
+resumes everything unsent at the next launch. Before, mpx's envelope held
+only transfer jobs: a text, an edit, and a publish call after its uploads
+drained ran with nothing holding the process.
+
+| Pending | iOS (rule `always`) | Android (rule `long`) |
+| --- | --- | --- |
+| a text or an edit (its call out, held for the network or its backoff) | the background task holds the process until the answer; no Live Activity | nothing (the process lives while it may) |
+| a long upload, then its publish call | the background task, and on iOS 26 the continued-processing task with its progress | the foreground service and its notification, kept until the publish answers |
+| a kill | the next start publishes again with the same key | the same |
+
+Home: mpx `mpx_transfer` (ADR 0012 amendment 2026-12-02, branch
+`feat/background-publish`), `PublishJobs.hasBackgroundWork`; the outbox
+and the edits need nothing new, their jobs being `system` publish jobs.
+Tests: `packages/chat_outbox/test/transfers/outbox_background_test.dart`
+(the envelope per pending kind and rule, a kill with a text's or an edit's
+call out). No WorkManager or `BGProcessingTask` (no reference client
+schedules message sends).

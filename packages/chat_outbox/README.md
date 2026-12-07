@@ -59,6 +59,7 @@ and `example/lib/src/features/chat/outbox/`.
 | Pass the chat's capabilities | `capabilitiesOf(chatId)` returns the listenable the chat's other consumers read; the outbox checks slow mode and the limits against it before each job. |
 | Fold the send in flight | Put `sendInFlight(chatId)` into the chat's capabilities as `slowMode.pending`, so the composer and the picker hold the next send. |
 | Hand the send origins | Pass the picker's rects by item order with the send (`send(..., origins:)`), and the outbox's `takeSendOrigin` to the media state as its one-shot origin lookup. |
+| Date the rows | Keep one `OutgoingClock` for the app. Feed it each server answer that dates the request's own handling (`observeServerTime(date, requestedAt: clock.now())` read before the call) and each server message's date (`observeMessage`). Stamp a send with `stamp(chatId)` and keep the stamp in the payload, so a restored row shows it; date the row `shown(chatId, stamp)`. Answer `sent(serverDate:)` when the server gives the stored date, and date the confirmed row `confirm(chatId, stamped:, serverDate: sent.serverDate)`: a message stored after midnight moves under its day. |
 | Set up the transfer envelope | The system envelope that keeps uploads going in the background is `mpx_transfer`'s, set up by the host there: its notification's strings, the iOS `Info.plist` entries, the Android permissions and the Play Console declaration (that package's README, "Android" and "iOS"). The outbox only reads what the jobs do (see System envelope). |
 | Dispose | `dispose()` when the outbox goes; the jobs run on in the engine. |
 
@@ -160,6 +161,37 @@ while `isPending`, the clock (`DeliveryMark.of(editPending: true)`).
 Edits of one message reach the server in the order made; edits of
 different messages do not wait for each other.
 
+## The action log
+
+`outbox.actions(onSettled:)` makes `ChatActions`, the log of the user's
+small changes until the server confirms them: a delete, a read mark,
+reactions, mute, archive, a pinned chat, a draft, a cleared history
+(`PendingActionKind`). The host applies each one locally at once and calls
+`put(chatId, action, base:)`; `registerSender` takes its
+`ChatActionSender` at start. Each action is a publish job of its own
+(publisher `chat.action`, record version 2), so it outlives the app and
+goes again with the same `ActionId` after a lost connection.
+`ChatActionPolicy` holds each kind's rule:
+
+| Kind | Target | Coalescing | Delay | Refused |
+| --- | --- | --- | --- | --- |
+| delete | message | latest wins | none | dropped silently |
+| reaction | message | latest wins (the whole set) | none | reverted to the base |
+| read mark | chat | highest | 3 s | dropped silently |
+| clear history, mute, archive, pin chat | chat | latest wins | none | dropped silently |
+| draft | chat | latest wins | 1 s | dropped silently |
+
+A new action beside a queued one of its kind and target takes its place;
+beside one whose call is out it waits behind it. The actions on one
+message share its edits' line, so a delete waits for an edit in flight; an
+action on the user's own message waits for its send and is dropped when
+the send is cancelled. A delete drops the queued actions on its message.
+A held action (read mark, draft) is journaled at the end of its delay, on
+`flush`, or on `dispose`. After a restart `pendingFor(chatId)` reads the
+actions back for the host to apply again; `readMarkOf` answers the highest
+read mark not confirmed yet. A delete of a message still on its way is no
+action: `delete` cancels its send.
+
 ## System envelope
 
 | The envelope | The outbox does |
@@ -168,6 +200,13 @@ different messages do not wait for each other.
 | the same, with `ChatOutbox(deleteOnSystemInterruption: true)` | cancels each job and deletes its message, as a cancel does |
 | the user cancels all from its notification or the system's progress UI | reads the jobs' removal (it did not cancel them) and deletes every outgoing message among them, their rows leaving in one `rebaseTail` per chat |
 | the app is force quit | nothing: the next start's `pendingFor` reads the jobs back and they resume |
+
+While a message or an edit is pending (its call out, or held for the
+network), its job holds the envelope where the platform starts one for
+every job (iOS: a background task, no progress UI), and an envelope a long
+upload started stays until the publish answers; a text starts no
+foreground service on Android. After a kill the next start sends again
+with the same key.
 
 `deleteOnSystemInterruption` is false on every platform. A message whose
 server answer is in flight when its job is cancelled waits for it, as a

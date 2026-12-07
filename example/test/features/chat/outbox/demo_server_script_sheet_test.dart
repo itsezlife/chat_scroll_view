@@ -1,3 +1,4 @@
+import 'package:chat_scroll_view_example/src/common/widgets/example_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_server_script_sheet.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -12,10 +13,18 @@ void main() {
   setUp(() => server = DemoChatServer()..open(chat, nextId: 0));
   tearDown(() => server.dispose());
 
-  Future<void> open(WidgetTester tester) async {
-    tester.view.physicalSize = const Size(800, 1600);
-    tester.view.devicePixelRatio = 1;
+  Future<void> open(
+    WidgetTester tester, {
+    Size size = const Size(800, 1600),
+    double ratio = 1,
+    double textScale = 1,
+  }) async {
+    tester.view.physicalSize = size * ratio;
+    tester.view.devicePixelRatio = ratio;
+    tester.view.padding = FakeViewPadding(top: 32 * ratio, bottom: 24 * ratio);
+    tester.platformDispatcher.textScaleFactorTestValue = textScale;
     addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
     await tester.pumpWidget(
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
@@ -65,5 +74,74 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(server.nextIdOf(chat), 1);
+  });
+
+  for (final textScale in [1.0, 1.3, 2.0])
+    testWidgets('on a phone (412 x 915) at text scale $textScale the sheet '
+        'scrolls: nothing overflows and the last option is reached and '
+        'tapped', (tester) async {
+      await open(
+        tester,
+        size: const Size(412, 915),
+        ratio: 2.625,
+        textScale: textScale,
+      );
+      expect(tester.takeException(), isNull, reason: 'no overflow');
+
+      expect(
+        tester.getRect(find.byType(ExampleSheet)).top,
+        greaterThanOrEqualTo(32),
+        reason: 'below the status bar',
+      );
+      expect(
+        tester.getRect(find.byType(ExampleSheet)).bottom,
+        915,
+        reason: 'on the bottom edge',
+      );
+
+      await tester.scrollUntilVisible(
+        find.byKey(DemoServerScriptSheet.peerNowKey),
+        100,
+        scrollable: find.descendant(
+          of: find.byType(ExampleSheet),
+          matching: find.byType(Scrollable),
+        ),
+      );
+      await tester.tap(find.byKey(DemoServerScriptSheet.peerNowKey));
+      await tester.pumpAndSettle();
+
+      expect(server.nextIdOf(chat), 1);
+      expect(find.byType(DemoServerScriptSheet), findsNothing);
+    });
+
+  testWidgets("the hold script's button arms the held answer", (tester) async {
+    await open(tester);
+
+    await tester.tap(
+      find.byKey(DemoServerScriptSheet.scriptKey(DemoServerScript.holdAnswer)),
+    );
+    await tester.pumpAndSettle();
+
+    expect(server.armedOf(chat), DemoServerScript.holdAnswer);
+  });
+
+  testWidgets('a clock offset choice sets the server clock and keeps the '
+      'sheet open', (tester) async {
+    await open(tester);
+    const behind = Duration(minutes: -5);
+
+    await tester.tap(find.byKey(DemoServerScriptSheet.clockOffsetKey(behind)));
+    await tester.pumpAndSettle();
+
+    expect(server.clockOffset.value, behind);
+    expect(find.byType(DemoServerScriptSheet), findsOneWidget);
+    expect(
+      tester
+          .widget<ChoiceChip>(
+            find.byKey(DemoServerScriptSheet.clockOffsetKey(behind)),
+          )
+          .selected,
+      isTrue,
+    );
   });
 }

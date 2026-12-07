@@ -102,20 +102,14 @@ void main() {
   });
 
   group('top', () {
-    test('is safe top plus header reserve plus search reserve', () {
+    test("is the safe top plus the chat's header", () {
       expect(insets.topPadding.value, 0);
 
       insets
         ..setSafeTop(20)
-        ..headerReserve.value = 52;
+        ..setHeaderBar(56);
 
-      expect(insets.chromeTop.value, 72);
-      expect(insets.topPadding.value, 72);
-
-      insets.setSearchReserve(56);
-
-      expect(insets.chromeTop.value, 72, reason: 'search sits below chromeTop');
-      expect(insets.topPadding.value, 128);
+      expect(insets.topPadding.value, 76);
     });
 
     test('identical values do not notify', () {
@@ -124,8 +118,7 @@ void main() {
 
       insets
         ..setSafeTop(0)
-        ..setSearchReserve(0)
-        ..headerReserve.value = 0;
+        ..setHeaderBar(0);
 
       expect(ticks, 0);
     });

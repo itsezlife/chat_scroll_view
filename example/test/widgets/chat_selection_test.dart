@@ -8,9 +8,12 @@ import 'package:chat_scroll_view/src/chat_widgets/chat_selectable_message.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_selection_chrome.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/cap_hit_shake.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/selection_app_bar.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_selection_actions.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+import '../support/selection_header.dart';
 
 // ---------------------------------------------------------------------------
 // Test fixtures
@@ -521,62 +524,54 @@ void main() {
   });
 
   group('selection chrome', () {
-    testWidgets('SelectionAppBar reveals a count and closes the selection', (
+    Future<ChatSelectionActions> pumpHeader(
+      WidgetTester tester,
+      ChatSelectionController selection, {
+      VoidCallback? onCopy,
+      VoidCallback? onSelectText,
+      VoidCallback? onEdit,
+      bool Function(int)? canEdit,
+    }) async {
+      final actions = ChatSelectionActions(
+        selection: selection,
+        onCopy: onCopy,
+        onSelectText: onSelectText,
+        onEdit: onEdit,
+        canEdit: canEdit,
+      );
+      addTearDown(actions.dispose);
+      await tester.pumpWidget(selectionHeader(actions));
+      await tester.pump();
+      return actions;
+    }
+
+    Finder action(String id) => find.byKey(ChatHeader.actionKey(id));
+
+    testWidgets('the header counts the selection and its X closes it', (
       tester,
     ) async {
       final selection = ChatSelectionController();
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Stack(
-              children: <Widget>[
-                const SizedBox.expand(),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: SelectionAppBar(selection: selection),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-      await tester.pump();
+      addTearDown(selection.dispose);
+      await pumpHeader(tester, selection);
 
-      // Hidden while idle.
-      expect(find.byIcon(Icons.close_rounded), findsNothing);
+      expect(find.byKey(ChatHeader.countKey), findsNothing);
 
       selection.startSelection(3);
       await tester.pumpAndSettle();
-      expect(find.text('Выбрано: 1'), findsOneWidget);
+      expect(
+        tester.getSemantics(find.byKey(ChatHeader.countKey)).label,
+        '1 message',
+      );
 
-      await tester.tap(find.byIcon(Icons.close_rounded));
+      await tester.tap(find.byKey(ChatHeader.backKey));
       await tester.pumpAndSettle();
       expect(selection.isSelectionMode, isFalse);
     });
 
-    testWidgets('SelectionAppBar shakes the count on a cap hit', (
-      tester,
-    ) async {
+    testWidgets('the count shakes on a cap hit', (tester) async {
       final selection = ChatSelectionController()..selectionCap = 1;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Stack(
-              children: <Widget>[
-                const SizedBox.expand(),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: SelectionAppBar(selection: selection),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
+      addTearDown(selection.dispose);
+      await pumpHeader(tester, selection);
       selection.startSelection(1);
       await tester.pumpAndSettle();
       expect(find.byType(CapHitShake), findsOneWidget);
@@ -593,134 +588,95 @@ void main() {
       expect(translate.transform.storage[12], isNot(0));
     });
 
-    testWidgets(
-      'SelectionAppBar offers Edit only for a message that can be edited',
-      (tester) async {
-        final selection = ChatSelectionController();
-        addTearDown(selection.dispose);
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Stack(
-                children: <Widget>[
-                  const SizedBox.expand(),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: SelectionAppBar(
-                      selection: selection,
-                      onEdit: () {},
-                      // Message 4 is a sticker.
-                      canEdit: (id) => id != 4,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-
-        selection.startSelection(3);
-        await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.edit_rounded), findsOneWidget);
-
-        selection.clear();
-        await tester.pumpAndSettle();
-        selection.startSelection(4);
-        await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.edit_rounded), findsNothing);
-        expect(find.byIcon(Icons.close_rounded), findsOneWidget);
-      },
-    );
-
-    testWidgets('SelectionAppBar copy action copies and clears the selection', (
+    testWidgets('Edit is offered only for one message that can be edited', (
       tester,
     ) async {
       final selection = ChatSelectionController();
       addTearDown(selection.dispose);
-      var copied = false;
-      await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: Stack(
-              children: <Widget>[
-                const SizedBox.expand(),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: SelectionAppBar(
-                    selection: selection,
-                    onCopy: () {
-                      copied = true;
-                      selection.clear();
-                    },
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ),
+      // Message 4 is a sticker.
+      await pumpHeader(
+        tester,
+        selection,
+        onEdit: () {},
+        canEdit: (id) => id != 4,
       );
-      await tester.pump();
 
-      expect(find.byIcon(Icons.copy_rounded), findsNothing);
+      selection.startSelection(3);
+      await tester.pumpAndSettle();
+      expect(action(ChatSelectionActions.editId), findsOneWidget);
+
+      selection.toggle(5);
+      await tester.pumpAndSettle();
+      expect(
+        action(ChatSelectionActions.editId),
+        findsNothing,
+        reason: 'two messages are no edit of either',
+      );
+
+      selection.clear();
+      await tester.pumpAndSettle();
+      selection.startSelection(4);
+      await tester.pumpAndSettle();
+      expect(action(ChatSelectionActions.editId), findsNothing);
+      expect(find.byKey(ChatHeader.backKey), findsOneWidget);
+    });
+
+    testWidgets('Copy copies and clears the selection, once for a burst', (
+      tester,
+    ) async {
+      final selection = ChatSelectionController();
+      addTearDown(selection.dispose);
+      var copied = 0;
+      await pumpHeader(
+        tester,
+        selection,
+        onCopy: () {
+          copied++;
+          selection.clear();
+        },
+      );
 
       selection
         ..startSelection(5)
         ..startSelection(6);
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byIcon(Icons.copy_rounded));
+      for (var i = 0; i < 4; i++) {
+        await tester.tap(
+          action(ChatSelectionActions.copyId),
+          warnIfMissed: false,
+        );
+        await tester.pump(const Duration(milliseconds: 20));
+      }
       await tester.pumpAndSettle();
 
-      expect(copied, isTrue);
+      expect(copied, 1);
       expect(selection.isSelectionMode, isFalse);
     });
 
-    testWidgets(
-      'SelectionAppBar Select text is only offered for a single selection',
-      (tester) async {
-        final selection = ChatSelectionController();
-        addTearDown(selection.dispose);
-        var selectTextCalls = 0;
-        await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: Stack(
-                children: <Widget>[
-                  const SizedBox.expand(),
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: SelectionAppBar(
-                      selection: selection,
-                      onSelectText: () => selectTextCalls++,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        );
-        await tester.pump();
+    testWidgets('Select text is only offered for a single selection', (
+      tester,
+    ) async {
+      final selection = ChatSelectionController();
+      addTearDown(selection.dispose);
+      var selectTextCalls = 0;
+      await pumpHeader(
+        tester,
+        selection,
+        onSelectText: () => selectTextCalls++,
+      );
 
-        expect(find.byIcon(Icons.text_fields_rounded), findsNothing);
+      selection.startSelection(3);
+      await tester.pumpAndSettle();
+      expect(action(ChatSelectionActions.selectTextId), findsOneWidget);
 
-        selection.startSelection(3);
-        await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.text_fields_rounded), findsOneWidget);
+      await tester.tap(action(ChatSelectionActions.selectTextId));
+      await tester.pump();
+      expect(selectTextCalls, 1);
 
-        await tester.tap(find.byIcon(Icons.text_fields_rounded));
-        await tester.pump();
-        expect(selectTextCalls, 1);
-
-        selection.startSelection(4);
-        await tester.pumpAndSettle();
-        expect(find.byIcon(Icons.text_fields_rounded), findsNothing);
-      },
-    );
+      selection.startSelection(4);
+      await tester.pumpAndSettle();
+      expect(action(ChatSelectionActions.selectTextId), findsNothing);
+    });
   });
 }

@@ -241,9 +241,12 @@ void main() {
       }
     }
 
+    // Leaving sends the read mark the chat held; its call runs out here.
     Future<void> leaveChat(WidgetTester tester) async {
       await tester.pumpWidget(const SizedBox());
-      await tester.pump();
+      for (var i = 0; i < 5; i++) {
+        await tester.pump(Duration.zero);
+      }
     }
 
     ComposerView composerView(WidgetTester tester) =>
@@ -278,6 +281,7 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(ChatBodyMarkdown.detectionRuns, afterOpen);
+      await leaveChat(tester);
     });
 
     testWidgets('a send is detected, encoded and replaced by the stored '
@@ -298,6 +302,7 @@ void main() {
       const wire = 'look [https://a.b](https://a.b) [@al](username:al)';
       expect(sentBodies, [wire]);
       expect(source!.getMessage(4)?.text, wire);
+      await leaveChat(tester);
     });
 
     testWidgets('the unsent text survives leaving the chat and reopening it, '
@@ -332,6 +337,7 @@ void main() {
       await openChat(tester);
 
       expect(composerView(tester).controller.richText.plain, isEmpty);
+      await leaveChat(tester);
     });
 
     testWidgets('a chat read before opens from the message cache with its '
@@ -385,6 +391,7 @@ void main() {
 
       expect(source!.openedFromCache, isTrue);
       expect(find.byType(DemoMessageBubble), findsWidgets);
+      await leaveChat(tester);
     });
   });
 }

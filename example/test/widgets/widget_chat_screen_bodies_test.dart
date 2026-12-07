@@ -13,6 +13,9 @@ import 'package:chat_scroll_view_example/src/features/chat/data/lottie_sticker_p
 import 'package:chat_scroll_view_example/src/features/chat/data/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show GlassMenuRow;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -293,14 +296,31 @@ void main() {
       expect(emojiOnly, 33);
       expect(find.byType(ChatEmojiBody), findsNWidgets(emojiOnly));
 
-      await tester.tap(find.byTooltip('Large emoji: on'));
-      await tester.pump(const Duration(milliseconds: 100));
+      // From the chat's menu, in the settings.
+      // The stickers play on: no settling, a fixed stretch of frames.
+      Future<void> wait() async {
+        for (var i = 0; i < 12; i++) {
+          await tester.pump(const Duration(milliseconds: 50));
+        }
+      }
+
+      Future<void> flip() async {
+        await tester.tap(find.byKey(ChatHeader.menuKey));
+        await wait();
+        await tester.tap(find.byKey(GlassMenuRow.keyOf('settings')));
+        await wait();
+        await tester.tap(find.byKey(SettingsPage.largeEmojiKey));
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.tap(find.byKey(SettingsPage.backKey));
+        await wait();
+      }
+
+      await flip();
 
       expect(find.byType(ChatEmojiBody), findsNothing);
       expect(dependencies.largeEmoji.enabled.value, isFalse);
 
-      await tester.tap(find.byTooltip('Large emoji: off'));
-      await tester.pump(const Duration(milliseconds: 100));
+      await flip();
 
       expect(find.byType(ChatEmojiBody), findsNWidgets(emojiOnly));
     });

@@ -66,6 +66,11 @@ final class DemoOutbox {
   /// reached, and a send or an edit answers unreachable and keeps its clock
   /// until the device is online again. An edit takes
   /// [editLatency] to reach the server, so its clock shows.
+  ///
+  /// [clock] dates the outgoing rows: each send is stamped with the
+  /// server's clock as the answers of the server taught it, never before
+  /// its chat's newest message, and a confirmed row takes the date the
+  /// server stored it at.
   DemoOutbox({
     required OutboxTransfers transfers,
     DemoChatServer? server,
@@ -77,7 +82,9 @@ final class DemoOutbox {
     ValueListenable<bool>? networkCut,
     this.editLatency = defaultEditLatency,
     this.sender = 'Hixie',
-  }) : server = server ?? DemoChatServer(),
+    OutgoingClock? clock,
+  }) : clock = clock ?? OutgoingClock(),
+       server = server ?? DemoChatServer(),
        media = media ?? DemoOutgoingMedia(),
        _localIds = localIds,
        _network = network,
@@ -113,13 +120,18 @@ final class DemoOutbox {
       onSettled: (settlement) =>
           chat('${settlement.pending.chatId}')._onEditSettled(settlement),
     )..registerSender(_EditSender(this));
+    actions = outbox.actions(
+      onSettled: (settlement) =>
+          chat('${settlement.pending.chatId}')._onActionSettled(settlement),
+    )..registerSender(_ActionSender(this));
   }
 
-  /// How long an edit takes to reach the in-process server by default: long
-  /// enough for its clock to show.
+  /// How long an edit or an action takes to reach the in-process server by
+  /// default: long enough for its clock to show.
   static const Duration defaultEditLatency = Duration(milliseconds: 700);
 
-  /// How long an edit takes to reach the in-process server.
+  /// How long an edit or an action (a delete) takes to reach the
+  /// in-process server.
   final Duration editLatency;
 
   final ValueListenable<NetworkClass>? _network;
@@ -135,8 +147,16 @@ final class DemoOutbox {
   /// be reached; a refusal takes the message back.
   late final ChatEdits<DemoMessageEdit> edits;
 
+  /// The user's deletes and read marks until the server confirms them:
+  /// each applies at once, outlives the app and goes again when the server
+  /// can be reached; a refusal is dropped silently.
+  late final ChatActions actions;
+
   /// The server every chat sends to.
   final DemoChatServer server;
+
+  /// The clock the outgoing rows are dated by; see [DemoOutbox.new].
+  final OutgoingClock clock;
 
   /// The outgoing items' keys and where their pictures come from.
   final DemoOutgoingMedia media;
@@ -307,6 +327,7 @@ final class DemoOutbox {
     for (final chat in _$chats.values) {
       chat._dispose();
     }
+    await actions.dispose();
     await edits.dispose();
     await outbox.dispose();
     server.dispose();
@@ -806,7 +827,20 @@ final class DemoOutboxChat {
     body: body,
     extras: extras,
     items: items,
+    sentAt: _stamp(),
   );
+
+  /// The time a message sent now shows until the server stores it: the
+  /// server's clock, never before the chat's newest confirmed message
+  /// (whatever brought it: a fetch, a delivery, a send's answer).
+  DateTime _stamp() {
+    final clock = _owner.clock;
+    if (_$source?.getMessage(_ids.tip) case final newest?
+        when _$identities[newest] == null) {
+      clock.observeMessage(chatId, newest.createdAt);
+    }
+    return clock.stamp(chatId);
+  }
 
   // What [item] is, for its row: sent as a file it is one, its picture
   // still described as the picture it is; its size the prepared file's,
@@ -925,28 +959,56 @@ final class DemoOutboxChat {
   };
 
   /// Deletes the messages at [ids] (the selection's Delete, a message
-  /// menu's): an outgoing one through the outbox, as [deleteAt]; every
-  /// other one on the server, which keeps the delete, and out of the chat.
+  /// menu's) for everyone: each row leaves the chat at once.
+  ///
+  /// | The message | Effect |
+  /// | --- | --- |
+  /// | on its way, no answer out (sending, uploading, failed) | its send is cancelled ([deleteAt]): nothing reaches the server |
+  /// | on its way, its send's answer out | the cancel waits for the answer; a delete goes in the action log too, which waits for the send and goes only if the server stored the message |
+  /// | sent, or the server's | a pending delete in the action log: sent when the server can be reached, kept across a restart (the row stays hidden), dropped silently if refused |
+  /// | under a pending edit | the edit is cancelled first, never sent |
   void deleteMessages(Iterable<int> ids) {
-    final confirmed = <int>[];
+    final gone = <int>[];
     for (final id in ids) {
+      final target = _targetOf(id);
       // A pending edit of a message deleted goes with it, never to the
       // server.
-      if (_owner.edits.isPending(chatId, _targetOf(id))) cancelEditAt(id);
-      if (deleteAt(id) == null) confirmed.add(id);
+      if (_owner.edits.isPending(chatId, target)) cancelEditAt(id);
+      final delete = ChatAction.delete(target, forEveryone: true);
+      switch (deleteAt(id)) {
+        case OutgoingCancelOutcome.cancelled ||
+            OutgoingCancelOutcome.dropped ||
+            OutgoingCancelOutcome.itemDropped:
+          // Its send is cancelled: the outbox takes its row out.
+          break;
+        case OutgoingCancelOutcome.pending:
+          // The send's answer decides: cancelled, the delete is dropped;
+          // stored, the server deletes it.
+          _owner.actions.put(chatId, delete);
+        case OutgoingCancelOutcome.tooLate ||
+            OutgoingCancelOutcome.unknown ||
+            null:
+          _owner.actions.put(chatId, delete);
+          gone.add(id);
+      }
     }
-    if (confirmed.isEmpty) return;
-    // The backend keeps no delete: the rows leave this client only.
-    if (_$backend != null) {
-      _source.removeMessages(confirmed, reason: 'demo-delete');
-      return;
-    }
-    _owner.server.deleteMessages(chatId, [
-      for (final id in confirmed) serverIdOf(id),
-    ]);
-    if (_forget(confirmed)) _persistIds();
-    _source.removeMessages(confirmed, reason: 'demo-delete');
+    if (gone.isEmpty) return;
+    _source.removeMessages(gone, reason: 'demo-delete');
   }
+
+  /// Puts the chat's read mark at [upTo], a server message id: the action
+  /// log holds a burst for a moment and sends the highest, once the server
+  /// can be reached, after a restart too.
+  void markRead(int upTo) =>
+      _owner.actions.put(chatId, ChatAction.readMark(upTo));
+
+  /// The highest read mark of the chat the server has not confirmed yet,
+  /// or null: what the chat counts as read over the server's older mark.
+  int? get pendingReadMark => _owner.actions.readMarkOf(chatId);
+
+  /// Sends the chat's held actions (a read mark in its delay) now: the
+  /// screen leaves the chat.
+  void flushActions() => _owner.actions.flush(chatId);
 
   /// [id], or the nearest older id when the message at [id] is one the
   /// chat does not hold and the server keeps deleted: where a reading
@@ -1091,12 +1153,35 @@ final class DemoOutboxChat {
   // A data change may be a fetch that brought a row back with the server's
   // text: the pending edits show again, once the change is through.
   void _onData() {
-    if (_$editsScheduled || _owner.edits.pendingIn(chatId).isEmpty) return;
+    if (_$editsScheduled ||
+        (_owner.edits.pendingIn(chatId).isEmpty && _pendingDeletes.isEmpty)) {
+      return;
+    }
     _$editsScheduled = true;
     scheduleMicrotask(() {
       _$editsScheduled = false;
-      if (_$source != null) _showPendingEdits();
+      if (_$source != null) {
+        _showPendingEdits();
+        _hidePendingDeletes();
+      }
     });
+  }
+
+  /// The messages a pending delete names.
+  List<EditTarget> get _pendingDeletes => [
+    for (final pending in _owner.actions.pendingIn(chatId))
+      if (pending.action case ChatAction$Delete(:final message)) message,
+  ];
+
+  /// Each row a pending delete names, wherever the chat holds it again (a
+  /// restart, a refetch): taken out, as the user left it.
+  void _hidePendingDeletes() {
+    final source = _$source;
+    if (source == null) return;
+    final ids = [
+      for (final target in _pendingDeletes) ?_rowIdOf(target),
+    ].where((id) => source.getMessage(id) != null).toList();
+    if (ids.isNotEmpty) source.removeMessages(ids, reason: 'demo-delete');
   }
 
   bool _$followsEdits = false;
@@ -1104,13 +1189,39 @@ final class DemoOutboxChat {
   // The chat's pending edits read back (after a restart), shown, and
   // followed over the rows the source loads from now on.
   Future<void> _restoreEdits() async {
-    await _owner.edits.pendingFor(chatId);
+    await (
+      _owner.edits.pendingFor(chatId),
+      _owner.actions.pendingFor(chatId),
+    ).wait;
     if (!_$followsEdits) {
       _$followsEdits = true;
       _source.addDataListener(_onData);
     }
     _showPendingEdits();
+    _hidePendingDeletes();
     _$statusRevision.value++;
+  }
+
+  // How a pending action ended: a delete the server applied forgets its
+  // row's ids; a refusal is dropped silently (the row stays gone until
+  // the chat reads the message again).
+  void _onActionSettled(ActionSettlement settlement) {
+    switch (settlement) {
+      case ActionSettlement$Applied(
+        pending: PendingAction(action: ChatAction$Delete(:final message)),
+      ):
+        final id = _rowIdOf(message);
+        if (id == null) return;
+        // A send that landed while its cancel waited: its row leaves now.
+        if (_$source?.getMessage(id) != null) {
+          _$source?.removeMessages([id], reason: 'demo-delete');
+        }
+        if (_$backend == null && _forget([id])) _persistIds();
+      case ActionSettlement$Applied() ||
+          ActionSettlement$Rejected() ||
+          ActionSettlement$Dropped():
+        break;
+    }
   }
 
   // How a pending edit ended: the row shows the edit, or its text before.
@@ -1296,12 +1407,16 @@ final class DemoOutboxChat {
   // --- The outbox's hooks ---------------------------------------------------
 
   UserChatMessage _rowOf(OutgoingMessage message, DemoOutgoingPayload payload) {
-    final now = DateTime.now();
+    // The time it was stamped with, raised to a message the server stored
+    // since; a payload of an earlier build has none, and shows now.
+    final at = _owner.clock
+        .shown(chatId, payload.sentAt ?? DateTime.now())
+        .toLocal();
     final row = UserChatMessage(
       id: message.position,
       sender: payload.sender,
-      createdAt: now,
-      updatedAt: now,
+      createdAt: at,
+      updatedAt: at,
       content: payload.body,
       payload: payload.extras,
       media: _mediaOf(message, payload),
@@ -1357,10 +1472,17 @@ final class DemoOutboxChat {
       final at? => source.getMessage(at),
       null => null,
     };
-    // Sending is not editing: the confirmed row keeps the time the user
-    // sent it, and its update time is that time, so it does not read as
-    // edited.
-    final sentAt = previous?.createdAt ?? DateTime.now();
+    // The confirmed row takes the date the server stored it at (a row
+    // stamped before midnight and stored after it moves under the next
+    // day), else the time it was stamped with. Sending is not editing: its
+    // update time is that date, so it does not read as edited.
+    final sentAt = _owner.clock
+        .confirm(
+          chatId,
+          stamped: sent.payload.sentAt ?? previous?.createdAt ?? DateTime.now(),
+          serverDate: sent.serverDate,
+        )
+        .toLocal();
     final confirmed = UserChatMessage(
       id: sent.position,
       sender: payload.sender,
@@ -1397,9 +1519,40 @@ final class DemoOutboxChat {
       case null:
         break;
     }
+    _raisePendingAfter(sent.position, sentAt);
     // An edit made while it was on its way shows over the text it was
     // sent with.
     _showPendingEdits();
+  }
+
+  /// The outgoing rows after [position] still dated before [at], the date
+  /// the server stored the message there: each shows [at] instead, so no
+  /// pending row reads older than a confirmed one above it.
+  void _raisePendingAfter(int position, DateTime at) {
+    final source = _source;
+    final raised = <IChatMessage>[];
+    for (var id = position + 1; id < source.nextInsertId; id++) {
+      if (source.getMessage(id) case final UserChatMessage row
+          when row.createdAt.isBefore(at)) {
+        final identity = _$identities[row];
+        if (identity == null) continue;
+        final moved = UserChatMessage.preParsed(
+          id: row.id,
+          sender: row.sender,
+          createdAt: at,
+          updatedAt: at,
+          body: row.body,
+          payload: row.payload,
+          isProtected: row.isProtected,
+          media: row.media,
+        );
+        _$identities[moved] = identity;
+        raised.add(moved);
+      }
+    }
+    if (raised.isNotEmpty) {
+      source.updateMessages(raised, reason: 'outbox-raised');
+    }
   }
 
   // The end of a send is announced: sent, or not sent.
@@ -1500,12 +1653,14 @@ final class _ServerSender
     OutgoingSendRequest<DemoOutgoingPayload> request,
   ) async {
     final payload = request.payload;
+    final clock = _owner.clock;
     if (_owner._$chats['${request.chatId}']?._$backend case final backend?) {
-      return _sendToBackend(backend, request);
+      return _sendToBackend(backend, request, clock);
     }
     // Offline (or the debug panel's cut): the in-process server is not
     // reached, and the message keeps its clock.
     if (_owner._cut) return const OutgoingSendAnswer.unreachable();
+    final asked = clock.now();
     final answer = await _owner.server.send(
       DemoServerSend(
         chatId: request.chatId,
@@ -1524,6 +1679,10 @@ final class _ServerSender
         ),
       ),
     );
+    // Cut off while the call was out (a held answer): the answer is lost
+    // on the way back. The server may have stored the message; the next
+    // attempt, under the same client message id, gets it back.
+    if (_owner._cut) return const OutgoingSendAnswer.unreachable();
     List<IChatMessage> rows(List<DemoServerMessage> messages) => [
       for (final message in messages) DemoOutbox.rowOfServer(message),
     ];
@@ -1531,6 +1690,7 @@ final class _ServerSender
       DemoServerAccepted(:final message, :final missing) =>
         OutgoingSendAnswer.sent(
           serverMessageId: message.id,
+          serverDate: _learn(clock, message.sentAt, asked),
           payloadAsStored: DemoOutgoingPayload.fromWire(
             sender: message.sender,
             body: message.body,
@@ -1563,14 +1723,17 @@ final class _ServerSender
   static Future<OutgoingSendAnswer<DemoOutgoingPayload>> _sendToBackend(
     BackendChatDataSource backend,
     OutgoingSendRequest<DemoOutgoingPayload> request,
+    OutgoingClock clock,
   ) async {
     final payload = request.payload;
+    final asked = clock.now();
     return switch (await backend.publish(
       content: payload.body,
       clientMessageId: '${request.clientMessageId}',
     )) {
       BackendPublishAnswer$Accepted(:final message) => OutgoingSendAnswer.sent(
         serverMessageId: message.id,
+        serverDate: _learn(clock, message.createdAt, asked),
         payloadAsStored: DemoOutgoingPayload.fromWire(
           sender: payload.sender,
           body: message.content,
@@ -1582,6 +1745,89 @@ final class _ServerSender
       BackendPublishAnswer$Refused(:final slug) => OutgoingSendAnswer.rejected(
         slug,
         retryable: true,
+      ),
+    };
+  }
+
+  /// The date [stored] the server answered a send asked at [asked] (the
+  /// clock's time then) with: it teaches [clock] the server's time, and is
+  /// the date the confirmed row shows.
+  static DateTime _learn(OutgoingClock clock, DateTime stored, DateTime asked) {
+    clock.observeServerTime(stored, requestedAt: asked);
+    return stored;
+  }
+}
+
+/// The action log's sender: each attempt is one delete or read mark on the
+/// in-process server, [DemoOutbox.editLatency] away, or on the backend for
+/// a chat bound to it.
+///
+/// | The server | Answer |
+/// | --- | --- |
+/// | offline, or cut off by the debug panel, at the call or by its end | unreachable: the action stays pending and goes again once online |
+/// | deletes the message, or no longer stores it | applied |
+/// | refuses the delete (a `rejectDelete` armed) | rejected: dropped silently |
+/// | a read mark | applied (the in-process server keeps no read mark of the user) |
+/// | any other kind | rejected: the demo has no such action |
+final class _ActionSender implements ChatActionSender {
+  _ActionSender(this._owner);
+
+  final DemoOutbox _owner;
+
+  static const String _refusedCode = 'demo.delete_refused';
+  static const String _unsupportedCode = 'demo.unsupported';
+
+  @override
+  Future<ChatActionAnswer> send(ChatActionRequest request) async {
+    final chatId = '${request.chatId}';
+    if (_owner._$chats[chatId]?._$backend case final backend?) {
+      return _onBackend(backend, request.action);
+    }
+    if (_owner._cut) return const ChatActionAnswer.unreachable();
+    await Future<void>.delayed(_owner.editLatency);
+    if (_owner._cut || _owner._$disposed) {
+      return const ChatActionAnswer.unreachable();
+    }
+    final server = _owner.server;
+    switch (request.action) {
+      case ChatAction$Delete(:final message):
+        final id = switch (message) {
+          EditTarget$Sent(:final serverMessageId) => serverMessageId,
+          EditTarget$Outgoing(:final clientMessageId) =>
+            server.idOfClientMessage(chatId, '$clientMessageId'),
+        };
+        // Gone already: a resend of a delete applied before.
+        if (id == null) return const ChatActionAnswer.applied();
+        return server.applyDelete(chatId, id)
+            ? const ChatActionAnswer.applied()
+            : const ChatActionAnswer.rejected(_refusedCode);
+      case ChatAction$ReadMark():
+        return const ChatActionAnswer.applied();
+      case ChatAction$State():
+        return const ChatActionAnswer.rejected(_unsupportedCode);
+    }
+  }
+
+  /// One attempt on the backend. A failure that may pass keeps the action
+  /// pending.
+  static Future<ChatActionAnswer> _onBackend(
+    BackendChatDataSource backend,
+    ChatAction action,
+  ) async {
+    final answer = switch (action) {
+      ChatAction$Delete(message: EditTarget$Sent(:final serverMessageId)) =>
+        await backend.deleteMessage(messageId: serverMessageId),
+      ChatAction$Delete(message: EditTarget$Outgoing(:final clientMessageId)) =>
+        await backend.deleteMessage(clientMessageId: '$clientMessageId'),
+      ChatAction$ReadMark(:final upTo) => await backend.markRead(upTo),
+      ChatAction$State() => const BackendActionAnswer.refused(_unsupportedCode),
+    };
+    return switch (answer) {
+      BackendActionAnswer$Applied() => const ChatActionAnswer.applied(),
+      BackendActionAnswer$Unreachable(:final retryAfter) =>
+        ChatActionAnswer.unreachable(retryAfter: retryAfter),
+      BackendActionAnswer$Refused(:final slug) => ChatActionAnswer.rejected(
+        slug,
       ),
     };
   }

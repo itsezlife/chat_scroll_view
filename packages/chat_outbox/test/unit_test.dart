@@ -8,6 +8,9 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'actions/chat_action_policy_test.dart'
+    as actions_chat_action_policy_test;
+import 'actions/chat_actions_test.dart' as actions_chat_actions_test;
 import 'appearance/outgoing_appearance_policy_test.dart'
     as appearance_outgoing_appearance_policy_test;
 import 'appearance/outgoing_batch_pace_test.dart'
@@ -49,12 +52,20 @@ import 'outbox/chat_outbox_sender_test.dart' as outbox_chat_outbox_sender_test;
 import 'outbox/chat_outbox_status_changes_test.dart'
     as outbox_chat_outbox_status_changes_test;
 import 'outbox/chat_outbox_test.dart' as outbox_chat_outbox_test;
+import 'send/outgoing_clock_test.dart' as send_outgoing_clock_test;
 import 'testing/fake_outgoing_id_strategy_test.dart'
     as testing_fake_outgoing_id_strategy_test;
+import 'transfers/outbox_background_test.dart'
+    as transfers_outbox_background_test;
 import 'transfers/outbox_transfers_test.dart'
     as transfers_outbox_transfers_test;
 
 void main() {
+  group(
+    'actions/chat_action_policy_test.dart',
+    actions_chat_action_policy_test.main,
+  );
+  group('actions/chat_actions_test.dart', actions_chat_actions_test.main);
   group(
     'appearance/outgoing_appearance_policy_test.dart',
     appearance_outgoing_appearance_policy_test.main,
@@ -140,9 +151,14 @@ void main() {
     outbox_chat_outbox_status_changes_test.main,
   );
   group('outbox/chat_outbox_test.dart', outbox_chat_outbox_test.main);
+  group('send/outgoing_clock_test.dart', send_outgoing_clock_test.main);
   group(
     'testing/fake_outgoing_id_strategy_test.dart',
     testing_fake_outgoing_id_strategy_test.main,
+  );
+  group(
+    'transfers/outbox_background_test.dart',
+    transfers_outbox_background_test.main,
   );
   group(
     'transfers/outbox_transfers_test.dart',

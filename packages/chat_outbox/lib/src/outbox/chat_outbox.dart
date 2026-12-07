@@ -4,6 +4,9 @@ import 'dart:ui' show Rect;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_outbox/src/actions/chat_action.dart';
+import 'package:chat_outbox/src/actions/chat_action_policy.dart';
+import 'package:chat_outbox/src/actions/chat_actions.dart';
 import 'package:chat_outbox/src/appearance/outgoing_appearance_policy.dart';
 import 'package:chat_outbox/src/diagnostics/outbox_debug_snapshot.dart';
 import 'package:chat_outbox/src/diagnostics/outbox_op.dart';
@@ -1358,6 +1361,26 @@ final class ChatOutbox<M> {
       rewrite: (chatId, clientMessageId, edit) =>
           rewrite(chatId, clientMessageId, (payload) => fold(payload, edit)),
       sendOf: _sendOf,
+    );
+  }
+
+  /// The action log of this outbox's chats: deletes, read marks and the
+  /// other small changes, kept in their own publish jobs beside the sends
+  /// and the edits (see [ChatActions]). [onSettled] hears how each one
+  /// ended; [policy] holds each kind's rule. Call once per host; register
+  /// the host's action sender on the answer.
+  ChatActions actions({
+    required void Function(ActionSettlement settlement) onSettled,
+    ChatActionPolicy policy = const ChatActionPolicy(),
+    ActionId Function()? actionIds,
+  }) {
+    _checkNotDisposed();
+    return ChatActions.internal(
+      transfers: _transfers,
+      onSettled: onSettled,
+      sendOf: _sendOf,
+      policy: policy,
+      actionIds: actionIds,
     );
   }
 

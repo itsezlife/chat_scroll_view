@@ -150,6 +150,43 @@ void main() {
       expect(find.text('sep-1-4'), findsWidgets);
     });
 
+    testWidgets('a message updated to the next day\'s date gets that day\'s '
+        'separator', (tester) async {
+      final messages = <IChatMessage>[
+        for (var i = 0; i < 3; i++)
+          UserChatMessage(
+            id: i,
+            sender: 'User',
+            createdAt: DateTime(2026, 12, 1, 23, 58, i),
+            updatedAt: DateTime(2026, 12, 1, 23, 58, i),
+            content: 'content $i',
+          ),
+      ];
+      final source = _PreloadedDataSource(messages);
+      final controller = ChatScrollController()..jumpTo(2);
+      await tester.pumpWidget(
+        _harness(dataSource: source, controller: controller),
+      );
+      await tester.pump();
+      expect(find.text('sep-12-2'), findsNothing);
+
+      // The last row, dated before midnight while it was on its way, takes
+      // the date the server stored it at.
+      final stored = DateTime(2026, 12, 2, 0, 0, 0, 400);
+      source.updateMessage(
+        UserChatMessage(
+          id: 2,
+          sender: 'User',
+          createdAt: stored,
+          updatedAt: stored,
+          content: 'content 2',
+        ),
+      );
+      await tester.pump();
+      expect(find.text('sep-12-2'), findsWidgets);
+      expect(find.text('sep-12-1'), findsWidgets);
+    });
+
     testWidgets('no separators and no header when the builder is null', (
       tester,
     ) async {

@@ -1,4 +1,6 @@
+import 'package:chat_scroll_view_example/src/common/widgets/example_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/link_activation.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
     show PastedMedia, PastedMedia$Bytes, PastedMedia$File;
 import 'package:flutter/material.dart';
@@ -21,32 +23,33 @@ Future<void> showLinkActionsSheet(
     HashtagLinkActivation() => 'Search hashtag',
     OtherLinkActivation() => 'Open',
   };
-  return showModalBottomSheet<void>(
-    context: context,
-    builder: (context) => SafeArea(
-      child: Column(
+  return ExampleSheet.show<void>(
+    context,
+    builder: (context) {
+      final colors = Theme.of(context).colorScheme;
+      final text = ChromeTypography.of(
+        context,
+      ).copyWith(color: colors.onSurface);
+      return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 if (title.isNotEmpty && title != url)
                   Text(
                     title,
-                    style: const TextStyle(
+                    style: text.copyWith(
                       fontWeight: FontWeight.bold,
                       fontSize: 15,
                     ),
                   ),
                 Text(
                   url,
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontSize: 13,
-                  ),
+                  style: text.copyWith(color: colors.primary, fontSize: 13),
                 ),
               ],
             ),
@@ -60,7 +63,7 @@ Future<void> showLinkActionsSheet(
               WebLinkActivation() ||
               OtherLinkActivation() => Icons.open_in_browser,
             }),
-            title: Text(openLabel),
+            title: Text(openLabel, style: text),
             onTap: () {
               Navigator.pop(context);
               onOpen();
@@ -73,7 +76,7 @@ Future<void> showLinkActionsSheet(
               UsernameLinkActivation() => 'Copy mention',
               HashtagLinkActivation() => 'Copy hashtag',
               WebLinkActivation() || OtherLinkActivation() => 'Copy link URL',
-            }),
+            }, style: text),
             onTap: () {
               Navigator.pop(context);
               Clipboard.setData(ClipboardData(text: url));
@@ -81,52 +84,10 @@ Future<void> showLinkActionsSheet(
             },
           ),
         ],
-      ),
-    ),
+      );
+    },
   );
 }
-
-/// Asks for the message corner radius (0 to 17), starting from [initial];
-/// null when cancelled.
-Future<double?> showBubbleRadiusDialog(
-  BuildContext context, {
-  required double initial,
-}) => showDialog<double>(
-  context: context,
-  requestFocus: false,
-  builder: (dialogContext) {
-    var value = initial;
-    return StatefulBuilder(
-      builder: (context, setDialogState) => AlertDialog(
-        title: const Text('Message corners'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Text('${value.round()}'),
-            Slider(
-              value: value,
-              min: 0,
-              max: 17,
-              divisions: 17,
-              label: '${value.round()}',
-              onChanged: (next) => setDialogState(() => value = next),
-            ),
-          ],
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(value),
-            child: const Text('Apply'),
-          ),
-        ],
-      ),
-    );
-  },
-);
 
 /// Shows what a paste of media would send: each image, each file by name.
 /// Completes with whether the user chose to send. The demo sends no media,
@@ -135,18 +96,21 @@ Future<bool> showPastedMediaSheet(
   BuildContext context,
   List<PastedMedia> media,
 ) async {
-  final send = await showModalBottomSheet<bool>(
-    context: context,
-    builder: (context) => SafeArea(
-      child: Column(
+  final send = await ExampleSheet.show<bool>(
+    context,
+    builder: (context) {
+      final text = ChromeTypography.of(
+        context,
+      ).copyWith(color: Theme.of(context).colorScheme.onSurface);
+      return Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
           Padding(
-            padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
             child: Text(
               media.length == 1 ? 'Send 1 item' : 'Send ${media.length} items',
-              style: Theme.of(context).textTheme.titleMedium,
+              style: text.copyWith(fontSize: 16, fontWeight: FontWeight.w600),
             ),
           ),
           SizedBox(
@@ -173,8 +137,8 @@ Future<bool> showPastedMediaSheet(
             ],
           ),
         ],
-      ),
-    ),
+      );
+    },
   );
   return send ?? false;
 }

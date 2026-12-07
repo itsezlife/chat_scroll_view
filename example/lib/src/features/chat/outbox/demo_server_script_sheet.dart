@@ -1,10 +1,12 @@
+import 'package:chat_scroll_view_example/src/common/widgets/example_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 
 /// The fake server's script switch (debug builds): arms one event for the
 /// chat's next send, or has a peer post now, so each of the outbox's paths
-/// can be seen in the chat.
+/// can be seen in the chat; and sets how far the server's clock is from
+/// the device's ([DemoChatServer.clockOffset]).
 class DemoServerScriptSheet extends StatelessWidget {
   /// The switch of [chatId] on [server].
   const DemoServerScriptSheet({
@@ -29,20 +31,28 @@ class DemoServerScriptSheet extends StatelessWidget {
   static ValueKey<String> scriptKey(DemoServerScript script) =>
       ValueKey('fake-server-script-${script.name}');
 
-  /// Shows the sheet over [context]'s navigator, under a chrome text root.
+  /// Key of the server clock offset choice [offset].
+  static ValueKey<String> clockOffsetKey(Duration offset) =>
+      ValueKey('fake-server-clock-${offset.inMinutes}');
+
+  /// The server clock offsets the sheet offers.
+  static const List<Duration> clockOffsets = [
+    Duration(minutes: -5),
+    Duration.zero,
+    Duration(minutes: 5),
+  ];
+
+  /// Shows the sheet over [context]'s navigator ([ExampleSheet]).
   static Future<void> show(
     BuildContext context, {
     required DemoChatServer server,
     required String chatId,
-  }) => showModalBottomSheet<void>(
-    context: context,
-    showDragHandle: true,
-    builder: (_) => ChromeTextRoot(
-      child: DemoServerScriptSheet(server: server, chatId: chatId),
-    ),
+  }) => ExampleSheet.show<void>(
+    context,
+    builder: (_) => DemoServerScriptSheet(server: server, chatId: chatId),
   );
 
-  static String _labelOf(DemoServerScript script) => switch (script) {
+  String _labelOf(DemoServerScript script) => switch (script) {
     DemoServerScript.peer => 'A peer posts during the next upload',
     DemoServerScript.conflict => 'The next send conflicts',
     DemoServerScript.reject => 'The next send is rejected',
@@ -50,49 +60,71 @@ class DemoServerScriptSheet extends StatelessWidget {
     DemoServerScript.reupload => 'The next send asks for its media again',
     DemoServerScript.replay => 'The next send lands at another id',
     DemoServerScript.rejectEdit => 'The next edit is refused',
+    DemoServerScript.rejectDelete => 'The next delete is refused',
+    DemoServerScript.holdAnswer =>
+      "Hold the next send's answer ${server.answerHold.inSeconds} s",
+  };
+
+  static String _offsetLabel(Duration offset) => switch (offset.inMinutes) {
+    0 => '0',
+    final minutes when minutes > 0 => '+$minutes min',
+    final minutes => '−${-minutes} min',
   };
 
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
     final text = ChromeTypography.of(context).copyWith(color: colors.onSurface);
-    return SafeArea(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 0, 16, 16),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Text(
-              'Fake server',
-              style: text.copyWith(
-                fontSize: 13,
-                fontWeight: FontWeight.w600,
-                color: colors.primary,
-              ),
+    final heading = text.copyWith(
+      fontSize: 13,
+      fontWeight: FontWeight.w600,
+      color: colors.primary,
+    );
+    Widget button(Key key, String label, VoidCallback onPressed) => TextButton(
+      key: key,
+      style: TextButton.styleFrom(alignment: Alignment.centerLeft),
+      onPressed: () {
+        onPressed();
+        Navigator.of(context).pop();
+      },
+      child: Text(label, style: text),
+    );
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 16),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Fake server', style: heading),
+          const SizedBox(height: 8),
+          Text('Server clock offset', style: text),
+          const SizedBox(height: 4),
+          ValueListenableBuilder<Duration>(
+            valueListenable: server.clockOffset,
+            builder: (context, current, _) => Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final offset in clockOffsets)
+                  ChoiceChip(
+                    key: clockOffsetKey(offset),
+                    label: Text(_offsetLabel(offset), style: text),
+                    selected: current == offset,
+                    onSelected: (_) => server.clockOffset.value = offset,
+                  ),
+              ],
             ),
-            const SizedBox(height: 8),
-            for (final script in DemoServerScript.values)
-              TextButton(
-                key: scriptKey(script),
-                style: TextButton.styleFrom(alignment: Alignment.centerLeft),
-                onPressed: () {
-                  server.script(chatId, script);
-                  Navigator.of(context).pop();
-                },
-                child: Text(_labelOf(script), style: text),
-              ),
-            TextButton(
-              key: peerNowKey,
-              style: TextButton.styleFrom(alignment: Alignment.centerLeft),
-              onPressed: () {
-                server.postPeer(chatId);
-                Navigator.of(context).pop();
-              },
-              child: Text('A peer posts now', style: text),
+          ),
+          const SizedBox(height: 8),
+          Text('Scripts', style: heading),
+          for (final script in DemoServerScript.values)
+            button(
+              scriptKey(script),
+              _labelOf(script),
+              () => server.script(chatId, script),
             ),
-          ],
-        ),
+          button(peerNowKey, 'A peer posts now', () => server.postPeer(chatId)),
+        ],
       ),
     );
   }

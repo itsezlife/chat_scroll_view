@@ -1,8 +1,13 @@
+import 'dart:async';
+
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_composer.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header_motion.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
@@ -25,6 +30,8 @@ class ChatBottomChrome extends StatefulWidget {
     this.bulletins,
     this.onAttachPressed,
     this.onVoicePressed,
+    this.searching,
+    this.searchPanel,
     super.key,
   });
 
@@ -49,6 +56,14 @@ class ChatBottomChrome extends StatefulWidget {
   /// The voice button.
   final VoidCallback? onVoicePressed;
 
+  /// Whether the search is open: [searchPanel] takes the composer's place,
+  /// the two cross-fading ([ChatHeaderMotion.searchPanel]). The composer
+  /// stays laid out under it, its room in the chat kept.
+  final ValueListenable<bool>? searching;
+
+  /// What stands in the composer's place while [searching].
+  final Widget? searchPanel;
+
   /// Whether the panel replaces the soft keyboard under [input]'s policy, in
   /// the window it was last told of.
   static bool replacesKeyboard(ChatInputSet input) =>
@@ -58,7 +73,88 @@ class ChatBottomChrome extends StatefulWidget {
   State<ChatBottomChrome> createState() => _ChatBottomChromeState();
 }
 
-class _ChatBottomChromeState extends State<ChatBottomChrome> {
+class _ChatBottomChromeState extends State<ChatBottomChrome>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _$search;
+
+  @override
+  void initState() {
+    super.initState();
+    _$search = AnimationController(
+      vsync: this,
+      value: widget.searching?.value ?? false ? 1 : 0,
+    );
+    widget.searching?.addListener(_onSearching);
+  }
+
+  @override
+  void didUpdateWidget(ChatBottomChrome oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.searching, widget.searching)) {
+      oldWidget.searching?.removeListener(_onSearching);
+      widget.searching?.addListener(_onSearching);
+      _onSearching();
+    }
+  }
+
+  @override
+  void dispose() {
+    widget.searching?.removeListener(_onSearching);
+    _$search.dispose();
+    super.dispose();
+  }
+
+  void _onSearching() {
+    _$search.duration = ChromeMotionScope.of(
+      context,
+    ).speed.scale(ChatHeaderMotion.searchPanel.duration);
+    if (widget.searching?.value ?? false) {
+      unawaited(_$search.forward());
+    } else {
+      unawaited(_$search.reverse());
+    }
+  }
+
+  // The composer and the search panel, cross-fading: the composer stays
+  // laid out (only hidden) so the chat keeps its room under the panel.
+  Widget _withSearch(Widget composer) {
+    final panel = widget.searchPanel;
+    if (panel == null) return composer;
+    final safeInset = widget.input.composerSafeInset;
+    return AnimatedBuilder(
+      animation: Listenable.merge([_$search, ?safeInset]),
+      builder: (context, _) {
+        final t = ChatHeaderMotion.searchPanel.curve.transform(_$search.value);
+        // One shape whatever the fade, so the composer is never remounted
+        // (its draft, its focus and its field stay).
+        return Stack(
+          alignment: Alignment.bottomCenter,
+          children: [
+            IgnorePointer(
+              ignoring: t > 0,
+              child: Opacity(opacity: 1 - t, child: composer),
+            ),
+            if (t > 0)
+              Positioned(
+                left: 0,
+                right: 0,
+                // On the composer's own pad: the part of the bottom band the
+                // keyboard or the panel has not covered.
+                bottom: switch (safeInset) {
+                  final inset? => inset.value,
+                  null => MediaQuery.viewPaddingOf(context).bottom,
+                },
+                child: IgnorePointer(
+                  ignoring: _$search.status == AnimationStatus.reverse,
+                  child: Opacity(opacity: t, child: panel),
+                ),
+              ),
+          ],
+        );
+      },
+    );
+  }
+
   // Built once: the strategy keeps the shell mounted, and a frame of the
   // slot's motion rebuilds only the box around it.
   late final Widget _panelView = RepaintBoundary(
@@ -82,13 +178,13 @@ class _ChatBottomChromeState extends State<ChatBottomChrome> {
       mainAxisSize: MainAxisSize.min,
       children: <Widget>[
         if (replacesKeyboard)
-          composer
+          _withSearch(composer)
         else
           Shortcuts(
             shortcuts: AnchoredPopupShortcuts.standard,
             child: AnchoredPopupActions(
               controller: input.presentation,
-              child: composer,
+              child: _withSearch(composer),
             ),
           ),
         if (replacesKeyboard)

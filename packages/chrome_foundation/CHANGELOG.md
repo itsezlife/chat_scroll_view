@@ -6,6 +6,20 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (glass menu)
+
+- The **glass menu** (`GlassMenuAnchor`, `GlassMenuTrigger`,
+  `GlassMenuEntry`, `GlassMenuStyle`, `GlassMenuPlacement`, `GlassMenuRow`,
+  `GlassMenuMotion`): the menu of a control on glass, grown out of the
+  control as one shape and poured back into it. It opens on a tap or on a
+  press held on the control, which then slides over the rows; the lift
+  chooses the row it marked, and past the rows the menu stays open. It
+  claims its page's back, closes on Escape and on a press outside (which it
+  swallows), runs one row per open and opens one menu for a burst of taps.
+  Rows are actions (icon, label, destructive, enabled), gaps and the host's
+  own; the geometry and the glasses are a `GlassMenuStyle`. Nothing existing
+  changes.
+
 ### Added (connection strings)
 
 - `ConnectionStrings` (`ChromeStrings.connection`,

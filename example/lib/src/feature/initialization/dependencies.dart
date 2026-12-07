@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_p
 import 'package:chat_scroll_view_example/src/features/chat/data/deferred_library_view.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/giphy_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/message_corner_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
@@ -130,6 +131,9 @@ class Dependencies {
 
   /// Whether an emoji-only message is shown large and without a bubble.
   late final LargeEmojiSetting largeEmoji;
+
+  /// How round the message bubbles' corners are.
+  late final MessageCornerSetting messageCorners;
 
   /// The clipboard every copy and paste goes through: plain text for other
   /// apps, and the text with its entities for this one (ADR 032). Not

@@ -20,6 +20,8 @@ import 'package:chat_scroll_view_example/src/features/chat/data/showcase_bodies.
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_selection_actions.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
@@ -139,7 +141,9 @@ void main() {
   // The selection bar's Copy.
   Future<void> tapBarCopy(WidgetTester tester) async {
     await slideBarIn(tester);
-    await tester.tap(find.byTooltip('Копировать'));
+    await tester.tap(
+      find.byKey(ChatHeader.actionKey(ChatSelectionActions.copyId)),
+    );
     await tester.pump(const Duration(milliseconds: 100));
   }
 
@@ -272,7 +276,9 @@ void main() {
         selection.startSelection(8);
         await tester.pump(const Duration(milliseconds: 100));
         await slideBarIn(tester);
-        await tester.tap(find.byTooltip('Выделить текст'));
+        await tester.tap(
+          find.byKey(ChatHeader.actionKey(ChatSelectionActions.selectTextId)),
+        );
         await tester.pump(const Duration(milliseconds: 100));
         expect(selection.isTextSelectionActive, isTrue);
 

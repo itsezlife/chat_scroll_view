@@ -2,6 +2,7 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_center_band_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_draft_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/message_corner_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:content_model/content_model.dart';
@@ -15,6 +16,7 @@ typedef LoadedStores = ({
   KeyboardHeightStore keyboardHeights,
   DockWidthStore dockWidths,
   LargeEmojiSetting largeEmoji,
+  MessageCornerSetting messageCorners,
   ChatCenterBandStore centerBands,
   ChatDraftStore drafts,
   ShippedPacksSeed packSeed,
@@ -64,6 +66,7 @@ abstract final class AppStores {
       keyboardHeights,
       dockWidths,
       largeEmoji,
+      messageCorners,
       packSeed,
       chatServer,
     ) = await (
@@ -87,8 +90,16 @@ abstract final class AppStores {
       LargeEmojiSetting.load(storage).then(
         (setting) => teardowns.own(setting, (setting) => setting.dispose()),
       ),
+      MessageCornerSetting.load(storage).then(
+        (setting) => teardowns.own(setting, (setting) => setting.dispose()),
+      ),
       ShippedPacksSeed.load(storage),
-      DemoChatServer.load(storage, readDelay: peerReadDelay),
+      // The outbox disposes it too once open; a second dispose does
+      // nothing.
+      DemoChatServer.load(
+        storage,
+        readDelay: peerReadDelay,
+      ).then((server) => teardowns.own(server, (server) => server.dispose())),
     ).wait;
     return (
       recents: recents,
@@ -97,6 +108,7 @@ abstract final class AppStores {
       keyboardHeights: keyboardHeights,
       dockWidths: dockWidths,
       largeEmoji: largeEmoji,
+      messageCorners: messageCorners,
       centerBands: ChatCenterBandStore(storage),
       drafts: ChatDraftStore(storage),
       packSeed: packSeed,

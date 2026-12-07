@@ -1,7 +1,8 @@
-/// The selection bar's save: offered on Android over a selection of files,
-/// one job for a burst of taps, and gone as soon as protection turns on.
+/// The selection's save in the header: offered on Android over a selection
+/// of files, one job for a burst of taps, and gone as soon as protection
+/// turns on.
 ///
-/// **Seam:** a pumped [SelectionAppBar] over a real
+/// **Seam:** the chat's header over [ChatSelectionActions] over a real
 /// [ChatSelectionController], its save a [ChatMediaSaves] over a
 /// [FakeMediaSaver].
 library;
@@ -11,13 +12,15 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_media_saves.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entries.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/selection_app_bar.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_selection_actions.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
-import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
 import 'package:mpx_library/testing.dart';
+
+import '../../../support/selection_header.dart';
 
 MediaItem _file(String id) => MediaItem(
   id: MediaItemId(id),
@@ -27,6 +30,10 @@ MediaItem _file(String id) => MediaItem(
     fileName: 'file-$id.pdf',
     mimeType: 'application/pdf',
   ),
+);
+
+final Finder save = find.byKey(
+  ChatHeader.actionKey(ChatSelectionActions.saveId),
 );
 
 void main() {
@@ -63,18 +70,13 @@ void main() {
       reportDenied: (_) {},
     );
     addTearDown(saves.dispose);
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SelectionAppBar(
-            selection: selection,
-            saveEntryOf: saves.selectionEntryOf,
-            onSave: (entry) =>
-                saves.saveSelection(selection.selectedIds, entry),
-          ),
-        ),
-      ),
+    final actions = ChatSelectionActions(
+      selection: selection,
+      saveEntryOf: saves.selectionEntryOf,
+      onSave: (entry) => saves.saveSelection(selection.selectedIds, entry),
     );
+    addTearDown(actions.dispose);
+    await tester.pumpWidget(selectionHeader(actions));
     selection
       ..startSelection(2)
       ..replaceSelectedIds({2, 3});
@@ -84,8 +86,8 @@ void main() {
   testWidgets('Android saves the selected files to Downloads as one job, '
       'once for a burst of taps', (tester) async {
     await pumpBar(tester, ChatSaveEntries.android);
-    final save = find.byTooltip('Save to Downloads');
     expect(save, findsOneWidget);
+    expect(tester.getSemantics(save).label, 'Save to Downloads');
 
     for (var tap = 0; tap < 5; tap++) {
       await tester.tap(save);
@@ -100,38 +102,35 @@ void main() {
 
   testWidgets('protection turning on takes the save away live', (tester) async {
     await pumpBar(tester, ChatSaveEntries.android);
-    expect(find.byTooltip('Save to Downloads'), findsOneWidget);
+    expect(save, findsOneWidget);
 
     protection = const ChatProtection(save: false);
     // What the chat's protection host does on a change.
     selection.reapplyCanCopy();
-    await tester.pump();
-    expect(find.byTooltip('Save to Downloads'), findsNothing);
+    // It fades out, then the pill closes up over it.
+    await tester.pumpAndSettle();
+    expect(save, findsNothing);
     expect(diagnostics.whereOp(ChatSaveOp.entriesHidden).single.fields, {
       'why': 'protection',
       'live': true,
     });
   });
 
-  testWidgets('the bar asks for its entry when the selection changes, '
+  testWidgets('the header asks for its entry when the selection changes, '
       'never from a frame of its build', (tester) async {
     var asked = 0;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: SelectionAppBar(
-            selection: selection,
-            saveEntryOf: (ids) {
-              asked++;
-              return ChatSaveEntries.android.selection;
-            },
-            onSave: (_) {},
-          ),
-        ),
-      ),
+    final actions = ChatSelectionActions(
+      selection: selection,
+      saveEntryOf: (ids) {
+        asked++;
+        return ChatSaveEntries.android.selection;
+      },
+      onSave: (_) {},
     );
+    addTearDown(actions.dispose);
+    await tester.pumpWidget(selectionHeader(actions));
     selection.startSelection(2);
-    // The bar slides in over many frames, each a build.
+    // The header's mode comes in over many frames, each a build.
     await tester.pumpAndSettle();
     final afterStart = asked;
     expect(afterStart, lessThanOrEqualTo(1));
@@ -144,7 +143,7 @@ void main() {
   testWidgets('iOS and desktop offer no selection save', (tester) async {
     for (final entries in [ChatSaveEntries.iOS, ChatSaveEntries.desktop]) {
       await pumpBar(tester, entries);
-      expect(find.byIcon(Icons.download_outlined), findsNothing);
+      expect(save, findsNothing);
       selection.clear();
       await tester.pumpAndSettle();
     }

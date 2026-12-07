@@ -1,0 +1,158 @@
+import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart' show Icons;
+import 'package:flutter/widgets.dart';
+
+/// What the header shows of a message selection: how many messages are
+/// selected and the actions on them.
+typedef ChatHeaderSelection = ({int count, List<ChatHeaderAction> actions});
+
+/// The actions on the selected messages, as the header's end pill offers
+/// them, read again each time the selection notifies (never from a build:
+/// an answer such as the save's may report what it offers).
+///
+/// In the order the actions stand: save, edit, select text, copy, delete.
+/// Edit and select text are for one message alone, edit only for one that
+/// can be edited; copy is not offered while a selected message may not be
+/// copied (protection); save only while the save entry says there is one.
+/// Outside a selection the count is 0 and there are no actions; the header
+/// keeps the last ones while it leaves the mode.
+final class ChatSelectionActions extends ChangeNotifier
+    implements ValueListenable<ChatHeaderSelection> {
+  /// The actions of [selection].
+  ChatSelectionActions({
+    required this.selection,
+    this.onCopy,
+    this.canCopy,
+    this.onSelectText,
+    this.onEdit,
+    this.canEdit,
+    this.onDelete,
+    this.saveEntryOf,
+    this.onSave,
+  }) {
+    selection.addListener(_read);
+    _read();
+  }
+
+  /// Ids of the actions, for their buttons' keys ([ChatHeader.actionKey]).
+  static const String saveId = 'save';
+
+  /// The edit action's id.
+  static const String editId = 'edit';
+
+  /// The select text action's id.
+  static const String selectTextId = 'select-text';
+
+  /// The copy action's id.
+  static const String copyId = 'copy';
+
+  /// The delete action's id.
+  static const String deleteId = 'delete';
+
+  /// The selection read.
+  final ChatSelectionController selection;
+
+  /// Copies the selected messages.
+  final VoidCallback? onCopy;
+
+  /// Whether the message with the given id may be copied, or null for every
+  /// message. The selection notifies when its answers change
+  /// (`ChatSelectionController.reapplyCanCopy`).
+  final bool Function(int messageId)? canCopy;
+
+  /// Enters the text selection of the one selected message.
+  final VoidCallback? onSelectText;
+
+  /// Edits the one selected message.
+  final VoidCallback? onEdit;
+
+  /// Whether the message with the given id may be edited, or null for every
+  /// message (a sticker has no text to change).
+  final bool Function(int messageId)? canEdit;
+
+  /// Deletes the selected messages.
+  final VoidCallback? onDelete;
+
+  /// The save entry over the selected messages, or null for none.
+  final ChatSaveEntry? Function(Iterable<int> messageIds)? saveEntryOf;
+
+  /// Saves the selected messages' media with the entry [saveEntryOf] gave.
+  final ValueChanged<ChatSaveEntry>? onSave;
+
+  ChatHeaderSelection _$value = (count: 0, actions: const []);
+
+  @override
+  ChatHeaderSelection get value => _$value;
+
+  @override
+  void dispose() {
+    selection.removeListener(_read);
+    super.dispose();
+  }
+
+  void _read() {
+    final count = selection.isSelectionMode ? selection.count : 0;
+    _$value = (count: count, actions: count == 0 ? const [] : _actions(count));
+    notifyListeners();
+  }
+
+  List<ChatHeaderAction> _actions(int count) {
+    final ids = selection.selectedIds;
+    final lone = ids.length == 1 ? ids.first : null;
+    final save = switch ((saveEntryOf, onSave)) {
+      (final entryOf?, final onSave?) => switch (entryOf(ids)) {
+        final entry? => ChatHeaderAction(
+          id: saveId,
+          label: entry.label,
+          icon: const Icon(Icons.download_outlined),
+          onPressed: () => onSave(entry),
+        ),
+        null => null,
+      },
+      _ => null,
+    };
+    final mayEdit = switch ((canEdit, lone)) {
+      (_, null) => count == 1,
+      (null, _?) => true,
+      (final canEdit?, final id?) => canEdit(id),
+    };
+    final mayCopy = switch (canCopy) {
+      final canCopy? => ids.every(canCopy),
+      null => true,
+    };
+    return [
+      ?save,
+      if ((onEdit, mayEdit) case (final onEdit?, true))
+        ChatHeaderAction(
+          id: editId,
+          label: 'Edit',
+          icon: const Icon(Icons.edit_outlined),
+          onPressed: onEdit,
+        ),
+      if ((onSelectText, count) case (final onSelectText?, 1))
+        ChatHeaderAction(
+          id: selectTextId,
+          label: 'Select text',
+          icon: const Icon(Icons.text_fields_rounded),
+          onPressed: onSelectText,
+        ),
+      if ((onCopy, mayCopy) case (final onCopy?, true))
+        ChatHeaderAction(
+          id: copyId,
+          label: 'Copy',
+          icon: const Icon(Icons.copy_rounded),
+          onPressed: onCopy,
+        ),
+      if (onDelete case final onDelete?)
+        ChatHeaderAction(
+          id: deleteId,
+          label: 'Delete',
+          icon: const Icon(Icons.delete_outline_rounded),
+          onPressed: onDelete,
+        ),
+    ];
+  }
+}

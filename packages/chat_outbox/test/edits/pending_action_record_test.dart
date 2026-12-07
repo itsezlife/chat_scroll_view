@@ -54,7 +54,7 @@ void main() {
   });
 
   final bad = <String, Map<String, Object?> Function()>{
-    'v': () => stored()..['v'] = 2,
+    'v': () => stored()..['v'] = 3,
     'kind': () => stored()..['kind'] = 'react',
     'chat': () => stored()..remove('chat'),
     'target': () => stored()..['target'] = 7,
@@ -76,6 +76,36 @@ void main() {
       );
     });
   }
+
+  test('an action of a later kind is stored as version 2 and read back', () {
+    for (final kind in PendingActionKind.values) {
+      final action = PendingActionRecord(
+        kind: kind,
+        chatId: const ChatId('c1'),
+        target: 'chat',
+        id: 'a1',
+        payload: Uint8List.fromList([7]),
+      );
+      final json =
+          jsonDecode(utf8.decode(codec.encode(action))) as Map<String, Object?>;
+      expect(json['v'], kind == PendingActionKind.edit ? 1 : 2);
+      expect(json['kind'], kind.name);
+      expect(codec.decode(codec.encode(action)), action);
+    }
+  });
+
+  test('version 1 holds edits alone', () {
+    expect(
+      () => codec.decode(encodeJson(stored()..['kind'] = 'delete')),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('"kind"'),
+        ),
+      ),
+    );
+  });
 
   test('bytes that are no JSON object throw a FormatException', () {
     expect(

@@ -1,12 +1,12 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
+import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_tile.dart';
-import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
-import 'package:chat_scroll_view_example/src/features/logs/view/journal_page.dart';
 import 'package:chat_ui/chat_ui.dart' show ConnectionStatusLine, HeldOpen;
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
@@ -30,27 +30,23 @@ class ChatListScreen extends StatefulWidget {
   const ChatListScreen({
     required this.chat,
     this.entries = demoEntries,
-    this.journal,
     this.connection,
-    this.clearMessageCache,
+    this.settings,
     super.key,
   });
 
-  /// Drops the device's copy of the chats' messages: every chat is read
-  /// from the server again. No action when null.
-  final Future<void> Function()? clearMessageCache;
-
-  /// Key of the clear message cache action, for a test to tap.
-  static const ValueKey<String> clearMessageCacheKey = ValueKey<String>(
-    'chat-list-clear-message-cache',
+  /// Key of the settings button, for a test to tap.
+  static const ValueKey<String> settingsKey = ValueKey<String>(
+    'chat-list-settings',
   );
 
   /// The connection status the title gives way to while the app is not
   /// online; the title stays without one.
   final ValueListenable<ConnectionStatus>? connection;
 
-  /// The diagnostics journal the Logs action opens; no action when null.
-  final DiagnosticsJournal? journal;
+  /// Makes the settings page the header's settings button opens; no button
+  /// when null.
+  final Route<void> Function()? settings;
 
   /// Builds the chat a row opens, for the row's entry.
   final Widget Function(BuildContext context, ChatListEntry entry) chat;
@@ -137,6 +133,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
   /// The chats this list opens, one at a time.
   final HeldOpen _opens = HeldOpen();
 
+  /// One page from the header at a time.
+  final HeaderTapGuard _guard = HeaderTapGuard();
+
   @override
   void dispose() {
     _opens.dispose();
@@ -151,43 +150,73 @@ class _ChatListScreenState extends State<ChatListScreen> {
   );
 
   @override
-  Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(
-      title: switch (widget.connection) {
-        final status? => ConnectionStatusLine(
-          status: status,
-          // The app bar's title style, for the status as for the title.
-          style:
-              Theme.of(context).appBarTheme.titleTextStyle ??
-              Theme.of(context).textTheme.titleLarge,
-          child: const Text('Chats'),
+  Widget build(BuildContext context) {
+    final palette = ChromeThemeScope.paletteOf(context);
+    final base = ChromeTypography.of(context);
+    final titleStyle = base.copyWith(
+      fontSize: 17.5,
+      fontWeight: FontWeight.w600,
+      color: palette.onSurface,
+    );
+    const title = Text('Chats');
+    return Scaffold(
+      body: ChromeTextRoot(
+        child: Stack(
+          children: [
+            Positioned.fill(
+              child: ListView.builder(
+                padding: EdgeInsets.only(
+                  top:
+                      MediaQuery.viewPaddingOf(context).top +
+                      GlassHeaderMetrics.barHeight,
+                  bottom: MediaQuery.viewPaddingOf(context).bottom,
+                ),
+                itemCount: widget.entries.length,
+                itemBuilder: (context, index) => ChatListTile(
+                  key: ChatListScreen.tileKey(index),
+                  entry: widget.entries[index],
+                  onTap: () => _open(widget.entries[index]),
+                ),
+              ),
+            ),
+            Positioned(
+              top: 0,
+              left: 0,
+              right: 0,
+              child: GlassHeaderBar(
+                title: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 20),
+                  child: DefaultTextStyle.merge(
+                    style: titleStyle,
+                    child: switch (widget.connection) {
+                      final status? => ConnectionStatusLine(
+                        status: status,
+                        // The title's style, for the status as for the
+                        // title.
+                        style: titleStyle,
+                        child: title,
+                      ),
+                      null => title,
+                    },
+                  ),
+                ),
+                actions: [
+                  if (widget.settings case final settings?)
+                    GlassHeaderButton(
+                      key: ChatListScreen.settingsKey,
+                      label: 'Settings',
+                      lone: true,
+                      icon: const Icon(Icons.settings_outlined),
+                      onPressed: () => _guard.run(
+                        () => Navigator.of(context).push(settings()),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ],
         ),
-        null => const Text('Chats'),
-      },
-      actions: [
-        if (widget.clearMessageCache case final clear?)
-          IconButton(
-            key: ChatListScreen.clearMessageCacheKey,
-            tooltip: 'Clear message cache',
-            onPressed: () => unawaited(clear()),
-            icon: const Icon(Icons.cleaning_services_outlined),
-          ),
-        if (widget.journal case final journal?)
-          IconButton(
-            tooltip: 'Logs',
-            onPressed: () =>
-                Navigator.of(context).push(JournalPage.route(journal: journal)),
-            icon: const Icon(Icons.receipt_long_outlined),
-          ),
-      ],
-    ),
-    body: ListView.builder(
-      itemCount: widget.entries.length,
-      itemBuilder: (context, index) => ChatListTile(
-        key: ChatListScreen.tileKey(index),
-        entry: widget.entries[index],
-        onTap: () => _open(widget.entries[index]),
       ),
-    ),
-  );
+    );
+  }
 }
