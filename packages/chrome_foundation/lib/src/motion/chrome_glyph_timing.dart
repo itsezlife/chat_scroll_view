@@ -45,6 +45,20 @@ abstract final class ChromeGlyphTiming {
     Curves.linear,
   );
 
+  /// The play triangle turning into the pause bars and back: 300 ms,
+  /// linear (the glyph eases its own timeline: the lean, the turn and the
+  /// shape each ease in and out over their part of it).
+  static const MotionSpec playPause = MotionSpec(
+    Duration(milliseconds: 300),
+    Curves.linear,
+  );
+
+  /// The same morph on a media viewer's play button: 200 ms, linear.
+  static const MotionSpec playPauseQuick = MotionSpec(
+    Duration(milliseconds: 200),
+    Curves.linear,
+  );
+
   /// A change of state with no morph of its own (the motion is in a cycle).
   static const MotionSpec none = MotionSpec(Duration.zero, Curves.linear);
 }

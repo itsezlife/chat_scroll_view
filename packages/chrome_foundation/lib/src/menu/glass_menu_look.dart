@@ -32,7 +32,7 @@ import 'package:flutter/widgets.dart';
 final class GlassMenuLook extends ChromeMenuLook {
   /// The glass look.
   const GlassMenuLook({
-    this.style = ChromeMenuStyle.standard,
+    this.style = ChromeMenuStyle.glass,
     this.placement = hangFrom,
     this.content,
     this.anchorRadius,

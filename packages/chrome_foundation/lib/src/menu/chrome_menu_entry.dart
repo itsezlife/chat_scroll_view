@@ -20,7 +20,8 @@ sealed class ChromeMenuEntry {
   /// that is not [enabled] is drawn faded and cannot be chosen. A [checked]
   /// row carries a check mark at its end (true), an empty slot (false) or
   /// nothing (null). A [detail] follows the label in smaller, fainter words
-  /// (an album's count after its name).
+  /// (an album's count after its name). An [accented] row is drawn in the
+  /// accent colour: a toggle row that is on (a video's loop).
   const factory ChromeMenuEntry.action({
     required String id,
     required String label,
@@ -30,6 +31,7 @@ sealed class ChromeMenuEntry {
     bool enabled,
     bool? checked,
     String? detail,
+    bool accented,
   }) = ChromeMenuAction;
 
   /// A row named [label] that opens [entries] as a page of their own, with a
@@ -88,6 +90,7 @@ final class ChromeMenuAction extends ChromeMenuEntry {
     this.enabled = true,
     this.checked,
     this.detail,
+    this.accented = false,
   }) : super._();
 
   /// The row's name for a test or a host's own lookup.
@@ -113,6 +116,10 @@ final class ChromeMenuAction extends ChromeMenuEntry {
 
   /// The check mark at the row's end: shown, an empty slot, or none.
   final bool? checked;
+
+  /// Whether the label and the icon take the accent colour: a toggle row
+  /// that is on. A toggle says its state by colour, not by a check mark.
+  final bool accented;
 }
 
 /// [ChromeMenuEntry.page].

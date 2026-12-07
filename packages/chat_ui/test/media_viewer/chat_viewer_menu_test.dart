@@ -141,6 +141,38 @@ void main() {
       expect(find.text('Share'), findsNothing);
     });
 
+    testWidgets('Delete is a row of the menu, not a button of the bar; a '
+        'burst of taps on it deletes once', (tester) async {
+      await openViewer(tester);
+      expect(
+        find.byWidgetPredicate(
+          (widget) => widget is ChromeIcon && widget.id == ChromeIconId.delete,
+        ),
+        findsNothing,
+      );
+      await tester.tap(more);
+      await tester.pumpAndSettle();
+      expect(
+        [
+          for (final label in ['Save to Gallery', 'Share', 'Delete'])
+            tester.getRect(find.text(label)).top,
+        ],
+        orderedEquals(
+          [
+            for (final label in ['Save to Gallery', 'Share', 'Delete'])
+              tester.getRect(find.text(label)).top,
+          ]..sort(),
+        ),
+      );
+      final at = tester.getCenter(find.text('Delete'));
+      for (var i = 0; i < 3; i++) {
+        await tester.tapAt(at);
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+      await tester.pumpAndSettle();
+      expect(chosen, [ChatViewerAction.delete]);
+    });
+
     testWidgets('the open menu loses a row the host takes away and stays up', (
       tester,
     ) async {
@@ -197,6 +229,9 @@ void main() {
     late List<double> set;
     late List<ViewerQuality> qualitiesSet;
     late PresentedMenu menu;
+    late ValueNotifier<bool> looping;
+    late List<bool> loopsSet;
+    late BuildContext page;
 
     Future<void> open(
       WidgetTester tester, {
@@ -204,13 +239,15 @@ void main() {
     }) async {
       speed = ValueNotifier(1.5);
       addTearDown(speed.dispose);
+      looping = ValueNotifier(false);
+      addTearDown(looping.dispose);
+      loopsSet = [];
       set = [];
       qualitiesSet = [];
       tester.view
         ..physicalSize = const Size(400, 800)
         ..devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      late BuildContext page;
       await tester.pumpWidget(
         MaterialApp(
           builder: (context, child) => ChromeThemeScope(
@@ -243,6 +280,11 @@ void main() {
             qualities: qualities,
             quality: qualities.firstOrNull,
             onQuality: qualitiesSet.add,
+            looping: looping,
+            onLooping: (value) {
+              loopsSet.add(value);
+              looping.value = value;
+            },
           ),
         ),
       );
@@ -309,6 +351,76 @@ void main() {
         expect((value * 10).roundToDouble(), closeTo(value * 10, 1e-9));
       }
       expect(find.byType(ChromeMenuSpeedSlider), findsOneWidget);
+      menu.close();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the loop is the last row, in the accent while the video '
+        'loops; a tap turns it over once and closes, a burst too', (
+      tester,
+    ) async {
+      await open(tester);
+      final loop = tester.getRect(row('viewer-loop'));
+      expect(
+        loop.top,
+        greaterThanOrEqualTo(tester.getRect(row('viewer-speed-2.0')).bottom),
+      );
+      final colors = ChromeMenuColors.classic(ChatViewerMenu.palette);
+      expect(tester.widget<Text>(find.text('Loop')).style?.color, colors.text);
+
+      final at = tester.getCenter(find.text('Loop'));
+      for (var i = 0; i < 3; i++) {
+        await tester.tapAt(at);
+        await tester.pump(const Duration(milliseconds: 30));
+      }
+      await tester.pumpAndSettle();
+      expect(loopsSet, [true]);
+      expect(find.text('Loop'), findsNothing);
+
+      // Opened again while it loops: the row is in the accent.
+      menu = ChatViewerMenu.present(
+        page,
+        ViewerSettingsMenu(
+          anchor: const Rect.fromLTWH(300, 24, 48, 48),
+          held: false,
+          index: 0,
+          item: const GalleryItem(MediaKey.remote('video')),
+          strings: const ViewerVideoStrings(),
+          settings: ViewerVideoSettings(
+            speed: speed,
+            speedRule: ViewerPolicy.$Android.video.speed,
+            onSpeed: set.add,
+            looping: looping,
+            onLooping: loopsSet.add,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(
+        tester.widget<Text>(find.text('Loop')).style?.color,
+        colors.accent,
+      );
+      await tester.tap(find.text('Loop'));
+      await tester.pumpAndSettle();
+      expect(loopsSet, [true, false]);
+    });
+
+    testWidgets('the first row starts at the card\'s top edge, the last ends '
+        'at its bottom', (tester) async {
+      await open(tester);
+      final list = find.ancestor(
+        of: find.byType(ChromeMenuSpeedSlider),
+        matching: find.byType(SingleChildScrollView),
+      );
+      expect(
+        tester.getRect(find.byType(ChromeMenuSpeedSlider)).top,
+        tester.getRect(list).top,
+      );
+      expect(
+        tester.getRect(row('viewer-loop')).bottom,
+        tester.getRect(list).bottom,
+      );
+      expect(ChatViewerMenu.look.style.verticalPadding, 0);
       menu.close();
       await tester.pumpAndSettle();
     });

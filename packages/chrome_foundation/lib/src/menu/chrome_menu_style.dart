@@ -4,6 +4,12 @@ import 'package:flutter/widgets.dart';
 /// What the rows of a **chrome menu** measure, whatever its look: a value
 /// with `copyWith`; [standard] is the reference's menu row, which the glass
 /// menu and the classic popup share.
+///
+/// The one measure the looks do not share is [verticalPadding], the room
+/// above the first row and below the last: the classic popup has none (its
+/// first row starts at the card's edge, [standard]), the glass menu has 5
+/// ([glass]). Each look starts from its own; a site that differs says so
+/// with `copyWith`.
 @immutable
 final class ChromeMenuStyle {
   /// A style; the defaults are [standard]'s.
@@ -13,7 +19,7 @@ final class ChromeMenuStyle {
     this.labelInset = 43,
     this.iconSize = 24,
     this.fontSize = 16,
-    this.verticalPadding = 5,
+    this.verticalPadding = 0,
     this.gapHeight = 8,
     this.subheaderHeight = 34,
     this.subheaderFontSize = 14,
@@ -27,9 +33,14 @@ final class ChromeMenuStyle {
   });
 
   /// The reference's menu row: 48 tall, an icon of 24 at 18 in, the label
-  /// 43 after the icon's start at 16, 5 above and below the rows, an 8 tall
-  /// gap, at least 196 wide, 8 from the screen's sides.
+  /// 43 after the icon's start at 16, an 8 tall gap, at least 196 wide, 8
+  /// from the screen's sides; nothing above the first row or below the last
+  /// (the classic popup's card).
   static const ChromeMenuStyle standard = ChromeMenuStyle();
+
+  /// [standard] with 5 above the first row and below the last: the glass
+  /// menu, whose rows sit inside its rounder shape.
+  static const ChromeMenuStyle glass = ChromeMenuStyle(verticalPadding: 5);
 
   /// An action row's height.
   final double rowHeight;
@@ -46,7 +57,8 @@ final class ChromeMenuStyle {
   /// The label's font size.
   final double fontSize;
 
-  /// Above the first row and below the last.
+  /// Above the first row and below the last: none on the classic popup, 5
+  /// on the glass menu.
   final double verticalPadding;
 
   /// The height of a gap between groups.

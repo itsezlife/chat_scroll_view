@@ -6,6 +6,9 @@ is pre-1.0.
 
 ## [Unreleased]
 
+- `PackSheet.menuLook`: the look of the sheet header's more-options menu,
+  the classic popup, whose rows now start at the card's top edge.
+
 ### Changed (the pack sheet's menu)
 
 - The pack sheet's more-options menu is the classic chrome menu, dropped

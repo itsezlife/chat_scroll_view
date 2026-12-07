@@ -156,6 +156,7 @@ import 'features/chat/media_viewer/chat_wide_viewer_test.dart'
     as media_viewer_chat_wide_viewer_test;
 import 'features/chat/media_viewer/viewer_open_time_test.dart'
     as media_viewer_viewer_open_time_test;
+import 'features/chat/menu_padding_sites_test.dart' as menu_padding_sites_test;
 import 'features/chat/message_corner_setting_test.dart'
     as message_corner_setting_test;
 import 'features/chat/message_editability_test.dart'
@@ -524,6 +525,10 @@ void main() {
   group('chat_perf/table_test.dart', chat_perf_table_test.main);
   group('chat_perf/trace_counts_test.dart', chat_perf_trace_counts_test.main);
   group('chat_viewport_insets_test.dart', chat_viewport_insets_test.main);
+  group(
+    'features/chat/menu_padding_sites_test.dart',
+    menu_padding_sites_test.main,
+  );
   group(
     'features/chat/message_editability_test.dart',
     message_editability_test.main,

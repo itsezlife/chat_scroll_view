@@ -176,3 +176,51 @@ carry no download qualities; the page needs both before it means anything.
 The opening hold plays the long-press feedback (`byHold`), where the
 reference's classic drag-down plays none.
 
+## Amendment 2026-12-08 (2): room around the rows per look, the viewer's lists
+
+**Room above the first row and below the last.** The style had 5 for every
+look; the reference has it on the glass menu only.
+
+| Look / site | Reference | Room |
+| --- | --- | --- |
+| Classic popup (`ActionBarPopupWindowLayout` with `popup_fixed_alert4` / `alert2`): header ⋮ drop-downs, the media viewer's ⋮ and video settings, the sticker pack sheet ⋮, the attach sheet ⋮ and album list, `ItemOptions` (send hold) | `setPadding(dp(8))` equals the 9-patch's shadow: in the xxhdpi bitmaps the card turns opaque at pixel 25 from the edge, the padding marker starts at 25 too, so the first row starts at the card's edge. The blurred variant pads `dp(8)` with `BlurredBackgroundDrawable.setPadding(dp(8))`, again the shadow. | 0 (`ChromeMenuStyle.standard`, the classic look's default) |
+| Glass menu (`SimpleActionBarMenuOverlay.prepareContent`) | `takeOffPopupLook(content, dp(5))`; nested pages `takeOffPopupLook(page, 0)` inside the same padded content | 5 (`ChromeMenuStyle.glass`, the glass look's default) |
+
+A site that differs passes its own style; the sites in the repo all take
+their look's default, held by a per-site table test in the example.
+
+**The media viewer's ⋮ for a chat item** (`PhotoViewer` menu, shown for a
+message in a chat that is not a thread): Save to gallery, a gap (`0xFF181818`),
+Open in…, PiP, Show all media, Save GIF, Show in chat, Create sticker, Reply,
+Report, Share, Show stickers, Set as main, Translate, Delete, Stop download;
+Forward (`sendItem`) sits in the bar. Ported: Save, the gap, Show in chat and
+Reply (both close the viewer first, as `closePhoto` does before the chat acts),
+Share, Delete; Delete left the bar. Not ported: Open in… (no external open
+of a picture in the host), PiP, Show all media (no media screen), Save GIF,
+Create sticker, Report, Show stickers, Set as main, Translate, Stop
+download (no seams for them). The example's Reply, like the message
+menu's, is a notice: the demo composer has no reply.
+
+**The video settings** gained Loop after the speeds or qualities, a toggle
+drawn in the accent while on (`setEnabledByColor(playerLooping, white,
+0xFF73B4EC)`; the family's `accented` row, in the popup's accent). It turns
+the loop over through mpx's `ViewerVideoSettings.onLooping`; the user's
+choice holds over the policy's loop rule while the item plays (the reference
+also keeps it per message, `VideoPlayer.saveLooping`; not kept here).
+Chromecast, the last row there, is not ported: no cast seam.
+
+**Motion.** The speed's words roll on the slider (`ActionBarMenuSlider`'s
+`AnimatedTextDrawable`: 165 ms `EASE_OUT_QUINT`, amplitude 0.3, characters
+from the end) and on the settings button's badge (`ChooseQualityLayout.QualityIcon.topText`:
+the speed in a 10 tall pill of radius 3 cut out of the gear by a 1 ring, text
+7, empty at 1x; default `AnimatedTextDrawable` timing 320 ms
+`EASE_OUT_QUINT`). The rolling text moved from the example into
+`chrome_foundation` (`ChromeRollingText`); the attach sheet's count badge
+still rolls its own digits, driven by its controller, and can move onto
+`ChromeRollingLine` when its tests stop reading the digits as widgets. The
+play button morphs (`PlayPauseDrawable`, 200 ms on the viewer's progress
+view): `ChromePlayPauseGlyph` keeps its timeline (lean −5° over steps 0–100,
+turn to 90° over 100–484, both ease in-out; shape over 166–383 of 500) on
+the stroke family's outlines instead of the filled `Theme.playPauseAnimator`
+paths; mpx's `ViewerChrome.playPauseIcon` lets one widget carry both states.
+

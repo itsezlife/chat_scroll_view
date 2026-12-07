@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
 
-import 'package:chat_scroll_view_example/src/common/widgets/rolling_words_text.dart';
 import 'package:chat_scroll_view_example/src/features/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/features/chat/controller/chat_search_state.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header_motion.dart';
@@ -224,10 +223,10 @@ class ChatSearchPanel extends StatelessWidget {
               alignment: AlignmentDirectional.centerStart,
               child: ValueListenableBuilder<String>(
                 valueListenable: controller.select(lineOf),
-                builder: (context, line, _) => RollingWordsText(
+                builder: (context, line, _) => ChromeRollingText(
                   text: line,
                   motion: ChatHeaderMotion.searchCountRoll,
-                  distance: ChatHeaderMotion.searchCountRollDistance,
+                  split: ChromeRollingSplit.words,
                   style: ChromeTypography.of(context).copyWith(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,

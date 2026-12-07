@@ -115,8 +115,8 @@ void main() {
         canDelete: true,
         onAction: (item, action) => chosen.add((item, action)),
       );
-      expect(labelsOf(open), ['Forward', 'Delete', 'Save Image As…', 'Share']);
-      expect([for (final a in open) a.inBar], [true, true, false, false]);
+      expect(labelsOf(open), ['Forward', 'Save Image As…', 'Share', 'Delete']);
+      expect([for (final a in open) a.inBar], [true, false, false, false]);
 
       open.first.onSelected(
         ViewerActionRequest(
@@ -127,7 +127,7 @@ void main() {
         ),
       );
       expect(chosen, [(photo, ChatViewerAction.forward)]);
-      open[2].onSelected(
+      open[1].onSelected(
         ViewerActionRequest(
           index: 0,
           item: GalleryItem(photo.descriptor.key.mediaKey),
