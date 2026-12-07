@@ -6,6 +6,29 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (the chrome menu family)
+
+- **Breaking:** the glass menu is now the glass look of one menu family,
+  the **chrome menu**. `GlassMenuAnchor`, `GlassMenuTrigger`,
+  `GlassMenuEntry` (`GlassMenuAction`, `GlassMenuGap`, `GlassMenuCustom`),
+  `GlassMenuStyle`, `GlassMenuPlacement` and `GlassMenuRow` are gone: use
+  `ChromeMenuAnchor(look: GlassMenuLook(content: ...))`,
+  `ChromeMenuTrigger`, `ChromeMenuEntry`, `ChromeMenuStyle`,
+  `GlassMenuLook.hangFrom` / `standOn` and `ChromeMenuRow.keyOf`. The glass
+  menu's motion, gesture and guards are unchanged; `GlassMenuMotion.hold`
+  and `doubleTapWindow` moved to `ChromeMenuTiming`.
+- Added the classic popup look (`ClassicMenuLook`, `ClassicMenuMotion`): a
+  raised card over or above its control, opening by the platform's appear
+  motion (the unfold on Android and iOS alike, the grow on a desktop, or a
+  site's own).
+- Added the headless parts, each usable alone: `ChromeMenuGesture` (the
+  gesture and dismissal table), `ChromeMenuFit` / `ChromeMenuPlacement`
+  (the anchored fit), `ChromeMenu.show` / `ChromeMenuHandle` (a menu at a
+  rectangle) and `ChromeMenuLook` for a host's own look.
+- Added rows: pages with a back row (`ChromeMenuEntry.page`), subheaders,
+  check marks, host rows that can close the menu, and the speed slider
+  (`ChromeMenuSpeedSlider`).
+
 ### Added (glass menu)
 
 - The **glass menu** (`GlassMenuAnchor`, `GlassMenuTrigger`,

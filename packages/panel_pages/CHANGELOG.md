@@ -6,6 +6,13 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (the pack sheet's menu)
+
+- The pack sheet's more-options menu is the classic chrome menu, dropped
+  over the button from its end corner, opened by a tap or a held press
+  that slides to a row; it was the catalog's context panel on a framework
+  menu anchor.
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency of the library (tests

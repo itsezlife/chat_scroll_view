@@ -6,6 +6,7 @@ library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -97,6 +98,45 @@ void main() {
   });
 
   group('the message menu', () {
+    test('takes the Android chrome on both phones, the pointer menu\'s '
+        'elsewhere; a host may give an iPhone another', () {
+      expect(
+        const AppPlatformPolicy.android().messageMenuLook,
+        MessageMenuLook.android,
+      );
+      expect(
+        const AppPlatformPolicy.iOS().messageMenuLook,
+        MessageMenuLook.android,
+      );
+      expect(
+        const AppPlatformPolicy$Mobile.iOS(
+          messageMenuLook: MessageMenuLook.package,
+        ).messageMenuLook,
+        MessageMenuLook.package,
+      );
+      expect(
+        const AppPlatformPolicy.desktop().messageMenuLook,
+        MessageMenuLook.desktop,
+      );
+      expect(
+        const AppPlatformPolicy.web().messageMenuLook,
+        MessageMenuLook.desktop,
+      );
+    });
+
+    test('an iPhone\'s sheet takes the Android chrome', () {
+      debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
+      addTearDown(() => debugDefaultTargetPlatformOverride = null);
+      expect(
+        MessageMenuChrome.isAndroidSheet(ChatMessageMenuPresentation.sheet),
+        isTrue,
+      );
+      expect(
+        MessageMenuChrome.itemBuilderFor(ChatMessageMenuPresentation.sheet),
+        isNotNull,
+      );
+    });
+
     const touch = ChatSelectionPolicy.mobile();
     const mouse = ChatSelectionPolicy.desktop();
 

@@ -39,7 +39,7 @@ void main() {
     bool backInChat = true,
     VoidCallback? onSearch,
     bool searchOpen = false,
-    List<GlassMenuEntry> menu = const [],
+    List<ChromeMenuEntry> menu = const [],
     int selectionCount = 0,
     List<ChatHeaderAction> selectionActions = const [],
     double textScale = 1,
@@ -186,7 +186,7 @@ void main() {
         tester,
         onSearch: () {},
         menu: [
-          GlassMenuEntry.action(
+          ChromeMenuEntry.action(
             id: 'debug',
             icon: const Icon(Icons.bug_report_outlined),
             label: 'Debug tools',
@@ -197,23 +197,26 @@ void main() {
       final endPill = tester.getRect(
         find.ancestor(
           of: find.byKey(ChatHeader.menuKey),
-          matching: find.byType(GlassMenuAnchor),
+          matching: find.byType(ChromeMenuAnchor),
         ),
       );
 
       await tester.tap(find.byKey(ChatHeader.menuKey));
       await settle(tester);
       expect(find.text('Debug tools'), findsOneWidget);
-      expectChromeText(tester, within: find.byKey(GlassMenuRow.keyOf('debug')));
+      expectChromeText(
+        tester,
+        within: find.byKey(ChromeMenuRow.keyOf('debug')),
+      );
       final menu = tester.getRect(find.byType(GlassSurface).last);
       expect(menu.right, closeTo(endPill.right, 0.5));
       // 8 above the pill, but not past the screen's top.
       expect(menu.top, closeTo(endPill.top - 8 < 0 ? 0 : endPill.top - 8, 0.5));
 
-      await tester.tap(find.byKey(GlassMenuRow.keyOf('debug')));
+      await tester.tap(find.byKey(ChromeMenuRow.keyOf('debug')));
       await tester.pump();
       await tester.tap(
-        find.byKey(GlassMenuRow.keyOf('debug')),
+        find.byKey(ChromeMenuRow.keyOf('debug')),
         warnIfMissed: false,
       );
       await settle(tester);
@@ -228,7 +231,7 @@ void main() {
       await pump(
         tester,
         menu: [
-          GlassMenuEntry.action(
+          ChromeMenuEntry.action(
             id: 'settings',
             icon: const Icon(Icons.settings_outlined),
             label: 'Settings',
@@ -245,7 +248,7 @@ void main() {
       }
       await settle(tester);
 
-      expect(find.byKey(GlassMenuRow.keyOf('settings')), findsOneWidget);
+      expect(find.byKey(ChromeMenuRow.keyOf('settings')), findsOneWidget);
     });
 
     testWidgets('a press held on the menu button opens it; sliding onto a '
@@ -254,7 +257,7 @@ void main() {
       await pump(
         tester,
         menu: [
-          GlassMenuEntry.action(
+          ChromeMenuEntry.action(
             id: 'settings',
             icon: const Icon(Icons.settings_outlined),
             label: 'Settings',
@@ -266,10 +269,10 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.byKey(ChatHeader.menuKey)),
       );
-      await tester.pump(GlassMenuTrigger.holdDuration);
+      await tester.pump(ChromeMenuTrigger.holdDuration);
       await settle(tester);
       await gesture.moveTo(
-        tester.getCenter(find.byKey(GlassMenuRow.keyOf('settings'))),
+        tester.getCenter(find.byKey(ChromeMenuRow.keyOf('settings'))),
       );
       await tester.pump();
       await gesture.up();
@@ -288,7 +291,7 @@ void main() {
         onBack: () async => true,
         onSearch: () {},
         menu: [
-          GlassMenuEntry.action(
+          ChromeMenuEntry.action(
             id: 'settings',
             icon: const Icon(Icons.settings_outlined),
             label: 'Settings',
@@ -313,7 +316,7 @@ void main() {
       subtitle: 'x',
       onBack: () async => true,
       onSearch: () {},
-      menu: [GlassMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
+      menu: [ChromeMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
     );
     final row = tester.getRect(
       find.ancestor(of: find.text('Al'), matching: find.byType(Row)).first,
@@ -332,7 +335,7 @@ void main() {
         tester,
         onBack: () async => true,
         onSearch: () {},
-        menu: [GlassMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
+        menu: [ChromeMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
       );
       expect(find.byKey(_fieldKey), findsNothing);
 
@@ -341,7 +344,7 @@ void main() {
         onBack: () async => true,
         onSearch: () {},
         searchOpen: true,
-        menu: [GlassMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
+        menu: [ChromeMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
       );
       // 80 ms into the 150 ms field fade and the 320 ms widening.
       await tester.pump(const Duration(milliseconds: 80));

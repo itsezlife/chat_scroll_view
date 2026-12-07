@@ -31,15 +31,6 @@ abstract final class GlassMenuMotion {
   /// How long a glass anchor settles after the close.
   static const double settleSeconds = 0.45;
 
-  /// How long a press on the control is held to open the menu: the
-  /// platform's long press (400 ms on Android). Pointer timing, which a
-  /// motion speed does not stretch.
-  static const Duration hold = Duration(milliseconds: 400);
-
-  /// How soon after the open a tap inside the control's box closes the
-  /// menu: the second tap of a double tap on the control. Pointer timing.
-  static const Duration doubleTapWindow = Duration(milliseconds: 300);
-
   /// [seconds] of this motion's clock as a duration, before any speed.
   static Duration durationOf(double seconds) => Duration(
     microseconds: (seconds * Duration.microsecondsPerSecond).round(),

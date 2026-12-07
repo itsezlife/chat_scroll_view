@@ -40,10 +40,24 @@ final class MessageMenuSurface {
   }
 }
 
+/// Which chrome the message menu takes in the app.
+enum MessageMenuLook {
+  /// The Android rows ([MessageMenuRow]) on the message menu glass, popping
+  /// up from the corner by the press: both phones' menu.
+  android,
+
+  /// The pointer menu's rows and card, growing from the pointer.
+  desktop,
+
+  /// The viewport package's own rows and card, with the platform's appear
+  /// motion.
+  package,
+}
+
 /// How the message menu looks and moves in the app's chrome, per platform
 /// family: the builders the host hands `ChatMessageMenu.show`.
 ///
-/// On Android a sheet menu takes the chrome's own rows ([MessageMenuRow])
+/// On a phone (Android and iOS alike) a sheet menu takes the chrome's own rows ([MessageMenuRow])
 /// on the message menu glass ([GlassMaterial.menu]), its reaction
 /// strip on the same glass coming in on its own ([MessageMenuStripEnter]);
 /// the menu pops up from its bottom right corner (it hangs left of the
@@ -53,16 +67,16 @@ final class MessageMenuSurface {
 /// plays the platform's appear motion.
 abstract final class MessageMenuChrome {
   /// Whether a menu of [presentation] takes the Android chrome on this
-  /// platform ([AppPlatformPolicy.inkKind]).
+  /// platform ([AppPlatformPolicy.messageMenuLook]): on both phones.
   static bool isAndroidSheet(ChatMessageMenuPresentation presentation) =>
       presentation == ChatMessageMenuPresentation.sheet &&
-      AppPlatformPolicy.current().inkKind == ChromeInkKind.ripple;
+      AppPlatformPolicy.current().messageMenuLook == MessageMenuLook.android;
 
   /// Whether a menu of [presentation] takes the desktop chrome on this
-  /// platform ([AppPlatformPolicy.inkKind]).
+  /// platform ([AppPlatformPolicy.messageMenuLook]).
   static bool isDesktopPopup(ChatMessageMenuPresentation presentation) =>
       presentation == ChatMessageMenuPresentation.popup &&
-      AppPlatformPolicy.current().inkKind == ChromeInkKind.pointer;
+      AppPlatformPolicy.current().messageMenuLook == MessageMenuLook.desktop;
 
   /// The rows of a menu of [presentation], or null for the package's.
   static ChatMessageMenuItemBuilder? itemBuilderFor(

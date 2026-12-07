@@ -392,6 +392,7 @@ class _AttachSendButtonState extends State<AttachSendButton>
       AttachMenu.show(
         context,
         anchor: anchor,
+        look: AttachMenu.sendLook,
         entries: [
           for (final item in items)
             AttachMenuEntry(
@@ -716,21 +717,36 @@ final class AttachMenuEntry {
     required this.onSelected,
   });
 
-  /// Its key, `attach-menu-<id>`.
+  /// Its name; its row's key is `ChromeMenuRow.keyOf('attach-menu-<id>')`.
   final String id;
 
   /// Its label.
   final String label;
 
-  /// Runs when it is chosen, after the menu has closed, with the context the
-  /// menu was opened from.
+  /// Runs when it is chosen, as the menu starts to close, with the context
+  /// the menu was opened from.
   final Future<void> Function(BuildContext context) onSelected;
 }
 
-/// The sheet's small menus (the send menu, the overflow menu): a column of
-/// entries over a scrim, placed next to the control that opened it.
+/// The sheet's small menus (the send menu, the overflow menu, the confirm
+/// box's menus): the classic chrome menu, placed against the control that
+/// opened it.
 abstract final class AttachMenu {
-  /// Shows [entries] next to [anchor] (global) and runs the chosen one.
+  /// The send button's held menu: the context popup standing above the
+  /// button, over a light dim.
+  static const ChromeMenuLook sendLook = ChromeMenuLook.classic(
+    placement: ClassicMenuLook.popUp,
+    motion: AppearMotion.zoom(),
+    dim: 0.2,
+  );
+
+  /// An overflow button's menu: the popup dropped over the button from its
+  /// end corner.
+  static const ChromeMenuLook overflowLook = ChromeMenuLook.classic();
+
+  /// Shows [entries] against [anchor] (global) in [look] and runs the chosen
+  /// one with [context] as its menu starts to close; completes once the
+  /// menu has gone.
   ///
   /// A raised keyboard (the caption's) goes down as it opens and stays down
   /// when it closes ([SurfaceKeyboard.closeForOpen]).
@@ -738,88 +754,25 @@ abstract final class AttachMenu {
     BuildContext context, {
     required Rect anchor,
     required List<AttachMenuEntry> entries,
-  }) async {
+    ChromeMenuLook look = overflowLook,
+  }) {
     SurfaceKeyboard.closeForOpen();
-    final chosen = await Navigator.of(context).push<AttachMenuEntry>(
-      PageRouteBuilder<AttachMenuEntry>(
-        opaque: false,
-        barrierDismissible: true,
-        barrierColor: const Color(0x00000000),
-        transitionDuration: Duration.zero,
-        reverseTransitionDuration: Duration.zero,
-        pageBuilder: (menuContext, _, _) => ChromeTextRoot(
-          child: _AttachMenuView(anchor: anchor, entries: entries),
-        ),
-      ),
-    );
-    if (chosen == null || !context.mounted) return;
-    await chosen.onSelected(context);
-  }
-}
-
-class _AttachMenuView extends StatelessWidget {
-  const _AttachMenuView({required this.anchor, required this.entries});
-
-  final Rect anchor;
-  final List<AttachMenuEntry> entries;
-
-  @override
-  Widget build(BuildContext context) {
-    final palette = ChromeThemeScope.paletteOf(context);
-    final size = MediaQuery.sizeOf(context);
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => Navigator.of(context).pop(),
+    final handle = ChromeMenu.show(
+      context,
+      anchor: anchor,
+      look: look,
+      entries: [
+        for (final entry in entries)
+          ChromeMenuEntry.action(
+            id: 'attach-menu-${entry.id}',
+            label: entry.label,
+            onSelected: () {
+              if (context.mounted) unawaited(entry.onSelected(context));
+            },
           ),
-        ),
-        Positioned(
-          right: math.max(8, size.width - anchor.right),
-          bottom: anchor.top < size.height / 2
-              ? null
-              : math.max(8, size.height - anchor.top + 8),
-          top: anchor.top < size.height / 2 ? anchor.bottom + 8 : null,
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 200, maxWidth: 280),
-            decoration: BoxDecoration(
-              color: palette.surfaceRaised,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [BoxShadow(color: palette.shadow, blurRadius: 16)],
-            ),
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final entry in entries)
-                  Semantics(
-                    button: true,
-                    child: GestureDetector(
-                      key: ValueKey('attach-menu-${entry.id}'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => Navigator.of(context).pop(entry),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: Text(
-                          entry.label,
-                          style: ChromeTypography.of(
-                            context,
-                          ).copyWith(color: palette.onSurface, fontSize: 15),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
       ],
     );
+    return handle.closed;
   }
 }
 

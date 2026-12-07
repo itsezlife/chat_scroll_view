@@ -1,6 +1,8 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart'
     show MediaMenuReach;
+import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart'
+    show MessageMenuLook;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show ConnectionGrace;
 import 'package:flutter/foundation.dart';
@@ -16,6 +18,10 @@ import 'package:panel_shell/panel_shell.dart';
 /// library edits a bulletin says, and the message menu's presentation and
 /// chrome. The packages' own policies (bulletins, panel presentation, appear
 /// motion, selection) pick their families themselves.
+///
+/// The message menu's chrome on a phone is the Android menu's on both
+/// families ([messageMenuLook]); an iPhone gets no look of its own until a
+/// native glass menu is built for it.
 ///
 /// A browser is one family whatever its window or device: on a phone it
 /// keeps these choices (a pack sheet stays a box, a bulletin the same toast,
@@ -108,10 +114,14 @@ sealed class AppPlatformPolicy {
   /// | Web | none |
   Set<MediaItemAction> get fileRowActions;
 
-  /// The press feedback of the platform, which also picks the message menu's
-  /// chrome: the Android rows and glass for [ChromeInkKind.ripple], the
-  /// pointer menu's rows and card for [ChromeInkKind.pointer].
+  /// The press feedback of the platform.
   ChromeInkKind get inkKind;
+
+  /// The chrome the message menu takes: the Android rows and glass on both
+  /// phones (an iPhone takes the Android menu's look and motion until a
+  /// native glass menu is built for it), the pointer menu's rows and card
+  /// on a desktop and in a browser.
+  MessageMenuLook get messageMenuLook;
 
   /// How long a connection status waits before the header tells it: 0.3 s
   /// on a phone; 1 s in a desktop app, never in its first 3 s and never
@@ -123,13 +133,23 @@ sealed class AppPlatformPolicy {
 /// and every library edit is said in a bulletin.
 final class AppPlatformPolicy$Mobile extends AppPlatformPolicy {
   /// An Android phone.
-  const AppPlatformPolicy$Mobile.android() : android = true, super._();
+  const AppPlatformPolicy$Mobile.android()
+    : android = true,
+      messageMenuLook = MessageMenuLook.android,
+      super._();
 
-  /// An iPhone.
-  const AppPlatformPolicy$Mobile.iOS() : android = false, super._();
+  /// An iPhone; its message menu takes [messageMenuLook], the Android
+  /// menu's unless a host names another.
+  const AppPlatformPolicy$Mobile.iOS({
+    this.messageMenuLook = MessageMenuLook.android,
+  }) : android = false,
+       super._();
 
   /// Whether this is Android (iOS otherwise).
   final bool android;
+
+  @override
+  final MessageMenuLook messageMenuLook;
 
   @override
   BulletinTokens? get bulletinTokens => null;
@@ -166,10 +186,13 @@ final class AppPlatformPolicy$Mobile extends AppPlatformPolicy {
 
   @override
   bool operator ==(Object other) =>
-      other is AppPlatformPolicy$Mobile && other.android == android;
+      other is AppPlatformPolicy$Mobile &&
+      other.android == android &&
+      other.messageMenuLook == messageMenuLook;
 
   @override
-  int get hashCode => Object.hash(AppPlatformPolicy$Mobile, android);
+  int get hashCode =>
+      Object.hash(AppPlatformPolicy$Mobile, android, messageMenuLook);
 }
 
 /// A desktop app or a browser: a pack sheet is a box on a box layer, the
@@ -221,6 +244,9 @@ final class AppPlatformPolicy$Desktop extends AppPlatformPolicy {
 
   @override
   ChromeInkKind get inkKind => ChromeInkKind.pointer;
+
+  @override
+  MessageMenuLook get messageMenuLook => MessageMenuLook.desktop;
 
   @override
   ConnectionGrace get connectionGrace =>
