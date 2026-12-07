@@ -56,16 +56,16 @@ enum ChatHeaderMode {
 ///
 /// - **Chat**: the back, the chat's avatar with its title and subtitle (the
 ///   subtitle gives way to the connection's status while the app is not
-///   online, [ConnectionStatusLine]) in a pill as wide as they are, and
-///   search and more options at the end. The more-options button opens
+///   online, [ConnectionStatusLine]) in a pill that takes all the room
+///   between the back and the end pill, and search and more options at the
+///   end. The more-options button opens
 ///   [menu] growing out of the end pill ([GlassMenuAnchor]), on a tap or a
 ///   held press that then slides over the rows.
 /// - **Search** ([searchOpen]): the title fades to 0.95 of its size as the
-///   middle pill widens to the whole bar and the end pill narrows away;
+///   middle pill stretches over the end pill's room as it narrows away;
 ///   [searchField] fades in over the middle pill.
 /// - **Selection** ([selectionCount] above 0): the back arrow turns into an
-///   X, the title fades out as the count fades in over the widened middle
-///   pill, and the end pill takes [selectionActions], rising into place,
+///   X, the title fades out as the count fades in over the middle pill, and the end pill takes [selectionActions], rising into place,
 ///   its width following them. An action that comes or goes with the
 ///   selection fades, and the others move over it. Leaving, the count and
 ///   the actions stay as they were while they fade.
@@ -337,7 +337,6 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
       delegate: _ChatHeaderLayout(
         backPresence: backPresence,
         endWidth: _endWidth,
-        widen: s > a ? s : a,
         textDirection: Directionality.of(context),
       ),
       children: [
@@ -542,20 +541,17 @@ enum _Slot { back, middle, title, count, field, end }
 
 /// The bar's pills: the back at the start edge, the end pill at the other,
 /// [endWidth] wide (round below a pill's height, fading), and the middle
-/// one between, as wide as the title or, [widen] of the way, all the room
-/// left. The count and the search field sit over the middle pill.
+/// one between, over all the room left. The count and the search field sit over the middle pill.
 class _ChatHeaderLayout extends MultiChildLayoutDelegate {
   _ChatHeaderLayout({
     required this.backPresence,
     required this.endWidth,
-    required this.widen,
     required this.textDirection,
   });
 
   final TextDirection textDirection;
   final double backPresence;
   final double endWidth;
-  final double widen;
 
   /// The count's start inside the middle pill.
   static const double countInset = 17;
@@ -584,16 +580,15 @@ class _ChatHeaderLayout extends MultiChildLayoutDelegate {
 
     final title = layoutChild(
       _Slot.title,
-      BoxConstraints(maxWidth: room, maxHeight: pill),
+      BoxConstraints(minWidth: room, maxWidth: room, maxHeight: pill),
     );
     positionChild(
       _Slot.title,
       Offset(x(start, title.width), top + (pill - title.height) / 2),
     );
 
-    final middle = lerpDouble(title.width.clamp(0, room), room, widen)!;
-    layoutChild(_Slot.middle, BoxConstraints.tight(Size(middle, pill)));
-    positionChild(_Slot.middle, Offset(x(start, middle), top));
+    layoutChild(_Slot.middle, BoxConstraints.tight(Size(room, pill)));
+    positionChild(_Slot.middle, Offset(x(start, room), top));
 
     final count = layoutChild(
       _Slot.count,
@@ -625,8 +620,7 @@ class _ChatHeaderLayout extends MultiChildLayoutDelegate {
   bool shouldRelayout(_ChatHeaderLayout oldDelegate) =>
       oldDelegate.textDirection != textDirection ||
       oldDelegate.backPresence != backPresence ||
-      oldDelegate.endWidth != endWidth ||
-      oldDelegate.widen != widen;
+      oldDelegate.endWidth != endWidth;
 }
 
 /// The end pill's buttons, against its end edge: one is centred in the

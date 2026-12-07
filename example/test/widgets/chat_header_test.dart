@@ -305,6 +305,26 @@ void main() {
     });
   });
 
+  testWidgets('the title takes all the room between the back and the end '
+      'pill, whatever its length', (tester) async {
+    await pump(
+      tester,
+      title: 'Al',
+      subtitle: 'x',
+      onBack: () async => true,
+      onSearch: () {},
+      menu: [GlassMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
+    );
+    final row = tester.getRect(
+      find.ancestor(of: find.text('Al'), matching: find.byType(Row)).first,
+    );
+    final back = tester.getRect(find.byKey(ChatHeader.backKey));
+    final search = tester.getRect(find.byKey(ChatHeader.searchKey));
+    // The row ends its end inset (16) before the end pill's gap (6).
+    expect(row.left, greaterThan(back.right));
+    expect(row.right, closeTo(search.left - 6 - 16, 8));
+  });
+
   group('search', () {
     testWidgets('opening widens the middle pill over the bar as the title and '
         'the end pill fade, and the field fades in', (tester) async {
