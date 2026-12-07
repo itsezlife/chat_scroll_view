@@ -2,6 +2,29 @@
 
 ## [Unreleased]
 
+- The chat list's skin over `content_model`'s headless `ChatList`.
+  `ChatListController` shows one folder (`showFolder`), keeps the archive
+  apart for the main folder's archive row, reads the device's copy first
+  (`load`) and pages the server (`loadMore`, one page at a time, a failed
+  page asked again by the same call); its state is a sealed phase
+  (`ChatListState` idle / processing / failed over `ChatListStateEntity`).
+  `ChatListView` lists the rows, slides a row to its new place when the
+  order changes (180 ms, decelerating; a removed row stays under the rows
+  sliding over it), asks the next page as the end comes near, shows a
+  retry row after a failed page, and opens one chat per burst of taps
+  (`ChatListOpenGuard`: a pushed route's future keeps the rows guarded).
+  `ChatListRow` decides a row without a widget (draft or top message,
+  "You" or the sender's name in a group, the delivery mark, the badges);
+  `ChatListCell` draws it in `ChatListCellStyle`'s geometry (`$Android`,
+  `$AndroidSearch`) and the chrome's `ChatListTokens` colours, with the
+  placeholder `ChatAvatar` (initials on the gradient the chat's id picks),
+  the delivery marks, the unread, "@", dot and failed badges, the muted
+  mark and the pinned pill. `ChatListDateForm` dates a row: the time
+  today, the weekday this week, the day and month, the full date past a
+  year. A host replaces the row (`cellBuilder`), the picture
+  (`avatarBuilder`, keyed by `avatarVersion`), the delivery mark of a
+  send on its way (`deliveryOf`) and the date's words (`dateText`).
+
 - `HeldOpen`, `HeldOpenRoute`, `HeldOpenScope`, `HeldOpenPolicy`: a page
   opened held is pushed at the tap, so it prepares itself at once, but its
   open transition waits at its start until the page calls

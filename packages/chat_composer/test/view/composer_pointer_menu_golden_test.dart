@@ -60,6 +60,7 @@ final _baselineStrings = ChromeStrings(
   attach: _english.attach,
   media: _english.media,
   connection: _english.connection,
+  chatList: _english.chatList,
   semantics: _english.semantics,
   editMenu: EditMenuStrings(
     undoAction: _english.editMenu.undoAction,

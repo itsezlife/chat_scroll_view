@@ -326,6 +326,33 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     connecting: 'Соединение…',
     updating: 'Обновление…',
   ),
+  chatList: ChatListStrings(
+    draft: 'Черновик',
+    you: 'Вы',
+    archivedChats: 'Архив',
+    loadMoreFailed: 'Не удалось загрузить чаты',
+    retry: 'Повторить',
+    time: (date, {required use24h}) => use24h
+        ? '${_two(date.hour)}:${_two(date.minute)}'
+        : '${date.hour % 12 == 0 ? 12 : date.hour % 12}:${_two(date.minute)} '
+              '${date.hour < 12 ? 'AM' : 'PM'}',
+    weekday: (date) =>
+        const ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'][date.weekday - 1],
+    dayMonth: (date) =>
+        '${_two(date.day)} ${const ['янв.', 'февр.', 'мар.', 'апр.', 'мая', 'июн.', 'июл.', 'авг.', 'сент.', 'окт.', 'нояб.', 'дек.'][date.month - 1]}',
+    fullDate: (date) =>
+        '${_two(date.day)}.${_two(date.month)}.${_two(date.year % 100)}',
+    unread: (n) =>
+        '$n ${RussianPlural.wordOf(n, 'непрочитанное сообщение', 'непрочитанных сообщения', 'непрочитанных сообщений')}',
+    mentioned: 'Упоминание',
+    markedUnread: 'Отмечен непрочитанным',
+    pinned: 'Закреплён',
+    muted: 'Без звука',
+    sending: 'Отправляется',
+    sent: 'Отправлено',
+    read: 'Прочитано',
+    failed: 'Не отправлено',
+  ),
   semantics: SemanticsStrings(
     panelOpened: 'Панель открыта',
     panelClosed: 'Панель закрыта',
@@ -454,3 +481,5 @@ abstract final class DemoOutgoingStrings {
   static const String retryHint =
       'Сообщение не отправлено. Повторите отправку или удалите его.';
 }
+
+String _two(int n) => n.toString().padLeft(2, '0');
