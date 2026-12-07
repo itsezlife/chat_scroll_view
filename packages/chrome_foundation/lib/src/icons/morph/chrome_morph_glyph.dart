@@ -21,7 +21,9 @@ import 'package:flutter/rendering.dart';
 /// Every pose of one family has one shape: as many strokes, stroke for
 /// stroke as many points. That is what lets a morph that starts mid-morph
 /// move point by point from whatever is on screen. A stroke a pose does not
-/// show is collapsed (all its points on one spot) and is not drawn.
+/// show is collapsed (all its points on one spot) and is not drawn; nor is
+/// one shorter than half its width ([isDot]), which would draw as a dot of
+/// its round caps.
 ///
 /// The base is open, not sealed: a host may add a family of its own (its
 /// states are an enum of its own), and a redirecting factory could not keep
@@ -102,11 +104,12 @@ abstract class ChromeMorphGlyph<S extends Enum> {
     ];
   }
 
-  /// The stroke glyph [pose] draws: its strokes without the collapsed ones.
+  /// The stroke glyph [pose] draws: its strokes without the collapsed ones
+  /// and the dots ([isDot]).
   ChromeStrokeGlyph glyphOf(ChromeMorphGlyphPose<S> pose) =>
       ChromeStrokeGlyph.polylines([
         for (final stroke in strokesOf(pose))
-          if (!isCollapsed(stroke)) stroke,
+          if (!isDot(stroke)) stroke,
       ], grid: grid);
 
   /// Strokes [pose] in [color], its grid fitted to [size] and centred,
@@ -133,6 +136,25 @@ abstract class ChromeMorphGlyph<S extends Enum> {
   static bool isCollapsed(List<Offset> stroke) {
     for (var i = 1; i < stroke.length; i++) {
       if ((stroke[i] - stroke[0]).distanceSquared > 1e-8) return false;
+    }
+    return true;
+  }
+
+  /// Whether [stroke] would draw as no more than a dot: it is collapsed, or
+  /// shorter than half the stroke's [weight] (grid units).
+  ///
+  /// A stroke that shrinks into a point stays a dot as wide as the stroke
+  /// until its last frame, and an eased morph spends many frames within a
+  /// hair of its end, so the dot lingers. Below half the width the stroke
+  /// is all cap: leaving it out drops a dot no wider than the stroke's own
+  /// end, where drawing it on would keep one in view.
+  bool isDot(List<Offset> stroke) {
+    if (isCollapsed(stroke)) return true;
+    final shortest = weight / 2;
+    var length = 0.0;
+    for (var i = 1; i < stroke.length; i++) {
+      length += (stroke[i] - stroke[i - 1]).distance;
+      if (length >= shortest) return false;
     }
     return true;
   }

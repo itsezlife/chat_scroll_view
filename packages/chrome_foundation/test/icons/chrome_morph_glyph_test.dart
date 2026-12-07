@@ -33,6 +33,12 @@ final class _Family<S extends Enum> {
   ChromeMorphGlyphPose<S> between(S from, S to, double value, Duration? spin) =>
       ChromeMorphGlyphPose<S>.between(from, to, value, spin: spin);
 
+  ChromeMorphGlyphPose<S> settled(S state, Duration? spin) =>
+      ChromeMorphGlyphPose<S>(state, spin: spin);
+
+  void go(ChromeMorphGlyphController<S> controller, S state) =>
+      controller.go(state);
+
   @override
   String toString() => glyph.runtimeType.toString();
 }
@@ -115,6 +121,65 @@ Duration _run<S extends Enum>(
     check?.call(before, controller.glyph.strokesOf(controller.value));
   }
   return time;
+}
+
+bool _settledAt<S extends Enum>(
+  ChromeMorphGlyphController<S> controller,
+  Enum state,
+) =>
+    controller.state == state &&
+    controller.value.to == state &&
+    controller.value.isSettled;
+
+// Plays [script] on a controller of [family] in frames of [frame]: each
+// state is asked for once the one before has settled and been held (a
+// spinner long enough for its arc to come round past its start), and
+// [each] sees every frame drawn, with the time into the script.
+Future<void> _frames(
+  _Family<Enum> family,
+  List<Enum> script,
+  Duration frame,
+  Future<void> Function(ChromeMorphGlyphPose<Enum> pose, int ms) each,
+) async {
+  final controller = family.controller(script.first);
+  try {
+    var time = Duration.zero;
+    Future<void> hold(Duration span) async {
+      final until = time + span;
+      while (time < until) {
+        await each(controller.value, time.inMilliseconds);
+        controller.advance(frame);
+        time += frame;
+      }
+    }
+
+    for (final state in script.skip(1)) {
+      await hold(
+        family.glyph.spins(controller.value.to)
+            ? const Duration(milliseconds: 1300)
+            : const Duration(milliseconds: 100),
+      );
+      family.go(controller, state);
+      final limit = time + const Duration(seconds: 12);
+      while (!_settledAt(controller, state) && time < limit) {
+        await each(controller.value, time.inMilliseconds);
+        controller.advance(frame);
+        time += frame;
+      }
+    }
+    await hold(const Duration(milliseconds: 100));
+  } finally {
+    controller.dispose();
+  }
+}
+
+// The length of the polyline [stroke], in grid units.
+double _length(List<Offset> stroke) {
+  var total = 0.0;
+  for (var i = 1; i < stroke.length; i++) {
+    total += (stroke[i] - stroke[i - 1]).distance;
+  }
+  return total;
 }
 
 // --- Pixels ------------------------------------------------------------------
@@ -753,6 +818,108 @@ void main() {
         }
       }
     });
+
+    // Frame by frame through a script of requests, at 30 and 60 frames a
+    // second: a stroke short enough to draw as a dot (shorter than the
+    // stroke is wide) lies under the frame's other ink, every frame draws
+    // something, and the frame the script settles on is the settled pose's
+    // pixels exactly.
+    for (final (name, family, script) in <(String, _Family<Enum>, List<Enum>)>[
+      (
+        'search ↔ back',
+        _searchFamily,
+        const [
+          ChromeSearchGlyphState.search,
+          ChromeSearchGlyphState.back,
+          ChromeSearchGlyphState.search,
+        ],
+      ),
+      (
+        'search ↔ busy ↔ back',
+        _searchFamily,
+        const [
+          ChromeSearchGlyphState.search,
+          ChromeSearchGlyphState.progress,
+          ChromeSearchGlyphState.back,
+          ChromeSearchGlyphState.progress,
+          ChromeSearchGlyphState.search,
+        ],
+      ),
+      for (final family in _families)
+        if (family != _searchFamily)
+          (
+            '$family through its states',
+            family,
+            [...family.states, ...family.states.reversed.skip(1)],
+          ),
+    ]) {
+      test('$name: strokes come and go only as dots, and every frame '
+          'draws', () async {
+        final glyph = family.glyph;
+        // Drawn at the display's rates; the comings and goings are read at
+        // a finer one, where a stroke moves less than its width a frame,
+        // so one that appears or vanishes long is a pop, not a fast frame.
+        for (final fps in const [30, 60, 240]) {
+          final frame = Duration(microseconds: 1000000 ~/ fps);
+          List<List<Offset>>? before;
+          await _frames(family, script, frame, (pose, at) async {
+            final strokes = glyph.strokesOf(pose);
+            final where = '$at ms at $fps fps ($pose)';
+            if (fps < 240) {
+              final ink = await StrokeGlyphPixels.coverage(
+                (c, s) => glyph.paint(c, s, _ink, pose),
+                _box,
+                pixelRatio: 3,
+              );
+              expect(ink.any((a) => a > 0), isTrue, reason: 'blank at $where');
+            } else if (before case final before?) {
+              for (var i = 0; i < strokes.length; i++) {
+                final (was, now) = (before[i], strokes[i]);
+                switch ((glyph.isDot(was), glyph.isDot(now))) {
+                  case (false, true):
+                    expect(
+                      _length(was),
+                      lessThan(glyph.weight),
+                      reason: 'stroke $i vanished long, before $where',
+                    );
+                  case (true, false):
+                    expect(
+                      _length(now),
+                      lessThan(glyph.weight),
+                      reason: 'stroke $i appeared long at $where',
+                    );
+                  case _:
+                }
+              }
+            }
+            before = strokes;
+          });
+        }
+      });
+
+      test('$name: the script settles on the settled pose', () async {
+        final controller = family.controller(script.first);
+        addTearDown(controller.dispose);
+        for (final state in script.skip(1)) {
+          family.go(controller, state);
+          _run(controller, done: () => _settledAt(controller, state));
+        }
+        final last = script.last;
+        expect(controller.value.to, last);
+        final settled = family.settled(last, controller.value.spin);
+        final actual = await StrokeGlyphPixels.coverage(
+          (c, s) => family.glyph.paint(c, s, _ink, controller.value),
+          _box,
+          pixelRatio: 3,
+        );
+        final ideal = await StrokeGlyphPixels.coverage(
+          (c, s) => family.glyph.paint(c, s, _ink, settled),
+          _box,
+          pixelRatio: 3,
+        );
+        expect(actual, ideal);
+      });
+    }
 
     test('a translucent glyph covers its crossings once', () async {
       // Drawn as one path, the X's crossing is no darker than its arms.
