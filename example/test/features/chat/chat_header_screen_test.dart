@@ -18,7 +18,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.d
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_search_field.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
-import 'package:chrome_foundation/chrome_foundation.dart' show GlassMenuRow;
+import 'package:chrome_foundation/chrome_foundation.dart' show ChromeMenuRow;
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
@@ -76,7 +76,7 @@ void main() {
   Future<void> openMenuRow(WidgetTester tester, String id) async {
     await tester.tap(find.byKey(ChatHeader.menuKey));
     await settle(tester);
-    await tester.tap(find.byKey(GlassMenuRow.keyOf(id)));
+    await tester.tap(find.byKey(ChromeMenuRow.keyOf(id)));
     await settle(tester);
   }
 
@@ -383,14 +383,14 @@ void main() {
     await openChat(tester);
     await tester.tap(find.byKey(ChatHeader.menuKey));
     await settle(tester);
-    expect(find.byKey(GlassMenuRow.keyOf('settings')), findsOneWidget);
+    expect(find.byKey(ChromeMenuRow.keyOf('settings')), findsOneWidget);
     expectChromeText(
       tester,
-      within: find.byKey(GlassMenuRow.keyOf('settings')),
+      within: find.byKey(ChromeMenuRow.keyOf('settings')),
     );
 
     await systemBack(tester);
-    expect(find.byKey(GlassMenuRow.keyOf('settings')), findsNothing);
+    expect(find.byKey(ChromeMenuRow.keyOf('settings')), findsNothing);
     expect(find.byType(WidgetChatScreen), findsOneWidget);
   });
 

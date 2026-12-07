@@ -2384,18 +2384,18 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   };
 
   /// The rows of the header's more-options menu.
-  List<GlassMenuEntry> _headerMenu() {
+  List<ChromeMenuEntry> _headerMenu() {
     final tools = _debugTools();
     final dependencies = widget.dependencies;
     return [
       if (tools.isNotEmpty)
-        GlassMenuEntry.action(
+        ChromeMenuEntry.action(
           id: 'debug',
           icon: const Icon(Icons.bug_report_outlined),
           label: 'Debug tools',
           onSelected: () => unawaited(_openDebugTools()),
         ),
-      GlassMenuEntry.action(
+      ChromeMenuEntry.action(
         id: 'settings',
         icon: const Icon(Icons.settings_outlined),
         label: 'Settings',

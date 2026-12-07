@@ -59,7 +59,7 @@ enum ChatHeaderMode {
 ///   online, [ConnectionStatusLine]) in a pill that takes all the room
 ///   between the back and the end pill, and search and more options at the
 ///   end. The more-options button opens
-///   [menu] growing out of the end pill ([GlassMenuAnchor]), on a tap or a
+///   [menu] growing out of the end pill ([ChromeMenuAnchor]), on a tap or a
 ///   held press that then slides over the rows.
 /// - **Search** ([searchOpen]): the title fades to 0.95 of its size as the
 ///   middle pill stretches over the end pill's room as it narrows away;
@@ -145,7 +145,7 @@ class ChatHeader extends StatefulWidget {
   final Widget? searchField;
 
   /// The rows of the more-options menu; no button when empty.
-  final List<GlassMenuEntry> menu;
+  final List<ChromeMenuEntry> menu;
 
   /// Called as the more-options menu opens (true) and once it has gone.
   final ValueChanged<bool>? onMenuOpenChanged;
@@ -458,14 +458,14 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
           onPressed: onSearch,
         ),
       if (widget.menu.isNotEmpty)
-        GlassMenuTrigger(
+        ChromeMenuTrigger(
           child: Builder(
             builder: (context) => GlassHeaderButton(
               key: interactive ? ChatHeader.menuKey : null,
               label: 'More options',
               lone: lone,
               icon: const GlassHeaderDots(),
-              onPressed: () => unawaited(GlassMenuAnchor.of(context).open()),
+              onPressed: () => unawaited(ChromeMenuAnchor.of(context).open()),
             ),
           ),
         ),
@@ -523,14 +523,16 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
       ),
     );
     if (widget.menu.isEmpty) return pill;
-    return GlassMenuAnchor(
+    return ChromeMenuAnchor(
       entries: () => widget.menu,
       onOpenChanged: widget.onMenuOpenChanged,
       dismissLabel: 'Close menu',
-      content: SizedBox(
-        width: width,
-        height: GlassHeaderMetrics.pillHeight,
-        child: _chatActions(interactive: false),
+      look: GlassMenuLook(
+        content: SizedBox(
+          width: width,
+          height: GlassHeaderMetrics.pillHeight,
+          child: _chatActions(interactive: false),
+        ),
       ),
       child: pill,
     );
