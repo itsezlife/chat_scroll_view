@@ -1,9 +1,9 @@
 import 'dart:io';
 
+import 'package:account_cache_drift/account_cache_drift.dart';
 import 'package:content_model/content_model.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:message_cache_drift/message_cache_drift.dart';
 import 'package:test/test.dart';
 
 import 'support/message_extras.drift.dart';
@@ -16,11 +16,11 @@ void main() {
   late File file;
 
   setUp(() async {
-    final dir = await Directory.systemTemp.createTemp('message_cache_');
+    final dir = await Directory.systemTemp.createTemp('account_cache_');
     addTearDown(() => dir.delete(recursive: true));
     file = File('${dir.path}/app.sqlite');
-    // Version 1 of the host's database: a cached message, and a row of the
-    // host's own table.
+    // Version 1 of the host's database: a cached message, a chat summary and
+    // the sync state, and a row of the host's own table.
     final first = TestDatabase(NativeDatabase(file));
     await DriftMessageCache(first).write(const CachedChatId('c'), 0, 63, [
       CachedMessage(
@@ -34,6 +34,12 @@ void main() {
     await first
         .into(first.messageExtras)
         .insert(MessageExtrasCompanion.insert(chatId: 'c', id: 1, note: 'n'));
+    await DriftSyncStore(first).apply(
+      SyncApplication(
+        state: SyncState(pts: 4, date: DateTime.utc(2026)),
+        chats: [ChatSummary(chat: const CachedChatId('c'), title: 't')],
+      ),
+    );
     await first.close();
   });
 
@@ -56,35 +62,51 @@ void main() {
       message.id,
   ];
 
+  // Expects the sync state [state] and the chats [chats] in [database].
+  Future<void> expectSynced(
+    TestDatabase database,
+    SyncState? state,
+    List<CachedChatId> chats,
+  ) async {
+    final store = DriftSyncStore(database);
+    expect(await store.readState(), state);
+    expect([
+      for (final summary in await store.readChats()) summary.chat,
+    ], chats);
+  }
+
   test('a step of the cache that succeeds keeps its rows', () async {
     final dropped = <Object?>[];
     final database = await upgrade((m, from, to) async {
-      final messages = MessageCacheMigration(
+      final account = AccountCacheMigration(
         m,
         onDropped: (_, _, error, _) => dropped.add(error),
       );
-      await messages.step(
+      await account.step(
         () => m.database.customStatement(
           'CREATE INDEX cached_messages_sender ON cached_messages (sender)',
         ),
       );
-      await messages.finish(from, to);
+      await account.finish(from, to);
     });
 
     expect(await cachedIds(database), [1]);
+    await expectSynced(database, SyncState(pts: 4, date: DateTime.utc(2026)), [
+      const CachedChatId('c'),
+    ]);
     expect(dropped, isEmpty);
   });
 
-  test('a step of the cache that fails drops the cache\'s tables, makes them '
-      'anew and keeps the host\'s', () async {
+  test('a step of the cache that fails drops the whole group (messages, chat '
+      'list, sync state), makes it anew and keeps the host\'s', () async {
     final dropped = <(int, int, Object?)>[];
     final database = await upgrade((m, from, to) async {
-      final messages = MessageCacheMigration(
+      final account = AccountCacheMigration(
         m,
         onDropped: (from, to, error, _) => dropped.add((from, to, error)),
       );
       await m.database.transaction(() async {
-        await messages.step(() async {
+        await account.step(() async {
           await m.database.customStatement(
             "UPDATE cached_messages SET body = 'half done'",
           );
@@ -94,11 +116,12 @@ void main() {
         await m.database.customStatement(
           "UPDATE message_extras SET note = 'migrated'",
         );
-        await messages.finish(from, to);
+        await account.finish(from, to);
       });
     });
 
     expect(await cachedIds(database), isEmpty);
+    await expectSynced(database, null, []);
     expect(dropped, hasLength(1));
     expect(dropped.single.$1, 1);
     expect(dropped.single.$2, 2);
@@ -121,14 +144,15 @@ void main() {
     () async {
       final dropped = <Object?>[];
       final database = await upgrade((m, from, to) async {
-        final messages = MessageCacheMigration(
+        final account = AccountCacheMigration(
           m,
           onDropped: (_, _, error, _) => dropped.add(error ?? 'none'),
         )..rebuild();
-        await messages.finish(from, to);
+        await account.finish(from, to);
       });
 
       expect(await cachedIds(database), isEmpty);
+      await expectSynced(database, null, []);
       expect(dropped, ['none']);
       expect(await database.select(database.messageExtras).get(), hasLength(1));
     },
@@ -139,10 +163,10 @@ void main() {
       NativeDatabase(file),
       schemaVersion: 2,
       onUpgrade: (m, from, to) async {
-        final messages = MessageCacheMigration(m);
+        final account = AccountCacheMigration(m);
         await m.database.transaction(() async {
           await m.database.customStatement('ALTER TABLE nowhere ADD x INT');
-          await messages.finish(from, to);
+          await account.finish(from, to);
         });
       },
     );

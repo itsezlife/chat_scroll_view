@@ -1,33 +1,36 @@
 import 'package:drift/drift.dart';
 
-/// Called when the message cache's tables were dropped and made anew, empty,
+/// Called when the account cache's tables were dropped and made anew, empty,
 /// during a migration of the host's database from schema [from] to [to].
 /// [error] is the failure of the step that could not move them, or null when
-/// the host had no step for them ([MessageCacheMigration.rebuild]).
-typedef MessageCacheDropped =
+/// the host had no step for them ([AccountCacheMigration.rebuild]).
+typedef AccountCacheDropped =
     void Function(int from, int to, Object? error, StackTrace? stackTrace);
 
-/// The message cache's part of one migration of a host's database.
+/// The account cache's part of one migration of a host's database.
 ///
-/// The cache's tables are disposable (they hold only what the server has),
-/// the host's own tables are not. So a host's `onUpgrade` runs the steps of
+/// The cache's tables (the messages, the chat list and the sync state) are
+/// disposable, since they hold only what the server has, and they are one
+/// group: the sync state vouches for the rows beside it, so it is never kept
+/// while they are dropped, nor they while it is. The host's own tables (the
+/// outbox's journals among them) are not disposable. So a host's `onUpgrade` runs the steps of
 /// its own tables as usual, where a failure must surface, and wraps the
 /// steps that touch the cache's tables in [step]: a failure there is held,
 /// the host's migration goes on, and [finish] drops the cache's tables and
-/// makes them at the database's current schema. The chats fill them again
-/// from the server; [onDropped] is told.
+/// makes them all at the database's current schema. The account fills them
+/// again from the server, from no sync state; [onDropped] is told.
 ///
 /// ```dart
 /// onUpgrade: (m, from, to) async {
-///   final messages = MessageCacheMigration(m, onDropped: log);
+///   final account = AccountCacheMigration(m, onDropped: log);
 ///   await transaction(() async {
 ///     await stepByStep(
 ///       from1To2: (m, schema) async {
 ///         await m.addColumn(schema.drafts, schema.drafts.pinned); // the host's
-///         await messages.step(() => m.createIndex(schema.someCacheIndex));
+///         await account.step(() => m.createIndex(schema.someCacheIndex));
 ///       },
 ///     )(m, from, to);
-///     await messages.finish(from, to);
+///     await account.finish(from, to);
 ///   });
 /// },
 /// ```
@@ -35,23 +38,26 @@ typedef MessageCacheDropped =
 /// A host that has no step keeping the cache's rows across a change of its
 /// tables (a new package release changed them) calls [rebuild] in that
 /// version's step instead.
-final class MessageCacheMigration {
+final class AccountCacheMigration {
   /// The cache's part of the migration [migrator] runs.
-  MessageCacheMigration(Migrator migrator, {MessageCacheDropped? onDropped})
+  AccountCacheMigration(Migrator migrator, {AccountCacheDropped? onDropped})
     : _migrator = migrator,
       _onDropped = onDropped;
 
-  /// The tables, and the index, the cache keeps in a host's database.
+  /// The tables, and the index, the account cache keeps in a host's
+  /// database: the whole group a drop takes.
   static const Set<String> entityNames = {
     'cached_messages',
     'cached_messages_updated',
     'complete_spans',
     'chat_bounds',
     'catch_up_cursors',
+    'sync_state',
+    'chat_summaries',
   };
 
   final Migrator _migrator;
-  final MessageCacheDropped? _onDropped;
+  final AccountCacheDropped? _onDropped;
   ({Object error, StackTrace stackTrace})? _$failure;
   bool _$rebuild = false;
 

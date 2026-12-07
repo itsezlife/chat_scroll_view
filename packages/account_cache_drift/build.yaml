@@ -1,8 +1,8 @@
 # drift_dev in modular mode: each `.drift` file and each annotated Dart file
 # gets a `.drift.dart` library of its own. A host's database that includes
-# `message_cache.drift` then imports the table classes generated here instead
-# of generating a second copy, so `DriftMessageCache` reads the host's tables
-# through these classes.
+# `account_cache.drift` then imports the table classes generated here instead
+# of generating a second copy, so `DriftMessageCache` and `DriftSyncStore`
+# read the host's tables through these classes.
 targets:
   $default:
     builders:
@@ -15,6 +15,8 @@ targets:
             dialect: sqlite
             options:
               version: "3.45"
+              # json_valid() in the account cache's CHECKs.
+              modules: [json1]
       drift_dev:modular:
         enabled: true
         options: *options

@@ -1,9 +1,10 @@
+import 'package:account_cache_drift/account_cache_drift.dart';
 import 'package:chat_scroll_view_example/src/common/database/database.drift.dart';
+import 'package:chat_scroll_view_example/src/common/database/database.steps.dart';
 import 'package:chat_scroll_view_example/src/common/database/ddl/kv.drift.dart';
 import 'package:chat_scroll_view_example/src/common/database/platform/database.dart';
 import 'package:drift/drift.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
-import 'package:message_cache_drift/message_cache_drift.dart';
 
 /// Small typed values read synchronously once the database is open: the
 /// app's own bookkeeping (the version it migrated to, the last vacuum).
@@ -42,17 +43,18 @@ abstract interface class IKeyValueStorage {
 /// | File | Tables | Disposable |
 /// | --- | --- | --- |
 /// | `ddl/kv.drift` | `kv`: the app's key-value values ([IKeyValueStorage]) | no |
-/// | `message_cache_drift`'s `message_cache.drift` | the message cache (`DriftMessageCache`) | yes: the server has it all |
+/// | `account_cache_drift`'s `account_cache.drift` | the account cache: the messages (`DriftMessageCache`), the chat list and the sync state (`DriftSyncStore`) | yes, as one group: the server has it all |
 ///
 /// A table of the app's own that extends the message cache (an extra per
 /// message, keyed by `chat_id` and `id`) goes in a `.drift` file of its own
-/// here; the cache never reads, clears or drops it.
+/// here; the account cache never reads, clears or drops it.
 ///
 /// ## Versions
 ///
 /// | Version | Change |
 /// | --- | --- |
 /// | 1 | `kv`, and the message cache's tables at their shape of the cache's schema 3 (`cached_messages`, `cached_messages_updated`, `complete_spans`, `chat_bounds`, `catch_up_cursors`) |
+/// | 2 | The account cache's sync tables: `sync_state` and `chat_summaries` |
 ///
 /// A new version raises [schemaVersion] and adds its step (see [migration]);
 /// `dart run drift_dev make-migrations` writes the version's snapshot under
@@ -60,7 +62,7 @@ abstract interface class IKeyValueStorage {
 /// migration test helpers under `test/drift/app/`, and the migration test
 /// checks every older version against every newer one.
 @DriftDatabase(
-  include: {'ddl/kv.drift', 'package:message_cache_drift/message_cache.drift'},
+  include: {'ddl/kv.drift', 'package:account_cache_drift/account_cache.drift'},
 )
 final class Database extends $Database
     with _$DatabaseKeyValues
@@ -70,15 +72,15 @@ final class Database extends $Database
   /// query, which also makes or migrates it. [dropDatabase] deletes what
   /// is stored first. It closes itself when the app is detached.
   ///
-  /// [onMessageCacheDropped] hears of the message cache's tables dropped and
+  /// [onAccountCacheDropped] hears of the account cache's tables dropped and
   /// made anew by a migration that could not keep them.
   Database.lazy({
     String name = defaultName,
     String? path,
     bool logStatements = false,
     bool dropDatabase = false,
-    MessageCacheDropped? onMessageCacheDropped,
-  }) : _onMessageCacheDropped = onMessageCacheDropped,
+    AccountCacheDropped? onAccountCacheDropped,
+  }) : _onAccountCacheDropped = onAccountCacheDropped,
        super(
          LazyDatabase(
            () => $createQueryExecutor(
@@ -97,8 +99,8 @@ final class Database extends $Database
   Database.memory({
     String name = defaultName,
     bool logStatements = false,
-    MessageCacheDropped? onMessageCacheDropped,
-  }) : _onMessageCacheDropped = onMessageCacheDropped,
+    AccountCacheDropped? onAccountCacheDropped,
+  }) : _onAccountCacheDropped = onAccountCacheDropped,
        super(
          LazyDatabase(
            () => $createQueryExecutor(
@@ -110,8 +112,8 @@ final class Database extends $Database
        );
 
   /// A database over an executor the caller opened (a test's file).
-  Database.connect(super.executor, {MessageCacheDropped? onMessageCacheDropped})
-    : _onMessageCacheDropped = onMessageCacheDropped;
+  Database.connect(super.executor, {AccountCacheDropped? onAccountCacheDropped})
+    : _onAccountCacheDropped = onAccountCacheDropped;
 
   /// The app database's name.
   static const String defaultName = 'app';
@@ -120,22 +122,23 @@ final class Database extends $Database
   /// since the epoch.
   static const String vacuumedAtKey = 'database.vacuumed_at';
 
-  final MessageCacheDropped? _onMessageCacheDropped;
+  final AccountCacheDropped? _onAccountCacheDropped;
   AppLifecycleListener? _$lifecycle;
   Future<void>? _$closing;
 
   @override
-  int get schemaVersion => 1;
+  int get schemaVersion => 2;
 
   /// Made whole on the first open; moved one version at a time on an
   /// upgrade, in one transaction.
   ///
-  /// The app's own tables and the message cache's take different failures.
+  /// The app's own tables and the account cache's take different failures.
   /// A step of the app's tables that fails fails the open: their data is not
-  /// the server's, and dropping it would lose it silently. The message
-  /// cache's part of a step runs in `MessageCacheMigration.step`: when it
-  /// fails, or the step has none (`MessageCacheMigration.rebuild`), the
-  /// cache's tables are dropped and made anew and the chats fill them again.
+  /// the server's, and dropping it would lose it silently. The account
+  /// cache's part of a step runs in `AccountCacheMigration.step`: when it
+  /// fails, or the step has none (`AccountCacheMigration.rebuild`), all of
+  /// the account cache's tables (messages, chat list, sync state) are dropped
+  /// and made anew, and the account fills them again from no sync state.
   ///
   /// A database newer than this build (a downgrade) fails the open too: no
   /// step leads back, and the app's tables are not dropped to make one.
@@ -148,33 +151,31 @@ final class Database extends $Database
           'The app database is at schema $from, newer than this build\'s $to',
         );
       }
-      final messages = MessageCacheMigration(
+      final account = AccountCacheMigration(
         m,
-        onDropped: _onMessageCacheDropped,
+        onDropped: _onAccountCacheDropped,
       );
       await transaction(() async {
-        await _steps(m, from, to, messages);
-        await messages.finish(from, to);
+        await _steps(m, from, to, account);
+        await account.finish(from, to);
       });
     },
   );
 
-  // One step per version after the first, from `database.steps.dart`:
-  //
-  //   await stepByStep(
-  //     from1To2: (m, schema) async {
-  //       await m.addColumn(schema.kv, schema.kv.vblob); // the app's
-  //       await messages.step(() => m.createIndex(schema.someIndex));
-  //     },
-  //   )(m, from, to);
-  //
-  // Version 1 is the first: an upgrade cannot reach here yet.
+  // One step per version after the first, from `database.steps.dart`. A
+  // step of the app's own tables runs bare; the account cache's part runs in
+  // `account.step`.
   static Future<void> _steps(
     Migrator m,
     int from,
     int to,
-    MessageCacheMigration messages,
-  ) async => throw StateError('No step leads from schema $from to $to');
+    AccountCacheMigration account,
+  ) => stepByStep(
+    from1To2: (m, schema) => account.step(() async {
+      await m.createTable(schema.syncState);
+      await m.createTable(schema.chatSummaries);
+    }),
+  )(m, from, to);
 
   /// Rewrites the file without its free pages (SQLite `VACUUM`) when the
   /// last time was [every] or more before [now], and records [now]; true

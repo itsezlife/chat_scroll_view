@@ -221,7 +221,7 @@ Rules added, held by convention (the dependency lint is not extended):
 
 | Package | Role | Depends on |
 | ------- | ---- | ---------- |
-| `message_cache_drift` | The drift-backed `MessageCache` ([ADR 051](051-local-message-cache.md)): messages, tombstones, complete spans and chat bounds in SQLite, stepwise migrations with schema snapshots, dropped and made anew when a migration cannot run. Pure Dart; the host opens the executor | `content_model`; `drift` |
+| `message_cache_drift` (renamed `account_cache_drift` by S4, 2026-12-07; see the account-sync amendment) | The drift-backed `MessageCache` ([ADR 051](051-local-message-cache.md)): messages, tombstones, complete spans and chat bounds in SQLite, stepwise migrations with schema snapshots, dropped and made anew when a migration cannot run. Pure Dart; the host opens the executor | `content_model`; `drift` |
 
 Held by convention (the dependency lint is not extended). Like
 `kv_shared_preferences` for `shared_preferences`, an adapter with a native
@@ -241,6 +241,9 @@ package (decision D1).
 | `message_cache_drift` → `account_cache_drift` | Renamed by ticket S4 (decision D6), which adds the `sync_state` and `chat_summaries` tables and the drift `SyncStore` beside `DriftMessageCache`. Every table in it is the one disposable **account cache**. Its dependencies do not change (`content_model`, `drift`); nothing in the workspace depends on it but the example |
 | `chat_ui` | Gains the chat list skin and its `ChatListController` (S7, decision D7) under rule 14 |
 
-No edge is added. The table at the top keeps the package's present name
-until S4 lands, and S4 edits the row and the dependency lint's names with
-the rename.
+No edge is added. S4 landed the rename (2026-12-07): the package is
+`packages/account_cache_drift`, its tables' file `account_cache.drift`,
+with `DriftSyncStore` beside `DriftMessageCache` and
+`AccountCacheMigration` / `AccountCacheDropped` in place of the
+`MessageCache*` names. The dependency lint names no package of it, so it
+needed no change.

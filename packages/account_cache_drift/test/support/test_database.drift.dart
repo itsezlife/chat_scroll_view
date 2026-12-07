@@ -2,7 +2,7 @@
 // ignore_for_file: type=lint
 import 'package:drift/drift.dart' as i0;
 import 'message_extras.drift.dart' as i1;
-import 'package:message_cache_drift/message_cache.drift.dart' as i2;
+import 'package:account_cache_drift/account_cache.drift.dart' as i2;
 
 abstract class $TestDatabase extends i0.GeneratedDatabase {
   $TestDatabase(i0.QueryExecutor e) : super(e);
@@ -12,6 +12,8 @@ abstract class $TestDatabase extends i0.GeneratedDatabase {
   late final i2.CompleteSpans completeSpans = i2.CompleteSpans(this);
   late final i2.ChatBounds chatBounds = i2.ChatBounds(this);
   late final i2.CatchUpCursors catchUpCursors = i2.CatchUpCursors(this);
+  late final i2.SyncState syncState = i2.SyncState(this);
+  late final i2.ChatSummaries chatSummaries = i2.ChatSummaries(this);
   @override
   Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
       allSchemaEntities.whereType<i0.TableInfo<i0.Table, Object?>>();
@@ -23,6 +25,8 @@ abstract class $TestDatabase extends i0.GeneratedDatabase {
     completeSpans,
     chatBounds,
     catchUpCursors,
+    syncState,
+    chatSummaries,
   ];
 }
 
@@ -39,4 +43,8 @@ class $TestDatabaseManager {
       i2.$ChatBoundsTableManager(_db, _db.chatBounds);
   i2.$CatchUpCursorsTableManager get catchUpCursors =>
       i2.$CatchUpCursorsTableManager(_db, _db.catchUpCursors);
+  i2.$SyncStateTableManager get syncState =>
+      i2.$SyncStateTableManager(_db, _db.syncState);
+  i2.$ChatSummariesTableManager get chatSummaries =>
+      i2.$ChatSummariesTableManager(_db, _db.chatSummaries);
 }

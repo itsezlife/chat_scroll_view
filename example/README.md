@@ -224,8 +224,8 @@ tape.
 ## App database
 
 One SQLite database (`lib/src/common/database/`): the app's key-value
-values and the message cache's tables, which `message_cache_drift` ships as
-`message_cache.drift`. It is a file in the platform's application support
+values and the account cache's tables (messages, chat list, sync state),
+which `account_cache_drift` ships as `account_cache.drift`. It is a file in the platform's application support
 folder (not the cache folder: it holds the app's own values too), the
 browser's storage on the web (through the files in `web/vendor/drift/`),
 and in memory with `DISK_CACHE=false` and under tests. A schema change:
@@ -238,7 +238,7 @@ dart run drift_dev make-migrations
 
 which writes the snapshot under `drift_schemas/app/`, the step helpers and
 the migration test helpers under `test/drift/app/`; write the step (the
-message cache's part inside `MessageCacheMigration.step`).
+account cache's part inside `AccountCacheMigration.step`).
 
 ## Local sticker corpus (not in the repository)
 

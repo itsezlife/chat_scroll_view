@@ -1,8 +1,8 @@
+import 'package:account_cache_drift/account_cache_drift.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:drift/drift.dart';
 import 'package:drift/native.dart';
-import 'package:message_cache_drift/message_cache_drift.dart';
 import 'package:test/test.dart';
 
 import 'support/message_extras.drift.dart';

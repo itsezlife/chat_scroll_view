@@ -1,12 +1,24 @@
 # Changelog
 
-All notable changes to `message_cache_drift` are documented in this file. The
+All notable changes to `account_cache_drift` (named `message_cache_drift`
+before the account sync) are documented in this file. The
 format is loosely based on [Keep a Changelog](https://keepachangelog.com/); this
 package is pre-1.0.
 
 ## [Unreleased]
 
 ### Changed
+
+- Renamed from `message_cache_drift`: it holds the chat list and the sync
+  state as well as the messages. Imports move to
+  `package:account_cache_drift/account_cache_drift.dart`, the tables'
+  file to `package:account_cache_drift/account_cache.drift` (a host's
+  `@DriftDatabase(include: ...)` changes with it), and
+  `MessageCacheMigration` / `MessageCacheDropped` to `AccountCacheMigration`
+  / `AccountCacheDropped`. The message tables are unchanged.
+- A failed or missing step now drops the whole account cache group, the two
+  sync tables with the message tables, so a stored cursor never outlives
+  the rows it vouches for.
 
 - The tables move into the host's own database. The package ships them as
   SQL in `message_cache.drift` (`STRICT` tables, the same columns and index
@@ -25,11 +37,18 @@ package is pre-1.0.
 
 ### Added
 
+- `sync_state` and `chat_summaries` in `account_cache.drift` (`STRICT`, with
+  CHECKs). A host's database gains them with a schema step of its own,
+  inside `AccountCacheMigration.step`.
+- `DriftSyncStore`, the drift-backed `SyncStore` of `content_model`: the
+  messages, the chat summaries and the state of one apply in one
+  transaction; the chat list read in its order; `reset` empties the group.
+  Its `messages` is the `DriftMessageCache` over the same database.
+- The chat summary's top message and draft are stored as versioned JSON
+  objects (`{"v": 1, ...}`), the draft's text in the rich-text wire.
+
 - `DriftMessageCache.trim(maxMessages:)`: clears whole chats, the least
   recently changed first, until the cache fits.
-
-### Added
-
 - Schema version 3: `catch_up_cursors`, each chat's catch-up cursor
   (`readCursor` / `writeCursor`), and `readChats`. A version 2 database
   moves up with its rows and no cursors; migration tests from every older

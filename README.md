@@ -116,7 +116,7 @@ body.
 
 A chat already read opens and scrolls without a connection, and after a
 restart: its source serves the history from the device's `MessageCache`
-(`content_model`; `message_cache_drift` is the SQLite one) first and
+(`content_model`; `account_cache_drift` is the SQLite one) first and
 refreshes it from the server behind. The source mixes in `CachedChatHistory`,
 implements `fetchFromServer` in place of `fetchRange`, and turns the cache on
 with the host's message codec:
