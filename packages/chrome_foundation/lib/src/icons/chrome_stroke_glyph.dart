@@ -1,0 +1,306 @@
+import 'dart:math' as math;
+import 'dart:ui' as ui;
+
+import 'package:flutter/foundation.dart';
+import 'package:flutter/painting.dart';
+
+/// A **stroke glyph**: an icon drawn as strokes of one width on a square
+/// design grid, with round joins and round caps.
+///
+/// Every connected stroke is one contour, and the whole glyph is stroked by
+/// one `drawPath`. That is the point of the type. A glyph drawn as separate
+/// `drawLine` segments that meet at a corner gets a cap at each segment's
+/// end instead of a join: the caps of segments whose ends do not coincide
+/// exactly bulge out of the corner, and with antialiasing (or a translucent
+/// colour) the overlapping edges composite twice, so the corner shows a bump.
+/// One contour gets a true round join; one `drawPath` covers every pixel
+/// once.
+///
+/// Two forms:
+/// - [ChromeStrokeGlyph.pathData], compact path data (absolute `M`, `L`,
+///   `C` and `Z`), which is what generated icon sets use;
+/// - [ChromeStrokeGlyph.polylines], connected polylines, which is what a
+///   hand-drawn glyph or a geometric morph builds.
+///
+/// [lerp] morphs one glyph into another. Glyphs of the same shape (as many
+/// polylines, each with as many points) morph point by point; any other pair
+/// morphs through their resampled outlines.
+@immutable
+sealed class ChromeStrokeGlyph {
+  const ChromeStrokeGlyph({required this.grid})
+    : assert(grid > 0, 'a glyph needs a positive grid');
+
+  /// A glyph from compact path data on a [grid]-unit square.
+  ///
+  /// [data] holds absolute commands only: `M x y`, `L x y`,
+  /// `C x1 y1 x2 y2 x y` and `Z`, with numbers separated by spaces or
+  /// commas. The path is parsed once, on first use.
+  const factory ChromeStrokeGlyph.pathData(String data, {double grid}) =
+      ChromeStrokeGlyph$PathData;
+
+  /// A glyph of connected polylines on a [grid]-unit square: each inner list
+  /// is one stroke through its points.
+  const factory ChromeStrokeGlyph.polylines(
+    List<List<Offset>> strokes, {
+    double grid,
+  }) = ChromeStrokeGlyph$Polylines;
+
+  /// The default stroke width, in grid units: 2 on a 24 grid.
+  static const double defaultWeight = 2;
+
+  /// The side of the design square, in the glyph's own units.
+  final double grid;
+
+  /// The glyph's outline in grid units, one contour per connected stroke.
+  Path get path;
+
+  /// Strokes the glyph in [color], its grid scaled to fit [size] and
+  /// centred in it.
+  ///
+  /// [weight] is the stroke width in grid units, so it scales with the
+  /// size: 2 on a 24 grid draws 2 at 24 and 4 at 48.
+  void paint(
+    Canvas canvas,
+    Size size,
+    Color color, {
+    double weight = defaultWeight,
+  }) {
+    final scale = size.shortestSide / grid;
+    canvas
+      ..save()
+      ..translate(
+        (size.width - grid * scale) / 2,
+        (size.height - grid * scale) / 2,
+      )
+      ..scale(scale)
+      ..drawPath(path, strokePaint(color, weight: weight))
+      ..restore();
+  }
+
+  /// The paint every stroke glyph is drawn with: [color], stroke [weight],
+  /// round joins and caps.
+  static Paint strokePaint(Color color, {double weight = defaultWeight}) =>
+      Paint()
+        ..color = color
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = weight
+        ..strokeCap = StrokeCap.round
+        ..strokeJoin = StrokeJoin.round;
+
+  /// The glyph between [a] (at 0) and [b] (at 1).
+  ///
+  /// At 0 and 1 the result is [a] and [b] themselves, so a settled morph
+  /// draws the exact glyph. Between them, two glyphs of the same shape (both
+  /// [ChromeStrokeGlyph.polylines] with as many strokes, stroke for stroke as
+  /// many points) move point by point: a hand-drawn morph stays exact. Any
+  /// other pair is resampled: every contour becomes a polyline of
+  /// [morphSamples] points evenly spaced along it, contours are paired by
+  /// nearest centre, and a contour without a partner shrinks into its own
+  /// centre or grows out of it. [b]'s grid wins; [a] is scaled onto it.
+  // ignore: prefer_constructors_over_static_methods
+  static ChromeStrokeGlyph lerp(
+    ChromeStrokeGlyph a,
+    ChromeStrokeGlyph b,
+    double t,
+  ) {
+    if (t <= 0) return a;
+    if (t >= 1) return b;
+    if ((a, b) case (
+      ChromeStrokeGlyph$Polylines(strokes: final from),
+      ChromeStrokeGlyph$Polylines(strokes: final to),
+    ) when a.grid == b.grid && _sameShape(from, to)) {
+      return ChromeStrokeGlyph.polylines([
+        for (var i = 0; i < from.length; i++)
+          [
+            for (var j = 0; j < from[i].length; j++)
+              Offset.lerp(from[i][j], to[i][j], t)!,
+          ],
+      ], grid: b.grid);
+    }
+    return ChromeStrokeGlyph.polylines(
+      _morphSampled(a.samples(b.grid), b.samples(b.grid), t),
+      grid: b.grid,
+    );
+  }
+
+  /// How many points each contour is resampled to for a morph between
+  /// glyphs of different shapes. Enough that a circle of the full grid reads
+  /// as round mid-morph (the chord sags under a hundredth of the grid).
+  static const int morphSamples = 40;
+
+  /// The glyph's contours as polylines of [morphSamples] points evenly
+  /// spaced along each, on a grid of [toGrid] units.
+  @visibleForTesting
+  List<List<Offset>> samples(double toGrid) {
+    final scale = toGrid / grid;
+    return [
+      for (final metric in path.computeMetrics())
+        [
+          for (var i = 0; i < morphSamples; i++)
+            _pointAt(metric, metric.length * i / (morphSamples - 1)) * scale,
+        ],
+    ];
+  }
+
+  static Offset _pointAt(ui.PathMetric metric, double distance) =>
+      metric.getTangentForOffset(distance)?.position ?? Offset.zero;
+
+  static bool _sameShape(List<List<Offset>> a, List<List<Offset>> b) {
+    if (a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i].length != b[i].length) return false;
+    }
+    return true;
+  }
+
+  // Pairs contours by nearest centre, greedily (an icon has a handful), and
+  // lets an unpaired one collapse into, or grow out of, its own centre. A
+  // greedy pairing is not optimal; it only has to keep a contour from
+  // flying across the glyph while a near one is free, and with a handful of
+  // contours it does.
+  static List<List<Offset>> _morphSampled(
+    List<List<Offset>> from,
+    List<List<Offset>> to,
+    double t,
+  ) {
+    final fromCentres = [for (final c in from) _centre(c)];
+    final toCentres = [for (final c in to) _centre(c)];
+    final freeTo = List<bool>.filled(to.length, true);
+    final result = <List<Offset>>[];
+    for (var i = 0; i < from.length; i++) {
+      var best = -1;
+      var bestDistance = double.infinity;
+      for (var j = 0; j < to.length; j++) {
+        if (!freeTo[j]) continue;
+        final distance = (fromCentres[i] - toCentres[j]).distanceSquared;
+        if (distance < bestDistance) {
+          best = j;
+          bestDistance = distance;
+        }
+      }
+      final target = best < 0
+          ? List<Offset>.filled(from[i].length, fromCentres[i])
+          : to[best];
+      if (best >= 0) freeTo[best] = false;
+      result.add(_lerpPoints(from[i], target, t));
+    }
+    for (var j = 0; j < to.length; j++) {
+      if (!freeTo[j]) continue;
+      result.add(
+        _lerpPoints(List<Offset>.filled(to[j].length, toCentres[j]), to[j], t),
+      );
+    }
+    return result;
+  }
+
+  static Offset _centre(List<Offset> points) {
+    var sum = Offset.zero;
+    for (final p in points) {
+      sum += p;
+    }
+    return sum / math.max(points.length, 1).toDouble();
+  }
+
+  static List<Offset> _lerpPoints(List<Offset> a, List<Offset> b, double t) => [
+    for (var i = 0; i < a.length; i++) Offset.lerp(a[i], b[i], t)!,
+  ];
+}
+
+/// A [ChromeStrokeGlyph] from compact path data.
+final class ChromeStrokeGlyph$PathData extends ChromeStrokeGlyph {
+  /// A glyph of [data] on a [grid]-unit square.
+  const ChromeStrokeGlyph$PathData(this.data, {super.grid = 24});
+
+  /// Absolute `M`, `L`, `C` and `Z` commands.
+  final String data;
+
+  // Parsed once per glyph: the stock glyphs are const, so one parse serves
+  // every icon that draws them.
+  static final Expando<Path> _$paths = Expando<Path>('ChromeStrokeGlyph');
+
+  @override
+  Path get path => _$paths[this] ??= _parse(data);
+
+  static final RegExp _$token = RegExp(
+    r'[MLCZmlcz]|-?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?',
+  );
+
+  static Path _parse(String data) {
+    final tokens = [for (final m in _$token.allMatches(data)) m[0]!];
+    final path = Path();
+    var i = 0;
+    double next() => double.parse(tokens[i++]);
+    while (i < tokens.length) {
+      switch (tokens[i++]) {
+        case 'M':
+          path.moveTo(next(), next());
+        case 'L':
+          path.lineTo(next(), next());
+        case 'C':
+          path.cubicTo(next(), next(), next(), next(), next(), next());
+        case 'Z':
+          path.close();
+        case final command:
+          throw FormatException(
+            'stroke glyph data takes absolute M, L, C and Z only',
+            data,
+            data.indexOf(command),
+          );
+      }
+    }
+    return path;
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChromeStrokeGlyph$PathData &&
+      other.data == data &&
+      other.grid == grid;
+
+  @override
+  int get hashCode => Object.hash(data, grid);
+}
+
+/// A [ChromeStrokeGlyph] of connected polylines.
+final class ChromeStrokeGlyph$Polylines extends ChromeStrokeGlyph {
+  /// A glyph of [strokes] on a [grid]-unit square.
+  const ChromeStrokeGlyph$Polylines(this.strokes, {super.grid = 24});
+
+  /// Each stroke's points, in order; a stroke of one point draws a dot.
+  final List<List<Offset>> strokes;
+
+  @override
+  Path get path {
+    final path = Path();
+    for (final stroke in strokes) {
+      if (stroke.isEmpty) continue;
+      path.moveTo(stroke.first.dx, stroke.first.dy);
+      for (final point in stroke.skip(1)) {
+        path.lineTo(point.dx, point.dy);
+      }
+      // A one-point stroke is a zero-length segment: its round caps draw
+      // a dot, where a bare moveTo would draw nothing.
+      if (stroke.length == 1) path.lineTo(stroke.first.dx, stroke.first.dy);
+    }
+    return path;
+  }
+
+  @override
+  bool operator ==(Object other) {
+    if (other is! ChromeStrokeGlyph$Polylines ||
+        other.grid != grid ||
+        other.strokes.length != strokes.length) {
+      return false;
+    }
+    for (var i = 0; i < strokes.length; i++) {
+      if (!listEquals(other.strokes[i], strokes[i])) return false;
+    }
+    return true;
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    grid,
+    Object.hashAll([for (final s in strokes) Object.hashAll(s)]),
+  );
+}

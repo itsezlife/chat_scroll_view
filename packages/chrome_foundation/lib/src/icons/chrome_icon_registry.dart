@@ -1,7 +1,7 @@
 import 'package:chrome_foundation/src/icons/chrome_icon_id.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_painter.dart';
+import 'package:chrome_foundation/src/icons/lucide/lucide_glyphs.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Icons;
 
 /// The **chrome icon** registry: semantic id to painter.
 ///
@@ -14,46 +14,48 @@ final class ChromeIconRegistry {
   /// A registry holding exactly [painters].
   const ChromeIconRegistry(this._painters);
 
-  /// The glyph drawn for an id with no registration.
-  static const ChromeIconPainter fallback = ChromeIconPainter.font(
-    Icons.circle_outlined,
+  /// The glyph drawn for an id with no registration: a plain circle.
+  static const ChromeIconPainter fallback = ChromeIconPainter.stroke(
+    LucideGlyphs.circle,
   );
 
-  /// The chrome's own icons.
+  /// The chrome's own icons: stroke glyphs of the Lucide set (ISC licence),
+  /// 2 wide on a 24 grid. Being stroke glyphs, any two of them morph into
+  /// each other (the emoji and keyboard toggle among them).
   static const ChromeIconRegistry stock = ChromeIconRegistry({
-    ChromeIconId.emoji: ChromeIconPainter.font(Icons.emoji_emotions_outlined),
-    ChromeIconId.keyboard: ChromeIconPainter.font(Icons.keyboard_alt_outlined),
-    ChromeIconId.stickers: ChromeIconPainter.font(Icons.sticky_note_2_outlined),
-    ChromeIconId.gif: ChromeIconPainter.font(Icons.gif_box_outlined),
-    ChromeIconId.send: ChromeIconPainter.font(Icons.send_rounded),
-    ChromeIconId.confirm: ChromeIconPainter.font(Icons.check_rounded),
-    ChromeIconId.voice: ChromeIconPainter.font(Icons.mic_none_rounded),
-    ChromeIconId.attach: ChromeIconPainter.font(Icons.attach_file_rounded),
-    ChromeIconId.addPhoto: ChromeIconPainter.font(
-      Icons.add_photo_alternate_rounded,
+    ChromeIconId.emoji: ChromeIconPainter.stroke(LucideGlyphs.smile),
+    ChromeIconId.keyboard: ChromeIconPainter.stroke(LucideGlyphs.keyboard),
+    ChromeIconId.stickers: ChromeIconPainter.stroke(LucideGlyphs.sticker),
+    // An image that plays: the animated-image page.
+    ChromeIconId.gif: ChromeIconPainter.stroke(LucideGlyphs.imagePlay),
+    ChromeIconId.send: ChromeIconPainter.stroke(LucideGlyphs.sendHorizontal),
+    ChromeIconId.confirm: ChromeIconPainter.stroke(LucideGlyphs.check),
+    ChromeIconId.voice: ChromeIconPainter.stroke(LucideGlyphs.mic),
+    ChromeIconId.attach: ChromeIconPainter.stroke(LucideGlyphs.paperclip),
+    ChromeIconId.addPhoto: ChromeIconPainter.stroke(LucideGlyphs.imagePlus),
+    ChromeIconId.search: ChromeIconPainter.stroke(LucideGlyphs.search),
+    ChromeIconId.close: ChromeIconPainter.stroke(LucideGlyphs.x),
+    // Lucide's `delete` is the backspace key.
+    ChromeIconId.backspace: ChromeIconPainter.stroke(LucideGlyphs.delete),
+    ChromeIconId.reply: ChromeIconPainter.stroke(LucideGlyphs.reply),
+    ChromeIconId.edit: ChromeIconPainter.stroke(LucideGlyphs.pencil),
+    ChromeIconId.lock: ChromeIconPainter.stroke(LucideGlyphs.lock),
+    ChromeIconId.moveUp: ChromeIconPainter.stroke(LucideGlyphs.arrowUpToLine),
+    ChromeIconId.moveDown: ChromeIconPainter.stroke(
+      LucideGlyphs.arrowDownToLine,
     ),
-    ChromeIconId.search: ChromeIconPainter.font(Icons.search_rounded),
-    ChromeIconId.close: ChromeIconPainter.font(Icons.close_rounded),
-    ChromeIconId.backspace: ChromeIconPainter.font(Icons.backspace_outlined),
-    ChromeIconId.reply: ChromeIconPainter.font(Icons.reply_rounded),
-    ChromeIconId.edit: ChromeIconPainter.font(Icons.edit_rounded),
-    ChromeIconId.lock: ChromeIconPainter.font(Icons.lock_outline_rounded),
-    ChromeIconId.moveUp: ChromeIconPainter.font(
-      Icons.vertical_align_top_rounded,
-    ),
-    ChromeIconId.moveDown: ChromeIconPainter.font(
-      Icons.vertical_align_bottom_rounded,
-    ),
-    ChromeIconId.enlarge: ChromeIconPainter.font(Icons.open_in_full_rounded),
-    ChromeIconId.shrink: ChromeIconPainter.font(Icons.close_fullscreen_rounded),
-    ChromeIconId.delete: ChromeIconPainter.font(Icons.delete_outline_rounded),
-    ChromeIconId.back: ChromeIconPainter.font(Icons.arrow_back_rounded),
-    ChromeIconId.more: ChromeIconPainter.font(Icons.more_vert_rounded),
+    ChromeIconId.enlarge: ChromeIconPainter.stroke(LucideGlyphs.maximize2),
+    ChromeIconId.shrink: ChromeIconPainter.stroke(LucideGlyphs.minimize2),
+    ChromeIconId.delete: ChromeIconPainter.stroke(LucideGlyphs.trash2),
+    ChromeIconId.back: ChromeIconPainter.stroke(LucideGlyphs.arrowLeft),
+    ChromeIconId.more: ChromeIconPainter.stroke(LucideGlyphs.ellipsisVertical),
     // The mirror of reply's curved arrow.
-    ChromeIconId.forward: ChromeIconPainter.font(Icons.shortcut_rounded),
-    ChromeIconId.share: ChromeIconPainter.font(Icons.ios_share_rounded),
-    ChromeIconId.save: ChromeIconPainter.font(Icons.download_rounded),
-    ChromeIconId.settings: ChromeIconPainter.font(Icons.settings_rounded),
+    ChromeIconId.forward: ChromeIconPainter.stroke(LucideGlyphs.forward),
+    ChromeIconId.share: ChromeIconPainter.stroke(LucideGlyphs.share),
+    ChromeIconId.save: ChromeIconPainter.stroke(LucideGlyphs.download),
+    ChromeIconId.settings: ChromeIconPainter.stroke(LucideGlyphs.settings),
+    ChromeIconId.play: ChromeIconPainter.stroke(LucideGlyphs.play),
+    ChromeIconId.pause: ChromeIconPainter.stroke(LucideGlyphs.pause),
   });
 
   final Map<ChromeIconId, ChromeIconPainter> _painters;

@@ -6,6 +6,11 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (stroke glyphs)
+
+- The search state icon builds its shaft and chevron as
+  `ChromeStrokeGlyph` polylines, still one path; it looks the same.
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency. `PanelShellController`'s

@@ -234,35 +234,27 @@ class _BackArrow extends StatelessWidget {
 }
 
 /// A back arrow on a 24 square: a shaft and two wings, stroke 2 with round
-/// caps, pointing to the start edge.
+/// caps and join, pointing to the start edge.
 class _BackArrowPainter extends CustomPainter {
   const _BackArrowPainter(this.color, {required this.mirrored});
 
   final Color color;
   final bool mirrored;
 
+  // The wings are one stroke through the tip, so the tip is a round join.
+  static const ChromeStrokeGlyph _glyph = ChromeStrokeGlyph.polylines([
+    [Offset(11.5, 5.5), Offset(5, 12), Offset(11.5, 18.5)],
+    [Offset(19, 12), Offset(5.5, 12)],
+  ]);
+
   @override
   void paint(Canvas canvas, Size size) {
-    final scale = size.width / 24;
     if (mirrored) {
       canvas
         ..translate(size.width, 0)
         ..scale(-1, 1);
     }
-    canvas.scale(scale);
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    final path = Path()
-      ..moveTo(19, 12)
-      ..lineTo(5.5, 12)
-      ..moveTo(11.5, 5.5)
-      ..lineTo(5, 12)
-      ..lineTo(11.5, 18.5);
-    canvas.drawPath(path, paint);
+    _glyph.paint(canvas, size, color);
   }
 
   @override
@@ -300,7 +292,13 @@ class GlassHeaderBackMorph extends StatelessWidget {
   );
 }
 
-/// The morph on a 24 square, stroke 2 with round caps.
+/// The morph on a 24 square, stroke 2 with round caps and joins.
+///
+/// The arrow and the X are polylines about the turn's pivot, and the glyph
+/// between them is their point-by-point mix, turned. The wings are one
+/// stroke through the tip: drawn as two segments with round caps, their
+/// ends (a quarter unit off the axis, which a whole-pixel renderer rounds
+/// away) leave a bump at the tip.
 class _BackMorphPainter extends CustomPainter {
   const _BackMorphPainter(
     this.color, {
@@ -314,7 +312,20 @@ class _BackMorphPainter extends CustomPainter {
   final bool returning;
   final bool mirrored;
 
-  static const double _stroke = 2;
+  // The arrow: the wings 6.5 out from a tip 7.25 behind the pivot, the
+  // shaft from just inside the tip to 7 ahead (its end held a half stroke
+  // short of 8, the wings a quarter stroke short of 7).
+  static const ChromeStrokeGlyph _arrow = ChromeStrokeGlyph.polylines([
+    [Offset(0, -6.5), Offset(-7.25, 0), Offset(0, 6.5)],
+    [Offset(-6.75, 0), Offset(7, 0)],
+  ]);
+
+  // The X before its turn: the wings folded into one line across the
+  // shaft, both 16 long.
+  static const ChromeStrokeGlyph _cross = ChromeStrokeGlyph.polylines([
+    [Offset(0, -8), Offset.zero, Offset(0, 8)],
+    [Offset(-8, 0), Offset(8, 0)],
+  ]);
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -328,24 +339,11 @@ class _BackMorphPainter extends CustomPainter {
     canvas
       ..scale(size.width / 24)
       ..translate(12 - 0.66, 12)
-      ..rotate(r * (returning ? -225 : 135) * math.pi / 180);
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = _stroke
-      ..strokeCap = StrokeCap.round;
-    double lerp(double a, double b) => a + (b - a) * r;
-    const startY = -0.25;
-    final endY = lerp(7, 8) - (_stroke / 4) * (1 - r);
-    final startX = lerp(-7.25, 0);
-    canvas
-      ..drawLine(
-        Offset(lerp(-6.75, -8), 0),
-        Offset(8 - (_stroke / 2) * (1 - r), 0),
-        paint,
+      ..rotate(r * (returning ? -225 : 135) * math.pi / 180)
+      ..drawPath(
+        ChromeStrokeGlyph.lerp(_arrow, _cross, r).path,
+        ChromeStrokeGlyph.strokePaint(color),
       )
-      ..drawLine(Offset(startX, -startY), Offset(0, -endY), paint)
-      ..drawLine(Offset(startX, startY), Offset(0, endY), paint)
       ..restore();
   }
 

@@ -89,6 +89,12 @@ extension type const ChromeIconId._(String value) {
   /// Settings, such as a video's playback settings.
   static const ChromeIconId settings = ChromeIconId('settings');
 
+  /// Play, such as a paused video's.
+  static const ChromeIconId play = ChromeIconId('play');
+
+  /// Pause, such as a playing video's.
+  static const ChromeIconId pause = ChromeIconId('pause');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -117,5 +123,7 @@ extension type const ChromeIconId._(String value) {
     share,
     save,
     settings,
+    play,
+    pause,
   ];
 }

@@ -6,6 +6,39 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (Lucide icons)
+
+- The stock chrome icons are [Lucide](https://lucide.dev) 1.88.0 icons
+  (ISC licence, shipped in `lib/src/icons/lucide/LICENSE.md`) drawn as
+  stroke glyphs, where they were Material icon font glyphs. Every stock id
+  keeps its meaning; the glyphs change (the full mapping is in
+  `ChromeIconRegistry.stock`). The fallback for an unregistered id is a
+  stroked circle. A host registration of any id still wins, so a host that
+  wants the Material look back registers `ChromeIconPainter.font` for the
+  ids it shows. Code that looked for an `Icon` under a stock `ChromeIcon`
+  finds a `CustomPaint` now.
+- `AnimatedChromeIcon` morphs between two stroke glyphs (the stock emoji and
+  keyboard toggle among them) over the `iconMorph` role, interruptibly. A
+  font to font change still morphs through morphnext; a stroke to font
+  change cross-fades.
+- `ChromeCrossPainter` draws through `ChromeStrokeGlyph`; it looks the same.
+
+### Added (Lucide icons)
+
+- `ChromeStrokeGlyph` (`pathData`, `polylines`, `paint`, `lerp`,
+  `strokePaint`): a glyph of strokes stroked as one path with round joins
+  and caps, its weight scaling with its size, and a morph between two
+  glyphs. A glyph whose strokes meet at a corner as separate `drawLine`
+  segments shows a bump there (the caps stick out past where a join would
+  be, and the edges are antialiased twice); a polyline through the corner
+  in one path does not.
+- `ChromeIconPainter.stroke(glyph, weight:, turn:, scale:)`: a stroke glyph
+  as a chrome icon.
+- Stock ids `play` and `pause`.
+- `tool/generate_lucide_glyphs.dart` with the vendored Lucide SVGs it reads.
+- `StrokeGlyphPixels` in `testing.dart`: the coverage of a glyph and the
+  pixels it covers past its ideal shape.
+
 ### Added (viewer icons)
 
 - Stock chrome icon ids `back`, `more`, `forward`, `share`, `save` and

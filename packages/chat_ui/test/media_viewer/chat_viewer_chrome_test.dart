@@ -141,12 +141,17 @@ void main() {
         (ChromeIconId.more, 'More'),
       ]) {
         expect(iconOf(id), findsOneWidget, reason: id.value);
-        final glyph = tester.widget<Icon>(
-          find.descendant(of: iconOf(id), matching: find.byType(Icon)),
+        // A stock stroke glyph: one path in the icon theme's colour, at 24.
+        final glyph = find.descendant(
+          of: iconOf(id),
+          matching: find.byType(CustomPaint),
         );
-        final theme = IconTheme.of(tester.element(find.byWidget(glyph)));
-        expect(tester.getSize(find.byWidget(glyph)), const Size.square(24));
-        expect(theme.color, foreground, reason: id.value);
+        expect(tester.getSize(glyph), const Size.square(24));
+        expect(
+          glyph,
+          paints..path(color: foreground, style: PaintingStyle.stroke),
+          reason: id.value,
+        );
         expect(
           find.ancestor(of: iconOf(id), matching: find.bySemanticsLabel(label)),
           findsOneWidget,

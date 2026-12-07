@@ -6,6 +6,12 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Fixed (stroke glyphs)
+
+- The link preview card's enlarge glyph has no bump at its corners: each
+  arrowhead is one stroke through its corner and the glyph one path
+  (`ChromeStrokeGlyph`), where five separate segments met there before.
+
 ### Fixed (origins)
 
 - A body leaving the tree stops answering `MessageMediaState.placeOf` while
