@@ -118,12 +118,13 @@ void main() {
     expect(find.byType(ChatMessageMenuActionList), findsNothing);
   });
 
-  testWidgets('its own card (iOS) presses with the chrome ink, not a '
-      'Material ink', (tester) async {
+  testWidgets('on iOS it is the Android menu\'s row too, pressed with the '
+      'chrome ink, not a Material ink', (tester) async {
     debugDefaultTargetPlatformOverride = TargetPlatform.iOS;
     addTearDown(() => debugDefaultTargetPlatformOverride = null);
     await openMenu(tester, [_cats]);
-    expect(find.byType(ChatMessageMenuCard), findsNWidgets(2));
+    // One card: the entry is a row of it, as on Android, not a card below.
+    expect(find.byType(ChatMessageMenuCard), findsOneWidget);
 
     final entry = find.text(
       'This message contains emoji from Cats pack.',
