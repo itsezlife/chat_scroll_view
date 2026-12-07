@@ -5,12 +5,16 @@
 library;
 
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/features/chat/controller/chat_search_state.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header_motion.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_search_field.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;
+import 'package:control/control.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -449,10 +453,14 @@ void main() {
 
     testWidgets('the back arrow turns into the X and back', (tester) async {
       await pump(tester, onBack: () async => false);
-      GlassHeaderBackMorph morph() => tester.widget<GlassHeaderBackMorph>(
-        find.byType(GlassHeaderBackMorph),
+      final glyph = find.descendant(
+        of: find.byKey(ChatHeader.backKey),
+        matching: find.byType(AnimatedChromeGlyph<ChromeBackGlyphState>),
       );
-      expect(morph().progress, 0);
+      AnimatedChromeGlyph<ChromeBackGlyphState> morph() =>
+          tester.widget<AnimatedChromeGlyph<ChromeBackGlyphState>>(glyph);
+      expect(morph().state, ChromeBackGlyphState.back);
+      expect(morph().glyph.motion, ChatHeaderMotion.backMorph);
 
       await pump(
         tester,
@@ -460,16 +468,15 @@ void main() {
         selectionCount: 1,
         selectionActions: const [],
       );
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(morph().progress, inExclusiveRange(0, 1));
+      expect(morph().state, ChromeBackGlyphState.close);
       await settle(tester);
-      expect(morph().progress, 1);
+      // Settled, nothing ticks: the glyph's ticker stopped with the turn.
+      expect(tester.binding.hasScheduledFrame, isFalse);
 
       await pump(tester, onBack: () async => false);
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(morph().returning, isTrue);
+      expect(morph().state, ChromeBackGlyphState.back);
       await settle(tester);
-      expect(morph().progress, 0);
+      expect(tester.binding.hasScheduledFrame, isFalse);
     });
 
     testWidgets('an action that goes fades out, then the others close up; '
@@ -580,6 +587,53 @@ void main() {
     expect(header().mode, ChatHeaderMode.chat);
     expect(header(search: true).mode, ChatHeaderMode.search);
     expect(header(count: 2, search: true).mode, ChatHeaderMode.selection);
+  });
+
+  testWidgets("the search field's clear X winds into a ring while a query "
+      'runs, and back once the ring has come round', (tester) async {
+    final search = ChatSearchController(
+      dataSource: GeneratedChatDataSource(messageCount: 1),
+      // A query in flight from the start: the test holds it there.
+      initialState: const ChatSearchState.searching(query: 'design'),
+    );
+    addTearDown(search.dispose);
+    await tester.pumpWidget(
+      ChromeThemeScope(
+        palette: const ChromePalette.dark(),
+        child: ChromeStringsScope(
+          strings: ChromeStringsPresets.english,
+          child: MaterialApp(
+            home: ControllerScope<ChatSearchController>.value(
+              search,
+              child: const Center(
+                child: SizedBox(
+                  width: 300,
+                  height: 48,
+                  child: ChatSearchField(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byKey(ChatSearchField.fieldKey), 'design');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final glyph = find.byType(AnimatedChromeGlyph<ChromeCloseGlyphState>);
+    ChromeCloseGlyphState state() =>
+        tester.widget<AnimatedChromeGlyph<ChromeCloseGlyphState>>(glyph).state;
+    expect(state(), ChromeCloseGlyphState.progress);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.binding.hasScheduledFrame, isTrue, reason: 'it spins');
+
+    search.close();
+    await tester.pump();
+    expect(state(), ChromeCloseGlyphState.close);
+    // The ring comes round to the X within a cycle, then nothing ticks.
+    await tester.pump(ChatSearchField.clearGlyph.cycle);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   test("the search panel's line: the active result counted from the newest, "

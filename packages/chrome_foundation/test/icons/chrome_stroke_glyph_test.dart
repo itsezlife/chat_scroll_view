@@ -234,6 +234,27 @@ void main() {
       expect(coverage[12 * 24 + 12], greaterThan(0));
     });
 
+    test('a stroke that ends where it starts is a closed ring', () async {
+      final ring = [
+        for (var i = 0; i <= 12; i++)
+          const Offset(12, 12) + Offset.fromDirection(i * math.pi / 6, 8),
+      ];
+      final glyph = ChromeStrokeGlyph.polylines([ring]);
+      expect(glyph.path.computeMetrics().single.isClosed, isTrue);
+      // Left open, its two round caps would overlap at the start.
+      for (final ratio in _ratios) {
+        final bump = await _protrusion(
+          (canvas, size) => glyph.paint(canvas, size, _ink),
+          (canvas, size) => canvas.drawPath(
+            Path()..addPolygon(ring, true),
+            ChromeStrokeGlyph.strokePaint(_ink),
+          ),
+          ratio,
+        );
+        expect(bump, 0, reason: '${ratio}x');
+      }
+    });
+
     testWidgets('a stroke icon draws turned and scaled in its box', (
       tester,
     ) async {

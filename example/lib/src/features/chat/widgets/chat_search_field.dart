@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/features/chat/controller/chat_searc
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header_motion.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:control/control.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart'
     show InputBorder, InputDecoration, Material, MaterialType, TextField;
 import 'package:flutter/services.dart' show TextInputAction;
@@ -18,8 +19,8 @@ import 'package:flutter/widgets.dart';
 /// It takes the focus as it comes, raising the keyboard. A query runs when
 /// it is submitted from the keyboard, not as it is typed. While there is
 /// text, a clear button stands at its end, coming and going by a fade and
-/// a grow from a turn of 45 degrees; while a query runs a spinner stands
-/// there instead.
+/// a grow from a turn of 45 degrees; while a query runs its X winds into a
+/// turning ring ([clearGlyph]).
 class ChatSearchField extends StatefulWidget {
   /// The field of the search in scope.
   const ChatSearchField({super.key});
@@ -39,6 +40,10 @@ class ChatSearchField extends StatefulWidget {
 
   /// The width of the clear button's cell at the field's end.
   static const double clearExtent = 48;
+
+  /// The clear button's glyph: an X that winds into a turning ring while a
+  /// query runs, and back once the ring has come round.
+  static const ChromeCloseGlyph clearGlyph = ChromeCloseGlyph();
 
   @override
   State<ChatSearchField> createState() => _ChatSearchFieldState();
@@ -111,21 +116,13 @@ class _ChatSearchFieldState extends State<ChatSearchField>
               ).copyWith(border: InputBorder.none),
             ),
           ),
-          ValueListenableBuilder<bool>(
-            valueListenable: controller.select(
-              (s) => s.maybeMap(searching: (_) => true, orElse: () => false),
-            ),
-            builder: (context, searching, _) => SizedBox(
-              width: ChatSearchField.clearExtent,
-              child: searching
-                  ? const Center(
-                      child: ChromeSpinner(
-                        extent: 24,
-                        strokeWidth: 2,
-                        inset: 2,
-                      ),
-                    )
-                  : _clearButton(palette),
+          SizedBox(
+            width: ChatSearchField.clearExtent,
+            child: _clearButton(
+              palette,
+              controller.select(
+                (s) => s.maybeMap(searching: (_) => true, orElse: () => false),
+              ),
             ),
           ),
         ],
@@ -133,49 +130,54 @@ class _ChatSearchFieldState extends State<ChatSearchField>
     );
   }
 
-  Widget _clearButton(ChromePalette palette) => AnimatedBuilder(
-    animation: _$clear,
-    builder: (context, child) {
-      final t = ChatHeaderMotion.clearButton.curve.transform(_$clear.value);
-      if (t == 0) return const SizedBox.shrink();
-      return IgnorePointer(
-        ignoring: _$clear.status == AnimationStatus.reverse,
-        child: Opacity(
-          opacity: t,
-          child: Transform.rotate(
-            angle: (1 - t) * math.pi / 4,
-            child: Transform.scale(scale: t, child: child),
-          ),
-        ),
-      );
-    },
-    child: Semantics(
-      button: true,
-      label: 'Clear',
-      excludeSemantics: true,
-      child: ChromeInk(
-        color: ChromeButtonInks.pressOf(palette),
-        circleRadius: 20,
-        onTap: () {
-          _$text.clear();
-          _$focus.requestFocus();
+  Widget _clearButton(ChromePalette palette, ValueListenable<bool> searching) =>
+      AnimatedBuilder(
+        animation: _$clear,
+        builder: (context, child) {
+          final t = ChatHeaderMotion.clearButton.curve.transform(_$clear.value);
+          if (t == 0) return const SizedBox.shrink();
+          return IgnorePointer(
+            ignoring: _$clear.status == AnimationStatus.reverse,
+            child: Opacity(
+              opacity: t,
+              child: Transform.rotate(
+                angle: (1 - t) * math.pi / 4,
+                child: Transform.scale(scale: t, child: child),
+              ),
+            ),
+          );
         },
-        child: SizedBox(
-          key: ChatSearchField.clearKey,
-          width: ChatSearchField.clearExtent,
-          height: ChatSearchField.clearExtent,
-          child: Center(
-            child: SizedBox.square(
-              dimension: 14,
-              child: CustomPaint(
-                painter: ChromeCrossPainter(palette.onSurface),
+        child: Semantics(
+          button: true,
+          label: 'Clear',
+          excludeSemantics: true,
+          child: ChromeInk(
+            color: ChromeButtonInks.pressOf(palette),
+            circleRadius: 20,
+            onTap: () {
+              _$text.clear();
+              _$focus.requestFocus();
+            },
+            child: SizedBox(
+              key: ChatSearchField.clearKey,
+              width: ChatSearchField.clearExtent,
+              height: ChatSearchField.clearExtent,
+              child: Center(
+                child: ValueListenableBuilder<bool>(
+                  valueListenable: searching,
+                  builder: (context, searching, _) => AnimatedChromeGlyph(
+                    glyph: ChatSearchField.clearGlyph,
+                    state: searching
+                        ? ChromeCloseGlyphState.progress
+                        : ChromeCloseGlyphState.close,
+                    color: palette.onSurface,
+                  ),
+                ),
               ),
             ),
           ),
         ),
-      ),
-    ),
-  );
+      );
 }
 
 /// The panel that takes the composer's place while the search is open: a

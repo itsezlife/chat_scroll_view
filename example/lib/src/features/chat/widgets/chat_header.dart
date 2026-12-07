@@ -97,6 +97,12 @@ class ChatHeader extends StatefulWidget {
   /// Key of the back button, for a test to tap.
   static const ValueKey<String> backKey = ValueKey<String>('chat-header-back');
 
+  /// The back's glyph: the arrow that turns into the selection's X over
+  /// [ChatHeaderMotion.backMorph].
+  static const ChromeBackGlyph backGlyph = ChromeBackGlyph(
+    motion: ChatHeaderMotion.backMorph,
+  );
+
   /// Key of the search button.
   static const ValueKey<String> searchKey = ValueKey<String>(
     'chat-header-search',
@@ -176,10 +182,8 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
   late final AnimationController _$search = _controller(widget.searchOpen);
   late final AnimationController _$field = _controller(widget.searchOpen);
   late final AnimationController _$selection = _controller(_selecting);
-  late final AnimationController _$arrow = _controller(_selecting);
   late final AnimationController _$rise = _controller(true);
   late final AnimationController _$end = _controller(true);
-  bool _arrowReturning = false;
   late double _endFrom = _endTarget;
   late double _endTo = _endFrom;
 
@@ -240,8 +244,6 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
     }
     if (wasSelecting != _selecting) {
       _play(_$selection, ChatHeaderMotion.selection, _selecting);
-      _arrowReturning = !_selecting;
-      _play(_$arrow, ChatHeaderMotion.backMorph, _selecting);
       if (_selecting) {
         _selectionRun++;
         _$rise.duration = _scaled(ChatHeaderMotion.actionsRise);
@@ -263,14 +265,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    for (final controller in [
-      _$search,
-      _$field,
-      _$selection,
-      _$arrow,
-      _$rise,
-      _$end,
-    ]) {
+    for (final controller in [_$search, _$field, _$selection, _$rise, _$end]) {
       controller.dispose();
     }
     super.dispose();
@@ -291,14 +286,6 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
   double get _selectionFactor =>
       ChatHeaderMotion.selection.curve.transform(_$selection.value);
 
-  // Decelerating both ways: turning back runs the curve on the time left.
-  double get _arrowProgress {
-    final curve = ChatHeaderMotion.backMorph.curve;
-    return _arrowReturning
-        ? 1 - curve.transform(1 - _$arrow.value)
-        : curve.transform(_$arrow.value);
-  }
-
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),
@@ -311,7 +298,6 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
             _$search,
             _$field,
             _$selection,
-            _$arrow,
             _$rise,
             _$end,
           ]),
@@ -357,9 +343,11 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                         ChatHeaderMode.chat => 'Back',
                       },
                       lone: true,
-                      icon: GlassHeaderBackMorph(
-                        progress: _arrowProgress,
-                        returning: _arrowReturning,
+                      icon: AnimatedChromeGlyph(
+                        glyph: ChatHeader.backGlyph,
+                        state: _selecting
+                            ? ChromeBackGlyphState.close
+                            : ChromeBackGlyphState.back,
                       ),
                       onPressed: _back,
                     ),
