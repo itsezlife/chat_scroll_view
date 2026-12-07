@@ -58,8 +58,8 @@ sealed class ChromeMenuEntry {
 
   /// Whether a tap or a slide can choose this row now.
   bool get isChoosable => switch (this) {
-    ChromeMenuAction(:final enabled) || ChromeMenuPage(:final enabled) =>
-      enabled,
+    ChromeMenuAction(:final enabled) ||
+    ChromeMenuPage(:final enabled) => enabled,
     ChromeMenuGap() || ChromeMenuSubheader() || ChromeMenuCustom() => false,
   };
 }

@@ -1,0 +1,202 @@
+import 'package:chrome_foundation/src/palette/chrome_palette.dart';
+import 'package:flutter/widgets.dart';
+
+/// What the rows of a **chrome menu** measure, whatever its look: a value
+/// with `copyWith`; [standard] is the reference's menu row, which the glass
+/// menu and the classic popup share.
+@immutable
+final class ChromeMenuStyle {
+  /// A style; the defaults are [standard]'s.
+  const ChromeMenuStyle({
+    this.rowHeight = 48,
+    this.rowInset = 18,
+    this.labelInset = 43,
+    this.iconSize = 24,
+    this.fontSize = 16,
+    this.verticalPadding = 5,
+    this.gapHeight = 8,
+    this.subheaderHeight = 34,
+    this.subheaderFontSize = 14,
+    this.checkSize = 22,
+    this.minWidth = 196,
+    this.maxWidth = double.infinity,
+    this.screenMargin = 8,
+    this.disabledOpacity = 0.5,
+  });
+
+  /// The reference's menu row: 48 tall, an icon of 24 at 18 in, the label
+  /// 43 after the icon's start at 16, 5 above and below the rows, an 8 tall
+  /// gap, at least 196 wide, 8 from the screen's sides.
+  static const ChromeMenuStyle standard = ChromeMenuStyle();
+
+  /// An action row's height.
+  final double rowHeight;
+
+  /// From a side of the row to the icon, and from the label to the other.
+  final double rowInset;
+
+  /// From the icon's start to the label's.
+  final double labelInset;
+
+  /// The icon's size.
+  final double iconSize;
+
+  /// The label's font size.
+  final double fontSize;
+
+  /// Above the first row and below the last.
+  final double verticalPadding;
+
+  /// The height of a gap between groups.
+  final double gapHeight;
+
+  /// A subheader's height.
+  final double subheaderHeight;
+
+  /// A subheader's font size.
+  final double subheaderFontSize;
+
+  /// The check mark's slot at the end of a row that has one.
+  final double checkSize;
+
+  /// The narrowest the menu gets.
+  final double minWidth;
+
+  /// The widest the menu gets, before the screen's own limit.
+  final double maxWidth;
+
+  /// The least room between the menu and a side of the screen.
+  final double screenMargin;
+
+  /// How opaque a disabled row is.
+  final double disabledOpacity;
+
+  /// This style with the given fields replaced.
+  ChromeMenuStyle copyWith({
+    double? rowHeight,
+    double? rowInset,
+    double? labelInset,
+    double? iconSize,
+    double? fontSize,
+    double? verticalPadding,
+    double? gapHeight,
+    double? subheaderHeight,
+    double? subheaderFontSize,
+    double? checkSize,
+    double? minWidth,
+    double? maxWidth,
+    double? screenMargin,
+    double? disabledOpacity,
+  }) => ChromeMenuStyle(
+    rowHeight: rowHeight ?? this.rowHeight,
+    rowInset: rowInset ?? this.rowInset,
+    labelInset: labelInset ?? this.labelInset,
+    iconSize: iconSize ?? this.iconSize,
+    fontSize: fontSize ?? this.fontSize,
+    verticalPadding: verticalPadding ?? this.verticalPadding,
+    gapHeight: gapHeight ?? this.gapHeight,
+    subheaderHeight: subheaderHeight ?? this.subheaderHeight,
+    subheaderFontSize: subheaderFontSize ?? this.subheaderFontSize,
+    checkSize: checkSize ?? this.checkSize,
+    minWidth: minWidth ?? this.minWidth,
+    maxWidth: maxWidth ?? this.maxWidth,
+    screenMargin: screenMargin ?? this.screenMargin,
+    disabledOpacity: disabledOpacity ?? this.disabledOpacity,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChromeMenuStyle &&
+      other.rowHeight == rowHeight &&
+      other.rowInset == rowInset &&
+      other.labelInset == labelInset &&
+      other.iconSize == iconSize &&
+      other.fontSize == fontSize &&
+      other.verticalPadding == verticalPadding &&
+      other.gapHeight == gapHeight &&
+      other.subheaderHeight == subheaderHeight &&
+      other.subheaderFontSize == subheaderFontSize &&
+      other.checkSize == checkSize &&
+      other.minWidth == minWidth &&
+      other.maxWidth == maxWidth &&
+      other.screenMargin == screenMargin &&
+      other.disabledOpacity == disabledOpacity;
+
+  @override
+  int get hashCode => Object.hash(
+    rowHeight,
+    rowInset,
+    labelInset,
+    iconSize,
+    fontSize,
+    verticalPadding,
+    gapHeight,
+    subheaderHeight,
+    subheaderFontSize,
+    checkSize,
+    minWidth,
+    maxWidth,
+    screenMargin,
+    disabledOpacity,
+  );
+}
+
+/// The colours of a **chrome menu**'s rows, from the palette by the look.
+@immutable
+final class ChromeMenuColors {
+  /// Colours given one by one.
+  const ChromeMenuColors({
+    required this.text,
+    required this.icon,
+    required this.destructive,
+    required this.muted,
+    required this.press,
+    required this.gap,
+    required this.accent,
+  });
+
+  /// The glass menu's: text and icon on surface, the press on surface at
+  /// 6%, the gap a band of on surface at 6%.
+  factory ChromeMenuColors.glass(ChromePalette palette) => ChromeMenuColors(
+    text: palette.onSurface,
+    icon: palette.onSurface,
+    destructive: palette.destructive,
+    muted: palette.onSurfaceMuted,
+    press: palette.onSurface.withAlpha(0x0F),
+    gap: palette.onSurface.withValues(alpha: 0.06),
+    accent: palette.accent,
+  );
+
+  /// The classic popup's: text on surface, icons idle, the press on surface
+  /// at 6%, the gap the separator band.
+  factory ChromeMenuColors.classic(ChromePalette palette) => ChromeMenuColors(
+    text: palette.onSurface,
+    icon: palette.iconActive,
+    destructive: palette.destructive,
+    muted: palette.onSurfaceMuted,
+    press: palette.onSurface.withAlpha(0x0F),
+    gap: Color.alphaBlend(palette.separator, palette.surfaceDim),
+    accent: palette.accent,
+  );
+
+  /// A row's label.
+  final Color text;
+
+  /// A row's icon.
+  final Color icon;
+
+  /// A destructive row's label and icon.
+  final Color destructive;
+
+  /// A subheader, and a page row's value.
+  final Color muted;
+
+  /// The row under a press or a sliding finger.
+  final Color press;
+
+  /// The band of a gap.
+  final Color gap;
+
+  /// A check mark, and a custom row's accent.
+  final Color accent;
+}

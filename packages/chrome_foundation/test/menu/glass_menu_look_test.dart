@@ -2,7 +2,7 @@
 /// opened by a tap or by a press held on the control and slid over the
 /// rows.
 ///
-/// **Seam:** a `GlassMenuAnchor` over a real navigator, read through laid-out
+/// **Seam:** a `ChromeMenuAnchor` in the glass look over a real navigator, read through laid-out
 /// rects and the rows' callbacks; the finger is a `TestGesture`, because the
 /// press that opens the menu also chooses its row.
 library;
@@ -29,7 +29,7 @@ final class _Rig {
   static Future<_Rig> pump(
     WidgetTester tester, {
     ChromeMotionSpeed speed = ChromeMotionSpeed.normal,
-    GlassMenuPlacement placement = GlassMenuPlacement.below,
+    ChromeMenuPlacement placement = GlassMenuLook.hangFrom,
   }) async {
     tester.view
       ..physicalSize = _screen
@@ -38,13 +38,14 @@ final class _Rig {
     underlyingTaps = 0;
     final chosen = <String>[];
     final opens = <bool>[];
-    GlassMenuAction action(String id, {bool enabled = true}) => GlassMenuAction(
-      id: id,
-      label: 'Row $id',
-      icon: const Icon(Icons.settings_outlined),
-      enabled: enabled,
-      onSelected: () => chosen.add(id),
-    );
+    ChromeMenuAction action(String id, {bool enabled = true}) =>
+        ChromeMenuAction(
+          id: id,
+          label: 'Row $id',
+          icon: const Icon(Icons.settings_outlined),
+          enabled: enabled,
+          onSelected: () => chosen.add(id),
+        );
     await tester.pumpWidget(
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
@@ -60,25 +61,27 @@ final class _Rig {
                   ),
                 ),
                 Positioned(
-                  top: placement == GlassMenuPlacement.below ? 30 : null,
-                  bottom: placement == GlassMenuPlacement.above ? 30 : null,
+                  top: placement == GlassMenuLook.hangFrom ? 30 : null,
+                  bottom: placement == GlassMenuLook.standOn ? 30 : null,
                   right: 6,
-                  child: GlassMenuAnchor(
-                    placement: placement,
+                  child: ChromeMenuAnchor(
+                    look: GlassMenuLook(
+                      placement: placement,
+                      content: const SizedBox(width: 46, height: 46),
+                    ),
                     onOpenChanged: opens.add,
                     entries: () => [
                       action('a'),
                       action('b'),
-                      const GlassMenuEntry.gap(),
+                      const ChromeMenuEntry.gap(),
                       action('off', enabled: false),
                     ],
-                    content: const SizedBox(width: 46, height: 46),
                     child: Builder(
-                      builder: (context) => GlassMenuTrigger(
+                      builder: (context) => ChromeMenuTrigger(
                         child: GestureDetector(
                           key: _triggerKey,
                           behavior: HitTestBehavior.opaque,
-                          onTap: () => GlassMenuAnchor.of(context).open(),
+                          onTap: () => ChromeMenuAnchor.of(context).open(),
                           child: const SizedBox(width: 46, height: 46),
                         ),
                       ),
@@ -115,7 +118,7 @@ final class _Rig {
       tester.getCenter(find.byKey(_triggerKey)),
     );
     await tester.pump(
-      GlassMenuTrigger.holdDuration + const Duration(milliseconds: 10),
+      ChromeMenuTrigger.holdDuration + const Duration(milliseconds: 10),
     );
     await settle();
     return gesture;
@@ -158,7 +161,7 @@ void main() {
     });
   });
 
-  group('GlassMenuAnchor', () {
+  group('the glass look', () {
     testWidgets('a tap opens the rows in the chrome text; a row closes the '
         'menu and runs once', (tester) async {
       final rig = await _Rig.pump(tester);
@@ -166,7 +169,7 @@ void main() {
       await rig.tapTrigger();
       expect(rig.isOpen, isTrue);
       expect(rig.opens, [true]);
-      expectChromeText(tester, within: find.byType(GlassMenuRow).first);
+      expectChromeText(tester, within: find.byType(ChromeMenuRow).first);
 
       await tester.tap(rig.row('a'));
       await rig.settle();
@@ -192,7 +195,7 @@ void main() {
     });
 
     testWidgets('a menu above its control stands on it', (tester) async {
-      final rig = await _Rig.pump(tester, placement: GlassMenuPlacement.above);
+      final rig = await _Rig.pump(tester, placement: GlassMenuLook.standOn);
       final trigger = tester.getRect(find.byKey(_triggerKey));
 
       await rig.tapTrigger();
@@ -204,8 +207,8 @@ void main() {
 
     testWidgets('a burst of opens opens one menu', (tester) async {
       final rig = await _Rig.pump(tester);
-      final anchor = tester.state<GlassMenuAnchorState>(
-        find.byType(GlassMenuAnchor),
+      final anchor = tester.state<ChromeMenuAnchorState>(
+        find.byType(ChromeMenuAnchor),
       );
 
       for (var i = 0; i < 5; i++) {
@@ -374,7 +377,7 @@ void main() {
       );
       await gesture.moveBy(const Offset(-40, 0));
       await tester.pump(
-        GlassMenuTrigger.holdDuration + const Duration(milliseconds: 50),
+        ChromeMenuTrigger.holdDuration + const Duration(milliseconds: 50),
       );
       await gesture.up();
       await rig.settle();

@@ -51,7 +51,10 @@ abstract final class ChromeMenuGesture {
     effect: ChromeMenuEffect.close(),
   );
 
-  static ChromeMenuStep _open(ChromeMenuPhase$Open open, ChromeMenuEvent event) {
+  static ChromeMenuStep _open(
+    ChromeMenuPhase$Open open,
+    ChromeMenuEvent event,
+  ) {
     final depth = open.depth;
     ChromeMenuStep pick(ChromeMenuHit hit) => switch (hit) {
       ChromeMenuHit$Action(:final row) => (
@@ -89,9 +92,7 @@ abstract final class ChromeMenuGesture {
         ChromeMenuHit$None() => _stay(open),
         _ => pick(hit),
       },
-      ChromeMenuEvent$Back() when depth > 0 => pick(
-        const ChromeMenuHit.back(),
-      ),
+      ChromeMenuEvent$Back() when depth > 0 => pick(const ChromeMenuHit.back()),
       ChromeMenuEvent$Back() ||
       ChromeMenuEvent$AnchorAgain() ||
       ChromeMenuEvent$Outside() ||

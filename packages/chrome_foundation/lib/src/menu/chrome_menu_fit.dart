@@ -118,7 +118,8 @@ abstract final class ChromeMenuFit {
       true when roomOf(other) >= size.height => other,
       true => roomOf(preferred) >= roomOf(other) ? preferred : other,
     };
-    final height = math.max(0.0, math.min(size.height, roomOf(side)));
+    final room = roomOf(side);
+    final height = math.min(size.height, math.max(room, 0).toDouble());
     final top = switch (side) {
       ChromeMenuSide.below => math.max(bounds.top, edgeOf(side)),
       ChromeMenuSide.above => math.min(bounds.bottom, edgeOf(side)) - height,
@@ -133,7 +134,16 @@ abstract final class ChromeMenuFit {
       ChromeMenuAlign.start when rtl => anchor.right - width,
       ChromeMenuAlign.start => anchor.left,
     };
-    final fitted = left.clamp(bounds.left, bounds.right - width);
+    // A menu lined up with an edge of a control near the screen's edge keeps
+    // that edge: it goes no further out than the control itself.
+    final edged = placement.align != ChromeMenuAlign.center;
+    final minLeft = edged ? math.min(bounds.left, anchor.left) : bounds.left;
+    final maxRight = edged
+        ? math.max(bounds.right, anchor.right)
+        : bounds.right;
+    final fitted = left
+        .clamp(minLeft, math.max(minLeft, maxRight - width))
+        .toDouble();
     return (rect: Rect.fromLTWH(fitted, top, width, height), side: side);
   }
 }
