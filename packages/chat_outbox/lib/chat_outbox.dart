@@ -35,6 +35,7 @@ export 'src/message/outgoing_status.dart';
 export 'src/outbox/chat_outbox.dart';
 export 'src/outbox/outgoing_cancel.dart';
 export 'src/outbox/outgoing_position_store.dart';
+export 'src/outbox/outgoing_receipts.dart';
 export 'src/outbox/outgoing_retry.dart';
 export 'src/send/outgoing_clock.dart';
 export 'src/send/outgoing_message_sender.dart';
