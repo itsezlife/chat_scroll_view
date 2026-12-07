@@ -87,7 +87,10 @@ CREATE TABLE IF NOT EXISTS catch_up_cursors (
 
 -- The device's place in the account's update log: one row at most, none
 -- before the first sync and after a reset. Written in the same transaction
--- as the changes it vouches for.
+-- as the changes it vouches for. The generated table class is
+-- `SyncStateTable`, not drift's default `SyncState`: that name is the sync
+-- domain's (`content_model`), and a library importing both would have to
+-- hide one.
 CREATE TABLE IF NOT EXISTS sync_state (
     -- Always 0: the table holds one row.
     id INTEGER NOT NULL PRIMARY KEY CHECK (id = 0),
@@ -95,7 +98,7 @@ CREATE TABLE IF NOT EXISTS sync_state (
     pts INTEGER NOT NULL CHECK (pts >= 0),
     -- The server's time at that place.
     server_date INTEGER NOT NULL
-) STRICT AS SyncStateRow;
+) STRICT AS "SyncStateRow/SyncStateTable";
 
 -- The chat list: one summary per chat, as the server reports it. Read whole
 -- and ordered on the device by the summary's own order (pinned rank, then

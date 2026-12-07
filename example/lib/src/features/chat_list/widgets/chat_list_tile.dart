@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
+import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:content_model/content_model.dart' show ChatSummary;
 import 'package:flutter/material.dart';
 
@@ -90,6 +91,31 @@ final class ChatListEntry {
     this.kind = ChatKind.standard,
     DemoChatRights? rights,
   }) : _rights = rights;
+
+  /// The entry of a chat the server listed that the demo has none of (a
+  /// backend's chat): its id, title and kind from [summary], an avatar fill
+  /// picked by its id.
+  factory ChatListEntry.ofSummary(ChatSummary summary) => ChatListEntry(
+    id: summary.chat.value,
+    title: summary.title,
+    preview: '',
+    time: '',
+    color: _fills[summary.chat.value.hashCode % _fills.length],
+    kind: switch (summary.kind) {
+      model.ChatKind.direct => ChatKind.privateChat,
+      model.ChatKind.group => ChatKind.group,
+      model.ChatKind.channel => ChatKind.channel,
+    },
+  );
+
+  static const List<Color> _fills = [
+    Color(0xFF5E9E8A),
+    Color(0xFF8A6AA6),
+    Color(0xFF5A8FD6),
+    Color(0xFFA66A6A),
+    Color(0xFF6A9EA6),
+    Color(0xFFA6866A),
+  ];
 
   /// The chat's id, on its diagnostics events.
   final String id;

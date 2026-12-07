@@ -9,50 +9,60 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:flutter/widgets.dart' show AppLifecycleListener;
 
-/// The demo account kept current by account sync: the [engine] over the
-/// demo server's update [log] and the app database's account cache, the
-/// headless [chatList], and the outbox's [receipts] (echoes, the second
-/// check).
+/// The account kept current by account sync: the [engine] over a server's
+/// update log ([SyncSource]: the demo server's [log], or the backend's) and
+/// the app database's account cache, the headless [chatList], and the
+/// outbox's [receipts] (echoes, the second check).
 ///
 /// The host's inputs to the engine are fed here: the app's visibility
-/// (`AppLifecycleListener`) is the engine's foreground, and the demo
-/// server's link coming back is the live feed's resubscribe, which is the
-/// engine's reconnect.
+/// (`AppLifecycleListener`) is the engine's foreground; the live feed's
+/// resubscribe, the source's own, is the engine's reconnect.
 ///
 /// ## Send while away
 ///
-/// [sendWhileAway] is the debug check of what the app missed: at the next
-/// hide of the app the live feed is lost (as a phone's socket dies in the
-/// background) and a peer posts into the account's chats a moment later,
-/// one message at a time; at the next show the feed is back. The chat
-/// list and an open chat then catch up from the log, not from the feed.
-/// With the server cut off (offline, or the debug panel's cut) the feed is
-/// down already: the peer posts at once.
-final class DemoAccountSync {
-  /// Keeps [store] equal to [log] under [policy], showing Updating on
-  /// [connection]; [outbox]'s messages get their receipts.
-  DemoAccountSync({
-    required this.log,
+/// With the demo server's [log], [sendWhileAway] is the debug check of what
+/// the app missed: at the next hide of the app the live feed is lost (as a
+/// phone's socket dies in the background) and a peer posts into the
+/// account's chats a moment later, one message at a time; at the next show
+/// the feed is back. The chat list and an open chat then catch up from the
+/// log, not from the feed. With the server cut off (offline, or the debug
+/// panel's cut) the feed is down already: the peer posts at once. A real
+/// backend has no such switch: [canSendWhileAway] is false.
+final class AccountSync {
+  /// Keeps [store] equal to [source] under [policy], showing Updating on
+  /// [connection]; [outbox]'s messages get their receipts. [chatBoxes]
+  /// catches each cached chat up on its own when the log answers too long
+  /// (the engine's chat-box tier). [log] is the demo server's update log
+  /// when [source] is it.
+  AccountSync({
+    required SyncSource source,
     required SyncStore store,
     required ChatOutbox<Object?> outbox,
+    this.log,
+    this.chatBoxes,
     ConnectionMonitor? connection,
     SyncPolicy policy = SyncPolicy.mobile,
     this.awayDelay = const Duration(seconds: 1),
     this.awayPace = const Duration(milliseconds: 300),
   }) {
     engine = SyncEngine(
-      source: log,
+      source: source,
       store: store,
       policy: policy,
       connection: connection,
+      chatBoxes: chatBoxes,
     );
-    chatList = ChatList(engine: engine, store: store, source: log);
+    chatList = ChatList(engine: engine, store: store, source: source);
     receipts = OutgoingReceipts(outbox);
     _$stopReceipts = receipts.follow(engine);
   }
 
-  /// The demo server's update log.
-  final DemoUpdateLog log;
+  /// The demo server's update log; null for another source.
+  final DemoUpdateLog? log;
+
+  /// The engine's chat-box tier, which an open chat follows too; null
+  /// without one.
+  final MessageCatchUp? chatBoxes;
 
   /// How long after the hide the peer starts posting, for [sendWhileAway].
   final Duration awayDelay;
@@ -102,13 +112,18 @@ final class DemoAccountSync {
         },
       );
 
+  /// Whether [sendWhileAway] can act: the source is the demo server's log.
+  bool get canSendWhileAway => log != null;
+
   /// Arms [count] peer posts for the app's next stay in the background,
   /// with the live feed lost meanwhile; posts at once when the server is
-  /// cut off. A later call replaces an armed one.
+  /// cut off. A later call replaces an armed one. Nothing without the demo
+  /// server's [log].
   void sendWhileAway(int count) {
-    if (_$disposed || count < 1) return;
+    final log = this.log;
+    if (_$disposed || count < 1 || log == null) return;
     if (!log.reachable) {
-      _post(count);
+      _post(log, count);
       return;
     }
     _$awayPosts = count;
@@ -119,23 +134,23 @@ final class DemoAccountSync {
 
   void _onHide() {
     engine.foregroundChanged(foreground: false);
-    if (_$awayPosts case final count?) {
+    if ((_$awayPosts, log) case (final count?, final log?)) {
       _$awayPosts = null;
       _$awayLost = true;
       log.feedLost();
-      _$timers.add(Timer(awayDelay, () => _post(count)));
+      _$timers.add(Timer(awayDelay, () => _post(log, count)));
     }
   }
 
   void _onShow() {
     if (_$awayLost) {
       _$awayLost = false;
-      log.feedBack();
+      log?.feedBack();
     }
     engine.foregroundChanged(foreground: true);
   }
 
-  void _post(int count) {
+  void _post(DemoUpdateLog log, int count) {
     final chats = log.directory.toList();
     if (chats.isEmpty) return;
     for (var i = 0; i < count; i++) {

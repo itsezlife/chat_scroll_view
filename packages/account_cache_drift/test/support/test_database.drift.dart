@@ -12,7 +12,7 @@ abstract class $TestDatabase extends i0.GeneratedDatabase {
   late final i2.CompleteSpans completeSpans = i2.CompleteSpans(this);
   late final i2.ChatBounds chatBounds = i2.ChatBounds(this);
   late final i2.CatchUpCursors catchUpCursors = i2.CatchUpCursors(this);
-  late final i2.SyncState syncState = i2.SyncState(this);
+  late final i2.SyncStateTable syncStateTable = i2.SyncStateTable(this);
   late final i2.ChatSummaries chatSummaries = i2.ChatSummaries(this);
   @override
   Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
@@ -25,7 +25,7 @@ abstract class $TestDatabase extends i0.GeneratedDatabase {
     completeSpans,
     chatBounds,
     catchUpCursors,
-    syncState,
+    syncStateTable,
     chatSummaries,
   ];
 }
@@ -43,8 +43,8 @@ class $TestDatabaseManager {
       i2.$ChatBoundsTableManager(_db, _db.chatBounds);
   i2.$CatchUpCursorsTableManager get catchUpCursors =>
       i2.$CatchUpCursorsTableManager(_db, _db.catchUpCursors);
-  i2.$SyncStateTableManager get syncState =>
-      i2.$SyncStateTableManager(_db, _db.syncState);
+  i2.$SyncStateTableTableManager get syncStateTable =>
+      i2.$SyncStateTableTableManager(_db, _db.syncStateTable);
   i2.$ChatSummariesTableManager get chatSummaries =>
       i2.$ChatSummariesTableManager(_db, _db.chatSummaries);
 }

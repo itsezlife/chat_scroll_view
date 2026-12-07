@@ -9,6 +9,11 @@ package is pre-1.0.
 
 ### Changed
 
+- The generated table class of `sync_state` is `SyncStateTable` (the
+  accessor `syncStateTable`, the companion `SyncStateTableCompanion`), no
+  longer `SyncState`, which is the sync domain's name in `content_model`: a
+  library that imports both no longer hides one. The SQL table and the
+  schema are unchanged, so no migration step.
 - Renamed from `message_cache_drift`: it holds the chat list and the sync
   state as well as the messages. Imports move to
   `package:account_cache_drift/account_cache_drift.dart`, the tables'

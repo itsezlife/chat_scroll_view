@@ -3,7 +3,7 @@
 /// check), the chat list keeps the server's counters, and "send while
 /// away" is caught up from the log when the app comes back.
 ///
-/// **Seam:** `DemoAccountSync` over the demo server's update log and the
+/// **Seam:** `AccountSync` over the demo server's update log and the
 /// fake account cache, with a `DemoOutbox` chat bound to a generated
 /// source; the app's visibility through the test binding's lifecycle.
 library;
@@ -14,7 +14,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_d
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
-import 'package:chat_scroll_view_example/src/features/chat/sync/demo_account_sync.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/demo_update_log.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -31,7 +31,7 @@ void main() {
   late DemoChatServer server;
   late DemoOutbox demo;
   late DemoUpdateLog log;
-  late DemoAccountSync sync;
+  late AccountSync sync;
   late GeneratedChatDataSource source;
 
   setUp(() async {
@@ -56,7 +56,8 @@ void main() {
       shippedCount: _history,
       latency: Duration.zero,
     );
-    sync = DemoAccountSync(
+    sync = AccountSync(
+      source: log,
       log: log,
       store: FakeSyncStore(),
       outbox: demo.outbox,

@@ -21,7 +21,7 @@ flutter run --dart-define-from-file=config/development.supabase.json
 1. `supabase link --project-ref <ref>`
 2. `supabase db push`
 3. Apply seed SQL on the target database (or run generator + push seeds)
-4. `supabase functions deploy load_chats load_chat load_messages send_message edit_message delete_message changes_since get_read_state update_read_state get_state get_difference load_dialogs get_peer_dialogs`
+4. `supabase functions deploy load_chats load_chat load_messages send_message edit_message delete_message changes_since get_read_state update_read_state get_state get_difference load_dialogs get_peer_dialogs` (the account sync functions verify the caller's JWT: keep `verify_jwt` on)
 5. Seed order: `seed.sql` (disables last-message trigger) → `demo_messages.sql` → `chat_last_message_backfill.sql` (backfill + re-enable trigger) → `sync_demo.sql` (the second user and the other chats)
 6. Enable Realtime for `public.messages`, `public.chat_read_state` and `public.user_updates` if not already published
 7. Turn on anonymous sign-ins (Authentication → Sign In / Providers); `config.toml` does it locally
@@ -304,6 +304,35 @@ foreground.
 `purge_user_updates(keep interval default '30 days')` drops older log rows
 and raises each user's `purged_pts` to the newest one it dropped; a device
 behind that gets too long. Schedule it daily (pg_cron).
+
+### The app's client
+
+The example app follows this log with `CHAT_SOURCE=backend`
+(`example/lib/src/features/chat/sync/backend/`):
+
+| Step | What the app does |
+| --- | --- |
+| first launch | `signInAnonymously()`, then `join_demo({ p_as_user: 1 })` (on `user_taken`, `join_demo()` for a guest); the user id is kept on the device, the session by the Supabase client |
+| launch | the cached chat list shows; with a stored state, `get_difference` with `total_limit` 5000 on Wi-Fi, 1000 otherwise; without one, `load_dialogs` and its `state` |
+| live | Realtime `INSERT` on `user_updates`, `user_id=eq.<user id>`; a row that does not follow the device's `pts` waits 1 s for the missing ones, then `get_difference` |
+| resubscribe, foreground | `get_difference` |
+| `too_long` | `load_dialogs` (first page), then `changes_since` for every cached chat; no cached row is dropped |
+| unknown chat | `get_peer_dialogs` |
+| read mark | `read_history` (held a few seconds, the highest sent) |
+| send, edit, delete | the older chat functions, `sender_id` the joined user |
+
+Every answer is decoded strictly (a missing field or a wrong type fails the
+sync, which tries again later); an update `kind` the app does not know
+still moves its `pts`. The counters an update carries are taken as they
+are. The app derives only what the wire does not carry: a message's
+preview line, `muted` from `muted_until`, an avatar version from the
+picture's address, and no unread reactions.
+
+What is left on the server for the app: the chat functions (`send_message`,
+`edit_message`, `delete_message`, `load_chat`, `load_messages`,
+`get_read_state`, `changes_since`) still take `sender_id` / `user_id` in
+the body with the service role, so they trust the app to name its own
+user; moving them to the caller's session (`auth.uid()`) is the next step.
 
 ## Keys
 

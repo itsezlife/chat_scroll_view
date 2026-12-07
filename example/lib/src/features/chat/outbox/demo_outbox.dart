@@ -103,8 +103,10 @@ final class DemoOutbox {
           chat(cancelled.message.chatId)._onCancelled(cancelled),
       onItemDropped: (dropped) =>
           chat(dropped.message.chatId)._onItemDropped(dropped),
-      onStatusChanged: (message) =>
-          chat(message.chatId)._onStatusChanged(message),
+      onStatusChanged: (message) {
+        _noteStatus(message);
+        chat(message.chatId)._onStatusChanged(message);
+      },
       localKeyOf: localKeyOf,
       undecodableRowOf: (message) =>
           chat(message.chatId)._undecodableRow(message),
@@ -319,15 +321,46 @@ final class DemoOutbox {
     return item;
   }
 
+  // --- Chat list marks -------------------------------------------------------
+
+  /// The statuses of the messages on their way or failed, by chat, as the
+  /// outbox last reported them; sent and cancelled ones leave.
+  final Map<ChatId, Map<ClientMessageId, OutgoingStatus>> _$unsent = {};
+  final ValueNotifier<int> _$unsentRevision = ValueNotifier(0);
+
+  void _noteStatus(OutgoingMessage message) {
+    final chat = _$unsent.putIfAbsent(message.chatId, () => {});
+    switch (message.status) {
+      case OutgoingStatus$Sent() || OutgoingStatus$Cancelled():
+        if (chat.remove(message.clientMessageId) == null) return;
+      case final status:
+        chat[message.clientMessageId] = status;
+    }
+    if (!_$disposed) _$unsentRevision.value++;
+  }
+
+  /// What the chat list marks [chatId]'s own top message with while the
+  /// outbox holds a message of it that is not sent: failed when one
+  /// failed, else on its way; null when none is held. Known from each
+  /// message's first status change this run.
+  OutgoingStatus? unsentStatusOf(String chatId) {
+    final statuses = _$unsent[ChatId(chatId)]?.values ?? const [];
+    return statuses.whereType<OutgoingStatus$Failed>().firstOrNull ??
+        statuses.firstOrNull;
+  }
+
+  /// Notifies when [unsentStatusOf] may answer otherwise.
+  Listenable get unsentChanges => _$unsentRevision;
+
   /// The account sync the demo chats follow, once [followSync] set it.
   SyncEngine? _$sync;
   OutgoingReceipts? _$receipts;
 
-  /// Account sync drives the demo chats from here on: a chat bound after
+  /// Account sync drives the chats from here on: a demo chat bound after
   /// this call follows [engine]'s committed changes of it (new messages,
   /// deletes, reads elsewhere, a history too long) instead of the server's
-  /// deliveries, and its marks read [receipts]' read point. The backend's
-  /// chat is not affected. Called once, before the first chat is bound.
+  /// deliveries, and every chat's marks, the backend's included, read
+  /// [receipts]' read point. Called once, before the first chat is bound.
   void followSync(SyncEngine engine, OutgoingReceipts receipts) {
     _$sync = engine;
     _$receipts = receipts;
@@ -345,6 +378,7 @@ final class DemoOutbox {
     await edits.dispose();
     await outbox.dispose();
     server.dispose();
+    _$unsentRevision.dispose();
   }
 }
 
@@ -552,14 +586,15 @@ final class DemoOutboxChat {
         // the message cache keeps the server's version until it applies it.
         backend.showsUnconfirmed = (message) =>
             _owner.edits.isPending(chatId, _targetOf(message.id));
-        // The echo of a message still on its way is the outbox's to place.
-        backend.isPendingSend = (clientMessageId) =>
-            switch (_$statuses[clientMessageId]) {
-              null ||
-              OutgoingStatus$Sent() ||
-              OutgoingStatus$Cancelled() => false,
-              _ => true,
-            };
+        // The echo of a message still on its way is the outbox's to place:
+        // the history leaves a row the outbox holds (its identity) to it.
+        // The others' read point comes from account sync's receipts.
+        if (_owner._$receipts case final receipts?) {
+          _$deliveryChanges = Listenable.merge([
+            _$statusRevision,
+            receipts.readPointOf(chatId),
+          ]);
+        }
       }
       for (final message in await _outbox.pendingFor(chatId)) {
         _$statuses.putIfAbsent(message.clientMessageId, () => message.status);
@@ -1399,16 +1434,18 @@ final class DemoOutboxChat {
   DemoDelivery? deliveryOf(int id) {
     final status = _outboxStatusAt(id);
     if (status == null) return null;
-    // The backend tells no peer's read point to this client.
-    final isRead =
-        _$backend == null &&
-        switch (_owner._$receipts) {
-          final receipts? when _$stopSync != null => receipts.isRead(
-            chatId,
-            serverIdOf(id),
-          ),
-          _ => (_owner.server.readUpTo(chatId).value ?? -1) >= serverIdOf(id),
-        };
+    // The others' read point: account sync's receipts for a chat on it
+    // (the backend's chat numbers its rows as the server does), else the
+    // in-process server's; the backend without account sync tells none.
+    final isRead = switch ((_owner._$receipts, _$backend)) {
+      (final receipts?, _?) => receipts.isRead(chatId, id),
+      (final receipts?, null) when _$stopSync != null => receipts.isRead(
+        chatId,
+        serverIdOf(id),
+      ),
+      (_, _?) => false,
+      _ => (_owner.server.readUpTo(chatId).value ?? -1) >= serverIdOf(id),
+    };
     return DemoDelivery.of(
       DeliveryMark.of(
         status,

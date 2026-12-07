@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- `ChatListView.padding`: room kept around the rows inside the scroll view
+  (a host's glass header and the safe insets), which the rows scroll under.
+  Zero by default: existing hosts see no change.
 - The chat list's skin over `content_model`'s headless `ChatList`.
   `ChatListController` shows one folder (`showFolder`), keeps the archive
   apart for the main folder's archive row, reads the device's copy first

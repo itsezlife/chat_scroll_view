@@ -58,6 +58,7 @@ class ChatListView extends StatefulWidget {
     this.emptyBuilder,
     this.scrollController,
     this.loadAhead = 10,
+    this.padding = EdgeInsets.zero,
     super.key,
   });
 
@@ -97,6 +98,10 @@ class ChatListView extends StatefulWidget {
 
   /// How many rows before the end the next page is asked.
   final int loadAhead;
+
+  /// Room kept around the rows inside the scroll view: a host's glass
+  /// header and the safe insets, which the rows scroll under.
+  final EdgeInsets padding;
 
   @override
   State<ChatListView> createState() => _ChatListViewState();
@@ -278,64 +283,75 @@ class _ChatListViewState extends State<ChatListView>
           return CustomScrollView(
             controller: widget.scrollController,
             slivers: [
-              SliverFixedExtentList(
-                itemExtent: extent,
-                delegate: SliverChildBuilderDelegate(
-                  (context, index) {
-                    _askMore(index, _keys.length);
-                    final ghosts = _motion.ghostsAt(index);
-                    final key = index < _keys.length ? _keys[index] : null;
-                    return Stack(
-                      key: switch (key) {
-                        final key? => ValueKey<Object>(key),
-                        null => null,
-                      },
-                      clipBehavior: Clip.none,
-                      children: [
-                        for (final ghost in ghosts)
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            top: (ghost.slot - index) * extent,
-                            height: extent,
-                            child: IgnorePointer(
-                              child: ExcludeSemantics(
-                                child: _rowOf(context, ghost.item, now, growth),
-                              ),
-                            ),
-                          ),
-                        if (key != null)
-                          Positioned.fill(
-                            child: Transform.translate(
-                              offset: Offset(
-                                0,
-                                _motion.offsetOf(key, t) * extent,
-                              ),
-                              child: Opacity(
-                                opacity: _motion.opacityOf(key, t),
-                                child: _rowOf(
-                                  context,
-                                  _items[key]!,
-                                  now,
-                                  growth,
+              SliverPadding(
+                padding: widget.padding.copyWith(bottom: 0),
+                sliver: SliverFixedExtentList(
+                  itemExtent: extent,
+                  delegate: SliverChildBuilderDelegate(
+                    (context, index) {
+                      _askMore(index, _keys.length);
+                      final ghosts = _motion.ghostsAt(index);
+                      final key = index < _keys.length ? _keys[index] : null;
+                      return Stack(
+                        key: switch (key) {
+                          final key? => ValueKey<Object>(key),
+                          null => null,
+                        },
+                        clipBehavior: Clip.none,
+                        children: [
+                          for (final ghost in ghosts)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              top: (ghost.slot - index) * extent,
+                              height: extent,
+                              child: IgnorePointer(
+                                child: ExcludeSemantics(
+                                  child: _rowOf(
+                                    context,
+                                    ghost.item,
+                                    now,
+                                    growth,
+                                  ),
                                 ),
                               ),
                             ),
-                          ),
-                      ],
-                    );
-                  },
-                  childCount: slots,
-                  findChildIndexCallback: (key) => switch (key) {
-                    ValueKey<Object>(:final value) => _indexOf(value),
-                    _ => null,
-                  },
+                          if (key != null)
+                            Positioned.fill(
+                              child: Transform.translate(
+                                offset: Offset(
+                                  0,
+                                  _motion.offsetOf(key, t) * extent,
+                                ),
+                                child: Opacity(
+                                  opacity: _motion.opacityOf(key, t),
+                                  child: _rowOf(
+                                    context,
+                                    _items[key]!,
+                                    now,
+                                    growth,
+                                  ),
+                                ),
+                              ),
+                            ),
+                        ],
+                      );
+                    },
+                    childCount: slots,
+                    findChildIndexCallback: (key) => switch (key) {
+                      ValueKey<Object>(:final value) => _indexOf(value),
+                      _ => null,
+                    },
+                  ),
                 ),
               ),
               if (state.isFailed && data.loaded)
                 SliverToBoxAdapter(
                   child: _RetryRow(onRetry: widget.controller.loadMore),
                 ),
+              SliverToBoxAdapter(
+                child: SizedBox(height: widget.padding.bottom),
+              ),
             ],
           );
         },

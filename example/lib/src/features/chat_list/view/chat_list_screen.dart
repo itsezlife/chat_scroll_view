@@ -1,19 +1,38 @@
 import 'dart:async';
 
+import 'package:chat_outbox/chat_outbox.dart'
+    show OutgoingStatus, OutgoingStatus$Failed;
 import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_tile.dart';
-import 'package:chat_ui/chat_ui.dart' show ConnectionStatusLine, HeldOpen;
+import 'package:chat_ui/chat_ui.dart'
+    show
+        ChatDeliveryMark,
+        ChatListController,
+        ChatListView,
+        ConnectionStatusLine,
+        HeldOpen;
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:collection/collection.dart';
 import 'package:content_model/content_model.dart'
-    show ChatSummary, ConnectionStatus;
+    show ChatList, ChatSummary, ConnectionStatus;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
 /// The page a chat is opened from: a list of chats, each pushing [chat] with
 /// a [ChatPageRoute].
+///
+/// With account sync ([chatList]) the rows are the chat list's own skin
+/// (`ChatListView` over a `ChatListController`): the chats the sync keeps,
+/// in their order, with their counters, drafts, pinned marks and the marks
+/// of the user's own top message (the outbox's clock or failed mark while
+/// it holds an unsent message of the chat, [unsentStatusOf]; else sent or
+/// read by the others' read mark). A row opens the demo entry of its chat
+/// (its kind and rights), or, for a chat the demo has no entry of (a
+/// backend's), an entry made from its summary. Without account sync the
+/// rows are the demo [entries] as they are.
 ///
 /// Every row opens the same demo chat as its entry's [ChatListEntry.kind]
 /// (private, saved messages, group, channel), which weighs what its media
@@ -33,14 +52,22 @@ class ChatListScreen extends StatefulWidget {
     this.entries = demoEntries,
     this.connection,
     this.settings,
-    this.summaries,
+    this.chatList,
+    this.unsentStatusOf,
+    this.unsentChanges,
     super.key,
   });
 
-  /// The chats as account sync keeps them: a row whose entry has a summary
-  /// here shows its newest message, its time and its unread count. The
-  /// rows keep the entries' order. Null shows the entries as they are.
-  final ValueListenable<List<ChatSummary>>? summaries;
+  /// The chats as account sync keeps them; null shows the [entries] as
+  /// they are.
+  final ChatList? chatList;
+
+  /// The status of an unsent message the outbox holds for a chat (by its
+  /// id), for the mark of the chat's own top message; null for none.
+  final OutgoingStatus? Function(String chatId)? unsentStatusOf;
+
+  /// Notifies when [unsentStatusOf] may answer otherwise.
+  final Listenable? unsentChanges;
 
   /// Key of the settings button, for a test to tap.
   static const ValueKey<String> settingsKey = ValueKey<String>(
@@ -143,35 +170,71 @@ class _ChatListScreenState extends State<ChatListScreen> {
   /// One page from the header at a time.
   final HeaderTapGuard _guard = HeaderTapGuard();
 
+  /// The chat list's controller, with account sync.
+  ChatListController? _controller;
+
+  @override
+  void initState() {
+    super.initState();
+    if (widget.chatList case final list?) {
+      final controller = _controller = ChatListController(list: list);
+      unawaited(controller.load());
+    }
+  }
+
   @override
   void dispose() {
+    _controller?.dispose();
     _opens.dispose();
     super.dispose();
   }
 
-  void _open(ChatListEntry entry) => unawaited(
-    _opens.push(
-      Navigator.of(context),
-      ChatPageRoute<void>(builder: (context) => widget.chat(context, entry)),
-    ),
+  Future<void>? _open(ChatListEntry entry) => _opens.push(
+    Navigator.of(context),
+    ChatPageRoute<void>(builder: (context) => widget.chat(context, entry)),
   );
 
-  Widget _list(
-    BuildContext context,
-    Map<String, ChatSummary> summaries,
-  ) => ListView.builder(
-    padding: EdgeInsets.only(
-      top: MediaQuery.viewPaddingOf(context).top + GlassHeaderMetrics.barHeight,
-      bottom: MediaQuery.viewPaddingOf(context).bottom,
-    ),
+  // The demo entry of [summary]'s chat, or one made from the summary.
+  ChatListEntry _entryOf(ChatSummary summary) =>
+      widget.entries.firstWhereOrNull(
+        (entry) => entry.id == summary.chat.value,
+      ) ??
+      ChatListEntry.ofSummary(summary);
+
+  EdgeInsets _padding(BuildContext context) => EdgeInsets.only(
+    top: MediaQuery.viewPaddingOf(context).top + GlassHeaderMetrics.barHeight,
+    bottom: MediaQuery.viewPaddingOf(context).bottom,
+  );
+
+  Widget _entries(BuildContext context) => ListView.builder(
+    padding: _padding(context),
     itemCount: widget.entries.length,
     itemBuilder: (context, index) => ChatListTile(
       key: ChatListScreen.tileKey(index),
       entry: widget.entries[index],
-      summary: summaries[widget.entries[index].id],
-      onTap: () => _open(widget.entries[index]),
+      onTap: () => unawaited(_open(widget.entries[index])),
     ),
   );
+
+  Widget _synced(BuildContext context, ChatListController controller) =>
+      ListenableBuilder(
+        listenable: widget.unsentChanges ?? const _Silent(),
+        builder: (context, _) => ChatListView(
+          controller: controller,
+          padding: _padding(context),
+          onOpen: (summary) => _open(_entryOf(summary)),
+          deliveryOf: switch (widget.unsentStatusOf) {
+            final unsentOf? => (summary) => switch (unsentOf(
+              summary.chat.value,
+            )) {
+              OutgoingStatus$Failed() => ChatDeliveryMark.failed,
+              null => null,
+              _ => ChatDeliveryMark.sending,
+            },
+            null => null,
+          },
+        ),
+      );
 
   @override
   Widget build(BuildContext context) {
@@ -188,14 +251,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: switch (widget.summaries) {
-                final summaries? => ValueListenableBuilder(
-                  valueListenable: summaries,
-                  builder: (context, chats, _) => _list(context, {
-                    for (final summary in chats) summary.chat.value: summary,
-                  }),
-                ),
-                null => _list(context, const {}),
+              child: switch (_controller) {
+                final controller? => _synced(context, controller),
+                null => _entries(context),
               },
             ),
             Positioned(
@@ -238,4 +296,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
       ),
     );
   }
+}
+
+// A listenable that never notifies, for a list without an outbox to follow.
+final class _Silent implements Listenable {
+  const _Silent();
+
+  @override
+  void addListener(VoidCallback listener) {}
+
+  @override
+  void removeListener(VoidCallback listener) {}
 }

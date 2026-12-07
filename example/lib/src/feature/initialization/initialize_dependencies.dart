@@ -37,7 +37,11 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connectio
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
-import 'package:chat_scroll_view_example/src/features/chat/sync/demo_account_sync.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/account_cache_owner.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_session.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/supabase_backend_transport.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/demo_update_log.dart';
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
@@ -494,106 +498,33 @@ _dependencySteps = <String, _InitializationStep>{
       (connection) => connection.dispose(),
     );
   },
-  // The demo chats on account sync: the demo server's update log, the
-  // engine over the app database's account cache (the disposal group: rows,
-  // chat list, cursor), the chat list from the device first, and the
-  // outbox's receipts. The app's visibility is the engine's foreground and
-  // the server's link coming back its reconnect. The backend's account
-  // sync is a later step's (its catch-up below stays until then).
+  // Account sync: the engine over the app database's account cache (the
+  // disposal group: rows, chat list, cursor), the chat list from the device
+  // first, and the outbox's receipts. The log is the backend's with
+  // CHAT_SOURCE=backend (its Realtime feed, the session's user), else the
+  // demo server's in-process one. The app's visibility is the engine's
+  // foreground and the live feed's resubscribe its reconnect. A cache
+  // filled from another log is dropped first.
   'Sync the account': (dependencies, context) async {
     if (!context.environment.accountSync) {
-      dependencies.accountSync = null;
+      dependencies
+        ..accountSync = null
+        ..backendSync = null;
       return;
     }
-    final shipped = await CommentsDataSource.load(
-      tailMedia: DemoMediaMessages.all,
-    );
-    final shippedCount = shipped.shippedCount;
-    shipped.dispose();
-    final now = DateTime.now().toUtc();
-    final log = context.teardowns.own(
-      await DemoUpdateLog.load(
-        server: context.chatServer,
-        chats: [
-          for (final (index, entry) in ChatListScreen.demoEntries.indexed)
-            DemoSyncChat(
-              id: entry.id,
-              title: entry.title,
-              preview: entry.preview,
-              kind: switch (entry.kind) {
-                ChatKind.privateChat ||
-                ChatKind.savedMessages => summary.ChatKind.direct,
-                ChatKind.group => summary.ChatKind.group,
-                ChatKind.channel => summary.ChatKind.channel,
-              },
-              // The entries' own order, newest first.
-              date: now.subtract(Duration(hours: index + 1)),
-            ),
-        ],
-        user: dependencies.outbox.sender,
-        shippedCount: shippedCount,
-        reachable: dependencies.connection.serverReachable,
-        store: dependencies.keyValueStore,
-      ),
-      (log) => log.dispose(),
-    );
-    final sync = context.teardowns.own(
-      DemoAccountSync(
-        log: log,
-        store: DriftSyncStore(dependencies.database),
-        outbox: dependencies.outbox.outbox,
-        connection: dependencies.connection.monitor,
-        policy: AppPlatformPolicy.current().syncPolicy,
-      ),
-      (sync) => sync.dispose(),
-    );
+    final store = DriftSyncStore(dependencies.database);
+    final AccountSync sync;
+    if (DemoConfig.chatSource == 'backend') {
+      sync = await _backendSync(dependencies, context, store);
+    } else {
+      dependencies.backendSync = null;
+      sync = await _demoSync(dependencies, context, store);
+    }
     dependencies.accountSync = sync;
     dependencies.outbox.followSync(sync.engine, sync.receipts);
     // The launch's count cutoff: the larger one on a network the user does
     // not pay for by the byte.
     sync.start(onWifi: context.signals.network.value == NetworkClass.unmetered);
-  },
-  // After each reconnect, and once at launch online, the backend's cached
-  // chats catch up with the server ("Updating"). Only the backend chat has
-  // a server to ask (CHAT_SOURCE=backend); the demo sources keep the acted
-  // catch-up of the connection.
-  'Catch up the message cache': (dependencies, context) {
-    final cache = dependencies.messageCache;
-    if (DemoConfig.chatSource != 'backend') {
-      dependencies.messageCatchUp = null;
-      return;
-    }
-    final catchUp = dependencies.messageCatchUp = MessageCatchUp(
-      cache: cache,
-      server: BackendMessageChanges(
-        invoke: (name, body) => BackendChatDataSource.invokeFunction(
-          Supabase.instance.client,
-          name,
-          body,
-          timeout: const Duration(seconds: 10),
-        ),
-      ),
-    );
-    context.teardowns.add(
-      dependencies.connection.addCatchUp(() async {
-        final List<CachedChatId> chats;
-        try {
-          chats = [
-            for (final chat in await cache.readChats())
-              if (BackendChatDataSource.chatIdOfCache(chat) != null) chat,
-          ];
-        } on Object catch (error, stackTrace) {
-          l.w(
-            'The catch-up could not list the cached chats: $error',
-            stackTrace,
-          );
-          return;
-        }
-        // Outcomes are reported by the catch-up itself (navigation events)
-        // and reach an open chat through its follow.
-        if (chats.isNotEmpty) await catchUp.run(chats);
-      }),
-    );
   },
   // Its budgets follow the memory the platform grants the app (the
   // chat's preset: a quarter of a phone's memory class for stills), read
@@ -870,6 +801,117 @@ _dependencySteps = <String, _InitializationStep>{
     }
   },
 };
+
+// The demo chats' account sync: the demo server's update log over the
+// demo entries, its live feed down while the server link is.
+Future<AccountSync> _demoSync(
+  Dependencies dependencies,
+  InitializationContext context,
+  SyncStore store,
+) async {
+  await AccountCacheOwner.claim(
+    dependencies.keyValueStore,
+    store,
+    AccountCacheOwner.demo,
+  );
+  final shipped = await CommentsDataSource.load(
+    tailMedia: DemoMediaMessages.all,
+  );
+  final shippedCount = shipped.shippedCount;
+  shipped.dispose();
+  final now = DateTime.now().toUtc();
+  final log = context.teardowns.own(
+    await DemoUpdateLog.load(
+      server: context.chatServer,
+      chats: [
+        for (final (index, entry) in ChatListScreen.demoEntries.indexed)
+          DemoSyncChat(
+            id: entry.id,
+            title: entry.title,
+            preview: entry.preview,
+            kind: switch (entry.kind) {
+              ChatKind.privateChat ||
+              ChatKind.savedMessages => summary.ChatKind.direct,
+              ChatKind.group => summary.ChatKind.group,
+              ChatKind.channel => summary.ChatKind.channel,
+            },
+            // The entries' own order, newest first.
+            date: now.subtract(Duration(hours: index + 1)),
+          ),
+      ],
+      user: dependencies.outbox.sender,
+      shippedCount: shippedCount,
+      reachable: dependencies.connection.serverReachable,
+      store: dependencies.keyValueStore,
+    ),
+    (log) => log.dispose(),
+  );
+  return context.teardowns.own<AccountSync>(
+    AccountSync(
+      source: log,
+      log: log,
+      store: store,
+      outbox: dependencies.outbox.outbox,
+      connection: dependencies.connection.monitor,
+      policy: AppPlatformPolicy.current().syncPolicy,
+    ),
+    (sync) => sync.dispose(),
+  );
+}
+
+// The backend's account sync: the session's user's log over the account
+// sync Edge Functions and Realtime. The feed's link is the connection
+// status's (connecting while it is down). When the log answers too long,
+// each cached chat catches up on its own (`changes_since`, the engine's
+// chat-box tier); that is the only place the per-chat catch-up still runs.
+Future<AccountSync> _backendSync(
+  Dependencies dependencies,
+  InitializationContext context,
+  SyncStore store,
+) async {
+  final client = Supabase.instance.client;
+  final transport = SupabaseBackendTransport(client);
+  final session = BackendSession(
+    transport: transport,
+    store: dependencies.keyValueStore,
+  );
+  final source = dependencies.backendSync = context.teardowns
+      .own<BackendSyncSource>(
+        BackendSyncSource(transport: transport, session: session),
+        (source) => source.dispose(),
+      );
+  await AccountCacheOwner.claim(
+    dependencies.keyValueStore,
+    store,
+    AccountCacheOwner(
+      'backend:${DemoConfig.supabaseUrl}',
+      user: await session.storedUserId(),
+    ),
+  );
+  final sync = context.teardowns.own<AccountSync>(
+    AccountSync(
+      source: source,
+      store: store,
+      outbox: dependencies.outbox.outbox,
+      chatBoxes: MessageCatchUp(
+        cache: dependencies.messageCache,
+        server: BackendMessageChanges(
+          invoke: (name, body) => BackendChatDataSource.invokeFunction(
+            client,
+            name,
+            body,
+            timeout: const Duration(seconds: 10),
+          ),
+        ),
+      ),
+      connection: dependencies.connection.monitor,
+      policy: AppPlatformPolicy.current().syncPolicy,
+    ),
+    (sync) => sync.dispose(),
+  );
+  context.teardowns.add(dependencies.connection.followLink(source.live));
+  return sync;
+}
 
 /// How many messages the message cache keeps, tombstones counted, after the
 /// launch's shrink: a few hundred chats read deep, some tens of megabytes.

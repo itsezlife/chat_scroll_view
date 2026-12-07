@@ -18,9 +18,9 @@ mixin $AccountCacheTablesMixin on i0.DatabaseAccessor<i1.GeneratedDatabase> {
   i2.CatchUpCursors get catchUpCursors => i3.ReadDatabaseContainer(
     attachedDatabase,
   ).resultSet<i2.CatchUpCursors>('catch_up_cursors');
-  i2.SyncState get syncState => i3.ReadDatabaseContainer(
+  i2.SyncStateTable get syncStateTable => i3.ReadDatabaseContainer(
     attachedDatabase,
-  ).resultSet<i2.SyncState>('sync_state');
+  ).resultSet<i2.SyncStateTable>('sync_state');
   i2.ChatSummaries get chatSummaries => i3.ReadDatabaseContainer(
     attachedDatabase,
   ).resultSet<i2.ChatSummaries>('chat_summaries');
@@ -38,8 +38,8 @@ class AccountCacheTablesManager {
       i2.$ChatBoundsTableManager(_db.attachedDatabase, _db.chatBounds);
   i2.$CatchUpCursorsTableManager get catchUpCursors =>
       i2.$CatchUpCursorsTableManager(_db.attachedDatabase, _db.catchUpCursors);
-  i2.$SyncStateTableManager get syncState =>
-      i2.$SyncStateTableManager(_db.attachedDatabase, _db.syncState);
+  i2.$SyncStateTableTableManager get syncStateTable =>
+      i2.$SyncStateTableTableManager(_db.attachedDatabase, _db.syncStateTable);
   i2.$ChatSummariesTableManager get chatSummaries =>
       i2.$ChatSummariesTableManager(_db.attachedDatabase, _db.chatSummaries);
 }

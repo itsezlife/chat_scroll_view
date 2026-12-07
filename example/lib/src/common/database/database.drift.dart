@@ -12,7 +12,7 @@ abstract class $Database extends i0.GeneratedDatabase {
   late final i1.CompleteSpans completeSpans = i1.CompleteSpans(this);
   late final i1.ChatBounds chatBounds = i1.ChatBounds(this);
   late final i1.CatchUpCursors catchUpCursors = i1.CatchUpCursors(this);
-  late final i1.SyncState syncState = i1.SyncState(this);
+  late final i1.SyncStateTable syncStateTable = i1.SyncStateTable(this);
   late final i1.ChatSummaries chatSummaries = i1.ChatSummaries(this);
   late final i2.Kv kv = i2.Kv(this);
   @override
@@ -25,7 +25,7 @@ abstract class $Database extends i0.GeneratedDatabase {
     completeSpans,
     chatBounds,
     catchUpCursors,
-    syncState,
+    syncStateTable,
     chatSummaries,
     kv,
     i2.kvMetaUpdatedAtTrig,
@@ -54,8 +54,8 @@ class $DatabaseManager {
       i1.$ChatBoundsTableManager(_db, _db.chatBounds);
   i1.$CatchUpCursorsTableManager get catchUpCursors =>
       i1.$CatchUpCursorsTableManager(_db, _db.catchUpCursors);
-  i1.$SyncStateTableManager get syncState =>
-      i1.$SyncStateTableManager(_db, _db.syncState);
+  i1.$SyncStateTableTableManager get syncStateTable =>
+      i1.$SyncStateTableTableManager(_db, _db.syncStateTable);
   i1.$ChatSummariesTableManager get chatSummaries =>
       i1.$ChatSummariesTableManager(_db, _db.chatSummaries);
   i2.$KvTableManager get kv => i2.$KvTableManager(_db, _db.kv);

@@ -6,7 +6,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_server_sc
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_transfers.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
-import 'package:chat_scroll_view_example/src/features/chat/sync/demo_account_sync.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/features/logs/view/journal_page.dart';
@@ -39,7 +39,7 @@ class OutboxDebugPanel extends StatefulWidget {
 
   /// The demo account's sync, for its state and the "send while away"
   /// check; null where the app runs without it.
-  final DemoAccountSync? accountSync;
+  final AccountSync? accountSync;
 
   /// How many messages the peer posts while the app is away.
   static const int awayPosts = 5;
@@ -110,7 +110,7 @@ class OutboxDebugPanel extends StatefulWidget {
     required OutboxDebugActions actions,
     required DiagnosticsJournal journal,
     DemoUploadTransport? transport,
-    DemoAccountSync? accountSync,
+    AccountSync? accountSync,
   }) => MaterialPageRoute<void>(
     settings: const RouteSettings(name: 'outbox/debug'),
     builder: (_) => ChromeTextRoot(
@@ -302,32 +302,34 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
               'Phase': '${sync.engine.value}',
               'Chats': '${sync.chatList.value.length}',
             }),
-            Padding(
-              padding: const EdgeInsets.only(top: 4),
-              child: OutlinedButton(
-                key: OutboxDebugPanel.awayKey,
-                // One arm at a time: a second tap while one waits for the
-                // app to leave changes nothing.
-                onPressed: sync.awayArmed
-                    ? null
-                    : () => setState(
-                        () => sync.sendWhileAway(OutboxDebugPanel.awayPosts),
-                      ),
-                child: Text(
-                  sync.awayArmed
-                      ? 'Armed: leave the app, then come back'
-                      : 'Peer posts ${OutboxDebugPanel.awayPosts} while away',
-                  style: base,
+            if (sync.canSendWhileAway) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: OutlinedButton(
+                  key: OutboxDebugPanel.awayKey,
+                  // One arm at a time: a second tap while one waits for the
+                  // app to leave changes nothing.
+                  onPressed: sync.awayArmed
+                      ? null
+                      : () => setState(
+                          () => sync.sendWhileAway(OutboxDebugPanel.awayPosts),
+                        ),
+                  child: Text(
+                    sync.awayArmed
+                        ? 'Armed: leave the app, then come back'
+                        : 'Peer posts ${OutboxDebugPanel.awayPosts} while away',
+                    style: base,
+                  ),
                 ),
               ),
-            ),
-            Text(
-              'At the next background the live feed is lost and a peer '
-              'posts into the chats; back in the app the list and the open '
-              'chat catch up from the update log. With the network cut the '
-              'peer posts at once.',
-              style: small,
-            ),
+              Text(
+                'At the next background the live feed is lost and a peer '
+                'posts into the chats; back in the app the list and the open '
+                'chat catch up from the update log. With the network cut the '
+                'peer posts at once.',
+                style: small,
+              ),
+            ],
           ],
 
           // --- Transport -----------------------------------------------------

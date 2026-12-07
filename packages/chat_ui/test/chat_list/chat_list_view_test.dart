@@ -26,6 +26,7 @@ void main() {
     double textScale = 1,
     ChromeStrings? chromeStrings,
     bool unreachable = false,
+    EdgeInsets padding = EdgeInsets.zero,
   }) async {
     final rig = await ChatListRig.create(
       cached: cached,
@@ -45,6 +46,7 @@ void main() {
           deliveryOf: deliveryOf,
           avatarBuilder: avatarBuilder,
           now: () => chatListNow,
+          padding: padding,
         ),
         width: width,
         textScale: textScale,
@@ -302,6 +304,22 @@ void main() {
       );
       expect(find.text(strings.chatList.archivedChats), findsNothing);
     });
+  });
+
+  testWidgets('the padding keeps room above the first row, which scrolls '
+      'under it', (tester) async {
+    await pumpList(
+      tester,
+      cached: [for (var n = 1; n <= 30; n++) chat(n, ago: n)],
+      padding: const EdgeInsets.only(top: 56, bottom: 20),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.getTopLeft(rowOf(1)).dy, 56);
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -40));
+    await tester.pumpAndSettle();
+    expect(tester.getTopLeft(rowOf(1)).dy, lessThan(56));
   });
 
   group('paging', () {

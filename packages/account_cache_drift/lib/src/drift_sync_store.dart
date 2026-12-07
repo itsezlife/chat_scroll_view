@@ -1,5 +1,5 @@
 import 'package:account_cache_drift/account_cache.drift.dart'
-    show ChatSummariesCompanion, ChatSummaryRow, SyncStateCompanion;
+    show ChatSummariesCompanion, ChatSummaryRow, SyncStateTableCompanion;
 import 'package:account_cache_drift/src/account_cache_tables.dart';
 import 'package:account_cache_drift/src/chat_summary_codec.dart';
 import 'package:account_cache_drift/src/drift_message_cache.dart';
@@ -42,7 +42,7 @@ final class DriftSyncStore implements SyncStore {
   @override
   Future<SyncState?> readState() async {
     final row = await (_db.select(
-      _t.syncState,
+      _t.syncStateTable,
     )..where((s) => s.id.equals(_stateRow))).getSingleOrNull();
     return switch (row) {
       null => null,
@@ -87,9 +87,9 @@ final class DriftSyncStore implements SyncStore {
       );
     }
     await _db
-        .into(_t.syncState)
+        .into(_t.syncStateTable)
         .insertOnConflictUpdate(
-          SyncStateCompanion.insert(
+          SyncStateTableCompanion.insert(
             id: const Value(_stateRow),
             pts: application.state.pts,
             serverDate: application.state.date.microsecondsSinceEpoch,
@@ -99,7 +99,7 @@ final class DriftSyncStore implements SyncStore {
 
   @override
   Future<void> reset() => _db.transaction(() async {
-    await _db.delete(_t.syncState).go();
+    await _db.delete(_t.syncStateTable).go();
     await _db.delete(_t.chatSummaries).go();
     await messages.clear();
   });

@@ -277,6 +277,46 @@ row). `readOutbox(maxId)` marks every own message up to it read.
   reconnect. The demo connection's acted catch-up is off with sync on: the
   engine's differences show Updating.
 
+**Amendment (2026-12-08, S9).** The backend on the engine, as built:
+
+- `BackendSyncSource` (example, `features/chat/sync/backend/`) is the
+  Supabase `SyncSource`: DTOs decoded by generated, checked code
+  (`json_serializable`; a missing field or a wrong type throws, keys added
+  later are ignored), one DTO for a log row from `get_difference` and from
+  Realtime, a payload union by `kind` whose unknown kinds are
+  `SyncUpdate.unknown`, and `BackendSyncAdapter` mapping fields to the
+  domain (counters taken as sent; preview, `muted`, avatar version and zero
+  unread reactions derived). Calls go through a `BackendTransport` seam (the
+  session, Edge Functions and RPCs as the signed-in user, Realtime inserts)
+  whose failures are `BackendUnreachable` (`SyncUnreachable` to the engine)
+  or `BackendRefused`; the contract suite runs over an in-memory backend.
+  A count cutoff below 1 (which the server refuses) is answered from
+  `get_state`: anything past the cursor is too long.
+- The session (`BackendSession`) signs in anonymously and joins once as
+  the demo's user 1 (a guest when that user is taken), keeping the user
+  id on the device. The live feed waits for it; its subscribe that lands
+  after a failed one counts as a resubscribe, since the launch's difference
+  may have failed meanwhile.
+- The init step "Sync the account" runs the engine over the backend with
+  `CHAT_SOURCE=backend`, over the demo log otherwise; "Catch up the message
+  cache" is gone: `MessageCatchUp` runs only as the engine's chat-box tier
+  (too long), and an open backend chat follows it. The account cache
+  remembers whose log filled it (`AccountCacheOwner`: the source and, once
+  known, the user) and is dropped once when another log claims it, since
+  one cursor cannot serve two logs.
+- The open backend chat has no channel of its own: it follows the engine
+  (`followSync`), hears reads elsewhere and a history too long from it, and
+  puts its read mark through `read_history`. Its sends, edits and deletes
+  still use the older chat functions, which take the user id in the body
+  with the service role; the app names the joined user there.
+- The example's chat list is `chat_ui`'s `ChatListView` over a
+  `ChatListController` for both logs, its delivery marks the outbox's clock
+  and failed mark while it holds an unsent message of the chat.
+- The sync schema version beside the state (Migrations, "Wire") is not
+  stored yet: every kind the backend writes is known to this build, so no
+  reset is owed. The first build that learns a kind an earlier build
+  skipped adds it, as a column of `sync_state` with its drift step.
+
 ### The account cache (persistence and the disposal group)
 
 The sync state, the chat summaries and the message cache's tables are one

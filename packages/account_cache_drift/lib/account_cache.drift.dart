@@ -774,22 +774,22 @@ typedef $CatchUpCursorsProcessedTableManager =
       i1.CursorRow,
       i0.PrefetchHooks Function()
     >;
-typedef $SyncStateCreateCompanionBuilder =
-    i1.SyncStateCompanion Function({
+typedef $SyncStateTableCreateCompanionBuilder =
+    i1.SyncStateTableCompanion Function({
       i0.Value<int> id,
       required int pts,
       required int serverDate,
     });
-typedef $SyncStateUpdateCompanionBuilder =
-    i1.SyncStateCompanion Function({
+typedef $SyncStateTableUpdateCompanionBuilder =
+    i1.SyncStateTableCompanion Function({
       i0.Value<int> id,
       i0.Value<int> pts,
       i0.Value<int> serverDate,
     });
 
-class $SyncStateFilterComposer
-    extends i0.Composer<i0.GeneratedDatabase, i1.SyncState> {
-  $SyncStateFilterComposer({
+class $SyncStateTableFilterComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.SyncStateTable> {
+  $SyncStateTableFilterComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -812,9 +812,9 @@ class $SyncStateFilterComposer
   );
 }
 
-class $SyncStateOrderingComposer
-    extends i0.Composer<i0.GeneratedDatabase, i1.SyncState> {
-  $SyncStateOrderingComposer({
+class $SyncStateTableOrderingComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.SyncStateTable> {
+  $SyncStateTableOrderingComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -837,9 +837,9 @@ class $SyncStateOrderingComposer
   );
 }
 
-class $SyncStateAnnotationComposer
-    extends i0.Composer<i0.GeneratedDatabase, i1.SyncState> {
-  $SyncStateAnnotationComposer({
+class $SyncStateTableAnnotationComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.SyncStateTable> {
+  $SyncStateTableAnnotationComposer({
     required super.$db,
     required super.$table,
     super.joinBuilder,
@@ -858,45 +858,45 @@ class $SyncStateAnnotationComposer
   );
 }
 
-class $SyncStateTableManager
+class $SyncStateTableTableManager
     extends
         i0.RootTableManager<
           i0.GeneratedDatabase,
-          i1.SyncState,
+          i1.SyncStateTable,
           i1.SyncStateRow,
-          i1.$SyncStateFilterComposer,
-          i1.$SyncStateOrderingComposer,
-          i1.$SyncStateAnnotationComposer,
-          $SyncStateCreateCompanionBuilder,
-          $SyncStateUpdateCompanionBuilder,
+          i1.$SyncStateTableFilterComposer,
+          i1.$SyncStateTableOrderingComposer,
+          i1.$SyncStateTableAnnotationComposer,
+          $SyncStateTableCreateCompanionBuilder,
+          $SyncStateTableUpdateCompanionBuilder,
           (
             i1.SyncStateRow,
             i0.BaseReferences<
               i0.GeneratedDatabase,
-              i1.SyncState,
+              i1.SyncStateTable,
               i1.SyncStateRow
             >,
           ),
           i1.SyncStateRow,
           i0.PrefetchHooks Function()
         > {
-  $SyncStateTableManager(i0.GeneratedDatabase db, i1.SyncState table)
+  $SyncStateTableTableManager(i0.GeneratedDatabase db, i1.SyncStateTable table)
     : super(
         i0.TableManagerState(
           db: db,
           table: table,
           createFilteringComposer: () =>
-              i1.$SyncStateFilterComposer($db: db, $table: table),
+              i1.$SyncStateTableFilterComposer($db: db, $table: table),
           createOrderingComposer: () =>
-              i1.$SyncStateOrderingComposer($db: db, $table: table),
+              i1.$SyncStateTableOrderingComposer($db: db, $table: table),
           createComputedFieldComposer: () =>
-              i1.$SyncStateAnnotationComposer($db: db, $table: table),
+              i1.$SyncStateTableAnnotationComposer($db: db, $table: table),
           updateCompanionCallback:
               ({
                 i0.Value<int> id = const i0.Value.absent(),
                 i0.Value<int> pts = const i0.Value.absent(),
                 i0.Value<int> serverDate = const i0.Value.absent(),
-              }) => i1.SyncStateCompanion(
+              }) => i1.SyncStateTableCompanion(
                 id: id,
                 pts: pts,
                 serverDate: serverDate,
@@ -906,7 +906,7 @@ class $SyncStateTableManager
                 i0.Value<int> id = const i0.Value.absent(),
                 required int pts,
                 required int serverDate,
-              }) => i1.SyncStateCompanion.insert(
+              }) => i1.SyncStateTableCompanion.insert(
                 id: id,
                 pts: pts,
                 serverDate: serverDate,
@@ -919,19 +919,23 @@ class $SyncStateTableManager
       );
 }
 
-typedef $SyncStateProcessedTableManager =
+typedef $SyncStateTableProcessedTableManager =
     i0.ProcessedTableManager<
       i0.GeneratedDatabase,
-      i1.SyncState,
+      i1.SyncStateTable,
       i1.SyncStateRow,
-      i1.$SyncStateFilterComposer,
-      i1.$SyncStateOrderingComposer,
-      i1.$SyncStateAnnotationComposer,
-      $SyncStateCreateCompanionBuilder,
-      $SyncStateUpdateCompanionBuilder,
+      i1.$SyncStateTableFilterComposer,
+      i1.$SyncStateTableOrderingComposer,
+      i1.$SyncStateTableAnnotationComposer,
+      $SyncStateTableCreateCompanionBuilder,
+      $SyncStateTableUpdateCompanionBuilder,
       (
         i1.SyncStateRow,
-        i0.BaseReferences<i0.GeneratedDatabase, i1.SyncState, i1.SyncStateRow>,
+        i0.BaseReferences<
+          i0.GeneratedDatabase,
+          i1.SyncStateTable,
+          i1.SyncStateRow
+        >,
       ),
       i1.SyncStateRow,
       i0.PrefetchHooks Function()
@@ -2726,11 +2730,12 @@ class CatchUpCursorsCompanion extends i0.UpdateCompanion<i1.CursorRow> {
   }
 }
 
-class SyncState extends i0.Table with i0.TableInfo<SyncState, i1.SyncStateRow> {
+class SyncStateTable extends i0.Table
+    with i0.TableInfo<SyncStateTable, i1.SyncStateRow> {
   @override
   final i0.GeneratedDatabase attachedDatabase;
   final String? _alias;
-  SyncState(this.attachedDatabase, [this._alias]);
+  SyncStateTable(this.attachedDatabase, [this._alias]);
   static const i0.VerificationMeta _idMeta = const i0.VerificationMeta('id');
   late final i0.GeneratedColumn<int> id = i0.GeneratedColumn<int>(
     'id',
@@ -2818,8 +2823,8 @@ class SyncState extends i0.Table with i0.TableInfo<SyncState, i1.SyncStateRow> {
   }
 
   @override
-  SyncState createAlias(String alias) {
-    return SyncState(attachedDatabase, alias);
+  SyncStateTable createAlias(String alias) {
+    return SyncStateTable(attachedDatabase, alias);
   }
 
   @override
@@ -2852,8 +2857,8 @@ class SyncStateRow extends i0.DataClass
     return map;
   }
 
-  i1.SyncStateCompanion toCompanion(bool nullToAbsent) {
-    return i1.SyncStateCompanion(
+  i1.SyncStateTableCompanion toCompanion(bool nullToAbsent) {
+    return i1.SyncStateTableCompanion(
       id: i0.Value(id),
       pts: i0.Value(pts),
       serverDate: i0.Value(serverDate),
@@ -2887,7 +2892,7 @@ class SyncStateRow extends i0.DataClass
         pts: pts ?? this.pts,
         serverDate: serverDate ?? this.serverDate,
       );
-  SyncStateRow copyWithCompanion(i1.SyncStateCompanion data) {
+  SyncStateRow copyWithCompanion(i1.SyncStateTableCompanion data) {
     return SyncStateRow(
       id: data.id.present ? data.id.value : this.id,
       pts: data.pts.present ? data.pts.value : this.pts,
@@ -2918,16 +2923,16 @@ class SyncStateRow extends i0.DataClass
           other.serverDate == this.serverDate);
 }
 
-class SyncStateCompanion extends i0.UpdateCompanion<i1.SyncStateRow> {
+class SyncStateTableCompanion extends i0.UpdateCompanion<i1.SyncStateRow> {
   final i0.Value<int> id;
   final i0.Value<int> pts;
   final i0.Value<int> serverDate;
-  const SyncStateCompanion({
+  const SyncStateTableCompanion({
     this.id = const i0.Value.absent(),
     this.pts = const i0.Value.absent(),
     this.serverDate = const i0.Value.absent(),
   });
-  SyncStateCompanion.insert({
+  SyncStateTableCompanion.insert({
     this.id = const i0.Value.absent(),
     required int pts,
     required int serverDate,
@@ -2945,12 +2950,12 @@ class SyncStateCompanion extends i0.UpdateCompanion<i1.SyncStateRow> {
     });
   }
 
-  i1.SyncStateCompanion copyWith({
+  i1.SyncStateTableCompanion copyWith({
     i0.Value<int>? id,
     i0.Value<int>? pts,
     i0.Value<int>? serverDate,
   }) {
-    return i1.SyncStateCompanion(
+    return i1.SyncStateTableCompanion(
       id: id ?? this.id,
       pts: pts ?? this.pts,
       serverDate: serverDate ?? this.serverDate,
@@ -2974,7 +2979,7 @@ class SyncStateCompanion extends i0.UpdateCompanion<i1.SyncStateRow> {
 
   @override
   String toString() {
-    return (StringBuffer('SyncStateCompanion(')
+    return (StringBuffer('SyncStateTableCompanion(')
           ..write('id: $id, ')
           ..write('pts: $pts, ')
           ..write('serverDate: $serverDate')
