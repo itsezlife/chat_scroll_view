@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (viewer icons)
+
+- Stock chrome icon ids `back`, `more`, `forward`, `share`, `save` and
+  `settings`, each a font glyph in `ChromeIconRegistry.stock`. An id with
+  one of these names that drew the fallback circle before (a composer
+  header's default `forward`) now draws its glyph; a host registration of
+  the id still wins.
+
 ### Added (glass menu)
 
 - The **glass menu** (`GlassMenuAnchor`, `GlassMenuTrigger`,

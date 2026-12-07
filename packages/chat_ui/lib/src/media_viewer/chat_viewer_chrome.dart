@@ -1,7 +1,8 @@
 import 'package:chat_ui/src/media_viewer/chat_media_gallery.dart';
 import 'package:chat_ui/src/media_viewer/chat_media_history.dart';
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ChromeIcon, ChromeIconId;
 import 'package:content_model/content_model.dart';
-import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;
 import 'package:mpx_ui/mpx_ui.dart';
@@ -35,6 +36,11 @@ abstract final class ChatViewerChrome {
   ///
   /// The strip shows the pictures of the message shown, not the whole
   /// chat's.
+  ///
+  /// Every icon of the viewer is a chrome icon (back, more, settings, and
+  /// each action's), so the chrome icon registry in scope draws them in the
+  /// viewer's foreground colour at the bar's icon size, and a host restyles
+  /// them with the chat's other icons.
   static ViewerChrome of(
     ChatMediaGallery gallery, {
     String Function(DateTime date)? dateOf,
@@ -70,7 +76,18 @@ abstract final class ChatViewerChrome {
       },
       null => null,
     },
+    backIcon: const ChromeIcon(ChromeIconId.back),
+    moreIcon: const ChromeIcon(ChromeIconId.more),
+    settingsIcon: const ChromeIcon(ChromeIconId.settings),
   );
+
+  /// The chrome icon of [action].
+  static ChromeIconId iconOf(ChatViewerAction action) => switch (action) {
+    ChatViewerAction.forward => ChromeIconId.forward,
+    ChatViewerAction.delete => ChromeIconId.delete,
+    ChatViewerAction.save => ChromeIconId.save,
+    ChatViewerAction.share => ChromeIconId.share,
+  };
 
   /// The viewer's actions on [item]: Forward and Delete in the bar where
   /// the chat allows them ([canForward], [canDelete]), then the save entry
@@ -85,24 +102,20 @@ abstract final class ChatViewerChrome {
     required void Function(MediaItem item, ChatViewerAction action) onAction,
     String? saveLabel,
   }) {
-    ViewerAction of(ChatViewerAction action, String label, IconData icon) =>
-        ViewerAction(
-          label: label,
-          icon: Icon(icon),
-          inBar:
-              action == ChatViewerAction.forward ||
-              action == ChatViewerAction.delete,
-          onSelected: (_) => onAction(item, action),
-        );
+    ViewerAction of(ChatViewerAction action, String label) => ViewerAction(
+      label: label,
+      icon: ChromeIcon(iconOf(action)),
+      inBar:
+          action == ChatViewerAction.forward ||
+          action == ChatViewerAction.delete,
+      onSelected: (_) => onAction(item, action),
+    );
     return [
-      if (canForward)
-        of(ChatViewerAction.forward, 'Forward', Icons.forward_outlined),
-      if (canDelete)
-        of(ChatViewerAction.delete, 'Delete', Icons.delete_outline),
-      if (saveLabel case final label?)
-        of(ChatViewerAction.save, label, Icons.download_outlined),
+      if (canForward) of(ChatViewerAction.forward, 'Forward'),
+      if (canDelete) of(ChatViewerAction.delete, 'Delete'),
+      if (saveLabel case final label?) of(ChatViewerAction.save, label),
       if (allowed.contains(MediaItemAction.share))
-        of(ChatViewerAction.share, 'Share', Icons.share_outlined),
+        of(ChatViewerAction.share, 'Share'),
     ];
   }
 }

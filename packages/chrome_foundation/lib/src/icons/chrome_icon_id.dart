@@ -71,6 +71,24 @@ extension type const ChromeIconId._(String value) {
   /// Delete or remove.
   static const ChromeIconId delete = ChromeIconId('delete');
 
+  /// Back: leave the page or the viewer.
+  static const ChromeIconId back = ChromeIconId('back');
+
+  /// More options: the button that opens an overflow menu.
+  static const ChromeIconId more = ChromeIconId('more');
+
+  /// Forward a message to another chat.
+  static const ChromeIconId forward = ChromeIconId('forward');
+
+  /// Share out of the app.
+  static const ChromeIconId share = ChromeIconId('share');
+
+  /// Save to the device, such as to its gallery or downloads.
+  static const ChromeIconId save = ChromeIconId('save');
+
+  /// Settings, such as a video's playback settings.
+  static const ChromeIconId settings = ChromeIconId('settings');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -93,5 +111,11 @@ extension type const ChromeIconId._(String value) {
     enlarge,
     shrink,
     delete,
+    back,
+    more,
+    forward,
+    share,
+    save,
+    settings,
   ];
 }

@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- The viewer's icons are chrome icons: `ChatViewerChrome.of` gives the
+  back, more and video settings buttons `ChromeIconId.back`, `more` and
+  `settings` in place of the viewer's own drawn glyphs, and each action of
+  `ChatViewerChrome.actionsFor` draws `ChatViewerChrome.iconOf(action)`
+  (`forward`, `delete`, `save`, `share`) through the registry in scope, so
+  a host's `ChromeIconScope` restyles them with the chat's other icons.
+
 - `HeldOpen`, `HeldOpenRoute`, `HeldOpenScope`, `HeldOpenPolicy`: a page
   opened held is pushed at the tap, so it prepares itself at once, but its
   open transition waits at its start until the page calls

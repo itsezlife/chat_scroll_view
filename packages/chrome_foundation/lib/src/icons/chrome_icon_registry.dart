@@ -47,6 +47,13 @@ final class ChromeIconRegistry {
     ChromeIconId.enlarge: ChromeIconPainter.font(Icons.open_in_full_rounded),
     ChromeIconId.shrink: ChromeIconPainter.font(Icons.close_fullscreen_rounded),
     ChromeIconId.delete: ChromeIconPainter.font(Icons.delete_outline_rounded),
+    ChromeIconId.back: ChromeIconPainter.font(Icons.arrow_back_rounded),
+    ChromeIconId.more: ChromeIconPainter.font(Icons.more_vert_rounded),
+    // The mirror of reply's curved arrow.
+    ChromeIconId.forward: ChromeIconPainter.font(Icons.shortcut_rounded),
+    ChromeIconId.share: ChromeIconPainter.font(Icons.ios_share_rounded),
+    ChromeIconId.save: ChromeIconPainter.font(Icons.download_rounded),
+    ChromeIconId.settings: ChromeIconPainter.font(Icons.settings_rounded),
   });
 
   final Map<ChromeIconId, ChromeIconPainter> _painters;
