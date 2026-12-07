@@ -1,3 +1,4 @@
+import 'package:account_cache_drift/account_cache.drift.dart';
 import 'package:account_cache_drift/account_cache_drift.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -31,6 +32,16 @@ void main() {
     updatedAt: at,
     body: 'b$id',
   );
+
+  // The generated table classes and the sync domain share one library
+  // here, unhidden: a clash of names would not compile.
+  test('the sync state table class does not take the domain\'s name', () {
+    final db = TestDatabase(NativeDatabase.memory());
+    addTearDown(db.close);
+    expect(db.syncStateTable, isA<SyncStateTable>());
+    expect(db.syncStateTable.actualTableName, 'sync_state');
+    expect(SyncState(pts: 0, date: at).pts, 0);
+  });
 
   late TestDatabase database;
   late DriftSyncStore store;
@@ -90,7 +101,7 @@ void main() {
       );
     }
 
-    expect(await database.select(database.syncState).get(), hasLength(1));
+    expect(await database.select(database.syncStateTable).get(), hasLength(1));
   });
 
   test('the sync tables are STRICT and checked', () async {
