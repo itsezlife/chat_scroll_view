@@ -8,6 +8,22 @@ package is pre-1.0.
 
 ### Added
 
+- Account sync's domain and seams (`src/sync/`). `SyncState` is the device's
+  place in the account's update log; `UpdateBatch` is a batch of the log, and
+  `placeAfter(local)` says whether it fits the cursor, is a duplicate or is
+  past a gap. `SyncUpdate` (sealed: new, edited and deleted messages, read
+  inbox and outbox, a chat's summary, chat removed, pinned order, draft, a
+  chat's own log too long, unknown) and `Difference` (empty, complete,
+  slice, too long). `ChatSummary` with its `ChatTopMessage`, `ChatDraft`,
+  `ChatKind`, `ChatFolder` and `ChatOrder` (pinned by rank, then newest
+  date, then chat id). The seams: `SyncSource` (state, difference, chat list
+  pages and summaries by id, the live feed; `SyncUnreachable`) and
+  `SyncStore` (the account cache: state, chat list and the `MessageCache`,
+  written by one `SyncApplication` in one transaction, dropped by `reset`).
+  `FakeSyncSource`, `FakeSyncStore`, `SyncSourceContract` and
+  `SyncStoreContract` in `testing.dart`. Nothing existing changes; the
+  engine that drives them comes next.
+
 - The catch-up after a reconnect: `MessageCatchUp` asks a
   `MessageChangesSource` what changed in each cached chat since its cursor
   (`MessageChanges.since` with ordered `MessageChange.upsert` / `delete`,

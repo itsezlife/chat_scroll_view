@@ -22,6 +22,7 @@ API.
 **Amended**: 2026-11-13 (media-pipeline ticket 08) — the media packages moved to mpx (github.com/itsezlife/mpx), consumed by git dependencies pinned to one commit: `catalog_assets`' core, `image_decoder` and `frame_texture` are `mpx_core`; `lottie_native` + `lottie_decoder` are `mpx_lottie`; `video_native` + `video_decoder` are `mpx_video_decoder`. What stayed in the chat is two packages: `glyph_atlas` (over `mpx_core`) and `content_assets` (content by `ContentKey` over `mpx_core`'s cache: the glyph route, embeds, chat presets, the `ContentKey` / `MediaKey` mapping). Rule 8 is retired here: native code and its rules are mpx's (mpx ADR 0001). Rows changed below  
 **Amended**: 2026-11-29 (feedback ticket M14) — rule 15 holds for every Flutter package, not only `chat_ui`; `chrome_foundation` holds the one adapter from a pure-Dart seam's `listen` signal to Flutter foundation, and is the only Flutter package that declares `listen` in `dependencies:`, the example host aside (see the amendment at the end)  
 **Amended**: 2026-12-01 (offline-first ticket O7) — a `message_cache_drift` package, the drift-backed `MessageCache` ([ADR 051](051-local-message-cache.md)); see the amendment at the end  
+**Amended**: 2026-12-07 (account-sync ticket S0) — `content_model` gains the sync domain, seams, engine and headless chat list; `message_cache_drift` is to be renamed `account_cache_drift` and holds the sync tables; the chat list skin lands in `chat_ui` ([ADR 053](053-account-sync.md)); see the amendment at the end  
 **Relates to**: [ADR 006](006-panel-catalog-viewport.md) (package list in its Decided table is replaced by this one), [ADR 007](007-keyboard-panel-controller.md), [ADR 012](012-cross-platform-selection-policies.md)
 
 ## Decided
@@ -228,3 +229,18 @@ database dependency keeps its own boundary (rule 14), so no consumer of the
 seam inherits SQLite. Nothing in the workspace depends on it but the example.
 `content_model` gains the `MessageCache` seam and `chat_scroll_view` the
 `CachedChatHistory` mixin over it (moved from `chat_ui`, 2026-12-02); no other edge changes.
+
+## Amendment (2026-12-07, account-sync ticket S0): account sync
+
+[ADR 053](053-account-sync.md) places the account sync without a new
+package (decision D1).
+
+| Package | Change |
+| ------- | ------ |
+| `content_model` | Gains `src/sync/`: the sync domain (`SyncState`, `SyncUpdate`, `UpdateBatch`, `Difference`, `ChatSummary`, `ChatOrder`), the `SyncSource` and `SyncStore` seams with their fakes and contracts, then the `SyncEngine` (S3) and the headless `ChatList` (S5). Still a leaf: `meta` and `listen` only |
+| `message_cache_drift` → `account_cache_drift` | Renamed by ticket S4 (decision D6), which adds the `sync_state` and `chat_summaries` tables and the drift `SyncStore` beside `DriftMessageCache`. Every table in it is the one disposable **account cache**. Its dependencies do not change (`content_model`, `drift`); nothing in the workspace depends on it but the example |
+| `chat_ui` | Gains the chat list skin and its `ChatListController` (S7, decision D7) under rule 14 |
+
+No edge is added. The table at the top keeps the package's present name
+until S4 lands, and S4 edits the row and the dependency lint's names with
+the rename.

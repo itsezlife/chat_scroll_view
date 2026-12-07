@@ -2,7 +2,8 @@
 
 What a piece of catalog content is, where lists of it come from, and how it
 becomes something paintable. Covers the pure-Dart `content_model` leaf, the
-asset cache (mpx's `mpx_core`, reached through `content_assets` and `glyph_atlas`), and the emoji data layer. Does not cover
+asset cache (mpx's `mpx_core`, reached through `content_assets` and `glyph_atlas`), the emoji data layer, and account sync (the update log, the
+difference, chat summaries, the account cache). Does not cover
 panel chrome or the catalog viewport.
 
 Decisions: [ADR 021](../adr/021-content-identity-and-collections.md),
@@ -13,7 +14,8 @@ Decisions: [ADR 021](../adr/021-content-identity-and-collections.md),
 [ADR 036](../adr/036-emoji-only-message-presentation.md),
 [ADR 042](../adr/042-native-media-decoding.md) (native decoders),
 [ADR 044](../adr/044-content-library-packs-and-preview.md) (content library, packs, preview, pack sheets),
-[ADR 047](../adr/047-message-media.md) (media item, link preview model, options and resolver; descriptor file facts).
+[ADR 047](../adr/047-message-media.md) (media item, link preview model, options and resolver; descriptor file facts),
+[ADR 053](../adr/053-account-sync.md) (account sync).
 
 ## Language
 
@@ -300,3 +302,56 @@ _Avoid_: `shared_preferences` in logic packages, unloaded stores
 **Listenable**:
 The change-notification primitive of the pure-Dart packages is [`Listenable` / `ValueListenable` from `package:listen`](https://pub.dev/documentation/listen/latest/listen/Listenable-class.html) (owners: `ChangeNotifier`, `ValueNotifier`); this repository defines none of its own. Seams expose it; typed events (things that happen, not state that is) are synchronous broadcast `Stream`s. The host sets `Listenable.onError`; the packages never do ([ADR 023](../adr/023-data-layering-and-persistence.md), amendment).
 _Avoid_: A repository-owned observable type, Flutter's `Listenable` in the leaf, hand-rolled listener lists, assuming a listener is deduplicated or that a disposed notifier is silent
+
+### Account sync
+
+Decisions: [ADR 053](../adr/053-account-sync.md) (account sync),
+[ADR 051](../adr/051-local-message-cache.md) (the message cache it writes).
+
+**Update log**:
+The account's ordered list of changes on the server, one per user: every change the user must see (a new, edited or deleted message, a read mark, a pin, a folder, a draft, a chat's own changes), each with the **sync cursor** it moves to and how far it moves it. Typing and online status are not in it.
+_Avoid_: Event stream, change feed, per-chat change cursor (that is a **chat box**)
+
+**Sync cursor**:
+A position in the **update log** (`pts`): gapless, in commit order. A batch moves it by its count; the device keeps the last one it applied in its **sync state**.
+_Avoid_: Timestamp cursor, sequence number, offset
+
+**Sync state**:
+The device's place in the **update log**: the **sync cursor** and the server's date, stored in the same transaction as the changes it vouches for.
+_Avoid_: Last sync time, updates state
+
+**Update**:
+One change from the **update log**, of a closed set of kinds (new, edited, deleted message; read inbox; read outbox; a chat's summary; chat removed; pinned order; draft; a chat's own log too long; unknown). An unknown kind moves the cursor and is ignored.
+_Avoid_: Event, notification, patch
+
+**Update batch**:
+What one live event or one log row carries: its updates, the cursor after them and how far they move it. Checked against the device's cursor: it **fits** (apply), is a **duplicate** (drop), or is past a **gap**.
+_Avoid_: Message, payload
+
+**Gap**:
+A batch whose start is past the device's cursor: some batch before it has not arrived. It is held for the **gap wait** (1 s), and if the missing ones do not come, the **difference** fills it.
+_Avoid_: Hole (that is the message cache's missing span), lost update
+
+**Difference**:
+The server's answer to "what changed since my cursor": empty, complete, a slice (apply, ask again), or too long (the server cannot list it: the chat list's first page reloads, each cached chat catches up on its own, every row is kept).
+_Avoid_: Diff, delta, sync response
+
+**Sync trigger**:
+Why a **difference** is asked for: launch, the app coming to the foreground, the live feed resubscribing after a drop (a reconnect), a push, a gap wait ending. Never a timer.
+_Avoid_: Refresh, poll, watchdog
+
+**Chat box**:
+A chat with its own cursor, for a chat too big to write into every member's **update log**; the account log only says that it moved. Today its fallback form is the per-chat catch-up from a change cursor.
+_Avoid_: Channel, per-chat log for every chat
+
+**Chat summary**:
+What the chat list holds of one chat: title, kind, top message, unread, mention and reaction counts (the server's, never computed on the device), read inbox and outbox marks, marked unread, pinned rank, folder, draft, muted.
+_Avoid_: Dialog, chat list entry, conversation row
+
+**Chat order**:
+A **chat summary**'s place in the list: pinned chats first by rank, then by the latest of the top message's and the draft's date (newest first), then by chat id. Computed once per summary.
+_Avoid_: Sort index, last activity sort
+
+**Account cache**:
+The device's disposable copy of the account: the message cache, the **chat summaries** and the **sync state**, dropped together (a failed migration step, a user's clear, a reset), so a cursor never outlives the rows it vouches for. The outbox's journals are never in it.
+_Avoid_: Database, offline storage, message cache (that is one part of it)

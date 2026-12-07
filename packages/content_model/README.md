@@ -37,6 +37,12 @@ types, so it depends on no workspace package (`scripts/check` enforces both).
 | `LinkPreviewWire`, `MessageLinkPreview` | The codec of a message's `linkPreview` and `invertMedia` fields over a map the host owns (its message envelope or its draft record): JSON-compatible values, the description as markdown, `invertMedia` written only when true. Reading never throws: an absent field is no preview, and a value it does not expect becomes the safe default and a `linkPreview` / `codecTolerated` event (`LinkPreviewOp`). |
 | `ChatDiagnostics`, `ChatEvent` | The diagnostics contract every chat package reports through: one process-wide policy, `ChatDiagnostics.current` (`silent` by default, `developer` for the `dart:developer` log under `chat.<category>`, `onEvent` for the host), and the structured event: level, closed `ChatEventCategory`, an operation from the emitting package's own enum over `DiagnosticOp`, `ChatCorrelation` ids, and a few numeric or short fields. No user content in an event. |
 | `KeyValueRecentsStore`, `KeyValuePreferenceStore` | The reference `RecentsStore` and `PreferenceStore` over a `KeyValueStore`. Created only by their async `load`, which reads persisted state first, so no store exists unloaded. Structured, versioned JSON records, one namespace per package. |
+| `SyncState`, `UpdateBatch`, `BatchPlace` | Account sync's cursor: the device's place in the account's update log (`pts`, the server's date), and a batch of the log with the cursor it moves to and by how much. `placeAfter(local)` is the apply rule: the batch `fits` (starts at the cursor), is a `duplicate`, or is past a `gap`. |
+| `SyncUpdate` | One change from the log, sealed: `newMessage` (with its preview, whether outgoing, the sender's client message id, the server's unread count), `editMessage`, `deleteMessages` (the new top and counters when the server gives them), `readInbox` (with the count still unread), `readOutbox`, `chatSummary`, `chatRemoved`, `pinnedOrder`, `draft`, `chatTooLong`, and `unknown` for a kind this build does not know. |
+| `Difference` | The server's answer to "what since my cursor", sealed: `empty`, `complete`, `slice` (apply, ask again from its state), `tooLong`. |
+| `ChatSummary`, `ChatTopMessage`, `ChatDraft`, `ChatKind`, `ChatFolder`, `ChatOrder` | What the chat list holds of one chat: title, kind, avatar version, top message, the server's unread / mention / reaction counts, read marks, marked unread, pinned rank, folder, draft, muted. `order` is computed once: pinned by rank first, then the latest of the top message's and the draft's date (newest first), then the chat id; `ChatSummary.compare` sorts by it. |
+| `SyncSource`, `ChatListPage`, `SyncUnreachable` | The server side of account sync: `state`, `difference`, the chat list by pages (an opaque `PageToken`) and by id, and the live feed (`listen` with a batch callback and a resubscribe callback; the returned function stops it). Transport failures throw `SyncUnreachable`. |
+| `SyncStore`, `SyncApplication` | The device side, the account cache: the sync state, the chat list in order, and the `MessageCache` of the same storage (`messages`). `apply` writes one `SyncApplication` (messages put and deleted per chat, summaries upserted, chats removed, the new state) in one transaction; `reset` drops all of it. The application's constructor rejects a write that contradicts itself. |
 
 ## Testing
 
@@ -57,6 +63,9 @@ it and `content_model.dart` never exports it (`scripts/check` enforces both).
 | `PackSource` | `FakePackSource` (scripted packs, `gate`, `failure`, `publish`, fetch counts) | `PackSourceContract.run` |
 | `ContentLibrary` | `FakeContentLibrary` (created at once, records commits, `failure`) | `ContentLibraryContract.run` |
 | `LibraryStorage` | `FakeLibraryStorage` (records edits, `gate`, `failure`) | `LibraryStorageContract.run` |
+| `MessageCache` | `FakeMessageCache` (`failure`, read and write counts, the complete spans) | `MessageCacheContract.run` |
+| `SyncSource` | `FakeSyncSource` (an in-memory update log: `append` with or without live delivery, `deliver` any batch, `resubscribe`, slices, `purge` horizon, `tooLongPast` cutoff, a chat list, `gate`, `unreachable`, `failure`, the difference requests) | `SyncSourceContract.run` over a `SyncSourceHarness` (the source, a way to make a change, a chat the user is not in) |
+| `SyncStore` | `FakeSyncStore` (over a `FakeMessageCache`; `gate`, `failure`, the applications committed) | `SyncStoreContract.run` |
 
 `RecordingDiagnostics` records every `ChatEvent` and finds them by category,
 operation or correlation id; `RecordingDiagnostics.install()` makes it
@@ -130,4 +139,6 @@ here is called from a scroll or paint path.
 - [Rich-text wire and persistence](../../docs/adr/034-rich-text-wire-and-persistence.md) (the link preview fields of a message and its draft)
 - [Message media](../../docs/adr/047-message-media.md) (link preview model)
 - [Diagnostics events](../../docs/adr/050-diagnostics-events.md)
+- [Local message cache](../../docs/adr/051-local-message-cache.md)
+- [Account sync](../../docs/adr/053-account-sync.md)
 - [Entity detection is host-invoked, not viewport paint](../../docs/adr/017-body-linkify-host-invoked.md)
