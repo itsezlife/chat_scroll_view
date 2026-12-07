@@ -1,0 +1,337 @@
+import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
+import 'package:chat_ui/src/chat_list/chat_list_marks.dart';
+import 'package:chat_ui/src/chat_list/chat_list_row.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/widgets.dart';
+
+/// The badges at a chat list row's end, as they show.
+@immutable
+final class ChatListBadges {
+  /// Badges of [unread] messages (0 for none), a [dot] for a chat marked
+  /// unread, an "@" while [mentioned], the [failed] mark in their place,
+  /// all grey while [muted].
+  const ChatListBadges({
+    this.unread = 0,
+    this.dot = false,
+    this.mentioned = false,
+    this.failed = false,
+    this.muted = false,
+  });
+
+  /// No badge.
+  static const ChatListBadges none = ChatListBadges();
+
+  /// The unread count; 0 for none.
+  final int unread;
+
+  /// Whether a dot shows (marked unread, nothing counted).
+  final bool dot;
+
+  /// Whether the "@" badge shows.
+  final bool mentioned;
+
+  /// Whether the failed mark stands in the badges' place.
+  final bool failed;
+
+  /// Whether the badges are grey.
+  final bool muted;
+
+  /// Whether the unread badge shows, a count or a dot: the date then reads
+  /// bold.
+  bool get counted => !failed && (unread > 0 || dot);
+
+  /// Whether any badge shows.
+  bool get any => failed || counted || mentioned;
+}
+
+/// One chat list row, from its parts: the avatar, the title (with the muted
+/// mark), the date (with the pinned mark), the delivery mark, the preview
+/// and the badges, laid out by [style] in the chat list tokens' colours.
+///
+/// The row is opaque in the list's background and shows the pressed
+/// overlay while held. Assistive technology reads it as one button labelled
+/// [semanticLabel].
+///
+/// [ChatListRowCell] and [ChatListArchiveCell] fill it from a chat and from
+/// the archive; a host's cell builder may fill it from its own parts.
+class ChatListCell extends StatefulWidget {
+  /// A row of the given parts.
+  const ChatListCell({
+    required this.avatar,
+    required this.title,
+    required this.preview,
+    required this.semanticLabel,
+    this.style = ChatListCellStyle.$Android,
+    this.growth,
+    this.muted = false,
+    this.date,
+    this.pinned = false,
+    this.delivery = ChatDeliveryMark.none,
+    this.badges = ChatListBadges.none,
+    this.onTap,
+    super.key,
+  });
+
+  /// The look.
+  final ChatListCellStyle style;
+
+  /// How the text scale grew the lines; null to measure it under the
+  /// ambient scale (a list measures once for all its rows).
+  final ChatListLineGrowth? growth;
+
+  /// The picture at the start.
+  final Widget avatar;
+
+  /// The title.
+  final String title;
+
+  /// Whether the muted mark follows the title.
+  final bool muted;
+
+  /// The preview line, its prefix included.
+  final InlineSpan preview;
+
+  /// The date, or null for none.
+  final String? date;
+
+  /// Whether the pin marks the date.
+  final bool pinned;
+
+  /// The mark before the date.
+  final ChatDeliveryMark delivery;
+
+  /// The badges at the end of the preview line.
+  final ChatListBadges badges;
+
+  /// What a tap does; null for a row that does not open.
+  final VoidCallback? onTap;
+
+  /// What assistive technology reads.
+  final String semanticLabel;
+
+  @override
+  State<ChatListCell> createState() => _ChatListCellState();
+}
+
+class _ChatListCellState extends State<ChatListCell> {
+  bool _pressed = false;
+
+  void _press(bool pressed) {
+    if (_pressed == pressed) return;
+    setState(() => _pressed = pressed);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final style = widget.style;
+    final tokens = ChromeThemeScope.chatListOf(context);
+    final base = ChromeTypography.of(context);
+    final scaler = MediaQuery.textScalerOf(context);
+    final growth = widget.growth ?? style.growthFor(scaler, base);
+    final extent = style.extentWith(growth);
+    final badges = style.badges ? widget.badges : ChatListBadges.none;
+    final dateColor = switch ((badges.counted, badges.muted)) {
+      (true, false) => tokens.dateCounted,
+      (true, true) => tokens.dateCountedMuted,
+      (false, _) => tokens.date,
+    };
+    final pinned = style.pinnedMark && widget.pinned;
+    final hairline = 1 / MediaQuery.devicePixelRatioOf(context);
+
+    Widget? date = switch (widget.date) {
+      final text? => Text(
+        text,
+        maxLines: 1,
+        softWrap: false,
+        style: style.dateStyle(base, dateColor, bold: badges.counted),
+      ),
+      null => null,
+    };
+    if (pinned) {
+      date = _PinnedPill(
+        color: dateColor,
+        icon: badges.counted && !badges.muted
+            ? tokens.dateCounted
+            : tokens.pinnedIcon,
+        child: date ?? const SizedBox(),
+      );
+    }
+
+    final mark = switch (style.deliveryMarks ? widget.delivery : null) {
+      ChatDeliveryMark.sending => ChatListMark(
+        ChatListMarkKind.sending,
+        color: tokens.sendingClock,
+      ),
+      ChatDeliveryMark.sent => ChatListMark(
+        ChatListMarkKind.sent,
+        color: tokens.sentCheck,
+      ),
+      ChatDeliveryMark.read => ChatListMark(
+        ChatListMarkKind.read,
+        color: tokens.sentCheck,
+      ),
+      _ => null,
+    };
+
+    final badgeText = base.copyWith(
+      fontSize: style.badgeTextSize,
+      fontWeight: FontWeight.w500,
+      color: tokens.onBadge,
+      height: 1.2,
+    );
+    final fill = badges.muted ? tokens.badgeMuted : tokens.badge;
+    ChatListBadge badge(String text, Color color) => ChatListBadge(
+      text: text,
+      fill: color,
+      textStyle: badgeText,
+      height: style.badgeHeight,
+      padding: style.badgePadding,
+      minTextWidth: style.badgeMinTextWidth,
+    );
+    final badgeRow = <Widget>[
+      if (badges.failed)
+        badge('!', tokens.failed)
+      else ...[
+        if (badges.mentioned) badge('@', fill),
+        if (badges.mentioned && badges.counted) SizedBox(width: style.badgeGap),
+        if (badges.counted) badge(badges.dot ? '' : '${badges.unread}', fill),
+      ],
+    ];
+
+    return Semantics(
+      button: widget.onTap != null,
+      label: widget.semanticLabel,
+      excludeSemantics: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTapDown: widget.onTap == null ? null : (_) => _press(true),
+        onTapUp: widget.onTap == null ? null : (_) => _press(false),
+        onTapCancel: widget.onTap == null ? null : () => _press(false),
+        onTap: widget.onTap,
+        child: ColoredBox(
+          color: tokens.background,
+          child: SizedBox(
+            height: extent,
+            child: Stack(
+              children: [
+                if (_pressed)
+                  Positioned.fill(child: ColoredBox(color: tokens.pressed)),
+                PositionedDirectional(
+                  start: style.avatarStart,
+                  top: (extent - 1 - style.avatarSize) / 2,
+                  width: style.avatarSize,
+                  height: style.avatarSize,
+                  child: widget.avatar,
+                ),
+                PositionedDirectional(
+                  start: style.textStart,
+                  // The pinned pill reaches 2 past the date's inset.
+                  end: pinned ? style.endInset - 2 : style.endInset,
+                  top: style.titleTop,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Row(
+                          children: [
+                            Flexible(
+                              child: Text(
+                                widget.title,
+                                maxLines: 1,
+                                softWrap: false,
+                                overflow: TextOverflow.ellipsis,
+                                style: style.titleStyle(base, tokens.title),
+                              ),
+                            ),
+                            if (widget.muted) ...[
+                              const SizedBox(width: 4),
+                              ChatListMark(
+                                ChatListMarkKind.muted,
+                                color: tokens.mutedIcon,
+                              ),
+                            ],
+                          ],
+                        ),
+                      ),
+                      // The title stops 7 before the date's side.
+                      const SizedBox(width: 7),
+                      if (mark != null) ...[mark, const SizedBox(width: 5)],
+                      ?date,
+                    ],
+                  ),
+                ),
+                PositionedDirectional(
+                  start: style.textStart,
+                  end: badgeRow.isEmpty
+                      ? style.previewEndInset
+                      : style.badgeEndInset,
+                  top: style.previewTop + growth.title,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text.rich(
+                          widget.preview,
+                          maxLines: 1,
+                          softWrap: false,
+                          overflow: TextOverflow.ellipsis,
+                          style: style.previewStyle(base, tokens.preview),
+                        ),
+                      ),
+                      if (badgeRow.isNotEmpty) ...[
+                        // The preview stops 7.33 before the first badge.
+                        const SizedBox(width: 7.333),
+                        ...badgeRow,
+                      ],
+                    ],
+                  ),
+                ),
+                if (style.separator)
+                  PositionedDirectional(
+                    start: style.separatorStart,
+                    end: 0,
+                    bottom: 0,
+                    height: hairline,
+                    child: ColoredBox(color: tokens.separator),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// The pinned mark around the date: a pill in the date's colour at a tenth
+// of its strength, the pin at its start.
+class _PinnedPill extends StatelessWidget {
+  const _PinnedPill({
+    required this.color,
+    required this.icon,
+    required this.child,
+  });
+
+  final Color color;
+  final Color icon;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    constraints: const BoxConstraints(minHeight: 17),
+    padding: const EdgeInsetsDirectional.only(start: 20, end: 6),
+    decoration: BoxDecoration(
+      color: color.withAlpha(27),
+      borderRadius: BorderRadius.circular(8.5),
+    ),
+    child: Stack(
+      clipBehavior: Clip.none,
+      alignment: AlignmentDirectional.centerStart,
+      children: [
+        PositionedDirectional(
+          start: -16,
+          child: ChatListMark(ChatListMarkKind.pinned, color: icon),
+        ),
+        child,
+      ],
+    ),
+  );
+}

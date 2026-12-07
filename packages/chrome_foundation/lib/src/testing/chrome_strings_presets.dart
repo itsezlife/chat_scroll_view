@@ -1,5 +1,6 @@
 import 'package:chrome_foundation/src/strings/attach_strings.dart';
 import 'package:chrome_foundation/src/strings/bulletin_strings.dart';
+import 'package:chrome_foundation/src/strings/chat_list_strings.dart';
 import 'package:chrome_foundation/src/strings/chrome_strings.dart';
 import 'package:chrome_foundation/src/strings/composer_strings.dart';
 import 'package:chrome_foundation/src/strings/connection_strings.dart';
@@ -339,6 +340,36 @@ abstract final class ChromeStringsPresets {
       connecting: 'Connecting…',
       updating: 'Updating…',
     ),
+    chatList: ChatListStrings(
+      draft: 'Draft',
+      you: 'You',
+      archivedChats: 'Archived Chats',
+      loadMoreFailed: "Couldn't load chats",
+      retry: 'Retry',
+      time: _clockTime,
+      weekday: (date) => const [
+        'Mon',
+        'Tue',
+        'Wed',
+        'Thu',
+        'Fri',
+        'Sat',
+        'Sun',
+      ][date.weekday - 1],
+      dayMonth: (date) =>
+          '${_englishShortMonths[date.month - 1]} ${_twoDigits(date.day)}',
+      fullDate: _numericDate,
+      unread: (count) =>
+          count == 1 ? '1 unread message' : '$count unread messages',
+      mentioned: 'Mentioned',
+      markedUnread: 'Marked as unread',
+      pinned: 'Pinned',
+      muted: 'Muted',
+      sending: 'Sending',
+      sent: 'Sent',
+      read: 'Read',
+      failed: 'Not sent',
+    ),
     semantics: SemanticsStrings(
       panelOpened: 'Panel opened',
       panelClosed: 'Panel closed',
@@ -676,6 +707,33 @@ abstract final class ChromeStringsPresets {
       connecting: 'Соединение…',
       updating: 'Обновление…',
     ),
+    chatList: ChatListStrings(
+      draft: 'Черновик',
+      you: 'Вы',
+      archivedChats: 'Архив',
+      loadMoreFailed: 'Не удалось загрузить чаты',
+      retry: 'Повторить',
+      time: _clockTime,
+      weekday: (date) =>
+          const ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'][date.weekday - 1],
+      dayMonth: (date) =>
+          '${_twoDigits(date.day)} ${_russianShortMonths[date.month - 1]}',
+      fullDate: _numericDate,
+      unread: (count) => _ru(
+        count,
+        '$count непрочитанное сообщение',
+        '$count непрочитанных сообщения',
+        '$count непрочитанных сообщений',
+      ),
+      mentioned: 'Упоминание',
+      markedUnread: 'Отмечен непрочитанным',
+      pinned: 'Закреплён',
+      muted: 'Без звука',
+      sending: 'Отправляется',
+      sent: 'Отправлено',
+      read: 'Прочитано',
+      failed: 'Не отправлено',
+    ),
     semantics: SemanticsStrings(
       panelOpened: 'Панель открыта',
       panelClosed: 'Панель закрыта',
@@ -765,3 +823,48 @@ const _russianMonths = [
   'Ноябрь',
   'Декабрь',
 ];
+
+const List<String> _englishShortMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+const List<String> _russianShortMonths = [
+  'янв.',
+  'февр.',
+  'мар.',
+  'апр.',
+  'мая',
+  'июн.',
+  'июл.',
+  'авг.',
+  'сент.',
+  'окт.',
+  'нояб.',
+  'дек.',
+];
+
+String _twoDigits(int n) => n.toString().padLeft(2, '0');
+
+// 24-hour "HH:mm", or 12-hour "h:mm AM": the clock words stay English in
+// both presets.
+String _clockTime(DateTime date, {required bool use24h}) {
+  final minutes = _twoDigits(date.minute);
+  if (use24h) return '${_twoDigits(date.hour)}:$minutes';
+  final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+  return '$hour:$minutes ${date.hour < 12 ? 'AM' : 'PM'}';
+}
+
+String _numericDate(DateTime date) =>
+    '${_twoDigits(date.day)}.${_twoDigits(date.month)}.'
+    '${_twoDigits(date.year % 100)}';
