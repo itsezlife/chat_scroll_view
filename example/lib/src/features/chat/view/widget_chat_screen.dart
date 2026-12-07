@@ -2397,7 +2397,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         ),
       ChromeMenuEntry.action(
         id: 'settings',
-        icon: const Icon(Icons.settings_outlined),
+        icon: const ChromeIcon(ChromeIconId.settings),
         label: 'Settings',
         onSelected: () => unawaited(
           Navigator.of(context).push(

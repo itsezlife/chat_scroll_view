@@ -10,7 +10,6 @@ import 'package:chat_ui/chat_ui.dart' show ConnectionStatusLine;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
 /// One button of the header's end pill.
@@ -330,7 +329,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
           id: _Slot.back,
           child: hasBack && backPresence > 0
               ? GlassSurface(
-                  material: GlassMaterial.button,
+                  material: GlassMaterial.header,
                   cornerRadius: GlassHeaderMetrics.pillHeight / 2,
                   opacity: backPresence,
                   child: IgnorePointer(
@@ -358,7 +357,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
         LayoutId(
           id: _Slot.middle,
           child: const GlassSurface(
-            material: GlassMaterial.button,
+            material: GlassMaterial.header,
             cornerRadius: GlassHeaderMetrics.pillHeight / 2,
             child: SizedBox.expand(),
           ),
@@ -442,7 +441,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
           key: interactive ? ChatHeader.searchKey : null,
           label: 'Search',
           lone: lone,
-          icon: const Icon(Icons.search_rounded),
+          icon: const ChromeIcon(ChromeIconId.search),
           onPressed: onSearch,
         ),
       if (widget.menu.isNotEmpty)
@@ -452,7 +451,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
               key: interactive ? ChatHeader.menuKey : null,
               label: 'More options',
               lone: lone,
-              icon: const GlassHeaderDots(),
+              icon: const ChromeIcon(ChromeIconId.more),
               onPressed: () => unawaited(ChromeMenuAnchor.of(context).open()),
             ),
           ),
@@ -476,7 +475,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
     )!;
     final chatShown = (1 - selection) * (1 - field);
     final pill = GlassSurface(
-      material: GlassMaterial.button,
+      material: GlassMaterial.header,
       cornerRadius: GlassHeaderMetrics.pillHeight / 2,
       opacity: presence,
       child: ClipRect(
@@ -516,6 +515,10 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
       onOpenChanged: widget.onMenuOpenChanged,
       dismissLabel: 'Close menu',
       look: GlassMenuLook(
+        // The menu grows out of the end pill in the header's colours,
+        // keeping the menu's own shape and frost.
+        anchorMaterial: GlassMaterial.header,
+        material: GlassMaterial.menu.copyWith(colorRole: GlassColorRole.header),
         content: SizedBox(
           width: width,
           height: GlassHeaderMetrics.pillHeight,

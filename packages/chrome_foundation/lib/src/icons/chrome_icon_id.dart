@@ -95,6 +95,54 @@ extension type const ChromeIconId._(String value) {
   /// Pause, such as a playing video's.
   static const ChromeIconId pause = ChromeIconId('pause');
 
+  /// Copy, such as a message's text or a file's name.
+  static const ChromeIconId copy = ChromeIconId('copy');
+
+  /// A link, such as a row that copies one.
+  static const ChromeIconId link = ChromeIconId('link');
+
+  /// Code, such as a row that copies a code block.
+  static const ChromeIconId code = ChromeIconId('code');
+
+  /// Add to favourites.
+  static const ChromeIconId favourite = ChromeIconId('favourite');
+
+  /// Remove from favourites.
+  static const ChromeIconId unfavourite = ChromeIconId('unfavourite');
+
+  /// Pin, such as a message to the top of its chat.
+  static const ChromeIconId pin = ChromeIconId('pin');
+
+  /// Try again, such as a message that failed to send.
+  static const ChromeIconId retry = ChromeIconId('retry');
+
+  /// Select, such as a message to start a selection.
+  static const ChromeIconId select = ChromeIconId('select');
+
+  /// Select a run, such as every message up to this one.
+  static const ChromeIconId selectUpTo = ChromeIconId('selectUpTo');
+
+  /// Clear a selection.
+  static const ChromeIconId deselect = ChromeIconId('deselect');
+
+  /// Select text, such as within a selected message.
+  static const ChromeIconId selectText = ChromeIconId('selectText');
+
+  /// A record of events, such as a message's log.
+  static const ChromeIconId log = ChromeIconId('log');
+
+  /// Save to the device's gallery.
+  static const ChromeIconId saveImage = ChromeIconId('saveImage');
+
+  /// Save to a place the user picks.
+  static const ChromeIconId saveAs = ChromeIconId('saveAs');
+
+  /// Show where a file is, such as its folder.
+  static const ChromeIconId folder = ChromeIconId('folder');
+
+  /// An image, such as a row that copies one.
+  static const ChromeIconId image = ChromeIconId('image');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -125,5 +173,21 @@ extension type const ChromeIconId._(String value) {
     settings,
     play,
     pause,
+    copy,
+    link,
+    code,
+    favourite,
+    unfavourite,
+    pin,
+    retry,
+    select,
+    selectUpTo,
+    deselect,
+    selectText,
+    log,
+    saveImage,
+    saveAs,
+    folder,
+    image,
   ];
 }

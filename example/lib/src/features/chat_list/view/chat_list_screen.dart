@@ -206,7 +206,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       key: ChatListScreen.settingsKey,
                       label: 'Settings',
                       lone: true,
-                      icon: const Icon(Icons.settings_outlined),
+                      icon: const ChromeIcon(ChromeIconId.settings),
                       onPressed: () => _guard.run(
                         () => Navigator.of(context).push(settings()),
                       ),
