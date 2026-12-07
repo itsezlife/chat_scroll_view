@@ -12,10 +12,12 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_copy.dart'
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_messages_copy_format.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_emoji_packs.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_icons.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart';
-import 'package:chrome_foundation/chrome_foundation.dart' show ChromeInputClass;
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ChromeIconId, ChromeInputClass;
 import 'package:content_model/content_model.dart' as model show RichText;
 import 'package:content_model/content_model.dart'
     show LibraryEdit, MediaItem, MediaItemKind, PackId, RichClipboard;
@@ -183,20 +185,35 @@ abstract final class MessageMenuCatalog {
     MessageMenuPolicy policy,
     MessageMenuContent? content,
   ) => switch (entry) {
-    MessageMenuEntry.retry => ('Retry', Icons.refresh),
-    MessageMenuEntry.reply => ('Reply', Icons.reply_outlined),
-    MessageMenuEntry.copy => ('Copy', Icons.content_copy_outlined),
+    MessageMenuEntry.retry => (
+      'Retry',
+      MessageMenuIcons.of(ChromeIconId.retry),
+    ),
+    MessageMenuEntry.reply => (
+      'Reply',
+      MessageMenuIcons.of(ChromeIconId.reply),
+    ),
+    MessageMenuEntry.copy => ('Copy', MessageMenuIcons.of(ChromeIconId.copy)),
     MessageMenuEntry.copySelectedMessages => (
       'Copy Selected as Text',
-      Icons.content_copy_outlined,
+      MessageMenuIcons.of(ChromeIconId.copy),
     ),
     MessageMenuEntry.copySelectedText => (
       'Copy Selected Text',
-      Icons.content_copy_outlined,
+      MessageMenuIcons.of(ChromeIconId.copy),
     ),
-    MessageMenuEntry.copyLink => ('Copy link', Icons.link_outlined),
-    MessageMenuEntry.copyCode => ('Copy code', Icons.code_outlined),
-    MessageMenuEntry.addFavourite => ('Add to Favorites', Icons.star_border),
+    MessageMenuEntry.copyLink => (
+      'Copy link',
+      MessageMenuIcons.of(ChromeIconId.link),
+    ),
+    MessageMenuEntry.copyCode => (
+      'Copy code',
+      MessageMenuIcons.of(ChromeIconId.code),
+    ),
+    MessageMenuEntry.addFavourite => (
+      'Add to Favorites',
+      MessageMenuIcons.of(ChromeIconId.favourite),
+    ),
     MessageMenuEntry.removeFavourite => (
       switch (policy) {
         MessageMenuPolicy$Android() ||
@@ -204,7 +221,7 @@ abstract final class MessageMenuCatalog {
         MessageMenuPolicy$IOS() ||
         MessageMenuPolicy$Desktop() => 'Remove from Favorites',
       },
-      Icons.star_outline,
+      MessageMenuIcons.of(ChromeIconId.unfavourite),
     ),
     MessageMenuEntry.viewPack => (
       switch ((policy, content)) {
@@ -217,7 +234,7 @@ abstract final class MessageMenuCatalog {
         (MessageMenuPolicy$Desktop(), _) => 'View sticker set',
         (MessageMenuPolicy$IOS() || MessageMenuPolicy$Web(), _) => 'View Pack',
       },
-      Icons.sticky_note_2_outlined,
+      MessageMenuIcons.of(ChromeIconId.stickers),
     ),
     MessageMenuEntry.saveGif => (
       switch (policy) {
@@ -225,16 +242,18 @@ abstract final class MessageMenuCatalog {
         MessageMenuPolicy$Web() => 'Save to GIFs',
         MessageMenuPolicy$IOS() || MessageMenuPolicy$Desktop() => 'Save GIF',
       },
-      Icons.gif_box_outlined,
+      MessageMenuIcons.of(ChromeIconId.gif),
     ),
-    MessageMenuEntry.media => ('', Icons.perm_media_outlined),
-    MessageMenuEntry.edit => ('Edit', Icons.edit_outlined),
-    MessageMenuEntry.pin => ('Pin', Icons.push_pin_outlined),
-    MessageMenuEntry.forward ||
-    MessageMenuEntry.forwardItem => ('Forward', Icons.shortcut_outlined),
+    MessageMenuEntry.media => ('', MessageMenuIcons.of(ChromeIconId.image)),
+    MessageMenuEntry.edit => ('Edit', MessageMenuIcons.of(ChromeIconId.edit)),
+    MessageMenuEntry.pin => ('Pin', MessageMenuIcons.of(ChromeIconId.pin)),
+    MessageMenuEntry.forward || MessageMenuEntry.forwardItem => (
+      'Forward',
+      MessageMenuIcons.of(ChromeIconId.forward),
+    ),
     MessageMenuEntry.forwardSelected => (
       'Forward Selected',
-      Icons.shortcut_outlined,
+      MessageMenuIcons.of(ChromeIconId.forward),
     ),
     MessageMenuEntry.cancelSending || MessageMenuEntry.cancelSendingItem => (
       switch (policy) {
@@ -243,7 +262,7 @@ abstract final class MessageMenuCatalog {
         MessageMenuPolicy$IOS() => 'Cancel Sending',
         MessageMenuPolicy$Desktop() => 'Cancel upload',
       },
-      Icons.delete_outline,
+      MessageMenuIcons.of(ChromeIconId.delete),
     ),
     // Android names the cancel of an edit as the cancel of a send.
     MessageMenuEntry.cancelEditing => (
@@ -253,23 +272,29 @@ abstract final class MessageMenuCatalog {
         MessageMenuPolicy$Desktop() ||
         MessageMenuPolicy$Web() => 'Cancel editing',
       },
-      Icons.close,
+      MessageMenuIcons.of(ChromeIconId.close),
     ),
     MessageMenuEntry.deleteUnsent ||
     MessageMenuEntry.delete ||
-    MessageMenuEntry.deleteItem => ('Delete', Icons.delete_outline),
+    MessageMenuEntry.deleteItem => (
+      'Delete',
+      MessageMenuIcons.of(ChromeIconId.delete),
+    ),
     MessageMenuEntry.deleteSelected => (
       'Delete Selected',
-      Icons.delete_outline,
+      MessageMenuIcons.of(ChromeIconId.delete),
     ),
-    MessageMenuEntry.select => ('Select', Icons.check_circle_outline),
+    MessageMenuEntry.select => (
+      'Select',
+      MessageMenuIcons.of(ChromeIconId.select),
+    ),
     MessageMenuEntry.selectUpTo => (
       'Select up to this message',
-      Icons.expand_outlined,
+      MessageMenuIcons.of(ChromeIconId.selectUpTo),
     ),
     MessageMenuEntry.clearSelection => (
       'Clear Selection',
-      Icons.deselect_outlined,
+      MessageMenuIcons.of(ChromeIconId.deselect),
     ),
   };
 
@@ -826,10 +851,10 @@ final class MessageMenu {
       items: [
         ...MessageMenuCatalog.excluding(rows, excludeActionIds),
         if (actions.onMessageLogs != null && idle)
-          const ChatMessageMenuItem(
+          ChatMessageMenuItem(
             id: MessageMenuActionId.messageLogs,
             label: 'Logs of this message',
-            icon: Icons.receipt_long_outlined,
+            icon: MessageMenuIcons.of(ChromeIconId.log),
           ),
         if (packsInCard && packs.isNotEmpty && packsSource != null) ...[
           ChatMessageMenuItem.custom(

@@ -25,8 +25,10 @@ under the ISC License:
 > ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 > OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-Of the icons used here, `arrow-left`, `check`, `circle`, `download`, `lock`,
-`minimize-2`, `search`, `share`, `smile`, `trash-2`, `x` and
+Of the icons used here, `arrow-left`, `check`, `circle`, `code`, `copy`,
+`download`, `image`, `link`, `lock`, `minimize-2`, `refresh-cw`, `save`,
+`search`, `share`, `smile`, `star`, `trash-2`, `x`, `circle-check`
+(Feather's `check-circle`), `circle-x` (Feather's `x-circle`) and
 `ellipsis-vertical` (Feather's `more-vertical`) derive from the Feather
 project, under the MIT License:
 

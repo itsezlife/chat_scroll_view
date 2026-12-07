@@ -36,7 +36,7 @@ abstract final class GlassHeaderMetrics {
   static const double maxTextScale = 1.2;
 }
 
-/// One pill of the header: [child] on the floating button glass, a stadium
+/// One pill of the header: [child] on the header glass, a stadium
 /// [GlassHeaderMetrics.pillHeight] tall, as wide as [child] and at least
 /// round.
 class GlassHeaderPill extends StatelessWidget {
@@ -48,7 +48,7 @@ class GlassHeaderPill extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => GlassSurface(
-    material: GlassMaterial.button,
+    material: GlassMaterial.header,
     cornerRadius: GlassHeaderMetrics.pillHeight / 2,
     child: ConstrainedBox(
       constraints: const BoxConstraints(
@@ -207,20 +207,6 @@ class GlassHeaderButton extends StatelessWidget {
       ),
     );
   }
-}
-
-/// The more-options glyph of a header's menu button.
-class GlassHeaderDots extends StatelessWidget {
-  /// Three dots in the icon colour.
-  const GlassHeaderDots({super.key});
-
-  @override
-  Widget build(BuildContext context) => CustomPaint(
-    painter: ChromeDotsPainter(
-      IconTheme.of(context).color ??
-          ChromeThemeScope.paletteOf(context).onSurface,
-    ),
-  );
 }
 
 /// The back arrow, the back glyph settled: the same arrow the chat header's

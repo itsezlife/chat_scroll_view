@@ -28,11 +28,14 @@ enum ChromeSearchGlyphState {
 /// - Busy comes after a delay ([progressDelay]): a search that answers at
 ///   once never shows it.
 /// - Leaving busy waits for the arc to come round to where the next shape
-///   starts (the handle's end for the magnifier, the chevron's for back),
-///   and the arc shrinks into it as the shape grows out, so the ring is
-///   never cut off mid-turn.
-/// - A stroke shorter than [minStroke] is not drawn, so nothing shows as a
-///   dot at the start or end of a morph.
+///   starts (its right, where the shaft grows out), and the arc shrinks
+///   into it as the shape grows out, so the ring is never cut off
+///   mid-turn. Into busy, the shapes shrink into the arc's start.
+/// - No stroke shrinks into a dot of its own: the lens unwinds into the
+///   shaft's start (where the chevron's point is), the chevron folds into
+///   it, and a shape meeting busy shrinks into the arc's end, which turns
+///   with the handle so it stays on the shaft. What is left below half the
+///   stroke's width is not drawn (`ChromeMorphGlyph.isDot`).
 final class ChromeSearchGlyph extends ChromeMorphGlyph<ChromeSearchGlyphState> {
   /// The glyph, stroke 1.333 on 24, morphing over 350 ms, decelerating
   /// sharply.
@@ -51,9 +54,6 @@ final class ChromeSearchGlyph extends ChromeMorphGlyph<ChromeSearchGlyphState> {
   /// The arc's radius, in grid units: a quarter of the grid.
   static const double progressRadius = 6;
 
-  /// The shortest stroke drawn, in grid units.
-  static const double minStroke = 1.8;
-
   /// Points along the lens and along the arc.
   static const int curvePoints = 48;
 
@@ -68,7 +68,7 @@ final class ChromeSearchGlyph extends ChromeMorphGlyph<ChromeSearchGlyphState> {
       state == ChromeSearchGlyphState.progress;
 
   @override
-  double get spinLead => 0.8;
+  double get spinLead => 0.6;
 
   // Two thirds of a second in: the arc three quarters round.
   @override
@@ -84,14 +84,14 @@ final class ChromeSearchGlyph extends ChromeMorphGlyph<ChromeSearchGlyphState> {
     ChromeSearchGlyphState to,
     Duration spin,
   ) {
-    // The first moment the arc covers the next shape's start having been
-    // off it since the request: an arc already over it goes round once.
-    final angle = _angleTo(to);
+    // The first moment the arc covers the next shape's start (its right,
+    // 0 degrees) having been off it since the request: an arc already over
+    // it goes round once.
     bool covers(Duration at) {
       final (head, tail) = segmentsAt(
         at.inMilliseconds % spinCycle.inMilliseconds,
       );
-      return _containsAngle(angle, _arcFrom + tail, _arcFrom + head);
+      return _containsAngle(0, _arcFrom + tail, _arcFrom + head);
     }
 
     final limit = spin + spinCycle * 2;
@@ -131,12 +131,8 @@ final class ChromeSearchGlyph extends ChromeMorphGlyph<ChromeSearchGlyphState> {
     return (head, tail);
   }
 
-  static double _angleTo(ChromeSearchGlyphState state) =>
-      state == ChromeSearchGlyphState.search ? -45 : 0;
-
   // Whether [angle] lies on the arc from [from] to [to] (degrees), the arc's
-  // ends taken round to one turn. The angle is not: the magnifier's -45
-  // counts as on an arc only when the arc wraps past the right.
+  // ends taken round to one turn.
   static bool _containsAngle(double angle, double from, double to) {
     var a = from % 360;
     if (a < 0) a += 360;
@@ -161,54 +157,89 @@ final class ChromeSearchGlyph extends ChromeMorphGlyph<ChromeSearchGlyphState> {
     final search = share(ChromeSearchGlyphState.search);
     final back = share(ChromeSearchGlyphState.back);
     final progress = share(ChromeSearchGlyphState.progress);
-    final fromProgress = from == ChromeSearchGlyphState.progress;
-    const progressEdge = 12 + progressRadius;
+    // Into or out of busy, the shapes take their share squared: they
+    // shrink into (or grow out of) the arc's end faster than they move, so
+    // in the last frames of an eased morph they are under the arc's ink,
+    // not a dot beside it.
+    final (s, b) = progress > 0
+        ? (search * search, back * back)
+        : (search, back);
+    final p = 1 - s - b;
+    // Where the shapes meet busy: the arc's end it leaves from (its right),
+    // or its start it grows from (its left).
+    final rest = from == ChromeSearchGlyphState.progress
+        ? 12 + progressRadius
+        : 12 - progressRadius;
+    final turn = search * math.pi / 4;
 
-    // The lens.
-    final lensCentre = Offset(
-      lerpDouble(6, 10.656, search)!,
-      lerpDouble(12, 10.656, search)!,
+    // The handle / shaft, level, then turned by the magnifier's share of
+    // an eighth. Busy holds it at a point on the arc's end. The arc turns
+    // with it, so the point the shapes meet it at stays on their ink.
+    double lerp3(double atSearch, double atBack, double atBusy) =>
+        atSearch * s + atBack * b + atBusy * p;
+    const tip = 5.7816;
+    // The shaft's start (left, level): the chevron's tip in back.
+    final ax = lerp3(15.792, tip, rest);
+    final shaft = ChromeMorphGlyph.turned(
+      [Offset(lerp3(21.936, 18.3312, rest), 12), Offset(ax, 12)],
+      turn,
+      _centre,
     );
-    final lensRadius = 4.992 * search;
-    final lens = lensRadius < minStroke
-        ? ChromeMorphGlyph.collapsed(lensCentre, curvePoints)
+
+    // The chevron's point, which is also where the lens opens: on the
+    // lens's ring in the magnifier, on the shaft's start otherwise (the
+    // chevron's tip in back, the arc's end in busy). A lens that shrinks
+    // unwinds into it along the chevron's upper wing and a chevron that
+    // folds folds into it, so neither leaves a dot of its own. The point
+    // leaves the ring for the shaft at the square of the magnifier's
+    // share, so a small lens is already on the shaft.
+    final level = ChromeMorphGlyph.turned([Offset(ax, 12)], turn, _centre)[0];
+    final anchor = Offset.lerp(level, _lensSeam, search * search)!;
+    final fold = b * (1 - s);
+    final arm = 5.8848 * fold;
+    final chevron = [
+      for (final point in ChromeMorphGlyph.turned(
+        [
+          Offset(ax + arm, lerpDouble(12, 6, fold)!),
+          Offset(ax, 12),
+          Offset(ax + arm, lerpDouble(12, 18, fold)!),
+        ],
+        turn,
+        _centre,
+      ))
+        point - level + anchor,
+    ];
+
+    // The lens: a ring through [anchor], its radius and its sweep the
+    // magnifier's share, the anchor end held. It leaves the anchor up and
+    // to the right, along the chevron's upper wing.
+    final lensRadius = _lensRadius * search;
+    const lensAt = 5 * math.pi / 4;
+    final lens = lensRadius <= 0
+        ? ChromeMorphGlyph.collapsed(anchor, curvePoints)
         : ChromeMorphGlyph.arc(
-            lensCentre,
+            anchor - Offset.fromDirection(lensAt, lensRadius),
             lensRadius,
-            0,
-            2 * math.pi,
+            lensAt,
+            2 * math.pi * search,
             curvePoints,
           );
 
-    // The handle / shaft and the chevron, level, then turned by the
-    // magnifier's share of an eighth.
-    double lerp3(double a, double b, double c) =>
-        a * search + b * back + c * progress;
-    const tip = 5.7816;
-    final rest = fromProgress ? progressEdge : tip;
-    final x1 = lerp3(21.936, 18.3312, rest);
-    final x2 = lerp3(15.792, tip, rest);
-    final shaft = (x1 - x2).abs() <= minStroke
-        ? ChromeMorphGlyph.collapsed(Offset(x2, 12), 2)
-        : [Offset(x1, 12), Offset(x2, 12)];
-    final ax = fromProgress ? lerpDouble(progressEdge, tip, back)! : tip;
-    final arm = 5.8848 * back;
-    final top = Offset(ax + arm, lerpDouble(12, 6, back)!);
-    final point = Offset(ax, 12);
-    final bottom = Offset(ax + arm, lerpDouble(12, 18, back)!);
-    final chevron =
-        math.max((top - point).distance, (bottom - point).distance) <= minStroke
-        ? ChromeMorphGlyph.collapsed(point, 3)
-        : [top, point, bottom];
-    final turn = search * math.pi / 4;
-
     return [
       lens,
-      ChromeMorphGlyph.turned(shaft, turn, _centre),
-      ChromeMorphGlyph.turned(chevron, turn, _centre),
-      _arc(to, progress, spin),
+      shaft,
+      chevron,
+      ChromeMorphGlyph.turned(_arc(to, progress, spin), turn, _centre),
     ];
   }
+
+  static const double _lensRadius = 4.992;
+
+  // Where the magnifier's lens opens: the point of its ring an eighth past
+  // the left, where the chevron's point lies in the magnifier.
+  static final Offset _lensSeam =
+      const Offset(10.656, 10.656) +
+      Offset.fromDirection(5 * math.pi / 4, _lensRadius);
 
   List<Offset> _arc(
     ChromeSearchGlyphState to,
@@ -223,20 +254,19 @@ final class ChromeSearchGlyph extends ChromeMorphGlyph<ChromeSearchGlyphState> {
       spin.inMilliseconds % spinCycle.inMilliseconds,
     );
     if (to != ChromeSearchGlyphState.progress) {
-      // Leaving: the arc runs no further than the next shape's start, and
-      // its tail catches up with its head as the shape grows.
+      // Leaving: the arc runs no further than the next shape's start (its
+      // right, the last time its head passed it: the departure waited for
+      // that), and its tail catches up with its head as the shape grows.
+      // Capped at the tail's turn instead, an arc whose tail had passed the
+      // right once would be capped behind itself and vanish at once.
       final end =
-          math.max(0, ((tail - 180) / 360).floorToDouble()) * 360 +
-          180 +
-          _angleTo(to);
+          math.max<double>(0, ((head - 180) / 360).floorToDouble()) * 360 + 180;
       head = math.min(head, end);
       tail = math.min(tail, end);
       tail = lerpDouble(head, tail, progress)!;
     }
     final sweep = head - tail;
-    if (sweep * math.pi / 180 * progressRadius < 1e-3) {
-      return ChromeMorphGlyph.collapsed(rest, curvePoints);
-    }
+    if (sweep <= 0) return ChromeMorphGlyph.collapsed(rest, curvePoints);
     return ChromeMorphGlyph.arc(
       _centre,
       progressRadius,

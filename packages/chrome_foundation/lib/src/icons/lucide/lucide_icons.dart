@@ -42,6 +42,34 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `circle-check`.
+  static const IconData circleCheck = IconData(
+    0xe226,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `circle-x`.
+  static const IconData circleX = IconData(
+    0xe084,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `code`.
+  static const IconData code = IconData(
+    0xe093,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `copy`.
+  static const IconData copy = IconData(
+    0xe09e,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `delete`.
   static const IconData delete = IconData(
     0xe0ae,
@@ -63,9 +91,30 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `folder-open`.
+  static const IconData folderOpen = IconData(
+    0xe247,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `forward`.
   static const IconData forward = IconData(
     0xe229,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `image`.
+  static const IconData image = IconData(
+    0xe0f6,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `image-down`.
+  static const IconData imageDown = IconData(
+    0xe53c,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );
@@ -87,6 +136,20 @@ abstract final class LucideIcons {
   /// Lucide `keyboard`.
   static const IconData keyboard = IconData(
     0xe284,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `link`.
+  static const IconData link = IconData(
+    0xe102,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `list-checks`.
+  static const IconData listChecks = IconData(
+    0xe1d0,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );
@@ -140,6 +203,13 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `pin`.
+  static const IconData pin = IconData(
+    0xe259,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `play`.
   static const IconData play = IconData(
     0xe13c,
@@ -147,9 +217,30 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `refresh-cw`.
+  static const IconData refreshCw = IconData(
+    0xe145,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `reply`.
   static const IconData reply = IconData(
     0xe22a,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `save`.
+  static const IconData save = IconData(
+    0xe14d,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `scroll-text`.
+  static const IconData scrollText = IconData(
+    0xe45f,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );
@@ -189,9 +280,30 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `star`.
+  static const IconData star = IconData(
+    0xe176,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `star-off`.
+  static const IconData starOff = IconData(
+    0xe2b0,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `sticker`.
   static const IconData sticker = IconData(
     0xe302,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `text-cursor`.
+  static const IconData textCursor = IconData(
+    0xe264,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );

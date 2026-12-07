@@ -1,9 +1,10 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_icons.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ChromeIcon, ChromeIconId;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Icons;
-import 'package:flutter/widgets.dart';
 
 /// What the header shows of a message selection: how many messages are
 /// selected and the actions on them.
@@ -107,7 +108,7 @@ final class ChatSelectionActions extends ChangeNotifier
         final entry? => ChatHeaderAction(
           id: saveId,
           label: entry.label,
-          icon: const Icon(Icons.download_outlined),
+          icon: ChromeIcon(MessageMenuIcons.saveOf(entry.destination)),
           onPressed: () => onSave(entry),
         ),
         null => null,
@@ -129,28 +130,28 @@ final class ChatSelectionActions extends ChangeNotifier
         ChatHeaderAction(
           id: editId,
           label: 'Edit',
-          icon: const Icon(Icons.edit_outlined),
+          icon: const ChromeIcon(ChromeIconId.edit),
           onPressed: onEdit,
         ),
       if ((onSelectText, count) case (final onSelectText?, 1))
         ChatHeaderAction(
           id: selectTextId,
           label: 'Select text',
-          icon: const Icon(Icons.text_fields_rounded),
+          icon: const ChromeIcon(ChromeIconId.selectText),
           onPressed: onSelectText,
         ),
       if ((onCopy, mayCopy) case (final onCopy?, true))
         ChatHeaderAction(
           id: copyId,
           label: 'Copy',
-          icon: const Icon(Icons.copy_rounded),
+          icon: const ChromeIcon(ChromeIconId.copy),
           onPressed: onCopy,
         ),
       if (onDelete case final onDelete?)
         ChatHeaderAction(
           id: deleteId,
           label: 'Delete',
-          icon: const Icon(Icons.delete_outline_rounded),
+          icon: const ChromeIcon(ChromeIconId.delete),
           onPressed: onDelete,
         ),
     ];

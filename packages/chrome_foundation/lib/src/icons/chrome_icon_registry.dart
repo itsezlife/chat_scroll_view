@@ -57,6 +57,22 @@ final class ChromeIconRegistry {
     ChromeIconId.settings: ChromeIconPainter.font(LucideIcons.settings),
     ChromeIconId.play: ChromeIconPainter.font(LucideIcons.play),
     ChromeIconId.pause: ChromeIconPainter.font(LucideIcons.pause),
+    ChromeIconId.copy: ChromeIconPainter.font(LucideIcons.copy),
+    ChromeIconId.link: ChromeIconPainter.font(LucideIcons.link),
+    ChromeIconId.code: ChromeIconPainter.font(LucideIcons.code),
+    ChromeIconId.favourite: ChromeIconPainter.font(LucideIcons.star),
+    ChromeIconId.unfavourite: ChromeIconPainter.font(LucideIcons.starOff),
+    ChromeIconId.pin: ChromeIconPainter.font(LucideIcons.pin),
+    ChromeIconId.retry: ChromeIconPainter.font(LucideIcons.refreshCw),
+    ChromeIconId.select: ChromeIconPainter.font(LucideIcons.circleCheck),
+    ChromeIconId.selectUpTo: ChromeIconPainter.font(LucideIcons.listChecks),
+    ChromeIconId.deselect: ChromeIconPainter.font(LucideIcons.circleX),
+    ChromeIconId.selectText: ChromeIconPainter.font(LucideIcons.textCursor),
+    ChromeIconId.log: ChromeIconPainter.font(LucideIcons.scrollText),
+    ChromeIconId.saveImage: ChromeIconPainter.font(LucideIcons.imageDown),
+    ChromeIconId.saveAs: ChromeIconPainter.font(LucideIcons.save),
+    ChromeIconId.folder: ChromeIconPainter.font(LucideIcons.folderOpen),
+    ChromeIconId.image: ChromeIconPainter.font(LucideIcons.image),
   });
 
   final Map<ChromeIconId, ChromeIconPainter> _painters;
