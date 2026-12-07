@@ -40,7 +40,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_editabi
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/link_url_dialog.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart';
+import 'package:content_model/content_model.dart' hide ChatDraft;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart' hide RichText;

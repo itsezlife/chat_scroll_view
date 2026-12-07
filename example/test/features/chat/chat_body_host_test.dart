@@ -11,7 +11,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_pol
 import 'package:chat_scroll_view_example/src/features/chat/utils/reference_media_sizes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_play_memory.dart';
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart';
+import 'package:content_model/content_model.dart' hide ChatKind;
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:glyph_atlas/testing.dart';

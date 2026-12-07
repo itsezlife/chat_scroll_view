@@ -72,6 +72,10 @@ inside one, so there is no hole arithmetic below the chunk.
 
 ### The drift implementation (`message_cache_drift`)
 
+*Renamed `account_cache_drift` (2026-12-07, ADR 053 ticket S4); see the
+account cache amendment at the end. The names below are the ones of their
+time.*
+
 Three SQLite tables (`cached_messages`, `complete_spans` kept disjoint by
 merging on write, `chat_bounds`), times in microseconds. drift's
 `schemaVersion` with stepwise `onUpgrade` from the generated step helpers,
@@ -325,7 +329,18 @@ second version beside drift's, for tables the host already versions).
   rows it vouches for. The outbox's journals stay outside it. The package is
   renamed `account_cache_drift` by the ticket that adds the sync tables
   (S4), with `MessageCacheMigration` / `MessageCacheDropped` renamed to
-  match; until then the names above stand.
+  match.
+- **Landed (S4, 2026-12-07).** `packages/account_cache_drift` ships
+  `account_cache.drift` (the message tables unchanged, plus `sync_state`,
+  one row, and `chat_summaries`, the top message and the draft as versioned
+  JSON), `DriftSyncStore` (one transaction per apply; `reset` empties the
+  group; `messages` is its `DriftMessageCache`), and
+  `AccountCacheMigration` / `AccountCacheDropped`, whose drop takes the
+  whole group. The example's database moved to schema 2, whose step makes
+  the two sync tables inside `AccountCacheMigration.step`; "Clear message
+  cache" resets the whole group; "Shrink database" still trims only the
+  messages (the chat list and the state are small, and a chat cleared there
+  keeps its row in the list).
 - **The catch-up becomes the chat-box tier.** `MessageCatchUp` no longer
   runs for every cached chat on every reconnect: one account difference
   covers them. It runs for every cached chat when the account log answers

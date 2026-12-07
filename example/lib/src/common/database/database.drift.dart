@@ -1,7 +1,7 @@
 // dart format width=80
 // ignore_for_file: type=lint
 import 'package:drift/drift.dart' as i0;
-import 'package:message_cache_drift/message_cache.drift.dart' as i1;
+import 'package:account_cache_drift/account_cache.drift.dart' as i1;
 import 'package:chat_scroll_view_example/src/common/database/ddl/kv.drift.dart'
     as i2;
 
@@ -12,6 +12,8 @@ abstract class $Database extends i0.GeneratedDatabase {
   late final i1.CompleteSpans completeSpans = i1.CompleteSpans(this);
   late final i1.ChatBounds chatBounds = i1.ChatBounds(this);
   late final i1.CatchUpCursors catchUpCursors = i1.CatchUpCursors(this);
+  late final i1.SyncState syncState = i1.SyncState(this);
+  late final i1.ChatSummaries chatSummaries = i1.ChatSummaries(this);
   late final i2.Kv kv = i2.Kv(this);
   @override
   Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
@@ -23,6 +25,8 @@ abstract class $Database extends i0.GeneratedDatabase {
     completeSpans,
     chatBounds,
     catchUpCursors,
+    syncState,
+    chatSummaries,
     kv,
     i2.kvMetaUpdatedAtTrig,
   ];
@@ -50,5 +54,9 @@ class $DatabaseManager {
       i1.$ChatBoundsTableManager(_db, _db.chatBounds);
   i1.$CatchUpCursorsTableManager get catchUpCursors =>
       i1.$CatchUpCursorsTableManager(_db, _db.catchUpCursors);
+  i1.$SyncStateTableManager get syncState =>
+      i1.$SyncStateTableManager(_db, _db.syncState);
+  i1.$ChatSummariesTableManager get chatSummaries =>
+      i1.$ChatSummariesTableManager(_db, _db.chatSummaries);
   i2.$KvTableManager get kv => i2.$KvTableManager(_db, _db.kv);
 }

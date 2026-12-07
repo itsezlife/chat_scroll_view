@@ -21,16 +21,32 @@ flutter run --dart-define-from-file=config/development.supabase.json
 1. `supabase link --project-ref <ref>`
 2. `supabase db push`
 3. Apply seed SQL on the target database (or run generator + push seeds)
-4. `supabase functions deploy load_chats load_chat load_messages send_message edit_message delete_message changes_since get_read_state update_read_state`
-5. Seed order: `seed.sql` (disables last-message trigger) → `demo_messages.sql` → `chat_last_message_backfill.sql` (backfill + re-enable trigger)
-6. Enable Realtime for `public.messages` and `public.chat_read_state` if not already published
+4. `supabase functions deploy load_chats load_chat load_messages send_message edit_message delete_message changes_since get_read_state update_read_state get_state get_difference load_dialogs get_peer_dialogs`
+5. Seed order: `seed.sql` (disables last-message trigger) → `demo_messages.sql` → `chat_last_message_backfill.sql` (backfill + re-enable trigger) → `sync_demo.sql` (the second user and the other chats)
+6. Enable Realtime for `public.messages`, `public.chat_read_state` and `public.user_updates` if not already published
+7. Turn on anonymous sign-ins (Authentication → Sign In / Providers); `config.toml` does it locally
+8. Schedule `select public.purge_user_updates('30 days')` (pg_cron, daily) beside `purge_message_tombstones`
 
 ## Tests
 
 ```bash
 deno test functions/       # Edge Function handlers
 supabase test db           # pgTAP: tests/database/ (needs `supabase start`)
+tests/local/run.sh         # the same tests on a throwaway local Postgres
+tests/local/run.sh --seed  # … after loading the seeds too
 ```
+
+`tests/local/run.sh` needs only Postgres binaries (`initdb`, `pg_ctl`,
+`psql`; Homebrew's `postgresql@17` is found on its own): it makes a cluster
+in a temporary directory, loads `tests/local/stub.sql` (the roles,
+`auth.uid()` and the Realtime publication a Supabase database has) and
+`tests/local/pgtap.sql` (the pgTAP assertions the tests use), applies every
+migration, runs each `tests/database/*.test.sql`, then each
+`tests/local/*.check.sh`, and removes the cluster. `--keep` leaves it
+running and prints how to connect. `gapless_counter.check.sh` sends
+messages from eight sessions at once into chats that share members while a
+reader follows one user's log: it fails on a deadlock, on a hole the reader
+meets, or on a counter that differs from a recount.
 
 ## Read-state sync
 
@@ -127,6 +143,168 @@ than a reader's query with an earlier `changed_at` (two writers racing
 within a transaction's span) can be missed by that catch-up; the realtime
 feed and the app's revalidation of what it shows cover it.
 
+## Account sync
+
+Each user has one ordered log of the changes they must see, in every chat
+they are in: a message sent, edited or deleted, a read mark (theirs, or
+another member's that reads their messages), a chat's settings or title,
+the pinned order, a draft. A device keeps the position (`pts`) of the last
+update it applied; after a launch, a resume, a reconnect or a hole in the
+live feed it asks `get_difference` for what follows, in one request for all
+its chats. The live feed is the same log rows over Realtime.
+
+Migrations `20261207000000_chat_members.sql`,
+`20261207000100_user_update_log.sql` and
+`20261207000200_account_sync_reads.sql`; then deploy `get_state`,
+`get_difference`, `load_dialogs` and `get_peer_dialogs`. None of it is
+applied to any hosted project by the change that added it.
+
+### Users
+
+A device signs in anonymously (`supabase.auth.signInAnonymously()`), then
+calls the RPC `join_demo` once: it binds the Auth user to a demo user and
+puts that user in every group chat (kind 1), read up to its newest
+message. `join_demo({ p_as_user: 1 })` claims a seeded user no one has
+signed in as yet, so a device can go on as the demo's user 1 (the seeded
+user 2 is the peer); without it a new user (id 1000 and up) is made. It
+answers `{ user_id, state: { pts, date } }`; a user signed in already gets
+their own id back. A caller not joined gets `not_registered`
+(`unauthorized` from the Edge Functions).
+
+The account sync functions act as the caller: the Edge Functions pass the
+caller's `Authorization` header to the database, and the SQL finds the
+user with `auth.uid()`. The older chat functions still take a user id in
+the body with the service role.
+
+### Tables
+
+| Object | Role |
+| --- | --- |
+| `users.auth_id` | the Auth user signed in as this user |
+| `chat_members` | membership and each member's state of a chat: `read_inbox_max_id` (only rises), `read_outbox_max_id` (another member's mark: own messages up to it are read), `unread_count` and `unread_mentions` (kept by the server: incoming, not deleted, above the read mark), `marked_unread`, `pinned_rank`, `folder` (0 main, 1 archive), `muted_until`, `draft` + `draft_at` |
+| `message_mentions` | who a message mentions: a rich span with the MENTION style (`0x0080`) whose `meta` is `{ "user_id": n }`, or a reply to their message |
+| `user_sync_state` | per user: `pts`, the newest update's position, and `purged_pts`, how far the log was purged |
+| `user_updates` | the log: `(user_id, pts)` key, `pts_count` (always 1), `kind`, `chat_id`, `message_id`, `payload`, `at` |
+
+Existing users start at `pts` 0 with an empty log; the migration makes
+every reader of `chat_read_state` and every sender a member, counted from
+their read mark.
+
+### The counter
+
+`append_user_update` bumps each user's `pts` with an `UPDATE` inside the
+writer's transaction. The row lock serialises that user's writers until
+commit, so a later writer goes on from the committed value, a writer that
+rolls back takes its bump with it, and a reader that sees `pts = n` sees
+every row up to `n`: no holes, commit order is `pts` order. Several users
+are locked in user id order, and every writer locks them before it touches
+`chat_members`, so writers never wait on each other in a cycle.
+`get_difference`, `load_dialogs` and `get_peer_dialogs` each read in one
+snapshot, so the state they answer agrees with the rows they list.
+
+### Updates
+
+Every update of a chat the user is in also carries `counters: {
+unread_count, unread_mentions, read_inbox_max_id, read_outbox_max_id }`,
+the user's values after it (null after leaving). A device takes them as
+they are and never computes a counter itself.
+
+| `kind` | To | `payload` |
+| --- | --- | --- |
+| `new_message` | every member, the sender too (its `client_message_id` names the echo) | `{ message, outgoing, mentions_me }` |
+| `edit_message` | every member | `{ message }` |
+| `delete_messages` | every member | `{ ids, top_changed, new_top }`: whether the top message went, and the chat's preview after it (null when none is left) |
+| `read_inbox` | the reader | `{ max_id, still_unread_count }` |
+| `read_outbox` | each other member with a message of theirs newly read | `{ max_id }` |
+| `chat_summary` | the member (on joining, on a settings change); every member (a new title, avatar, kind or parent) | `{ dialog }` |
+| `chat_removed` | the member who left | `{}` |
+| `draft` | the member | `{ draft }`: `{ text, …, date }` or null |
+| `pinned_order` | the member (no `chat_id`) | `{ chat_ids }`, in order |
+
+`message` is the shape `load_messages` sends; `new_top` the
+`last_message` preview of `load_chats`. A device skips a kind it does not
+know and still moves its `pts`. An edit that changes no field shown (an
+edit id alone), or a change to a message already deleted, appends nothing.
+Unread counters are kept per message sent and deleted, and counted again on
+a read; an edit does not move them.
+
+A dialog (`load_dialogs`, `get_peer_dialogs`, `chat_summary`): `{ chat_id,
+kind, parent_id, title, peer_id, avatar_url, member_count, top_message: {
+id, sender_id, created_at, kind, flags, content_preview } | null,
+unread_count, unread_mentions, read_inbox_max_id, read_outbox_max_id,
+marked_unread, pinned_rank, folder, muted_until, draft, order_date }`.
+A direct chat names its other member (`peer_id`) and, without a title or
+picture of its own, takes theirs. Times are Unix seconds; a top message is
+outgoing when its `sender_id` is the device's user. The list is ordered by `pinned_rank`, then `order_date` (the
+newer of the top message's and the draft's) descending, then `chat_id`
+descending.
+
+### Reading
+
+| Edge Function | Body | Answer |
+| --- | --- | --- |
+| `get_state` | `{}` | `{ user_id, pts, date }` |
+| `get_difference` | `{ pts, limit? (1–1000, 200), total_limit? }` | `{ updates, state: { pts, date }, slice, too_long }` |
+| `load_dialogs` | `{ limit? (1–500, 100), page_token? }` | `{ dialogs, next_page_token, state }` |
+| `get_peer_dialogs` | `{ chat_ids }` (1–100) | `{ dialogs, state }` |
+
+- `get_difference`: complete (every update after `pts`, `state` the present
+  one), a slice (`slice: true`: the first `limit`, `state.pts` the last
+  listed; apply and ask again from it), or `too_long: true` with no
+  updates when `pts` is behind the purge horizon, more than `total_limit`
+  updates follow it (send it on the first difference after a launch: 5000
+  on Wi-Fi, 1000 otherwise), or it is ahead of the server. On too long a
+  device reloads its chat list's first page, keeps its cached rows, and
+  starts from `state`. An update is the log row as Realtime sends it.
+- `load_dialogs`: at most `limit` entries in list order; pass
+  `next_page_token` (an opaque string, null on the last page) for the next.
+  Its `state` comes from the same snapshot: a device without a sync state
+  starts from it.
+- `get_peer_dialogs`: the entries of chats an update named that the device
+  has no entry for; a chat the caller is not in is left out.
+
+Errors: `unauthorized` (not signed in, or not joined), `malformed_frame`,
+`database_error` (transient). The SQL functions behind them
+(`get_state()`, `get_difference(p_pts, p_limit, p_total_limit)`,
+`load_dialogs(p_limit, p_page_token)`,
+`get_peer_dialogs(p_chat_ids)`) are callable as RPCs too.
+
+### Writing
+
+RPCs the signed-in user calls (`supabase.rpc`); each appends its updates.
+
+| RPC | Arguments | Answer |
+| --- | --- | --- |
+| `read_history` | `p_chat_id, p_max_id, p_write_tag?` | the caller's counters |
+| `save_draft` | `p_chat_id, p_draft` (`{ text, … }` or null) | the draft with its date, or null |
+| `update_chat_settings` | `p_chat_id, p_settings` (`folder`, `muted_until`, `marked_unread`; keys left out stay) | the dialog |
+| `set_pinned_chats` | `p_chat_ids` (in order, at most 100; the rest unpinned) | the order |
+
+`read_history` clamps the mark to the chat's newest message and writes
+`chat_read_state` as `update_read_state` does; a mark at or below the
+present one changes nothing. Read marks still go to `chat_read_state`
+(either way) while older clients read it, and its trigger moves
+`chat_members` and appends the updates. A chat the caller is not in is
+refused (`not_chat_member`, SQLSTATE 42501); a bad argument is SQLSTATE
+22023.
+
+### Realtime
+
+`user_updates` is in the `supabase_realtime` publication and its policy
+lets a user read only their own rows: subscribe to `INSERT` on
+`public.user_updates` with the filter `user_id=eq.<user id>`. Rows arrive
+in commit order, which is `pts` order; one that does not follow the
+device's `pts` by one is a hole: wait a moment for the missing one, then
+ask `get_difference`. Realtime keeps nothing for a device that was away,
+so a device also asks after every resubscribe and on return to the
+foreground.
+
+### Retention
+
+`purge_user_updates(keep interval default '30 days')` drops older log rows
+and raises each user's `purged_pts` to the newest one it dropped; a device
+behind that gets too long. Schedule it daily (pg_cron).
+
 ## Keys
 
 | Key | Use |
@@ -137,6 +315,14 @@ feed and the app's revalidation of what it shows cover it.
 ## Security (v1)
 
 Anon RLS is permissive for `chat_id = 1` demo only. Tighten policies or enable Supabase Auth before production.
+
+A signed-in user (role `authenticated`, anonymous sign-ins included) reads
+their own `chat_members`, `chat_read_state`, `user_sync_state` and
+`user_updates` rows, every user's profile, and the chats, messages and
+previews of chats they are in. Nobody writes the per-user tables through
+the API: the triggers and the RPCs above do, as security definer
+functions. The Edge Functions that take a user id in the body (the chat
+functions) still trust it; they run with the service role.
 
 ## Message ids
 

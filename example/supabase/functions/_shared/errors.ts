@@ -28,7 +28,7 @@
  * ### Authentication (1000–1999)
  * | Code | Slug                 | Demo | Retry |
  * |-----:|----------------------|:----:|:-----:|
- * | 1000 | unauthorized         | —    | no    |
+ * | 1000 | unauthorized         | ✓    | no    |
  * | 1001 | token_expired        | —    | yes   |
  * | 1002 | forbidden            | ✓    | no    |
  * | 1003 | session_revoked      | —    | no    |
@@ -75,6 +75,7 @@
 
 /** Slugs returned by demo Edge Functions (subset of tables above). */
 export type ErrorSlug =
+  | "unauthorized"
   | "forbidden"
   | "chat_not_found"
   | "message_not_found"
@@ -86,6 +87,7 @@ export type ErrorSlug =
   | "malformed_frame";
 
 const SLUG_TO_CODE: Record<ErrorSlug, number> = {
+  unauthorized: 1000,
   forbidden: 1002,
   chat_not_found: 2000,
   message_not_found: 3000,
@@ -98,6 +100,7 @@ const SLUG_TO_CODE: Record<ErrorSlug, number> = {
 };
 
 const SLUG_TO_HTTP: Record<ErrorSlug, number> = {
+  unauthorized: 401,
   forbidden: 403,
   chat_not_found: 404,
   message_not_found: 404,
@@ -111,6 +114,7 @@ const SLUG_TO_HTTP: Record<ErrorSlug, number> = {
 
 /** Slugs that MUST NOT be retried without user action. */
 const PERMANENT_SLUGS: ReadonlySet<string> = new Set([
+  "unauthorized",
   "forbidden",
   "chat_not_found",
   "not_chat_member",

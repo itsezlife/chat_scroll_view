@@ -1,0 +1,29 @@
+name: account_cache_drift
+description: >
+  The drift-backed account cache: messages, chat list and sync state in
+  SQLite tables a host's database includes, dropped together when stale.
+version: 0.1.0
+publish_to: none
+resolution: workspace
+
+environment:
+  sdk: ^3.11.0
+
+dependencies:
+  content_model:
+    path: ../content_model
+  # Pinned with drift_dev: drift_dev 2.34.0 is the last release on the
+  # analyzer the workspace resolves (freezed in the example holds it below
+  # 13), and its `make-migrations` does not compile against later drift
+  # 2.34 releases. Raise both together once the analyzer moves.
+  drift: 2.34.0
+
+dev_dependencies:
+  build_runner: ^2.15.1
+  # The generated table classes (modular, see build.yaml), which a host's
+  # generated database imports.
+  drift_dev: 2.34.0
+  # MessageCacheContract and SyncStoreContract are written with package:test;
+  # the tests open a host's database in memory or in a file through drift's
+  # native executor.
+  test: ^1.25.0

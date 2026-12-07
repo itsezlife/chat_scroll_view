@@ -1,5 +1,7 @@
 import 'dart:async';
 
+import 'package:account_cache_drift/account_cache_drift.dart'
+    show DriftMessageCache;
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/app/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/app/system_reduced_motion.dart';
@@ -47,8 +49,6 @@ import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:http_bytes_cache/http_bytes_cache.dart' show BytesDiagnostics;
 import 'package:kv_shared_preferences/kv_shared_preferences.dart';
 import 'package:l/l.dart';
-import 'package:message_cache_drift/message_cache_drift.dart'
-    show DriftMessageCache;
 import 'package:mpx/mpx.dart';
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart';
@@ -198,12 +198,13 @@ _dependencySteps = <String, _InitializationStep>{
   // else a file in the app's database folder (the browser's storage on the
   // web). Its first query opens it and makes or migrates its schema; a
   // failed migration of the app's own tables fails this step, one of the
-  // message cache's tables drops them (they refill from the server).
+  // account cache's tables drops all of them: messages, chat list and sync
+  // state (they refill from the server).
   'Connect to database': (dependencies, context) async {
     final environment = context.environment;
     void dropped(int from, int to, Object? error, StackTrace? stackTrace) =>
         l.w(
-          'The message cache at schema $from was dropped for $to: '
+          'The account cache at schema $from was dropped for $to: '
           '${error ?? 'no step keeps it'}',
           stackTrace,
         );
@@ -213,9 +214,9 @@ _dependencySteps = <String, _InitializationStep>{
           final folder? => '$folder/${Database.defaultName}.sqlite',
           null => null,
         },
-        onMessageCacheDropped: dropped,
+        onAccountCacheDropped: dropped,
       ),
-      _ => Database.memory(onMessageCacheDropped: dropped),
+      _ => Database.memory(onAccountCacheDropped: dropped),
     };
     dependencies.database = context.teardowns.ownAsync(
       database,
@@ -228,8 +229,10 @@ _dependencySteps = <String, _InitializationStep>{
     dependencies.messageCache = DriftMessageCache(database);
   },
   // The message cache grows with every chat read; it is held to a number of
-  // messages, the least recently changed chats cleared first. The file is
-  // rewritten without its free pages once a week.
+  // messages, the least recently changed chats cleared first. The rest of
+  // the account cache (the chat list, one summary per chat, and the sync
+  // state) is not trimmed: it is small, and a chat cleared here keeps its row
+  // in the list. The file is rewritten without its free pages once a week.
   'Shrink database': (dependencies, _) async {
     final database = dependencies.database;
     await DriftMessageCache(database).trim(maxMessages: _maxCachedMessages);
