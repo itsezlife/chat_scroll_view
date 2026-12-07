@@ -2,7 +2,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart'
     show MediaMenuReach;
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart' show ConnectionGrace;
+import 'package:content_model/content_model.dart'
+    show ConnectionGrace, SyncPolicy;
 import 'package:flutter/foundation.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;
 import 'package:panel_shell/panel_shell.dart';
@@ -117,6 +118,11 @@ sealed class AppPlatformPolicy {
   /// on a phone; 1 s in a desktop app, never in its first 3 s and never
   /// "Updating"; 0.4 s in a browser, never in its first 2 s.
   ConnectionGrace get connectionGrace;
+
+  /// How account sync runs: a phone pauses its live feed 5 s into the
+  /// background and asks what it missed on return; a desktop app and a
+  /// browser keep the feed while hidden.
+  SyncPolicy get syncPolicy;
 }
 
 /// A phone: a pack sheet is a bottom sheet, removals are done behind Undo
@@ -159,6 +165,9 @@ final class AppPlatformPolicy$Mobile extends AppPlatformPolicy {
 
   @override
   ConnectionGrace get connectionGrace => ConnectionGrace.mobile;
+
+  @override
+  SyncPolicy get syncPolicy => SyncPolicy.mobile;
 
   @override
   ChromeInkKind get inkKind =>
@@ -225,6 +234,9 @@ final class AppPlatformPolicy$Desktop extends AppPlatformPolicy {
   @override
   ConnectionGrace get connectionGrace =>
       web ? ConnectionGrace.web : ConnectionGrace.desktop;
+
+  @override
+  SyncPolicy get syncPolicy => web ? SyncPolicy.web : SyncPolicy.desktop;
 
   @override
   bool operator ==(Object other) =>

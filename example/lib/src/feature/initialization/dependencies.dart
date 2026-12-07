@@ -21,6 +21,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.da
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/demo_account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -128,6 +129,11 @@ class Dependencies {
   /// (the backend's chats); null without a backend. An open
   /// backend chat follows it.
   late final MessageCatchUp? messageCatchUp;
+
+  /// The demo account kept current by account sync: the chat list, the
+  /// engine the demo chats follow, the outbox's receipts and the debug
+  /// "send while away"; null where the environment turned it off.
+  late final DemoAccountSync? accountSync;
 
   /// Whether an emoji-only message is shown large and without a bubble.
   late final LargeEmojiSetting largeEmoji;

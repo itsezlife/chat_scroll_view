@@ -1,14 +1,26 @@
 import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
+import 'package:content_model/content_model.dart' show ChatSummary;
 import 'package:flutter/material.dart';
 
-/// One chat in the chat list: avatar, title, the last message and its time.
+/// One chat in the chat list: avatar, title, the last message and its time,
+/// and the unread count when account sync has the chat's [summary].
 class ChatListTile extends StatelessWidget {
-  /// A row for [entry] that calls [onTap].
-  const ChatListTile({required this.entry, required this.onTap, super.key});
+  /// A row for [entry] that calls [onTap], showing [summary] over the
+  /// entry's own preview and time when given.
+  const ChatListTile({
+    required this.entry,
+    required this.onTap,
+    this.summary,
+    super.key,
+  });
 
   /// The chat the row stands for.
   final ChatListEntry entry;
+
+  /// The chat as account sync has it: its newest message, when it was
+  /// sent, and the server's unread count. Null shows the entry as it is.
+  final ChatSummary? summary;
 
   /// Opens the chat.
   final VoidCallback onTap;
@@ -16,6 +28,18 @@ class ChatListTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
+    final top = summary?.topMessage;
+    final preview = switch (top) {
+      final top? when top.outgoing => 'You: ${top.preview}',
+      final top? => top.preview,
+      null => entry.preview,
+    };
+    // The shipped history's newest has no server date: the entry's time.
+    final time = switch (top) {
+      final top? when top.sender.isNotEmpty => _timeOf(top.date.toLocal()),
+      _ => entry.time,
+    };
+    final unread = summary?.unreadCount ?? 0;
     return ListTile(
       onTap: onTap,
       leading: CircleAvatar(
@@ -26,14 +50,30 @@ class ChatListTile extends StatelessWidget {
         ),
       ),
       title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
-      subtitle: Text(
-        entry.preview,
-        maxLines: 1,
-        overflow: TextOverflow.ellipsis,
+      subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
+      trailing: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Text(time, style: theme.textTheme.bodySmall),
+          if (unread > 0)
+            Padding(
+              padding: const EdgeInsets.only(top: 4),
+              child: Badge(
+                key: ValueKey<String>('chat-list-unread-${entry.id}'),
+                label: Text('$unread'),
+                backgroundColor: theme.colorScheme.primary,
+                textColor: theme.colorScheme.onPrimary,
+              ),
+            ),
+        ],
       ),
-      trailing: Text(entry.time, style: theme.textTheme.bodySmall),
     );
   }
+
+  static String _timeOf(DateTime date) =>
+      '${date.hour.toString().padLeft(2, '0')}:'
+      '${date.minute.toString().padLeft(2, '0')}';
 }
 
 /// What the chat list shows of one chat.

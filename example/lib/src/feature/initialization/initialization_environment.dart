@@ -55,6 +55,7 @@ final class InitializationEnvironment {
     this.deviceSignals,
     this.outboxTransfers,
     this.peerReadDelay = DemoChatServer.peerReadDelay,
+    this.accountSync = true,
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,
     this.mediaLibrary,
@@ -136,6 +137,13 @@ final class InitializationEnvironment {
   /// reads it (the second check); null leaves it unread, for a test that
   /// reads it on purpose (`DemoChatServer.markRead`).
   final Duration? peerReadDelay;
+
+  /// Whether the demo chats follow account sync: the demo server's update
+  /// log, the sync engine over the app database's account cache, and the
+  /// chat list it keeps. Off, the demo chats hear the server's deliveries
+  /// directly and the connection acts its catch-up, as before account
+  /// sync; a test that does not exercise sync leaves it off.
+  final bool accountSync;
 
   /// Makes the media saver over the engine's tracked transfers (none when
   /// [outboxTransfers] stands in for the engine).

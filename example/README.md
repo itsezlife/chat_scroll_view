@@ -305,6 +305,26 @@ interruption, and the in-process transport's latency and failure switches. A
 row in the tail opens the journal filtered to its message. Each action writes
 a `debugAction` event before it acts, so the record survives a kill.
 
+## Account sync on the demo chats
+
+The demo chats follow account sync (`SyncEngine`, ADR 053) with no hosted
+backend: every change the in-process server makes (a message stored, edited,
+deleted, read by a peer or by the user) is written to an update log
+(`DemoUpdateLog`, under `lib/src/features/chat/sync/`), which the engine
+follows over the app database's account cache. The chat list rows show each
+chat's newest message and the server's unread count; an open chat takes new
+messages, deletes, reads from elsewhere and the second check from the
+engine; the page-down counter shows the server's unread count. The app's
+visibility is the engine's foreground, and the server's link coming back is
+the live feed's resubscribe; while the engine catches up the header reads
+Updating.
+
+The outbox debug panel's "Account sync" section shows the cursor and the
+engine's phase, and arms "Peer posts 5 while away": at the app's next trip
+to the background the live feed is lost and a peer posts into the chats one
+after another; back in the app, the list and the open chat catch up from
+the log. With the network cut in the same panel the peer posts at once.
+
 Uploads go to an in-process transport by default. To send them over the
 network to the development upload server, run `dart run tool/upload_server.dart` in
 mpx's `packages/mpx/example` on a computer on the same network, then launch

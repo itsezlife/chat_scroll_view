@@ -37,6 +37,10 @@ import 'package:mpx_library/testing.dart';
 /// handle, and no render isolate in the many tests that do not draw
 /// stickers.
 ///
+/// Account sync is off unless [accountSync] says so: the demo chats hear the
+/// server's deliveries directly, and no sync engine runs behind a test that
+/// does not exercise it.
+///
 /// The outbox makes its jobs through [outboxTransfers] (a new fake unless
 /// given), so a test scripts the jobs' states and no engine journals on
 /// disk. The media saver is a `FakeMediaSaver` unless [startSaver] makes
@@ -63,7 +67,9 @@ InitializationEnvironment testEnvironment({
   Future<String?> Function()? databaseDirectory,
   bool diskCache = true,
   GlyphCacheStore? glyphCache,
+  bool accountSync = false,
 }) => InitializationEnvironment(
+  accountSync: accountSync,
   ownsProcess: false,
   cacheDirectory: cacheDirectory,
   databaseDirectory: databaseDirectory,
@@ -105,8 +111,10 @@ Future<Dependencies> createTestDependencies({
   FakeOutboxTransfers? outboxTransfers,
   MediaSaverStarter startSaver = _fakeSaver,
   MediaLibrary? Function()? mediaLibrary,
+  bool accountSync = false,
 }) => $initializeDependencies(
   environment: testEnvironment(
+    accountSync: accountSync,
     storage: storage,
     loader: loader,
     startLottie: startLottie,

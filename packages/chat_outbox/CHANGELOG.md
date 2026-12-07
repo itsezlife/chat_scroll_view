@@ -6,6 +6,22 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (account sync receipts)
+
+- `OutgoingReceipts`, over a `ChatOutbox`: the server's receipts of the
+  user's messages from account sync. `matchEcho(chatId, id, serverId:)`
+  answers an `EchoMatch`: `none` (the outbox holds no such message: show
+  the server's as any other), `own` (sent, or still on its way: its row is
+  the echo, no twin), `settled` (it had failed though the server stored
+  it: settled as sent, the host shows the server's row in its place). A
+  message on its way is never settled by its echo, so the echo and the
+  send's answer racing do not swap the row the user watches.
+  `readPointOf(chatId)` / `isRead(chatId, serverId)` / `moveReadPoint`
+  are the others' read mark per chat (the second check of
+  `DeliveryMark.of`), moving only up. `follow(engine)` feeds both from a
+  `SyncEngine`: its echoes, its read outbox updates and the summaries it
+  stores.
+
 ### Added (the action log)
 
 - `ChatOutbox.actions(onSettled:, policy:)` makes `ChatActions`: the

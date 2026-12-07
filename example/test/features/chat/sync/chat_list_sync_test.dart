@@ -1,0 +1,57 @@
+/// The app composed with account sync: the chat list rows show the
+/// server's newest message and unread count, and a peer's post reaches
+/// them through the update log.
+///
+/// **Seam:** the app's own initialization with account sync on, over the
+/// test environment, and the chat list screen it opens on.
+library;
+
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/fake_soft_keyboard.dart';
+import '../../../support/test_dependencies.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  testWidgets('a peer\'s post shows in its chat\'s row with the unread '
+      'count, the other rows as they were', (tester) async {
+    final keyboard = FakeSoftKeyboard();
+    addTearDown(keyboard.dispose);
+    final dependencies = (await tester.runAsync(
+      () => createTestDependencies(accountSync: true),
+    ))!;
+    addTearDown(dependencies.dispose);
+    final sync = dependencies.accountSync!;
+    await tester.pumpWidget(
+      dependencies.inject(
+        ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 600)),
+    );
+    await tester.pump();
+    final ada = ChatListScreen.demoEntries[1];
+    expect(find.text(ada.preview), findsOneWidget);
+
+    sync.log.postPeer(ada.id, body: 'Are you there?');
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 300)),
+    );
+    await tester.pump();
+
+    expect(find.text('Are you there?'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(ValueKey<String>('chat-list-unread-${ada.id}')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text(ChatListScreen.demoEntries[0].preview), findsOneWidget);
+  });
+}

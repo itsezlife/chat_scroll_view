@@ -7,7 +7,8 @@ import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.
 import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_tile.dart';
 import 'package:chat_ui/chat_ui.dart' show ConnectionStatusLine, HeldOpen;
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart' show ConnectionStatus;
+import 'package:content_model/content_model.dart'
+    show ChatSummary, ConnectionStatus;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
@@ -32,8 +33,14 @@ class ChatListScreen extends StatefulWidget {
     this.entries = demoEntries,
     this.connection,
     this.settings,
+    this.summaries,
     super.key,
   });
+
+  /// The chats as account sync keeps them: a row whose entry has a summary
+  /// here shows its newest message, its time and its unread count. The
+  /// rows keep the entries' order. Null shows the entries as they are.
+  final ValueListenable<List<ChatSummary>>? summaries;
 
   /// Key of the settings button, for a test to tap.
   static const ValueKey<String> settingsKey = ValueKey<String>(
@@ -149,6 +156,23 @@ class _ChatListScreenState extends State<ChatListScreen> {
     ),
   );
 
+  Widget _list(
+    BuildContext context,
+    Map<String, ChatSummary> summaries,
+  ) => ListView.builder(
+    padding: EdgeInsets.only(
+      top: MediaQuery.viewPaddingOf(context).top + GlassHeaderMetrics.barHeight,
+      bottom: MediaQuery.viewPaddingOf(context).bottom,
+    ),
+    itemCount: widget.entries.length,
+    itemBuilder: (context, index) => ChatListTile(
+      key: ChatListScreen.tileKey(index),
+      entry: widget.entries[index],
+      summary: summaries[widget.entries[index].id],
+      onTap: () => _open(widget.entries[index]),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
@@ -164,20 +188,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
         child: Stack(
           children: [
             Positioned.fill(
-              child: ListView.builder(
-                padding: EdgeInsets.only(
-                  top:
-                      MediaQuery.viewPaddingOf(context).top +
-                      GlassHeaderMetrics.barHeight,
-                  bottom: MediaQuery.viewPaddingOf(context).bottom,
+              child: switch (widget.summaries) {
+                final summaries? => ValueListenableBuilder(
+                  valueListenable: summaries,
+                  builder: (context, chats, _) => _list(context, {
+                    for (final summary in chats) summary.chat.value: summary,
+                  }),
                 ),
-                itemCount: widget.entries.length,
-                itemBuilder: (context, index) => ChatListTile(
-                  key: ChatListScreen.tileKey(index),
-                  entry: widget.entries[index],
-                  onTap: () => _open(widget.entries[index]),
-                ),
-              ),
+                null => _list(context, const {}),
+              },
             ),
             Positioned(
               top: 0,

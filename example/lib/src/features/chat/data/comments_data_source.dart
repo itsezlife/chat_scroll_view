@@ -174,6 +174,11 @@ class CommentsDataSource extends ChatDataSource
   // history, which the server's kept changes apply to.
   late final int _$shipped;
 
+  /// How many messages the source shipped with (its own history, ids
+  /// `0..shippedCount - 1`): the demo server's counter of a chat starts
+  /// after them.
+  int get shippedCount => _$shipped;
+
   HistoryChanges _$history = HistoryChanges();
 
   @override

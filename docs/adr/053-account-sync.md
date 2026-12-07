@@ -238,6 +238,45 @@ engine's batches carry the same facts, in order. A `newMessage` whose client
 message id the outbox holds is the echo of a send (the outbox confirms that
 row). `readOutbox(maxId)` marks every own message up to it read.
 
+**Amendment (2026-12-07, S6 / S8).** As built:
+
+- `CachedChatHistory.applyUpdates` / `followSync(engine)` (root package):
+  a new id past the known end moves the end (the viewport follows only at
+  the tail), an edited or deleted loaded row is refetched from the cache the
+  engine wrote, too long refetches every loaded chunk with its rows kept.
+  Read marks are not the history's. A row the outbox still holds is left to
+  it.
+- `OutgoingReceipts` (`chat_outbox`) is the outbox's side:
+  `matchEcho` answers `none` / `own` / `settled`. Only a **failed** send is
+  settled by its echo; one still on its way stays `own`, because the echo
+  and the send's answer race and settling first would swap the row the
+  user watches (the backend chat's `isPendingSend` rule, made general). The
+  others' read point per chat (`readPointOf`, `isRead`) comes from read
+  outbox updates and stored summaries, and only moves up.
+- The jump-to-bottom counter (D4) shows the smaller of the server's unread
+  count and the ids past the reader's baseline: both are upper bounds of
+  what is unread (the server's is as of its read mark, which lags the
+  device's by the read mark's hold; the ids count own and deleted
+  messages), so the smaller is the closer, and a read the server has not
+  heard yet still lowers the badge at once.
+- Rule 9 is enforced twice: the page-down baseline does not advance while
+  the app is hidden (a message that followed at the tail meanwhile stays
+  unread), and a read mark is put only while the app is shown and the
+  chat's page is on top; on show, the rows on screen count as read.
+- Reads elsewhere: a `readInbox` above this device's own newest read mark
+  clears the unread boundary; at or below it, it is this device's own mark
+  coming back.
+- The demo host (S8) runs the engine over an in-process update log
+  (`DemoUpdateLog`, written from every change the demo server makes, its
+  counters the server's) and the app database's account cache. The log's
+  updates last the run and its cursor and read marks outlive it, so a
+  device cursor from before the run is answered too long, as a log purged
+  up to there would answer. Its live feed is down while the server link
+  is, and is lost on purpose by the debug "send while away" (a socket dead
+  in the background); coming back, it resubscribes, which is the engine's
+  reconnect. The demo connection's acted catch-up is off with sync on: the
+  engine's differences show Updating.
+
 ### The account cache (persistence and the disposal group)
 
 The sync state, the chat summaries and the message cache's tables are one

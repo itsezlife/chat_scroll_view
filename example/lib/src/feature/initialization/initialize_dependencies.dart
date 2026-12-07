@@ -1,7 +1,7 @@
 import 'dart:async';
 
 import 'package:account_cache_drift/account_cache_drift.dart'
-    show DriftMessageCache;
+    show DriftMessageCache, DriftSyncStore;
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/app/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/app/system_reduced_motion.dart';
@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/common/database/platform/database.d
 import 'package:chat_scroll_view_example/src/common/emoji_glyph_probe.dart';
 import 'package:chat_scroll_view_example/src/common/frame_rate_boost.dart';
 import 'package:chat_scroll_view_example/src/common/lab_media_trace.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/pointer_tape.dart';
 import 'package:chat_scroll_view_example/src/common/pre_ime_back.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
@@ -30,15 +31,21 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/packs_setup.dart
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_message_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/demo_account_sync.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/demo_update_log.dart';
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/journal_store.dart';
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart';
+import 'package:content_model/content_model.dart' as summary show ChatKind;
+import 'package:content_model/content_model.dart' hide ChatKind;
 import 'package:control/control.dart';
 import 'package:emoji_data/emoji_data.dart';
 import 'package:flutter/foundation.dart';
@@ -481,9 +488,70 @@ _dependencySteps = <String, _InitializationStep>{
         network: context.signals.network,
         cut: context.networkCut,
         grace: AppPlatformPolicy.current().connectionGrace,
+        // Account sync shows Updating for its own differences.
+        actsCatchUp: !context.environment.accountSync,
       ),
       (connection) => connection.dispose(),
     );
+  },
+  // The demo chats on account sync: the demo server's update log, the
+  // engine over the app database's account cache (the disposal group: rows,
+  // chat list, cursor), the chat list from the device first, and the
+  // outbox's receipts. The app's visibility is the engine's foreground and
+  // the server's link coming back its reconnect. The backend's account
+  // sync is a later step's (its catch-up below stays until then).
+  'Sync the account': (dependencies, context) async {
+    if (!context.environment.accountSync) {
+      dependencies.accountSync = null;
+      return;
+    }
+    final shipped = await CommentsDataSource.load(
+      tailMedia: DemoMediaMessages.all,
+    );
+    final shippedCount = shipped.shippedCount;
+    shipped.dispose();
+    final now = DateTime.now().toUtc();
+    final log = context.teardowns.own(
+      await DemoUpdateLog.load(
+        server: context.chatServer,
+        chats: [
+          for (final (index, entry) in ChatListScreen.demoEntries.indexed)
+            DemoSyncChat(
+              id: entry.id,
+              title: entry.title,
+              preview: entry.preview,
+              kind: switch (entry.kind) {
+                ChatKind.privateChat ||
+                ChatKind.savedMessages => summary.ChatKind.direct,
+                ChatKind.group => summary.ChatKind.group,
+                ChatKind.channel => summary.ChatKind.channel,
+              },
+              // The entries' own order, newest first.
+              date: now.subtract(Duration(hours: index + 1)),
+            ),
+        ],
+        user: dependencies.outbox.sender,
+        shippedCount: shippedCount,
+        reachable: dependencies.connection.serverReachable,
+        store: dependencies.keyValueStore,
+      ),
+      (log) => log.dispose(),
+    );
+    final sync = context.teardowns.own(
+      DemoAccountSync(
+        log: log,
+        store: DriftSyncStore(dependencies.database),
+        outbox: dependencies.outbox.outbox,
+        connection: dependencies.connection.monitor,
+        policy: AppPlatformPolicy.current().syncPolicy,
+      ),
+      (sync) => sync.dispose(),
+    );
+    dependencies.accountSync = sync;
+    dependencies.outbox.followSync(sync.engine, sync.receipts);
+    // The launch's count cutoff: the larger one on a network the user does
+    // not pay for by the byte.
+    sync.start(onWifi: context.signals.network.value == NetworkClass.unmetered);
   },
   // After each reconnect, and once at launch online, the backend's cached
   // chats catch up with the server ("Updating"). Only the backend chat has
