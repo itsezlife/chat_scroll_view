@@ -10,6 +10,7 @@
 library;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/testing.dart' show expectChromeText;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart' hide RichText;
 import 'package:content_model/testing.dart';
@@ -948,6 +949,36 @@ void main() {
       await tester.pump();
 
       expect(shared, [Uri.parse('https://example.org/cats')]);
+    });
+
+    testWidgets('is the classic popup over the button, in the chrome text; '
+        'Copy link runs once', (tester) async {
+      final copied = <Uri>[];
+      await open(
+        tester,
+        'cats',
+        links: PackSheetLinks(
+          linkOf: (id) => Uri.parse('https://example.org/${id.value}'),
+          onShare: (_) {},
+          onCopy: copied.add,
+        ),
+      );
+      final button = tester.getRect(find.bySemanticsLabel('More options'));
+
+      await tester.tap(find.bySemanticsLabel('More options'));
+      await settle(tester);
+
+      final card = tester.getRect(find.byType(AppearFrameView));
+      expect(card.top, closeTo(button.top, 0.5));
+      expect(card.right, closeTo(button.right, 0.5));
+      expectChromeText(tester, within: find.byType(ChromeMenuRow).first);
+
+      await tester.tap(find.text('Copy Link'));
+      await tester.tap(find.text('Share'), warnIfMissed: false);
+      await settle(tester);
+
+      expect(copied, [Uri.parse('https://example.org/cats')]);
+      expect(find.text('Copy Link'), findsNothing);
     });
 
     testWidgets('is not there without links', (tester) async {

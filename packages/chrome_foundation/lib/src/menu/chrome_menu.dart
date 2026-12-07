@@ -212,6 +212,26 @@ final class _MenuSession implements ChromeMenuRowHandle {
 
   List<ChromeMenuEntry> get page => pages.last.entries;
 
+  /// The look's style for a page of [entries]: a page with no icon (and no
+  /// back row, whose arrow is one) puts its labels at the row's inset, with
+  /// no empty icon slot before them.
+  ChromeMenuStyle styleOf(
+    List<ChromeMenuEntry> entries, {
+    required bool hasBack,
+  }) {
+    final style = look.style;
+    final iconed =
+        hasBack ||
+        entries.any(
+          (entry) => switch (entry) {
+            ChromeMenuAction(:final icon) ||
+            ChromeMenuPage(:final icon) => icon != null,
+            _ => false,
+          },
+        );
+    return iconed ? style : style.copyWith(labelInset: 0);
+  }
+
   void insert(OverlayState overlay) {
     pages.add((entries: entries, backLabel: null));
     _entry = OverlayEntry(
@@ -534,7 +554,10 @@ class _MenuViewState extends State<_MenuView> with TickerProviderStateMixin {
     ({List<ChromeMenuEntry> entries, String? backLabel}) page,
     double maxWidth,
   ) {
-    final style = _session.look.style;
+    final style = _session.styleOf(
+      page.entries,
+      hasBack: page.backLabel != null,
+    );
     final textStyle = ChromeTypography.of(
       context,
     ).copyWith(fontSize: style.fontSize);
@@ -623,8 +646,11 @@ class _PageRows extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final style = session.look.style;
     final page = session.pages.last;
+    final style = session.styleOf(
+      page.entries,
+      hasBack: page.backLabel != null,
+    );
     final entries = page.entries;
     final rows = <Widget>[
       if (page.backLabel case final back?)
