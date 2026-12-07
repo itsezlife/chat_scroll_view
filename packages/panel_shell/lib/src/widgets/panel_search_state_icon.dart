@@ -425,11 +425,9 @@ class _SearchStatePainter extends CustomPainter {
         progressValue,
       );
       final yMid = y(0.5);
-      final path = Path();
+      final strokes = <List<Offset>>[];
       if ((x1 - x2).abs() > w(0.075)) {
-        path
-          ..moveTo(x1, yMid)
-          ..lineTo(x2, yMid);
+        strokes.add([Offset(x1, yMid), Offset(x2, yMid)]);
       }
       if (backValue > 0) {
         final ax = fromProgress
@@ -441,14 +439,9 @@ class _SearchStatePainter extends CustomPainter {
         final tip = Offset(ax, yMid);
         final bot = Offset(ax + arm, lerpDouble(y(0.5), y(0.75), backValue)!);
         final armLen = math.max((top - tip).distance, (bot - tip).distance);
-        if (armLen > w(0.075)) {
-          path
-            ..moveTo(top.dx, top.dy)
-            ..lineTo(tip.dx, tip.dy)
-            ..lineTo(bot.dx, bot.dy);
-        }
+        if (armLen > w(0.075)) strokes.add([top, tip, bot]);
       }
-      canvas.drawPath(path, paint);
+      canvas.drawPath(ChromeStrokeGlyph.polylines(strokes).path, paint);
       canvas.restore();
     }
 

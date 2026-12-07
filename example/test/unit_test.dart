@@ -59,6 +59,7 @@ import 'chat_viewport_insets_test.dart' as chat_viewport_insets_test;
 import 'common/capture_media_test.dart' as capture_media_test;
 import 'common/chat_message_markdown_test.dart' as chat_message_markdown_test;
 import 'common/database/database_test.dart' as app_database_test;
+import 'common/glass_header_glyph_test.dart' as glass_header_glyph_test;
 import 'common/lab_net_test.dart' as lab_net_test;
 import 'common/lab_texture_host_test.dart' as lab_texture_host_test;
 import 'common/mouse_back_button_test.dart' as mouse_back_button_test;
@@ -723,6 +724,7 @@ void main() {
     'common/chat_message_markdown_test.dart',
     chat_message_markdown_test.main,
   );
+  group('common/glass_header_glyph_test.dart', glass_header_glyph_test.main);
   group('common/lab_net_test.dart', lab_net_test.main);
   group('common/lab_texture_host_test.dart', lab_texture_host_test.main);
   group('common/pointer_tape_test.dart', pointer_tape_test.main);

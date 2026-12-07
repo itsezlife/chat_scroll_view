@@ -13,11 +13,50 @@ Widget _host(Widget child, {ChromeMotionSpeed? speed}) => Directionality(
   ),
 );
 
+// Font glyphs for the emoji toggle and send, for the tests of the font
+// forms: the stock icons are stroke glyphs.
+const Map<ChromeIconId, ChromeIconPainter> _fonts = {
+  ChromeIconId.emoji: ChromeIconPainter.font(Icons.emoji_emotions_outlined),
+  ChromeIconId.keyboard: ChromeIconPainter.font(Icons.keyboard_alt_outlined),
+  ChromeIconId.send: ChromeIconPainter.font(Icons.send_rounded),
+};
+
+Widget _fontHost(Widget child, {ChromeMotionSpeed? speed}) => _host(
+  ChromeIconScope(icons: _fonts, child: child),
+  speed: speed,
+);
+
 void main() {
   group('ChromeIcon', () {
-    testWidgets('draws the stock glyph for an id', (tester) async {
+    testWidgets('draws the stock stroke glyph for an id', (tester) async {
       await tester.pumpWidget(
         _host(
+          const ChromeIcon(
+            ChromeIconId.send,
+            size: 20,
+            color: Color(0xFF123456),
+          ),
+        ),
+      );
+      expect(find.byType(Icon), findsNothing);
+      expect(tester.getSize(find.byType(ChromeIcon)), const Size(20, 20));
+      // One path, stroked 2 wide in the glyph's grid (scaled with the icon).
+      expect(
+        find.descendant(
+          of: find.byType(ChromeIcon),
+          matching: find.byType(CustomPaint),
+        ),
+        paints..path(
+          color: const Color(0xFF123456),
+          style: PaintingStyle.stroke,
+          strokeWidth: 2,
+        ),
+      );
+    });
+
+    testWidgets('a font painter draws its glyph as an icon', (tester) async {
+      await tester.pumpWidget(
+        _fontHost(
           const ChromeIcon(
             ChromeIconId.send,
             size: 20,
@@ -32,11 +71,58 @@ void main() {
     });
 
     testWidgets('an unknown id draws the fallback glyph', (tester) async {
-      await tester.pumpWidget(_host(const ChromeIcon(ChromeIconId('missing'))));
-      expect(
-        tester.widget<Icon>(find.byType(Icon)).icon,
-        Icons.circle_outlined,
+      late ChromeIconPainter painter;
+      await tester.pumpWidget(
+        _host(
+          Builder(
+            builder: (context) {
+              painter = ChromeIconScope.of(
+                context,
+              ).painterFor(const ChromeIconId('missing'));
+              return const ChromeIcon(ChromeIconId('missing'));
+            },
+          ),
+        ),
       );
+      expect(painter, ChromeIconRegistry.fallback);
+      expect(
+        find.descendant(
+          of: find.byType(ChromeIcon),
+          matching: find.byType(CustomPaint),
+        ),
+        paints..path(style: PaintingStyle.stroke),
+      );
+    });
+
+    testWidgets('a stroke painter draws turned, scaled and weighted', (
+      tester,
+    ) async {
+      const glyph = ChromeStrokeGlyph.polylines([
+        [Offset(4, 12), Offset(20, 12)],
+      ]);
+      await tester.pumpWidget(
+        _host(
+          const ChromeIconScope(
+            icons: {
+              ChromeIconId('line'): ChromeIconPainter.stroke(
+                glyph,
+                weight: 1.5,
+                turn: math.pi / 2,
+                scale: 0.5,
+              ),
+            },
+            child: ChromeIcon(ChromeIconId('line'), size: 48),
+          ),
+        ),
+      );
+      final paint = find.descendant(
+        of: find.byType(ChromeIcon),
+        matching: find.byType(CustomPaint),
+      );
+      // Turned a quarter about the centre and halved: the horizontal line
+      // stands upright, 16 long on the 48 box (32 at full scale). The path is
+      // in grid units, under the canvas transform.
+      expect(paint, paints..path(strokeWidth: 1.5));
     });
 
     testWidgets('a scope registration supplies a custom painter', (
@@ -121,7 +207,7 @@ void main() {
     testWidgets('an upright, unscaled font painter adds no transform', (
       tester,
     ) async {
-      await tester.pumpWidget(_host(const ChromeIcon(ChromeIconId.send)));
+      await tester.pumpWidget(_fontHost(const ChromeIcon(ChromeIconId.send)));
       expect(
         find.descendant(
           of: find.byType(ChromeIcon),
@@ -158,7 +244,8 @@ void main() {
     testWidgets('morphs between two font ids without remounting', (
       tester,
     ) async {
-      Widget app(ChromeIconId id) => _host(AnimatedChromeIcon(id, size: 24));
+      Widget app(ChromeIconId id) =>
+          _fontHost(AnimatedChromeIcon(id, size: 24));
       await tester.pumpWidget(app(ChromeIconId.emoji));
       final firstState = tester.state(find.byType(AnimatedMorphIcon));
       expect(
@@ -179,6 +266,49 @@ void main() {
         reason: 'the same state morphs; a remount would pop',
       );
       await tester.pumpAndSettle();
+    });
+
+    testWidgets('morphs between two stock stroke ids without a cross-fade', (
+      tester,
+    ) async {
+      Widget app(ChromeIconId id) => _host(AnimatedChromeIcon(id, size: 24));
+      await tester.pumpWidget(app(ChromeIconId.emoji));
+      final paint = find.descendant(
+        of: find.byType(AnimatedChromeIcon),
+        matching: find.byType(CustomPaint),
+      );
+      final first = tester.element(paint);
+
+      await tester.pumpWidget(app(ChromeIconId.keyboard));
+      await tester.pump(const Duration(milliseconds: 60));
+      expect(tester.hasRunningAnimations, isTrue);
+      expect(paint, findsOneWidget, reason: 'one glyph morphing, not two');
+      expect(tester.element(paint), same(first), reason: 'no remount');
+      expect(
+        tester
+            .widgetList<FadeTransition>(find.byType(FadeTransition))
+            .map((f) => f.opacity.value),
+        everyElement(1.0),
+      );
+      // Mid-morph the strokes are the resampled mix: one path still.
+      expect(paint, paints..path(style: PaintingStyle.stroke));
+
+      await tester.pumpAndSettle();
+      expect(tester.element(paint), same(first));
+    });
+
+    testWidgets('a stroke morph follows the iconMorph motion role', (
+      tester,
+    ) async {
+      Widget app(ChromeIconId id) => _host(AnimatedChromeIcon(id));
+      await tester.pumpWidget(app(ChromeIconId.moveUp));
+      await tester.pumpWidget(app(ChromeIconId.moveDown));
+      final duration = const ChromeMotion.standard().iconMorph.duration;
+      await tester.pump();
+      await tester.pump(duration - const Duration(milliseconds: 1));
+      expect(tester.hasRunningAnimations, isTrue);
+      await tester.pump(const Duration(milliseconds: 2));
+      expect(tester.hasRunningAnimations, isFalse);
     });
 
     testWidgets('a turned glyph morphs into an upright one and turns back', (
@@ -263,7 +393,7 @@ void main() {
       tester,
     ) async {
       Widget app(ChromeIconId id) =>
-          _host(AnimatedChromeIcon(id), speed: ChromeMotionSpeed.instant);
+          _fontHost(AnimatedChromeIcon(id), speed: ChromeMotionSpeed.instant);
       await tester.pumpWidget(app(ChromeIconId.emoji));
       await tester.pumpWidget(app(ChromeIconId.keyboard));
       expect(find.byType(AnimatedMorphIcon), findsNothing);
@@ -279,6 +409,7 @@ void main() {
       Widget app(ChromeIconId id) => _host(
         ChromeIconScope(
           icons: {
+            ..._fonts,
             const ChromeIconId('host-dot'): ChromeIconPainter.paint((_, _, _) {
               paints++;
             }),

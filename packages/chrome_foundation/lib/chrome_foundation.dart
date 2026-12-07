@@ -29,6 +29,7 @@ export 'src/icons/chrome_icon_id.dart';
 export 'src/icons/chrome_icon_painter.dart';
 export 'src/icons/chrome_icon_registry.dart';
 export 'src/icons/chrome_icon_scope.dart';
+export 'src/icons/chrome_stroke_glyph.dart';
 export 'src/keyboard/surface_keyboard.dart';
 export 'src/listenable/listenable_bridge.dart';
 export 'src/menu/chrome_menu.dart';

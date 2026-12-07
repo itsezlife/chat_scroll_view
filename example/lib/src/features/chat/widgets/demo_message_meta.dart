@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:chat_scroll_view_example/src/common/widgets/cached_label.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_status_motion.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -487,17 +488,22 @@ class _RenderDemoMessageMeta extends RenderBox {
       ..strokeWidth = 1.2
       ..strokeCap = StrokeCap.round;
     canvas.drawCircle(center, radius, stroke);
-    void hand(double turns, double length) {
+    Offset hand(double turns, double length) {
       final angle = turns * 2 * math.pi - math.pi / 2;
-      canvas.drawLine(
-        center,
-        center + Offset(math.cos(angle), math.sin(angle)) * length,
-        stroke,
-      );
+      return center + Offset(math.cos(angle), math.sin(angle)) * length;
     }
 
-    hand(motion.clockTurns, radius * 0.5);
-    hand(motion.handTurns, radius * 0.75);
+    // The hands are one stroke through the centre, so they meet in a join.
+    canvas.drawPath(
+      ChromeStrokeGlyph.polylines([
+        [
+          hand(motion.clockTurns, radius * 0.5),
+          center,
+          hand(motion.handTurns, radius * 0.75),
+        ],
+      ]).path,
+      ChromeStrokeGlyph.strokePaint(_labels.color, weight: 1.2),
+    );
   }
 
   @override

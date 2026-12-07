@@ -18,14 +18,35 @@ void main() {
       expect(values.toSet(), hasLength(values.length));
     });
 
-    test('the emoji toggle states are font icons that can morph', () {
-      for (final id in [
-        ChromeIconId.emoji,
-        ChromeIconId.keyboard,
-        ChromeIconId.stickers,
-        ChromeIconId.gif,
-      ]) {
-        expect(registry.painterFor(id), isA<ChromeIconPainter$Font>());
+    test('the stock icons are stroke glyphs, so any two can morph', () {
+      for (final id in ChromeIconId.stockIds) {
+        expect(
+          registry.painterFor(id),
+          isA<ChromeIconPainter$Stroke>().having(
+            (p) => p.weight,
+            'weight',
+            ChromeStrokeGlyph.defaultWeight,
+          ),
+          reason: id.value,
+        );
+      }
+    });
+
+    test('every stock glyph is a distinct path on its 24 grid', () {
+      final glyphs = [
+        for (final id in ChromeIconId.stockIds)
+          switch (registry.painterFor(id)) {
+            ChromeIconPainter$Stroke(:final glyph) => glyph,
+            _ => throw StateError('${id.value} is not a stroke glyph'),
+          },
+      ];
+      expect(glyphs.toSet(), hasLength(glyphs.length));
+      const grid = Rect.fromLTWH(-0.01, -0.01, 24.02, 24.02);
+      for (final glyph in glyphs) {
+        final bounds = glyph.path.getBounds();
+        expect(bounds.isEmpty, isFalse);
+        expect(grid.contains(bounds.topLeft), isTrue, reason: '$bounds');
+        expect(grid.contains(bounds.bottomRight), isTrue, reason: '$bounds');
       }
     });
   });
@@ -36,14 +57,7 @@ void main() {
       const unknown = ChromeIconId('no-such-icon');
       expect(registry.contains(unknown), isFalse);
       expect(registry.painterFor(unknown), same(ChromeIconRegistry.fallback));
-      expect(
-        ChromeIconRegistry.fallback,
-        isA<ChromeIconPainter$Font>().having(
-          (p) => p.icon,
-          'icon',
-          Icons.circle_outlined,
-        ),
-      );
+      expect(ChromeIconRegistry.fallback, isA<ChromeIconPainter$Stroke>());
     });
   });
 

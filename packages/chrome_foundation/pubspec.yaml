@@ -40,6 +40,6 @@ flutter:
     - shaders/liquid_glass.frag
     - shaders/liquid_glass_backdrop.frag
     - shaders/glass_frost_prepass.frag
-  # The stock icon registry draws Material icon glyphs, and its tests need the
-  # font in the test bundle.
+  # The icon tests register Material icon font glyphs (the font form of a
+  # chrome icon) and need the font in the test bundle.
   uses-material-design: true
