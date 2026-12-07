@@ -57,6 +57,7 @@ ChromeStrings stringsWith({
     attach: ChromeStringsPresets.english.attach,
     media: ChromeStringsPresets.english.media,
     connection: ChromeStringsPresets.english.connection,
+    chatList: ChromeStringsPresets.english.chatList,
     semantics: SemanticsStrings(
       panelOpened: base.semantics.panelOpened,
       panelClosed: base.semantics.panelClosed,

@@ -1,5 +1,6 @@
 import 'package:chrome_foundation/src/strings/attach_strings.dart';
 import 'package:chrome_foundation/src/strings/bulletin_strings.dart';
+import 'package:chrome_foundation/src/strings/chat_list_strings.dart';
 import 'package:chrome_foundation/src/strings/chrome_strings.dart';
 import 'package:chrome_foundation/src/strings/composer_strings.dart';
 import 'package:chrome_foundation/src/strings/connection_strings.dart';
@@ -87,6 +88,10 @@ class ChromeStringsScope extends InheritedWidget {
   /// The connection strings at [context]; see [of].
   static ConnectionStrings connectionOf(BuildContext context) =>
       of(context).connection;
+
+  /// The chat list strings at [context]; see [of].
+  static ChatListStrings chatListOf(BuildContext context) =>
+      of(context).chatList;
 
   /// The semantics strings at [context]; see [of].
   static SemanticsStrings semanticsOf(BuildContext context) =>

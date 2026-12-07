@@ -6,6 +6,20 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (chat list)
+
+- `ChatListTokens`: the chat list's colours (title, preview, sender
+  prefix, draft, dates, badges, marks, separator, the avatar placeholder
+  gradients), a token group of `ChromeThemeData` and `ChromeThemeScope`
+  (`chatListOf`, `ChromeThemeAspect.chatList`), the Android day colours
+  on the light palette and derived from the roles on the others.
+- `ChatListStrings`: the chat list's words (Draft, You, the archive's
+  title, a failed page and its retry, the date forms, what assistive
+  technology reads of a row), a group of `ChromeStrings`
+  (`ChromeStringsScope.chatListOf`), with English and Russian presets.
+  `ChromeStrings` now requires `chatList`: a host that builds its own
+  strings adds the group.
+
 ### Added (glass menu)
 
 - The **glass menu** (`GlassMenuAnchor`, `GlassMenuTrigger`,

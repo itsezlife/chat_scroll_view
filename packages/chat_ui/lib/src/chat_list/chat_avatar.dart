@@ -1,0 +1,92 @@
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/widgets.dart';
+
+/// A chat's picture, built by the host over the placeholder: [placeholder]
+/// is the [ChatAvatar] the list would show. [avatarVersion] changes whenever
+/// the picture does; null when the chat has none.
+typedef ChatAvatarBuilder =
+    Widget Function(
+      BuildContext context,
+      String chat,
+      int? avatarVersion,
+      Widget placeholder,
+    );
+
+/// The placeholder picture of a chat: its initials on a top-to-bottom
+/// gradient, the pair its id picks from the chat list tokens.
+///
+/// The initials are the title's first character and the first character of
+/// its last word, when it has more than one word.
+class ChatAvatar extends StatelessWidget {
+  /// The placeholder of [chat] titled [title], [size] across.
+  const ChatAvatar({
+    required this.chat,
+    required this.title,
+    this.size = 52,
+    this.textSize = 18,
+    super.key,
+  });
+
+  /// The chat's id: it picks the gradient.
+  final String chat;
+
+  /// The chat's title: it gives the initials.
+  final String title;
+
+  /// The diameter.
+  final double size;
+
+  /// The initials' font size.
+  final double textSize;
+
+  /// The initials of [title]: up to two characters.
+  static String initialsOf(String title) {
+    final words = title.trim().split(RegExp(r'\s+'));
+    if (words.isEmpty || words.first.isEmpty) return '';
+    final first = words.first.characters.first;
+    if (words.length == 1) return first.toUpperCase();
+    return '${first.toUpperCase()}${words.last.characters.first.toUpperCase()}';
+  }
+
+  /// A hash of [chat] that is the same on every run and platform, unlike
+  /// `String.hashCode`: a chat keeps its colour.
+  static int stableHash(String chat) {
+    var hash = 0x811C9DC5;
+    for (final unit in chat.codeUnits) {
+      hash = ((hash ^ unit) * 0x01000193) & 0x7FFFFFFF;
+    }
+    return hash;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tokens = ChromeThemeScope.chatListOf(context);
+    final (top, bottom) = tokens.avatarOf(stableHash(chat));
+    return SizedBox.square(
+      dimension: size,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [top, bottom],
+          ),
+        ),
+        child: Center(
+          child: Text(
+            initialsOf(title),
+            maxLines: 1,
+            textScaler: TextScaler.noScaling,
+            style: ChromeTypography.of(context).copyWith(
+              fontSize: textSize,
+              fontWeight: FontWeight.w500,
+              color: tokens.onAvatar,
+              height: 1,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
