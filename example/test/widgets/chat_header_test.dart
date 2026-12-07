@@ -204,7 +204,10 @@ void main() {
       await tester.tap(find.byKey(ChatHeader.menuKey));
       await settle(tester);
       expect(find.text('Debug tools'), findsOneWidget);
-      expectChromeText(tester, within: find.byKey(ChromeMenuRow.keyOf('debug')));
+      expectChromeText(
+        tester,
+        within: find.byKey(ChromeMenuRow.keyOf('debug')),
+      );
       final menu = tester.getRect(find.byType(GlassSurface).last);
       expect(menu.right, closeTo(endPill.right, 0.5));
       // 8 above the pill, but not past the screen's top.
