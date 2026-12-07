@@ -1,0 +1,590 @@
+// The demo backend's account sync answers, field for field as its SQL
+// functions and Realtime send them (`example/supabase/README.md`, "Account
+// sync"): snake_case keys, times as Unix seconds except the log row's `at`
+// (an ISO timestamp). Decoding is generated and checked: a field missing or
+// of the wrong type throws (`CheckedFromJsonException`), never a default.
+// Keys the backend adds later are ignored.
+//
+// Nothing here means anything to the app: `BackendSyncAdapter` maps these
+// to the sync domain.
+
+import 'package:json_annotation/json_annotation.dart';
+import 'package:meta/meta.dart';
+
+part 'backend_sync_dto.g.dart';
+
+const JsonSerializable _$dto = JsonSerializable(
+  fieldRename: FieldRename.snake,
+  createToJson: false,
+  checked: true,
+);
+
+// --- State and the log -------------------------------------------------------
+
+/// `{ pts, date }`: a place in the user's log, `date` in Unix seconds.
+@immutable
+@_$dto
+final class BackendStateDto {
+  /// See the fields.
+  const BackendStateDto({required this.pts, required this.date});
+
+  /// Decodes an answer's `state` (or `get_state`'s whole answer).
+  factory BackendStateDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendStateDtoFromJson(json);
+
+  /// The cursor.
+  final int pts;
+
+  /// The server's time, in Unix seconds.
+  final int date;
+}
+
+/// One row of `public.user_updates`, as `get_difference` lists it and as
+/// Realtime sends its `INSERT` (with `user_id`, ignored here): one DTO for
+/// both.
+@immutable
+@_$dto
+final class BackendUpdateDto {
+  /// See the fields.
+  const BackendUpdateDto({
+    required this.pts,
+    required this.ptsCount,
+    required this.kind,
+    required this.payload,
+    required this.at,
+    this.chatId,
+    this.messageId,
+  });
+
+  /// Decodes a log row.
+  factory BackendUpdateDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendUpdateDtoFromJson(json);
+
+  /// The cursor this row moved the user to.
+  final int pts;
+
+  /// How far it moved it.
+  final int ptsCount;
+
+  /// The kind's name on the wire; [payload] is decoded by it.
+  final String kind;
+
+  /// The chat, for an update of one.
+  final int? chatId;
+
+  /// The message the update is about, when one.
+  final int? messageId;
+
+  /// What changed, by [kind]. The row's `kind` is read with it.
+  @JsonKey(readValue: _payloadWithKind)
+  final BackendPayloadDto payload;
+
+  /// When the row was written.
+  final DateTime at;
+
+  static Object? _payloadWithKind(Map<dynamic, dynamic> json, String key) =>
+      switch (json[key]) {
+        final Map<dynamic, dynamic> payload => <String, dynamic>{
+          ...payload.cast<String, dynamic>(),
+          _kindKey: json['kind'],
+        },
+        final other => other,
+      };
+}
+
+/// `get_difference`'s answer.
+@immutable
+@_$dto
+final class BackendDifferenceDto {
+  /// See the fields.
+  const BackendDifferenceDto({
+    required this.updates,
+    required this.state,
+    required this.slice,
+    required this.tooLong,
+  });
+
+  /// Decodes the answer.
+  factory BackendDifferenceDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendDifferenceDtoFromJson(json);
+
+  /// The rows after the asked cursor, oldest first.
+  final List<BackendUpdateDto> updates;
+
+  /// The present state, or the last listed one for a slice.
+  final BackendStateDto state;
+
+  /// Whether more rows follow [state].
+  final bool slice;
+
+  /// Whether the server cannot list the rows.
+  final bool tooLong;
+}
+
+// --- Dialogs ----------------------------------------------------------------
+
+/// `load_dialogs`'s answer.
+@immutable
+@_$dto
+final class BackendDialogsDto {
+  /// See the fields.
+  const BackendDialogsDto({
+    required this.dialogs,
+    required this.state,
+    this.nextPageToken,
+  });
+
+  /// Decodes the answer.
+  factory BackendDialogsDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendDialogsDtoFromJson(json);
+
+  /// The page, in list order.
+  final List<BackendDialogDto> dialogs;
+
+  /// The next page's token; null on the last page.
+  final String? nextPageToken;
+
+  /// The state of the same snapshot.
+  final BackendStateDto state;
+}
+
+/// `get_peer_dialogs`'s answer.
+@immutable
+@_$dto
+final class BackendPeerDialogsDto {
+  /// See the fields.
+  const BackendPeerDialogsDto({required this.dialogs, required this.state});
+
+  /// Decodes the answer.
+  factory BackendPeerDialogsDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendPeerDialogsDtoFromJson(json);
+
+  /// The dialogs asked for that the user is in.
+  final List<BackendDialogDto> dialogs;
+
+  /// The state of the same snapshot.
+  final BackendStateDto state;
+}
+
+/// One chat list entry (`load_dialogs`, `get_peer_dialogs`, a
+/// `chat_summary` update).
+@immutable
+@_$dto
+final class BackendDialogDto {
+  /// See the fields.
+  const BackendDialogDto({
+    required this.chatId,
+    required this.kind,
+    required this.unreadCount,
+    required this.unreadMentions,
+    required this.readInboxMaxId,
+    required this.readOutboxMaxId,
+    required this.markedUnread,
+    required this.folder,
+    this.title,
+    this.peerId,
+    this.avatarUrl,
+    this.topMessage,
+    this.pinnedRank,
+    this.mutedUntil,
+    this.draft,
+  });
+
+  /// Decodes a dialog.
+  factory BackendDialogDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendDialogDtoFromJson(json);
+
+  /// The chat.
+  final int chatId;
+
+  /// `chats.kind`: 0 direct, 1 group, 2 channel.
+  final int kind;
+
+  /// The title (a direct chat's peer's name when it has none).
+  final String? title;
+
+  /// A direct chat's other member.
+  final int? peerId;
+
+  /// The picture's address.
+  final String? avatarUrl;
+
+  /// The newest message, or null for an empty chat.
+  final BackendTopMessageDto? topMessage;
+
+  /// The user's unread incoming messages, by the server's count.
+  final int unreadCount;
+
+  /// The unread ones that mention the user.
+  final int unreadMentions;
+
+  /// The user's read mark.
+  final int readInboxMaxId;
+
+  /// The others' read mark of the user's messages.
+  final int readOutboxMaxId;
+
+  /// Whether the user marked the chat unread.
+  final bool markedUnread;
+
+  /// The pinned place, 0 on top; null when not pinned.
+  final int? pinnedRank;
+
+  /// 0 the main list, 1 the archive.
+  final int folder;
+
+  /// Until when the chat is muted, in Unix seconds; null when it is not.
+  final int? mutedUntil;
+
+  /// The user's draft in it.
+  final BackendDraftDto? draft;
+}
+
+/// A chat's newest message as the list previews it (`chat_last_message`).
+@immutable
+@_$dto
+final class BackendTopMessageDto {
+  /// See the fields.
+  const BackendTopMessageDto({
+    required this.id,
+    required this.senderId,
+    required this.createdAt,
+    required this.contentPreview,
+  });
+
+  /// Decodes a preview.
+  factory BackendTopMessageDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendTopMessageDtoFromJson(json);
+
+  /// The message.
+  final int id;
+
+  /// Who sent it.
+  final int senderId;
+
+  /// When, in Unix seconds.
+  final int createdAt;
+
+  /// Its text as the server previews it.
+  final String contentPreview;
+}
+
+/// A draft with its date (Unix seconds).
+@immutable
+@_$dto
+final class BackendDraftDto {
+  /// See the fields.
+  const BackendDraftDto({required this.text, required this.date});
+
+  /// Decodes a draft.
+  factory BackendDraftDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendDraftDtoFromJson(json);
+
+  /// The unsent text.
+  final String text;
+
+  /// When it last changed.
+  final int date;
+}
+
+// --- Messages and counters ---------------------------------------------------
+
+/// A message as the Edge Functions and the log send it (`message_json`):
+/// times in Unix seconds, empty text when deleted.
+@immutable
+@_$dto
+final class BackendMessageDto {
+  /// See the fields.
+  const BackendMessageDto({
+    required this.id,
+    required this.senderId,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.flags,
+    required this.content,
+    this.extra,
+    this.clientMessageId,
+  });
+
+  /// Decodes a message.
+  factory BackendMessageDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendMessageDtoFromJson(json);
+
+  /// The message's id in its chat.
+  final int id;
+
+  /// Who sent it.
+  final int senderId;
+
+  /// When it was sent, in Unix seconds.
+  final int createdAt;
+
+  /// When it last changed, in Unix seconds.
+  final int updatedAt;
+
+  /// `MessageFlags`; `0x0002` is deleted.
+  final int flags;
+
+  /// The markdown body.
+  final String content;
+
+  /// What the server keeps beside the body; the shipped history names its
+  /// author here.
+  final BackendMessageExtraDto? extra;
+
+  /// The sending device's id of it.
+  final String? clientMessageId;
+}
+
+/// The part of a message's `extra` the app reads.
+@immutable
+@_$dto
+final class BackendMessageExtraDto {
+  /// See the fields.
+  const BackendMessageExtraDto({this.legacySender});
+
+  /// Decodes the part read.
+  factory BackendMessageExtraDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendMessageExtraDtoFromJson(json);
+
+  /// The author's name in the shipped history.
+  final String? legacySender;
+}
+
+/// The user's counters in a chat after an update.
+@immutable
+@_$dto
+final class BackendCountersDto {
+  /// See the fields.
+  const BackendCountersDto({
+    required this.unreadCount,
+    required this.unreadMentions,
+    required this.readInboxMaxId,
+    required this.readOutboxMaxId,
+  });
+
+  /// Decodes counters.
+  factory BackendCountersDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendCountersDtoFromJson(json);
+
+  /// Unread incoming messages.
+  final int unreadCount;
+
+  /// Unread mentions.
+  final int unreadMentions;
+
+  /// The user's read mark.
+  final int readInboxMaxId;
+
+  /// The others' read mark of the user's messages.
+  final int readOutboxMaxId;
+}
+
+/// `join_demo`'s answer.
+@immutable
+@_$dto
+final class BackendJoinDto {
+  /// See the fields.
+  const BackendJoinDto({required this.userId, required this.state});
+
+  /// Decodes the answer.
+  factory BackendJoinDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendJoinDtoFromJson(json);
+
+  /// The demo user the Auth user is bound to.
+  final int userId;
+
+  /// The user's state.
+  final BackendStateDto state;
+}
+
+// --- Payloads, by kind --------------------------------------------------------
+
+const String _kindKey = r'$kind';
+
+/// A log row's `payload`, by the row's `kind`. A kind this build does not
+/// know decodes as [BackendPayloadDto$Unknown]: its row still moves the
+/// cursor.
+@immutable
+sealed class BackendPayloadDto {
+  const BackendPayloadDto();
+
+  /// Decodes [json], which carries the row's kind beside the payload's
+  /// keys.
+  factory BackendPayloadDto.fromJson(Map<String, dynamic> json) =>
+      switch (json[_kindKey]) {
+        'new_message' => BackendPayloadDto$NewMessage.fromJson(json),
+        'edit_message' => BackendPayloadDto$EditMessage.fromJson(json),
+        'delete_messages' => BackendPayloadDto$DeleteMessages.fromJson(json),
+        'read_inbox' => BackendPayloadDto$ReadInbox.fromJson(json),
+        'read_outbox' => BackendPayloadDto$ReadOutbox.fromJson(json),
+        'chat_summary' => BackendPayloadDto$ChatSummary.fromJson(json),
+        'chat_removed' => const BackendPayloadDto$ChatRemoved(),
+        'draft' => BackendPayloadDto$Draft.fromJson(json),
+        'pinned_order' => BackendPayloadDto$PinnedOrder.fromJson(json),
+        final String kind => BackendPayloadDto$Unknown(kind),
+        final kind => throw FormatException('A log row of kind $kind'),
+      };
+}
+
+/// `new_message`.
+@_$dto
+final class BackendPayloadDto$NewMessage extends BackendPayloadDto {
+  /// See the fields.
+  const BackendPayloadDto$NewMessage({
+    required this.message,
+    required this.outgoing,
+    required this.mentionsMe,
+    this.counters,
+  });
+
+  /// Decodes the payload.
+  factory BackendPayloadDto$NewMessage.fromJson(Map<String, dynamic> json) =>
+      _$BackendPayloadDto$NewMessageFromJson(json);
+
+  /// The message.
+  final BackendMessageDto message;
+
+  /// Whether the user sent it.
+  final bool outgoing;
+
+  /// Whether it mentions the user.
+  final bool mentionsMe;
+
+  /// The user's counters after it.
+  final BackendCountersDto? counters;
+}
+
+/// `edit_message`.
+@_$dto
+final class BackendPayloadDto$EditMessage extends BackendPayloadDto {
+  /// See the fields.
+  const BackendPayloadDto$EditMessage({required this.message});
+
+  /// Decodes the payload.
+  factory BackendPayloadDto$EditMessage.fromJson(Map<String, dynamic> json) =>
+      _$BackendPayloadDto$EditMessageFromJson(json);
+
+  /// The message as it is now.
+  final BackendMessageDto message;
+}
+
+/// `delete_messages`.
+@_$dto
+final class BackendPayloadDto$DeleteMessages extends BackendPayloadDto {
+  /// See the fields.
+  const BackendPayloadDto$DeleteMessages({
+    required this.ids,
+    required this.topChanged,
+    this.newTop,
+    this.counters,
+  });
+
+  /// Decodes the payload.
+  factory BackendPayloadDto$DeleteMessages.fromJson(
+    Map<String, dynamic> json,
+  ) => _$BackendPayloadDto$DeleteMessagesFromJson(json);
+
+  /// The messages deleted.
+  final List<int> ids;
+
+  /// Whether the chat's top message was one of them.
+  final bool topChanged;
+
+  /// The chat's preview after the delete; null when none is left.
+  final BackendTopMessageDto? newTop;
+
+  /// The user's counters after it.
+  final BackendCountersDto? counters;
+}
+
+/// `read_inbox`.
+@_$dto
+final class BackendPayloadDto$ReadInbox extends BackendPayloadDto {
+  /// See the fields.
+  const BackendPayloadDto$ReadInbox({
+    required this.maxId,
+    required this.stillUnreadCount,
+  });
+
+  /// Decodes the payload.
+  factory BackendPayloadDto$ReadInbox.fromJson(Map<String, dynamic> json) =>
+      _$BackendPayloadDto$ReadInboxFromJson(json);
+
+  /// The new read mark.
+  final int maxId;
+
+  /// The incoming messages still unread.
+  final int stillUnreadCount;
+}
+
+/// `read_outbox`.
+@_$dto
+final class BackendPayloadDto$ReadOutbox extends BackendPayloadDto {
+  /// See the fields.
+  const BackendPayloadDto$ReadOutbox({required this.maxId});
+
+  /// Decodes the payload.
+  factory BackendPayloadDto$ReadOutbox.fromJson(Map<String, dynamic> json) =>
+      _$BackendPayloadDto$ReadOutboxFromJson(json);
+
+  /// The others' new read mark of the user's messages.
+  final int maxId;
+}
+
+/// `chat_summary`.
+@_$dto
+final class BackendPayloadDto$ChatSummary extends BackendPayloadDto {
+  /// See the fields.
+  const BackendPayloadDto$ChatSummary({required this.dialog});
+
+  /// Decodes the payload.
+  factory BackendPayloadDto$ChatSummary.fromJson(Map<String, dynamic> json) =>
+      _$BackendPayloadDto$ChatSummaryFromJson(json);
+
+  /// The chat as it is now.
+  final BackendDialogDto dialog;
+}
+
+/// `chat_removed`: nothing but the row's chat.
+final class BackendPayloadDto$ChatRemoved extends BackendPayloadDto {
+  /// The payload.
+  const BackendPayloadDto$ChatRemoved();
+}
+
+/// `draft`.
+@_$dto
+final class BackendPayloadDto$Draft extends BackendPayloadDto {
+  /// See the fields.
+  const BackendPayloadDto$Draft({this.draft});
+
+  /// Decodes the payload.
+  factory BackendPayloadDto$Draft.fromJson(Map<String, dynamic> json) =>
+      _$BackendPayloadDto$DraftFromJson(json);
+
+  /// The draft now, or null for none.
+  final BackendDraftDto? draft;
+}
+
+/// `pinned_order`.
+@_$dto
+final class BackendPayloadDto$PinnedOrder extends BackendPayloadDto {
+  /// See the fields.
+  const BackendPayloadDto$PinnedOrder({required this.chatIds});
+
+  /// Decodes the payload.
+  factory BackendPayloadDto$PinnedOrder.fromJson(Map<String, dynamic> json) =>
+      _$BackendPayloadDto$PinnedOrderFromJson(json);
+
+  /// The pinned chats, top first.
+  final List<int> chatIds;
+}
+
+/// A kind this build does not know.
+final class BackendPayloadDto$Unknown extends BackendPayloadDto {
+  /// The payload of [kind].
+  const BackendPayloadDto$Unknown(this.kind);
+
+  /// The kind's name on the wire.
+  final String kind;
+}
