@@ -154,6 +154,99 @@ void main() {
     });
   });
 
+  group('unpaired contours', () {
+    // The glyphs whose morphs left the old icon's marks on screen past the
+    // morph: a keyboard's keys have no partner in a face or a picture.
+    final pairs = {
+      'keyboard to smile': (LucideGlyphs.keyboard, LucideGlyphs.smile),
+      'smile to keyboard': (LucideGlyphs.smile, LucideGlyphs.keyboard),
+      'keyboard to image-play': (LucideGlyphs.keyboard, LucideGlyphs.imagePlay),
+      'image-play to keyboard': (LucideGlyphs.imagePlay, LucideGlyphs.keyboard),
+    };
+
+    // How far [point] is from [glyph]'s strokes' centre lines, in grid
+    // units, measured on the outline sampled every hundredth of a unit.
+    double distanceToInk(ChromeStrokeGlyph glyph, Offset point) {
+      var best = double.infinity;
+      for (final metric in glyph.path.computeMetrics()) {
+        for (var d = 0.0; d <= metric.length; d += 0.01) {
+          final p = metric.getTangentForOffset(d)!.position;
+          best = math.min(best, (p - point).distance);
+        }
+      }
+      return best;
+    }
+
+    double farthestFromInk(ChromeStrokeGlyph frame, ChromeStrokeGlyph ink) {
+      var worst = 0.0;
+      for (final metric in frame.path.computeMetrics()) {
+        for (var d = 0.0; d <= metric.length; d += 0.25) {
+          final p = metric.getTangentForOffset(d)!.position;
+          worst = math.max(worst, distanceToInk(ink, p));
+        }
+      }
+      return worst;
+    }
+
+    for (final MapEntry(key: name, value: (from, to)) in pairs.entries) {
+      test('$name: the morph ends on the target and starts on the source', () {
+        expect(ChromeStrokeGlyph.lerp(from, to, 1), same(to));
+        expect(ChromeStrokeGlyph.lerp(from, to, 0), same(from));
+        // A hundredth from either end, every stroke of the frame lies on
+        // the end glyph's strokes, give or take a hundredth of the way it
+        // travels and the corners its resampled outline cuts (under half a
+        // unit; a stroke is 2 wide): nothing of the other glyph is left
+        // over as a dot of its own. A contour that collapsed into its own
+        // centre stays well over a unit away from the ink to the very end.
+        expect(
+          farthestFromInk(ChromeStrokeGlyph.lerp(from, to, 0.99), to),
+          lessThan(0.5),
+        );
+        expect(
+          farthestFromInk(ChromeStrokeGlyph.lerp(from, to, 0.01), from),
+          lessThan(0.5),
+        );
+      });
+
+      test('$name: the last frames of an eased morph draw only the '
+          'target', () async {
+        // The icon morph's motion: 350 ms eased out, at 30 frames a second.
+        // Its last three frames are within a thousandth of the end, where
+        // the paired contours have arrived (a few hundredths of a pixel off):
+        // they cover nothing the target does not. A contour left without a
+        // partner must have arrived too, not stay a dot of its own until the
+        // morph's last frame (the geometry above holds the earlier ones).
+        // The morph's frames are resampled outlines, which cut the target's
+        // curves a little: a frame is held to the target and to its
+        // resampled outline drawn together.
+        const curve = Curves.easeOutQuint;
+        final settled = ChromeStrokeGlyph.polylines(to.samples(to.grid));
+        final ideal = await StrokeGlyphPixels.coverage(
+          (canvas, size) {
+            to.paint(canvas, size, _ink);
+            settled.paint(canvas, size, _ink);
+          },
+          _box,
+          pixelRatio: 3,
+        );
+        for (var frame = 8; frame <= 10; frame++) {
+          final t = curve.transform(frame / 10.5);
+          final morph = ChromeStrokeGlyph.lerp(from, to, t);
+          final drawn = await StrokeGlyphPixels.coverage(
+            (canvas, size) => morph.paint(canvas, size, _ink),
+            _box,
+            pixelRatio: 3,
+          );
+          expect(
+            StrokeGlyphPixels.protrusion(drawn, ideal),
+            0,
+            reason: 'frame $frame (t $t)',
+          );
+        }
+      });
+    }
+  });
+
   group('joints', () {
     for (final ratio in _ratios) {
       // A quarter unit is under the antialiasing at 1x.

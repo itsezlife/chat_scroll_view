@@ -124,12 +124,19 @@ AnimatedChromeIcon(ChromeIconId.keyboard);       // morphs on id change
   new id mid-morph starts from the frame on screen; between two font glyphs
   it morphs through morphnext; any other change cross-fades over the `fade`
   role; under instant speed it swaps at once.
-- The stock glyphs are generated: `dart tool/generate_lucide_glyphs.dart`
-  turns the Lucide SVGs vendored in `tool/lucide/icons` (from the pinned
-  `lucide-static` release; nothing is fetched) into
-  `lib/src/icons/lucide/lucide_glyphs.dart`, and a test fails when the
-  checked-in file differs from a fresh run. To add a stock icon, vendor its
-  SVG, list it in the script and run it.
+- The stock icons are glyphs of the Lucide icon font, which the package
+  bundles (`fonts/lucide.ttf`, family `Lucide`, subset to the stock icons by
+  `tool/lucide/subset_font.py` from the pinned `lucide-static` release).
+  `dart tool/generate_lucide_glyphs.dart` generates their code points
+  (`lib/src/icons/lucide/lucide_icons.dart`, from the release's code point
+  map vendored in `tool/lucide`) and the same icons as stroke glyphs
+  (`lucide_glyphs.dart`, from the vendored SVGs); nothing is fetched, and a
+  test fails when a checked-in file differs from a fresh run. To add a stock
+  icon, vendor its SVG, list it in the script, subset the font again and run
+  the script.
+- In a stroke morph, a contour without a partner in the other glyph shrinks
+  onto, or grows out of, the other glyph's nearest stroke within the morph's
+  own progress, so nothing of the old glyph outlives the morph.
 
 ## Host contract
 

@@ -28,9 +28,12 @@ import 'glass/glass_strategy_test.dart' as glass_strategy_test;
 import 'glass/glass_style_test.dart' as glass_style_test;
 import 'glass/glass_surface_route_test.dart' as glass_surface_route_test;
 import 'glass/glass_surface_test.dart' as glass_surface_test;
+import 'icons/animated_chrome_icon_frames_test.dart'
+    as animated_chrome_icon_frames_test;
 import 'icons/chrome_icon_registry_test.dart' as chrome_icon_registry_test;
 import 'icons/chrome_icon_test.dart' as chrome_icon_test;
 import 'icons/chrome_stroke_glyph_test.dart' as chrome_stroke_glyph_test;
+import 'icons/lucide_font_test.dart' as lucide_font_test;
 import 'keyboard/surface_keyboard_test.dart' as surface_keyboard_test;
 import 'listenable/listenable_bridge_test.dart' as listenable_bridge_test;
 import 'menu/chrome_menu_fit_test.dart' as chrome_menu_fit_test;
@@ -117,9 +120,14 @@ void main() {
   group('glass/glass_surface_route_test.dart', glass_surface_route_test.main);
   group('glass/glass_material_test.dart', glass_material_test.main);
   group('glass/glass_surface_test.dart', glass_surface_test.main);
+  group(
+    'icons/animated_chrome_icon_frames_test.dart',
+    animated_chrome_icon_frames_test.main,
+  );
   group('icons/chrome_icon_registry_test.dart', chrome_icon_registry_test.main);
   group('icons/chrome_icon_test.dart', chrome_icon_test.main);
   group('icons/chrome_stroke_glyph_test.dart', chrome_stroke_glyph_test.main);
+  group('icons/lucide_font_test.dart', lucide_font_test.main);
   group('keyboard/surface_keyboard_test.dart', surface_keyboard_test.main);
   group('listenable/listenable_bridge_test.dart', listenable_bridge_test.main);
   group('menu/classic_menu_look_test.dart', classic_menu_look_test.main);

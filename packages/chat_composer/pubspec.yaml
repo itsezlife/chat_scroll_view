@@ -37,6 +37,9 @@ dev_dependencies:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
       ref: f84203fb4df3418634056ad6c8ba39448f85c304
+  # Tests check that the composer's icon toggles morph through it (the
+  # chrome's icon morph); production code never names it.
+  morphnext: ^0.6.0
   # Golden baselines are the CI runner's: compared and regenerated there only.
   golden_baseline:
     path: ../golden_baseline
@@ -44,6 +47,6 @@ dev_dependencies:
     sdk: flutter
 
 flutter:
-  # The stock icon registry draws Material glyphs; tests and goldens need the
+  # The selection menu draws a Material glyph; tests and goldens need the
   # font bundled.
   uses-material-design: true

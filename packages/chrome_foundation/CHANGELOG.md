@@ -6,6 +6,28 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (Lucide icon font)
+
+- The stock chrome icons are glyphs of the Lucide 1.88.0 icon font, which
+  the package now bundles (`fonts/lucide.ttf`, about 10 KB: the release's
+  font subset to the stock icons, with its side bearings and line gap set
+  so a glyph sits centred in its box), where they were Lucide stroke
+  glyphs. They look the same. `AnimatedChromeIcon` morphs one stock icon
+  into another through morphnext again, as it did with the Material glyphs:
+  a contour without a partner shrinks to a point within the morph. The
+  stroke morph left the old icon's marks (a keyboard's keys) as dots inside
+  the new icon until the morph's last frame. The fallback for an
+  unregistered id is the font's circle. Code that looked for a
+  `CustomPaint` under a stock `ChromeIcon` finds an `Icon` again; a golden
+  that shows a stock icon changes.
+- `ChromeStrokeGlyph.lerp`: a contour without a partner in the other glyph
+  collapses onto the nearest point of the other glyph's strokes (or grows
+  out of it), not into its own centre. A stroke collapsed to a point is
+  still a dot as wide as the stroke, so a contour collapsing into its own
+  centre stayed on screen as a dot until the morph ended; under the other
+  glyph's stroke the dot is covered. Host stroke icons and the hand-drawn
+  glyphs morph without leftovers.
+
 ### Changed (the chrome menu family)
 
 - **Breaking:** the glass menu is now the glass look of one menu family,

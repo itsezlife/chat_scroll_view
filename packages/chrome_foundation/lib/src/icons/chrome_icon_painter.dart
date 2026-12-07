@@ -7,9 +7,10 @@ typedef ChromeIconPaint = void Function(Canvas canvas, Size size, Color color);
 
 /// How one **chrome icon** is drawn.
 ///
-/// Three forms: a stroke glyph (what the stock icons are), which morphs into
-/// another stroke glyph; a font glyph, which morphs into another font glyph;
-/// and a custom paint callback, which cross-fades. Any change between two
+/// Three forms: a font glyph (what the stock icons are), which morphs into
+/// another font glyph; a stroke glyph (a hand-drawn glyph, or a host's
+/// stroke icon), which morphs into another stroke glyph; and a custom paint
+/// callback, which cross-fades. Any change between two
 /// forms cross-fades. Hosts register any of them for their own ids.
 ///
 /// A stroke or font glyph can be turned and scaled within its icon box, so a

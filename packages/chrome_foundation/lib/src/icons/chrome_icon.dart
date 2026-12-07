@@ -75,11 +75,12 @@ class ChromeIcon extends StatelessWidget {
 
 /// Draws the **chrome icon** [id] and animates when [id] changes.
 ///
-/// Between two stroke glyphs the strokes morph (`ChromeStrokeGlyph.lerp`)
-/// over the `iconMorph` motion role, interruptible: a new id mid-morph
-/// morphs on from the shape on screen. Between two font glyphs the shape
-/// morphs too (an interruptible spring, via morphnext, which no host needs
-/// to import). Either way a change of turn or scale animates with the
+/// Between two font glyphs (the stock icons among them) the filled outlines
+/// morph on an interruptible spring, via morphnext, which no host needs to
+/// import. Between two stroke glyphs the strokes morph
+/// (`ChromeStrokeGlyph.lerp`) over the `iconMorph` motion role,
+/// interruptible too: a new id mid-morph morphs on from the shape on
+/// screen. Either way a change of turn or scale animates with the
 /// shape. Any other change (a custom painted icon, or a stroke glyph to a
 /// font glyph) cross-fades over the `fade` motion role. Under instant motion
 /// speed the new icon appears at once.

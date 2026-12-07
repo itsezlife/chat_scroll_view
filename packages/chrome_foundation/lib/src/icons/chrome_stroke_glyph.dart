@@ -96,8 +96,9 @@ sealed class ChromeStrokeGlyph {
   /// other pair is resampled: every contour becomes a polyline of
   /// [morphSamples] points evenly spaced along it, contours are paired
   /// longest first with the one nearest in centre and in length, and a
-  /// contour without a partner shrinks into its own centre or grows out of
-  /// it. [b]'s grid wins; [a] is scaled onto it.
+  /// contour without a partner shrinks to, or grows from, the point of the
+  /// other glyph's strokes nearest its centre, over the same progress as
+  /// the rest. [b]'s grid wins; [a] is scaled onto it.
   // ignore: prefer_constructors_over_static_methods
   static ChromeStrokeGlyph lerp(
     ChromeStrokeGlyph a,
@@ -155,13 +156,24 @@ sealed class ChromeStrokeGlyph {
   }
 
   // Pairs contours greedily (an icon has a handful), the longest first, each
-  // with the free contour nearest in centre and in length, and lets an
-  // unpaired one collapse into, or grow out of, its own centre. Longest
-  // first, because by centre alone a glyph's outline (a face's circle)
-  // pairs with whatever small mark sits at the other glyph's centre (a
-  // key's dot), and the outline shrinks to a dot mid-morph while the other
-  // outline grows from nothing. Greedy is not optimal; it only has to keep
-  // big shapes on big shapes and marks near marks, and it does.
+  // with the free contour nearest in centre and in length. Longest first,
+  // because by centre alone a glyph's outline (a face's circle) pairs with
+  // whatever small mark sits at the other glyph's centre (a key's dot), and
+  // the outline shrinks to a dot mid-morph while the other outline grows
+  // from nothing. Greedy is not optimal; it only has to keep big shapes on
+  // big shapes and marks near marks, and it does.
+  //
+  // An unpaired contour collapses onto the other glyph's ink, not into its
+  // own centre. A stroke collapsed to a point is still a dot as wide as the
+  // stroke (its round caps), so a contour shrinking into its own centre
+  // leaves a dot that stays on screen until the morph's last frame, and an
+  // ease-out curve spends its last third within a few hundredths of the
+  // end: the old icon's marks (a keyboard's keys) linger as dots inside the
+  // new one and vanish late. Collapsed onto the nearest point of the other
+  // glyph's strokes, the dot ends under that stroke, which covers it whole
+  // (a dot on a stroke's centre line is no wider than the stroke), so the
+  // contour is gone within the morph's own progress. A contour that grows
+  // in starts the same way, hidden under the old glyph's ink.
   static List<List<Offset>> _morphSampled(
     List<List<Offset>> from,
     List<List<Offset>> to,
@@ -192,18 +204,36 @@ sealed class ChromeStrokeGlyph {
         }
       }
       final target = best < 0
-          ? List<Offset>.filled(from[i].length, fromCentres[i])
+          ? List<Offset>.filled(from[i].length, _nearestInk(to, fromCentres[i]))
           : to[best];
       if (best >= 0) freeTo[best] = false;
       result.add(_lerpPoints(from[i], _aligned(from[i], target), t));
     }
     for (var j = 0; j < to.length; j++) {
       if (!freeTo[j]) continue;
+      final source = _nearestInk(from, toCentres[j]);
       result.add(
-        _lerpPoints(List<Offset>.filled(to[j].length, toCentres[j]), to[j], t),
+        _lerpPoints(List<Offset>.filled(to[j].length, source), to[j], t),
       );
     }
     return result;
+  }
+
+  // The sample of [contours] nearest [point]: a point on the glyph's ink.
+  // A glyph without contours has no ink; then [point] itself.
+  static Offset _nearestInk(List<List<Offset>> contours, Offset point) {
+    var nearest = point;
+    var best = double.infinity;
+    for (final contour in contours) {
+      for (final p in contour) {
+        final d = (p - point).distanceSquared;
+        if (d < best) {
+          best = d;
+          nearest = p;
+        }
+      }
+    }
+    return nearest;
   }
 
   // A closed contour has no natural first point: its samples start wherever
