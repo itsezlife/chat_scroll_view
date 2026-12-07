@@ -120,6 +120,8 @@ import 'features/chat/composer_keyboard_intent_host_test.dart'
     as composer_keyboard_intent_host_test;
 import 'features/chat/corpus_sticker_pack_test.dart'
     as corpus_sticker_pack_test;
+import 'features/chat/debug/chat_debug_sheet_test.dart'
+    as chat_debug_sheet_test;
 import 'features/chat/deferred_library_view_test.dart'
     as deferred_library_view_test;
 import 'features/chat/demo_video_sources_test.dart' as demo_video_sources_test;
@@ -440,6 +442,10 @@ void main() {
   group('feature/initialization/error_log_test.dart', error_log_test.main);
   group('common/database/database_test.dart', app_database_test.main);
   group('common/widgets/example_sheet_test.dart', example_sheet_test.main);
+  group(
+    'features/chat/debug/chat_debug_sheet_test.dart',
+    chat_debug_sheet_test.main,
+  );
   group('drift/app/migration_test.dart', app_database_migration_test.main);
   group(
     'feature/initialization/app_migrator_test.dart',

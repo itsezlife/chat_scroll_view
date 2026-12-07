@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/common/widgets/sheet_content_pull.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -108,30 +109,40 @@ class ChatDebugSheet extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                const _GrabHandle(),
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                  child: Text(
-                    title,
-                    style: base.copyWith(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w600,
-                      color: palette.onSurface,
-                    ),
+                SheetDragArea(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      const _GrabHandle(),
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+                        child: Text(
+                          title,
+                          style: base.copyWith(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w600,
+                            color: palette.onSurface,
+                          ),
+                        ),
+                      ),
+                    ],
                   ),
                 ),
                 Flexible(
-                  child: ListView(
-                    shrinkWrap: true,
-                    padding: const EdgeInsets.only(bottom: 8),
-                    children: [
-                      for (final tool in tools)
-                        _ToolRow(
-                          key: toolKey(tool.id),
-                          tool: tool,
-                          onTap: () => Navigator.of(context).pop(tool),
-                        ),
-                    ],
+                  child: SheetContentPull(
+                    builder: (context, physics) => ListView(
+                      physics: physics,
+                      shrinkWrap: true,
+                      padding: const EdgeInsets.only(bottom: 8),
+                      children: [
+                        for (final tool in tools)
+                          _ToolRow(
+                            key: toolKey(tool.id),
+                            tool: tool,
+                            onTap: () => Navigator.of(context).pop(tool),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
               ],
