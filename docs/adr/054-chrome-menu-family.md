@@ -224,3 +224,41 @@ turn to 90° over 100–484, both ease in-out; shape over 166–383 of 500) on
 the stroke family's outlines instead of the filled `Theme.playPauseAnimator`
 paths; mpx's `ViewerChrome.playPauseIcon` lets one widget carry both states.
 
+
+## Amendment 2026-12-09: a held press pins the glass menu only; the viewer's bar buttons press
+
+**Pin on lift.** A menu opened by a held press used to stay open when that
+press lifted past the rows, on every look. In the reference that is the glass
+menu's rule only:
+
+| Generation | Reference | Lift on a row | Lift past the rows |
+| --- | --- | --- | --- |
+| Glass menu (`SimpleActionBarMenuOverlay` from `ActionBarMenuItem.onTouchEvent`, long press) | `ACTION_UP` with `selectedMenuView == null` and the overlay shown: nothing closes ("released past the items, the menu in the overlay stays open") | chosen, closes (a page row opens its page and stays) | **stays open** (pins) |
+| Classic popup (`ActionBarMenuItem.onTouchEvent`, `showSubmenuByMove` drag down out of the button) | `ACTION_UP` with `selectedMenuView == null`, `showSubmenuByMove && !overlayShown`: `popupWindow.dismiss()` | chosen, closes (a page row opens its page and stays) | **closes** |
+| `ItemOptions` hover release (`releaseHover`) | performs the click of the hovered row; none hovered, nothing dismisses | chosen | stays open |
+
+The rule is the phase's: `ChromeMenuEvent.open(byHold:, pinsOnLift:)` puts it
+on `ChromeMenuPhase.open`, which keeps it while the press slides, and a lift
+with no row marked closes (`close`) when it does not pin. The look gives the
+default (`ChromeMenuLook.pinsOnLift`: glass true, classic false, each a
+constructor field), a site overrides it (`ChromeMenu.show` and
+`ChromeMenuAnchor`'s `pinsOnLift`), so an `ItemOptions`-like classic site can
+pin. A cancelled press unmarks and leaves the menu as it is on both looks (no
+row is chosen, nothing closes), as `ACTION_CANCEL` does there.
+
+Sites, all on their look's default: the chat header (glass, pins); the media
+viewer's ⋮ and video settings (mpx's drag out of the button, classic), the
+sticker pack sheet ⋮ (held press, classic), the attach album list (drag out
+of the switcher, classic) close on a lift past the rows. The attach send menu
+and overflow open by a tap and are untouched.
+
+**The viewer's bar buttons press.** mpx's `ViewerChrome.barButton` builds
+each top bar button around its icon; `ChatViewerChrome.inkBarButton` fills it
+with `ChromeInk`: the reference's action bar items take
+`Theme.createSelectorDrawable(ACTION_BAR_WHITE_SELECTOR_COLOR)` from
+`ActionBar.setItemsBackgroundColor` (the back button and every menu item),
+which is `RIPPLE_MASK_CIRCLE_20DP`: an unbounded ripple of radius `dp(20)`
+around the item's centre (a mask circle of the same radius before API 23) in
+`0x40FFFFFF`. Ported as a circle of 20 in white at 25 %, the platform's kind
+of feedback (`ChromeInkKind`). The viewer keeps each button's semantics and
+the drag out of a menu button around what the builder returns.

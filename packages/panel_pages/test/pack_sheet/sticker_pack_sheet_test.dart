@@ -981,6 +981,50 @@ void main() {
       expect(find.text('Copy Link'), findsNothing);
     });
 
+    testWidgets('opens on a press held on the button and goes with that '
+        'press: lifted on a row it runs it, lifted past the rows it closes', (
+      tester,
+    ) async {
+      final shared = <Uri>[];
+      await open(
+        tester,
+        'cats',
+        links: PackSheetLinks(
+          linkOf: (id) => Uri.parse('https://example.org/${id.value}'),
+          onShare: shared.add,
+          onCopy: (_) {},
+        ),
+      );
+      final button = tester.getCenter(find.bySemanticsLabel('More options'));
+      Future<TestGesture> hold() async {
+        final press = await tester.startGesture(button);
+        await tester.pump(
+          ChromeMenuTrigger.holdDuration + const Duration(milliseconds: 10),
+        );
+        await settle(tester);
+        expect(find.text('Share'), findsOneWidget);
+        return press;
+      }
+
+      var press = await hold();
+      await press.moveTo(tester.getCenter(find.text('Share')));
+      await tester.pump();
+      await press.moveTo(Offset(button.dx, button.dy + 300));
+      await tester.pump();
+      await press.up();
+      await settle(tester);
+      expect(find.text('Share'), findsNothing);
+      expect(shared, isEmpty);
+
+      press = await hold();
+      await press.moveTo(tester.getCenter(find.text('Share')));
+      await tester.pump();
+      await press.up();
+      await settle(tester);
+      expect(find.text('Share'), findsNothing);
+      expect(shared, [Uri.parse('https://example.org/cats')]);
+    });
+
     testWidgets('is not there without links', (tester) async {
       await open(tester, 'cats');
 

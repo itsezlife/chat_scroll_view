@@ -149,4 +149,23 @@ void main() {
     await tester.pumpAndSettle();
     expect(chosen, [_screenshots]);
   });
+
+  testWidgets('a press slid down out of the switcher and lifted past the '
+      'albums closes the list and switches nothing', (tester) async {
+    await pump(tester);
+    final anchor = tester.getRect(switcher);
+    final press = await tester.startGesture(anchor.center);
+    await press.moveTo(anchor.bottomCenter + const Offset(0, 4));
+    await tester.pumpAndSettle();
+    expect(row(_screenshots), findsOneWidget);
+
+    await press.moveTo(tester.getCenter(row(_screenshots)));
+    await tester.pump();
+    await press.moveTo(const Offset(5, 795));
+    await tester.pump();
+    await press.up();
+    await tester.pumpAndSettle();
+    expect(chosen, isEmpty);
+    expect(row(_screenshots), findsNothing);
+  });
 }
