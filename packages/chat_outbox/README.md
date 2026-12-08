@@ -27,7 +27,7 @@ and `example/lib/src/features/chat/outbox/`.
 | `OutgoingFailure` | The closed set of reasons: `network`, `rejected(reason)`, `denied(CapabilityAction)`, `sourceLost`, `tooLarge`, `unknown`. |
 | `OutgoingPayloadCodec<M>` | The host's message model to bytes and back, a `dart:convert` `Codec`; the outbox stores bytes only. |
 | `OutgoingSendItem` | The host's answer for one attach item: its local `ContentKey`, its `MediaKey` and where its bytes come from (`PublishSource`). |
-| `OutgoingCancelOutcome` | What a cancel did: `cancelled`, `itemDropped`, `pending` (the server's answer is in flight), `tooLate` (the server accepted), `dropped` (a repeat), `unknown`. |
+| `OutgoingCancelOutcome` | What a cancel did: `cancelled` (also while the sender call is out), `itemDropped`, `tooLate` (the server's accept came), `dropped` (a repeat), `unknown`. |
 | `OutgoingCancelled`, `OutgoingItemDropped` | What `onCancelled` and `onItemDropped` hand the host: the cancelled message and whether its row left the tail; the message without the item, the item and its index. |
 | `OutboxTransfers` | What the outbox uses of mpx's `Transfers`: `publish`, `watchJobs`, `registerPublisher`, and the owner's `cancel`, `removeItem` and `commit`. `OutboxTransfers.of(transfers)` wraps the host's facade; `FakeOutboxTransfers` (`testing.dart`) scripts job states and runs a registered publisher as the engine does. `RecordingOutgoingSender` (`testing.dart`) answers from a script. |
 | `OutgoingAppearancePolicy`, `OutgoingAppearance` | How a fresh row appears per platform and the answer a row's situation resolves to (see Appearance). |
@@ -113,10 +113,13 @@ or `publishing` by how far its items got.
 | the last item, with text | the item leaves; the text publishes alone and its row moves to the end of the tail |
 | an item's upload, from a cell's status control | reads the item's removal from the jobs and applies the rows above (a job left empty waits for the outbox, its owner) |
 
-While the server's answer to the message's publish is in flight a cancel
-waits for it (`pending`): an accept leaves the message sent, any other
-answer cancels it. A cancel of a sent message is too late (`tooLate`); the
-host deletes it as any sent message. A repeated cancel of a message, or of
+While the message's sender call is out a cancel applies at once all the
+same: the row leaves and the call's answer is no longer read for the
+message. Should the server store it regardless, `onStoredAfterCancel`
+hands the host the copy (`OutgoingStoredAfterCancel`, with its server id)
+to delete and to keep out of the chat. A cancel once the server's accept
+came, or of a sent message, is too late (`tooLate`); the host deletes it
+as any sent message. A repeated cancel of a message, or of
 one item, changes nothing (`dropped`). A cancelled message's
 `clientMessageId` is never issued again; under `SequentialServerIds` the
 next message may take its row's position.
@@ -209,9 +212,9 @@ foreground service on Android. After a kill the next start sends again
 with the same key.
 
 `deleteOnSystemInterruption` is false on every platform. A message whose
-server answer is in flight when its job is cancelled waits for it, as a
-cancel does: an accept leaves it sent. A sent message stays sent when its
-job leaves.
+sender call is out when its job is cancelled is deleted at once, as a
+cancel does; a copy the server stores all the same reaches
+`onStoredAfterCancel`. A sent message stays sent when its job leaves.
 
 ## Send origin
 

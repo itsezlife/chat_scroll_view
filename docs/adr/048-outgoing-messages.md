@@ -532,3 +532,21 @@ Tests: `packages/chat_outbox/test/transfers/outbox_background_test.dart`
 (the envelope per pending kind and rule, a kill with a text's or an edit's
 call out). No WorkManager or `BGProcessingTask` (no reference client
 schedules message sends).
+
+## Amendment (2026-12-09, proposed): a cancel while the sender call is out
+
+Replaces the row *Cancel waits* of the first amendment. Found on a device:
+with the server's answer held 20 s, Cancel sending did nothing visible for
+those 20 s, and the accept then kept the message sent. The reference
+cancels the request and deletes the message locally at once
+(`SendMessagesHelper.cancelSendingMessage`: `cancelRequest(reqId, true)`,
+then `deleteMessages`); a copy the server stored anyway is not taken back
+there.
+
+| Case | Decision |
+| --- | --- |
+| Cancel, delete or the system's cancel of all, the sender call out | `cancelled` at once: the job is cancelled, the row leaves the tail, `onCancelled` fires. `OutgoingCancelOutcome.pending` is gone. |
+| Its answer, not an accept | Read for nothing more. |
+| Its answer, an accept | The server holds a copy the user cancelled: `onStoredAfterCancel` hands the host `OutgoingStoredAfterCancel` (the message, the server id). The host deletes it for everyone and keeps it out of the chat if its own delivery brings it first. Op `storedAfterCancel`. Nothing returns to the tail. |
+| The accept came, the job not completed | Too late, as before (`tooLate`). |
+| Example | `DemoOutbox` puts a delete of the copy in the action log and hides its row while the delete is pending, so a held answer leaves no row and no duplicate. |

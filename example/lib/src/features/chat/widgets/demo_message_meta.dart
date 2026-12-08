@@ -62,6 +62,40 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
 
   static const double _editedGap = 4;
 
+  /// The labels' font size before the text scale.
+  static const double fontSize = 11;
+
+  // The middle of a digit's height above the baseline, in ems: digits
+  // stand on the baseline and rise a cap height, about 0.71 em in a sans.
+  static const double _digitMiddle = 0.355;
+
+  /// How far above the time's baseline the middle of its digits is under
+  /// [scaler]: the line a mark beside the time is centred on.
+  ///
+  /// Centring the mark on the label's box instead puts it wherever the
+  /// font splits its ascent and descent: the box is one em tall at a line
+  /// height of 1, and a font whose ascent takes more of it sets its digits
+  /// lower, so a box-centred mark rode above them. The baseline is the
+  /// font's own, so only the cap height is assumed.
+  static double lineMiddleAboveBaseline(TextScaler scaler) =>
+      scaler.scale(fontSize) * _digitMiddle;
+
+  /// How far below the middle of a failed message's meta under [context]
+  /// the middle of its digits is (negative above): where a mark after the
+  /// time centres. The meta shows no status glyph then, so it is as tall
+  /// as its time label.
+  static double digitLineBelowMiddle(BuildContext context) {
+    final time = DemoMessageMeta(
+      createdAt: DateTime(2000),
+      color: const Color(0xFFFFFFFF),
+      delivery: DemoDelivery.notSent,
+      edited: false,
+    )._labels(context).time;
+    return time.computeDistanceToActualBaseline(TextBaseline.alphabetic) -
+        lineMiddleAboveBaseline(MediaQuery.textScalerOf(context)) -
+        time.height / 2;
+  }
+
   /// The gap between the time and the status glyph after it.
   static const double statusGap = 3;
 
@@ -101,7 +135,7 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
     final direction = Directionality.of(context);
     final style = DefaultTextStyle.of(
       context,
-    ).style.merge(TextStyle(color: color, fontSize: 11, height: 1));
+    ).style.merge(TextStyle(color: color, fontSize: fontSize, height: 1));
     TextPainter label(String text) => CachedLabel.painterFor(
       text,
       style,
@@ -306,6 +340,25 @@ class _RenderDemoMessageMeta extends RenderBox {
     _timeX = x;
     x += _labels.time.width + DemoMessageMeta.statusGap;
     _ticksX = x;
+  }
+
+  // The time's baseline, so a row can line a mark up on the time's digits
+  // (`DemoMessageMeta.lineMiddleAboveBaseline`).
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) {
+    final time = _labels.time;
+    return (size.height - time.height) / 2 +
+        time.computeDistanceToActualBaseline(baseline);
+  }
+
+  @override
+  double? computeDryBaseline(
+    covariant BoxConstraints constraints,
+    TextBaseline baseline,
+  ) {
+    final time = _labels.time;
+    return (computeDryLayout(constraints).height - time.height) / 2 +
+        time.computeDistanceToActualBaseline(baseline);
   }
 
   @override

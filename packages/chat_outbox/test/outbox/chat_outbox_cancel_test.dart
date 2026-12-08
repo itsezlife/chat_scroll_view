@@ -17,6 +17,7 @@ void main() {
   late RecordingOutgoingSender<Note> sender;
   late List<OutgoingCancelled> cancelled;
   late List<OutgoingItemDropped> dropped;
+  late List<OutgoingStoredAfterCancel> stored;
   late ChatOutbox<Note> outbox;
 
   setUp(() {
@@ -25,6 +26,7 @@ void main() {
     sender = RecordingOutgoingSender();
     cancelled = [];
     dropped = [];
+    stored = [];
     outbox = ChatOutbox<Note>(
       transfers: transfers,
       codec: const NotePayloadCodec(),
@@ -37,6 +39,7 @@ void main() {
       },
       onCancelled: cancelled.add,
       onItemDropped: dropped.add,
+      onStoredAfterCancel: stored.add,
       clientMessageIds: clientMessageIdsFrom(),
     );
     addTearDown(outbox.dispose);
@@ -514,8 +517,9 @@ void main() {
   });
 
   group('a late cancel', () {
-    test('a cancel racing a publish the server accepts is too late: the '
-        'message stays sent', () async {
+    test('a cancel while the publish is out takes the message at once; the '
+        'server storing it all the same reports the copy and puts nothing '
+        'back', () async {
       final diagnostics = RecordingDiagnostics.install();
       final answer = Completer<OutgoingSendAnswer<Note>>();
       sender.answerBy((_) => answer.future);
@@ -523,41 +527,49 @@ void main() {
       sendText('one');
       await pumpEventQueue();
       expect(sender.requests, hasLength(1));
+      final job = jobOf(const ClientMessageId('cm1'));
 
       expect(
         outbox.cancel(const ChatId('c1'), const ClientMessageId('cm1')),
-        OutgoingCancelOutcome.pending,
+        OutgoingCancelOutcome.cancelled,
       );
       expect(
         outbox.cancel(const ChatId('c1'), const ClientMessageId('cm1')),
         OutgoingCancelOutcome.dropped,
       );
+      expect(transfers.cancelled, [job]);
+      expect(cancelled.single.message.clientMessageId, 'cm1');
+      expect(tail.provisional, isEmpty);
+      expect(stored, isEmpty);
+
       answer.complete(const OutgoingSendAnswer.sent(serverMessageId: 101));
       await pumpEventQueue();
 
       expect(
-        outbox
-            .byClientMessageId(
-              const ChatId('c1'),
-              const ClientMessageId('cm1'),
-            )!
-            .status,
-        const OutgoingStatus.sent(),
+        outbox.byClientMessageId(
+          const ChatId('c1'),
+          const ClientMessageId('cm1'),
+        ),
+        isNull,
       );
-      expect(transfers.cancelled, isEmpty);
-      expect(cancelled, isEmpty);
-      expect(diagnostics.whereOp(OutboxOp.cancelled), isEmpty);
-      expect(diagnostics.whereOp(OutboxOp.cancelTooLate).single.fields, {
-        'stage': 'publish',
+      expect(tail.provisional, isEmpty);
+      expect(tail.positionOf('cm1'), isNull);
+      expect(cancelled, hasLength(1));
+      expect(stored.single.message.clientMessageId, 'cm1');
+      expect(stored.single.message.status, const OutgoingStatus.cancelled());
+      expect(stored.single.serverMessageId, 101);
+      expect(diagnostics.whereOp(OutboxOp.cancelTooLate), isEmpty);
+      expect(diagnostics.whereOp(OutboxOp.storedAfterCancel).single.fields, {
+        'serverMessageId': 101,
       });
       expect(
         outbox.debugSnapshot(const ChatId('c1')).counters.cancelsTooLate,
-        1,
+        0,
       );
     });
 
-    test('a cancel waiting for an answer that is not an accept cancels the '
-        'message then', () async {
+    test('a cancel while the publish is out whose answer is no accept '
+        'reports no copy', () async {
       final answer = Completer<OutgoingSendAnswer<Note>>();
       sender.answerBy((_) => answer.future);
       outbox.registerSender(sender);
@@ -567,23 +579,16 @@ void main() {
 
       expect(
         outbox.cancel(const ChatId('c1'), const ClientMessageId('cm1')),
-        OutgoingCancelOutcome.pending,
+        OutgoingCancelOutcome.cancelled,
       );
-      expect(cancelled, isEmpty);
       answer.complete(
         const OutgoingSendAnswer.rejected('spam', retryable: true),
       );
       await pumpEventQueue();
 
       expect(transfers.cancelled, [job]);
-      expect(
-        outbox.byClientMessageId(
-          const ChatId('c1'),
-          const ClientMessageId('cm1'),
-        ),
-        isNull,
-      );
       expect(cancelled.single.message.clientMessageId, 'cm1');
+      expect(stored, isEmpty);
       expect(tail.provisional, isEmpty);
     });
 

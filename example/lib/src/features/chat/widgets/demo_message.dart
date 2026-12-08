@@ -665,17 +665,14 @@ class _Bubble extends StatelessWidget {
           final onRetry?,
           DemoErrorBadgePlacement.time,
         ) =>
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              time,
-              DemoErrorBadge(
-                messageId: messageId,
-                selection: selection,
-                onRetry: onRetry,
-                style: errorBadge,
-              ),
-            ],
+          DemoErrorBadgeAfterTime(
+            time: time,
+            badge: DemoErrorBadge(
+              messageId: messageId,
+              selection: selection,
+              onRetry: onRetry,
+              style: errorBadge,
+            ),
           ),
         _ => time,
       };

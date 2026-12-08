@@ -9,6 +9,9 @@
 /// transfers, a rejecting fake server), observed through the widget tree.
 library;
 
+import 'dart:io';
+import 'dart:ui' as ui;
+
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
@@ -20,7 +23,85 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+const _shot = ValueKey('failed bubble');
+
+/// Loads the SDK's sans font under a family of this test's own, so no other
+/// test's text changes; null when the SDK's font is not found.
+Future<String?> _loadSdkSans(WidgetTester tester) async {
+  const family = 'FailedBadgeSans';
+  final root = Platform.environment['FLUTTER_ROOT'];
+  if (root == null) return null;
+  final file = File(
+    '$root/bin/cache/artifacts/material_fonts/Roboto-Regular.ttf',
+  );
+  if (!file.existsSync()) return null;
+  final bytes = file.readAsBytesSync();
+  await tester.runAsync(
+    () => (FontLoader(
+      family,
+    )..addFont(Future.value(ByteData.sublistView(bytes)))).load(),
+  );
+  return family;
+}
+
+/// The pumped bubble drawn at 4 pixels a point, read for where ink is.
+final class _InkRows {
+  _InkRows._(this._pixels, this._width, this._origin);
+
+  static const double _ratio = 4;
+
+  static Future<_InkRows> of(WidgetTester tester) async {
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(_shot),
+    );
+    final pixels = await tester.runAsync(() async {
+      final image = await boundary.toImage(pixelRatio: _ratio);
+      final data = await image.toByteData(format: ui.ImageByteFormat.rawRgba);
+      image.dispose();
+      return data!.buffer.asUint8List();
+    });
+    return _InkRows._(
+      pixels!,
+      (boundary.size.width * _ratio).round(),
+      boundary.localToGlobal(Offset.zero),
+    );
+  }
+
+  final Uint8List _pixels;
+  final int _width;
+  final Offset _origin;
+
+  /// The top and bottom, in global points, of the rows in [rect] holding a
+  /// pixel that [ink] accepts.
+  (double, double) span(Rect rect, bool Function(int r, int g, int b) ink) {
+    final local = rect.shift(-_origin);
+    double? top;
+    double? bottom;
+    for (
+      var y = (local.top * _ratio).floor();
+      y < (local.bottom * _ratio).ceil();
+      y++
+    ) {
+      for (
+        var x = (local.left * _ratio).floor();
+        x < (local.right * _ratio).ceil();
+        x++
+      ) {
+        final i = (y * _width + x) * 4;
+        if (ink(_pixels[i], _pixels[i + 1], _pixels[i + 2])) {
+          top ??= y / _ratio;
+          bottom = (y + 1) / _ratio;
+          break;
+        }
+      }
+    }
+    return (top! + _origin.dy, bottom! + _origin.dy);
+  }
+}
 
 void main() {
   const chat = 'c1';
@@ -113,6 +194,8 @@ void main() {
     Future<void> pumpFailed(
       WidgetTester tester, {
       TextDirection direction = TextDirection.ltr,
+      double textScale = 1,
+      String? fontFamily,
     }) async {
       final server = DemoChatServer(peerDelay: Duration.zero);
       final demo = DemoOutbox(transfers: FakeOutboxTransfers(), server: server);
@@ -131,15 +214,25 @@ void main() {
         ChromeThemeScope(
           palette: const ChromePalette.light(),
           child: MaterialApp(
+            theme: ThemeData(fontFamily: fontFamily),
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: TextScaler.linear(textScale)),
+              child: child!,
+            ),
             home: Scaffold(
               body: Directionality(
                 textDirection: direction,
                 child: Align(
                   alignment: Alignment.bottomCenter,
-                  child: DemoMessageBubble(
-                    message: source.getMessage(message.position)!,
-                    selection: selection,
-                    outbox: bound,
+                  child: RepaintBoundary(
+                    key: _shot,
+                    child: DemoMessageBubble(
+                      message: source.getMessage(message.position)!,
+                      selection: selection,
+                      outbox: bound,
+                    ),
                   ),
                 ),
               ),
@@ -184,6 +277,55 @@ void main() {
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
     );
+
+    for (final scale in [1.0, 1.3]) {
+      testWidgets(
+        'on Android is centred on the middle of the time\'s digits, as '
+        'drawn (text scale $scale)',
+        (tester) async {
+          final family = await _loadSdkSans(tester);
+          if (family == null) {
+            markTestSkipped('the SDK sans font is not on this machine');
+            return;
+          }
+          await pumpFailed(tester, textScale: scale, fontFamily: family);
+
+          final time = tester.getRect(find.byType(DemoMessageMeta));
+          final badge = drawn(tester);
+          final ink = await _InkRows.of(tester);
+          final digits = ink.span(
+            time,
+            (r, g, b) => r > 200 && g > 200 && b > 200,
+          );
+          final red = ink.span(badge, (r, g, b) => r > 180 && g < 90);
+          expect(red.$2 - red.$1, closeTo(14, 0.5));
+          expect(
+            (red.$1 + red.$2) / 2,
+            closeTo((digits.$1 + digits.$2) / 2, 0.5),
+          );
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+      );
+
+      testWidgets(
+        'on Android its middle is the time\'s digit line, whatever the '
+        'font (text scale $scale)',
+        (tester) async {
+          await pumpFailed(tester, textScale: scale);
+
+          final meta = find.byType(DemoMessageMeta);
+          final box = tester.renderObject<RenderBox>(meta);
+          final baseline =
+              tester.getRect(meta).top +
+              box.getDryBaseline(box.constraints, TextBaseline.alphabetic)!;
+          final line =
+              baseline -
+              DemoMessageMeta.lineMiddleAboveBaseline(TextScaler.linear(scale));
+          expect(drawn(tester).center.dy, closeTo(line, 0.5));
+        },
+        variant: TargetPlatformVariant.only(TargetPlatform.android),
+      );
+    }
 
     for (final direction in TextDirection.values) {
       testWidgets('on iOS sits outside the bubble, past its trailing edge '

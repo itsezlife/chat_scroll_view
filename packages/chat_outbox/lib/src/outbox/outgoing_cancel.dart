@@ -5,16 +5,14 @@ import 'package:meta/meta.dart';
 enum OutgoingCancelOutcome {
   /// The message's job is cancelled and the message is Absent; its row left
   /// the provisional tail (or, see [OutgoingCancelled.rowRemoved], is the
-  /// host's to remove).
+  /// host's to remove). Also while the message's sender call is out: should
+  /// the server store it all the same, the host hears of the copy
+  /// ([OutgoingStoredAfterCancel]).
   cancelled,
 
   /// The item left the message, which goes on with the rest: the other
   /// items of an album, or its text alone.
   itemDropped,
-
-  /// The message's publish is in flight: the cancel applies once the server
-  /// answers, unless it accepted the message, which then stays sent.
-  pending,
 
   /// The server already accepted the message: it stays sent, and the host
   /// may delete it as any sent message.
@@ -75,4 +73,34 @@ final class OutgoingItemDropped {
   @override
   String toString() =>
       'OutgoingItemDropped(${message.clientMessageId}, ${item.id})';
+}
+
+/// A message cancelled while its sender call was out, which the server
+/// stored all the same, as `ChatOutbox(onStoredAfterCancel:)` hands it to
+/// the host.
+///
+/// The cancel took the row at once, and the late accept puts nothing back:
+/// the server's copy is the host's to delete (a delete for everyone of
+/// [serverMessageId]) and to keep out of the chat should it arrive through
+/// the host's own delivery before the delete lands.
+@immutable
+final class OutgoingStoredAfterCancel {
+  /// [message], cancelled, which the server stored as [serverMessageId].
+  const OutgoingStoredAfterCancel({
+    required this.message,
+    required this.serverMessageId,
+  });
+
+  /// The message as it was cancelled, its status `cancelled`.
+  final OutgoingMessage message;
+
+  /// The server's id of its copy; null when the sender's accept gave none
+  /// (a host whose server issues no ids it reports matches the copy by
+  /// client message id).
+  final int? serverMessageId;
+
+  @override
+  String toString() =>
+      'OutgoingStoredAfterCancel(${message.clientMessageId}, '
+      'serverMessageId: $serverMessageId)';
 }

@@ -2,6 +2,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeInputClass, ChromeWidthClass;
 import 'package:flutter/gestures.dart';
@@ -187,6 +188,48 @@ class DemoErrorBadgeBeside extends StatelessWidget {
       Flexible(child: bubble),
       SizedBox(width: badge.style.gap),
       badge,
+    ],
+  );
+}
+
+/// [time] with a failed message's [badge] after it, the badge centred on
+/// the middle of the time's digits rather than on the time's box
+/// ([DemoMessageMeta.digitLineBelowMiddle]).
+///
+/// The row lays out as a centred row, so the time stays where it sits
+/// without a badge (the bubble's line, the pill's middle); only the badge
+/// moves, by the distance from the time's middle to its digits' middle,
+/// and is hit where it is drawn. A font that sets its digits low or high
+/// in the label's box carries the badge with them.
+class DemoErrorBadgeAfterTime extends StatelessWidget {
+  /// [time] and [badge] in a row, [gap] apart.
+  const DemoErrorBadgeAfterTime({
+    required this.time,
+    required this.badge,
+    this.gap = 0,
+    super.key,
+  });
+
+  /// The meta of a failed message: its time (and "edited"), no status
+  /// glyph.
+  final Widget time;
+
+  /// The badge, or the box that holds it; its middle is its box's.
+  final Widget badge;
+
+  /// The space between the time and the badge's box.
+  final double gap;
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      time,
+      if (gap > 0) SizedBox(width: gap),
+      Transform.translate(
+        offset: Offset(0, DemoMessageMeta.digitLineBelowMiddle(context)),
+        child: badge,
+      ),
     ],
   );
 }

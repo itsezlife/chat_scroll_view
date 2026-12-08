@@ -18,6 +18,8 @@ void main() {
   late FakeOutgoingTail tail;
   late List<OutgoingCancelled> cancelled;
 
+  late List<OutgoingStoredAfterCancel> stored;
+
   ChatOutbox<Note> outboxWith({bool deleteOnSystemInterruption = false}) {
     final outbox = ChatOutbox<Note>(
       transfers: transfers,
@@ -30,6 +32,7 @@ void main() {
         if (sent.rowAt case final rowAt?) tail.update(FakeTailMessage(rowAt));
       },
       onCancelled: cancelled.add,
+      onStoredAfterCancel: stored.add,
       clientMessageIds: clientMessageIdsFrom(),
       deleteOnSystemInterruption: deleteOnSystemInterruption,
     );
@@ -41,6 +44,7 @@ void main() {
     transfers = FakeOutboxTransfers();
     tail = FakeOutgoingTail();
     cancelled = [];
+    stored = [];
   });
 
   OutgoingMessage sendText(ChatOutbox<Note> outbox, String text) =>
@@ -266,7 +270,7 @@ void main() {
         isChatEvent(
           level: ChatEventLevel.info,
           correlation: const ChatCorrelation(chatId: 'c1'),
-          fields: {'deleted': 2, 'pending': 0},
+          fields: {'deleted': 2},
         ),
       ]);
     });
@@ -311,9 +315,9 @@ void main() {
       expect(cancelled, isEmpty);
     });
 
-    test('a message whose server answer is in flight waits for it: an '
-        'accept keeps it sent, any other answer deletes it; one waiting for '
-        'its turn is deleted at once and never sent', () async {
+    test('a message whose server answer is in flight is deleted at once '
+        'too, a copy the server stores all the same reported; one waiting '
+        'for its turn is deleted and never sent', () async {
       final diagnostics = RecordingDiagnostics.install();
       final outbox = outboxWith();
       final sender = RecordingOutgoingSender<Note>();
@@ -336,17 +340,21 @@ void main() {
       await pumpEventQueue();
 
       expect(diagnostics.whereOp(OutboxOp.envelopeCancelAll), [
-        isChatEvent(fields: {'deleted': 1, 'pending': 1}),
+        isChatEvent(fields: {'deleted': 2}),
       ]);
+      expect(tail.provisional, isEmpty);
       accept.complete(const OutgoingSendAnswer.sent(serverMessageId: 101));
       await pumpEventQueue();
 
       expect(
-        outbox
-            .byClientMessageId(const ChatId('c1'), const ClientMessageId('cm1'))
-            ?.status,
-        const OutgoingStatus.sent(),
+        outbox.byClientMessageId(
+          const ChatId('c1'),
+          const ClientMessageId('cm1'),
+        ),
+        isNull,
       );
+      expect(stored.single.message.clientMessageId, 'cm1');
+      expect(stored.single.serverMessageId, 101);
       expect(sender.requests, hasLength(1));
       expect(
         outbox.byClientMessageId(
@@ -375,8 +383,9 @@ void main() {
       );
       expect(
         [for (final c in cancelled) c.message.clientMessageId],
-        ['cm2', 'cm3'],
+        ['cm1', 'cm2', 'cm3'],
       );
+      expect(stored, hasLength(1));
     });
   });
 
