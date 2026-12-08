@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_emoji_me
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_error_badge.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_media_bubble.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_row_appearance.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_chrome.dart'
     show EmojiSendState;
@@ -591,6 +592,7 @@ class _Bubble extends StatelessWidget {
           radius: radius,
           padding: padding,
           body: body,
+          bodyStyle: textStyle,
         ),
       ),
       null => _bubbleChrome(
@@ -599,6 +601,7 @@ class _Bubble extends StatelessWidget {
         radius: radius,
         padding: padding,
         body: body,
+        bodyStyle: textStyle,
       ),
     };
   }
@@ -609,6 +612,7 @@ class _Bubble extends StatelessWidget {
     required BorderRadiusGeometry radius,
     required EdgeInsetsGeometry padding,
     required Widget body,
+    required TextStyle bodyStyle,
   }) => ChatMessageChangeTransition(
     contentIdentity: content,
     outgoing: isOutgoing,
@@ -657,25 +661,36 @@ class _Bubble extends StatelessWidget {
         ),
       );
       // The badge sits beside the time, outside the barrier: a click on it
-      // is the badge's, and it opens the menu.
-      return switch ((delivery, selection, onRetry, errorBadge.placement)) {
-        (
-          DemoDelivery.notSent,
-          final selection?,
-          final onRetry?,
-          DemoErrorBadgePlacement.time,
-        ) =>
-          DemoErrorBadgeAfterTime(
-            time: time,
-            badge: DemoErrorBadge(
-              messageId: messageId,
-              selection: selection,
-              onRetry: onRetry,
-              style: errorBadge,
+      // is the badge's, and it opens the menu. The time stands on the
+      // body's last line, with or without it; the body lays its text out
+      // in its markdown theme's style and scale.
+      final bodyTheme = demoBubbleMarkdownTheme(
+        context,
+        outgoing: isOutgoing,
+        textStyle: bodyStyle,
+      );
+      return DemoMetaOnBodyLine(
+        bodyStyle: bodyTheme.textStyle,
+        bodyScaler: bodyTheme.textScaler,
+        child: switch ((delivery, selection, onRetry, errorBadge.placement)) {
+          (
+            DemoDelivery.notSent,
+            final selection?,
+            final onRetry?,
+            DemoErrorBadgePlacement.time,
+          ) =>
+            DemoErrorBadgeAfterTime(
+              time: time,
+              badge: DemoErrorBadge(
+                messageId: messageId,
+                selection: selection,
+                onRetry: onRetry,
+                style: errorBadge,
+              ),
             ),
-          ),
-        _ => time,
-      };
+          _ => time,
+        },
+      );
     },
   );
 }

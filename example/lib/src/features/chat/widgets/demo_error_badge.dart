@@ -7,7 +7,7 @@ import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeInputClass, ChromeWidthClass;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter/semantics.dart' show CustomSemanticsAction;
+import 'package:flutter/rendering.dart';
 
 /// Where a failed message's error badge goes.
 enum DemoErrorBadgePlacement {
@@ -194,45 +194,193 @@ class DemoErrorBadgeBeside extends StatelessWidget {
 
 /// [time] with a failed message's [badge] after it, the badge centred on
 /// the middle of the time's digits rather than on the time's box
-/// ([DemoMessageMeta.digitLineBelowMiddle]).
+/// ([DemoMessageMeta.lineMiddleAboveBaseline] above the time's baseline).
 ///
-/// The row lays out as a centred row, so the time stays where it sits
-/// without a badge (the bubble's line, the pill's middle); only the badge
-/// moves, by the distance from the time's middle to its digits' middle,
-/// and is hit where it is drawn. A font that sets its digits low or high
-/// in the label's box carries the badge with them.
-class DemoErrorBadgeAfterTime extends StatelessWidget {
+/// The pair is exactly as tall as [time]: the badge's box (its press
+/// square is taller than the time's line) hangs over the pair's top and
+/// bottom instead of growing it. A row that grew with the badge and
+/// centred the time in it lifted the whole meta in a bubble that sets its
+/// meta on the last line's bottom, so a failed message's time sat higher
+/// than a sent one's. The badge is still hit where it is drawn, over the
+/// pair's edges too. A font that sets its digits low or high in the
+/// label's box carries the badge with them.
+class DemoErrorBadgeAfterTime extends MultiChildRenderObjectWidget {
   /// [time] and [badge] in a row, [gap] apart.
-  const DemoErrorBadgeAfterTime({
-    required this.time,
-    required this.badge,
+  DemoErrorBadgeAfterTime({
+    required Widget time,
+    required Widget badge,
     this.gap = 0,
     super.key,
-  });
-
-  /// The meta of a failed message: its time (and "edited"), no status
-  /// glyph.
-  final Widget time;
-
-  /// The badge, or the box that holds it; its middle is its box's.
-  final Widget badge;
+  }) : super(children: [time, badge]);
 
   /// The space between the time and the badge's box.
   final double gap;
 
   @override
-  Widget build(BuildContext context) => Row(
-    mainAxisSize: MainAxisSize.min,
-    children: [
-      time,
-      if (gap > 0) SizedBox(width: gap),
-      Transform.translate(
-        offset: Offset(0, DemoMessageMeta.digitLineBelowMiddle(context)),
-        child: badge,
-      ),
-    ],
-  );
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderBadgeAfterTime(
+        gap: gap,
+        scaler: MediaQuery.textScalerOf(context),
+        direction: Directionality.of(context),
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    // The render object is this widget's own.
+    // ignore: library_private_types_in_public_api
+    covariant _RenderBadgeAfterTime renderObject,
+  ) {
+    renderObject
+      ..gap = gap
+      ..scaler = MediaQuery.textScalerOf(context)
+      ..direction = Directionality.of(context);
+  }
 }
+
+/// Render object of [DemoErrorBadgeAfterTime]: its first child is the time,
+/// its second the badge.
+class _RenderBadgeAfterTime extends RenderBox
+    with
+        ContainerRenderObjectMixin<RenderBox, _BadgeAfterTimeParentData>,
+        RenderBoxContainerDefaultsMixin<RenderBox, _BadgeAfterTimeParentData> {
+  _RenderBadgeAfterTime({
+    required double gap,
+    required TextScaler scaler,
+    required TextDirection direction,
+  }) : _gap = gap,
+       _scaler = scaler,
+       _direction = direction;
+
+  double _gap;
+  set gap(double value) {
+    if (value == _gap) return;
+    _gap = value;
+    markNeedsLayout();
+  }
+
+  TextScaler _scaler;
+  set scaler(TextScaler value) {
+    if (value == _scaler) return;
+    _scaler = value;
+    markNeedsLayout();
+  }
+
+  TextDirection _direction;
+  set direction(TextDirection value) {
+    if (value == _direction) return;
+    _direction = value;
+    markNeedsLayout();
+  }
+
+  RenderBox get _time => firstChild!;
+
+  RenderBox get _badge => lastChild!;
+
+  @override
+  void setupParentData(RenderBox child) {
+    if (child.parentData is! _BadgeAfterTimeParentData) {
+      child.parentData = _BadgeAfterTimeParentData();
+    }
+  }
+
+  Offset _offsetOf(RenderBox child) =>
+      (child.parentData! as _BadgeAfterTimeParentData).offset;
+
+  @override
+  double computeMinIntrinsicWidth(double height) =>
+      _time.getMinIntrinsicWidth(height) +
+      _gap +
+      _badge.getMinIntrinsicWidth(double.infinity);
+
+  @override
+  double computeMaxIntrinsicWidth(double height) =>
+      _time.getMaxIntrinsicWidth(height) +
+      _gap +
+      _badge.getMaxIntrinsicWidth(double.infinity);
+
+  // The badge adds no height: it hangs over the time's line.
+  @override
+  double computeMinIntrinsicHeight(double width) =>
+      _time.getMinIntrinsicHeight(width);
+
+  @override
+  double computeMaxIntrinsicHeight(double width) =>
+      _time.getMaxIntrinsicHeight(width);
+
+  @override
+  Size computeDryLayout(covariant BoxConstraints constraints) {
+    final loose = constraints.loosen();
+    final time = _time.getDryLayout(loose);
+    final badge = _badge.getDryLayout(const BoxConstraints());
+    return constraints.constrain(
+      Size(time.width + _gap + badge.width, time.height),
+    );
+  }
+
+  @override
+  double? computeDryBaseline(
+    covariant BoxConstraints constraints,
+    TextBaseline baseline,
+  ) => _time.getDryBaseline(constraints.loosen(), baseline);
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      _time.getDistanceToActualBaseline(baseline);
+
+  @override
+  void performLayout() {
+    _time.layout(constraints.loosen(), parentUsesSize: true);
+    _badge.layout(const BoxConstraints(), parentUsesSize: true);
+    final time = _time.size;
+    final badge = _badge.size;
+    size = constraints.constrain(
+      Size(time.width + _gap + badge.width, time.height),
+    );
+    // The digits' middle: the time's baseline less half the digits'
+    // height. A time without a baseline centres the badge on its box.
+    final line = switch (_time.getDistanceToBaseline(
+      TextBaseline.alphabetic,
+      onlyReal: true,
+    )) {
+      final baseline? =>
+        baseline - DemoMessageMeta.lineMiddleAboveBaseline(_scaler),
+      null => time.height / 2,
+    };
+    final ltr = _direction == TextDirection.ltr;
+    (_time.parentData! as _BadgeAfterTimeParentData).offset = Offset(
+      ltr ? 0 : size.width - time.width,
+      0,
+    );
+    (_badge.parentData! as _BadgeAfterTimeParentData).offset = Offset(
+      ltr ? time.width + _gap : 0,
+      line - badge.height / 2,
+    );
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      defaultPaint(context, offset);
+
+  // The badge hangs over the pair's top and bottom; a press there is still
+  // the badge's.
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    final onBadge = (_offsetOf(_badge) & _badge.size).contains(position);
+    if (!onBadge && !size.contains(position)) return false;
+    if (hitTestChildren(result, position: position) || hitTestSelf(position)) {
+      result.add(BoxHitTestEntry(this, position));
+      return true;
+    }
+    return false;
+  }
+
+  @override
+  bool hitTestChildren(BoxHitTestResult result, {required Offset position}) =>
+      defaultHitTestChildren(result, position: position);
+}
+
+class _BadgeAfterTimeParentData extends ContainerBoxParentData<RenderBox> {}
 
 /// The error badge of a failed message, drawn as its [style] says, beside
 /// the time or beside the bubble ([DemoErrorBadgeStyle]).
