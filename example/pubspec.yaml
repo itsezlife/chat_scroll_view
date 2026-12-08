@@ -70,59 +70,59 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/http_bytes_cache
-      ref: f072839406952c7cccaf1155734081c39f7e8863
+      ref: 776918a7f4b3a592cfd0c2fc37d2320a1945c03c
   mpx:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx
-      ref: f072839406952c7cccaf1155734081c39f7e8863
+      ref: 776918a7f4b3a592cfd0c2fc37d2320a1945c03c
   mpx_core:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: f072839406952c7cccaf1155734081c39f7e8863
+      ref: 776918a7f4b3a592cfd0c2fc37d2320a1945c03c
   mpx_capture:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_capture
-      ref: f072839406952c7cccaf1155734081c39f7e8863
+      ref: 776918a7f4b3a592cfd0c2fc37d2320a1945c03c
   mpx_library:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_library
-      ref: f072839406952c7cccaf1155734081c39f7e8863
+      ref: 776918a7f4b3a592cfd0c2fc37d2320a1945c03c
   mpx_lottie:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_lottie
-      ref: f072839406952c7cccaf1155734081c39f7e8863
+      ref: 776918a7f4b3a592cfd0c2fc37d2320a1945c03c
   # SVG as a media kind (vector images, and SVG handed as a plain image).
   mpx_svg:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_svg
-      ref: f072839406952c7cccaf1155734081c39f7e8863
+      ref: 776918a7f4b3a592cfd0c2fc37d2320a1945c03c
   mpx_player:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_player
-      ref: f072839406952c7cccaf1155734081c39f7e8863
+      ref: 776918a7f4b3a592cfd0c2fc37d2320a1945c03c
   # The transfer engine the outbox's publish jobs run in.
   mpx_transfer:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_transfer
-      ref: f072839406952c7cccaf1155734081c39f7e8863
+      ref: 776918a7f4b3a592cfd0c2fc37d2320a1945c03c
   mpx_ui:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_ui
-      ref: f072839406952c7cccaf1155734081c39f7e8863
+      ref: 776918a7f4b3a592cfd0c2fc37d2320a1945c03c
   mpx_video_decoder:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_video_decoder
-      ref: f072839406952c7cccaf1155734081c39f7e8863
+      ref: 776918a7f4b3a592cfd0c2fc37d2320a1945c03c
   panel_catalog:
     path: ../packages/panel_catalog
   panel_pages:
