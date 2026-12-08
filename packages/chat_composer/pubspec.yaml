@@ -36,7 +36,7 @@ dev_dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: 776918a7f4b3a592cfd0c2fc37d2320a1945c03c
+      ref: a881fd85eb34e28e72164039a3ee110279c52bce
   # Tests check that the composer's icon toggles morph through it (the
   # chrome's icon morph); production code never names it.
   morphnext: ^0.6.0
