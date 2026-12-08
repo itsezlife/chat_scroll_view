@@ -579,6 +579,24 @@ class _Bubble extends StatelessWidget {
       ),
       _ => Text(content, style: textStyle),
     };
+    // The style and scale the body's text lays out in: the markdown
+    // theme's, or the ambient ones a plain text merges into.
+    final (bodyStyle, bodyScaler) = switch (body) {
+      _RegisteredChatMdBody() => switch (demoBubbleMarkdownTheme(
+        context,
+        outgoing: isOutgoing,
+        textStyle: textStyle,
+      )) {
+        MarkdownThemeData(textStyle: final style, :final textScaler) => (
+          style,
+          textScaler,
+        ),
+      },
+      _ => (
+        DefaultTextStyle.of(context).style.merge(textStyle),
+        MediaQuery.textScalerOf(context),
+      ),
+    };
 
     // [MessageRowFrame] caps the width.
     return switch (selection) {
@@ -592,7 +610,8 @@ class _Bubble extends StatelessWidget {
           radius: radius,
           padding: padding,
           body: body,
-          bodyStyle: textStyle,
+          bodyStyle: bodyStyle,
+          bodyScaler: bodyScaler,
         ),
       ),
       null => _bubbleChrome(
@@ -601,7 +620,8 @@ class _Bubble extends StatelessWidget {
         radius: radius,
         padding: padding,
         body: body,
-        bodyStyle: textStyle,
+        bodyStyle: bodyStyle,
+        bodyScaler: bodyScaler,
       ),
     };
   }
@@ -613,6 +633,7 @@ class _Bubble extends StatelessWidget {
     required EdgeInsetsGeometry padding,
     required Widget body,
     required TextStyle bodyStyle,
+    required TextScaler bodyScaler,
   }) => ChatMessageChangeTransition(
     contentIdentity: content,
     outgoing: isOutgoing,
@@ -662,16 +683,10 @@ class _Bubble extends StatelessWidget {
       );
       // The badge sits beside the time, outside the barrier: a click on it
       // is the badge's, and it opens the menu. The time stands on the
-      // body's last line, with or without it; the body lays its text out
-      // in its markdown theme's style and scale.
-      final bodyTheme = demoBubbleMarkdownTheme(
-        context,
-        outgoing: isOutgoing,
-        textStyle: bodyStyle,
-      );
+      // body's last line, with or without it.
       return DemoMetaOnBodyLine(
-        bodyStyle: bodyTheme.textStyle,
-        bodyScaler: bodyTheme.textScaler,
+        bodyStyle: bodyStyle,
+        bodyScaler: bodyScaler,
         child: switch ((delivery, selection, onRetry, errorBadge.placement)) {
           (
             DemoDelivery.notSent,
