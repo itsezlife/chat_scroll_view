@@ -40,17 +40,17 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: e0434b1a97f9d7b48c5c34c5d2099e8b528232e4
+      ref: f072839406952c7cccaf1155734081c39f7e8863
   mpx_player:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_player
-      ref: e0434b1a97f9d7b48c5c34c5d2099e8b528232e4
+      ref: f072839406952c7cccaf1155734081c39f7e8863
   mpx_ui:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_ui
-      ref: e0434b1a97f9d7b48c5c34c5d2099e8b528232e4
+      ref: f072839406952c7cccaf1155734081c39f7e8863
 
 dev_dependencies:
   flutter_test:
