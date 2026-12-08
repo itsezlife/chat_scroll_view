@@ -186,6 +186,15 @@ final class FakeBackendServer implements BackendTransport {
     _ => throw const BackendRefused('unauthorized'),
   };
 
+  /// How many probes were asked.
+  int probes = 0;
+
+  @override
+  Future<bool> probe() async {
+    probes++;
+    return reachable;
+  }
+
   @override
   bool get signedIn => _signedIn;
 

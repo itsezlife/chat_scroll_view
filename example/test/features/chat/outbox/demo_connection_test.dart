@@ -115,6 +115,80 @@ void main() {
     });
   });
 
+  test('a silent server: the device keeps its network, the status reads '
+      'connecting, and a probe finds the server once it answers again', () {
+    fakeAsync((async) {
+      final network = ValueNotifier(NetworkClass.metered);
+      final silent = ValueNotifier(false);
+      final connection = DemoConnection(
+        network: network,
+        serverSilent: silent,
+        grace: ConnectionGrace.mobile,
+      );
+      final raw = <ConnectionStatus>[];
+      connection.monitor.addListener(() => raw.add(connection.monitor.value));
+      final reachable = <bool>[];
+      connection.serverReachable.addListener(
+        () => reachable.add(connection.serverReachable.value),
+      );
+
+      silent.value = true;
+      expect(connection.monitor.value, ConnectionStatus.connecting);
+      async.elapse(const Duration(milliseconds: 300));
+      expect(connection.shown.value, ConnectionStatus.connecting);
+      // Probes at 1 s and 3 s (each a handshake long) find nothing.
+      async.elapse(const Duration(seconds: 5));
+      expect(connection.shown.value, ConnectionStatus.connecting);
+
+      silent.value = false;
+      expect(
+        connection.monitor.value,
+        ConnectionStatus.connecting,
+        reason: 'nothing tells the app; the next probe finds out',
+      );
+      // The third probe: 4 s after the second ended.
+      async.elapse(const Duration(seconds: 4));
+      expect(connection.monitor.value, isNot(ConnectionStatus.connecting));
+      async.elapse(connection.catchUp);
+      expect(connection.monitor.value, ConnectionStatus.online);
+      expect(raw, [
+        ConnectionStatus.connecting,
+        ConnectionStatus.updating,
+        ConnectionStatus.online,
+      ]);
+      expect(raw, isNot(contains(ConnectionStatus.waitingForNetwork)));
+      expect(reachable, [false, true]);
+
+      connection.dispose();
+      expect(async.pendingTimers, isEmpty);
+      silent.dispose();
+      network.dispose();
+    });
+  });
+
+  test('silenced while the network is down, it waits for the network, then '
+      'stays connecting until the server answers', () {
+    fakeAsync((async) {
+      final network = ValueNotifier(NetworkClass.none);
+      final silent = ValueNotifier(true);
+      final connection = DemoConnection(
+        network: network,
+        serverSilent: silent,
+        grace: ConnectionGrace.mobile,
+      );
+      expect(connection.monitor.value, ConnectionStatus.waitingForNetwork);
+      network.value = NetworkClass.unmetered;
+      async.elapse(const Duration(seconds: 10));
+      expect(connection.monitor.value, ConnectionStatus.connecting);
+      silent.value = false;
+      async.elapse(const Duration(seconds: 20));
+      expect(connection.monitor.value, ConnectionStatus.online);
+      connection.dispose();
+      silent.dispose();
+      network.dispose();
+    });
+  });
+
   test('a followed link holds the status at connecting while down', () {
     final network = ValueNotifier(NetworkClass.unmetered);
     final connection = DemoConnection(

@@ -8,6 +8,21 @@ package is pre-1.0.
 
 ### Added
 
+- `TransportLink` and `LinkProbePolicy`: a link of the `ConnectionMonitor`
+  read from its transport's own evidence. The owner reports each request
+  `answered` (any answer, an error status included) or `unanswered` (a
+  timeout, a socket or lookup that failed); one unanswered request takes the
+  link down, so the status reads connecting while the device still reports a
+  network (a captive portal, mobile data run out). While down it runs the
+  owner's probe after 1 s, doubling to 16 s; the network going stops it, the
+  network coming back takes the link down and probes at once. Before, a
+  link was only as good as its feeder's guess, and the demo's followed the
+  device's network.
+- `ConnectionMonitor.network`: the device's network as last fed.
+- `ChatEventCategory.startup`: a host's start, the work it began behind the
+  first frame and that work's failures. Code that lists every category sees
+  one more.
+
 - Account sync's engine and chat list. `SyncEngine` applies the account's
   live batches by the cursor (fits, duplicate, or held past a gap for 1 s),
   asks for the difference one at a time on launch (with the launch count

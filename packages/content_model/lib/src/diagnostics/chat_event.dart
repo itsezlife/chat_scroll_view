@@ -68,6 +68,11 @@ enum ChatEventCategory {
   /// height came from (a stored keyboard, the keyboard up beneath it, the
   /// fallback), and keyboard readings refused as no keyboard.
   presentation,
+
+  /// The host's start: work it began behind the first frame and did not
+  /// wait for, and how that work ended when it failed (the app runs on
+  /// without it).
+  startup,
 }
 
 /// What happened, as one value of an emitting package's closed operation

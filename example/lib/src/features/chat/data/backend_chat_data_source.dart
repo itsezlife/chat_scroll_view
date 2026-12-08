@@ -76,7 +76,7 @@ class BackendChatDataSource extends ChatDataSource
     String? writeTag,
   }) : _client = client,
        _invokeOverride = invokeOverride,
-       _transport = transport ?? SupabaseBackendTransport(client),
+       _transport = transport ?? SupabaseBackendTransport.demo(client),
        writeTag = writeTag ?? _newWriteTag();
 
   /// Creates a new [BackendChatDataSource] instance for testing.

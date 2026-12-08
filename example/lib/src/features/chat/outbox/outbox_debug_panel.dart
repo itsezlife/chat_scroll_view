@@ -18,7 +18,8 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// open chat (`debugSnapshot(chatId)`) beside what the transfer engine
 /// holds (`debugSnapshot()`), both read again every [refresh], with their
 /// counters, and the actions a device check needs: kill the process in
-/// 3 s, cut the engine's network, act out a system interruption, arm the
+/// 3 s, cut the engine's network, silence the demo server while the
+/// device keeps its network, act out a system interruption, arm the
 /// fake server's scripts and switch the in-process transport.
 ///
 /// Shows no user content: the snapshots carry none (ids, states, counts),
@@ -74,6 +75,9 @@ class OutboxDebugPanel extends StatefulWidget {
 
   /// Key of the network cut switch.
   static const ValueKey<String> cutKey = ValueKey('outbox-debug-cut');
+
+  /// Key of the switch that silences the demo server.
+  static const ValueKey<String> silentKey = ValueKey('outbox-debug-silent');
 
   /// Key of the system interruption button.
   static const ValueKey<String> interruptKey = ValueKey(
@@ -293,6 +297,22 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
                   : null,
             ),
           ),
+          if (actions.serverSilent case final silent?)
+            ValueListenableBuilder<bool>(
+              valueListenable: silent,
+              builder: (context, isSilent, _) => SwitchListTile(
+                key: OutboxDebugPanel.silentKey,
+                contentPadding: EdgeInsets.zero,
+                title: Text('Silence the server', style: base),
+                subtitle: Text(
+                  'The device keeps its network; the server answers nothing',
+                  style: small,
+                ),
+                value: isSilent,
+                onChanged: (silent) =>
+                    actions.silenceServer(chatId, silent: silent),
+              ),
+            ),
 
           // --- Account sync --------------------------------------------------
           if (widget.accountSync case final sync?) ...[

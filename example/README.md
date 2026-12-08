@@ -325,6 +325,13 @@ to the background the live feed is lost and a peer posts into the chats one
 after another; back in the app, the list and the open chat catch up from
 the log. With the network cut in the same panel the peer posts at once.
 
+"Silence the server" in the same panel keeps the device's network and stops
+the demo server answering, as a network that is up but carries nothing: the
+header reads Connecting (never Waiting for network), the server's link is
+probed after 1 s, doubling to 16 s, and the first probe after the switch is
+turned off finds it again. The network cut, by contrast, reads as no
+network.
+
 The chat list is `chat_ui`'s skin (`ChatListView` over a
 `ChatListController`) over the engine's chat list: the rows move as the
 order changes, and the mark of the user's own top message is the outbox's

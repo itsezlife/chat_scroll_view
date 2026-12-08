@@ -65,6 +65,11 @@ class Dependencies {
   /// Step timings of the initialization run that filled this container.
   late final InitializationMetrics initializationMetrics;
 
+  /// The work the run started behind the first frame, by name, each
+  /// settled once it ended (a failure is journaled, never thrown here):
+  /// what a surface or a check waits on when it needs that work done.
+  late final Map<String, Future<void>> startedWork;
+
   // --- Lifetime ---
 
   /// What the steps made, freed by [dispose]; set by the run that filled
