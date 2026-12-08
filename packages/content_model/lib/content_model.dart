@@ -9,6 +9,7 @@ export 'src/collection/collection_id.dart';
 export 'src/connection/connection_grace.dart';
 export 'src/connection/connection_monitor.dart';
 export 'src/connection/connection_status.dart';
+export 'src/connection/transport_link.dart';
 export 'src/data/collection_source.dart';
 export 'src/data/content_library.dart';
 export 'src/data/content_resolver.dart';

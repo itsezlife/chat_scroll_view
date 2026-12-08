@@ -14,7 +14,9 @@ import 'package:listen/listen.dart';
 /// app needs now (a realtime channel, an in-process server's reachability);
 /// with none open the network alone decides. A feeder reports its link down
 /// when its connection drops and up once it is back; the monitor does not
-/// guess a link's state from the network. A source that catches up after
+/// guess a link's state from the network. A `TransportLink` is such a
+/// feeder for a server reached by requests: it reads the link from the
+/// requests' own answers and probes while they go unanswered. A source that catches up after
 /// its link comes back begins the catch-up before it reports the link up:
 /// the other way round, the status reads online for an instant between.
 ///
@@ -37,6 +39,12 @@ final class ConnectionMonitor
 
   @override
   ConnectionStatus get value => _$value;
+
+  /// Whether the device reports a network, as last fed to [networkChanged].
+  ///
+  /// Every change of it changes [value] (to or from
+  /// [ConnectionStatus.waitingForNetwork]), so a listener hears it.
+  bool get network => _$network;
 
   /// The device's network came ([online] true) or went.
   void networkChanged({required bool online}) {

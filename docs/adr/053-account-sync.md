@@ -425,3 +425,46 @@ with no edge change. `message_cache_drift`, renamed `account_cache_drift` by
 S4, holds the sync tables. `chat_ui` gains the chat list skin under rule 14.
 [ADR 051](051-local-message-cache.md) and
 [ADR 023](023-data-layering-and-persistence.md) are amended with it.
+
+## Amendment (2026-12-09): connecting from the transport's evidence
+
+A device can report a network that carries nothing: a captive portal, mobile
+data run out, an access point with no uplink. The status read online there,
+because the demo's server link followed the device's network and the
+backend's only link was the live feed, whose heartbeat takes tens of seconds
+to notice. The reference clients read "connecting" from the transport alone:
+the device's flag only decides "waiting for network", and a request that gets
+nothing back within its wait drops the connection, which is retried with a
+backoff (research: `.scratch/offline-first/telegram-research.md`, section 0
+and B; the desktop session's receive timeout of 4 s doubling to 64 s and its
+reconnect backoff, the web's check period up to 15 s).
+
+- `content_model` gains `TransportLink` (with `LinkProbePolicy`), a
+  `ConnectionMonitor` link its owner feeds with each request's outcome:
+  answered (any answer, an error status included) or unanswered. One
+  unanswered request takes it down; while down, and only while the device
+  has a network, the owner's probe runs after 1 s, doubling to 16 s. The
+  network going takes it down and stops probing; the network coming back
+  probes at once (its last answer predates the change). The monitor's table
+  and the platform grace are unchanged.
+- The backend's calls go through `ObservedBackendTransport`, which feeds the
+  backend's `TransportLink`; `BackendUnreachable.answered` (a 5xx, a
+  transient slug, a database error) counts as reached. The probe is Auth's
+  health endpoint with the publishable key. The live feed keeps its own
+  link.
+- The demo server's link is a `TransportLink` whose probe is the acted
+  handshake. A second debug switch, "Silence the server", keeps the device's
+  network and stops the server answering (connecting); the network cut keeps
+  meaning no network (waiting for network).
+
+| Device network | Transport evidence | Time | Status |
+| --- | --- | --- | --- |
+| none | any | any | waiting for network; no probe |
+| up | the last request answered | any | online (or updating) |
+| up | a request unanswered | from then | connecting; probes at 1, 3, 7, 15, 31 s, then every 16 s |
+| up | a probe or a request answered | then | online (updating while a catch-up runs) |
+| back after none | none yet | at once | connecting; a probe at once |
+
+The rejected "watchdog timer in the engine" stands: the engine still does not
+poll. The probe belongs to the link, runs only while the link is down and the
+device has a network, and stops at the first answer.

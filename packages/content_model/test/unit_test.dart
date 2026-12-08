@@ -12,6 +12,7 @@ import 'collection/collection_id_test.dart' as collection_id_test;
 import 'collection/collection_test.dart' as collection_test;
 import 'connection/connection_grace_test.dart' as connection_grace_test;
 import 'connection/connection_monitor_test.dart' as connection_monitor_test;
+import 'connection/transport_link_test.dart' as transport_link_test;
 import 'data/message_catch_up_test.dart' as message_catch_up_test;
 import 'data/seams_test.dart' as seams_test;
 import 'diagnostics/chat_diagnostics_test.dart' as chat_diagnostics_test;
@@ -86,6 +87,7 @@ void main() {
     'connection/connection_monitor_test.dart',
     connection_monitor_test.main,
   );
+  group('connection/transport_link_test.dart', transport_link_test.main);
   group('data/message_catch_up_test.dart', message_catch_up_test.main);
   group('data/seams_test.dart', seams_test.main);
   group('diagnostics/chat_diagnostics_test.dart', chat_diagnostics_test.main);
