@@ -6,6 +6,21 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (held press on a menu)
+
+- A chrome menu opened by a held press no longer stays open on every look
+  when the press lifts past the rows: the glass look pins it (stays open for
+  taps), the classic look closes it.
+  `ChromeMenuLook.pinsOnLift` gives the look's rule (`GlassMenuLook` true,
+  `ClassicMenuLook` false, both constructor fields); `ChromeMenu.show` and
+  `ChromeMenuAnchor` take `pinsOnLift` to override it per site. The rule
+  rides the gesture table: `ChromeMenuEvent.open(pinsOnLift:)` and
+  `ChromeMenuPhase.open(pinsOnLift:)`, and a held lift with no row marked on
+  a menu that does not pin steps to `closing` with `close`. A host that
+  relied on a classic menu staying up after such a lift passes
+  `pinsOnLift: true`. **Breaking** for a host's own `ChromeMenuLook`: it
+  implements `pinsOnLift`.
+
 ### Added (header glass, message action icons)
 
 - `GlassMaterial.header`, `GlassColorRole.header` and

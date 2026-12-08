@@ -39,6 +39,7 @@ final class GlassMenuLook extends ChromeMenuLook {
     this.anchorGlass = true,
     this.anchorMaterial = GlassMaterial.button,
     this.material = GlassMaterial.menu,
+    this.pinsOnLift = true,
   });
 
   /// Hanging from a control at the top: the menu's top end corner 8 above
@@ -82,6 +83,11 @@ final class GlassMenuLook extends ChromeMenuLook {
 
   /// The open menu's glass.
   final GlassMaterial material;
+
+  /// True by default: the glass menu a held press opened stays when the
+  /// press lifts past the rows, for taps.
+  @override
+  final bool pinsOnLift;
 
   @override
   Duration get settleDuration => anchorGlass
