@@ -272,6 +272,8 @@ import 'features/chat/sync/demo_outbox_sync_test.dart'
     as sync_demo_outbox_sync_test;
 import 'features/chat/sync/demo_update_log_test.dart'
     as sync_demo_update_log_test;
+import 'features/chat/sync/observed_backend_transport_test.dart'
+    as sync_observed_backend_transport_test;
 import 'features/chat/utils/message_menu_policy_test.dart'
     as utils_message_menu_policy_test;
 import 'features/chat/video_sticker_pack_test.dart' as video_sticker_pack_test;
@@ -693,6 +695,10 @@ void main() {
   group(
     'features/chat/sync/demo_outbox_sync_test.dart',
     sync_demo_outbox_sync_test.main,
+  );
+  group(
+    'features/chat/sync/observed_backend_transport_test.dart',
+    sync_observed_backend_transport_test.main,
   );
   group(
     'features/chat/files/chat_file_actions_test.dart',

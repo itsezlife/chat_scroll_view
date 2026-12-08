@@ -216,12 +216,21 @@ void main() {
     );
     expect(panel.chatId, chat);
     expect(panel.actions, same(dependencies.debugActions));
-    expect(
-      find.byKey(
-        OutboxDebugPanel.rowKey(outgoing(dependencies).clientMessageId),
-      ),
-      findsOneWidget,
+    // The tail's rows are below the actions.
+    final row = find.byKey(
+      OutboxDebugPanel.rowKey(outgoing(dependencies).clientMessageId),
     );
+    await tester.scrollUntilVisible(
+      row,
+      200,
+      scrollable: find
+          .descendant(
+            of: find.byType(OutboxDebugPanel),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    expect(row, findsOneWidget);
     expect(find.textContaining('kept in the tail'), findsNothing);
     expectChromeText(tester, within: find.byType(OutboxDebugPanel));
   });

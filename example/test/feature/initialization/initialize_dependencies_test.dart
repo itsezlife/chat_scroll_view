@@ -10,6 +10,7 @@ import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/app/data/app_stores.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/app_migrator.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/initialization_context.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
@@ -80,6 +81,7 @@ final class _FailingStore implements KeyValueStore {
 /// these and nothing else.
 const _steps = [
   'Open the diagnostics journal',
+  'Start reading the emoji catalogue',
   'Connect to database',
   'Shrink database',
   'Migrate app from previous version',
@@ -147,7 +149,8 @@ void main() {
 
   group('composition order', () {
     test('the key-value store is read before any data source reads the '
-        'catalogue', () async {
+        "catalogue; only the catalogue's structure is read from the run's "
+        'start', () async {
       final log = <String>[];
 
       final dependencies = await $initializeDependencies(
@@ -161,7 +164,15 @@ void main() {
       );
       addTearDown(dependencies.dispose);
 
-      final firstAsset = log.indexWhere((entry) => entry.startsWith('asset:'));
+      // The structure is no source's: it is read while the database opens.
+      final firstAsset = log.indexWhere(
+        (entry) => entry.startsWith('asset:') && !entry.contains('structure'),
+      );
+      expect(
+        log.indexWhere((entry) => entry.contains('structure')),
+        lessThan(log.indexWhere((entry) => entry.startsWith('kv:'))),
+        reason: '$log',
+      );
       final lastRead = log.lastIndexWhere((entry) => entry.startsWith('kv:'));
       expect(firstAsset, isPositive, reason: 'the stores read first: $log');
       expect(lastRead, lessThan(firstAsset), reason: '$log');
@@ -696,6 +707,128 @@ void main() {
         expect(lottieClosed, lottieMade ? 1 : 0);
       });
     }
+  });
+
+  group('work started behind the first frame', () {
+    test('the run does not wait for it, and its readiness settles once it '
+        'ends', () async {
+      final held = Completer<void>();
+      final begun = <String>[];
+      final dependencies = await $initializeDependencies(
+        environment: testEnvironment(),
+        beforeStarted: (work) {
+          begun.add(work);
+          return held.future;
+        },
+      );
+      addTearDown(dependencies.dispose);
+
+      expect(
+        begun,
+        containsAll(['the database shrink', "the panel's collections"]),
+      );
+      expect(dependencies.startedWork.keys, containsAll(begun));
+      var settled = 0;
+      for (final readiness in dependencies.startedWork.values) {
+        unawaited(readiness.then((_) => settled++));
+      }
+      await pumpEventQueue();
+      expect(settled, 0, reason: 'every started work is still held');
+
+      held.complete();
+      await Future.wait(dependencies.startedWork.values);
+      expect(settled, dependencies.startedWork.length);
+    });
+
+    test('the work for after the first frame waits for it; the rest '
+        'begins with the run', () async {
+      final frame = Completer<void>();
+      final begun = <String>[];
+      final dependencies = await $initializeDependencies(
+        environment: testEnvironment(firstFrame: () => frame.future),
+        beforeStarted: (work) async => begun.add(work),
+      );
+      addTearDown(dependencies.dispose);
+      await pumpEventQueue();
+      const afterFrame = [
+        'the database shrink',
+        "the panel's collections",
+        'the saver report',
+      ];
+      expect(begun, isNot(anyElement(isIn(afterFrame))));
+      expect(begun, contains('the emoji font wait'));
+
+      frame.complete();
+      await Future.wait(dependencies.startedWork.values);
+      expect(begun, containsAll(afterFrame));
+    });
+
+    test('work for after the first frame does not begin once the app is '
+        'disposed', () async {
+      final frame = Completer<void>();
+      final begun = <String>[];
+      final dependencies = await $initializeDependencies(
+        environment: testEnvironment(firstFrame: () => frame.future),
+        beforeStarted: (work) async => begun.add(work),
+      );
+      dependencies.dispose();
+      frame.complete();
+      await Future.wait(dependencies.startedWork.values);
+      expect(begun, isNot(contains('the database shrink')));
+    });
+
+    test('a failure is journaled, the run and the app go on, and its '
+        'readiness settles without an error', () async {
+      final diagnostics = RecordingDiagnostics.install();
+      final dependencies = await $initializeDependencies(
+        environment: testEnvironment(),
+        beforeStarted: (work) async {
+          if (work == 'the database shrink') throw StateError('disk full');
+        },
+      );
+      addTearDown(dependencies.dispose);
+      await dependencies.startedWork['the database shrink'];
+
+      final failed = diagnostics
+          .whereCategory(ChatEventCategory.startup)
+          .single;
+      expect(failed.op, InitializationOp.startedWorkFailed);
+      expect(failed.level, ChatEventLevel.warning);
+      expect(failed.fields['work'], 'the database shrink');
+      expect(failed.error, isStateError);
+    });
+
+    test("the catalogue is read from the run's start, and the step that "
+        'needs it waits for that read', () async {
+      final log = <String>[];
+      final structure = Completer<void>();
+      final run = $initializeDependencies(
+        environment: testEnvironment(
+          loader: (key) async {
+            log.add('read:$key');
+            if (key.contains('structure')) await structure.future;
+            return rootBundle.loadString(key);
+          },
+        ),
+        beforeStep: log.add,
+      );
+      var done = false;
+      unawaited(run.then((_) => done = true));
+      await pumpEventQueue();
+
+      expect(
+        log.indexWhere((line) => line.startsWith('read:')),
+        lessThan(log.indexOf('Connect to database')),
+        reason: 'read while the database opens',
+      );
+      expect(done, isFalse, reason: 'the catalogue step waits for the read');
+      expect(log.last, 'Load the emoji catalogue');
+
+      structure.complete();
+      final dependencies = await run;
+      addTearDown(dependencies.dispose);
+      expect(dependencies.catalog.entries, isNotEmpty);
+    });
   });
 
   group('disposal order', () {

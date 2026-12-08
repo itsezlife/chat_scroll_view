@@ -1,6 +1,8 @@
 /// Where the diagnostics journal keeps its lines between runs.
 library;
 
+import 'dart:math' as math;
+
 import 'package:chat_scroll_view_example/src/features/logs/data/environment_specific/journal_store.dart'
     as environment_specific;
 
@@ -58,4 +60,87 @@ final class MemoryJournalStore implements JournalStore {
 
   @override
   Future<void> close() async {}
+}
+
+/// A [JournalStore] whose store is still opening: the journal is made over
+/// it at once, so the app's start does not wait for a file to open.
+///
+/// Lines appended before [opening] lands wait in memory and go to the store
+/// in one append as it lands; after that every call goes straight to it.
+/// [read] and [close] wait for it. A store that fails to open leaves a
+/// [MemoryJournalStore] in its place for this run ([onFallback] is told
+/// why): the logs are a tool, and a full disk must not stop the app.
+///
+/// The price: a kill in the moment before the store lands loses the lines
+/// waiting for it, warnings included, which a store already open would have
+/// written at once.
+final class PendingJournalStore implements JournalStore {
+  /// A store standing in for [opening] until it lands.
+  PendingJournalStore(
+    Future<JournalStore> opening, {
+    required void Function(Object error, StackTrace stackTrace) onFallback,
+  }) {
+    ready = opening.then<JournalStore>(
+      (store) => store,
+      onError: (Object error, StackTrace stackTrace) {
+        onFallback(error, stackTrace);
+        return MemoryJournalStore();
+      },
+    )..then(_land);
+  }
+
+  /// The store once open (or the memory one in its place); never fails.
+  late final Future<JournalStore> ready;
+
+  JournalStore? _$store;
+  final List<String> _$waiting = [];
+  bool _$closed = false;
+
+  /// How many lines [_land] handed the store: this run's, which [read]
+  /// leaves out, or a journal restoring would take them for the previous
+  /// run's.
+  int _$landed = 0;
+
+  void _land(JournalStore store) {
+    _$store = store;
+    if (_$waiting.isEmpty || _$closed) return;
+    final lines = List.of(_$waiting);
+    _$waiting.clear();
+    _$landed = lines.length;
+    store.append(lines);
+  }
+
+  /// Persistent until known otherwise: the store asked for is a file
+  /// wherever the platform names a folder.
+  @override
+  bool get isPersistent => _$store?.isPersistent ?? true;
+
+  /// What the store kept before this run: the lines it held when it
+  /// landed, without those that waited for it.
+  @override
+  Future<List<String>> read() async {
+    final lines = await (await ready).read();
+    return lines.sublist(0, math.max(0, lines.length - _$landed));
+  }
+
+  @override
+  void append(List<String> lines) {
+    switch (_$store) {
+      case final store?:
+        store.append(lines);
+      case null:
+        _$waiting.addAll(lines);
+    }
+  }
+
+  @override
+  Future<void> close() async {
+    _$closed = true;
+    final store = await ready;
+    if (_$waiting.isNotEmpty) {
+      store.append(List.of(_$waiting));
+      _$waiting.clear();
+    }
+    await store.close();
+  }
 }

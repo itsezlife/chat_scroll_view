@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_transport.dart';
+import 'package:http/http.dart' as http;
 import 'package:supabase_flutter/supabase_flutter.dart';
 
 /// [BackendTransport] over a [SupabaseClient]: its session (kept by the
@@ -13,23 +15,68 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// | What happened | Throws |
 /// | --- | --- |
 /// | no answer within [timeout], the client's own transport error | [BackendUnreachable] |
-/// | an Edge Function's HTTP 5xx / 408 / 429, or a transient slug (`internal_error`, `service_unavailable`, `database_error`, `rate_limited`) | [BackendUnreachable] |
+/// | an Edge Function's HTTP 5xx / 408 / 429, or a transient slug (`internal_error`, `service_unavailable`, `database_error`, `rate_limited`) | [BackendUnreachable.answered] |
 /// | an Edge Function's other error slug | [BackendRefused] with it |
 /// | an RPC refused for a reason the caller caused (SQLSTATE 28000 or PGRST301–303 `unauthorized`, 22023 `malformed_frame`, 42501 `forbidden`, 23505 `user_taken`, P0002 `not_found`) | [BackendRefused] |
-/// | any other RPC failure | [BackendUnreachable] |
-/// | an Auth failure the server may get over (a fetch that can be retried, a 5xx) | [BackendUnreachable]; any other is [BackendRefused] `unauthorized` |
+/// | any other RPC failure | [BackendUnreachable.answered] |
+/// | an Auth failure the server may get over: a fetch that can be retried, a 5xx | [BackendUnreachable], [BackendUnreachable.answered]; any other is [BackendRefused] `unauthorized` |
+///
+/// The two kinds of unreachable differ for the connection status: an HTTP
+/// status, a slug and a database error came from the server (answered); a
+/// timeout and the client's own errors did not.
+///
+/// [probe] asks Auth's health endpoint ([health]) with the publishable
+/// key: no session, a few bytes, any status an answer.
 final class SupabaseBackendTransport implements BackendTransport {
-  /// Calls [client], waiting [timeout] at most for each answer.
+  /// Calls [client], waiting [timeout] at most for each answer; [health]
+  /// and [apiKey] are what [probe] asks.
   SupabaseBackendTransport(
     this.client, {
+    required this.health,
+    required this.apiKey,
     this.timeout = const Duration(seconds: 10),
-  });
+    this.probeTimeout = const Duration(seconds: 5),
+    http.Client? httpClient,
+  }) : _http = httpClient ?? http.Client();
+
+  /// A transport over [client] of the project the launch flags name
+  /// (`SUPABASE_URL`, its publishable key).
+  factory SupabaseBackendTransport.demo(SupabaseClient client) =>
+      SupabaseBackendTransport(
+        client,
+        health: Uri.parse('${DemoConfig.supabaseUrl}/auth/v1/health'),
+        apiKey: DemoConfig.supabasePublishableKey,
+      );
 
   /// The client.
   final SupabaseClient client;
 
+  /// The project's Auth health endpoint (`<url>/auth/v1/health`).
+  final Uri health;
+
+  /// The project's publishable key, which the health endpoint takes.
+  final String apiKey;
+
   /// How long one call waits for its answer.
   final Duration timeout;
+
+  /// How long a probe waits for its answer.
+  final Duration probeTimeout;
+
+  final http.Client _http;
+
+  @override
+  Future<bool> probe() async {
+    try {
+      await _http
+          .get(health, headers: {'apikey': apiKey})
+          .timeout(probeTimeout);
+      return true;
+    } on Object {
+      // Nothing came back: what the probe is there to find out.
+      return false;
+    }
+  }
 
   @override
   bool get signedIn => client.auth.currentSession != null;
@@ -42,7 +89,7 @@ final class SupabaseBackendTransport implements BackendTransport {
       throw BackendUnreachable(error);
     } on AuthException catch (error) {
       if ((int.tryParse(error.statusCode ?? '') ?? 0) >= 500) {
-        throw BackendUnreachable(error);
+        throw BackendUnreachable.answered(error);
       }
       throw BackendRefused('unauthorized', error.message);
     }
@@ -63,7 +110,7 @@ final class SupabaseBackendTransport implements BackendTransport {
         throw _failureOf(failure);
       }
       if (error.status >= 500 || error.status == 408 || error.status == 429) {
-        throw BackendUnreachable(error);
+        throw BackendUnreachable.answered(error);
       }
       throw BackendRefused('http_${error.status}', '${error.reasonPhrase}');
     }
@@ -96,7 +143,7 @@ final class SupabaseBackendTransport implements BackendTransport {
             '42501' => BackendRefused('forbidden', error.message),
             '23505' => BackendRefused('user_taken', error.message),
             'P0002' => BackendRefused('not_found', error.message),
-            _ => BackendUnreachable(error),
+            _ => BackendUnreachable.answered(error),
           };
         }
       });
@@ -149,7 +196,7 @@ final class SupabaseBackendTransport implements BackendTransport {
         'internal_error' ||
         'service_unavailable' ||
         'database_error' ||
-        'rate_limited' => BackendUnreachable(failure['slug']),
+        'rate_limited' => BackendUnreachable.answered(failure['slug']),
         final String slug => BackendRefused(slug, '${failure['message']}'),
         _ => BackendRefused('unknown', '$failure'),
       };

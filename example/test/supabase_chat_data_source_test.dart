@@ -655,6 +655,9 @@ final class _RpcTransport implements BackendTransport {
   Future<void> signInAnonymously() async {}
 
   @override
+  Future<bool> probe() async => true;
+
+  @override
   Future<Object?> rpc(String function, Map<String, Object?> params) async {
     calls.add((function, params));
     if (failure case final failure?) throw failure;

@@ -11,8 +11,8 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 enum OutboxDebugOp implements DiagnosticOp {
   /// The maintainer took a debug action (warning, so the journal writes it
   /// at once and it survives a kill): `action` is `killIn3s`,
-  /// `cutNetwork`, `restoreNetwork` or `systemInterruption`, with the open
-  /// chat.
+  /// `cutNetwork`, `restoreNetwork`, `silenceServer`, `wakeServer` or
+  /// `systemInterruption`, with the open chat.
   debugAction,
 }
 
@@ -64,7 +64,8 @@ final class _EngineDebugHooks implements TransferDebugHooks {
 }
 
 /// The debug panel's actions, headless: kill the process in 3 s, cut the
-/// engine's network and give it back, and act out a system interruption.
+/// engine's network and give it back, silence the demo server while the
+/// device keeps its network, and act out a system interruption.
 ///
 /// Each action reports `debugAction` before it acts, at warning level, so
 /// the journal writes it at once and a kill does not lose it. A burst of
@@ -73,18 +74,23 @@ final class _EngineDebugHooks implements TransferDebugHooks {
 /// panel that asked.
 final class OutboxDebugActions {
   /// Actions over [engine] (none without one: the engine actions do
-  /// nothing), exiting the process through [exit].
+  /// nothing), exiting the process through [exit]. [serverSilent] is the
+  /// demo connection's switch for a server that answers nothing (see
+  /// `DemoConnection`); without one the silence action does nothing.
   OutboxDebugActions({
     required TransferDebugHooks? engine,
+    ValueNotifier<bool>? serverSilent,
     VoidCallback exit = $killProcess,
     this.killDelay = const Duration(seconds: 3),
   }) : _engine = engine,
+       _serverSilent = serverSilent,
        _exit = exit;
 
   /// How long a tapped action ignores further taps.
   static const Duration guardWindow = Duration(milliseconds: 600);
 
   final TransferDebugHooks? _engine;
+  final ValueNotifier<bool>? _serverSilent;
   final VoidCallback _exit;
 
   /// How long after [killIn] the process ends.
@@ -139,6 +145,21 @@ final class OutboxDebugActions {
     _$networkCut.value = cut;
   }
 
+  /// Whether the demo server answers nothing while the device keeps its
+  /// network; null without the switch.
+  ValueListenable<bool>? get serverSilent => _serverSilent;
+
+  /// Silences the demo server ([silent] true): the device keeps its
+  /// network, and the status reads connecting until a probe after
+  /// [silent] false finds it again.
+  void silenceServer(String chatId, {required bool silent}) {
+    final switch_ = _serverSilent;
+    if (switch_ == null || switch_.value == silent) return;
+    if (!_admit(_Guarded.server)) return;
+    _report(chatId, silent ? 'silenceServer' : 'wakeServer');
+    switch_.value = silent;
+  }
+
   /// Acts as if the system ended the OS envelope now; answers how many
   /// jobs paused (0 when the tap was dropped or there is no engine).
   int simulateSystemInterruption(String chatId) {
@@ -180,4 +201,4 @@ final class OutboxDebugActions {
   }
 }
 
-enum _Guarded { kill, network, interruption }
+enum _Guarded { kill, network, server, interruption }

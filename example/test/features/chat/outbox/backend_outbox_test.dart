@@ -199,6 +199,9 @@ final class _Backend implements BackendTransport {
   final Map<String, int> _ids = {};
 
   @override
+  Future<bool> probe() async => reachable;
+
+  @override
   Future<Map<String, dynamic>> invoke(
     String name,
     Map<String, dynamic> body,

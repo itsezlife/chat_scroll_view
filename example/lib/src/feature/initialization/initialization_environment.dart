@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring
 import 'package:content_model/content_model.dart'
     show KeyValueStore, RichClipboard;
 import 'package:emoji_data/emoji_data.dart' show EmojiAssetLoader;
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:glyph_atlas/glyph_atlas.dart'
     show GlyphArtVersionSource, GlyphCacheStore;
 import 'package:http/http.dart' as http;
@@ -59,7 +60,12 @@ final class InitializationEnvironment {
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,
     this.mediaLibrary,
+    this.firstFrame = firstFrameRasterized,
   });
+
+  /// The process's first frame, rasterized: the binding's.
+  static Future<void> firstFrameRasterized() =>
+      WidgetsBinding.instance.waitUntilFirstFrameRasterized;
 
   /// Whether this run is the process's start, and so installs what is the
   /// process's alone: the error routing, the listener error policy, the
@@ -156,4 +162,10 @@ final class InitializationEnvironment {
   /// Makes the device library on its first use: the platform's (Android and
   /// iOS) unless given.
   final MediaLibrary? Function()? mediaLibrary;
+
+  /// When the first frame is out: the work started to run after it (the
+  /// journal's restore, the database's shrink, the panel's collections)
+  /// waits for this. Null runs that work at once, as a test does, which
+  /// pumps no frame of the app.
+  final Future<void> Function()? firstFrame;
 }

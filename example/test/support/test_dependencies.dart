@@ -68,8 +68,12 @@ InitializationEnvironment testEnvironment({
   bool diskCache = true,
   GlyphCacheStore? glyphCache,
   bool accountSync = false,
+  Future<void> Function()? firstFrame,
 }) => InitializationEnvironment(
   accountSync: accountSync,
+  // No frame of the app is pumped: the work for after it runs at once,
+  // unless a test holds it.
+  firstFrame: firstFrame,
   ownsProcess: false,
   cacheDirectory: cacheDirectory,
   databaseDirectory: databaseDirectory,
