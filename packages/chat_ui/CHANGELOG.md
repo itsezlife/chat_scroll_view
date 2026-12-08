@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- The viewer's top bar buttons (back, Forward, the settings, More) answer
+  a press with the platform's feedback: `ChatViewerChrome.inkBarButton`, a
+  `ChromeInk` in a circle of 20 (`barButtonInkRadius`) in white at a quarter
+  (`barButtonInk`), through mpx's `ViewerChrome.barButton`.
+  `ChatViewerChrome.of` takes `barButton` for a host's own.
+- The viewer's menus opened by a press dragged down out of their button
+  close when that press lifts past the rows (the classic look no longer pins
+  on a lift; see `ChromeMenuLook.pinsOnLift`).
+
 - The viewer's overflow menu has the media viewer's list for a chat item:
   Save, a gap, Show in chat, Reply, Share and Delete; Forward stays in the
   bar. Delete moved out of the bar into the menu.

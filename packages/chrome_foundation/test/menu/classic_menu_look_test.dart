@@ -29,6 +29,7 @@ final class _Rig {
     ChromeMotionSpeed speed = ChromeMotionSpeed.normal,
     AppearMotion motion = const AppearMotion.unfold(),
     bool atBottom = false,
+    bool? pinsOnLift,
   }) async {
     tester.view
       ..physicalSize = _screen
@@ -61,6 +62,7 @@ final class _Rig {
                   right: 6,
                   child: ChromeMenuAnchor(
                     look: ChromeMenuLook.classic(motion: motion),
+                    pinsOnLift: pinsOnLift,
                     entries: () => [
                       action('a'),
                       const ChromeMenuEntry.subheader('Group'),
@@ -126,6 +128,18 @@ final class _Rig {
   Future<void> open() async {
     await tester.tap(find.byKey(_triggerKey));
     await settle();
+  }
+
+  // Holds the control until the menu opens; the press stays down.
+  Future<TestGesture> hold() async {
+    final gesture = await tester.startGesture(
+      tester.getCenter(find.byKey(_triggerKey)),
+    );
+    await tester.pump(
+      ChromeMenuTrigger.holdDuration + const Duration(milliseconds: 10),
+    );
+    await settle();
+    return gesture;
   }
 }
 
@@ -295,6 +309,76 @@ void main() {
       await tester.pump();
       expect(rig.chosen, ['b']);
       expect(rig.isOpen, isFalse);
+    });
+  });
+
+  // The press held on the control, by phase and event. The classic popup
+  // does not pin: the press that opened it is the whole visit, and its end
+  // closes the menu unless it opened a page.
+  //
+  // | press | then | outcome |
+  // |---|---|---|
+  // | held | slide onto a row, lift | that row runs, the menu closes |
+  // | held | lift on the control (past the rows) | the menu closes, nothing runs |
+  // | held | slide past the rows, lift | the menu closes, nothing runs |
+  // | held | slide onto a page row, lift | the page opens, the menu stays |
+  // | held, the site pins | lift past the rows | the menu stays open |
+  group('the held press', () {
+    testWidgets('slides onto a row and chooses it on the lift', (tester) async {
+      final rig = await _Rig.pump(tester);
+
+      final gesture = await rig.hold();
+      expect(rig.isOpen, isTrue);
+      await gesture.moveTo(tester.getCenter(rig.row('b')));
+      await tester.pump();
+      await gesture.up();
+      await rig.settle();
+
+      expect(rig.chosen, ['b']);
+      expect(rig.isOpen, isFalse);
+    });
+
+    testWidgets('a lift on the control closes the menu', (tester) async {
+      final rig = await _Rig.pump(tester);
+
+      final gesture = await rig.hold();
+      expect(rig.isOpen, isTrue);
+      await gesture.up();
+      await rig.settle();
+
+      expect(rig.isOpen, isFalse);
+      expect(rig.chosen, isEmpty);
+    });
+
+    testWidgets('a lift past the rows closes the menu', (tester) async {
+      final rig = await _Rig.pump(tester);
+
+      final gesture = await rig.hold();
+      await gesture.moveTo(tester.getCenter(rig.row('a')));
+      await tester.pump();
+      await gesture.moveTo(const Offset(40, 700));
+      await tester.pump();
+      await gesture.up();
+      await rig.settle();
+
+      expect(rig.isOpen, isFalse);
+      expect(rig.chosen, isEmpty);
+      expect(_Rig.underlyingTaps, 0);
+    });
+
+    testWidgets('a site that pins keeps the menu open past the rows', (
+      tester,
+    ) async {
+      final rig = await _Rig.pump(tester, pinsOnLift: true);
+
+      final gesture = await rig.hold();
+      await gesture.moveTo(const Offset(40, 700));
+      await tester.pump();
+      await gesture.up();
+      await rig.settle();
+
+      expect(rig.isOpen, isTrue);
+      expect(rig.chosen, isEmpty);
     });
   });
 

@@ -44,7 +44,9 @@ abstract final class ChromeMenu {
   /// placement unless [placement] is given. [byHold] when a held press
   /// opened it: it plays the platform's long-press feedback, and the
   /// handle's [ChromeMenuHandle.track] and [ChromeMenuHandle.release] then
-  /// slide the press over the rows.
+  /// slide the press over the rows. Whether that press, lifted past the
+  /// rows, leaves the menu open is [pinsOnLift], the look's
+  /// ([ChromeMenuLook.pinsOnLift]) when null.
   static ChromeMenuHandle show(
     BuildContext context, {
     required Rect anchor,
@@ -52,6 +54,7 @@ abstract final class ChromeMenu {
     required ChromeMenuLook look,
     ChromeMenuPlacement? placement,
     bool byHold = false,
+    bool? pinsOnLift,
     String? dismissLabel,
   }) {
     final handle = ChromeMenuHandle._();
@@ -69,6 +72,7 @@ abstract final class ChromeMenu {
       look: look,
       placement: placement ?? look.placement,
       byHold: byHold,
+      pinsOnLift: pinsOnLift ?? look.pinsOnLift,
       dismissLabel: dismissLabel,
       backDispatcher: Router.maybeOf(context)?.backButtonDispatcher,
       anchorShown: () =>
@@ -125,7 +129,8 @@ final class ChromeMenuHandle {
       _session?.dispatch(ChromeMenuEvent.slide(_session!.hitAt(global)));
 
   /// The held press lifted: chooses the row it marked; none marked, the menu
-  /// stays open.
+  /// stays open when it pins on a lift ([ChromeMenu.show]'s `pinsOnLift`)
+  /// and closes when it does not.
   void release() => _session?.dispatch(const ChromeMenuEvent.lift());
 
   /// The held press was cancelled: unmarks the row.
@@ -174,6 +179,7 @@ final class _MenuSession implements ChromeMenuRowHandle {
     required this.look,
     required this.placement,
     required this.byHold,
+    required this.pinsOnLift,
     required this.dismissLabel,
     required this.backDispatcher,
     required this.anchorShown,
@@ -185,6 +191,7 @@ final class _MenuSession implements ChromeMenuRowHandle {
   final ChromeMenuLook look;
   final ChromeMenuPlacement placement;
   final bool byHold;
+  final bool pinsOnLift;
   final String? dismissLabel;
   final BackButtonDispatcher? backDispatcher;
   final bool Function() anchorShown;
@@ -274,7 +281,7 @@ final class _MenuSession implements ChromeMenuRowHandle {
     );
     overlay.insert(_entry!);
     _sinceOpen = Stopwatch()..start();
-    dispatch(ChromeMenuEvent.open(byHold: byHold));
+    dispatch(ChromeMenuEvent.open(byHold: byHold, pinsOnLift: pinsOnLift));
   }
 
   /// Plays [event] through the policy.
@@ -839,6 +846,7 @@ class ChromeMenuAnchor extends StatefulWidget {
     required this.look,
     required this.child,
     this.placement,
+    this.pinsOnLift,
     this.dismissLabel,
     this.onOpenChanged,
     super.key,
@@ -855,6 +863,11 @@ class ChromeMenuAnchor extends StatefulWidget {
 
   /// Where the menu stands against the control; null is the look's.
   final ChromeMenuPlacement? placement;
+
+  /// Whether a held press on the control ([ChromeMenuTrigger]), lifted past
+  /// the rows, leaves the menu open; null is the look's
+  /// ([ChromeMenuLook.pinsOnLift]).
+  final bool? pinsOnLift;
 
   /// What a tap outside the menu is named to assistive technology.
   final String? dismissLabel;
@@ -914,6 +927,7 @@ class ChromeMenuAnchorState extends State<ChromeMenuAnchor>
       look: widget.look,
       placement: widget.placement,
       byHold: byHold,
+      pinsOnLift: widget.pinsOnLift,
       dismissLabel: widget.dismissLabel,
     );
     _$settle.stop();
@@ -940,7 +954,8 @@ class ChromeMenuAnchorState extends State<ChromeMenuAnchor>
   void track(Offset global) => _$handle?.track(global);
 
   /// Chooses the row that finger marked as it slid; with none marked the
-  /// menu stays open.
+  /// menu stays open or closes, as it pins on a lift or not
+  /// ([ChromeMenuAnchor.pinsOnLift]).
   void release() => _$handle?.release();
 
   /// Unmarks the row: the press was cancelled.
@@ -966,7 +981,9 @@ class ChromeMenuAnchorState extends State<ChromeMenuAnchor>
 /// press: after [holdDuration] it opens it, with the platform's long-press
 /// feedback, and keeps the gesture, so the finger slides over the rows,
 /// marking the one under it, and lifting it on a row chooses that row.
-/// Lifting it past the rows leaves the menu open. A move past the touch
+/// Lifting it past the rows leaves the menu open when it pins on a lift
+/// (the glass look) and closes it when not (the classic look; see
+/// [ChromeMenuAnchor.pinsOnLift]). A move past the touch
 /// slop before the hold ends is a drag, not a press: nothing opens.
 ///
 /// The press wins over [child]'s own tap once held, so the lift that ends

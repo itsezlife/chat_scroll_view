@@ -226,6 +226,37 @@ void main() {
       semantics.dispose();
     });
 
+    testWidgets('every top bar button presses with the chrome ink: a quarter '
+        'white circle of 20 around its centre; a tap still acts', (
+      tester,
+    ) async {
+      await openViewer(tester);
+
+      for (final label in ['Back', 'Forward', 'More']) {
+        final ink = find.descendant(
+          of: find.bySemanticsLabel(label),
+          matching: find.byType(ChromeInk),
+        );
+        expect(ink, findsOneWidget, reason: label);
+        final widget = tester.widget<ChromeInk>(ink);
+        expect(widget.color, const Color(0x40FFFFFF), reason: label);
+        expect(widget.circleRadius, 20, reason: label);
+        expect(tester.getSize(ink), const Size.square(56), reason: label);
+      }
+
+      // The more button opens the menu through its ink.
+      await tester.tap(
+        find.descendant(
+          of: find.bySemanticsLabel('More'),
+          matching: find.byType(ChromeInk),
+        ),
+      );
+      for (var frame = 0; frame < 10; frame++) {
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      expect(find.text('Save to Gallery'), findsOneWidget);
+    });
+
     testWidgets('the video controls take play, pause and settings as chrome '
         'icons, the play button one morphing glyph and the settings button '
         'the speed badge', (tester) async {

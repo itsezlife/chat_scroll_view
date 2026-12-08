@@ -8,6 +8,7 @@ import 'package:chrome_foundation/chrome_foundation.dart'
         ChromeGlyphTiming,
         ChromeIcon,
         ChromeIconId,
+        ChromeInk,
         ChromePlayPauseGlyph,
         ChromePlayPauseGlyphState;
 import 'package:content_model/content_model.dart';
@@ -65,14 +66,18 @@ abstract final class ChatViewerChrome {
   ///
   /// The overflow menu and the video settings open in [presentMenu]: the
   /// classic dark popup ([ChatViewerMenu.present]) unless a host gives its
-  /// own.
+  /// own. The top bar's buttons press with [barButton]: the platform's
+  /// press feedback in a light circle ([inkBarButton]) unless a host gives
+  /// its own.
   static ViewerChrome of(
     ChatMediaGallery gallery, {
     String Function(DateTime date)? dateOf,
     List<ViewerAction> Function(ChatMediaEntry entry)? actionsOf,
     ViewerMenuPresenter presentMenu = ChatViewerMenu.present,
+    ViewerBarButtonBuilder barButton = inkBarButton,
   }) => ViewerChrome(
     presentMenu: presentMenu,
+    barButton: barButton,
     title: (context, index, item) => switch (gallery.entryAt(index)) {
       final entry? => Text(entry.sender),
       null => null,
@@ -116,6 +121,25 @@ abstract final class ChatViewerChrome {
           : ChromePlayPauseGlyphState.play,
     ),
   );
+
+  /// The colour of a top bar button's press: white at a quarter, which
+  /// reads on the dark bar.
+  static const Color barButtonInk = Color(0x40FFFFFF);
+
+  /// The radius of the circle a top bar button's press fills, around the
+  /// button's centre: 40 across in the bar's 56 square.
+  static const double barButtonInkRadius = 20;
+
+  /// A top bar button that answers a press with the platform's feedback
+  /// ([ChromeInk]) in a circle of [barButtonInkRadius] in [barButtonInk];
+  /// the viewer's [ViewerChrome.barButton] seam.
+  static Widget inkBarButton(BuildContext context, ViewerBarButton button) =>
+      ChromeInk(
+        color: barButtonInk,
+        circleRadius: barButtonInkRadius,
+        onTap: button.onTap,
+        child: SizedBox.square(dimension: button.extent, child: button.child),
+      );
 
   /// The play button's glyph: the play triangle turning into the pause bars
   /// and back over 200 ms.

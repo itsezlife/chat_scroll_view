@@ -34,6 +34,7 @@ abstract class ChromeMenuLook {
     Widget? content,
     double? anchorRadius,
     bool anchorGlass,
+    bool pinsOnLift,
   }) = GlassMenuLook;
 
   /// The classic popup. See [ClassicMenuLook].
@@ -44,6 +45,7 @@ abstract class ChromeMenuLook {
     double cornerRadius,
     double dim,
     ChromePalette? palette,
+    bool pinsOnLift,
   }) = ClassicMenuLook;
 
   /// What the rows measure.
@@ -51,6 +53,12 @@ abstract class ChromeMenuLook {
 
   /// Where the menu stands against its anchor unless a host says otherwise.
   ChromeMenuPlacement get placement;
+
+  /// Whether a held press that opened the menu, lifted with no row under it,
+  /// leaves the menu open (pins it) or closes it, unless the site says
+  /// otherwise (`ChromeMenu.show`'s and `ChromeMenuAnchor`'s `pinsOnLift`).
+  /// Lifted on a row, the press chooses it either way.
+  bool get pinsOnLift;
 
   /// How a page of the menu opens and closes.
   MotionSpec get page => ChromeMenuTiming.page;

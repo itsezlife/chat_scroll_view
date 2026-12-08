@@ -14,7 +14,8 @@ import 'package:meta/meta.dart';
 /// | open, held, action marked | lift | closing | choose it |
 /// | open, held, page marked | lift | a page deeper | open the page |
 /// | open, held, back marked | lift | a page up | close the page |
-/// | open, held, none marked | lift | open | none: the menu stays |
+/// | open, held, none marked, pins | lift | open | none: the menu stays |
+/// | open, held, none marked, does not pin | lift | closing | close |
 /// | open, held | cancel | open | unmark |
 /// | open | tap an action | closing | choose it |
 /// | open | tap a page row / the back row | a page deeper / up | open / close the page |
@@ -26,14 +27,24 @@ import 'package:meta/meta.dart';
 ///
 /// A slide is read only while the press that opened the menu is held: a
 /// finger lifted, the rows answer taps.
+///
+/// Whether a held press lifted past the rows **pins** the menu open is the
+/// opener's choice, made at the open ([ChromeMenuEvent.open]'s `pinsOnLift`)
+/// and kept by the phase: the glass menu pins (the menu stays for taps), the
+/// classic popup does not (the gesture that opened it was the whole visit,
+/// and its end closes it).
 abstract final class ChromeMenuGesture {
   /// The step from [phase] on [event].
   static ChromeMenuStep step(ChromeMenuPhase phase, ChromeMenuEvent event) =>
       switch ((phase, event)) {
-        (ChromeMenuPhase$Closed(), ChromeMenuEvent$Open(:final byHold)) => (
-          phase: ChromeMenuPhase.open(held: byHold),
-          effect: ChromeMenuEffect.show(byHold: byHold),
-        ),
+        (
+          ChromeMenuPhase$Closed(),
+          ChromeMenuEvent$Open(:final byHold, :final pinsOnLift),
+        ) =>
+          (
+            phase: ChromeMenuPhase.open(held: byHold, pinsOnLift: pinsOnLift),
+            effect: ChromeMenuEffect.show(byHold: byHold),
+          ),
         (ChromeMenuPhase$Closed(), _) => _stay(phase),
         (ChromeMenuPhase$Closing(), ChromeMenuEvent$Gone()) => (
           phase: const ChromeMenuPhase.closed(),
@@ -77,10 +88,22 @@ abstract final class ChromeMenuGesture {
     return switch (event) {
       ChromeMenuEvent$Open() || ChromeMenuEvent$Gone() => _stay(open),
       ChromeMenuEvent$Slide(:final hit) when open.held => (
-        phase: ChromeMenuPhase.open(held: true, marked: hit, depth: depth),
+        phase: ChromeMenuPhase.open(
+          held: true,
+          marked: hit,
+          depth: depth,
+          pinsOnLift: open.pinsOnLift,
+        ),
         effect: ChromeMenuEffect.mark(hit),
       ),
       ChromeMenuEvent$Slide() => _stay(open),
+      // Past the rows, the lift pins the menu or ends it, as the opener
+      // chose.
+      ChromeMenuEvent$Lift()
+          when open.held &&
+              !open.pinsOnLift &&
+              open.marked == const ChromeMenuHit.none() =>
+        _close,
       ChromeMenuEvent$Lift() when open.held => pick(open.marked),
       ChromeMenuEvent$Lift() => _stay(open),
       ChromeMenuEvent$Cancel() when open.held => (
@@ -116,11 +139,13 @@ sealed class ChromeMenuPhase {
 
   /// The menu is up. [held] while the press that opened it is down and
   /// slides over the rows, [marked] the row under that finger, [depth] how
-  /// many pages deep the menu shows.
+  /// many pages deep the menu shows, [pinsOnLift] whether that press lifted
+  /// past the rows leaves the menu open.
   const factory ChromeMenuPhase.open({
     bool held,
     ChromeMenuHit marked,
     int depth,
+    bool pinsOnLift,
   }) = ChromeMenuPhase$Open;
 
   /// The menu is going: it takes no input.
@@ -149,10 +174,15 @@ final class ChromeMenuPhase$Open extends ChromeMenuPhase {
     this.held = false,
     this.marked = const ChromeMenuHit.none(),
     this.depth = 0,
+    this.pinsOnLift = true,
   }) : super._();
 
   /// Whether the press that opened the menu is still down.
   final bool held;
+
+  /// Whether that press, lifted with no row marked, leaves the menu open
+  /// (pins it) rather than closing it. Read only while [held].
+  final bool pinsOnLift;
 
   /// The row under that press's finger.
   final ChromeMenuHit marked;
@@ -165,13 +195,16 @@ final class ChromeMenuPhase$Open extends ChromeMenuPhase {
       other is ChromeMenuPhase$Open &&
       other.held == held &&
       other.marked == marked &&
-      other.depth == depth;
+      other.depth == depth &&
+      other.pinsOnLift == pinsOnLift;
 
   @override
-  int get hashCode => Object.hash(held, marked, depth);
+  int get hashCode => Object.hash(held, marked, depth, pinsOnLift);
 
   @override
-  String toString() => 'open(held: $held, marked: $marked, depth: $depth)';
+  String toString() =>
+      'open(held: $held, marked: $marked, depth: $depth, '
+      'pinsOnLift: $pinsOnLift)';
 }
 
 /// [ChromeMenuPhase.closing].
@@ -286,8 +319,10 @@ sealed class ChromeMenuEvent {
   const ChromeMenuEvent._();
 
   /// A request to open: a tap on the control, or a press held on it
-  /// ([byHold]), which keeps sliding over the rows.
-  const factory ChromeMenuEvent.open({bool byHold}) = ChromeMenuEvent$Open;
+  /// ([byHold]), which keeps sliding over the rows; [pinsOnLift] whether that
+  /// press lifted past the rows leaves the menu open.
+  const factory ChromeMenuEvent.open({bool byHold, bool pinsOnLift}) =
+      ChromeMenuEvent$Open;
 
   /// The held press moved over [hit].
   const factory ChromeMenuEvent.slide(ChromeMenuHit hit) =
@@ -321,10 +356,14 @@ sealed class ChromeMenuEvent {
 /// [ChromeMenuEvent.open].
 final class ChromeMenuEvent$Open extends ChromeMenuEvent {
   /// An open.
-  const ChromeMenuEvent$Open({this.byHold = false}) : super._();
+  const ChromeMenuEvent$Open({this.byHold = false, this.pinsOnLift = true})
+    : super._();
 
   /// Whether a held press opened it.
   final bool byHold;
+
+  /// Whether that press, lifted with no row marked, leaves the menu open.
+  final bool pinsOnLift;
 }
 
 /// [ChromeMenuEvent.slide].

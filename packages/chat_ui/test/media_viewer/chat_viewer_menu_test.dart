@@ -222,6 +222,26 @@ void main() {
       expect(chosen, [ChatViewerAction.share]);
       expect(row('viewer-more-1'), findsNothing);
     });
+
+    testWidgets('a press slid down out of the button and lifted past the rows '
+        'closes the menu: the classic popup does not pin', (tester) async {
+      await openViewer(tester);
+      final button = tester.getRect(more);
+      final press = await tester.startGesture(button.center);
+      await press.moveTo(button.bottomCenter + const Offset(0, 4));
+      await tester.pumpAndSettle();
+      expect(row('viewer-more-1'), findsOneWidget);
+
+      await press.moveTo(tester.getCenter(row('viewer-more-1')));
+      await tester.pump();
+      await press.moveTo(const Offset(40, 700));
+      await tester.pump();
+      await press.up();
+      await tester.pumpAndSettle();
+
+      expect(chosen, isEmpty);
+      expect(row('viewer-more-1'), findsNothing);
+    });
   });
 
   group('the video settings', () {

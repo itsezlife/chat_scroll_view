@@ -50,6 +50,7 @@ final class ClassicMenuLook extends ChromeMenuLook {
     this.cornerRadius = 12,
     this.dim = 0,
     this.palette,
+    this.pinsOnLift = false,
   });
 
   /// Over the control, its top end corner on the control's, turned up when
@@ -80,6 +81,11 @@ final class ClassicMenuLook extends ChromeMenuLook {
 
   /// The popup's own palette; the theme's when null.
   final ChromePalette? palette;
+
+  /// False by default: the classic popup a held press opened goes when the
+  /// press ends, on a row (chosen) or past the rows (closed).
+  @override
+  final bool pinsOnLift;
 
   /// The motion this look plays on the running platform.
   AppearMotion get motionNow =>

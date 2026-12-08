@@ -19,12 +19,16 @@ typedef _Row = (
 const _closed = ChromeMenuPhase.closed();
 const _open = ChromeMenuPhase.open();
 const _held = ChromeMenuPhase.open(held: true);
+// Held by a press that closes the menu when it lifts past the rows (the
+// classic look's default).
+const _heldUnpinned = ChromeMenuPhase.open(held: true, pinsOnLift: false);
 const _closing = ChromeMenuPhase.closing();
 
 // | phase | event | next | effect |
 // |---|---|---|---|
 // | closed | open (tap) | open | show |
 // | closed | open (held) | open, held | show, held |
+// | closed | open (held, no pin) | open, held, no pin | show, held |
 // | closed | any other | closed | none |
 // | open | open | open | none (a burst opens one menu) |
 // | held | slide onto an action / page / back row | held, marked | mark |
@@ -33,7 +37,12 @@ const _closing = ChromeMenuPhase.closing();
 // | held, action marked | lift | closing | choose it |
 // | held, page marked | lift | open one page deeper | open the page |
 // | held, back marked | lift | open one page up | close the page |
-// | held, none marked | lift | open | none (the menu stays) |
+// | held (pins), none marked | lift | open | none (the menu stays) |
+// | held (no pin), none marked | lift | closing | close |
+// | held (no pin), action marked | lift | closing | choose it |
+// | held (no pin), page marked | lift | open one page deeper | open the page |
+// | held (no pin) | slide | held (no pin), marked | mark |
+// | held (no pin) | cancel | open | unmark |
 // | held | cancel | open | unmark |
 // | open | tap an action | closing | choose it |
 // | open | tap a page row | open one page deeper | open the page |
@@ -59,6 +68,13 @@ final List<_Row> _table = [
     _closed,
     const ChromeMenuEvent.open(byHold: true),
     _held,
+    const ChromeMenuEffect.show(byHold: true),
+  ),
+  (
+    'a hold that does not pin opens held, keeping its rule',
+    _closed,
+    const ChromeMenuEvent.open(byHold: true, pinsOnLift: false),
+    _heldUnpinned,
     const ChromeMenuEffect.show(byHold: true),
   ),
   (
@@ -158,6 +174,71 @@ final List<_Row> _table = [
     _held,
     const ChromeMenuEvent.lift(),
     _open,
+    const ChromeMenuEffect.none(),
+  ),
+  (
+    'lift with none marked closes a menu that does not pin',
+    _heldUnpinned,
+    const ChromeMenuEvent.lift(),
+    _closing,
+    const ChromeMenuEffect.close(),
+  ),
+  (
+    'lift on a marked action chooses it in a menu that does not pin',
+    const ChromeMenuPhase.open(
+      held: true,
+      marked: ChromeMenuHit.action(1),
+      pinsOnLift: false,
+    ),
+    const ChromeMenuEvent.lift(),
+    _closing,
+    const ChromeMenuEffect.choose(1),
+  ),
+  (
+    'lift on a marked page opens it in a menu that does not pin',
+    const ChromeMenuPhase.open(
+      held: true,
+      marked: ChromeMenuHit.page(2),
+      pinsOnLift: false,
+    ),
+    const ChromeMenuEvent.lift(),
+    const ChromeMenuPhase.open(depth: 1),
+    const ChromeMenuEffect.openPage(2),
+  ),
+  (
+    'a slide keeps the rule of a menu that does not pin',
+    _heldUnpinned,
+    const ChromeMenuEvent.slide(ChromeMenuHit.action(0)),
+    const ChromeMenuPhase.open(
+      held: true,
+      marked: ChromeMenuHit.action(0),
+      pinsOnLift: false,
+    ),
+    const ChromeMenuEffect.mark(ChromeMenuHit.action(0)),
+  ),
+  (
+    'a slide past the rows and a lift close a menu that does not pin',
+    const ChromeMenuPhase.open(
+      held: true,
+      marked: ChromeMenuHit.none(),
+      pinsOnLift: false,
+    ),
+    const ChromeMenuEvent.lift(),
+    _closing,
+    const ChromeMenuEffect.close(),
+  ),
+  (
+    'a cancelled press leaves a menu that does not pin open',
+    _heldUnpinned,
+    const ChromeMenuEvent.cancel(),
+    _open,
+    const ChromeMenuEffect.mark(ChromeMenuHit.none()),
+  ),
+  (
+    'a lift after the press is over does nothing in a menu that does not pin',
+    const ChromeMenuPhase.open(pinsOnLift: false),
+    const ChromeMenuEvent.lift(),
+    const ChromeMenuPhase.open(pinsOnLift: false),
     const ChromeMenuEffect.none(),
   ),
   (
@@ -290,6 +371,14 @@ void main() {
         expect(step.effect, effect);
       });
     }
+
+    test('the looks: the glass menu pins on a lift, the classic popup '
+        'does not', () {
+      expect(const ChromeMenuLook.glass().pinsOnLift, isTrue);
+      expect(const ChromeMenuLook.classic().pinsOnLift, isFalse);
+      expect(const ChromeMenuLook.classic(pinsOnLift: true).pinsOnLift, isTrue);
+      expect(const ChromeMenuLook.glass(pinsOnLift: false).pinsOnLift, isFalse);
+    });
 
     test('one row per open: after a choice nothing else is chosen', () {
       var phase = const ChromeMenuPhase.closed();
