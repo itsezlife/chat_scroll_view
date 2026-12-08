@@ -6,6 +6,16 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (raster previews by kind of leaf)
+
+- A cell shows its content's raster preview (the blurred picture a
+  descriptor carries or the pipeline derived) only for a leaf whose kind is
+  in `PanelCatalogViewport.rasterPreviewKinds`, a GIF by default
+  (`ContentAssetPresets.panelRasterPreviews`). A sticker, mask or custom
+  emoji shows its outline or its placeholder until its content fades in
+  over it. Before, a sticker shown once before faded in over a blurred
+  square of itself. A change of the set re-attaches every cell.
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency.

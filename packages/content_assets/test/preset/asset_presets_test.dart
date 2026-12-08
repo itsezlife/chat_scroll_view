@@ -1,6 +1,7 @@
 import 'dart:ui';
 
 import 'package:content_assets/content_assets.dart';
+import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 
@@ -208,7 +209,10 @@ void main() {
         animate: false,
       );
 
-      expect(playing.profile, const AssetProfile(animate: true));
+      expect(
+        playing.profile,
+        const AssetProfile(animate: true, rasterPreview: false),
+      );
       expect(still.profile.animate, isFalse);
     });
 
@@ -496,6 +500,74 @@ void main() {
 
       expect(preset.profile.animate, isFalse);
       expect(preset.isRound, isTrue);
+    });
+  });
+
+  // Which surfaces show a content's raster preview while it loads: none of
+  // the sticker and emoji ones, every picture of a media message.
+  group('raster preview per preset', () {
+    final table = <(String, AssetPreset, bool)>[
+      (
+        'a keyboard cell',
+        ContentAssetPresets.keyboardCell(extent: 64, devicePixelRatio: 2),
+        false,
+      ),
+      (
+        'content inline in a message',
+        ContentAssetPresets.inlineMessage(
+          ascent: 14,
+          descent: 4,
+          devicePixelRatio: 2,
+        ),
+        false,
+      ),
+      (
+        'content inline at a font size',
+        ContentAssetPresets.inlineFontSize(fontSize: 16, devicePixelRatio: 2),
+        false,
+      ),
+      (
+        'an emoji-only item',
+        ContentAssetPresets.emojiOnly(step: 40, devicePixelRatio: 2),
+        false,
+      ),
+      (
+        'the emoji sticker',
+        ContentAssetPresets.emojiSticker(extent: 160, devicePixelRatio: 2),
+        false,
+      ),
+      (
+        'a message picture',
+        ContentAssetPresets.messagePicture(
+          size: const Size(200, 150),
+          devicePixelRatio: 2,
+        ),
+        true,
+      ),
+      (
+        'a round video',
+        ContentAssetPresets.roundVideo(diameter: 200, devicePixelRatio: 2),
+        true,
+      ),
+    ];
+    for (final (name, preset, shows) in table) {
+      test('$name ${shows ? 'shows' : 'does not show'} it', () {
+        expect(preset.profile.rasterPreview, shows);
+      });
+    }
+
+    test('a panel shows it for a GIF only', () {
+      expect(ContentAssetPresets.panelRasterPreviews, {SemanticKind.gif});
+    });
+
+    test('a host may turn it on for a sticker-like preset', () {
+      final cell = ContentAssetPresets.keyboardCell(
+        extent: 64,
+        devicePixelRatio: 2,
+        rasterPreview: true,
+      );
+
+      expect(cell.profile.rasterPreview, isTrue);
     });
   });
 }

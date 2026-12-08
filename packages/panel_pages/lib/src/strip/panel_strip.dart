@@ -452,7 +452,8 @@ class PanelStripCover extends StatelessWidget {
                 devicePixelRatio: devicePixelRatio,
                 variant: AssetVariant.firstFrame,
               ),
-              profile: const AssetProfile(),
+              // A pack's cover is a sticker or an emoji: no raster preview.
+              profile: const AssetProfile(rasterPreview: false),
             ),
       placeholder: standIn,
       placeholderTint: tokens.categoryIcon,

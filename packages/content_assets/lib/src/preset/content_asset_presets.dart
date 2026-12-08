@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:content_model/content_model.dart';
 import 'package:mpx_core/mpx_core.dart';
 
 /// The presets of the surfaces that show content in a chat: a panel cell, a
@@ -10,6 +11,25 @@ import 'package:mpx_core/mpx_core.dart';
 /// They build on the core's `AssetPresets.square` and `AssetPresets.media`,
 /// which stay in `mpx_core`; these name the chat's own surfaces and their
 /// rules.
+///
+/// ## Raster previews
+///
+/// Content that loads shows a stand-in first. A raster preview is one of
+/// them: a picture of a few dozen pixels, blurred, that the descriptor
+/// carries or the pipeline derived from the content once it was drawn
+/// (`AssetProfile.rasterPreview`). Whether a surface shows it is the
+/// surface's choice, by what it shows:
+///
+/// | Surface | Raster preview |
+/// | --- | --- |
+/// | A sticker, mask or custom emoji: a panel cell ([keyboardCell]), set in text ([inlineMessage], [inlineFontSize]), an emoji-only message ([emojiOnly]), the single-emoji sticker ([emojiSticker]) | no: it rises over its outline or nothing, with a short fade |
+/// | A GIF in a panel cell ([panelRasterPreviews]) | yes: the blurred still under the clip until it plays |
+/// | A picture or video of a media message ([messagePicture]), a round video ([roundVideo]) | yes |
+///
+/// A sticker is drawn over a transparent ground, so a blurred square under it
+/// reads as a smear and shows through its transparent parts until it is
+/// opaque. Each preset takes `rasterPreview` for a host that wants the other
+/// choice.
 abstract final class ContentAssetPresets {
   /// A cell of a content grid or strip: a square of [extent] logical pixels,
   /// decoded at [devicePixelRatio] as [decodeMode] and filled as [fit].
@@ -25,12 +45,16 @@ abstract final class ContentAssetPresets {
   /// what a content panel shows most of, and at full rate and size it costs
   /// a render and a post per cell every frame. A still cell keeps its full
   /// pixels: it is drawn once.
+  ///
+  /// Shows no raster preview unless [rasterPreview]: a cell shows a sticker
+  /// or a custom emoji unless it shows a GIF ([panelRasterPreviews]).
   static AssetPreset keyboardCell({
     required double extent,
     required double devicePixelRatio,
     bool animate = true,
     AssetDecodeMode decodeMode = AssetDecodeMode.original,
     AssetFit fit = AssetFit.contain,
+    bool rasterPreview = false,
   }) {
     final small = animate && extent <= smallCellExtent;
     final full = AssetSpec.atDensity(
@@ -49,9 +73,19 @@ abstract final class ContentAssetPresets {
         pixelHeight: pixels,
         decodeMode: decodeMode,
       ),
-      profile: AssetProfile(animate: animate, fit: fit, halfFrameRate: small),
+      profile: AssetProfile(
+        animate: animate,
+        fit: fit,
+        halfFrameRate: small,
+        rasterPreview: rasterPreview,
+      ),
     );
   }
+
+  /// The kinds of content whose raster preview a panel cell shows: a GIF,
+  /// whose blurred still stands under the clip until it plays. A sticker or
+  /// a custom emoji shows none (see "Raster previews" above).
+  static const Set<SemanticKind> panelRasterPreviews = {SemanticKind.gif};
 
   /// The largest extent, in logical pixels, of a [keyboardCell] that plays
   /// as a small one.
@@ -77,13 +111,14 @@ abstract final class ContentAssetPresets {
   ///
   /// Plays and loops while visible unless [animate] is false. Pass
   /// [AssetDecodeMode.template] for content the surrounding text colour
-  /// tints.
+  /// tints. Shows no raster preview unless [rasterPreview].
   static AssetPreset inlineMessage({
     required double ascent,
     required double descent,
     required double devicePixelRatio,
     AssetDecodeMode decodeMode = AssetDecodeMode.original,
     bool animate = true,
+    bool rasterPreview = false,
   }) {
     assert(
       ascent > 0 && descent > 0 && devicePixelRatio > 0,
@@ -100,7 +135,7 @@ abstract final class ContentAssetPresets {
         pixelHeight: pixels,
         decodeMode: decodeMode,
       ),
-      profile: AssetProfile(animate: animate),
+      profile: AssetProfile(animate: animate, rasterPreview: rasterPreview),
     );
   }
 
@@ -110,17 +145,19 @@ abstract final class ContentAssetPresets {
   /// For a surface that knows only the font size of its text. A body that
   /// lays text out has the ascent and descent and uses [inlineMessage]
   /// instead, which is this preset's rule. Plays and loops while
-  /// visible unless [animate] is false.
+  /// visible unless [animate] is false. Shows no raster preview unless
+  /// [rasterPreview].
   static AssetPreset inlineFontSize({
     required double fontSize,
     required double devicePixelRatio,
     AssetDecodeMode decodeMode = AssetDecodeMode.original,
     bool animate = true,
+    bool rasterPreview = false,
   }) => AssetPresets.square(
     extent: fontSize * _inlineExtentPerLine,
     devicePixelRatio: devicePixelRatio,
     decodeMode: decodeMode,
-    profile: AssetProfile(animate: animate),
+    profile: AssetProfile(animate: animate, rasterPreview: rasterPreview),
   );
 
   /// One item of an emoji-only message laid out as text, at the font size
@@ -129,16 +166,18 @@ abstract final class ContentAssetPresets {
   ///
   /// A step is a font size in logical pixels, so this package does not know
   /// the viewport's table of steps. Each step is its own size and so its own
-  /// cache entry; the same step at the same density is one. Custom emoji animate and loop; pass [animate] false for
-  /// an item that is a still.
+  /// cache entry; the same step at the same density is one. Custom emoji
+  /// animate and loop; pass [animate] false for an item that is a still.
+  /// Shows no raster preview unless [rasterPreview].
   static AssetPreset emojiOnly({
     required double step,
     required double devicePixelRatio,
     bool animate = true,
+    bool rasterPreview = false,
   }) => AssetPresets.square(
     extent: step + emojiOnlyBoxPadding,
     devicePixelRatio: devicePixelRatio,
-    profile: AssetProfile(animate: animate),
+    profile: AssetProfile(animate: animate, rasterPreview: rasterPreview),
   );
 
   /// The single-emoji sticker: a square of [extent] logical pixels, decoded
@@ -149,16 +188,23 @@ abstract final class ContentAssetPresets {
   /// (`AssetBinding.replay`). [autoplay] says whether it starts when it
   /// attaches; the host decides it (a memory of what already played, per
   /// chat), never the cache. With [autoplay] false the sticker holds its
-  /// first frame until the host replays it.
+  /// first frame until the host replays it. Shows no raster preview unless
+  /// [rasterPreview].
   static AssetPreset emojiSticker({
     required double extent,
     required double devicePixelRatio,
     bool autoplay = true,
     AssetRestFrame restFrame = AssetRestFrame.first,
+    bool rasterPreview = false,
   }) => AssetPresets.square(
     extent: extent,
     devicePixelRatio: devicePixelRatio,
-    profile: AssetProfile(animate: autoplay, loop: false, restFrame: restFrame),
+    profile: AssetProfile(
+      animate: autoplay,
+      loop: false,
+      restFrame: restFrame,
+      rasterPreview: rasterPreview,
+    ),
   );
 
   /// A round video message: a circle of [diameter] logical pixels, decoded

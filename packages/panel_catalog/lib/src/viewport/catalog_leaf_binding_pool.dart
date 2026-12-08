@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show setEquals;
 import 'package:flutter/painting.dart' show VoidCallback;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_catalog/src/model/catalog_leaf.dart';
@@ -98,7 +99,10 @@ final class CatalogBoundLeaf {
 ///   [devicePixelRatio], a template decode when the leaf is tintable. So a
 ///   playing leaf of at most 90 logical px plays at half rate and decodes at
 ///   most 160 px, as every small cell of a content panel does. The same
-///   content at a size another section's cells need is a second attach;
+///   content at a size another section's cells need is a second attach. The
+///   preset shows the content's raster preview only for a leaf whose kind is
+///   in [rasterPreviewKinds] (a GIF by default): a sticker or an emoji
+///   rises over its outline or its placeholder, never over a blurred square;
 /// - the [AssetProfile] animates when the leaf does. The binding's
 ///   [AssetBinding.visible] flag says whether the leaf is in the painted
 ///   window, and nothing else: a leaf that leaves it gives back what it leased
@@ -165,10 +169,13 @@ final class CatalogLeafBindingPool {
     required double devicePixelRatio,
     required VoidCallback onChanged,
     AutoDownloadContext? downloadContext,
+    Set<SemanticKind> rasterPreviewKinds =
+        ContentAssetPresets.panelRasterPreviews,
   }) : _scope = scope,
        _devicePixelRatio = devicePixelRatio,
        _onChanged = onChanged,
-       _downloadContext = downloadContext;
+       _downloadContext = downloadContext,
+       _rasterPreviewKinds = rasterPreviewKinds;
 
   ContentAssetScope _scope;
   double _devicePixelRatio;
@@ -202,6 +209,20 @@ final class CatalogLeafBindingPool {
     if (_downloadContext == value) return;
     detachAll();
     _downloadContext = value;
+  }
+
+  /// The kinds of leaf whose content's raster preview a cell shows
+  /// (`ContentAssetPresets.panelRasterPreviews` by default).
+  ///
+  /// A change detaches every binding, since a binding's profile is fixed at
+  /// its attach; the owner MUST [syncVisible] afterwards, as after
+  /// [replaceScope].
+  Set<SemanticKind> get rasterPreviewKinds => _rasterPreviewKinds;
+  Set<SemanticKind> _rasterPreviewKinds;
+  set rasterPreviewKinds(Set<SemanticKind> value) {
+    if (setEquals(_rasterPreviewKinds, value)) return;
+    detachAll();
+    _rasterPreviewKinds = value;
   }
 
   /// The density specs are computed at. A change makes every attached spec
@@ -354,6 +375,7 @@ final class CatalogLeafBindingPool {
             ? AssetDecodeMode.template
             : AssetDecodeMode.original,
         fit: leaf.contentFit,
+        rasterPreview: _rasterPreviewKinds.contains(leaf.semanticKind),
       );
 
   CatalogBoundLeaf _ensure(CatalogLeafSlot slot) {
