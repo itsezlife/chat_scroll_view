@@ -655,12 +655,15 @@ class _ChatEmojiBodyState extends State<ChatEmojiBody>
           AssetPresets.media(
             size: art,
             devicePixelRatio: _dpr,
+            // A sticker shows no raster preview: it rises over its outline
+            // or nothing, never over a blurred square.
             profile: playback.loops
-                ? const AssetProfile(animate: true)
+                ? const AssetProfile(animate: true, rasterPreview: false)
                 : AssetProfile(
                     animate: _autoplay!,
                     loop: false,
                     restFrame: playback.restFrame,
+                    rasterPreview: false,
                   ),
             maxPixelExtent: widget.mediaSizes?.maxDecodeExtent,
           ),
@@ -671,7 +674,7 @@ class _ChatEmojiBodyState extends State<ChatEmojiBody>
           ? AssetPresets.square(
               extent: extent,
               devicePixelRatio: _dpr,
-              profile: const AssetProfile(animate: true),
+              profile: const AssetProfile(animate: true, rasterPreview: false),
             )
           : ContentAssetPresets.emojiSticker(
               extent: extent,

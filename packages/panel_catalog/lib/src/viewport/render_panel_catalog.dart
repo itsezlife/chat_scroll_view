@@ -277,6 +277,8 @@ class RenderPanelCatalog extends RenderBox
     double? sectionNearExtent,
     ViewportScrollPhysics? physics,
     AutoDownloadContext? downloadContext,
+    Set<SemanticKind> rasterPreviewKinds =
+        ContentAssetPresets.panelRasterPreviews,
   }) : _motion = ViewportScrollMotion(
          physics ?? ViewportScrollPhysics.forPlatform(),
        ),
@@ -308,6 +310,7 @@ class RenderPanelCatalog extends RenderBox
       devicePixelRatio: devicePixelRatio,
       onChanged: markNeedsPaint,
       downloadContext: downloadContext,
+      rasterPreviewKinds: rasterPreviewKinds,
     );
     _leafPointer = CatalogLeafPointer(debugOwner: this)
       ..leafAt = leafAt
@@ -390,6 +393,15 @@ class RenderPanelCatalog extends RenderBox
   set downloadContext(AutoDownloadContext? value) {
     if (_pool.downloadContext == value) return;
     _pool.downloadContext = value;
+    markCatalogNeedsUpdate();
+  }
+
+  /// The kinds of leaf whose raster preview a cell shows
+  /// (`PanelCatalogViewport.rasterPreviewKinds`); a change re-attaches them.
+  Set<SemanticKind> get rasterPreviewKinds => _pool.rasterPreviewKinds;
+  set rasterPreviewKinds(Set<SemanticKind> value) {
+    if (setEquals(_pool.rasterPreviewKinds, value)) return;
+    _pool.rasterPreviewKinds = value;
     markCatalogNeedsUpdate();
   }
 

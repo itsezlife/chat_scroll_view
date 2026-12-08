@@ -6,6 +6,11 @@ is pre-1.0.
 
 ## [Unreleased]
 
+- No blurred preview under a sticker or an emoji: the content preview of a
+  sticker or an emoji, the pack sheet's emoji and the strip's still pack
+  covers rise over nothing or their outline. A GIF's preview still stands
+  on its blurred still until it plays.
+
 - `PackSheet.menuLook`: the look of the sheet header's more-options menu,
   the classic popup, whose rows now start at the card's top edge.
 

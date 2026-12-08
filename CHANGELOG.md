@@ -1,5 +1,10 @@
 ## Unreleased
 
+### Sticker messages
+- **CHANGED**: a sticker message (`ChatEmojiBody` with a sticker) shows no
+  raster preview: it rises over its outline or nothing, never over a
+  blurred square of itself.
+
 ### Cache-first history
 - **ADDED**: `CachedChatHistory.applyCatchUp` and `followCatchUp`: a catch-up of the
   chat (`MessageCatchUp` in `content_model`) brings the loaded window up to

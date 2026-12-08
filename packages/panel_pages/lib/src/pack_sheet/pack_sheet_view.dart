@@ -1160,7 +1160,8 @@ class _PreviewEmoji extends StatelessWidget {
                 logicalHeight: side,
                 devicePixelRatio: density,
               ),
-              profile: const AssetProfile(animate: true),
+              // An emoji rises over nothing, never over a blurred square.
+              profile: const AssetProfile(animate: true, rasterPreview: false),
             ),
             downloadContext: PanelCatalogViewport.catalogDownloadContext,
           ),

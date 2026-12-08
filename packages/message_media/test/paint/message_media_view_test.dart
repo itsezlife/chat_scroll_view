@@ -250,6 +250,8 @@ void main() {
         find.byType(ContentAssetView),
       );
       expect(views.single.preset.profile.fit, AssetFit.cover);
+      // A media message's picture loads over its blurred preview.
+      expect(views.single.preset.profile.rasterPreview, isTrue);
     });
 
     testWidgets('blurFit draws the whole picture over bars of the same '

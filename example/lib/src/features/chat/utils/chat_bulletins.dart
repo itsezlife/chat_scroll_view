@@ -358,7 +358,9 @@ abstract final class ChatBulletins {
         preset: AssetPresets.square(
           extent: constraints.biggest.shortestSide,
           devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-          profile: const AssetProfile(animate: true),
+          // A bulletin's content is a sticker or an emoji: no raster
+          // preview under it.
+          profile: const AssetProfile(animate: true, rasterPreview: false),
         ),
       ),
     ),
