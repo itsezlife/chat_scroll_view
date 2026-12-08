@@ -1160,7 +1160,8 @@ class _PreviewEmoji extends StatelessWidget {
                 logicalHeight: side,
                 devicePixelRatio: density,
               ),
-              profile: const AssetProfile(animate: true),
+              // An emoji rises over nothing, never over a blurred square.
+              profile: const AssetProfile(animate: true, rasterPreview: false),
             ),
             downloadContext: PanelCatalogViewport.catalogDownloadContext,
           ),
@@ -1447,63 +1448,40 @@ class _PackHeaderState extends State<_PackHeader>
   }
 }
 
-class _MenuButton extends StatefulWidget {
+/// The header's more-options button: the classic popup hanging over it from
+/// its end corner, Share and Copy link.
+class _MenuButton extends StatelessWidget {
   const _MenuButton({required this.links, required this.link});
 
   final PackSheetLinks links;
   final Uri link;
 
   @override
-  State<_MenuButton> createState() => _MenuButtonState();
-}
-
-class _MenuButtonState extends State<_MenuButton> {
-  final _menu = MenuController();
-
-  static const _share = 'share';
-  static const _copy = 'copy';
-
-  void _choose(String id) {
-    _menu.close();
-    switch (id) {
-      case _share:
-        widget.links.onShare(widget.link);
-      case _copy:
-        widget.links.onCopy(widget.link);
-    }
-  }
-
-  @override
   Widget build(BuildContext context) {
     final strings = ChromeStringsScope.packSheetOf(context);
     final palette = ChromeThemeScope.of(context).palette;
-    return RawMenuAnchor(
-      controller: _menu,
-      overlayBuilder: (context, info) => Positioned(
-        top: info.anchorRect.bottom,
-        right: math.max(0, info.overlaySize.width - info.anchorRect.right),
-        // Hangs from the button's end corner, with the appear motion.
-        child: ChromeAppear(
-          origin: Alignment.topRight,
-          rows: 2,
-          borderRadius: BorderRadius.circular(CatalogContextMenuPanel.radius),
-          revealColor: palette.surfaceRaised,
-          shadows: CatalogContextMenuPanel.shadowsOf(palette),
-          child: CatalogContextMenuPanel(
-            entries: [
-              CatalogMenuEntry.item(id: _share, label: strings.shareAction),
-              CatalogMenuEntry.item(id: _copy, label: strings.copyLinkAction),
-            ],
-            onChoose: _choose,
-            onDismiss: _menu.close,
-            shadowed: false,
+    return ChromeMenuAnchor(
+      look: PackSheet.menuLook,
+      entries: () => [
+        ChromeMenuEntry.action(
+          id: 'share',
+          label: strings.shareAction,
+          onSelected: () => links.onShare(link),
+        ),
+        ChromeMenuEntry.action(
+          id: 'copy',
+          label: strings.copyLinkAction,
+          onSelected: () => links.onCopy(link),
+        ),
+      ],
+      child: Builder(
+        builder: (context) => ChromeMenuTrigger(
+          child: ChromeIconButton(
+            label: strings.moreOptionsLabel,
+            painter: ChromeDotsPainter(palette.onSurfaceMuted),
+            onPressed: () => unawaited(ChromeMenuAnchor.of(context).open()),
           ),
         ),
-      ),
-      child: ChromeIconButton(
-        label: strings.moreOptionsLabel,
-        painter: ChromeDotsPainter(palette.onSurfaceMuted),
-        onPressed: () => _menu.isOpen ? _menu.close() : _menu.open(),
       ),
     );
   }

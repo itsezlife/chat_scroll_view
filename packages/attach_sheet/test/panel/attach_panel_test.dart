@@ -395,7 +395,8 @@ void main() {
       await tester.pumpAndSettle();
     }
 
-    Finder entry(String id) => find.byKey(ValueKey('attach-menu-send-$id'));
+    Finder entry(String id) =>
+        find.byKey(ChromeMenuRow.keyOf('attach-menu-send-$id'));
 
     testWidgets('Android: without sound and schedule; caption above with a '
         'caption', (tester) async {
@@ -483,6 +484,28 @@ void main() {
       await tester.tap(entry('silent'));
       await tester.pumpAndSettle();
       expect((rig.outcome! as AttachOutcome$Send).request.options.silent, true);
+    });
+
+    testWidgets('stands above the send button in the chrome text; a burst '
+        'of taps on a row sends once', (tester) async {
+      final host = _Host();
+      final (rig, _) = await open(tester, host: host);
+      rig.selection.toggle(AttachItems.photo('p'));
+      await tester.pumpAndSettle();
+      final button = tester.getRect(find.byKey(const ValueKey('attach-send')));
+
+      await longPressSend(tester);
+      final menu = tester.getRect(find.byType(AppearFrameView));
+      expect(menu.bottom, lessThanOrEqualTo(button.top));
+      expectChromeText(tester, within: entry('schedule'));
+
+      await tester.tap(entry('schedule'));
+      await tester.tap(entry('schedule'), warnIfMissed: false);
+      await tester.tap(entry('silent'), warnIfMissed: false);
+      await tester.pumpAndSettle();
+
+      expect(host.scheduleAsks, 1);
+      expect(find.byType(AppearFrameView), findsNothing);
     });
   });
 

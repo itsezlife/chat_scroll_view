@@ -5,12 +5,16 @@
 library;
 
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/controller/chat_search_controller.dart';
 import 'package:chat_scroll_view_example/src/features/chat/controller/chat_search_state.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header_motion.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_search_field.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;
+import 'package:control/control.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -39,7 +43,7 @@ void main() {
     bool backInChat = true,
     VoidCallback? onSearch,
     bool searchOpen = false,
-    List<GlassMenuEntry> menu = const [],
+    List<ChromeMenuEntry> menu = const [],
     int selectionCount = 0,
     List<ChatHeaderAction> selectionActions = const [],
     double textScale = 1,
@@ -186,7 +190,7 @@ void main() {
         tester,
         onSearch: () {},
         menu: [
-          GlassMenuEntry.action(
+          ChromeMenuEntry.action(
             id: 'debug',
             icon: const Icon(Icons.bug_report_outlined),
             label: 'Debug tools',
@@ -197,23 +201,26 @@ void main() {
       final endPill = tester.getRect(
         find.ancestor(
           of: find.byKey(ChatHeader.menuKey),
-          matching: find.byType(GlassMenuAnchor),
+          matching: find.byType(ChromeMenuAnchor),
         ),
       );
 
       await tester.tap(find.byKey(ChatHeader.menuKey));
       await settle(tester);
       expect(find.text('Debug tools'), findsOneWidget);
-      expectChromeText(tester, within: find.byKey(GlassMenuRow.keyOf('debug')));
+      expectChromeText(
+        tester,
+        within: find.byKey(ChromeMenuRow.keyOf('debug')),
+      );
       final menu = tester.getRect(find.byType(GlassSurface).last);
       expect(menu.right, closeTo(endPill.right, 0.5));
       // 8 above the pill, but not past the screen's top.
       expect(menu.top, closeTo(endPill.top - 8 < 0 ? 0 : endPill.top - 8, 0.5));
 
-      await tester.tap(find.byKey(GlassMenuRow.keyOf('debug')));
+      await tester.tap(find.byKey(ChromeMenuRow.keyOf('debug')));
       await tester.pump();
       await tester.tap(
-        find.byKey(GlassMenuRow.keyOf('debug')),
+        find.byKey(ChromeMenuRow.keyOf('debug')),
         warnIfMissed: false,
       );
       await settle(tester);
@@ -228,7 +235,7 @@ void main() {
       await pump(
         tester,
         menu: [
-          GlassMenuEntry.action(
+          ChromeMenuEntry.action(
             id: 'settings',
             icon: const Icon(Icons.settings_outlined),
             label: 'Settings',
@@ -245,7 +252,7 @@ void main() {
       }
       await settle(tester);
 
-      expect(find.byKey(GlassMenuRow.keyOf('settings')), findsOneWidget);
+      expect(find.byKey(ChromeMenuRow.keyOf('settings')), findsOneWidget);
     });
 
     testWidgets('a press held on the menu button opens it; sliding onto a '
@@ -254,7 +261,7 @@ void main() {
       await pump(
         tester,
         menu: [
-          GlassMenuEntry.action(
+          ChromeMenuEntry.action(
             id: 'settings',
             icon: const Icon(Icons.settings_outlined),
             label: 'Settings',
@@ -266,10 +273,10 @@ void main() {
       final gesture = await tester.startGesture(
         tester.getCenter(find.byKey(ChatHeader.menuKey)),
       );
-      await tester.pump(GlassMenuTrigger.holdDuration);
+      await tester.pump(ChromeMenuTrigger.holdDuration);
       await settle(tester);
       await gesture.moveTo(
-        tester.getCenter(find.byKey(GlassMenuRow.keyOf('settings'))),
+        tester.getCenter(find.byKey(ChromeMenuRow.keyOf('settings'))),
       );
       await tester.pump();
       await gesture.up();
@@ -288,7 +295,7 @@ void main() {
         onBack: () async => true,
         onSearch: () {},
         menu: [
-          GlassMenuEntry.action(
+          ChromeMenuEntry.action(
             id: 'settings',
             icon: const Icon(Icons.settings_outlined),
             label: 'Settings',
@@ -313,7 +320,7 @@ void main() {
       subtitle: 'x',
       onBack: () async => true,
       onSearch: () {},
-      menu: [GlassMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
+      menu: [ChromeMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
     );
     final row = tester.getRect(
       find.ancestor(of: find.text('Al'), matching: find.byType(Row)).first,
@@ -332,7 +339,7 @@ void main() {
         tester,
         onBack: () async => true,
         onSearch: () {},
-        menu: [GlassMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
+        menu: [ChromeMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
       );
       expect(find.byKey(_fieldKey), findsNothing);
 
@@ -341,7 +348,7 @@ void main() {
         onBack: () async => true,
         onSearch: () {},
         searchOpen: true,
-        menu: [GlassMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
+        menu: [ChromeMenuEntry.action(id: 'a', label: 'A', onSelected: () {})],
       );
       // 80 ms into the 150 ms field fade and the 320 ms widening.
       await tester.pump(const Duration(milliseconds: 80));
@@ -446,10 +453,14 @@ void main() {
 
     testWidgets('the back arrow turns into the X and back', (tester) async {
       await pump(tester, onBack: () async => false);
-      GlassHeaderBackMorph morph() => tester.widget<GlassHeaderBackMorph>(
-        find.byType(GlassHeaderBackMorph),
+      final glyph = find.descendant(
+        of: find.byKey(ChatHeader.backKey),
+        matching: find.byType(AnimatedChromeGlyph<ChromeBackGlyphState>),
       );
-      expect(morph().progress, 0);
+      AnimatedChromeGlyph<ChromeBackGlyphState> morph() =>
+          tester.widget<AnimatedChromeGlyph<ChromeBackGlyphState>>(glyph);
+      expect(morph().state, ChromeBackGlyphState.back);
+      expect(morph().glyph.motion, ChatHeaderMotion.backMorph);
 
       await pump(
         tester,
@@ -457,16 +468,15 @@ void main() {
         selectionCount: 1,
         selectionActions: const [],
       );
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(morph().progress, inExclusiveRange(0, 1));
+      expect(morph().state, ChromeBackGlyphState.close);
       await settle(tester);
-      expect(morph().progress, 1);
+      // Settled, nothing ticks: the glyph's ticker stopped with the turn.
+      expect(tester.binding.hasScheduledFrame, isFalse);
 
       await pump(tester, onBack: () async => false);
-      await tester.pump(const Duration(milliseconds: 150));
-      expect(morph().returning, isTrue);
+      expect(morph().state, ChromeBackGlyphState.back);
       await settle(tester);
-      expect(morph().progress, 0);
+      expect(tester.binding.hasScheduledFrame, isFalse);
     });
 
     testWidgets('an action that goes fades out, then the others close up; '
@@ -577,6 +587,53 @@ void main() {
     expect(header().mode, ChatHeaderMode.chat);
     expect(header(search: true).mode, ChatHeaderMode.search);
     expect(header(count: 2, search: true).mode, ChatHeaderMode.selection);
+  });
+
+  testWidgets("the search field's clear X winds into a ring while a query "
+      'runs, and back once the ring has come round', (tester) async {
+    final search = ChatSearchController(
+      dataSource: GeneratedChatDataSource(messageCount: 1),
+      // A query in flight from the start: the test holds it there.
+      initialState: const ChatSearchState.searching(query: 'design'),
+    );
+    addTearDown(search.dispose);
+    await tester.pumpWidget(
+      ChromeThemeScope(
+        palette: const ChromePalette.dark(),
+        child: ChromeStringsScope(
+          strings: ChromeStringsPresets.english,
+          child: MaterialApp(
+            home: ControllerScope<ChatSearchController>.value(
+              search,
+              child: const Center(
+                child: SizedBox(
+                  width: 300,
+                  height: 48,
+                  child: ChatSearchField(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.enterText(find.byKey(ChatSearchField.fieldKey), 'design');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 300));
+    final glyph = find.byType(AnimatedChromeGlyph<ChromeCloseGlyphState>);
+    ChromeCloseGlyphState state() =>
+        tester.widget<AnimatedChromeGlyph<ChromeCloseGlyphState>>(glyph).state;
+    expect(state(), ChromeCloseGlyphState.progress);
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(tester.binding.hasScheduledFrame, isTrue, reason: 'it spins');
+
+    search.close();
+    await tester.pump();
+    expect(state(), ChromeCloseGlyphState.close);
+    // The ring comes round to the X within a cycle, then nothing ticks.
+    await tester.pump(ChatSearchField.clearGlyph.cycle);
+    await tester.pump(const Duration(milliseconds: 16));
+    expect(tester.binding.hasScheduledFrame, isFalse);
   });
 
   test("the search panel's line: the active result counted from the newest, "

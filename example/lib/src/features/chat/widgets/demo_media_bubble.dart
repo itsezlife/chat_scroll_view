@@ -345,10 +345,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
       );
       // The badge sits beside the time, mirrored with the chat's direction.
       final meta = switch (badge) {
-        final badge? => Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [time, badge],
-        ),
+        final badge? => DemoErrorBadgeAfterTime(time: time, badge: badge),
         null => time,
       };
       final placement = MediaBubbleTime.of(layout, input);
@@ -566,33 +563,34 @@ class _TimePill extends StatelessWidget {
           // grown.
           child: FittedBox(
             fit: BoxFit.scaleDown,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                // The time is status chrome: a click on it is no tap of the
-                // row. The badge is outside the barrier: a click on it is
-                // its own.
-                ChatMessageTapBarrier(
-                  child: DemoDeliveryMeta(
-                    createdAt: createdAt,
-                    color: const Color(0xFFFFFFFF),
-                    delivery: delivery,
-                    edited: edited,
+            // The time is status chrome: a click on it is no tap of the
+            // row. The badge is outside the barrier: a click on it is its
+            // own.
+            child: switch ((
+              ChatMessageTapBarrier(
+                child: DemoDeliveryMeta(
+                  createdAt: createdAt,
+                  color: const Color(0xFFFFFFFF),
+                  delivery: delivery,
+                  edited: edited,
+                ),
+              ),
+              badge,
+            )) {
+              (final time, final badge?) => DemoErrorBadgeAfterTime(
+                time: time,
+                gap: DemoMessageMeta.statusGap,
+                badge: SizedBox.square(
+                  dimension: badgeSize,
+                  child: OverflowBox(
+                    maxWidth: double.infinity,
+                    maxHeight: double.infinity,
+                    child: badge,
                   ),
                 ),
-                if (badge case final badge?) ...[
-                  const SizedBox(width: DemoMessageMeta.statusGap),
-                  SizedBox.square(
-                    dimension: badgeSize,
-                    child: OverflowBox(
-                      maxWidth: double.infinity,
-                      maxHeight: double.infinity,
-                      child: badge,
-                    ),
-                  ),
-                ],
-              ],
-            ),
+              ),
+              (final time, null) => time,
+            },
           ),
         ),
       ),

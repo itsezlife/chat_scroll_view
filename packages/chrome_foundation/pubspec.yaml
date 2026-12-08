@@ -40,6 +40,13 @@ flutter:
     - shaders/liquid_glass.frag
     - shaders/liquid_glass_backdrop.frag
     - shaders/glass_frost_prepass.frag
-  # The stock icon registry draws Material icon glyphs, and its tests need the
-  # font in the test bundle.
+  # The stock chrome icons: the Lucide icon font, subset to the icons the
+  # chrome uses (tool/lucide/subset_font.py). A font glyph morphs into
+  # another through morphnext, which reads the font from this declaration.
+  fonts:
+    - family: Lucide
+      fonts:
+        - asset: fonts/lucide.ttf
+  # The icon tests register Material icon font glyphs (a host's font form of
+  # a chrome icon) and need the font in the test bundle.
   uses-material-design: true

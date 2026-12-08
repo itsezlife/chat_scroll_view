@@ -26,6 +26,10 @@ enum GlassColorRole {
 
   /// A tab bar floating over content.
   tabs,
+
+  /// The pills of a page's header floating over its content, and the menu
+  /// that grows out of them.
+  header,
 }
 
 /// What a glass surface is made of, apart from its colours: its corners,
@@ -140,6 +144,19 @@ final class GlassMaterial {
     strokeWidth: 0.4,
     shadowBlur: 8 / 3,
     shadowOffset: Offset(0, 0.85),
+  );
+
+  /// The pills of a page's header floating over its content (back, title,
+  /// actions): a stadium on a 46 dp pill, 0.55 dp edges and a faint shadow
+  /// a third of a dp down, lighter than a floating [button]'s, so the
+  /// content behind reads through the pill. Refracts under a refracting
+  /// finish.
+  static const header = GlassMaterial(
+    colorRole: GlassColorRole.header,
+    cornerRadius: 23,
+    strokeWidth: 0.55,
+    shadowBlur: 1,
+    shadowOffset: Offset(0, 1 / 3),
   );
 
   /// The theme colours this material takes.

@@ -156,6 +156,7 @@ import 'features/chat/media_viewer/chat_wide_viewer_test.dart'
     as media_viewer_chat_wide_viewer_test;
 import 'features/chat/media_viewer/viewer_open_time_test.dart'
     as media_viewer_viewer_open_time_test;
+import 'features/chat/menu_padding_sites_test.dart' as menu_padding_sites_test;
 import 'features/chat/message_corner_setting_test.dart'
     as message_corner_setting_test;
 import 'features/chat/message_editability_test.dart'
@@ -199,6 +200,8 @@ import 'features/chat/outbox/demo_upload_transport_test.dart'
     as outbox_demo_upload_transport_test;
 import 'features/chat/outbox/failed_badge_style_test.dart'
     as outbox_failed_badge_style_test;
+import 'features/chat/outbox/failed_meta_row_test.dart'
+    as outbox_failed_meta_row_test;
 import 'features/chat/outbox/library_upload_reuse_test.dart'
     as outbox_library_upload_reuse_test;
 import 'features/chat/outbox/media_send_test.dart' as outbox_media_send_test;
@@ -525,6 +528,10 @@ void main() {
   group('chat_perf/trace_counts_test.dart', chat_perf_trace_counts_test.main);
   group('chat_viewport_insets_test.dart', chat_viewport_insets_test.main);
   group(
+    'features/chat/menu_padding_sites_test.dart',
+    menu_padding_sites_test.main,
+  );
+  group(
     'features/chat/message_editability_test.dart',
     message_editability_test.main,
   );
@@ -575,6 +582,10 @@ void main() {
   group(
     'features/chat/outbox/failed_badge_style_test.dart',
     outbox_failed_badge_style_test.main,
+  );
+  group(
+    'features/chat/outbox/failed_meta_row_test.dart',
+    outbox_failed_meta_row_test.main,
   );
   group(
     'features/chat/outbox/library_upload_reuse_test.dart',

@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_chrome.dart'
     show EmojiSendState;
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/rendering.dart';
 
 /// Paints the delivery state of the pill: the clock, one check, two checks, or
@@ -124,10 +125,19 @@ class EmojiTicksPainter extends CustomPainter {
       ..strokeCap = StrokeCap.round;
     final side = math.min(size.width, size.height);
     final center = Offset(size.width / 2, size.height / 2);
+    // The hands are one stroke through the centre, so they meet in a join.
     canvas
       ..drawCircle(center, (side - stroke) / 2, paint)
-      ..drawLine(center, center.translate(0, -side * 0.27), paint)
-      ..drawLine(center, center.translate(side * 0.2, 0), paint);
+      ..drawPath(
+        ChromeStrokeGlyph.polylines([
+          [
+            center.translate(0, -side * 0.27),
+            center,
+            center.translate(side * 0.2, 0),
+          ],
+        ]).path,
+        ChromeStrokeGlyph.strokePaint(color, weight: stroke),
+      );
   }
 
   void _error(Canvas canvas, Size size) {

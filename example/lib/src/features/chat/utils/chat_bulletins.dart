@@ -159,10 +159,10 @@ String _russianNotSent(SendRejection rejection) => switch (rejection) {
 /// chrome icons the host registers ([icons]) in their place.
 abstract final class ChatBulletins {
   /// A copy.
-  static const ChromeIconId copyIcon = ChromeIconId('bulletin.copy');
+  static const ChromeIconId copyIcon = ChromeIconId.copy;
 
   /// A copied link.
-  static const ChromeIconId linkIcon = ChromeIconId('bulletin.link');
+  static const ChromeIconId linkIcon = ChromeIconId.link;
 
   /// A saved GIF.
   static const ChromeIconId savedGifIcon = ChromeIconId.gif;
@@ -173,8 +173,6 @@ abstract final class ChatBulletins {
   /// The painters of the ids above that the chrome does not have; the host
   /// registers them in a `ChromeIconScope` over its `BulletinHost`.
   static const Map<ChromeIconId, ChromeIconPainter> icons = {
-    copyIcon: ChromeIconPainter.font(Icons.copy_rounded),
-    linkIcon: ChromeIconPainter.font(Icons.link_rounded),
     infoIcon: ChromeIconPainter.font(Icons.info_outline_rounded),
   };
 
@@ -360,7 +358,9 @@ abstract final class ChatBulletins {
         preset: AssetPresets.square(
           extent: constraints.biggest.shortestSide,
           devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-          profile: const AssetProfile(animate: true),
+          // A bulletin's content is a sticker or an emoji: no raster
+          // preview under it.
+          profile: const AssetProfile(animate: true, rasterPreview: false),
         ),
       ),
     ),

@@ -6,6 +6,25 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (morph glyphs)
+
+- **Breaking:** `PanelSearchStateIcon` and `PanelSearchIconState` are gone.
+  The search field's leading icon is `chrome_foundation`'s search glyph
+  (`AnimatedChromeGlyph` over `ChromeSearchGlyph`, states
+  `ChromeSearchGlyphState`); a host that drew the icon itself draws that.
+  Its motion is the same (350 ms, busy after 65 ms, leaving busy once the
+  arc comes round); a new state mid-morph now moves on from the frame on
+  screen instead of snapping to the old target first.
+- The clear control draws the search field's X (`ChromeCloseGlyph.field`,
+  strokes 1.25 on 24) in place of the stock close icon;
+  `PanelSearchField.clearSize` is 24. It stays an X while a search runs:
+  the leading icon shows that.
+
+### Changed (stroke glyphs)
+
+- The search state icon builds its shaft and chevron as
+  `ChromeStrokeGlyph` polylines, still one path; it looks the same.
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency. `PanelShellController`'s

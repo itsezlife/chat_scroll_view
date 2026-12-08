@@ -5,7 +5,9 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:composer_editable/composer_editable.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:morphnext/morphnext.dart';
 
 import '../support/composer_harness.dart';
 
@@ -552,6 +554,64 @@ void main() {
     });
   });
 
+  group('icon morph', () {
+    // The composer's toggles: the emoji page and the keyboard, the attach
+    // button and the animated-image page.
+    for (final (from, to) in [
+      (ChromeIconId.emoji, ChromeIconId.keyboard),
+      (ChromeIconId.keyboard, ChromeIconId.emoji),
+      (ChromeIconId.attach, ChromeIconId.gif),
+      (ChromeIconId.gif, ChromeIconId.attach),
+    ]) {
+      testWidgets('${from.value} to ${to.value} morphs the stock font glyphs '
+          'through morphnext', (tester) async {
+        // A bundle of the test's own: morphnext keeps what it read per
+        // bundle, as futures an earlier test's zone would never complete.
+        final bundle = _OwnBundle();
+        Future<void> showIcon(ChromeIconId icon) => tester.pumpWidget(
+          composerHarness(
+            DefaultAssetBundle(
+              bundle: bundle,
+              child: ComposerView(
+                controller: controller,
+                spec: ComposerSpec(
+                  actions: [_action('toggle', icon: icon, onTap: () {})],
+                ),
+              ),
+            ),
+          ),
+        );
+        final morph = find.descendant(
+          of: button('toggle'),
+          matching: find.byType(AnimatedMorphIcon),
+        );
+        await showIcon(from);
+        final first = tester.state(morph);
+        await showIcon(to);
+
+        expect(
+          ChromeIconRegistry.stock.painterFor(to),
+          isA<ChromeIconPainter$Font>(),
+        );
+        expect(tester.state(morph), same(first), reason: 'one glyph morphs');
+        // The outlines are read off the bundle (real I/O); then the morph
+        // paints them, not a swap of plain icons.
+        final outlines = find.descendant(
+          of: morph,
+          matching: find.byType(CustomPaint),
+        );
+        for (var i = 0; i < 200 && outlines.evaluate().isEmpty; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 5)),
+          );
+          await tester.pump();
+        }
+        expect(outlines, findsOneWidget);
+        await tester.pumpAndSettle();
+      });
+    }
+  });
+
   group('active', () {
     Color glyphOf(WidgetTester tester, String id) => tester
         .widget<AnimatedChromeIcon>(
@@ -682,4 +742,10 @@ void main() {
       expect(glyphOf(tester, 'a').a, lessThan(tokens.send.a));
     });
   });
+}
+
+/// The test bundle under an identity of its own.
+final class _OwnBundle extends CachingAssetBundle {
+  @override
+  Future<ByteData> load(String key) => rootBundle.load(key);
 }

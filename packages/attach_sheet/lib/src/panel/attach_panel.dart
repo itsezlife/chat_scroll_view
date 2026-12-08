@@ -9,6 +9,8 @@ import 'package:attach_sheet/src/sheet/attach_sheet.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:mpx_ui/mpx_ui.dart'
+    show LibraryAlbumCover, LibraryAlbumMenu, PresentedMenu;
 
 /// The **attach panel**: the caption field and the counter send button.
 ///
@@ -392,6 +394,7 @@ class _AttachSendButtonState extends State<AttachSendButton>
       AttachMenu.show(
         context,
         anchor: anchor,
+        look: AttachMenu.sendLook,
         entries: [
           for (final item in items)
             AttachMenuEntry(
@@ -716,21 +719,36 @@ final class AttachMenuEntry {
     required this.onSelected,
   });
 
-  /// Its key, `attach-menu-<id>`.
+  /// Its name; its row's key is `ChromeMenuRow.keyOf('attach-menu-<id>')`.
   final String id;
 
   /// Its label.
   final String label;
 
-  /// Runs when it is chosen, after the menu has closed, with the context the
-  /// menu was opened from.
+  /// Runs when it is chosen, as the menu starts to close, with the context
+  /// the menu was opened from.
   final Future<void> Function(BuildContext context) onSelected;
 }
 
-/// The sheet's small menus (the send menu, the overflow menu): a column of
-/// entries over a scrim, placed next to the control that opened it.
+/// The sheet's small menus (the send menu, the overflow menu, the confirm
+/// box's menus): the classic chrome menu, placed against the control that
+/// opened it.
 abstract final class AttachMenu {
-  /// Shows [entries] next to [anchor] (global) and runs the chosen one.
+  /// The send button's held menu: the context popup standing above the
+  /// button, over a light dim.
+  static const ChromeMenuLook sendLook = ChromeMenuLook.classic(
+    placement: ClassicMenuLook.popUp,
+    motion: AppearMotion.zoom(),
+    dim: 0.2,
+  );
+
+  /// An overflow button's menu: the popup dropped over the button from its
+  /// end corner.
+  static const ChromeMenuLook overflowLook = ChromeMenuLook.classic();
+
+  /// Shows [entries] against [anchor] (global) in [look] and runs the chosen
+  /// one with [context] as its menu starts to close; completes once the
+  /// menu has gone.
   ///
   /// A raised keyboard (the caption's) goes down as it opens and stays down
   /// when it closes ([SurfaceKeyboard.closeForOpen]).
@@ -738,89 +756,91 @@ abstract final class AttachMenu {
     BuildContext context, {
     required Rect anchor,
     required List<AttachMenuEntry> entries,
-  }) async {
+    ChromeMenuLook look = overflowLook,
+  }) {
     SurfaceKeyboard.closeForOpen();
-    final chosen = await Navigator.of(context).push<AttachMenuEntry>(
-      PageRouteBuilder<AttachMenuEntry>(
-        opaque: false,
-        barrierDismissible: true,
-        barrierColor: const Color(0x00000000),
-        transitionDuration: Duration.zero,
-        reverseTransitionDuration: Duration.zero,
-        pageBuilder: (menuContext, _, _) => ChromeTextRoot(
-          child: _AttachMenuView(anchor: anchor, entries: entries),
-        ),
+    final handle = ChromeMenu.show(
+      context,
+      anchor: anchor,
+      look: look,
+      entries: [
+        for (final entry in entries)
+          ChromeMenuEntry.action(
+            id: 'attach-menu-${entry.id}',
+            label: entry.label,
+            onSelected: () {
+              if (context.mounted) unawaited(entry.onSelected(context));
+            },
+          ),
+      ],
+    );
+    return handle.closed;
+  }
+
+  /// The album switcher's list: the classic popup dropped down from the
+  /// switcher, lined up with its start.
+  static const ChromeMenuLook albumLook = ChromeMenuLook.classic(
+    placement: ChromeMenuPlacement(covers: true, align: ChromeMenuAlign.start),
+    // A row of the album list: the 30 square cover 16 in from the start,
+    // the name 12 after it, then the count.
+    style: ChromeMenuStyle(rowInset: 16, iconSize: 30, labelInset: 42),
+  );
+
+  /// Shows the albums of [menu] at the switcher (the library picker's
+  /// `albumMenu` seam): each row the album's cover, its name and its count,
+  /// in the library's order. A tap on a row, or a press slid down out of the
+  /// switcher and lifted on one, switches to it.
+  static PresentedMenu presentAlbums(
+    BuildContext context,
+    LibraryAlbumMenu menu,
+  ) {
+    SurfaceKeyboard.closeForOpen();
+    final placeholder = ChromeThemeScope.paletteOf(context).surfaceSelected;
+    return _AlbumMenu(
+      ChromeMenu.show(
+        context,
+        anchor: menu.anchor,
+        look: albumLook,
+        byHold: menu.held,
+        entries: [
+          for (final album in menu.albums)
+            ChromeMenuEntry.action(
+              id: 'attach-album-${album.id.value}',
+              label: menu.labels.titleOf(album),
+              detail: '${album.count}',
+              icon: LibraryAlbumCover(
+                album: album,
+                extent: 30,
+                placeholder: placeholder,
+              ),
+              onSelected: () => menu.onSelected(album),
+            ),
+        ],
       ),
     );
-    if (chosen == null || !context.mounted) return;
-    await chosen.onSelected(context);
   }
 }
 
-class _AttachMenuView extends StatelessWidget {
-  const _AttachMenuView({required this.anchor, required this.entries});
+// A chrome menu as the library picker's seam sees it.
+final class _AlbumMenu implements PresentedMenu {
+  const _AlbumMenu(this.handle);
 
-  final Rect anchor;
-  final List<AttachMenuEntry> entries;
+  final ChromeMenuHandle handle;
 
   @override
-  Widget build(BuildContext context) {
-    final palette = ChromeThemeScope.paletteOf(context);
-    final size = MediaQuery.sizeOf(context);
-    return Stack(
-      children: [
-        Positioned.fill(
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: () => Navigator.of(context).pop(),
-          ),
-        ),
-        Positioned(
-          right: math.max(8, size.width - anchor.right),
-          bottom: anchor.top < size.height / 2
-              ? null
-              : math.max(8, size.height - anchor.top + 8),
-          top: anchor.top < size.height / 2 ? anchor.bottom + 8 : null,
-          child: Container(
-            constraints: const BoxConstraints(minWidth: 200, maxWidth: 280),
-            decoration: BoxDecoration(
-              color: palette.surfaceRaised,
-              borderRadius: BorderRadius.circular(12),
-              boxShadow: [BoxShadow(color: palette.shadow, blurRadius: 16)],
-            ),
-            padding: const EdgeInsets.symmetric(vertical: 6),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                for (final entry in entries)
-                  Semantics(
-                    button: true,
-                    child: GestureDetector(
-                      key: ValueKey('attach-menu-${entry.id}'),
-                      behavior: HitTestBehavior.opaque,
-                      onTap: () => Navigator.of(context).pop(entry),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 16,
-                          vertical: 12,
-                        ),
-                        child: Text(
-                          entry.label,
-                          style: ChromeTypography.of(
-                            context,
-                          ).copyWith(color: palette.onSurface, fontSize: 15),
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ),
-      ],
-    );
-  }
+  Future<void> get closed => handle.closed;
+
+  @override
+  void close() => handle.close();
+
+  @override
+  void track(Offset global) => handle.track(global);
+
+  @override
+  void release() => handle.release();
+
+  @override
+  void cancel() => handle.cancel();
 }
 
 /// The panel taking the tab bar's place while something is selected: it

@@ -73,13 +73,7 @@ abstract final class ChatHeaderMotion {
   /// The count's words rolling: a changed word slides down 0.3 of the font
   /// size as it fades out, the new one slides down from as far above as it
   /// fades in. 320 ms, ease out quint.
-  static const MotionSpec countRoll = MotionSpec(
-    Duration(milliseconds: 320),
-    Curves.easeOutQuint,
-  );
-
-  /// How far a rolling word of the count moves, as a fraction of its size.
-  static const double countRollDistance = 0.3;
+  static const ChromeRollingMotion countRoll = ChromeRollingMotion.standard;
 
   /// The search field's clear button coming or going: it fades and grows,
   /// turning from 45 degrees. 180 ms, decelerating.
@@ -97,13 +91,10 @@ abstract final class ChatHeaderMotion {
 
   /// The search panel's line ("3 of 12") rolling as its words change: 0.25
   /// of the font size, 280 ms, ease out quint.
-  static const MotionSpec searchCountRoll = MotionSpec(
-    Duration(milliseconds: 280),
-    Curves.easeOutQuint,
+  static const ChromeRollingMotion searchCountRoll = ChromeRollingMotion(
+    MotionSpec(Duration(milliseconds: 280), Curves.easeOutQuint),
+    distance: 0.25,
   );
-
-  /// How far a rolling word of the search panel's line moves.
-  static const double searchCountRollDistance = 0.25;
 }
 
 /// The end of an action's change, 0 to 1 over its whole span

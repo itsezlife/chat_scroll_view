@@ -1,13 +1,10 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entries.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_icons.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show ChromeIconId;
 import 'package:content_model/content_model.dart' show MediaItem, MediaItemId;
 import 'package:flutter/material.dart';
 import 'package:message_media/message_media.dart';
-import 'package:mpx_library/mpx_library.dart'
-    show
-        SaveDestination$Ask,
-        SaveDestination$Downloads,
-        SaveDestination$Gallery;
 
 /// Which media a message menu opened beside a message's media (on its
 /// caption, its padding, beside the bubble) reaches; a press on an item
@@ -137,11 +134,7 @@ abstract final class MessageMenuMediaRows {
       ChatMessageMenuItem(
         id: saveId,
         label: entry.label,
-        icon: switch (entry.destination) {
-          SaveDestination$Gallery() => Icons.photo_library_outlined,
-          SaveDestination$Downloads() => Icons.download_outlined,
-          SaveDestination$Ask() => Icons.save_alt_outlined,
-        },
+        icon: MessageMenuIcons.of(MessageMenuIcons.saveOf(entry.destination)),
       );
 
   /// The item [part] is on among [items], or null.
@@ -179,14 +172,15 @@ abstract final class MessageMenuMediaRows {
     MediaItemAction.cancelDownload => 'Cancel Download',
   };
 
-  static IconData _iconOf(MediaItemAction action) => switch (action) {
-    MediaItemAction.saveToGallery => Icons.photo_library_outlined,
-    MediaItemAction.saveToDownloads => Icons.download_outlined,
-    MediaItemAction.saveAs => Icons.save_alt_outlined,
-    MediaItemAction.showInFolder => Icons.folder_open_outlined,
-    MediaItemAction.copyImage => Icons.image_outlined,
-    MediaItemAction.copyFileName => Icons.content_copy_outlined,
-    MediaItemAction.share => Icons.share_outlined,
-    MediaItemAction.cancelDownload => Icons.close,
-  };
+  static IconData _iconOf(MediaItemAction action) =>
+      MessageMenuIcons.of(switch (action) {
+        MediaItemAction.saveToGallery => ChromeIconId.saveImage,
+        MediaItemAction.saveToDownloads => ChromeIconId.save,
+        MediaItemAction.saveAs => ChromeIconId.saveAs,
+        MediaItemAction.showInFolder => ChromeIconId.folder,
+        MediaItemAction.copyImage => ChromeIconId.image,
+        MediaItemAction.copyFileName => ChromeIconId.copy,
+        MediaItemAction.share => ChromeIconId.share,
+        MediaItemAction.cancelDownload => ChromeIconId.close,
+      });
 }

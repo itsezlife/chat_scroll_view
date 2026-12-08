@@ -2,6 +2,20 @@
 
 ## Unreleased
 
+### Changed (no blurred preview under stickers and emoji)
+
+- The sticker and emoji presets (`keyboardCell`, `inlineMessage`,
+  `inlineFontSize`, `emojiOnly`, `emojiSticker`) show no raster preview
+  (mpx_core's `AssetProfile.rasterPreview` false): content of theirs that
+  has a stored preview (a WebP or WebM sticker shown before, a GIF in a
+  cell) rises over its outline or its placeholder with the stage fade,
+  never over a blurred square. Before, such content faded in over a
+  blurred copy of itself that showed through its transparent parts. Each
+  takes `rasterPreview` for a host that wants it back.
+  `ContentAssetPresets.panelRasterPreviews` names the kinds a panel cell
+  shows it for: a GIF. The media message presets (`messagePicture`,
+  `roundVideo`) show it as before.
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency. `InlineEmbed` is a

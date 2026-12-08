@@ -8,7 +8,8 @@ as the **glass menu** (`GlassMenuAnchor`, `GlassMenuTrigger`,
 `GlassMenuEntry`, `GlassMenuStyle`, `GlassMenuMotion`), so every surface that
 needs it takes the same motion, gesture and guards.
 
-**Status**: Proposed (2026-12-02, header modes ticket T10)  
+**Status**: Superseded by [ADR 054](054-chrome-menu-family.md) (2026-12-07): the glass menu is the glass look of the chrome menu family  
+**Was**: Proposed (2026-12-02, header modes ticket T10)  
 **Date**: 2026-12-02  
 **Relates to**: [ADR 020](020-package-topology.md) (`chrome_foundation` stays a
 leaf), [ADR 027](027-foundation-theme-glass-motion.md) (glass, motion roles,

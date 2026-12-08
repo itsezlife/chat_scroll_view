@@ -9,3 +9,4 @@ library;
 export 'src/testing/chrome_strings_presets.dart';
 export 'src/testing/chrome_strings_snapshot.dart';
 export 'src/testing/chrome_text_check.dart';
+export 'src/testing/stroke_glyph_pixels.dart';

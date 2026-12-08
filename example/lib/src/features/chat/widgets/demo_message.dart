@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_emoji_me
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_error_badge.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_media_bubble.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_row_appearance.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_chrome.dart'
     show EmojiSendState;
@@ -578,6 +579,24 @@ class _Bubble extends StatelessWidget {
       ),
       _ => Text(content, style: textStyle),
     };
+    // The style and scale the body's text lays out in: the markdown
+    // theme's, or the ambient ones a plain text merges into.
+    final (bodyStyle, bodyScaler) = switch (body) {
+      _RegisteredChatMdBody() => switch (demoBubbleMarkdownTheme(
+        context,
+        outgoing: isOutgoing,
+        textStyle: textStyle,
+      )) {
+        MarkdownThemeData(textStyle: final style, :final textScaler) => (
+          style,
+          textScaler,
+        ),
+      },
+      _ => (
+        DefaultTextStyle.of(context).style.merge(textStyle),
+        MediaQuery.textScalerOf(context),
+      ),
+    };
 
     // [MessageRowFrame] caps the width.
     return switch (selection) {
@@ -591,6 +610,8 @@ class _Bubble extends StatelessWidget {
           radius: radius,
           padding: padding,
           body: body,
+          bodyStyle: bodyStyle,
+          bodyScaler: bodyScaler,
         ),
       ),
       null => _bubbleChrome(
@@ -599,6 +620,8 @@ class _Bubble extends StatelessWidget {
         radius: radius,
         padding: padding,
         body: body,
+        bodyStyle: bodyStyle,
+        bodyScaler: bodyScaler,
       ),
     };
   }
@@ -609,6 +632,8 @@ class _Bubble extends StatelessWidget {
     required BorderRadiusGeometry radius,
     required EdgeInsetsGeometry padding,
     required Widget body,
+    required TextStyle bodyStyle,
+    required TextScaler bodyScaler,
   }) => ChatMessageChangeTransition(
     contentIdentity: content,
     outgoing: isOutgoing,
@@ -657,28 +682,30 @@ class _Bubble extends StatelessWidget {
         ),
       );
       // The badge sits beside the time, outside the barrier: a click on it
-      // is the badge's, and it opens the menu.
-      return switch ((delivery, selection, onRetry, errorBadge.placement)) {
-        (
-          DemoDelivery.notSent,
-          final selection?,
-          final onRetry?,
-          DemoErrorBadgePlacement.time,
-        ) =>
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              time,
-              DemoErrorBadge(
+      // is the badge's, and it opens the menu. The time stands on the
+      // body's last line, with or without it.
+      return DemoMetaOnBodyLine(
+        bodyStyle: bodyStyle,
+        bodyScaler: bodyScaler,
+        child: switch ((delivery, selection, onRetry, errorBadge.placement)) {
+          (
+            DemoDelivery.notSent,
+            final selection?,
+            final onRetry?,
+            DemoErrorBadgePlacement.time,
+          ) =>
+            DemoErrorBadgeAfterTime(
+              time: time,
+              badge: DemoErrorBadge(
                 messageId: messageId,
                 selection: selection,
                 onRetry: onRetry,
                 style: errorBadge,
               ),
-            ],
-          ),
-        _ => time,
-      };
+            ),
+          _ => time,
+        },
+      );
     },
   );
 }

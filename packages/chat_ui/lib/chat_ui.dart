@@ -26,6 +26,8 @@ export 'src/media_viewer/chat_media_viewer.dart';
 export 'src/media_viewer/chat_media_viewer_op.dart';
 export 'src/media_viewer/chat_message_archive.dart';
 export 'src/media_viewer/chat_viewer_chrome.dart';
+export 'src/media_viewer/chat_viewer_icons.dart';
+export 'src/media_viewer/chat_viewer_menu.dart';
 export 'src/media_viewer/scanning_chat_media_history.dart';
 export 'src/open/held_open.dart';
 export 'src/open/held_open_policy.dart';

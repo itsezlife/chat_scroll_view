@@ -1,9 +1,11 @@
+import 'package:chrome_foundation/src/icons/chrome_stroke_glyph.dart';
 import 'package:flutter/rendering.dart';
 
 /// A close glyph: two strokes crossing in an [extent] square centred in the
 /// canvas, [strokeWidth] wide with round ends, in [color].
 ///
-/// Stroked as one path, so a translucent colour covers the crossing once.
+/// A stroke glyph stroked as one path, so a translucent colour covers the
+/// crossing once.
 class ChromeCrossPainter extends CustomPainter {
   /// A cross in [color].
   const ChromeCrossPainter(
@@ -23,22 +25,18 @@ class ChromeCrossPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final pen = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
     final box = Rect.fromCenter(
       center: size.center(Offset.zero),
       width: extent,
       height: extent,
     );
-    final cross = Path()
-      ..moveTo(box.left, box.top)
-      ..lineTo(box.right, box.bottom)
-      ..moveTo(box.right, box.top)
-      ..lineTo(box.left, box.bottom);
-    canvas.drawPath(cross, pen);
+    canvas.drawPath(
+      ChromeStrokeGlyph.polylines([
+        [box.topLeft, box.bottomRight],
+        [box.topRight, box.bottomLeft],
+      ]).path,
+      ChromeStrokeGlyph.strokePaint(color, weight: strokeWidth),
+    );
   }
 
   @override

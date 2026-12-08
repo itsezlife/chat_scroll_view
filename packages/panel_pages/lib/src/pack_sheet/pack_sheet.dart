@@ -104,6 +104,11 @@ abstract final class PackSheet {
   /// the sheet opens or closes.
   static const String routeName = 'pack_sheet';
 
+  /// The look of the header's more-options menu: the classic popup hanging
+  /// over the button from its end corner, its first row at the card's top
+  /// edge.
+  static const ChromeMenuLook menuLook = ChromeMenuLook.classic();
+
   /// The dim behind the bottom sheet: black at alpha `0x33`.
   static const Color touchBarrier = Color(0x33000000);
 

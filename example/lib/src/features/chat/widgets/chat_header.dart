@@ -3,14 +3,12 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:chat_scroll_view_example/src/common/widgets/cap_hit_shake.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
-import 'package:chat_scroll_view_example/src/common/widgets/rolling_words_text.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/selection_cap_haptic.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header_motion.dart';
 import 'package:chat_ui/chat_ui.dart' show ConnectionStatusLine;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;
 import 'package:flutter/foundation.dart' show ValueListenable;
-import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/widgets.dart';
 
 /// One button of the header's end pill.
@@ -59,7 +57,7 @@ enum ChatHeaderMode {
 ///   online, [ConnectionStatusLine]) in a pill that takes all the room
 ///   between the back and the end pill, and search and more options at the
 ///   end. The more-options button opens
-///   [menu] growing out of the end pill ([GlassMenuAnchor]), on a tap or a
+///   [menu] growing out of the end pill ([ChromeMenuAnchor]), on a tap or a
 ///   held press that then slides over the rows.
 /// - **Search** ([searchOpen]): the title fades to 0.95 of its size as the
 ///   middle pill stretches over the end pill's room as it narrows away;
@@ -97,6 +95,12 @@ class ChatHeader extends StatefulWidget {
   /// Key of the back button, for a test to tap.
   static const ValueKey<String> backKey = ValueKey<String>('chat-header-back');
 
+  /// The back's glyph: the arrow that turns into the selection's X over
+  /// [ChatHeaderMotion.backMorph].
+  static const ChromeBackGlyph backGlyph = ChromeBackGlyph(
+    motion: ChatHeaderMotion.backMorph,
+  );
+
   /// Key of the search button.
   static const ValueKey<String> searchKey = ValueKey<String>(
     'chat-header-search',
@@ -104,6 +108,10 @@ class ChatHeader extends StatefulWidget {
 
   /// Key of the more-options button.
   static const ValueKey<String> menuKey = ValueKey<String>('chat-header-menu');
+
+  /// What the more-options menu's rows measure: the glass menu's, 5 above
+  /// the first row and below the last.
+  static const ChromeMenuStyle menuStyle = ChromeMenuStyle.glass;
 
   /// Key of the selection's count.
   static const ValueKey<String> countKey = ValueKey<String>(
@@ -145,7 +153,7 @@ class ChatHeader extends StatefulWidget {
   final Widget? searchField;
 
   /// The rows of the more-options menu; no button when empty.
-  final List<GlassMenuEntry> menu;
+  final List<ChromeMenuEntry> menu;
 
   /// Called as the more-options menu opens (true) and once it has gone.
   final ValueChanged<bool>? onMenuOpenChanged;
@@ -176,10 +184,8 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
   late final AnimationController _$search = _controller(widget.searchOpen);
   late final AnimationController _$field = _controller(widget.searchOpen);
   late final AnimationController _$selection = _controller(_selecting);
-  late final AnimationController _$arrow = _controller(_selecting);
   late final AnimationController _$rise = _controller(true);
   late final AnimationController _$end = _controller(true);
-  bool _arrowReturning = false;
   late double _endFrom = _endTarget;
   late double _endTo = _endFrom;
 
@@ -240,8 +246,6 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
     }
     if (wasSelecting != _selecting) {
       _play(_$selection, ChatHeaderMotion.selection, _selecting);
-      _arrowReturning = !_selecting;
-      _play(_$arrow, ChatHeaderMotion.backMorph, _selecting);
       if (_selecting) {
         _selectionRun++;
         _$rise.duration = _scaled(ChatHeaderMotion.actionsRise);
@@ -263,14 +267,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
 
   @override
   void dispose() {
-    for (final controller in [
-      _$search,
-      _$field,
-      _$selection,
-      _$arrow,
-      _$rise,
-      _$end,
-    ]) {
+    for (final controller in [_$search, _$field, _$selection, _$rise, _$end]) {
       controller.dispose();
     }
     super.dispose();
@@ -291,14 +288,6 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
   double get _selectionFactor =>
       ChatHeaderMotion.selection.curve.transform(_$selection.value);
 
-  // Decelerating both ways: turning back runs the curve on the time left.
-  double get _arrowProgress {
-    final curve = ChatHeaderMotion.backMorph.curve;
-    return _arrowReturning
-        ? 1 - curve.transform(1 - _$arrow.value)
-        : curve.transform(_$arrow.value);
-  }
-
   @override
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),
@@ -311,7 +300,6 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
             _$search,
             _$field,
             _$selection,
-            _$arrow,
             _$rise,
             _$end,
           ]),
@@ -344,7 +332,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
           id: _Slot.back,
           child: hasBack && backPresence > 0
               ? GlassSurface(
-                  material: GlassMaterial.button,
+                  material: GlassMaterial.header,
                   cornerRadius: GlassHeaderMetrics.pillHeight / 2,
                   opacity: backPresence,
                   child: IgnorePointer(
@@ -357,9 +345,11 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                         ChatHeaderMode.chat => 'Back',
                       },
                       lone: true,
-                      icon: GlassHeaderBackMorph(
-                        progress: _arrowProgress,
-                        returning: _arrowReturning,
+                      icon: AnimatedChromeGlyph(
+                        glyph: ChatHeader.backGlyph,
+                        state: _selecting
+                            ? ChromeBackGlyphState.close
+                            : ChromeBackGlyphState.back,
                       ),
                       onPressed: _back,
                     ),
@@ -370,7 +360,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
         LayoutId(
           id: _Slot.middle,
           child: const GlassSurface(
-            material: GlassMaterial.button,
+            material: GlassMaterial.header,
             cornerRadius: GlassHeaderMetrics.pillHeight / 2,
             child: SizedBox.expand(),
           ),
@@ -421,11 +411,11 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
   Widget _countOf(BuildContext context, double shown) {
     final palette = ChromeThemeScope.paletteOf(context);
     final text = _count == 1 ? '1 message' : '$_count messages';
-    final count = RollingWordsText(
+    final count = ChromeRollingText(
       key: ChatHeader.countKey,
       text: text,
       motion: ChatHeaderMotion.countRoll,
-      distance: ChatHeaderMotion.countRollDistance,
+      split: ChromeRollingSplit.words,
       style: ChromeTypography.of(context).copyWith(
         fontSize: 18,
         fontWeight: FontWeight.w600,
@@ -454,18 +444,18 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
           key: interactive ? ChatHeader.searchKey : null,
           label: 'Search',
           lone: lone,
-          icon: const Icon(Icons.search_rounded),
+          icon: const ChromeIcon(ChromeIconId.search),
           onPressed: onSearch,
         ),
       if (widget.menu.isNotEmpty)
-        GlassMenuTrigger(
+        ChromeMenuTrigger(
           child: Builder(
             builder: (context) => GlassHeaderButton(
               key: interactive ? ChatHeader.menuKey : null,
               label: 'More options',
               lone: lone,
-              icon: const GlassHeaderDots(),
-              onPressed: () => unawaited(GlassMenuAnchor.of(context).open()),
+              icon: const ChromeIcon(ChromeIconId.more),
+              onPressed: () => unawaited(ChromeMenuAnchor.of(context).open()),
             ),
           ),
         ),
@@ -488,7 +478,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
     )!;
     final chatShown = (1 - selection) * (1 - field);
     final pill = GlassSurface(
-      material: GlassMaterial.button,
+      material: GlassMaterial.header,
       cornerRadius: GlassHeaderMetrics.pillHeight / 2,
       opacity: presence,
       child: ClipRect(
@@ -523,14 +513,21 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
       ),
     );
     if (widget.menu.isEmpty) return pill;
-    return GlassMenuAnchor(
+    return ChromeMenuAnchor(
       entries: () => widget.menu,
       onOpenChanged: widget.onMenuOpenChanged,
       dismissLabel: 'Close menu',
-      content: SizedBox(
-        width: width,
-        height: GlassHeaderMetrics.pillHeight,
-        child: _chatActions(interactive: false),
+      look: GlassMenuLook(
+        // The menu grows out of the end pill in the header's colours,
+        // keeping the menu's own shape and frost.
+        anchorMaterial: GlassMaterial.header,
+        material: GlassMaterial.menu.copyWith(colorRole: GlassColorRole.header),
+        style: ChatHeader.menuStyle,
+        content: SizedBox(
+          width: width,
+          height: GlassHeaderMetrics.pillHeight,
+          child: _chatActions(interactive: false),
+        ),
       ),
       child: pill,
     );

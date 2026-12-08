@@ -275,13 +275,14 @@ void main() {
         ),
       );
       expect(icon.id, ChromeIconId.moveDown);
-      final morph = tester.widget<TweenAnimationBuilder<Offset>>(
+      // The stock glyphs morph in place: one glyph, never two cross-fading.
+      expect(
         find.descendant(
-          of: rowOf(strings.moveDown),
-          matching: find.byType(TweenAnimationBuilder<Offset>),
+          of: find.byWidget(icon),
+          matching: find.byType(CustomPaint),
         ),
+        findsOneWidget,
       );
-      expect(morph.duration, const ChromeMotion.standard().iconMorph.duration);
     });
 
     testWidgets('desktop changes the label at once', (tester) async {

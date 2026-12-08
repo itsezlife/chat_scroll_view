@@ -6,7 +6,6 @@ import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:panel_shell/src/controller/panel_shell_controller.dart';
 import 'package:panel_shell/src/widgets/panel_arrangement.dart';
-import 'package:panel_shell/src/widgets/panel_search_state_icon.dart';
 
 /// How the user leaves search mode, chosen per platform family.
 ///
@@ -68,7 +67,7 @@ enum PanelSearchExit {
 ///
 /// A magnifier that morphs into a progress ring while a search is in flight
 /// and, once a search for a non-empty query has settled, into a back chevron
-/// that clears the query. See [PanelSearchStateIcon].
+/// that clears the query: [searchGlyph], from `chrome_foundation`.
 ///
 /// ## Where it sits
 ///
@@ -137,8 +136,15 @@ class PanelSearchField extends StatefulWidget {
   /// Size of the leading icon.
   static const double iconSize = 24;
 
+  /// The leading icon: the magnifier, the back chevron and the busy arc.
+  static const ChromeSearchGlyph searchGlyph = ChromeSearchGlyph();
+
   /// Size of the clear glyph.
-  static const double clearSize = 20;
+  static const double clearSize = 24;
+
+  /// The clear glyph: a search field's X, its strokes 1.25 on 24. It stays
+  /// an X while a search runs; the leading icon shows that.
+  static const ChromeCloseGlyph clearGlyph = ChromeCloseGlyph.field();
 
   /// Largest text scale the fixed-height pill honours.
   static const double maxTextScale = 1.3;
@@ -308,10 +314,10 @@ class _PanelSearchFieldState extends State<PanelSearchField>
       PanelSearchFieldScope.maybeOf(context)?.exit ??
       PanelSearchExit.forPlatform(defaultTargetPlatform);
 
-  PanelSearchIconState get _leading {
-    if (_shell.searchBusy.value) return PanelSearchIconState.progress;
-    if (_text.text.isNotEmpty && _settled) return PanelSearchIconState.back;
-    return PanelSearchIconState.search;
+  ChromeSearchGlyphState get _leading {
+    if (_shell.searchBusy.value) return ChromeSearchGlyphState.progress;
+    if (_text.text.isNotEmpty && _settled) return ChromeSearchGlyphState.back;
+    return ChromeSearchGlyphState.search;
   }
 
   @override
@@ -360,10 +366,11 @@ class _PanelSearchFieldState extends State<PanelSearchField>
                           children: [
                             _Control(
                               label: strings.panel.clearAction,
-                              onPressed: leading == PanelSearchIconState.back
+                              onPressed: leading == ChromeSearchGlyphState.back
                                   ? _clear
                                   : null,
-                              child: PanelSearchStateIcon(
+                              child: AnimatedChromeGlyph(
+                                glyph: PanelSearchField.searchGlyph,
                                 state: leading,
                                 color: panel.searchIcon,
                                 size: PanelSearchField.iconSize,
@@ -413,8 +420,9 @@ class _PanelSearchFieldState extends State<PanelSearchField>
                                     ? strings.panel.cancelAction
                                     : strings.panel.clearAction,
                                 onPressed: _clear,
-                                child: ChromeIcon(
-                                  ChromeIconId.close,
+                                child: AnimatedChromeGlyph(
+                                  glyph: PanelSearchField.clearGlyph,
+                                  state: ChromeCloseGlyphState.close,
                                   size: PanelSearchField.clearSize,
                                   color: panel.searchIcon,
                                 ),

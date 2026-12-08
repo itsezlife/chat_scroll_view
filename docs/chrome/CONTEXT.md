@@ -65,6 +65,10 @@ _Avoid_: Literal durations in components
 A semantic icon id resolved through the foundation registry; hosts register painters for custom ids.
 _Avoid_: Icon widgets named by shape in composer or tab descriptors
 
+**Morph glyph**:
+A stroke glyph with a closed set of states that morphs between them (back arrow and close X; menu bars and back arrow; magnifier, back chevron and busy arc; close X and busy ring; chevron up and down). One headless state machine runs every family: one state shown, one progress, a family's delay into a state, a spinner that must come round before its state is left, and a change mid-morph that moves on from the frame on screen. A family's look (stroke, measures, timing) is a value; a stock look is its default. A spinner turns only while it is visible.
+_Avoid_: A painter per screen with its own animation controller; a busy spinner swapped in for an icon rather than morphed from it
+
 **Chrome strings**:
 Required scope of grouped, host-provided strings, including plural functions. No production default language.
 _Avoid_: Per-package label classes, hard-coded English defaults
@@ -305,12 +309,24 @@ The composer's floating card on a text selection (`ComposerSelectionMenu`), the 
 _Avoid_: The platform selection menu extended, context menu (alone)
 
 **Pointer menu**:
-The desktop presentation of the composer field's context menu: the reference desktop client's popup list (`PointerMenu` in `chrome_foundation`) opened at the pointer by a secondary click, with Undo, Redo, Cut, Copy, Paste, Delete, a Formatting submenu and Select All, each with a shortcut hint, greyed when it cannot apply and never hidden. It leaves the caret and selection alone, takes focus as a child of the field's node, and is chosen by the composer menu policy (`$Desktop`); the **selection menu** stays for touch.
+The desktop presentation of the composer field's context menu (a component of its own, beside the **chrome menu**): the reference desktop client's popup list (`PointerMenu` in `chrome_foundation`) opened at the pointer by a secondary click, with Undo, Redo, Cut, Copy, Paste, Delete, a Formatting submenu and Select All, each with a shortcut hint, greyed when it cannot apply and never hidden. It leaves the caret and selection alone, takes focus as a child of the field's node, and is chosen by the composer menu policy (`$Desktop`); the **selection menu** stays for touch.
 _Avoid_: Context menu (alone), popup (alone), right-click menu
 
+**Chrome menu**:
+The menu a control opens (`ChromeMenuAnchor`, `ChromeMenu.show` in `chrome_foundation`, [ADR 054](../adr/054-chrome-menu-family.md)): one headless core (entries, one gesture and dismissal policy, the anchored fit, an overlay session with its guards) under a **menu look**. It opens on a tap, or on a press held on the control (`ChromeMenuTrigger`) that slides over the rows and chooses the one it lifts on. Rows are actions, pages (a nested page with a back row), gaps, subheaders and host rows. One row runs per open; a back steps out of a page and then closes it, as Escape does; a press outside closes it and goes no further.
+_Avoid_: Popup menu (alone), overflow menu, a popup route for a control's menu, a menu written into one screen
+
+**Menu look**:
+How a **chrome menu** looks and moves (`ChromeMenuLook`): the **glass menu** or the **classic popup**, or a host's own; each plays its motion preset under the motion scope's speed. An iPhone takes the Android looks and motion.
+_Avoid_: Theme (alone), a second menu implementation per look
+
 **Glass menu**:
-The menu of a control on glass (`GlassMenuAnchor` in `chrome_foundation`, [ADR 052](../adr/052-glass-menu.md)): one glass shape that starts as the control and grows into the menu, then pours back into it. It opens on a tap or on a press held on the control (`GlassMenuTrigger`), which then slides over the rows and chooses the one it lifts on. Hangs below a control at the top, stands above one at the bottom. One row runs per open; a back, Escape or a press outside closes it.
-_Avoid_: Popup menu (alone), overflow menu, a popup route for a glass control
+The glass look of a **chrome menu** (`GlassMenuLook`), for a control on glass: one glass shape that starts as the control and grows into the menu, then pours back into it. Hangs from a control at the top, stands on one at the bottom.
+_Avoid_: Popup menu (alone), a popup route for a glass control
+
+**Classic popup**:
+The card look of a **chrome menu** (`ClassicMenuLook`): a raised card over or beside its control, opening from the corner at the control by the platform's appear motion (the classic reveal on both phones, the context popup where a site names it).
+_Avoid_: Material popup menu, dropdown (alone)
 
 **Composer editable**:
 The composer's one editable: the package `composer_editable`, a patched copy of the framework's text field kept as a patch series over a baseline of the pinned SDK. It supplies the touch gesture matrix, the handle and magnifier motion and the toolbar fade; a host reaches it only through the composer view.

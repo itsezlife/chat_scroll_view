@@ -22,6 +22,7 @@ import 'limits/derive_attach_limits_test.dart' as derive_attach_limits_test;
 import 'page/attach_bar_inset_test.dart' as attach_bar_inset_test;
 import 'page/attach_page_test.dart' as attach_page_test;
 import 'page/attach_tab_bar_test.dart' as attach_tab_bar_test;
+import 'panel/attach_album_menu_test.dart' as attach_album_menu_test;
 import 'panel/attach_panel_test.dart' as attach_panel_test;
 import 'policy/attach_sheet_policy_test.dart' as attach_sheet_policy_test;
 import 'prepare/attach_media_preparation_test.dart'
@@ -61,6 +62,7 @@ void main() {
   group('page/attach_bar_inset_test.dart', attach_bar_inset_test.main);
   group('page/attach_page_test.dart', attach_page_test.main);
   group('page/attach_tab_bar_test.dart', attach_tab_bar_test.main);
+  group('panel/attach_album_menu_test.dart', attach_album_menu_test.main);
   group('panel/attach_panel_test.dart', attach_panel_test.main);
   group('policy/attach_sheet_policy_test.dart', attach_sheet_policy_test.main);
   group(
