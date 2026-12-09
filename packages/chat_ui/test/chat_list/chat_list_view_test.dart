@@ -385,6 +385,23 @@ void main() {
       await tester.pump();
       expect(log.opened, [chatId(1), chatId(2)]);
     });
+
+    testWidgets("a row presses with the platform's ink in the pressed token, "
+        'under its content', (tester) async {
+      await pumpList(tester, cached: [chat(1)]);
+      final ink = tester.widget<ChromeInk>(
+        find.ancestor(
+          of: find.text('Chat 1'),
+          matching: find.byType(ChromeInk),
+        ),
+      );
+      final tokens = ChromeThemeScope.chatListOf(
+        tester.element(find.text('Chat 1')),
+      );
+      expect(ink.color, tokens.pressed);
+      expect(ink.behindChild, isTrue);
+      expect(ink.onTap, isNotNull);
+    });
   });
 
   group('fit', () {

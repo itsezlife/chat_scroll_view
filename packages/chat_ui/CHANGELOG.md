@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- A chat list row presses with `ChromeInk` (the platform's ripple or
+  highlight in the `pressed` token, under the row's content) instead of a
+  flat fill while the finger is down.
 - `ChatListView.padding`: room kept around the rows inside the scroll view
   (a host's glass header and the safe insets), which the rows scroll under.
   Zero by default: existing hosts see no change.

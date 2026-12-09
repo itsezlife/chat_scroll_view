@@ -114,13 +114,6 @@ class ChatListCell extends StatefulWidget {
 }
 
 class _ChatListCellState extends State<ChatListCell> {
-  bool _pressed = false;
-
-  void _press(bool pressed) {
-    if (_pressed == pressed) return;
-    setState(() => _pressed = pressed);
-  }
-
   @override
   Widget build(BuildContext context) {
     final style = widget.style;
@@ -202,20 +195,17 @@ class _ChatListCellState extends State<ChatListCell> {
       button: widget.onTap != null,
       label: widget.semanticLabel,
       excludeSemantics: true,
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTapDown: widget.onTap == null ? null : (_) => _press(true),
-        onTapUp: widget.onTap == null ? null : (_) => _press(false),
-        onTapCancel: widget.onTap == null ? null : () => _press(false),
-        onTap: widget.onTap,
-        child: ColoredBox(
-          color: tokens.background,
+      child: ColoredBox(
+        color: tokens.background,
+        // The platform's press feedback, under the row's content.
+        child: ChromeInk(
+          color: tokens.pressed,
+          onTap: widget.onTap,
+          behindChild: true,
           child: SizedBox(
             height: extent,
             child: Stack(
               children: [
-                if (_pressed)
-                  Positioned.fill(child: ColoredBox(color: tokens.pressed)),
                 PositionedDirectional(
                   start: style.avatarStart,
                   top: (extent - 1 - style.avatarSize) / 2,
