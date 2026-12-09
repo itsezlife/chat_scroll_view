@@ -2442,13 +2442,21 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                       subtitle: _headerSubtitle,
                       status: widget.dependencies.connection.status,
                       avatarColor: widget.avatarColor,
-                      onTitleTap: ChatPreviewScope.maybeOf(context)?.openInfo,
+                      saved: widget.kind == ChatKind.savedMessages,
+                      // Only a site that opens the info takes the title's
+                      // tap; else the tap opens the chat fully.
+                      onTitleTap: switch (ChatPreviewScope.maybeOf(context)) {
+                        final preview? when preview.onOpenInfo != null =>
+                          preview.openInfo,
+                        _ => null,
+                      },
                     )
                   : ChatHeader(
                       title: widget.title,
                       subtitle: _headerSubtitle,
                       status: widget.dependencies.connection.status,
                       avatarColor: widget.avatarColor,
+                      saved: widget.kind == ChatKind.savedMessages,
                       onBack: _headerBack,
                       backInChat:
                           ModalRoute.of(context)?.impliesAppBarDismissal ??
@@ -2720,7 +2728,9 @@ class _ChatSideControlsHost extends StatelessWidget {
           searchUpEnabled: slice.index > 0,
           searchDownEnabled:
               slice.hitCount > 0 && slice.index < slice.hitCount - 1,
-          pageDown: pageDown,
+          // In a preview the page-down keeps its taps: a press on it
+          // scrolls the chat, it does not open the chat fully.
+          pageDown: PeekKeepsTap(child: pageDown),
         ),
       ),
     );

@@ -6,6 +6,27 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (chat preview from the list)
+
+- `PeekKeepsTap`: a control in a peek's content claims its presses, and
+  the card frame counts no tap toward expanding for them (a chat card's
+  page-down scrolls the chat; before, its press also opened the chat
+  fully). `PeekKeepsTap.scope` / `PeekTapClaims` for a site's own frame.
+- Chrome icons `unpin`, `mute`, `unmute`, `archive`, `unarchive`,
+  `markRead`, `markUnread`, `saved` (Lucide `pin-off`, `bell-off`, `bell`,
+  `archive`, `archive-restore`, `message-square-check`,
+  `message-square-dot`, `bookmark`, vendored and subset from the pinned
+  release). The glyph generator breaks a long name as `dart format` does.
+- `ChatListTokens.savedAvatarTop` / `savedAvatarBottom`: the saved chat's
+  avatar gradient (light blue to blue by default, on every palette).
+- `ChatListActionStrings.pinned` / `unpinned`: the notices after pinning
+  or unpinning chats (English and Russian presets).
+
+### Fixed
+
+- A peek that ended at once (an expand, a cancel) left its
+  `PeekController.isOpen` true, so a host's back thought a peek was up.
+
 ### Added (chat list commands)
 
 - `ChromeAlert` takes optional slots, its API otherwise unchanged:

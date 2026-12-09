@@ -31,7 +31,8 @@ enum ChatListTapOutcome {
 /// opens it through [onOpen], one at a time ([ChatListOpenGuard]: a tap
 /// while an open runs is ignored; an open answering a future keeps the
 /// guard until it completes, one answering at once until the end of the
-/// frame). [openArchive] opens the archive through [onOpenArchive] under the
+/// frame). [openWith] opens a chat another way under the same guard (a
+/// preview expanding). [openArchive] opens the archive through [onOpenArchive] under the
 /// same guard.
 ///
 /// ## Selection
@@ -130,6 +131,23 @@ final class ChatListController {
     final ran = _$guard.run(() {
       _notify(_$openListeners, chat);
       return onOpen?.call(chat);
+    });
+    return ran ? ChatListTapOutcome.opened : ChatListTapOutcome.busy;
+  }
+
+  /// Opens [chat] by [open] in place of [onOpen], under the same guard and
+  /// heard by the same open listeners: a chat preview expanding into the
+  /// full chat is the one open in flight. Nothing while an open runs
+  /// ([ChatListTapOutcome.busy]) or selection is on
+  /// ([ChatListTapOutcome.ignored]).
+  ChatListTapOutcome openWith(
+    ChatSummary chat,
+    FutureOr<void> Function() open,
+  ) {
+    if (_$disposed || selecting) return ChatListTapOutcome.ignored;
+    final ran = _$guard.run(() {
+      _notify(_$openListeners, chat);
+      return open();
     });
     return ran ? ChatListTapOutcome.opened : ChatListTapOutcome.busy;
   }

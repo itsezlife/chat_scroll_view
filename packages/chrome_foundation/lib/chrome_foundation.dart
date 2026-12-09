@@ -93,6 +93,7 @@ export 'src/motion/spoiler_particle_motion.dart';
 export 'src/palette/chrome_contrast.dart';
 export 'src/palette/chrome_palette.dart';
 export 'src/peek/peek_card_frame.dart';
+export 'src/peek/peek_keeps_tap.dart';
 export 'src/peek/peek_policy.dart';
 export 'src/peek/peek_session.dart';
 export 'src/sheet/chrome_sheet_pull.dart';

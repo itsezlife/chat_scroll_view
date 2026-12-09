@@ -5,7 +5,7 @@ import 'package:chat_scroll_view_example/src/common/widgets/cap_hit_shake.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/selection_cap_haptic.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header_motion.dart';
-import 'package:chat_ui/chat_ui.dart' show ConnectionStatusLine;
+import 'package:chat_ui/chat_ui.dart' show ChatAvatar, ConnectionStatusLine;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -91,6 +91,7 @@ class ChatHeader extends StatefulWidget {
     this.selectionCapHits,
     this.onTitleTap,
     this.underStatusBar = true,
+    this.saved = false,
     super.key,
   });
 
@@ -104,6 +105,7 @@ class ChatHeader extends StatefulWidget {
     required this.avatarColor,
     this.subtitle,
     this.onTitleTap,
+    this.saved = false,
     super.key,
   }) : onBack = null,
        backInChat = false,
@@ -164,6 +166,10 @@ class ChatHeader extends StatefulWidget {
 
   /// The fill of the avatar behind the title's first letter.
   final Color avatarColor;
+
+  /// Whether the chat is the user's own saved chat: its avatar is the
+  /// bookmark on the saved gradient (the chat list's), not a letter.
+  final bool saved;
 
   /// The header's back, in every mode; completes with whether it left the
   /// page. No back button when null.
@@ -416,15 +422,21 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                   titleShown,
                 ),
                 alignment: AlignmentDirectional.centerStart,
-                child: GestureDetector(
-                  key: ChatHeader.titleKey,
-                  behavior: HitTestBehavior.opaque,
-                  onTap: widget.onTitleTap,
-                  child: _ChatTitle(
-                    title: widget.title,
-                    subtitle: widget.subtitle,
-                    status: widget.status,
-                    avatarColor: widget.avatarColor,
+                // In a preview the title's tap is its own (the chat's
+                // info), not the card's tap that opens the chat fully.
+                child: PeekKeepsTap(
+                  enabled: widget.onTitleTap != null,
+                  child: GestureDetector(
+                    key: ChatHeader.titleKey,
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onTitleTap,
+                    child: _ChatTitle(
+                      title: widget.title,
+                      subtitle: widget.subtitle,
+                      status: widget.status,
+                      avatarColor: widget.avatarColor,
+                      saved: widget.saved,
+                    ),
                   ),
                 ),
               ),
@@ -829,6 +841,7 @@ class _ChatTitle extends StatelessWidget {
     required this.subtitle,
     required this.status,
     required this.avatarColor,
+    required this.saved,
   });
 
   /// The avatar's diameter, 2 in from the pill's edge.
@@ -847,6 +860,7 @@ class _ChatTitle extends StatelessWidget {
   final String? subtitle;
   final ValueListenable<ConnectionStatus> status;
   final Color avatarColor;
+  final bool saved;
 
   @override
   Widget build(BuildContext context) {
@@ -864,23 +878,31 @@ class _ChatTitle extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: [
           ExcludeSemantics(
-            child: Container(
-              width: avatarSize,
-              height: avatarSize,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: avatarColor,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                initial,
-                style: base.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFFFFFFFF),
-                ),
-              ),
-            ),
+            child: saved
+                ? ChatAvatar(
+                    chat: title,
+                    title: title,
+                    size: avatarSize,
+                    saved: true,
+                    savedIconSize: ChatAvatar.headerSavedIconSize,
+                  )
+                : Container(
+                    width: avatarSize,
+                    height: avatarSize,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: avatarColor,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Text(
+                      initial,
+                      style: base.copyWith(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFFFFFFF),
+                      ),
+                    ),
+                  ),
           ),
           const SizedBox(width: titleGap),
           Flexible(

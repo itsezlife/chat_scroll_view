@@ -407,6 +407,12 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
           ? 'Чат возвращён из архива.'
           : '$count ${RussianPlural.wordOf(count, 'чат', 'чата', 'чатов')} возвращено из архива.',
       pinLimitReached: 'Больше нельзя закрепить чаты наверху списка.',
+      pinned: (count) => count == 1
+          ? 'Чат закреплён'
+          : '$count ${RussianPlural.wordOf(count, 'чат', 'чата', 'чатов')} закреплено',
+      unpinned: (count) => count == 1
+          ? 'Чат откреплён'
+          : '$count ${RussianPlural.wordOf(count, 'чат', 'чата', 'чатов')} откреплено',
       notifications: 'Уведомления',
       muteForHours: (hours, {asDuration = false}) {
         final duration =

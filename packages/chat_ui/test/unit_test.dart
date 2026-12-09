@@ -13,6 +13,8 @@ import 'chat_list/chat_delete_dialog_test.dart'
 import 'chat_list/chat_list_date_test.dart' as chat_list_chat_list_date_test;
 import 'chat_list/chat_list_preview_line_test.dart'
     as chat_list_chat_list_preview_line_test;
+import 'chat_list/chat_list_preview_test.dart'
+    as chat_list_chat_list_preview_test;
 import 'chat_list/chat_list_preview_text_test.dart'
     as chat_list_chat_list_preview_text_test;
 import 'chat_list/chat_list_view_test.dart' as chat_list_chat_list_view_test;
@@ -44,6 +46,10 @@ void main() {
     chat_list_chat_delete_dialog_test.main,
   );
   group('chat_list_chat_list_date_test', chat_list_chat_list_date_test.main);
+  group(
+    'chat_list_chat_list_preview_test',
+    chat_list_chat_list_preview_test.main,
+  );
   group(
     'chat_list_chat_list_preview_line_test',
     chat_list_chat_list_preview_line_test.main,

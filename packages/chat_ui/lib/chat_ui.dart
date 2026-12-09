@@ -29,6 +29,10 @@
 /// builds no composer, takes no message gesture and marks nothing read
 /// (`ChatReadGate`: the app shown, the route current, not in preview).
 ///
+/// A long press on a row's avatar shows the chat in a card over the list
+/// (`ChatListPreview`, on the peek core), its menu of the chat's actions
+/// under it; opening it fully keeps the same screen.
+///
 /// The chat list's actions on whole chats ask before a delete
 /// (`ChatDeleteDialog`, per kind of chat) and offer the mute durations
 /// (`ChatMuteChoices`).
@@ -40,6 +44,7 @@ export 'src/chat_list/chat_list_cell.dart';
 export 'src/chat_list/chat_list_cell_style.dart';
 export 'src/chat_list/chat_list_date.dart';
 export 'src/chat_list/chat_list_marks.dart';
+export 'src/chat_list/chat_list_preview.dart';
 export 'src/chat_list/chat_list_preview_line.dart';
 export 'src/chat_list/chat_list_preview_markdown.dart';
 export 'src/chat_list/chat_list_preview_text.dart';

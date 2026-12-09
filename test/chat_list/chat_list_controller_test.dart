@@ -76,6 +76,39 @@ void main() {
   });
 
   group('opening', () {
+    test('openWith runs another open under the same guard', () async {
+      final running = Completer<void>();
+      final opened = <int>[];
+      final heard = <ChatSummary>[];
+      final controller = ChatListController(onOpen: (_) => opened.add(0))
+        ..addOpenListener(heard.add);
+      var expands = 0;
+      expect(
+        controller.openWith(chat(1), () {
+          expands++;
+          return running.future;
+        }),
+        ChatListTapOutcome.opened,
+      );
+      expect(controller.activate(chat(2)), ChatListTapOutcome.busy);
+      expect(
+        controller.openWith(chat(1), () => expands++),
+        ChatListTapOutcome.busy,
+      );
+      expect(expands, 1);
+      expect(opened, isEmpty, reason: 'onOpen is not the way it opened');
+      expect(heard, [chat(1)]);
+      running.complete();
+      await Future<void>.delayed(Duration.zero);
+      expect(controller.opening, isFalse);
+      controller.hold(chat(3));
+      expect(
+        controller.openWith(chat(1), () => expands++),
+        ChatListTapOutcome.ignored,
+        reason: 'not while selecting',
+      );
+    });
+
     test('a burst of taps while an open runs opens once', () async {
       final running = Completer<void>();
       final opened = <CachedChatId>[];

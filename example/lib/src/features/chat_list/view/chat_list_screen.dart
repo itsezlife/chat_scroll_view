@@ -27,7 +27,10 @@ import 'package:chat_ui/chat_ui.dart'
     show
         ChatDeleteDialog,
         ChatDeletePrompt,
+        ChatListPreview,
         ChatListView,
+        ChatPreviewAction,
+        ChatPreviewMenu,
         ChatMuteChoices,
         ConnectionStatusLine,
         HeldOpen;
@@ -36,7 +39,8 @@ import 'package:collection/collection.dart';
 import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatList, ChatMute, ChatSummary, ConnectionStatus;
-import 'package:flutter/foundation.dart' show ValueListenable;
+import 'package:flutter/foundation.dart'
+    show TargetPlatform, ValueListenable, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 /// The page a chat is opened from: a list of chats, each pushing [chat] with
@@ -75,6 +79,13 @@ import 'package:flutter/material.dart';
 /// shows in the list at once, before the server has it. A tap on the title
 /// scrolls the list to the top; opening a chat marked unread takes the mark
 /// off.
+///
+/// A long press on a row's avatar shows the chat in a card over the list
+/// ([ChatListPreview], one at a time through [peeks]): the chat as it
+/// opens, read only and marking nothing read, the menu under it (read or
+/// unread, pin, mute, delete; archive too on iOS). A row closes the card
+/// and then does its command, with its notice on the list; a tap on the
+/// card opens the same chat fully, as it is.
 class ChatListScreen extends StatefulWidget {
   /// Lists [entries]; a tap pushes [chat].
   const ChatListScreen({
@@ -86,8 +97,13 @@ class ChatListScreen extends StatefulWidget {
     this.unsentStatusOf,
     this.unsentChanges,
     this.actionLog,
+    this.peeks,
     super.key,
   });
+
+  /// The app's peeks (one at a time, the one blur setting); null gives the
+  /// list its own.
+  final PeekController? peeks;
 
   /// Where the chat list's commands go (the outbox's action log); null
   /// shows no command on the selection.
@@ -224,6 +240,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
   /// selection's actions do nothing more until it is answered.
   bool _asking = false;
 
+  /// The list's own peeks when the app gives none.
+  PeekController? _ownPeeks;
+
+  /// The chat preview from a row's avatar; with account sync only.
+  ChatListPreview? _preview;
+
   @override
   void initState() {
     super.initState();
@@ -245,6 +267,20 @@ class _ChatListScreenState extends State<ChatListScreen> {
         );
         _stopSettling = log.follow(_local);
       }
+      _preview = ChatListPreview(
+        peeks: widget.peeks ?? (_ownPeeks = PeekController()),
+        menu: defaultTargetPlatform == TargetPlatform.iOS
+            ? ChatPreviewMenu.$IOS
+            : ChatPreviewMenu.$Android,
+        chat: (context, summary) => widget.chat(context, _entryOf(summary)),
+        onAction: _onPreviewAction,
+        onExpand: (summary, screen) async {
+          _commands?.clearUnreadMark(summary.chat);
+          await Navigator.of(
+            context,
+          ).push(ChatPageRoute<void>.expanded(builder: (_) => screen));
+        },
+      );
       unawaited(data.load());
     }
   }
@@ -259,6 +295,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   @override
   void dispose() {
     _stopSettling?.call();
+    _ownPeeks?.dispose();
     _controller?.dispose();
     _data?.dispose();
     _local.dispose();
@@ -303,6 +340,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
       dataSource: data,
       controller: controller,
       padding: _padding(context),
+      preview: _commands == null ? null : _preview,
+      actionPolicy: _policy,
       deliveryOf: switch (widget.unsentStatusOf) {
         final unsentOf? => (summary) => switch (unsentOf(summary.chat.value)) {
           OutgoingStatus$Failed() => ChatDeliveryMark.failed,
@@ -402,8 +441,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
               key: ChatListScreen.actionKey('delete'),
               label: strings.delete,
               icon: const ChromeIcon(ChromeIconId.delete),
-              onPressed: () =>
-                  unawaited(_delete(context, commands, controller, summaries)),
+              onPressed: () => unawaited(
+                _delete(
+                  context,
+                  commands,
+                  summaries,
+                  onConfirmed: controller.clearSelection,
+                ),
+              ),
             ),
             ChromeMenuAnchor(
               look: const GlassMenuLook(),
@@ -417,8 +462,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
                           : Icons.unarchive_outlined,
                     ),
                     label: archive ? strings.archive : strings.unarchive,
-                    onSelected: () =>
-                        _archive(context, commands, controller, archive),
+                    onSelected: () {
+                      final chats = {...controller.selected};
+                      controller.clearSelection();
+                      _archive(context, commands, chats, archive: archive);
+                    },
                   ),
                 ChromeMenuEntry.action(
                   id: 'read',
@@ -457,6 +505,55 @@ class _ChatListScreenState extends State<ChatListScreen> {
         ],
       ),
     );
+  }
+
+  // A preview's menu row, after the card started to go: the command on
+  // its chat, its notice on the list (as the selection's).
+  void _onPreviewAction(
+    BuildContext context,
+    ChatSummary chat,
+    ChatPreviewAction action,
+  ) {
+    final commands = _commands;
+    if (commands == null || !mounted) return;
+    final strings = ChromeStringsScope.chatListOf(context).actions;
+    final bulletins = BulletinScope.of(context);
+    final chats = {chat.chat};
+    switch (action) {
+      case ChatPreviewAction.markRead:
+        commands.markRead(chats);
+      case ChatPreviewAction.markUnread:
+        commands.markUnread(chats);
+      case ChatPreviewAction.pin || ChatPreviewAction.unpin:
+        final pin = action == ChatPreviewAction.pin;
+        bulletins.show(
+          ChatBulletins.notice(switch (commands.setPinned(chats, pinned: pin)) {
+            ChatListCommandResult$PinLimit() => strings.pinLimitReached,
+            ChatListCommandResult$Done() =>
+              pin ? strings.pinned(1) : strings.unpinned(1),
+          }),
+        );
+      case ChatPreviewAction.mute || ChatPreviewAction.unmute:
+        final mute = action == ChatPreviewAction.mute;
+        commands.setMuted(
+          chats,
+          mute ? ChatMute.forever : const ChatMute.off(),
+        );
+        bulletins.show(
+          ChatBulletins.notice(
+            mute ? strings.notificationsMuted : strings.notificationsUnmuted,
+          ),
+        );
+      case ChatPreviewAction.archive || ChatPreviewAction.unarchive:
+        _archive(
+          context,
+          commands,
+          chats,
+          archive: action == ChatPreviewAction.archive,
+        );
+      case ChatPreviewAction.delete:
+        unawaited(_delete(context, commands, [chat]));
+    }
   }
 
   List<ChatSummary> _selectedSummaries(ChatListController controller) => [
@@ -526,17 +623,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
-  // Archives or unarchives the selection, with an Undo.
+  // Archives or unarchives [chats], with an Undo.
   void _archive(
     BuildContext context,
     ChatListCommands commands,
-    ChatListController controller,
-    bool archive,
-  ) {
+    Set<CachedChatId> chats, {
+    required bool archive,
+  }) {
     final strings = ChromeStringsScope.chatListOf(context).actions;
-    final chats = {...controller.selected};
     commands.setArchived(chats, archived: archive);
-    controller.clearSelection();
     BulletinScope.of(context).show(
       Bulletin(
         message: archive
@@ -555,9 +650,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
   Future<void> _delete(
     BuildContext context,
     ChatListCommands commands,
-    ChatListController controller,
-    List<ChatSummary> summaries,
-  ) async {
+    List<ChatSummary> summaries, {
+    VoidCallback? onConfirmed,
+  }) async {
     if (_asking || summaries.isEmpty) return;
     final strings = ChromeStringsScope.chatListOf(context).actions;
     final bulletins = BulletinScope.of(context);
@@ -568,7 +663,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
     _asking = false;
     if (answer == null || !mounted) return;
-    controller.clearSelection();
+    onConfirmed?.call();
     final deletions = [
       for (final MapEntry(key: chat, value: how) in answer.entries)
         commands.deleteChat(chat.chat, how),

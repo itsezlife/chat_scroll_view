@@ -35,8 +35,13 @@ class ChatListRowCell extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.selected = false,
+    this.saved = false,
     super.key,
   });
+
+  /// Whether the chat is the user's own saved chat: its avatar is the
+  /// bookmark on the saved gradient, never the host's picture.
+  final bool saved;
 
   /// What the row shows.
   final ChatListRow row;
@@ -81,6 +86,7 @@ class ChatListRowCell extends StatelessWidget {
       title: summary.title,
       size: style.avatarSize,
       textSize: style.avatarTextSize,
+      saved: saved,
     );
     final badges = ChatListBadges(
       unread: row.unreadCount,
@@ -95,13 +101,13 @@ class ChatListRowCell extends StatelessWidget {
       avatar: ChatListSelectedCheck(
         selected: selected,
         child: switch (avatarBuilder) {
-          final build? => build(
+          final build? when !saved => build(
             context,
             summary.chat,
             summary.avatarVersion,
             placeholder,
           ),
-          null => placeholder,
+          _ => placeholder,
         },
       ),
       title: summary.title,

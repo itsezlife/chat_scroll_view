@@ -84,7 +84,11 @@ base class PeekController {
     void onOpen() {
       if (session.isOpen.value) return;
       session.isOpen.removeListener(onOpen);
-      if (!identical(_$session, session)) return;
+      // A newer peek took over: it says whether one is up. A peek that
+      // ends at once (an expand, a cancel) may have let go of the
+      // controller already, as its phase went idle first.
+      final current = _$session;
+      if (current != null && !identical(current, session)) return;
       if (!_$disposed) _$open.value = false;
     }
 
