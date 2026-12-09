@@ -1,7 +1,7 @@
 import 'package:chrome_foundation/src/icons/chrome_icon_id.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_painter.dart';
+import 'package:chrome_foundation/src/icons/lucide/lucide_icons.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart' show Icons;
 
 /// The **chrome icon** registry: semantic id to painter.
 ///
@@ -14,39 +14,65 @@ final class ChromeIconRegistry {
   /// A registry holding exactly [painters].
   const ChromeIconRegistry(this._painters);
 
-  /// The glyph drawn for an id with no registration.
+  /// The glyph drawn for an id with no registration: a plain circle, a
+  /// glyph of the stock font, so it morphs with the stock icons.
   static const ChromeIconPainter fallback = ChromeIconPainter.font(
-    Icons.circle_outlined,
+    LucideIcons.circle,
   );
 
-  /// The chrome's own icons.
+  /// The chrome's own icons: glyphs of the Lucide icon font (ISC licence),
+  /// which this package bundles. Being font glyphs, any two of them morph
+  /// into each other (the emoji and keyboard toggle among them) as filled
+  /// outlines: a contour without a partner shrinks to a point within the
+  /// morph, so nothing of the old icon outlives it.
   static const ChromeIconRegistry stock = ChromeIconRegistry({
-    ChromeIconId.emoji: ChromeIconPainter.font(Icons.emoji_emotions_outlined),
-    ChromeIconId.keyboard: ChromeIconPainter.font(Icons.keyboard_alt_outlined),
-    ChromeIconId.stickers: ChromeIconPainter.font(Icons.sticky_note_2_outlined),
-    ChromeIconId.gif: ChromeIconPainter.font(Icons.gif_box_outlined),
-    ChromeIconId.send: ChromeIconPainter.font(Icons.send_rounded),
-    ChromeIconId.confirm: ChromeIconPainter.font(Icons.check_rounded),
-    ChromeIconId.voice: ChromeIconPainter.font(Icons.mic_none_rounded),
-    ChromeIconId.attach: ChromeIconPainter.font(Icons.attach_file_rounded),
-    ChromeIconId.addPhoto: ChromeIconPainter.font(
-      Icons.add_photo_alternate_rounded,
-    ),
-    ChromeIconId.search: ChromeIconPainter.font(Icons.search_rounded),
-    ChromeIconId.close: ChromeIconPainter.font(Icons.close_rounded),
-    ChromeIconId.backspace: ChromeIconPainter.font(Icons.backspace_outlined),
-    ChromeIconId.reply: ChromeIconPainter.font(Icons.reply_rounded),
-    ChromeIconId.edit: ChromeIconPainter.font(Icons.edit_rounded),
-    ChromeIconId.lock: ChromeIconPainter.font(Icons.lock_outline_rounded),
-    ChromeIconId.moveUp: ChromeIconPainter.font(
-      Icons.vertical_align_top_rounded,
-    ),
-    ChromeIconId.moveDown: ChromeIconPainter.font(
-      Icons.vertical_align_bottom_rounded,
-    ),
-    ChromeIconId.enlarge: ChromeIconPainter.font(Icons.open_in_full_rounded),
-    ChromeIconId.shrink: ChromeIconPainter.font(Icons.close_fullscreen_rounded),
-    ChromeIconId.delete: ChromeIconPainter.font(Icons.delete_outline_rounded),
+    ChromeIconId.emoji: ChromeIconPainter.font(LucideIcons.smile),
+    ChromeIconId.keyboard: ChromeIconPainter.font(LucideIcons.keyboard),
+    ChromeIconId.stickers: ChromeIconPainter.font(LucideIcons.sticker),
+    // An image that plays: the animated-image page.
+    ChromeIconId.gif: ChromeIconPainter.font(LucideIcons.imagePlay),
+    ChromeIconId.send: ChromeIconPainter.font(LucideIcons.sendHorizontal),
+    ChromeIconId.confirm: ChromeIconPainter.font(LucideIcons.check),
+    ChromeIconId.voice: ChromeIconPainter.font(LucideIcons.mic),
+    ChromeIconId.attach: ChromeIconPainter.font(LucideIcons.paperclip),
+    ChromeIconId.addPhoto: ChromeIconPainter.font(LucideIcons.imagePlus),
+    ChromeIconId.search: ChromeIconPainter.font(LucideIcons.search),
+    ChromeIconId.close: ChromeIconPainter.font(LucideIcons.x),
+    // Lucide's `delete` is the backspace key.
+    ChromeIconId.backspace: ChromeIconPainter.font(LucideIcons.delete),
+    ChromeIconId.reply: ChromeIconPainter.font(LucideIcons.reply),
+    ChromeIconId.edit: ChromeIconPainter.font(LucideIcons.pencil),
+    ChromeIconId.lock: ChromeIconPainter.font(LucideIcons.lock),
+    ChromeIconId.moveUp: ChromeIconPainter.font(LucideIcons.arrowUpToLine),
+    ChromeIconId.moveDown: ChromeIconPainter.font(LucideIcons.arrowDownToLine),
+    ChromeIconId.enlarge: ChromeIconPainter.font(LucideIcons.maximize2),
+    ChromeIconId.shrink: ChromeIconPainter.font(LucideIcons.minimize2),
+    ChromeIconId.delete: ChromeIconPainter.font(LucideIcons.trash2),
+    ChromeIconId.back: ChromeIconPainter.font(LucideIcons.arrowLeft),
+    ChromeIconId.more: ChromeIconPainter.font(LucideIcons.ellipsisVertical),
+    // The mirror of reply's curved arrow.
+    ChromeIconId.forward: ChromeIconPainter.font(LucideIcons.forward),
+    ChromeIconId.share: ChromeIconPainter.font(LucideIcons.share),
+    ChromeIconId.save: ChromeIconPainter.font(LucideIcons.download),
+    ChromeIconId.settings: ChromeIconPainter.font(LucideIcons.settings),
+    ChromeIconId.play: ChromeIconPainter.font(LucideIcons.play),
+    ChromeIconId.pause: ChromeIconPainter.font(LucideIcons.pause),
+    ChromeIconId.copy: ChromeIconPainter.font(LucideIcons.copy),
+    ChromeIconId.link: ChromeIconPainter.font(LucideIcons.link),
+    ChromeIconId.code: ChromeIconPainter.font(LucideIcons.code),
+    ChromeIconId.favourite: ChromeIconPainter.font(LucideIcons.star),
+    ChromeIconId.unfavourite: ChromeIconPainter.font(LucideIcons.starOff),
+    ChromeIconId.pin: ChromeIconPainter.font(LucideIcons.pin),
+    ChromeIconId.retry: ChromeIconPainter.font(LucideIcons.refreshCw),
+    ChromeIconId.select: ChromeIconPainter.font(LucideIcons.circleCheck),
+    ChromeIconId.selectUpTo: ChromeIconPainter.font(LucideIcons.listChecks),
+    ChromeIconId.deselect: ChromeIconPainter.font(LucideIcons.circleX),
+    ChromeIconId.selectText: ChromeIconPainter.font(LucideIcons.textCursor),
+    ChromeIconId.log: ChromeIconPainter.font(LucideIcons.scrollText),
+    ChromeIconId.saveImage: ChromeIconPainter.font(LucideIcons.imageDown),
+    ChromeIconId.saveAs: ChromeIconPainter.font(LucideIcons.save),
+    ChromeIconId.folder: ChromeIconPainter.font(LucideIcons.folderOpen),
+    ChromeIconId.image: ChromeIconPainter.font(LucideIcons.image),
   });
 
   final Map<ChromeIconId, ChromeIconPainter> _painters;

@@ -18,7 +18,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_serv
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
-import 'package:chrome_foundation/chrome_foundation.dart' show GlassMenuRow;
+import 'package:chrome_foundation/chrome_foundation.dart' show ChromeMenuRow;
 import 'package:chrome_foundation/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -204,7 +204,7 @@ void main() {
 
     await tester.tap(find.byKey(ChatHeader.menuKey));
     await settle(tester);
-    await tester.tap(find.byKey(GlassMenuRow.keyOf('debug')));
+    await tester.tap(find.byKey(ChromeMenuRow.keyOf('debug')));
     await settle(tester);
     await tester.tap(
       find.byKey(ChatDebugSheet.toolKey(ChatDebugToolId.outbox)),

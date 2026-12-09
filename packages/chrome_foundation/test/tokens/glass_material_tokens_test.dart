@@ -1,4 +1,5 @@
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/src/glass/glass_style.dart';
 import 'package:flutter/painting.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -51,6 +52,36 @@ void main() {
       expect(dark.strokeTop, const Color(0x20FFFFFF));
       expect(dark.strokeBottom, const Color(0x14FFFFFF));
       expect(dark.shadow.a, 0);
+    });
+
+    test('a header tints the surface under a faint shadow, lighter than a '
+        "floating button's", () {
+      final light = GlassMaterialTokens.fromPalette(
+        const ChromePalette.light(),
+      );
+      final dark = GlassMaterialTokens.fromPalette(const ChromePalette.dark());
+      expect(light.header.tint, const Color(0xFFFFFFFF));
+      expect(light.header.strokeTop, const Color(0xFFFFFFFF));
+      expect(light.header.strokeBottom, const Color(0xFFFFFFFF));
+      expect(light.header.shadow, const Color(0x20000000));
+      expect(light.header.shadow.a, lessThan(light.button.shadow.a));
+      expect(dark.header.tint, const Color(0xFF20242A));
+      expect(dark.header.strokeTop, const Color(0x20FFFFFF));
+      expect(dark.header.strokeBottom, const Color(0x14FFFFFF));
+      expect(dark.header.shadow.a, 0);
+      expect(light.colorsOf(GlassMaterial.header), light.header);
+      // Under the frosted finish it shows the backdrop as a button does.
+      final style = GlassStyle.resolve(
+        material: GlassMaterial.header,
+        colors: light.header,
+        cornerRadius: 23,
+        finish: GlassFinish.frosted,
+      );
+      expect(style.fill, const Color(0xFFFFFFFF).withValues(alpha: 0.76));
+      expect(style.blurRadius, GlassStyle.frostedBlurRadius);
+      expect(style.backdropSaturation, 3);
+      expect(style.shadowBlur, 1);
+      expect(style.strokeWidthTop, 0.55);
     });
   });
 

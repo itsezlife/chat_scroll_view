@@ -6,6 +6,21 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- The Gallery page's album switcher opens its list in the sheet's classic
+  chrome menu (`AttachMenu.presentAlbums`, through the library picker's
+  `albumMenu` seam): dropped from the switcher at its start, a row per album
+  with its 30 cover, its name and its count, by a tap or by a press slid
+  down out of the switcher and lifted on an album. Before, it was mpx's own
+  list in a pushed route.
+
+- The sheet's menus (the send button's held menu, the overflow menu, the
+  confirm box's menus) are the classic chrome menu instead of a pushed route
+  of plain rows: the send menu stands above the button and opens as the
+  context popup over a light dim, the others drop over their control. A
+  row runs as the menu starts to close (it ran after the close), and its
+  key is `ChromeMenuRow.keyOf('attach-menu-<id>')` (it was
+  `ValueKey('attach-menu-<id>')`). `AttachMenu.show` takes a `look`.
+
 - The Gallery's camera cell and the capture surface turn with the
   interface through the whole open: a camera opened in landscape stands
   upright after a turn to portrait, the half turns between the two

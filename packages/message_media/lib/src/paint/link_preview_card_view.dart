@@ -465,21 +465,20 @@ class _EnlargeGlyph extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size size) {
-    final paint = Paint()
-      ..color = const Color(0xFFFFFFFF)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.6
-      ..strokeCap = StrokeCap.round;
     final inset = size.shortestSide * 0.3;
     final a = Offset(inset, size.height - inset);
     final b = Offset(size.width - inset, inset);
     final arm = size.shortestSide * 0.18;
-    canvas
-      ..drawLine(a, b, paint)
-      ..drawLine(b, b + Offset(-arm, 0), paint)
-      ..drawLine(b, b + Offset(0, arm), paint)
-      ..drawLine(a, a + Offset(arm, 0), paint)
-      ..drawLine(a, a + Offset(0, -arm), paint);
+    // Each arrowhead is one stroke through its corner, and the whole glyph
+    // one path: separate segments meeting at a corner leave a bump there.
+    canvas.drawPath(
+      ChromeStrokeGlyph.polylines([
+        [a, b],
+        [b + Offset(-arm, 0), b, b + Offset(0, arm)],
+        [a + Offset(arm, 0), a, a + Offset(0, -arm)],
+      ]).path,
+      ChromeStrokeGlyph.strokePaint(const Color(0xFFFFFFFF), weight: 1.6),
+    );
   }
 
   @override

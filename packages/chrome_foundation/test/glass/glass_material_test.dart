@@ -32,6 +32,7 @@ void main() {
     GlassColorRole.panel: GlassMaterial.panel,
     GlassColorRole.bubble: GlassMaterial.bubble,
     GlassColorRole.tabs: GlassMaterial.tabs,
+    GlassColorRole.header: GlassMaterial.header,
   };
 
   test('every role has its preset, naming its own colours', () {

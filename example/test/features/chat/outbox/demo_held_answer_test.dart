@@ -1,6 +1,7 @@
 import 'dart:ui' show AppLifecycleState;
 
 import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
@@ -18,6 +19,7 @@ import 'package:mpx_transfer/testing.dart';
 /// | --- | --- | --- |
 /// | the network stays | held until the answer | stored once the hold ends |
 /// | the network is cut | held while the send waits for the network | stored once, sent again when the network is back |
+/// | the user cancels the send | held until the answer | its row leaves at once; the copy the server stores is deleted, and never shows |
 void main() {
   const chat = 'c1';
   const hold = Duration(milliseconds: 300);
@@ -52,11 +54,27 @@ void main() {
     addTearDown(demo.dispose);
   });
 
+  late GeneratedChatDataSource source;
+
   Future<DemoOutboxChat> openChat() async {
     final bound = demo.chat(chat);
-    await bound.attach(GeneratedChatDataSource(messageCount: 20));
+    source = GeneratedChatDataSource(messageCount: 20);
+    await bound.attach(source);
     return bound;
   }
+
+  // The chat's rows reading [text], wherever they sit.
+  List<int> rowsReading(String text) => [
+    for (
+      var id = source.oldestKnownId ?? 0;
+      id <= (source.newestKnownId ?? -1) + 4;
+      id++
+    )
+      if (source.getMessage(id) case UserChatMessage(
+        :final content,
+      ) when content == text)
+        id,
+  ];
 
   test(
     'the publish call stays out for the hold, and the envelope with it',
@@ -117,6 +135,57 @@ void main() {
           .byClientMessageId(const ChatId(chat), message.clientMessageId)
           ?.status,
       const OutgoingStatus.sent(),
+    );
+    expect(envelope.isStarted, isFalse);
+  });
+
+  test('a cancel of the send while its answer is held takes the row at '
+      'once; the late accept leaves no row and no duplicate, and the '
+      "server's copy is deleted", () async {
+    final bound = await openChat();
+    server.script(chat, DemoServerScript.holdAnswer);
+
+    final message = bound.sendText('held')!;
+    await pumpEventQueue();
+    expect(rowsReading('held'), [message.position]);
+
+    // The menu's Cancel sending.
+    expect(bound.deleteAt(message.position), OutgoingCancelOutcome.cancelled);
+    await pumpEventQueue();
+    expect(rowsReading('held'), isEmpty);
+    expect(
+      demo.outbox.byClientMessageId(
+        const ChatId(chat),
+        message.clientMessageId,
+      ),
+      isNull,
+    );
+
+    // The server stores it all the same and answers.
+    await Future<void>.delayed(hold * 2);
+    await pumpEventQueue();
+    expect(
+      server
+          .history(chat)
+          .where(
+            (stored) => stored.clientMessageId == '${message.clientMessageId}',
+          ),
+      hasLength(1),
+      reason: 'stored all the same',
+    );
+    expect(rowsReading('held'), isEmpty);
+
+    // The copy's delete reaches the server.
+    await Future<void>.delayed(DemoOutbox.defaultEditLatency * 2);
+    await pumpEventQueue();
+    expect(rowsReading('held'), isEmpty);
+    expect(
+      server
+          .history(chat)
+          .where(
+            (stored) => stored.clientMessageId == '${message.clientMessageId}',
+          ),
+      isEmpty,
     );
     expect(envelope.isStarted, isFalse);
   });

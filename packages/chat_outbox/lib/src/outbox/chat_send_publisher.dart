@@ -10,6 +10,7 @@ import 'package:chat_outbox/src/message/outgoing_message.dart';
 import 'package:chat_outbox/src/message/outgoing_payload_codec.dart';
 import 'package:chat_outbox/src/message/outgoing_status.dart';
 import 'package:chat_outbox/src/outbox/outbox_projection.dart';
+import 'package:chat_outbox/src/outbox/outgoing_cancel.dart';
 import 'package:chat_outbox/src/outbox/publish_rejection_codec.dart';
 import 'package:chat_outbox/src/send/outgoing_message_sender.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -27,8 +28,9 @@ final class PublishCounters {
   /// Conflicts answered, every chat.
   int conflicts = 0;
 
-  /// Cancels that waited for the sender's answer, which was an accept.
-  int cancelsTooLate = 0;
+  /// Messages cancelled while their sender call was out, which the server
+  /// stored all the same.
+  int storedAfterCancel = 0;
 
   /// The sender calls for message [clientMessageId] of [chatId] so far.
   int? attemptsOf(ChatId chatId, ClientMessageId clientMessageId) =>
@@ -84,15 +86,15 @@ final class ChatSendPublisher<M> implements Publisher {
     required DateTime Function() now,
     required Future<OutgoingMessage?> Function(ClientMessageId clientMessageId)
     restoredMessage,
-    void Function(OutgoingMessage message)? onStatusChanged,
+    void Function(OutgoingStoredAfterCancel stored)? onStoredAfterCancel,
   }) : _projection = projection,
+       _onStoredAfterCancel = onStoredAfterCancel,
        _restoredMessage = restoredMessage,
        _strategyOf = strategyOf,
        _codec = codec,
        _sender = sender,
        _feedbackOf = feedbackOf,
        _onSent = onSent,
-       _onStatusChanged = onStatusChanged,
        _counters = counters,
        _now = now;
 
@@ -106,7 +108,7 @@ final class ChatSendPublisher<M> implements Publisher {
   final OutgoingMessageSender<M> _sender;
   final CapabilityFeedback Function(ChatId chatId) _feedbackOf;
   final void Function(OutgoingSent<M> sent) _onSent;
-  final void Function(OutgoingMessage message)? _onStatusChanged;
+  final void Function(OutgoingStoredAfterCancel stored)? _onStoredAfterCancel;
   final PublishCounters _counters;
   final DateTime Function() _now;
 
@@ -277,8 +279,9 @@ final class ChatSendPublisher<M> implements Publisher {
         if (waited && attempt == 1) 'waitedForTurn': true,
       });
       final OutgoingSendAnswer<M> answer;
-      // While the call is out, a cancel waits for its answer: the server
-      // may be accepting the message, and an accepted message stays sent.
+      // While the call is out, a cancel takes the message at once and
+      // abandons the call: its answer only tells whether the server stored
+      // a copy the host must delete.
       _projection.beginSend(chatId, clientMessageId);
       try {
         answer = await _sender.send(
@@ -296,49 +299,44 @@ final class ChatSendPublisher<M> implements Publisher {
         _report(ChatEventLevel.error, OutboxOp.senderFailed, correlation(), {
           'errorType': '${error.runtimeType}',
         });
-        _projection.endSend(chatId, clientMessageId, accepted: false)?.call();
+        if (_projection.endSend(chatId, clientMessageId, accepted: false)) {
+          _release(chatId, clientMessageId);
+          return const PublishOutcome.rejected(
+            reason: PublishFailureReason.cancelled,
+          );
+        }
         // Offline the engine holds a throw as unreachable; online it fails
         // the message, which ends the hold.
         _hold(chatId, clientMessageId);
         Error.throwWithStackTrace(error, stackTrace);
       }
-      final waiting = _projection.endSend(
+      if (_projection.endSend(
         chatId,
         clientMessageId,
         accepted: answer is OutgoingSendResult<M>,
-      );
-      if (waiting case final cancel?) {
-        if (answer case OutgoingSendResult<M>()) {
-          _report(ChatEventLevel.info, OutboxOp.cancelTooLate, correlation(), {
-            'stage': PublishStage.publish.name,
-          });
-          _counters.cancelsTooLate++;
-          // The job may be gone already (the system's cancel of every job in
-          // the transfer envelope took it), and then no completion comes to
-          // show the message sent: it is sent from the server's accept.
-          if (_projection.lookup(chatId, clientMessageId) case final current?
-              when current.status is! OutgoingStatus$Sent) {
-            final sent = current.withStatus(const OutgoingStatus.sent());
-            _projection.put(sent);
-            _report(
-              ChatEventLevel.debug,
-              OutboxOp.statusChanged,
-              correlation(),
-              {
-                'from': current.status.name,
-                'to': const OutgoingStatus.sent().name,
-              },
-            );
-            _onStatusChanged?.call(sent);
-          }
-        } else {
-          // Not accepted: the cancel applies. The job is gone by then, so
-          // the engine reads nothing of this answer.
-          cancel();
-          return const PublishOutcome.rejected(
-            reason: PublishFailureReason.cancelled,
+      )) {
+        // The cancel took the message and its job while the call was out:
+        // the engine reads nothing of this answer. An accept stored a copy
+        // the user cancelled; the host deletes it.
+        _release(chatId, clientMessageId);
+        if (answer case OutgoingSendResult<M>(:final serverMessageId)) {
+          _counters.storedAfterCancel++;
+          _report(
+            ChatEventLevel.info,
+            OutboxOp.storedAfterCancel,
+            correlation(position: message.position),
+            {'serverMessageId': ?serverMessageId},
+          );
+          _onStoredAfterCancel?.call(
+            OutgoingStoredAfterCancel(
+              message: message.withStatus(const OutgoingStatus.cancelled()),
+              serverMessageId: serverMessageId,
+            ),
           );
         }
+        return const PublishOutcome.rejected(
+          reason: PublishFailureReason.cancelled,
+        );
       }
       switch (answer) {
         case OutgoingSendAnswer$Unreachable<M>():

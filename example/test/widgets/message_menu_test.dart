@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_editability.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart';
@@ -13,6 +14,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart' show MediaItemAction;
 
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource({String content = 'hello'}) {
@@ -278,6 +280,34 @@ void main() {
         expect(label(entry, desktop), text);
       }
       expect(MessageMenuCatalog.rowOf(MessageMenuEntry.media, desktop), isNull);
+    });
+
+    test('every row shows a glyph of the chrome icon font', () {
+      for (final policy in const [
+        MessageMenuPolicy.android(),
+        MessageMenuPolicy.iOS(),
+        MessageMenuPolicy.desktop(),
+        MessageMenuPolicy.web(touch: false),
+      ]) {
+        for (final entry in MessageMenuEntry.values) {
+          switch (MessageMenuCatalog.rowOf(entry, policy, content: installed)) {
+            case ChatMessageMenuAction(:final icon):
+              expect(icon.fontFamily, 'Lucide', reason: '$entry on $policy');
+              expect(icon.fontPackage, 'chrome_foundation');
+            case _:
+          }
+        }
+      }
+      for (final row in MessageMenuMediaRows.rowsFor(
+        MediaItemAction.values.toSet(),
+      )) {
+        switch (row) {
+          case ChatMessageMenuAction(:final icon, :final id):
+            expect(icon.fontFamily, 'Lucide', reason: id);
+          case _:
+            fail('a media row is an action');
+        }
+      }
     });
   });
   group('the Android message menu', () {

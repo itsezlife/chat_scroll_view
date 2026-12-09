@@ -18,15 +18,18 @@ void main() {
       expect(values.toSet(), hasLength(values.length));
     });
 
-    test('the emoji toggle states are font icons that can morph', () {
-      for (final id in [
-        ChromeIconId.emoji,
-        ChromeIconId.keyboard,
-        ChromeIconId.stickers,
-        ChromeIconId.gif,
-      ]) {
-        expect(registry.painterFor(id), isA<ChromeIconPainter$Font>());
-      }
+    test('the stock icons are font glyphs, so any two can morph', () {
+      final glyphs = [
+        for (final id in ChromeIconId.stockIds)
+          switch (registry.painterFor(id)) {
+            ChromeIconPainter$Font(:final icon, turn: 0, scale: 1) => icon,
+            _ => fail('${id.value} is not an upright, unscaled font glyph'),
+          },
+      ];
+      expect(glyphs.toSet(), hasLength(glyphs.length));
+      expect(glyphs.map((g) => (g.fontFamily, g.fontPackage)).toSet(), {
+        ('Lucide', 'chrome_foundation'),
+      });
     });
   });
 
@@ -36,14 +39,7 @@ void main() {
       const unknown = ChromeIconId('no-such-icon');
       expect(registry.contains(unknown), isFalse);
       expect(registry.painterFor(unknown), same(ChromeIconRegistry.fallback));
-      expect(
-        ChromeIconRegistry.fallback,
-        isA<ChromeIconPainter$Font>().having(
-          (p) => p.icon,
-          'icon',
-          Icons.circle_outlined,
-        ),
-      );
+      expect(ChromeIconRegistry.fallback, isA<ChromeIconPainter$Font>());
     });
   });
 

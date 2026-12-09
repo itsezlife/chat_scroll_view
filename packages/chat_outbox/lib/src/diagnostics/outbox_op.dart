@@ -182,9 +182,14 @@ enum OutboxOp implements DiagnosticOp {
   itemDropped,
 
   /// A cancel came after the server accepted the message, which stays sent
-  /// (info): `stage`, what the cancel found (`publish`, the server's answer
-  /// in flight; `sent`).
+  /// (info): `stage`, what the cancel found (`publish`, the server's accept
+  /// in, the job not completed yet; `sent`).
   cancelTooLate,
+
+  /// The server stored a message cancelled while its sender call was out
+  /// (info): `serverMessageId` when the accept gave one. The host deletes
+  /// the copy.
+  storedAfterCancel,
 
   /// A message's job lost its last item and waits for the outbox, its owner
   /// (warning): `itemsLeft` (0), `hasText`, and `action` taken (`commit`:
@@ -238,9 +243,9 @@ enum OutboxOp implements DiagnosticOp {
 
   /// The user cancelled every job of the transfer envelope from the system's
   /// UI, and the chat's messages among them are deleted (info): `deleted`,
-  /// the messages made Absent at once, and `pending`, those whose server
-  /// answer was in flight, which go once it comes unless it is an accept;
-  /// the chat's id only.
+  /// the messages made Absent at once, those whose sender call was out
+  /// among them (a copy the server stores all the same is reported as
+  /// `storedAfterCancel`); the chat's id only.
   envelopeCancelAll,
 
   // --- Pending edits (`ChatEdits`) -------------------------------------------

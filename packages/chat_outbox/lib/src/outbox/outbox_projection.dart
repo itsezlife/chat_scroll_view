@@ -160,7 +160,15 @@ final class OutboxProjection {
     _$jobs.remove(_ref(chatId, clientMessageId));
     _$undecodable.remove(_ref(chatId, clientMessageId));
     _$withText.remove(_ref(chatId, clientMessageId));
-    _$phases.remove(_ref(chatId, clientMessageId));
+    // An abandoned call outlives its message: its answer still tells
+    // whether the server stored a copy ([endSend]), which ends the phase.
+    if (_$phases[_ref(chatId, clientMessageId)]
+        case null ||
+            SendPhase$Idle() ||
+            SendPhase$Accepted() ||
+            SendPhase$Sending(abandoned: false)) {
+      _$phases.remove(_ref(chatId, clientMessageId));
+    }
     origins.dropMessage(chatId, clientMessageId, SendOriginDrop.cancelled);
     _changed(chatId);
   }
@@ -255,46 +263,44 @@ final class OutboxProjection {
   SendPhase phaseOf(ChatId chatId, ClientMessageId clientMessageId) =>
       _$phases[_ref(chatId, clientMessageId)] ?? const SendPhase.idle();
 
-  /// The sender call for message [clientMessageId] of [chatId] goes out: a cancel now waits for its
-  /// answer.
+  /// The sender call for message [clientMessageId] of [chatId] goes out:
+  /// a cancel now abandons it ([abandonSend]).
   void beginSend(ChatId chatId, ClientMessageId clientMessageId) =>
       _$phases[_ref(chatId, clientMessageId)] = const SendPhase.sending();
 
-  /// A cancel of message [clientMessageId] of [chatId] arrived while its sender call is out: [cancel]
-  /// runs once the answer comes, unless the answer is an accept. Answers
-  /// false, leaving nothing waiting, when no call is out.
-  bool awaitAnswer(
-    ChatId chatId,
-    ClientMessageId clientMessageId,
-    void Function() cancel,
-  ) {
+  /// A cancel of message [clientMessageId] of [chatId] arrived while its
+  /// sender call is out: the message leaves now, and the call's answer is
+  /// only read for whether the server stored it ([endSend]). Answers false
+  /// when no call is out.
+  bool abandonSend(ChatId chatId, ClientMessageId clientMessageId) {
     if (_$phases[_ref(chatId, clientMessageId)] case SendPhase$Sending()) {
-      _$phases[_ref(chatId, clientMessageId)] = SendPhase.sending(
-        cancel: cancel,
+      _$phases[_ref(chatId, clientMessageId)] = const SendPhase.sending(
+        abandoned: true,
       );
       return true;
     }
     return false;
   }
 
-  /// The answer to message [clientMessageId] of [chatId]'s sender call came: [accepted] by the
-  /// server or not. Answers the cancel that waited for it, if one did; an
-  /// accept makes it too late, and the caller reports it rather than run it.
-  void Function()? endSend(
+  /// The answer to message [clientMessageId] of [chatId]'s sender call
+  /// came: [accepted] by the server or not. Answers whether a cancel
+  /// abandoned the call while it was out; the message is gone then, and
+  /// its phase with it.
+  bool endSend(
     ChatId chatId,
     ClientMessageId clientMessageId, {
     required bool accepted,
   }) {
-    final cancel = switch (_$phases[_ref(chatId, clientMessageId)]) {
-      SendPhase$Sending(:final cancel) => cancel,
-      SendPhase$Idle() || SendPhase$Accepted() || null => null,
+    final abandoned = switch (_$phases[_ref(chatId, clientMessageId)]) {
+      SendPhase$Sending(:final abandoned) => abandoned,
+      SendPhase$Idle() || SendPhase$Accepted() || null => false,
     };
-    if (accepted) {
+    if (accepted && !abandoned) {
       _$phases[_ref(chatId, clientMessageId)] = const SendPhase.accepted();
     } else {
       _$phases.remove(_ref(chatId, clientMessageId));
     }
-    return cancel;
+    return abandoned;
   }
 
   /// The server holds message [clientMessageId] of [chatId] (an accept, or the message met in
@@ -307,8 +313,8 @@ final class OutboxProjection {
 /// Where one outgoing message's send to the server stands, between the
 /// outbox's cancel and the chat publisher, which share it.
 ///
-/// A closed set, so a cancel waiting on an accepted message cannot be
-/// represented: [SendPhase$Sending] alone carries a waiting cancel.
+/// A closed set, so an abandoned call on an accepted message cannot be
+/// represented: [SendPhase$Sending] alone carries the abandon.
 @internal
 @immutable
 sealed class SendPhase {
@@ -317,9 +323,9 @@ sealed class SendPhase {
   /// No sender call is out and the server has not accepted the message.
   const factory SendPhase.idle() = SendPhase$Idle;
 
-  /// The sender call is out; [cancel] is the cancel waiting for its answer.
-  const factory SendPhase.sending({void Function()? cancel}) =
-      SendPhase$Sending;
+  /// The sender call is out; [abandoned] once a cancel took the message
+  /// while it was.
+  const factory SendPhase.sending({bool abandoned}) = SendPhase$Sending;
 
   /// The server accepted the message: a cancel is too late.
   const factory SendPhase.accepted() = SendPhase$Accepted;
@@ -335,11 +341,12 @@ final class SendPhase$Idle extends SendPhase {
 /// [SendPhase.sending].
 @internal
 final class SendPhase$Sending extends SendPhase {
-  /// The phase, with [cancel] waiting for the answer if given.
-  const SendPhase$Sending({this.cancel}) : super._();
+  /// The phase; [abandoned] once a cancel took the message.
+  const SendPhase$Sending({this.abandoned = false}) : super._();
 
-  /// The cancel to run once the answer comes, unless it is an accept.
-  final void Function()? cancel;
+  /// Whether a cancel took the message while the call was out: its answer
+  /// is read only for whether the server stored it.
+  final bool abandoned;
 }
 
 /// [SendPhase.accepted].

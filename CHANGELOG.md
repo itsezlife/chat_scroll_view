@@ -1,5 +1,10 @@
 ## Unreleased
 
+### Sticker messages
+- **CHANGED**: a sticker message (`ChatEmojiBody` with a sticker) shows no
+  raster preview: it rises over its outline or nothing, never over a
+  blurred square of itself.
+
 ### Cache-first history
 - **ADDED**: `CachedChatHistory.applyUpdates(SyncChatChanges)` and
   `followSync(SyncEngine)`: the open chat on account sync. A new message

@@ -28,11 +28,24 @@ import 'glass/glass_strategy_test.dart' as glass_strategy_test;
 import 'glass/glass_style_test.dart' as glass_style_test;
 import 'glass/glass_surface_route_test.dart' as glass_surface_route_test;
 import 'glass/glass_surface_test.dart' as glass_surface_test;
+import 'icons/animated_chrome_icon_frames_test.dart'
+    as animated_chrome_icon_frames_test;
 import 'icons/chrome_icon_registry_test.dart' as chrome_icon_registry_test;
 import 'icons/chrome_icon_test.dart' as chrome_icon_test;
+import 'icons/chrome_morph_glyph_test.dart' as chrome_morph_glyph_test;
+import 'icons/chrome_stroke_glyph_test.dart' as chrome_stroke_glyph_test;
+import 'icons/lucide_font_test.dart' as lucide_font_test;
 import 'keyboard/surface_keyboard_test.dart' as surface_keyboard_test;
 import 'listenable/listenable_bridge_test.dart' as listenable_bridge_test;
-import 'menu/glass_menu_test.dart' as glass_menu_test;
+import 'menu/chrome_menu_fit_test.dart' as chrome_menu_fit_test;
+import 'menu/chrome_menu_gesture_test.dart' as chrome_menu_gesture_test;
+import 'menu/chrome_menu_replace_test.dart' as chrome_menu_replace_test;
+import 'menu/chrome_menu_rows_test.dart' as chrome_menu_rows_test;
+import 'menu/chrome_menu_speed_slider_test.dart'
+    as chrome_menu_speed_slider_test;
+import 'menu/classic_menu_look_test.dart' as classic_menu_look_test;
+import 'menu/classic_menu_palette_test.dart' as classic_menu_palette_test;
+import 'menu/glass_menu_look_test.dart' as glass_menu_look_test;
 import 'menu/overlay_back_button_listener_test.dart'
     as overlay_back_button_listener_test;
 import 'menu/pointer_menu_aim_test.dart' as pointer_menu_aim_test;
@@ -69,6 +82,7 @@ import 'strings/chrome_strings_presets_test.dart'
     as chrome_strings_presets_test;
 import 'strings/chrome_strings_scope_test.dart' as chrome_strings_scope_test;
 import 'surface/chrome_surface_test.dart' as chrome_surface_test;
+import 'text/chrome_rolling_text_test.dart' as chrome_rolling_text_test;
 import 'theme/chrome_monospace_test.dart' as chrome_monospace_test;
 import 'theme/chrome_theme_data_test.dart' as chrome_theme_data_test;
 import 'theme/chrome_theme_scope_test.dart' as chrome_theme_scope_test;
@@ -112,11 +126,28 @@ void main() {
   group('glass/glass_surface_route_test.dart', glass_surface_route_test.main);
   group('glass/glass_material_test.dart', glass_material_test.main);
   group('glass/glass_surface_test.dart', glass_surface_test.main);
+  group(
+    'icons/animated_chrome_icon_frames_test.dart',
+    animated_chrome_icon_frames_test.main,
+  );
   group('icons/chrome_icon_registry_test.dart', chrome_icon_registry_test.main);
   group('icons/chrome_icon_test.dart', chrome_icon_test.main);
+  group('icons/chrome_morph_glyph_test.dart', chrome_morph_glyph_test.main);
+  group('icons/chrome_stroke_glyph_test.dart', chrome_stroke_glyph_test.main);
+  group('icons/lucide_font_test.dart', lucide_font_test.main);
   group('keyboard/surface_keyboard_test.dart', surface_keyboard_test.main);
   group('listenable/listenable_bridge_test.dart', listenable_bridge_test.main);
-  group('menu/glass_menu_test.dart', glass_menu_test.main);
+  group('menu/classic_menu_look_test.dart', classic_menu_look_test.main);
+  group('menu/classic_menu_palette_test.dart', classic_menu_palette_test.main);
+  group('menu/chrome_menu_fit_test.dart', chrome_menu_fit_test.main);
+  group('menu/chrome_menu_gesture_test.dart', chrome_menu_gesture_test.main);
+  group('menu/chrome_menu_replace_test.dart', chrome_menu_replace_test.main);
+  group('menu/chrome_menu_rows_test.dart', chrome_menu_rows_test.main);
+  group(
+    'menu/chrome_menu_speed_slider_test.dart',
+    chrome_menu_speed_slider_test.main,
+  );
+  group('menu/glass_menu_look_test.dart', glass_menu_look_test.main);
   group(
     'menu/overlay_back_button_listener_test.dart',
     overlay_back_button_listener_test.main,
@@ -168,6 +199,7 @@ void main() {
   group('sheet/chrome_sheet_drag_test.dart', chrome_sheet_drag_test.main);
   group('sheet/chrome_sheet_pull_test.dart', chrome_sheet_pull_test.main);
   group('surface/chrome_surface_test.dart', chrome_surface_test.main);
+  group('text/chrome_rolling_text_test.dart', chrome_rolling_text_test.main);
   group(
     'strings/chrome_strings_presets_test.dart',
     chrome_strings_presets_test.main,

@@ -28,6 +28,62 @@
   (`avatarBuilder`, keyed by `avatarVersion`), the delivery mark of a
   send on its way (`deliveryOf`) and the date's words (`dateText`).
 
+- The viewer's top bar buttons (back, Forward, the settings, More) answer
+  a press with the platform's feedback: `ChatViewerChrome.inkBarButton`, a
+  `ChromeInk` in a circle of 20 (`barButtonInkRadius`) in white at a quarter
+  (`barButtonInk`), through mpx's `ViewerChrome.barButton`.
+  `ChatViewerChrome.of` takes `barButton` for a host's own.
+- The viewer's menus opened by a press dragged down out of their button
+  close when that press lifts past the rows (the classic look no longer pins
+  on a lift; see `ChromeMenuLook.pinsOnLift`).
+
+- The viewer's overflow menu has the media viewer's list for a chat item:
+  Save, a gap, Show in chat, Reply, Share and Delete; Forward stays in the
+  bar. Delete moved out of the bar into the menu.
+  `ChatViewerChrome.actionsFor` takes `canShowInChat` and `canReply`; Show in
+  chat and Reply close the viewer before the host's handler runs
+  (`ChatViewerAction.closesViewer`). **Breaking:** `ChatViewerChrome.iconOf`
+  returns the icon widget (a stock chrome icon, or `ChatViewerGlyph`'s for
+  Show in chat), not a `ChromeIconId`.
+- The video settings end with Loop, drawn in the accent while the video
+  loops; choosing it turns the loop over and closes the settings.
+- The play button morphs between play and pause
+  (`ChatViewerChrome.playPauseGlyph`), and the settings button carries the
+  speed playing in a badge that rolls as it changes
+  (`ChatViewerSettingsIcon`, none at normal speed).
+- The viewer's menus start their first row at the card's top edge (the
+  classic popup has no room above or below its rows).
+
+- The viewer's open overflow menu follows the item's actions (the mpx
+  seam's `ViewerMoreMenu.liveActions`): a row the host takes away while it
+  is up (a save that protection now denies) leaves it on the next frame, and
+  the menu closes once no row is left. Before, it kept the rows it opened
+  with.
+
+- The viewer's overflow menu and video settings open in the classic chrome
+  menu, dark over the viewer (`ChatViewerMenu`, set by
+  `ChatViewerChrome.of(presentMenu:)` through the mpx viewer's menu seam):
+  dropped over their button from its end corner, by a tap or by a press
+  slid down out of the button and lifted on a row. The settings hold the
+  speed slider (it sets the speed as it moves and keeps the menu open) over
+  the five named speeds (Very slow 0.2x to Very fast 2x, the one playing
+  checked), or over the qualities with the one playing checked when the
+  video has a choice; a speed or a quality chosen closes them. Before, both
+  were mpx's plain containers.
+
+- The video controls' play and pause glyphs are chrome icons too:
+  `ChatViewerChrome.of` gives the viewer `ChromeIconId.play` and `pause` for
+  its centre button (through the mpx viewer's play and pause icon slots), so
+  they come from the registry in scope like the bar's icons; the stock ones
+  are stroke glyphs of the Lucide set.
+
+- The viewer's icons are chrome icons: `ChatViewerChrome.of` gives the
+  back, more and video settings buttons `ChromeIconId.back`, `more` and
+  `settings` in place of the viewer's own drawn glyphs, and each action of
+  `ChatViewerChrome.actionsFor` draws `ChatViewerChrome.iconOf(action)`
+  (`forward`, `delete`, `save`, `share`) through the registry in scope, so
+  a host's `ChromeIconScope` restyles them with the chat's other icons.
+
 - `HeldOpen`, `HeldOpenRoute`, `HeldOpenScope`, `HeldOpenPolicy`: a page
   opened held is pushed at the tap, so it prepares itself at once, but its
   open transition waits at its start until the page calls

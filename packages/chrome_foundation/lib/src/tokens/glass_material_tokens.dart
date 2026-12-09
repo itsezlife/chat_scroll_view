@@ -150,6 +150,7 @@ final class GlassMaterialTokens {
     required this.panel,
     required this.bubble,
     required this.tabs,
+    required this.header,
   });
 
   /// The default mapping of [palette] roles onto the glass roles.
@@ -168,6 +169,10 @@ final class GlassMaterialTokens {
   /// A tab bar tints [ChromePalette.surface]. Its light edges are the
   /// shadow ink at 0x11 (top) and 0x20 (bottom) under a 0x20 shadow; its
   /// dark ones white at 0x06 and 0x11 under a 0x04 white glow.
+  ///
+  /// A header tints [ChromePalette.surface]. Its light edges are opaque
+  /// white over a 0x20 shadow; its dark ones white at 0x20 (top) and 0x14
+  /// (bottom), with no shadow.
   factory GlassMaterialTokens.fromPalette(ChromePalette palette) {
     final isDark = palette.brightness == Brightness.dark;
     const white = Color(0xFFFFFFFF);
@@ -208,6 +213,7 @@ final class GlassMaterialTokens {
             : palette.shadow.withAlpha(0x20),
         shadow: isDark ? white.withAlpha(0x04) : palette.shadow.withAlpha(0x20),
       ),
+      header: material(palette.surface, darkTop: 0x20, shadowAlpha: 0x20),
     );
   }
 
@@ -232,6 +238,9 @@ final class GlassMaterialTokens {
   /// Tab bars floating over content.
   final GlassMaterialColors tabs;
 
+  /// The pills of a page's header and the menu that grows out of them.
+  final GlassMaterialColors header;
+
   /// The colours of [role].
   GlassMaterialColors of(GlassColorRole role) => switch (role) {
     GlassColorRole.island => island,
@@ -241,6 +250,7 @@ final class GlassMaterialTokens {
     GlassColorRole.panel => panel,
     GlassColorRole.bubble => bubble,
     GlassColorRole.tabs => tabs,
+    GlassColorRole.header => header,
   };
 
   /// The colours of [material]: those of its colour role.
@@ -256,6 +266,7 @@ final class GlassMaterialTokens {
     GlassMaterialColors? panel,
     GlassMaterialColors? bubble,
     GlassMaterialColors? tabs,
+    GlassMaterialColors? header,
   }) => GlassMaterialTokens(
     island: island ?? this.island,
     button: button ?? this.button,
@@ -264,6 +275,7 @@ final class GlassMaterialTokens {
     panel: panel ?? this.panel,
     bubble: bubble ?? this.bubble,
     tabs: tabs ?? this.tabs,
+    header: header ?? this.header,
   );
 
   /// Interpolates every role between [a] and [b].
@@ -281,6 +293,7 @@ final class GlassMaterialTokens {
     panel: GlassMaterialColors.lerp(a.panel, b.panel, t),
     bubble: GlassMaterialColors.lerp(a.bubble, b.bubble, t),
     tabs: GlassMaterialColors.lerp(a.tabs, b.tabs, t),
+    header: GlassMaterialColors.lerp(a.header, b.header, t),
   );
 
   @override

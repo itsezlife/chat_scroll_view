@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:content_assets/content_assets.dart';
+import 'package:content_model/content_model.dart' show SemanticKind;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -168,6 +169,7 @@ class PanelCatalogViewport extends LeafRenderObjectWidget {
     this.overscrollSink,
     this.physics,
     this.downloadContext = catalogDownloadContext,
+    this.rasterPreviewKinds = ContentAssetPresets.panelRasterPreviews,
     super.key,
   });
 
@@ -436,6 +438,16 @@ class PanelCatalogViewport extends LeafRenderObjectWidget {
   /// detaches every cell and attaches it again with the new tag.
   final AutoDownloadContext downloadContext;
 
+  /// The kinds of leaf whose content's raster preview (the blurred picture
+  /// of a few dozen pixels that stands in while the content loads) a cell
+  /// shows: `ContentAssetPresets.panelRasterPreviews`, a GIF, by default.
+  ///
+  /// A leaf of another kind (a sticker, an emoji) shows its outline or its
+  /// placeholder until its content fades in over it: a sticker drawn over a
+  /// transparent ground would show a blurred square through its transparent
+  /// parts. A change detaches every cell and attaches it again.
+  final Set<SemanticKind> rasterPreviewKinds;
+
   @override
   RenderPanelCatalog createRenderObject(BuildContext context) {
     final theme = PanelCatalogTheme.of(context, listen: true);
@@ -470,6 +482,7 @@ class PanelCatalogViewport extends LeafRenderObjectWidget {
         sectionNearExtent: sectionNearExtent,
         physics: physics ?? ViewportScrollPhysics.forPlatform(),
         downloadContext: downloadContext,
+        rasterPreviewKinds: rasterPreviewKinds,
       )
       ..leafPreview = leafPreview
       ..leafRemovable = leafRemovable
@@ -535,6 +548,7 @@ class PanelCatalogViewport extends LeafRenderObjectWidget {
       ..overscrollSink = overscrollSink
       ..physics = physics ?? ViewportScrollPhysics.forPlatform()
       ..downloadContext = downloadContext
+      ..rasterPreviewKinds = rasterPreviewKinds
       ..held = _heldIn(context)
       ..offstage = _offstageIn(context)
       ..gestureSettings = MediaQuery.maybeGestureSettingsOf(context);

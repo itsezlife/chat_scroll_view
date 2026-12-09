@@ -89,6 +89,11 @@ final class ChatOutbox<M> {
   /// left a message that goes on: the host's duty there is to drop the item
   /// from its row.
   ///
+  /// [onStoredAfterCancel] hears of each message cancelled while its sender
+  /// call was out that the server stored all the same: the host's duty is
+  /// to delete that copy and keep it out of the chat (see
+  /// [OutgoingStoredAfterCancel]).
+  ///
   /// [onStatusChanged] hears of each change of a message's status after its
   /// send, with the message as it is now: the job moving on, failing, a
   /// retry repeating a stage, the server's accept. It is what the host's
@@ -135,6 +140,7 @@ final class ChatOutbox<M> {
     void Function(OutgoingCancelled cancelled)? onCancelled,
     void Function(OutgoingItemDropped dropped)? onItemDropped,
     void Function(OutgoingMessage message)? onStatusChanged,
+    void Function(OutgoingStoredAfterCancel stored)? onStoredAfterCancel,
     ContentKey Function(MediaKey mediaKey)? localKeyOf,
     IChatMessage Function(OutgoingMessage message)? undecodableRowOf,
     bool deleteOnSystemInterruption = false,
@@ -155,6 +161,7 @@ final class ChatOutbox<M> {
          onCancelled: onCancelled,
          onItemDropped: onItemDropped,
          onStatusChanged: onStatusChanged,
+         onStoredAfterCancel: onStoredAfterCancel,
          localKeyOf: localKeyOf,
          undecodableRowOf: undecodableRowOf,
          deleteOnSystemInterruption: deleteOnSystemInterruption,
@@ -179,6 +186,7 @@ final class ChatOutbox<M> {
     void Function(OutgoingCancelled cancelled)? onCancelled,
     void Function(OutgoingItemDropped dropped)? onItemDropped,
     void Function(OutgoingMessage message)? onStatusChanged,
+    void Function(OutgoingStoredAfterCancel stored)? onStoredAfterCancel,
     ContentKey Function(MediaKey mediaKey)? localKeyOf,
     IChatMessage Function(OutgoingMessage message)? undecodableRowOf,
     this.deleteOnSystemInterruption = false,
@@ -189,6 +197,7 @@ final class ChatOutbox<M> {
        _onCancelled = onCancelled,
        _onItemDropped = onItemDropped,
        _onStatusChanged = onStatusChanged,
+       _onStoredAfterCancel = onStoredAfterCancel,
        _localKeyOf = localKeyOf,
        _undecodableRowOf = undecodableRowOf,
        _transfers = transfers,
@@ -284,6 +293,7 @@ final class ChatOutbox<M> {
   final void Function(OutgoingCancelled cancelled)? _onCancelled;
   final void Function(OutgoingItemDropped dropped)? _onItemDropped;
   final void Function(OutgoingMessage message)? _onStatusChanged;
+  final void Function(OutgoingStoredAfterCancel stored)? _onStoredAfterCancel;
 
   /// The cancels accepted so far, by (chat id, client message id, item id or
   /// null for the whole message), with when: the input guard drops a repeat,
@@ -733,7 +743,7 @@ final class ChatOutbox<M> {
           _onSent(sent);
           _persistHeld(sent.chatId);
         },
-        onStatusChanged: _onStatusChanged,
+        onStoredAfterCancel: _onStoredAfterCancel,
         counters: _$publishCounters,
         now: _now,
         restoredMessage: _restoredMessage,
@@ -776,11 +786,13 @@ final class ChatOutbox<M> {
   /// `SequentialServerIds` the next row may take its position). Its client
   /// message id is never issued again.
   ///
-  /// While the server's answer to the message's publish is in flight the
-  /// cancel waits for it ([OutgoingCancelOutcome.pending]): a message the
-  /// server accepted stays sent, as does one the cancel finds sent
-  /// ([OutgoingCancelOutcome.tooLate]); the host may delete it as any sent
-  /// message. The host's `onCancelled` hears of the message once it is
+  /// While the message's sender call is out the cancel applies at once all
+  /// the same: the row leaves now and the call's answer is not read for the
+  /// message. Should the server store it regardless, the host's
+  /// `onStoredAfterCancel` hears of the copy, to delete it. A message the
+  /// server's accept already reached, or that the cancel finds sent, stays
+  /// sent ([OutgoingCancelOutcome.tooLate]); the host may delete it as any
+  /// sent message. The host's `onCancelled` hears of the message once it is
   /// cancelled.
   ///
   /// Guarded against a burst: once a cancel of the message is accepted,
@@ -806,7 +818,7 @@ final class ChatOutbox<M> {
   /// it from its row; `onCancelled` of a message cancelled. While the
   /// server's answer is in flight an item drops from the message all the
   /// same (whether the server used it is its own concern), and a cancel of
-  /// the message waits as [cancel]'s does. An item of a job that ended (a
+  /// the message applies at once as [cancel]'s does. An item of a job that ended (a
   /// failed message) cannot leave it ([OutgoingCancelOutcome.unknown]):
   /// the host deletes the message instead.
   ///
@@ -861,8 +873,8 @@ final class ChatOutbox<M> {
 
   /// Admits a cancel of the message [clientMessageId] of [chatId]: answers
   /// the outcome, and the message to cancel now when it is
-  /// [OutgoingCancelOutcome.cancelled]. A message whose server answer is in
-  /// flight is cancelled once it comes, unless it is an accept.
+  /// [OutgoingCancelOutcome.cancelled]. A message whose sender call is out
+  /// is cancelled now too, the call abandoned.
   (OutgoingCancelOutcome, OutgoingMessage?) _admitCancel(
     ChatId chatId,
     ClientMessageId clientMessageId,
@@ -881,14 +893,11 @@ final class ChatOutbox<M> {
     if (message == null) return (OutgoingCancelOutcome.unknown, null);
     if (_tooLate(message)) return (OutgoingCancelOutcome.tooLate, null);
     _$cancelsAccepted[((chatId, clientMessageId), null)] = _now();
-    // The server may be accepting it now: the publisher runs the cancel
-    // once it answers, unless the answer is an accept.
-    final waits = _projection.awaitAnswer(chatId, clientMessageId, () {
-      if (_projection.lookup(chatId, clientMessageId) case final message?) {
-        _cancelNow([message], trigger);
-      }
-    });
-    if (waits) return (OutgoingCancelOutcome.pending, null);
+    // The server may be storing it now: the row leaves all the same, as
+    // the user asked, and the publisher reads the answer only for a copy
+    // the host must delete. Waiting instead left a cancel that did nothing
+    // visible for as long as the server took, and then nothing at all.
+    _projection.abandonSend(chatId, clientMessageId);
     return (OutgoingCancelOutcome.cancelled, message);
   }
 
@@ -1822,17 +1831,14 @@ final class ChatOutbox<M> {
     for (final MapEntry(key: chatId, value: messages) in leaving.entries) {
       for (final trigger in {...messages.values}) {
         final now = <OutgoingMessage>[];
-        var pending = 0;
         for (final MapEntry(key: clientMessageId, value: of)
             in messages.entries) {
           if (of != trigger) continue;
-          switch (_admitCancel(chatId, clientMessageId, trigger)) {
-            case (OutgoingCancelOutcome.cancelled, final message?):
-              now.add(message);
-            case (OutgoingCancelOutcome.pending, _):
-              pending++;
-            case _:
-              break;
+          if (_admitCancel(chatId, clientMessageId, trigger) case (
+            OutgoingCancelOutcome.cancelled,
+            final message?,
+          )) {
+            now.add(message);
           }
         }
         _cancelNow(now, trigger);
@@ -1842,7 +1848,7 @@ final class ChatOutbox<M> {
             ChatEventCategory.outbox,
             OutboxOp.envelopeCancelAll,
             correlation: ChatCorrelation(chatId: chatId),
-            fields: () => {'deleted': now.length, 'pending': pending},
+            fields: () => {'deleted': now.length},
           );
         }
       }
@@ -2199,7 +2205,7 @@ final class ChatOutbox<M> {
         retries: _$retries,
         cancels: _$cancels,
         itemsDropped: _$droppedItems,
-        cancelsTooLate: _$tooLate + _$publishCounters.cancelsTooLate,
+        cancelsTooLate: _$tooLate,
         restores: _$restored,
       ),
     );

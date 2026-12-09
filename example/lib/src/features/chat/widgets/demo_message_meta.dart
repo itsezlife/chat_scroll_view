@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:chat_scroll_view_example/src/common/widgets/cached_label.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_status_motion.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 
@@ -42,6 +43,7 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   /// The status of the user's own message, null for another's: a clock
   /// while it is on its way, one check once sent, two once read. A failed
   /// message shows no glyph here: the error badge beside the time is its.
+  /// The user's own message keeps the glyph's height whatever the status.
   /// The status is also spoken after the time.
   final DemoDelivery? delivery;
 
@@ -60,6 +62,24 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   }
 
   static const double _editedGap = 4;
+
+  /// The labels' font size before the text scale.
+  static const double fontSize = 11;
+
+  // The middle of a digit's height above the baseline, in ems: digits
+  // stand on the baseline and rise a cap height, about 0.71 em in a sans.
+  static const double _digitMiddle = 0.355;
+
+  /// How far above the time's baseline the middle of its digits is under
+  /// [scaler]: the line a mark beside the time is centred on.
+  ///
+  /// Centring the mark on the label's box instead puts it wherever the
+  /// font splits its ascent and descent: the box is one em tall at a line
+  /// height of 1, and a font whose ascent takes more of it sets its digits
+  /// lower, so a box-centred mark rode above them. The baseline is the
+  /// font's own, so only the cap height is assumed.
+  static double lineMiddleAboveBaseline(TextScaler scaler) =>
+      scaler.scale(fontSize) * _digitMiddle;
 
   /// The gap between the time and the status glyph after it.
   static const double statusGap = 3;
@@ -100,7 +120,7 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
     final direction = Directionality.of(context);
     final style = DefaultTextStyle.of(
       context,
-    ).style.merge(TextStyle(color: color, fontSize: 11, height: 1));
+    ).style.merge(TextStyle(color: color, fontSize: fontSize, height: 1));
     TextPainter label(String text) => CachedLabel.painterFor(
       text,
       style,
@@ -162,6 +182,206 @@ class DemoMessageMeta extends LeafRenderObjectWidget {
   }
 }
 
+/// A bubble's meta set on the body's last line as the platform sets it:
+/// the time's baseline [timeBelowBodyBaseline] below that line's baseline,
+/// whatever the meta's own height.
+///
+/// The bubble lays its meta out with the meta's bottom on the body's
+/// bottom. That puts the time wherever the meta's box and the body's line
+/// height leave it: above the body's baseline with a tall line, and higher
+/// still when the meta grew (a failed message's badge once did). This
+/// keeps the meta's layout box where the bubble puts it, so the bubble's
+/// size does not change, and draws (and hits) the meta moved by the
+/// difference, measured from the meta's own baseline.
+class DemoMetaOnBodyLine extends SingleChildRenderObjectWidget {
+  /// [child], a meta, set on the last line of a body laid out in
+  /// [bodyStyle] under [bodyScaler].
+  const DemoMetaOnBodyLine({
+    required this.bodyStyle,
+    required this.bodyScaler,
+    required Widget super.child,
+    super.key,
+  });
+
+  /// The body's text style, whole, as its text lays out in it.
+  final TextStyle bodyStyle;
+
+  /// The text scale the body lays out under: its own, which need not be
+  /// the ambient one the time follows.
+  final TextScaler bodyScaler;
+
+  /// The gap between the bottom of the body's last line and the bottom of
+  /// the time's line, not scaled with the text: the time's line ends this
+  /// much lower.
+  static const double lineBottomDrop = 3;
+
+  // The measures of each body style, scale and time font met, so a row's
+  // build reads them without laying text out.
+  static final Map<Object, _OnBodyLineMeasures> _measures = {};
+
+  /// How far below the body's last baseline the time's baseline sits under
+  /// [context]: the time's line ends [lineBottomDrop] below the body's
+  /// line, both lines as tall as their font (no extra line height), so the
+  /// difference of the two fonts' descents adds to it.
+  static double timeBelowBodyBaseline(
+    BuildContext context, {
+    required TextStyle bodyStyle,
+    required TextScaler bodyScaler,
+  }) => _measuresOf(context, bodyStyle, bodyScaler).timeBelowBodyBaseline;
+
+  /// How far below its last baseline a body line in [bodyStyle] ends under
+  /// [bodyScaler], with the style's line height.
+  static double bodyLineBelowBaseline(
+    BuildContext context, {
+    required TextStyle bodyStyle,
+    required TextScaler bodyScaler,
+  }) => _measuresOf(context, bodyStyle, bodyScaler).bodyLineBelowBaseline;
+
+  static _OnBodyLineMeasures _measuresOf(
+    BuildContext context,
+    TextStyle bodyStyle,
+    TextScaler bodyScaler,
+  ) {
+    final time = DefaultTextStyle.of(context).style;
+    final timeScaler = MediaQuery.textScalerOf(context);
+    return _measures[(
+      bodyStyle,
+      bodyScaler,
+      time.fontFamily,
+      time.fontWeight,
+      timeScaler,
+    )] ??= (
+      bodyLineBelowBaseline: _belowBaseline(bodyStyle, bodyScaler),
+      timeBelowBodyBaseline:
+          lineBottomDrop +
+          _descent(bodyStyle, bodyStyle.fontSize ?? 14, bodyScaler) -
+          _descent(time, DemoMessageMeta.fontSize, timeScaler),
+    );
+  }
+
+  // The font's own descent at [size], without the style's line height.
+  static double _descent(TextStyle style, double size, TextScaler scaler) =>
+      _belowBaseline(
+        TextStyle(
+          inherit: false,
+          fontFamily: style.fontFamily,
+          fontFamilyFallback: style.fontFamilyFallback,
+          fontSize: size,
+          fontWeight: style.fontWeight,
+        ),
+        scaler,
+      );
+
+  static double _belowBaseline(TextStyle style, TextScaler scaler) {
+    final painter = TextPainter(
+      text: TextSpan(text: 'H', style: style),
+      textDirection: TextDirection.ltr,
+      textScaler: scaler,
+    )..layout();
+    final below =
+        painter.height -
+        painter.computeDistanceToActualBaseline(TextBaseline.alphabetic);
+    painter.dispose();
+    return below;
+  }
+
+  @override
+  RenderObject createRenderObject(BuildContext context) {
+    final measures = _measuresOf(context, bodyStyle, bodyScaler);
+    return _RenderMetaOnBodyLine(
+      bodyLineBelowBaseline: measures.bodyLineBelowBaseline,
+      timeBelowBodyBaseline: measures.timeBelowBodyBaseline,
+    );
+  }
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    // The render object is this widget's own.
+    // ignore: library_private_types_in_public_api
+    covariant _RenderMetaOnBodyLine renderObject,
+  ) {
+    final measures = _measuresOf(context, bodyStyle, bodyScaler);
+    renderObject
+      ..bodyLineBelowBaseline = measures.bodyLineBelowBaseline
+      ..timeBelowBodyBaseline = measures.timeBelowBodyBaseline;
+  }
+}
+
+typedef _OnBodyLineMeasures = ({
+  double bodyLineBelowBaseline,
+  double timeBelowBodyBaseline,
+});
+
+/// Render object of [DemoMetaOnBodyLine]: lays out as its child, draws it
+/// [_drop] lower.
+class _RenderMetaOnBodyLine extends RenderProxyBox {
+  _RenderMetaOnBodyLine({
+    required double bodyLineBelowBaseline,
+    required double timeBelowBodyBaseline,
+  }) : _bodyLineBelowBaseline = bodyLineBelowBaseline,
+       _timeBelowBodyBaseline = timeBelowBodyBaseline;
+
+  double _bodyLineBelowBaseline;
+  set bodyLineBelowBaseline(double value) {
+    if (value == _bodyLineBelowBaseline) return;
+    _bodyLineBelowBaseline = value;
+    markNeedsLayout();
+  }
+
+  double _timeBelowBodyBaseline;
+  set timeBelowBodyBaseline(double value) {
+    if (value == _timeBelowBodyBaseline) return;
+    _timeBelowBodyBaseline = value;
+    markNeedsLayout();
+  }
+
+  double _drop = 0;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    // The meta's bottom is the body's bottom: the body's baseline is
+    // [_bodyLineBelowBaseline] above it, the time's is the meta's height
+    // less its baseline above it.
+    final baseline = switch (child?.getDistanceToBaseline(
+      TextBaseline.alphabetic,
+      onlyReal: true,
+    )) {
+      final baseline? => baseline,
+      null => size.height,
+    };
+    _drop =
+        _timeBelowBodyBaseline -
+        _bodyLineBelowBaseline +
+        (size.height - baseline);
+  }
+
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) =>
+      switch (super.computeDistanceToActualBaseline(baseline)) {
+        final distance? => distance + _drop,
+        null => null,
+      };
+
+  @override
+  void paint(PaintingContext context, Offset offset) =>
+      super.paint(context, offset.translate(0, _drop));
+
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) =>
+      result.addWithPaintOffset(
+        offset: Offset(0, _drop),
+        position: position,
+        hitTest: (result, transformed) =>
+            super.hitTest(result, position: transformed),
+      );
+
+  @override
+  void applyPaintTransform(RenderBox child, Matrix4 transform) =>
+      transform.translateByDouble(0, _drop, 0, 1);
+}
+
 /// The laid-out painters one meta shows.
 @immutable
 class _MetaLabels {
@@ -193,7 +413,12 @@ class _MetaLabels {
   TextPainter? get ticks => glyphs[delivery];
 
   /// The row's size: the labels side by side, as tall as the tallest of
-  /// them and the ticks' square box.
+  /// them and, for the user's own message, the status glyph's square box.
+  ///
+  /// The box counts whatever the status, a failed message's (no glyph, a
+  /// badge after the meta) among them: a bubble sets the meta on the last
+  /// line's bottom with the time centred in it, so a meta that lost the
+  /// box when the send failed moved its time down from a sent message's.
   Size get size {
     var width = time.width;
     if (edited case final edited?) {
@@ -202,7 +427,7 @@ class _MetaLabels {
     if (ticks != null) width += DemoMessageMeta.statusWidth;
     final height = math.max(
       math.max(time.height, edited?.height ?? 0),
-      ticks == null ? 0.0 : DemoMessageMeta.statusSize,
+      delivery == null ? 0.0 : DemoMessageMeta.statusSize,
     );
     return Size(width, height);
   }
@@ -305,6 +530,25 @@ class _RenderDemoMessageMeta extends RenderBox {
     _timeX = x;
     x += _labels.time.width + DemoMessageMeta.statusGap;
     _ticksX = x;
+  }
+
+  // The time's baseline, so a row can line a mark up on the time's digits
+  // (`DemoMessageMeta.lineMiddleAboveBaseline`).
+  @override
+  double? computeDistanceToActualBaseline(TextBaseline baseline) {
+    final time = _labels.time;
+    return (size.height - time.height) / 2 +
+        time.computeDistanceToActualBaseline(baseline);
+  }
+
+  @override
+  double? computeDryBaseline(
+    covariant BoxConstraints constraints,
+    TextBaseline baseline,
+  ) {
+    final time = _labels.time;
+    return (computeDryLayout(constraints).height - time.height) / 2 +
+        time.computeDistanceToActualBaseline(baseline);
   }
 
   @override
@@ -487,17 +731,22 @@ class _RenderDemoMessageMeta extends RenderBox {
       ..strokeWidth = 1.2
       ..strokeCap = StrokeCap.round;
     canvas.drawCircle(center, radius, stroke);
-    void hand(double turns, double length) {
+    Offset hand(double turns, double length) {
       final angle = turns * 2 * math.pi - math.pi / 2;
-      canvas.drawLine(
-        center,
-        center + Offset(math.cos(angle), math.sin(angle)) * length,
-        stroke,
-      );
+      return center + Offset(math.cos(angle), math.sin(angle)) * length;
     }
 
-    hand(motion.clockTurns, radius * 0.5);
-    hand(motion.handTurns, radius * 0.75);
+    // The hands are one stroke through the centre, so they meet in a join.
+    canvas.drawPath(
+      ChromeStrokeGlyph.polylines([
+        [
+          hand(motion.clockTurns, radius * 0.5),
+          center,
+          hand(motion.handTurns, radius * 0.75),
+        ],
+      ]).path,
+      ChromeStrokeGlyph.strokePaint(_labels.color, weight: 1.2),
+    );
   }
 
   @override

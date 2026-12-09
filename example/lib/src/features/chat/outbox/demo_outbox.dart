@@ -103,6 +103,8 @@ final class DemoOutbox {
           chat(cancelled.message.chatId)._onCancelled(cancelled),
       onItemDropped: (dropped) =>
           chat(dropped.message.chatId)._onItemDropped(dropped),
+      onStoredAfterCancel: (stored) =>
+          chat(stored.message.chatId)._onStoredAfterCancel(stored),
       onStatusChanged: (message) {
         _noteStatus(message);
         chat(message.chatId)._onStatusChanged(message);
@@ -1043,8 +1045,7 @@ final class DemoOutboxChat {
   ///
   /// | The message | Effect |
   /// | --- | --- |
-  /// | on its way, no answer out (sending, uploading, failed) | its send is cancelled ([deleteAt]): nothing reaches the server |
-  /// | on its way, its send's answer out | the cancel waits for the answer; a delete goes in the action log too, which waits for the send and goes only if the server stored the message |
+  /// | on its way (sending, uploading, failed) | its send is cancelled ([deleteAt]); a copy the server stores all the same, its answer having been out, is deleted through the action log |
   /// | sent, or the server's | a pending delete in the action log: sent when the server can be reached, kept across a restart (the row stays hidden), dropped silently if refused |
   /// | under a pending edit | the edit is cancelled first, never sent |
   void deleteMessages(Iterable<int> ids) {
@@ -1059,12 +1060,9 @@ final class DemoOutboxChat {
         case OutgoingCancelOutcome.cancelled ||
             OutgoingCancelOutcome.dropped ||
             OutgoingCancelOutcome.itemDropped:
-          // Its send is cancelled: the outbox takes its row out.
+          // Its send is cancelled: the outbox takes its row out, and tells
+          // of a copy the server stored all the same.
           break;
-        case OutgoingCancelOutcome.pending:
-          // The send's answer decides: cancelled, the delete is dropped;
-          // stored, the server deletes it.
-          _owner.actions.put(chatId, delete);
         case OutgoingCancelOutcome.tooLate ||
             OutgoingCancelOutcome.unknown ||
             null:
@@ -1698,6 +1696,20 @@ final class DemoOutboxChat {
     }
   }
 
+  // A message cancelled while its send's answer was out, which the server
+  // stored all the same: the user cancelled it, so the copy is deleted for
+  // everyone and kept out of the chat while the delete is on its way (its
+  // delivery may come first).
+  void _onStoredAfterCancel(OutgoingStoredAfterCancel stored) {
+    final serverMessageId = stored.serverMessageId;
+    if (serverMessageId == null) return;
+    _owner.actions.put(
+      chatId,
+      ChatAction.delete(EditTarget.sent(serverMessageId), forEveryone: true),
+    );
+    _hidePendingDeletes();
+  }
+
   void _onCancelled(OutgoingCancelled cancelled) {
     _$statuses.remove(cancelled.message.clientMessageId);
     _$statusRevision.value++;
@@ -1721,6 +1733,9 @@ final class DemoOutboxChat {
     }
     // Placed already.
     if (_$localIds.containsKey(message.id)) return;
+    // Deleted by the user, the delete on its way: a cancelled send the
+    // server stored all the same, say.
+    if (_pendingDeletes.contains(EditTarget.sent(message.id))) return;
     _place(message);
   }
 

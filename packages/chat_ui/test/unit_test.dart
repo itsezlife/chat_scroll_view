@@ -25,6 +25,12 @@ import 'media_viewer/chat_media_viewer_open_test.dart'
     as media_viewer_chat_media_viewer_open_test;
 import 'media_viewer/chat_media_viewer_surface_test.dart'
     as media_viewer_chat_media_viewer_surface_test;
+import 'media_viewer/chat_viewer_chrome_test.dart'
+    as media_viewer_chat_viewer_chrome_test;
+import 'media_viewer/chat_viewer_icons_test.dart'
+    as media_viewer_chat_viewer_icons_test;
+import 'media_viewer/chat_viewer_menu_test.dart'
+    as media_viewer_chat_viewer_menu_test;
 import 'media_viewer/scanning_chat_media_history_test.dart'
     as media_viewer_scanning_chat_media_history_test;
 import 'open/held_open_policy_test.dart' as open_held_open_policy_test;
@@ -61,6 +67,18 @@ void main() {
   group(
     'media_viewer_chat_media_viewer_surface_test',
     media_viewer_chat_media_viewer_surface_test.main,
+  );
+  group(
+    'media_viewer_chat_viewer_chrome_test',
+    media_viewer_chat_viewer_chrome_test.main,
+  );
+  group(
+    'media_viewer_chat_viewer_icons_test',
+    media_viewer_chat_viewer_icons_test.main,
+  );
+  group(
+    'media_viewer_chat_viewer_menu_test',
+    media_viewer_chat_viewer_menu_test.main,
   );
   group(
     'media_viewer_scanning_chat_media_history_test',

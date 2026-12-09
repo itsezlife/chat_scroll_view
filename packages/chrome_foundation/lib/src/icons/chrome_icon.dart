@@ -1,6 +1,7 @@
 import 'package:chrome_foundation/src/icons/chrome_icon_id.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_painter.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_scope.dart';
+import 'package:chrome_foundation/src/icons/chrome_stroke_glyph.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:flutter/widgets.dart';
@@ -56,6 +57,12 @@ class ChromeIcon extends StatelessWidget {
             semanticLabel: semanticLabel,
           ),
         ),
+      final ChromeIconPainter$Stroke stroke => _PaintedIcon(
+        paint: _StrokeFrame.of(stroke).paint,
+        size: size ?? IconTheme.of(context).size ?? _defaultSize,
+        color: color ?? IconTheme.of(context).color ?? _defaultColor,
+        semanticLabel: semanticLabel,
+      ),
       ChromeIconPainter$Paint(:final paint) => _PaintedIcon(
         paint: paint,
         size: size ?? IconTheme.of(context).size ?? _defaultSize,
@@ -68,12 +75,15 @@ class ChromeIcon extends StatelessWidget {
 
 /// Draws the **chrome icon** [id] and animates when [id] changes.
 ///
-/// Between two font glyphs the shape morphs (an interruptible spring, via
-/// morphnext, which no host needs to import), and a change of the glyphs'
-/// turn or scale animates with it over the `iconMorph` motion role. Any
-/// change involving a custom
-/// painted icon cross-fades over the `fade` motion role. Under instant
-/// motion speed the new icon appears at once.
+/// Between two font glyphs (the stock icons among them) the filled outlines
+/// morph on an interruptible spring, via morphnext, which no host needs to
+/// import. Between two stroke glyphs the strokes morph
+/// (`ChromeStrokeGlyph.lerp`) over the `iconMorph` motion role,
+/// interruptible too: a new id mid-morph morphs on from the shape on
+/// screen. Either way a change of turn or scale animates with the
+/// shape. Any other change (a custom painted icon, or a stroke glyph to a
+/// font glyph) cross-fades over the `fade` motion role. Under instant motion
+/// speed the new icon appears at once.
 class AnimatedChromeIcon extends StatelessWidget {
   /// An icon for [id] that animates changes of [id].
   const AnimatedChromeIcon(
@@ -96,8 +106,10 @@ class AnimatedChromeIcon extends StatelessWidget {
   /// Label announced for the icon, or null to exclude it from semantics.
   final String? semanticLabel;
 
-  // All font glyphs share one key so the switcher keeps one morphing widget.
+  // All font glyphs share one key so the switcher keeps one morphing widget;
+  // all stroke glyphs share another.
   static const ValueKey<String> _fontKey = ValueKey<String>('font');
+  static const ValueKey<String> _strokeKey = ValueKey<String>('stroke');
 
   @override
   Widget build(BuildContext context) {
@@ -136,6 +148,15 @@ class AnimatedChromeIcon extends StatelessWidget {
               ),
             ),
           ),
+        final ChromeIconPainter$Stroke stroke => _MorphingStrokeIcon(
+          key: _strokeKey,
+          painter: stroke,
+          duration: motion.durationOf(MotionRole.iconMorph),
+          curve: motion.curveOf(MotionRole.iconMorph),
+          size: size ?? IconTheme.of(context).size ?? _defaultSize,
+          color: color ?? IconTheme.of(context).color ?? _defaultColor,
+          semanticLabel: semanticLabel,
+        ),
         ChromeIconPainter$Paint() => ChromeIcon(
           id,
           key: ValueKey<String>(id.value),
@@ -221,4 +242,117 @@ class _FunctionPainter extends CustomPainter {
   @override
   bool shouldRepaint(_FunctionPainter oldDelegate) =>
       oldDelegate.paintIcon != paintIcon || oldDelegate.color != color;
+}
+
+/// One frame of a stroke icon: a glyph, its weight, turn and scale.
+@immutable
+final class _StrokeFrame {
+  const _StrokeFrame(this.glyph, this.weight, this.turn, this.scale);
+
+  factory _StrokeFrame.of(ChromeIconPainter$Stroke painter) =>
+      _StrokeFrame(painter.glyph, painter.weight, painter.turn, painter.scale);
+
+  final ChromeStrokeGlyph glyph;
+  final double weight;
+  final double turn;
+  final double scale;
+
+  // ignore: prefer_constructors_over_static_methods
+  static _StrokeFrame lerp(_StrokeFrame a, _StrokeFrame b, double t) =>
+      _StrokeFrame(
+        ChromeStrokeGlyph.lerp(a.glyph, b.glyph, t),
+        a.weight + (b.weight - a.weight) * t,
+        a.turn + (b.turn - a.turn) * t,
+        a.scale + (b.scale - a.scale) * t,
+      );
+
+  void paint(Canvas canvas, Size size, Color color) {
+    final centre = size.center(Offset.zero);
+    canvas
+      ..save()
+      ..translate(centre.dx, centre.dy)
+      ..rotate(turn)
+      ..scale(scale)
+      ..translate(-centre.dx, -centre.dy);
+    glyph.paint(canvas, size, color, weight: weight);
+    canvas.restore();
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is _StrokeFrame &&
+      other.glyph == glyph &&
+      other.weight == weight &&
+      other.turn == turn &&
+      other.scale == scale;
+
+  @override
+  int get hashCode => Object.hash(glyph, weight, turn, scale);
+}
+
+/// A stroke icon that morphs to each new painter it is given.
+///
+/// A new painter mid-morph starts from the frame on screen, not from the
+/// last target, so a quick toggle turns back without a jump.
+class _MorphingStrokeIcon extends StatefulWidget {
+  const _MorphingStrokeIcon({
+    required this.painter,
+    required this.duration,
+    required this.curve,
+    required this.size,
+    required this.color,
+    required this.semanticLabel,
+    super.key,
+  });
+
+  final ChromeIconPainter$Stroke painter;
+  final Duration duration;
+  final Curve curve;
+  final double size;
+  final Color color;
+  final String? semanticLabel;
+
+  @override
+  State<_MorphingStrokeIcon> createState() => _MorphingStrokeIconState();
+}
+
+class _MorphingStrokeIconState extends State<_MorphingStrokeIcon>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _$morph = AnimationController(
+    vsync: this,
+    duration: widget.duration,
+    value: 1,
+  );
+  late _StrokeFrame _from = _StrokeFrame.of(widget.painter);
+  late _StrokeFrame _to = _from;
+
+  _StrokeFrame get _frame =>
+      _StrokeFrame.lerp(_from, _to, widget.curve.transform(_$morph.value));
+
+  @override
+  void didUpdateWidget(_MorphingStrokeIcon oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    _$morph.duration = widget.duration;
+    if (widget.painter == oldWidget.painter) return;
+    _from = _frame;
+    _to = _StrokeFrame.of(widget.painter);
+    _$morph.forward(from: 0);
+  }
+
+  @override
+  void dispose() {
+    _$morph.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => AnimatedBuilder(
+    animation: _$morph,
+    builder: (context, _) => _PaintedIcon(
+      paint: _frame.paint,
+      size: widget.size,
+      color: widget.color,
+      semanticLabel: widget.semanticLabel,
+    ),
+  );
 }

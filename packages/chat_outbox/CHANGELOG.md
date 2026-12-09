@@ -22,6 +22,23 @@ this package is pre-1.0.
   `SyncEngine`: its echoes, its read outbox updates and the summaries it
   stores.
 
+### Changed (a cancel while the sender call is out)
+
+- A cancel (or a delete, or the system's cancel of all) of a message
+  whose sender call is out no longer waits for the server's answer: the
+  message is cancelled at once and its row leaves the tail, as for any
+  other message on its way. Before, the cancel answered `pending` and did
+  nothing visible until the answer came, after which an accept kept the
+  message sent; a slow server made Cancel look broken. A host that
+  matched `OutgoingCancelOutcome.pending` drops that case: the value is
+  gone, and such a cancel answers `cancelled`.
+- New `ChatOutbox(onStoredAfterCancel:)` hears of a message so cancelled
+  that the server stored all the same (`OutgoingStoredAfterCancel`, with
+  the server id the accept gave): the host deletes that copy and keeps it
+  out of the chat. New `outbox` op `storedAfterCancel`; `envelopeCancelAll`
+  loses its `pending` field. The debug snapshot's `cancelsTooLate` counts
+  only cancels after the accept came.
+
 ### Added (the action log)
 
 - `ChatOutbox.actions(onSettled:, policy:)` makes `ChatActions`: the

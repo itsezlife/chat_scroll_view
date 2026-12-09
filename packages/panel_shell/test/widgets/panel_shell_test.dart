@@ -1,7 +1,9 @@
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/rendering.dart' show RenderCustomPaint;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -419,9 +421,27 @@ void main() {
     });
 
     group('the leading icon', () {
-      PanelSearchIconState state(WidgetTester tester) => tester
-          .widget<PanelSearchStateIcon>(find.byType(PanelSearchStateIcon))
+      final icon = find.byType(AnimatedChromeGlyph<ChromeSearchGlyphState>);
+
+      ChromeSearchGlyphState state(WidgetTester tester) => tester
+          .widget<AnimatedChromeGlyph<ChromeSearchGlyphState>>(icon)
           .state;
+
+      // What the icon draws now: its painter paints the glyph's pose at the
+      // moment it paints.
+      Future<List<int>> drawn(WidgetTester tester) async {
+        final paint = tester.renderObject<RenderCustomPaint>(
+          find.descendant(of: icon, matching: find.byType(CustomPaint)),
+        );
+        final size = paint.size;
+        return (await tester.runAsync(
+          () => StrokeGlyphPixels.coverage(
+            (canvas, size) => paint.painter!.paint(canvas, size),
+            size,
+            pixelRatio: 2,
+          ),
+        ))!;
+      }
 
       Future<void> open(
         WidgetTester tester, {
@@ -439,11 +459,11 @@ void main() {
 
       testWidgets('is a magnifier until a search is in flight', (tester) async {
         await open(tester);
-        expect(state(tester), PanelSearchIconState.search);
+        expect(state(tester), ChromeSearchGlyphState.search);
 
         emoji.host!.reportSearchProgress(busy: true);
         await tester.pump();
-        expect(state(tester), PanelSearchIconState.progress);
+        expect(state(tester), ChromeSearchGlyphState.progress);
       });
 
       testWidgets('becomes a back chevron once a search for a query has '
@@ -452,45 +472,40 @@ void main() {
         controller.setQuery('cat');
         await tester.pump();
         // Typed, nothing searched yet: still a magnifier.
-        expect(state(tester), PanelSearchIconState.search);
+        expect(state(tester), ChromeSearchGlyphState.search);
 
         emoji.host!.reportSearchProgress(busy: true);
         await tester.pump();
         emoji.host!.reportSearchProgress(busy: false);
         await tester.pump();
-        expect(state(tester), PanelSearchIconState.back);
+        expect(state(tester), ChromeSearchGlyphState.back);
 
-        await tester.tapAt(tester.getCenter(find.byType(PanelSearchStateIcon)));
+        await tester.tapAt(tester.getCenter(icon));
         await tester.pump();
         expect(controller.search.value.query, '');
-        expect(state(tester), PanelSearchIconState.search);
+        expect(state(tester), ChromeSearchGlyphState.search);
       });
 
       testWidgets('the ring turns with the ticker: two frames apart, two '
           'arcs', (tester) async {
         await open(tester);
         emoji.host!.reportSearchProgress(busy: true);
-        await tester.pump(const Duration(milliseconds: 400));
-        final paint = find.descendant(
-          of: find.byType(PanelSearchStateIcon),
-          matching: find.byType(CustomPaint),
-        );
-        final first = tester.widget<CustomPaint>(paint).painter;
-        await tester.pump(const Duration(milliseconds: 300));
-        final second = tester.widget<CustomPaint>(paint).painter;
-        expect(second!.shouldRepaint(first!), isTrue);
+        // Frame by frame, as a device runs: past the delay and the morph.
+        for (var i = 0; i < 30; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        final first = await drawn(tester);
+        for (var i = 0; i < 10; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        expect(await drawn(tester), isNot(first));
       });
 
-      // Whether the icon still moves: two frames apart, two paintings.
+      // Whether the icon still moves: two frames apart, two pictures.
       Future<bool> moving(WidgetTester tester) async {
-        final paint = find.descendant(
-          of: find.byType(PanelSearchStateIcon),
-          matching: find.byType(CustomPaint),
-        );
-        final first = tester.widget<CustomPaint>(paint).painter!;
+        final first = await drawn(tester);
         await tester.pump(const Duration(milliseconds: 16));
-        final second = tester.widget<CustomPaint>(paint).painter!;
-        return second.shouldRepaint(first);
+        return !listEquals(await drawn(tester), first);
       }
 
       testWidgets('morphs from the ring to the back chevron when the search '
@@ -503,7 +518,7 @@ void main() {
         emoji.host!.reportSearchProgress(busy: false);
         await tester.pump();
 
-        expect(state(tester), PanelSearchIconState.back);
+        expect(state(tester), ChromeSearchGlyphState.back);
         expect(await moving(tester), isTrue);
         await tester.pumpAndSettle();
         expect(await moving(tester), isFalse);
@@ -518,10 +533,10 @@ void main() {
         emoji.host!.reportSearchProgress(busy: false);
         await tester.pumpAndSettle();
 
-        await tester.tapAt(tester.getCenter(find.byType(PanelSearchStateIcon)));
+        await tester.tapAt(tester.getCenter(icon));
         await tester.pump();
 
-        expect(state(tester), PanelSearchIconState.search);
+        expect(state(tester), ChromeSearchGlyphState.search);
         expect(await moving(tester), isTrue);
       });
 
@@ -531,7 +546,7 @@ void main() {
         emoji.host!.reportSearchProgress(busy: true);
         await tester.pump();
 
-        expect(state(tester), PanelSearchIconState.progress);
+        expect(state(tester), ChromeSearchGlyphState.progress);
         await tester.pumpAndSettle();
       });
     });

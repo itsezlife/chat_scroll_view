@@ -71,6 +71,78 @@ extension type const ChromeIconId._(String value) {
   /// Delete or remove.
   static const ChromeIconId delete = ChromeIconId('delete');
 
+  /// Back: leave the page or the viewer.
+  static const ChromeIconId back = ChromeIconId('back');
+
+  /// More options: the button that opens an overflow menu.
+  static const ChromeIconId more = ChromeIconId('more');
+
+  /// Forward a message to another chat.
+  static const ChromeIconId forward = ChromeIconId('forward');
+
+  /// Share out of the app.
+  static const ChromeIconId share = ChromeIconId('share');
+
+  /// Save to the device, such as to its gallery or downloads.
+  static const ChromeIconId save = ChromeIconId('save');
+
+  /// Settings, such as a video's playback settings.
+  static const ChromeIconId settings = ChromeIconId('settings');
+
+  /// Play, such as a paused video's.
+  static const ChromeIconId play = ChromeIconId('play');
+
+  /// Pause, such as a playing video's.
+  static const ChromeIconId pause = ChromeIconId('pause');
+
+  /// Copy, such as a message's text or a file's name.
+  static const ChromeIconId copy = ChromeIconId('copy');
+
+  /// A link, such as a row that copies one.
+  static const ChromeIconId link = ChromeIconId('link');
+
+  /// Code, such as a row that copies a code block.
+  static const ChromeIconId code = ChromeIconId('code');
+
+  /// Add to favourites.
+  static const ChromeIconId favourite = ChromeIconId('favourite');
+
+  /// Remove from favourites.
+  static const ChromeIconId unfavourite = ChromeIconId('unfavourite');
+
+  /// Pin, such as a message to the top of its chat.
+  static const ChromeIconId pin = ChromeIconId('pin');
+
+  /// Try again, such as a message that failed to send.
+  static const ChromeIconId retry = ChromeIconId('retry');
+
+  /// Select, such as a message to start a selection.
+  static const ChromeIconId select = ChromeIconId('select');
+
+  /// Select a run, such as every message up to this one.
+  static const ChromeIconId selectUpTo = ChromeIconId('selectUpTo');
+
+  /// Clear a selection.
+  static const ChromeIconId deselect = ChromeIconId('deselect');
+
+  /// Select text, such as within a selected message.
+  static const ChromeIconId selectText = ChromeIconId('selectText');
+
+  /// A record of events, such as a message's log.
+  static const ChromeIconId log = ChromeIconId('log');
+
+  /// Save to the device's gallery.
+  static const ChromeIconId saveImage = ChromeIconId('saveImage');
+
+  /// Save to a place the user picks.
+  static const ChromeIconId saveAs = ChromeIconId('saveAs');
+
+  /// Show where a file is, such as its folder.
+  static const ChromeIconId folder = ChromeIconId('folder');
+
+  /// An image, such as a row that copies one.
+  static const ChromeIconId image = ChromeIconId('image');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -93,5 +165,29 @@ extension type const ChromeIconId._(String value) {
     enlarge,
     shrink,
     delete,
+    back,
+    more,
+    forward,
+    share,
+    save,
+    settings,
+    play,
+    pause,
+    copy,
+    link,
+    code,
+    favourite,
+    unfavourite,
+    pin,
+    retry,
+    select,
+    selectUpTo,
+    deselect,
+    selectText,
+    log,
+    saveImage,
+    saveAs,
+    folder,
+    image,
   ];
 }

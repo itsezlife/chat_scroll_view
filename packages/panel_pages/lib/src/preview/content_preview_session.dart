@@ -826,6 +826,9 @@ class _PreviewContent extends StatelessWidget {
           animate: true,
           cornerRadius: gif ? ContentPreviewLayout.gifRadius : 0,
           foreground: true,
+          // A GIF stands on its blurred still until it plays; a sticker or
+          // an emoji rises over nothing, never over a blurred square.
+          rasterPreview: gif,
         ),
       ),
       downloadContext: PanelCatalogViewport.catalogDownloadContext,
