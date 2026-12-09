@@ -23,6 +23,7 @@ API.
 **Amended**: 2026-11-29 (feedback ticket M14) — rule 15 holds for every Flutter package, not only `chat_ui`; `chrome_foundation` holds the one adapter from a pure-Dart seam's `listen` signal to Flutter foundation, and is the only Flutter package that declares `listen` in `dependencies:`, the example host aside (see the amendment at the end)  
 **Amended**: 2026-12-01 (offline-first ticket O7) — a `message_cache_drift` package, the drift-backed `MessageCache` ([ADR 051](051-local-message-cache.md)); see the amendment at the end  
 **Amended**: 2026-12-07 (account-sync ticket S0) — `content_model` gains the sync domain, seams, engine and headless chat list; `message_cache_drift` is to be renamed `account_cache_drift` and holds the sync tables; the chat list skin lands in `chat_ui` ([ADR 053](053-account-sync.md)); see the amendment at the end  
+**Amended**: 2026-12-09 (chat-preview ticket P0) — `chrome_foundation` gains the peek core, `panel_pages`' content preview runs on it, `chat_ui` gains the chat preview ([ADR 056](056-peek.md)); see the amendment at the end  
 **Relates to**: [ADR 006](006-panel-catalog-viewport.md) (package list in its Decided table is replaced by this one), [ADR 007](007-keyboard-panel-controller.md), [ADR 012](012-cross-platform-selection-policies.md)
 
 ## Decided
@@ -247,3 +248,17 @@ with `DriftSyncStore` beside `DriftMessageCache` and
 `AccountCacheMigration` / `AccountCacheDropped` in place of the
 `MessageCache*` names. The dependency lint names no package of it, so it
 needed no change.
+
+## Amendment (2026-12-09, chat-preview ticket P0): the peek
+
+[ADR 056](056-peek.md) places the peek without a new package (the UI
+packages converge).
+
+| Package | Change |
+| ------- | ------ |
+| `chrome_foundation` | Gains `src/peek/`: the pure `PeekPolicy` (phases, triggers, effects, presets), the `PeekSession` runtime and `PeekController`, `PeekFrame` and the `PeekCardFrame` with its `PeekCardLayout`; `PeekTiming` and `PeekMotion` in `src/motion/`; `ChromeScrimPreset.peekCard` and the still's wash; the embeddable menu body (`ChromeMenuBody`) in `src/menu/`; `ChromeOverlayScopes`, moved from `panel_pages`. Still a leaf |
+| `panel_pages` | `ContentPreviewSession` is the content site of the core (its frame, menu and items stay here); `ContentPreviewController` extends `PeekController` |
+| `chat_ui` | Gains the chat preview (P4, P6, P7): `ChatPreviewScope`, the chat list's avatar hit, menu rows and expand |
+
+No edge is added: `panel_pages` and `chat_ui` already depend on
+`chrome_foundation`.

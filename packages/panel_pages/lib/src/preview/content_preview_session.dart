@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:developer' show TimelineTask;
 import 'dart:math' as math;
 
@@ -7,12 +6,10 @@ import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:panel_catalog/panel_catalog.dart' show PanelCatalogViewport;
 import 'package:panel_pages/src/menu/catalog_menu_icons.dart';
-import 'package:panel_pages/src/overlay/chrome_overlay_scopes.dart';
 import 'package:panel_pages/src/policy/catalog_page_policy.dart';
 import 'package:panel_pages/src/preview/content_preview_item.dart';
 import 'package:panel_pages/src/preview/content_preview_layout.dart';
@@ -32,8 +29,10 @@ import 'package:panel_shell/panel_shell.dart';
 /// stops there when it answers true: the preview, menu and all, closes on
 /// back.
 ///
-/// Created and disposed by the host, after the pages and sheets that use it.
-final class ContentPreviewController {
+/// It is a [PeekController]: [blursBackground] is the one setting every
+/// peek reads. Created and disposed by the host, after the pages and sheets
+/// that use it.
+final class ContentPreviewController extends PeekController {
   /// A controller whose previews read [library] (null: no item that depends
   /// on the library is offered).
   ContentPreviewController({this.library});
@@ -41,53 +40,6 @@ final class ContentPreviewController {
   /// The content library the previews' menus read: whether a sticker is a
   /// favourite, a GIF saved. Read only; every edit is asked of the host.
   final ContentLibrary? library;
-
-  /// Whether the window under a preview's menu is blurred (on by default);
-  /// off, the menu is over the dim alone. Read as each preview opens.
-  ///
-  /// The blur is a still of the window, taken as the preview opens from the
-  /// `BackdropSnapshotSource` the host placed above its panel; with no source
-  /// there is no blur either way.
-  bool blursBackground = true;
-
-  final _open = ValueNotifier<bool>(false);
-  ContentPreviewSession? _session;
-  var _disposed = false;
-
-  /// Whether a preview is up.
-  ValueListenable<bool> get isOpen => _open;
-
-  /// Closes the preview that is up, menu and all; true when there was one.
-  bool dismiss() {
-    final session = _session;
-    if (session == null || !session.isOpen.value) return false;
-    session.close();
-    return true;
-  }
-
-  /// Takes the preview that is up away at once, and forgets it.
-  void dispose() {
-    if (_disposed) return;
-    _disposed = true;
-    _session?.cancel();
-    _session = null;
-    _open.dispose();
-  }
-
-  // A new preview replaces one still up (a sheet opened over the panel's).
-  void _attach(ContentPreviewSession session) {
-    if (_disposed) return;
-    final previous = _session;
-    _session = session;
-    if (previous != null && !identical(previous, session)) previous.cancel();
-    _open.value = true;
-    session.isOpen.addListener(() {
-      if (!session.isOpen.value && identical(_session, session)) {
-        _session = null;
-        if (!_disposed) _open.value = false;
-      }
-    });
-  }
 }
 
 /// A content preview: a sticker, GIF or custom emoji shown large over the
@@ -99,6 +51,11 @@ final class ContentPreviewController {
 /// custom emoji cells, and a pack sheet's grid. A unicode emoji is never
 /// previewed.
 ///
+/// It is the content site of the **peek** core: the gesture is
+/// [PeekPolicy.sticker], [PeekPolicy.gif] or [PeekPolicy.contentPointer]
+/// played by a [PeekSession]; the sticker over its emoji line, the GIF's
+/// arrow and the menu are its own frame.
+///
 /// ## Opening
 ///
 /// The opener begins it when its cell has been held [touchHoldDelay] (a
@@ -106,13 +63,13 @@ final class ContentPreviewController {
 /// with the cell the press is on. It comes up over [showDuration], linearly,
 /// growing from its centre as it fades in over a dim of the window
 /// ([dimDark] or [dimLight] by the theme, at [dimAlpha] of its own alpha).
-/// A finger feels it ([HapticFeedback.vibrate]).
+/// A finger feels it (a long-press vibration).
 ///
 /// ## While the finger is down
 ///
 /// - A sticker or custom emoji follows the finger: over another cell that
 ///   is previewed (`itemAt`), it shows that one instead, with a light tick
-///   ([HapticFeedback.selectionClick]), and a menu that was up goes.
+///   (a selection click), and a menu that was up goes.
 /// - A GIF does not switch under a finger: moving up drags it up to
 ///   [gifSwipeLimit], with a rubber band, and at [gifSwipeMenu] its menu
 ///   opens; an arrow over it says so until then. Under a mouse a GIF
@@ -153,19 +110,13 @@ final class ContentPreviewController {
 /// the preview's animation goes to frame 0 on each open.
 final class ContentPreviewSession implements CatalogLongPressSession {
   ContentPreviewSession._({
-    required ContentPreviewItem item,
     required this.assets,
     required this.actions,
     required this.library,
     required this.kind,
     required this.keyboardHeight,
-    required ContentPreviewItem? Function(Offset globalPosition)? itemAt,
     required PanelPageHold? hold,
-    required ChromeScrimController scrim,
-  }) : _item = ValueNotifier(item),
-       _scrim = scrim,
-       _itemAt = itemAt,
-       _hold = hold,
+  }) : _hold = hold,
        _background = assets.holdBackground();
 
   /// Opens a preview of [item] over the window of [context], drawn through
@@ -200,84 +151,84 @@ final class ContentPreviewSession implements CatalogLongPressSession {
     ContentPreviewController? controller,
     double keyboardHeight = ContentPreviewLayout.defaultKeyboardHeight,
   }) {
-    final overlay = Overlay.of(context, rootOverlay: true);
-    final scopes = ChromeOverlayScopes.capture(context);
     // The menu comes up after a hold: its icons are decoded by then.
     CatalogMenuIcons.warm();
-    // The scrim takes its still now, between frames, before the preview
-    // paints, and long before the menu: the window it shows is held from
-    // here on. A mouse gets no menu, and so no still.
-    final blurs = controller?.blursBackground ?? true;
-    final preset = _scrimPreset(
-      pointer: kind == PointerDeviceKind.mouse,
-      still: blurs && (kind != PointerDeviceKind.mouse || openMenu),
-    );
-    late final ContentPreviewSession session;
-    final report = _ScrimReport(preset);
-    PreviewTrace.begin(PreviewTrace.scrimCapture);
-    final scrim = ChromeScrimController(
-      context,
-      preset: preset,
-      // The still comes in with the menu, on its own clock.
-      showStill: false,
-      onPhase: report.call,
-      onDismiss: (_) => session.close(),
-    );
-    PreviewTrace.end(PreviewTrace.scrimCapture);
-    session = ContentPreviewSession._(
-      item: item,
+    final mouse = kind == PointerDeviceKind.mouse;
+    final session = ContentPreviewSession._(
       assets: assets,
       actions: actions,
       library: library,
       kind: kind,
       keyboardHeight: keyboardHeight,
-      itemAt: itemAt,
       hold: hold,
-      scrim: scrim,
     );
-    session._entry = OverlayEntry(
-      // In the text fields' tap group: a press that closes the preview is not
-      // a press outside the composer.
-      builder: (context) => scopes.wrap(
-        TextFieldTapRegion(child: _PreviewOverlay(session: session)),
-      ),
+    // The scrim takes its still as the peek opens, between frames, before
+    // the preview paints, and long before the menu: the window it shows is
+    // held from here on. A mouse gets no menu, and so no still.
+    final preset = _scrimPreset(pointer: mouse, still: !mouse || openMenu);
+    final report = _ScrimReport(preset);
+    PreviewTrace.begin(PreviewTrace.scrimCapture);
+    final peek = PeekSession.show<ContentPreviewItem>(
+      context,
+      source: item,
+      policy: switch (item.kind) {
+        _ when mouse => PeekPolicy.contentPointer,
+        ContentPreviewKind.gif => PeekPolicy.gif,
+        ContentPreviewKind.sticker => PeekPolicy.sticker,
+        ContentPreviewKind.customEmoji => PeekPolicy.customEmoji,
+      },
+      frame: _ContentPreviewFrame(session),
+      sourceAt: itemAt,
+      controller: controller,
+      scrim: preset,
+      stillWithMenu: true,
+      withMenu: openMenu,
+      menuDelayOf: mouse ? (_) => null : _menuDelayOf,
+      onClosing: session._release,
+      onScrimPhase: report.call,
     );
-    overlay.insert(session._entry!);
-    controller?._attach(session);
-    // Opened with its menu, the preview is felt once: by the menu.
-    if (kind != PointerDeviceKind.mouse && !openMenu) {
-      unawaited(HapticFeedback.vibrate());
-    }
-    if (openMenu) {
-      session._scheduleMenu(instantMenuDelay);
-    } else {
-      session._scheduleMenuFor(item);
-    }
+    PreviewTrace.end(PreviewTrace.scrimCapture);
+    // A content policy replaces a peek that is up, so the controller never
+    // refuses one.
+    session._peek =
+        peek ??
+        (throw StateError('A content preview replaces the one that is up.'));
     return session;
   }
 
+  // A sticker opens its menu by itself only when it has a pack; a custom
+  // emoji always.
+  static Duration? _menuDelayOf(ContentPreviewItem item) => switch (item.kind) {
+    ContentPreviewKind.gif => gifMenuDelay,
+    ContentPreviewKind.customEmoji => stickerMenuDelay,
+    ContentPreviewKind.sticker when item.pack != null => stickerMenuDelay,
+    ContentPreviewKind.sticker => null,
+  };
+
   /// How long a finger holds a cell before the preview opens: 200 ms.
-  static const Duration touchHoldDelay = Duration(milliseconds: 200);
+  static const Duration touchHoldDelay = PeekTiming.contentHold;
 
   /// How long a mouse button holds a cell before the preview opens.
-  static const Duration pointerHoldDelay = Duration(milliseconds: 500);
+  static const Duration pointerHoldDelay = PeekTiming.contentPointerHold;
 
-  /// How long the preview takes to come up or go: 120 ms.
+  /// How long the preview takes to come up or go: 120 ms
+  /// ([PeekMotion.content]).
   static const Duration showDuration = Duration(milliseconds: 120);
 
   /// How long a preview a mouse opened takes to fade in or out, at its full
   /// size: 150.
+  /// ([PeekMotion.contentPointer]).
   static const Duration pointerShowDuration = Duration(milliseconds: 150);
 
   /// When the menu of a sticker or custom emoji opens on its own:
   /// 1300 ms after the preview.
-  static const Duration stickerMenuDelay = Duration(milliseconds: 1300);
+  static const Duration stickerMenuDelay = PeekTiming.stickerMenu;
 
   /// When a GIF's menu opens on its own: 2000 ms after the preview.
-  static const Duration gifMenuDelay = Duration(milliseconds: 2000);
+  static const Duration gifMenuDelay = PeekTiming.gifMenu;
 
   /// When the menu of a preview opened by a tap comes up: one frame.
-  static const Duration instantMenuDelay = Duration(milliseconds: 16);
+  static const Duration instantMenuDelay = PeekTiming.instantMenu;
 
   /// How far up a GIF can be dragged: 60.
   static const double gifSwipeLimit = 60;
@@ -286,7 +237,7 @@ final class ContentPreviewSession implements CatalogLongPressSession {
   static const double gifSwipeMenu = 55;
 
   /// How long a dragged GIF takes to settle back once its menu is up:
-  /// 350 ms.
+  /// 350 ms ([PeekMotion.pullSettle]).
   static const Duration gifSwipeSettle = Duration(milliseconds: 350);
 
   /// The curve of that settling: the cubic (0.25, 0.1, 0.25, 1).
@@ -379,30 +330,18 @@ final class ContentPreviewSession implements CatalogLongPressSession {
   /// The height a keyboard is taken to have.
   final double keyboardHeight;
 
-  final ValueNotifier<ContentPreviewItem> _item;
-  final ContentPreviewItem? Function(Offset globalPosition)? _itemAt;
   final PanelPageHold? _hold;
   final AssetBackgroundHold _background;
-  // The backdrop: the still under the menu and the dim. It owns the still.
-  final ChromeScrimController _scrim;
-  final _open = ValueNotifier<bool>(true);
-  // The menu's items while it is up, or null.
-  final _menu = ValueNotifier<List<ContentPreviewAction>?>(null);
-  // How far a GIF was dragged up (0 down to -[gifSwipeLimit]).
-  final _swipe = ValueNotifier<double>(0);
-  OverlayEntry? _entry;
-  Timer? _menuTimer;
-  double? _lastY;
-  var _closing = false;
-  // Set by the overlay once the preview is all the way up: a GIF is dragged
-  // only then, once the preview is fully up.
-  var _up = false;
+  late final PeekSession<ContentPreviewItem> _peek;
+  // The menu's items from the moment it comes up, until a slide clears it.
+  List<ContentPreviewAction>? _$menu;
+  ContentPreviewItem? _$menuOf;
 
   /// What the preview shows now.
-  ContentPreviewItem get item => _item.value;
+  ContentPreviewItem get item => _peek.source.value;
 
   /// What the preview shows, told as it follows the finger to another cell.
-  ValueListenable<ContentPreviewItem> get shown => _item;
+  ValueListenable<ContentPreviewItem> get shown => _peek.source;
 
   /// Whether the grid under the preview draws the cell of [kind] it shows
   /// smaller while it is open: a sticker's. A custom emoji's and a GIF's
@@ -411,363 +350,187 @@ final class ContentPreviewSession implements CatalogLongPressSession {
       kind == ContentPreviewKind.sticker;
 
   /// The items of the menu while it is up, or null.
-  List<ContentPreviewAction>? get menu => _menu.value;
+  List<ContentPreviewAction>? get menu => _menuOf(_peek.phase.value);
 
   @override
-  ValueListenable<bool> get isOpen => _open;
+  ValueListenable<bool> get isOpen => _peek.isOpen;
 
   // --- The gesture ----------------------------------------------------------
 
   @override
-  void update(LongPressMoveUpdateDetails details) {
-    if (_closing) return;
-    // A finger drags a GIF up to its menu; a mouse has no menu, and slides
-    // from clip to clip as from sticker to sticker.
-    if (item.kind == ContentPreviewKind.gif &&
-        kind != PointerDeviceKind.mouse) {
-      _swipeGif(details.globalPosition.dy);
-      return;
-    }
-    final next = _itemAt?.call(details.globalPosition);
-    if (next == null || next.key == item.key) return;
-    _menuTimer?.cancel();
-    _menu.value = null;
-    _item.value = next;
-    _scheduleMenuFor(next);
-    if (kind != PointerDeviceKind.mouse) {
-      unawaited(HapticFeedback.selectionClick());
-    }
-  }
-
-  // The drag offset follows the finger, kept within [-limit, 0], and the GIF
-  // is drawn at its rubber-banded value; past the menu's mark the menu opens.
-  void _swipeGif(double y) {
-    if (_menu.value != null || !_up) return;
-    final last = _lastY;
-    _lastY = y;
-    if (last == null) return;
-    _moveY = (_moveY + y - last).clamp(-gifSwipeLimit, 0);
-    _swipe.value = _rubber(_moveY);
-    if (_moveY <= -gifSwipeMenu) _showMenu();
-  }
-
-  var _moveY = 0.0;
-
-  /// How far a drag of [offset] moves the GIF.
-  static double _rubber(double offset) {
-    final delta = offset.abs();
-    final moved =
-        (1 - 1 / (delta * 0.55 / gifSwipeFactor + 1)) * gifSwipeFactor;
-    return offset < 0 ? -moved : moved;
-  }
+  void update(LongPressMoveUpdateDetails details) =>
+      _peek.update(details.globalPosition);
 
   @override
-  void end(LongPressEndDetails details) {
-    if (_closing || _menu.value != null) return;
-    close();
-  }
+  void end(LongPressEndDetails details) => _peek.end();
 
   @override
-  void cancel() {
-    if (_entry == null) return;
-    _scrim.cancel();
-    _finish();
-  }
+  void cancel() => _peek.cancel();
+
+  /// Closes the preview, menu and all, over [showDuration].
+  void close() => _peek.close();
 
   // --- The menu -------------------------------------------------------------
 
-  // A sticker opens its menu by itself only when it has a pack; a custom emoji
-  // always; a mouse never.
-  void _scheduleMenuFor(ContentPreviewItem item) {
-    if (kind == PointerDeviceKind.mouse) return;
-    switch (item.kind) {
-      case ContentPreviewKind.gif:
-        _scheduleMenu(gifMenuDelay);
-      case ContentPreviewKind.customEmoji:
-        _scheduleMenu(stickerMenuDelay);
-      case ContentPreviewKind.sticker when item.pack != null:
-        _scheduleMenu(stickerMenuDelay);
-      case ContentPreviewKind.sticker:
-        break;
+  // The items are read once, as the menu comes up for the item shown, and
+  // kept while it stays (through the close too).
+  List<ContentPreviewAction>? _menuOf(PeekPhase phase) {
+    final shown = item;
+    final up = switch (phase) {
+      PeekPhase$Closing() => _$menu != null,
+      _ => phase.menuShown,
+    };
+    if (!up) {
+      _$menu = null;
+      return null;
     }
+    if (_$menu == null || _$menuOf != shown) {
+      _$menu = ContentPreviewMenu.of(shown, actions, library: library);
+      _$menuOf = shown;
+    }
+    return _$menu;
   }
 
-  void _scheduleMenu(Duration delay) {
-    _menuTimer?.cancel();
-    _menuTimer = Timer(delay, _showMenu);
-  }
+  bool _hasMenu(ContentPreviewItem item) =>
+      ContentPreviewMenu.of(item, actions, library: library).isNotEmpty;
 
-  void _showMenu() {
-    _menuTimer?.cancel();
-    if (_closing || _menu.value != null) return;
-    final items = ContentPreviewMenu.of(item, actions, library: library);
-    if (items.isEmpty) return;
-    _menu.value = items;
-    if (kind != PointerDeviceKind.mouse) unawaited(HapticFeedback.vibrate());
-  }
-
-  void _choose(ContentPreviewAction action) {
-    if (_closing) return;
+  void _choose(PeekView<ContentPreviewItem> view, ContentPreviewAction action) {
     final chosen = item;
-    close();
-    ContentPreviewMenu.perform(action, chosen, actions);
+    view.choose(() => ContentPreviewMenu.perform(action, chosen, actions));
   }
 
-  // --- Closing --------------------------------------------------------------
-
-  /// Closes the preview, menu and all, over [showDuration].
-  void close() {
-    if (_closing) return;
-    _closing = true;
-    _menuTimer?.cancel();
+  // As the preview starts to close, or is taken away.
+  void _release() {
     _hold?.release();
     _background.release();
-    _scrim.close();
-    _open.value = false;
-  }
-
-  // At once: the opener went, or the closing is over.
-  void _finish() {
-    _closing = true;
-    _menuTimer?.cancel();
-    _hold?.release();
-    _background.release();
-    if (_open.value) _open.value = false;
-    _entry?.remove();
-    _entry?.dispose();
-    // Removing the entry removes the scrim, which lets go of its still if
-    // its fade out has not already.
-    _entry = null;
   }
 }
 
-class _PreviewOverlay extends StatefulWidget {
-  const _PreviewOverlay({required this.session});
+/// The content preview's look over the peek: the item at the content
+/// layout's square, its emoji line, a GIF's arrow, and the menu under it.
+final class _ContentPreviewFrame extends PeekFrame<ContentPreviewItem> {
+  _ContentPreviewFrame(this.session);
 
   final ContentPreviewSession session;
 
-  @override
-  State<_PreviewOverlay> createState() => _PreviewOverlayState();
-}
-
-class _PreviewOverlayState extends State<_PreviewOverlay>
-    with TickerProviderStateMixin {
-  late final AnimationController _show = AnimationController(
-    vsync: this,
-    duration: _pointer
-        ? ContentPreviewSession.pointerShowDuration
-        : ContentPreviewSession.showDuration,
-  );
-  // A dragged GIF going back to rest once its menu is up: its offset from
-  // where the drag left it to 0.
-  late final AnimationController _settle = AnimationController(
-    vsync: this,
-    duration: ContentPreviewSession.gifSwipeSettle,
-  );
-
-  ContentPreviewSession get _session => widget.session;
-
-  // A mouse opened it: the desktop sizes, and a fade with no scale.
-  bool get _pointer => _session.kind == PointerDeviceKind.mouse;
+  bool get _pointer => session.kind == PointerDeviceKind.mouse;
 
   @override
-  void initState() {
-    super.initState();
-    _session._open.addListener(_onOpenChanged);
-    _session._menu.addListener(_onMenuChanged);
-    unawaited(
-      _show.forward().whenComplete(() {
-        if (mounted && _session._open.value) _session._up = true;
-      }),
-    );
-  }
+  PeekMotion get motion =>
+      _pointer ? PeekMotion.contentPointer : PeekMotion.content;
 
   @override
-  void dispose() {
-    _session._open.removeListener(_onOpenChanged);
-    _session._menu.removeListener(_onMenuChanged);
-    _show.dispose();
-    _settle.dispose();
-    super.dispose();
-  }
-
-  // The preview's fade out and the menu's hide run from the same frame; the
-  // overlay goes once both are over.
-  var _previewGone = false;
-  var _menuGone = true;
-
-  void _onOpenChanged() {
-    if (_session._open.value) return;
-    setState(() => _menuGone = _session._menu.value == null);
-    _show.reverse().whenComplete(() {
-      _previewGone = true;
-      _finishWhenGone();
-    });
-  }
-
-  void _onMenuHidden() {
-    _menuGone = true;
-    _finishWhenGone();
-  }
-
-  void _finishWhenGone() {
-    if (mounted && _previewGone && _menuGone) _session._finish();
-  }
-
-  void _onMenuChanged() {
-    if (_session._menu.value != null) {
-      _session._scrim.showStill();
-      _settleSwipe();
-    } else {
-      _session._scrim.hideStill();
-    }
-  }
-
-  void _settleSwipe() {
-    final start = _session._swipe.value;
-    if (start == 0) return;
-    final eased = CurvedAnimation(
-      parent: _settle,
-      curve: ContentPreviewSession.gifSwipeSettleCurve,
-    );
-    void follow() => _session._swipe.value = start * (1 - eased.value);
-    _settle.addListener(follow);
-    unawaited(
-      _settle.forward(from: 0).whenComplete(() {
-        _settle.removeListener(follow);
-        eased.dispose();
-      }),
-    );
-  }
+  bool hasMenu(ContentPreviewItem source) => session._hasMenu(source);
 
   @override
-  Widget build(BuildContext context) {
-    final session = _session;
+  bool get menuOutlastsClose => true;
+
+  @override
+  Widget build(BuildContext context, PeekView<ContentPreviewItem> view) {
     final palette = ChromeThemeScope.paletteOf(context);
     final media = MediaQuery.maybeOf(context);
-    return IgnorePointer(
-      ignoring: !session._open.value,
-      child: LayoutBuilder(
-        builder: (context, constraints) => AnimatedBuilder(
-          animation: Listenable.merge([
-            _show,
-            session._item,
-            session._swipe,
-            session._menu,
-          ]),
-          builder: (context, _) {
-            final item = session.item;
-            final emoji = item.emoji;
-            final layout = ContentPreviewLayout(
-              window: constraints.biggest,
-              padding: media?.viewPadding ?? EdgeInsets.zero,
-              kind: item.kind,
-              contentSize: item.size,
-              emoji: emoji != null,
-              swipe: session._swipe.value,
-              keyboardHeight: session.keyboardHeight,
-              pointer: _pointer,
-            );
-            final shown = _show.value;
-            final menu = session._menu.value;
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                // The still and the dim, each on its clock; a press
-                // anywhere else closes the preview, and goes no further. Under
-                // the preview, not around it: the menu's hide outlasts the
-                // scrim's fade, and a done scrim draws nothing over it.
-                ChromeScrim(
-                  controller: session._scrim,
-                  child: const SizedBox.shrink(),
+    final pointer = _pointer;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final item = view.source;
+        final emoji = item.emoji;
+        final layout = ContentPreviewLayout(
+          window: constraints.biggest,
+          padding: media?.viewPadding ?? EdgeInsets.zero,
+          kind: item.kind,
+          contentSize: item.size,
+          emoji: emoji != null,
+          swipe: view.offset,
+          keyboardHeight: session.keyboardHeight,
+          pointer: pointer,
+        );
+        final shown = view.progress;
+        final menu = view.menuShown ? session._menuOf(view.phase) : null;
+        final pull = view.pull;
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            Positioned.fromRect(
+              rect: layout.content,
+              child: Transform.scale(
+                scale: pointer ? 1 : shown,
+                child: Opacity(
+                  opacity: shown,
+                  // Attached once it is painted: a playing view measures
+                  // where it shows when it attaches and when it moves, and
+                  // one attached under a transparent fade would wait for the
+                  // next sweep to play.
+                  child: shown > 0
+                      ? _PreviewContent(
+                          item: item,
+                          // Not the box's own size, which drifts as a drag
+                          // moves it: a new size attaches the content again,
+                          // and a foreground attach plays from frame 0.
+                          size: layout.extent,
+                          assets: session.assets,
+                        )
+                      : const SizedBox.expand(),
                 ),
-                Positioned.fromRect(
-                  rect: layout.content,
-                  child: Transform.scale(
-                    scale: _pointer ? 1 : shown,
-                    child: Opacity(
-                      opacity: shown,
-                      // Attached once it is painted: a playing view measures
-                      // where it shows when it attaches and when it moves,
-                      // and one attached under a transparent fade would wait
-                      // for the next sweep to play.
-                      child: shown > 0
-                          ? _PreviewContent(
-                              item: item,
-                              // Not the box's own size, which drifts as a
-                              // drag moves it: a new size attaches the
-                              // content again, and a foreground attach plays
-                              // from frame 0.
-                              size: layout.extent,
-                              assets: session.assets,
-                            )
-                          : const SizedBox.expand(),
+              ),
+            ),
+            if (emoji != null)
+              Positioned.fromRect(
+                rect: layout.emoji,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: shown,
+                    child: Text(
+                      emoji,
+                      maxLines: 1,
+                      overflow: TextOverflow.clip,
+                      textAlign: TextAlign.center,
+                      style: const TextStyle(
+                        fontSize: ContentPreviewLayout.emojiFontSize,
+                        decoration: TextDecoration.none,
+                      ),
                     ),
                   ),
                 ),
-                if (emoji != null)
-                  Positioned.fromRect(
-                    rect: layout.emoji,
-                    child: IgnorePointer(
-                      child: Opacity(
-                        opacity: shown,
-                        child: Text(
-                          emoji,
-                          maxLines: 1,
-                          overflow: TextOverflow.clip,
-                          textAlign: TextAlign.center,
-                          style: const TextStyle(
-                            fontSize: ContentPreviewLayout.emojiFontSize,
-                            decoration: TextDecoration.none,
-                          ),
-                        ),
-                      ),
-                    ),
+              ),
+            if (item.kind == ContentPreviewKind.gif && menu == null && !pointer)
+              Positioned(
+                left: layout.square.center.dx - _SwipeArrow.width / 2,
+                top:
+                    layout.square.top -
+                    (17 + 6 * pull / 60) -
+                    _SwipeArrow.height,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: shown * (1 + pull / 60).clamp(0.0, 1.0),
+                    child: _SwipeArrow(color: palette.onSurface),
                   ),
-                if (item.kind == ContentPreviewKind.gif &&
-                    menu == null &&
-                    session.kind != PointerDeviceKind.mouse)
-                  Positioned(
-                    left: layout.square.center.dx - _SwipeArrow.width / 2,
-                    top:
-                        layout.square.top -
-                        (17 + 6 * session._moveY / 60) -
-                        _SwipeArrow.height,
-                    child: IgnorePointer(
-                      child: Opacity(
-                        opacity:
-                            shown * (1 + session._moveY / 60).clamp(0.0, 1.0),
-                        child: _SwipeArrow(color: palette.onSurface),
-                      ),
-                    ),
+                ),
+              ),
+            if (menu != null)
+              CustomSingleChildLayout(
+                delegate: _MenuPlacement(
+                  top: layout.menuTop,
+                  bottom: media?.viewPadding.bottom ?? 0,
+                ),
+                // Hangs below the preview: unfolds from its top edge.
+                child: ChromeAppear(
+                  visible: !view.closing,
+                  onHidden: view.menuHidden,
+                  origin: Alignment.topCenter,
+                  rows: menu.length,
+                  borderRadius: BorderRadius.circular(_PreviewMenu.radius),
+                  revealColor: palette.surfaceRaised,
+                  shadows: _PreviewMenu.shadowsOf(palette),
+                  child: _PreviewMenu(
+                    item: item,
+                    actions: menu,
+                    onChoose: (action) => session._choose(view, action),
                   ),
-                if (menu != null)
-                  CustomSingleChildLayout(
-                    delegate: _MenuPlacement(
-                      top: layout.menuTop,
-                      bottom: media?.viewPadding.bottom ?? 0,
-                    ),
-                    // Hangs below the preview: unfolds from its top edge.
-                    child: ChromeAppear(
-                      visible: session._open.value,
-                      onHidden: _onMenuHidden,
-                      origin: Alignment.topCenter,
-                      rows: menu.length,
-                      borderRadius: BorderRadius.circular(_PreviewMenu.radius),
-                      revealColor: palette.surfaceRaised,
-                      shadows: _PreviewMenu.shadowsOf(palette),
-                      child: _PreviewMenu(
-                        item: item,
-                        actions: menu,
-                        onChoose: session._choose,
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
-        ),
-      ),
+                ),
+              ),
+          ],
+        );
+      },
     );
   }
 }

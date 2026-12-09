@@ -253,3 +253,17 @@ On an Android device (Impeller, Vulkan) the GPU-made still went wrong twice. Fir
 | Timing | The still is asked for as the preview opens and is made within a few frames, long before a sticker's menu (1300 ms). The menu never waits: until the still is made, it is over the dim alone, and the still fades in with whatever opacity the menu's fade has reached. |
 | Cost | `stackBlurRgba` on 96 x 208 pixels (a 1440 x 3120 window at 1/15), radius 15, toned: about 1.1 ms on the development Mac under `flutter test` (JIT), measured by the package's test. |
 | What can go wrong | A still that never comes (the capture cannot be read): the menu stays over the dim alone. A snapshot disposed before its still is made: the still is disposed as it arrives. |
+
+## Amendment: the content preview is a peek (chat-preview P3, 2026-12-09)
+
+The content preview is the content site of the **peek** core
+([ADR 056](056-peek.md)), with no change of behaviour: every existing test
+and golden of `panel_pages` passes unchanged.
+
+| Facet | Decision |
+| ----- | -------- |
+| Gesture | `PeekPolicy.sticker` / `customEmoji` (hold 200, slop 10, slide between cells, menu by itself after 1300 ms, the lift keeps the preview only with its menu up), `PeekPolicy.gif` (no slide; pull with a rubber band of 200 to 60, menu at 55; menu by itself after 2000 ms), `PeekPolicy.contentPointer` (a mouse: slide, no menu by itself, nothing felt). A sticker with no pack waits for no menu (a per-source menu delay). |
+| Runtime | `PeekSession`: the root-overlay entry, the scrim (`contentPreview`, its still with the menu), the menu timer, the pull's 350 ms settle, haptics, the controller's one preview (a new one replaces it). The opener's holds (the panel's auto-hide, the asset scope's background hold) are released through the session's `onClosing`. |
+| Look | The preview's own frame (`ContentPreviewLayout`, the emoji line, the GIF's arrow, the menu card unfolding with `ChromeAppear`, which the close waits for) stays in `panel_pages`. |
+| API | `ContentPreviewSession` keeps its `show`, constants and `CatalogLongPressSession` forwarding; `ContentPreviewController` extends `PeekController` and keeps `library`; `blursBackground` is the peek controller's one setting. |
+| Change | The open, close and settle follow the motion speed (normal speed: as before). |

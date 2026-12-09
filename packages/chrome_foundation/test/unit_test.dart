@@ -37,6 +37,7 @@ import 'icons/chrome_stroke_glyph_test.dart' as chrome_stroke_glyph_test;
 import 'icons/lucide_font_test.dart' as lucide_font_test;
 import 'keyboard/surface_keyboard_test.dart' as surface_keyboard_test;
 import 'listenable/listenable_bridge_test.dart' as listenable_bridge_test;
+import 'menu/chrome_menu_body_test.dart' as chrome_menu_body_test;
 import 'menu/chrome_menu_fit_test.dart' as chrome_menu_fit_test;
 import 'menu/chrome_menu_gesture_test.dart' as chrome_menu_gesture_test;
 import 'menu/chrome_menu_replace_test.dart' as chrome_menu_replace_test;
@@ -74,6 +75,9 @@ import 'palette/chrome_contrast_test.dart' as chrome_contrast_test;
 import 'palette/chrome_palette_test.dart' as chrome_palette_test;
 import 'palette/palette_contrast_test.dart' as palette_contrast_test;
 import 'palette/palette_swatch_golden_test.dart' as palette_swatch_golden_test;
+import 'peek/peek_card_layout_test.dart' as peek_card_layout_test;
+import 'peek/peek_policy_test.dart' as peek_policy_test;
+import 'peek/peek_session_test.dart' as peek_session_test;
 import 'sheet/chrome_sheet_close_input_test.dart'
     as chrome_sheet_close_input_test;
 import 'sheet/chrome_sheet_drag_test.dart' as chrome_sheet_drag_test;
@@ -139,6 +143,7 @@ void main() {
   group('listenable/listenable_bridge_test.dart', listenable_bridge_test.main);
   group('menu/classic_menu_look_test.dart', classic_menu_look_test.main);
   group('menu/classic_menu_palette_test.dart', classic_menu_palette_test.main);
+  group('menu/chrome_menu_body_test.dart', chrome_menu_body_test.main);
   group('menu/chrome_menu_fit_test.dart', chrome_menu_fit_test.main);
   group('menu/chrome_menu_gesture_test.dart', chrome_menu_gesture_test.main);
   group('menu/chrome_menu_replace_test.dart', chrome_menu_replace_test.main);
@@ -192,6 +197,9 @@ void main() {
     'palette/palette_swatch_golden_test.dart',
     palette_swatch_golden_test.main,
   );
+  group('peek/peek_card_layout_test.dart', peek_card_layout_test.main);
+  group('peek/peek_policy_test.dart', peek_policy_test.main);
+  group('peek/peek_session_test.dart', peek_session_test.main);
   group(
     'sheet/chrome_sheet_close_input_test.dart',
     chrome_sheet_close_input_test.main,

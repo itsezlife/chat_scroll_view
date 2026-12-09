@@ -1,4 +1,9 @@
-import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
+import 'package:chrome_foundation/src/strings/chrome_strings.dart';
+import 'package:chrome_foundation/src/strings/chrome_strings_scope.dart';
+import 'package:chrome_foundation/src/theme/chrome_theme_data.dart';
+import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
+import 'package:chrome_foundation/src/theme/chrome_typography.dart';
 import 'package:flutter/widgets.dart';
 
 /// What a surface placed in an `Overlay` takes with it from the page that
