@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:chat_outbox/chat_outbox.dart';
+import 'package:content_model/content_model.dart' show ChatDeletion, ChatMute;
 import 'package:flutter_test/flutter_test.dart';
 
 /// The action log's one policy, as a table: each kind's rule, and what a
@@ -66,6 +67,16 @@ void main() {
         target: ActionTargetForm.chat,
         coalescing: ActionCoalescing.latestWins,
         delay: Duration(seconds: 1),
+        onRejected: ActionRejection.drop,
+      ),
+      PendingActionKind.markUnread: const ChatActionRule(
+        target: ActionTargetForm.chat,
+        coalescing: ActionCoalescing.latestWins,
+        onRejected: ActionRejection.drop,
+      ),
+      PendingActionKind.deleteChat: const ChatActionRule(
+        target: ActionTargetForm.chat,
+        coalescing: ActionCoalescing.latestWins,
         onRejected: ActionRejection.drop,
       ),
     };
@@ -153,10 +164,17 @@ void main() {
       ),
       (
         'a mute over one in its call: behind it',
-        state(PendingActionKind.mute, chat, 0),
-        state(PendingActionKind.mute, chat, 1),
+        const ChatAction.mute(ChatMute.off()),
+        ChatAction.mute(ChatMute.forever),
         true,
         ActionPut.behind,
+      ),
+      (
+        'a mark unread over a queued one: latest wins',
+        const ChatAction.markUnread(unread: false),
+        const ChatAction.markUnread(unread: true),
+        false,
+        ActionPut.replaced,
       ),
       (
         'a draft over a queued one: latest wins',
@@ -175,8 +193,8 @@ void main() {
 
   group('actions', () {
     test('a state action names its kind and target', () {
-      final action = state(PendingActionKind.archive, chat, 1);
-      expect(action.kind, PendingActionKind.archive);
+      final action = state(PendingActionKind.clearHistory, chat, 1);
+      expect(action.kind, PendingActionKind.clearHistory);
       expect(action.target, chat);
     });
 
@@ -185,6 +203,11 @@ void main() {
         PendingActionKind.edit,
         PendingActionKind.delete,
         PendingActionKind.readMark,
+        PendingActionKind.markUnread,
+        PendingActionKind.mute,
+        PendingActionKind.pinChat,
+        PendingActionKind.archive,
+        PendingActionKind.deleteChat,
       ]) {
         expect(
           () => state(kind, chat, 1),
@@ -200,7 +223,7 @@ void main() {
         throwsArgumentError,
       );
       expect(
-        () => state(PendingActionKind.mute, message, 1),
+        () => state(PendingActionKind.draft, message, 1),
         throwsArgumentError,
       );
     });
@@ -216,6 +239,50 @@ void main() {
       expect(chat.key, 'chat');
       expect(message.key, 's:7');
       expect(() => ActionTarget.parse('x'), throwsFormatException);
+    });
+
+    test('the chat list\'s commands: chat target, payload read back', () {
+      final at = DateTime.utc(2027, 1, 2, 3, 4, 5);
+      final actions = <ChatAction>[
+        const ChatAction.markUnread(unread: true),
+        const ChatAction.markUnread(unread: false),
+        const ChatAction.mute(ChatMute.off()),
+        ChatAction.mute(ChatMute.until(at)),
+        ChatAction.mute(ChatMute.forever),
+        const ChatAction.pinChat(pinned: true),
+        const ChatAction.pinChat(pinned: false),
+        const ChatAction.archive(archived: true),
+        const ChatAction.archive(archived: false),
+        for (final how in ChatDeletion.values) ChatAction.deleteChat(how),
+      ];
+      for (final action in actions) {
+        expect(action.target, chat, reason: '$action');
+        expect(
+          ChatAction.decode(action.kind, action.target.key, action.payload),
+          action,
+          reason: '$action',
+        );
+      }
+      expect(
+        const ChatAction.pinChat(pinned: true),
+        isNot(const ChatAction.archive(archived: true)),
+      );
+    });
+
+    test('a command payload of the wrong shape does not decode', () {
+      for (final (kind, bytes) in [
+        (PendingActionKind.markUnread, [2]),
+        (PendingActionKind.pinChat, <int>[]),
+        (PendingActionKind.archive, [0, 1]),
+        (PendingActionKind.mute, [0]),
+        (PendingActionKind.deleteChat, [9]),
+      ]) {
+        expect(
+          () => ChatAction.decode(kind, 'chat', Uint8List.fromList(bytes)),
+          throwsFormatException,
+          reason: kind.name,
+        );
+      }
     });
 
     test('an action never prints a state\'s bytes', () {

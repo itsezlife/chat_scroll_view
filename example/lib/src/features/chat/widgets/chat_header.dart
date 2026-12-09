@@ -89,8 +89,38 @@ class ChatHeader extends StatefulWidget {
     this.selectionCount = 0,
     this.selectionActions = const [],
     this.selectionCapHits,
+    this.onTitleTap,
+    this.underStatusBar = true,
     super.key,
   });
+
+  /// The header of a chat shown as a preview: no back, the avatar and the
+  /// title from the start edge, no search and no more options, not under
+  /// the status bar (the card sits below it); a tap on the avatar and the
+  /// title is [onTitleTap] (the chat's info).
+  const ChatHeader.preview({
+    required this.title,
+    required this.status,
+    required this.avatarColor,
+    this.subtitle,
+    this.onTitleTap,
+    super.key,
+  }) : onBack = null,
+       backInChat = false,
+       onSearch = null,
+       searchOpen = false,
+       searchField = null,
+       menu = const [],
+       onMenuOpenChanged = null,
+       selectionCount = 0,
+       selectionActions = const [],
+       selectionCapHits = null,
+       underStatusBar = false;
+
+  /// Key of the avatar and the title, for a test to tap.
+  static const ValueKey<String> titleKey = ValueKey<String>(
+    'chat-header-title',
+  );
 
   /// Key of the back button, for a test to tap.
   static const ValueKey<String> backKey = ValueKey<String>('chat-header-back');
@@ -166,6 +196,12 @@ class ChatHeader extends StatefulWidget {
 
   /// Each tick is a selection that could not grow: the count shakes.
   final ValueListenable<int>? selectionCapHits;
+
+  /// A tap on the avatar and the title in the chat mode; none when null.
+  final VoidCallback? onTitleTap;
+
+  /// Whether the bar sits under the status bar (its top inset added).
+  final bool underStatusBar;
 
   /// The mode of a header with these values: the selection over the search
   /// over the chat.
@@ -290,7 +326,9 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),
+    padding: EdgeInsets.only(
+      top: widget.underStatusBar ? MediaQuery.viewPaddingOf(context).top : 0,
+    ),
     child: MediaQuery.withClampedTextScaling(
       maxScaleFactor: GlassHeaderMetrics.maxTextScale,
       child: SizedBox(
@@ -378,11 +416,16 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                   titleShown,
                 ),
                 alignment: AlignmentDirectional.centerStart,
-                child: _ChatTitle(
-                  title: widget.title,
-                  subtitle: widget.subtitle,
-                  status: widget.status,
-                  avatarColor: widget.avatarColor,
+                child: GestureDetector(
+                  key: ChatHeader.titleKey,
+                  behavior: HitTestBehavior.opaque,
+                  onTap: widget.onTitleTap,
+                  child: _ChatTitle(
+                    title: widget.title,
+                    subtitle: widget.subtitle,
+                    status: widget.status,
+                    avatarColor: widget.avatarColor,
+                  ),
                 ),
               ),
             ),

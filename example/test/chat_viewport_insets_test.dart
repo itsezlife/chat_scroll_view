@@ -29,6 +29,17 @@ void main() {
   });
 
   group('bottom', () {
+    test('without a composer (a preview) it is the safe band alone, and the '
+        'composer\'s comes back with it', () {
+      extent.value = 64;
+      insets
+        ..setSafeBottom(20)
+        ..setComposerShown(shown: false);
+      expect(insets.bottomPadding.value, 20);
+      insets.setComposerShown(shown: true);
+      expect(insets.bottomPadding.value, 84);
+    });
+
     test('is seeded before the composer has published its extent', () {
       expect(insets.bottomPadding.value, ChatViewportInsets.composerSeed);
     });

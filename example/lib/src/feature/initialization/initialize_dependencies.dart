@@ -38,12 +38,14 @@ import 'package:chat_scroll_view_example/src/features/chat/data/chat_draft_store
 import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_session.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/observed_backend_transport.dart';
@@ -980,6 +982,14 @@ Future<AccountSync> _demoSync(
     ),
     (log) => log.dispose(),
   );
+  // The chat list's commands (mark unread, mute, pin, archive, delete)
+  // reach the demo server's account log through the outbox's action log.
+  final outbox = dependencies.outbox;
+  outbox.chatStateWriter = DemoLogChatStateWriter(
+    log,
+    cut: () => outbox.serverCut,
+    latency: outbox.editLatency,
+  );
   // The composer's draft of a demo chat is the account's draft of it: the
   // row shows it, dates the chat by it, and a send clears it.
   final byKey = {
@@ -1038,6 +1048,9 @@ Future<AccountSync> _backendSync(
     transport: transport,
     store: dependencies.keyValueStore,
   );
+  // The chat list's commands and the list's read marks are the signed-in
+  // user's RPCs.
+  dependencies.outbox.chatStateWriter = BackendChatStateWriter(transport);
   final source = dependencies.backendSync = context.teardowns
       .own<BackendSyncSource>(
         BackendSyncSource(transport: transport, session: session),

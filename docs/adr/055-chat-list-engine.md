@@ -157,15 +157,33 @@ to its end, so inline emoji, thumbs and the spoiler dust in the rows pause,
 and reports it
 through `ChatListController.reportScrolling`.
 
-### Commands (left for the chat preview spec)
+### Commands
 
 Pin, mute, mark read / unread, archive and delete are the host's commands,
 not the data source's or the controller's: they write the account, whose
-change comes back through the log. Their home is a `ChatListCommands` seam
-the host implements (`.scratch/chat-preview/spec.md`), called from the
-selection's actions and a chat preview's menu; the controller's selection
-(`selected`) is its input. The demo's pin (`DemoUpdateLog.setPinned`, a
-pinned order update) stands in for it until then.
+change comes back through the log. Their seam is `ChatListCommands` (root
+package, beside the controller), called from the selection's actions and a
+chat preview's menu with the controller's `selected` or one chat
+(amendment 2026-12-09, P5 of `.scratch/chat-preview/spec.md`):
+
+| Part | Role |
+| --- | --- |
+| `ChatListCommands` | the verbs: `markRead`, `markUnread`, `setPinned` (refused past the pin limit), `setMuted` (`ChatMute`), `setArchived`, `deleteChat` (a `ChatListDeletion` the caller commits when its Undo notice goes, or undoes), `clearUnreadMark` (a chat opened) |
+| `OptimisticChatListCommands` | the commands over a host's writer: the account's rules (`ChatListActionPolicy`), the change shown at once, one `ChatListWrite` per changed chat |
+| `ChatListLocalChanges` | the optimistic patch: the user's changes over the server's summaries (`SyncChatListDataSource(local:)`) until the server's answer settles each (applied: until the server's summary agrees or next moves; refused or dropped: at once) |
+| `ChatListActions` | which form of each action the chats offer (the reference's selection mode: read when any is unread or marked, pin unless all are pinned, unmute when any is muted, unarchive when any is archived, no archive for the saved chat alone) |
+| host | the writer: the example puts each write in `chat_outbox`'s action log (`ChatAction.markUnread`, `mute`, `pinChat`, `archive`, `deleteChat`, record version 3), whose sender reaches the demo log or the backend's RPCs (`update_chat_settings`, `pin_chat`, `delete_chat`, `read_history`) |
+
+Delete follows the reference per kind of chat (spec D5): a direct chat asks
+with "also delete for <name>" (`forMe` or `forEveryone`), Saved Messages
+deletes its history (`forMe`), a group deletes and leaves, a channel
+leaves; the question is `chat_ui`'s `ChatDeleteDialog` on the chrome's
+alert, and the delete is sent only when the Undo notice goes. A chat
+deleted for the user leaves the list until a new message comes.
+
+Pending commands outlive a restart in the action log and are sent then;
+the list shows them again only once the server has them (the local changes
+are not rebuilt from the journal).
 
 ## Consequences
 

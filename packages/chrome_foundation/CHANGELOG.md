@@ -6,6 +6,27 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (chat list commands)
+
+- `ChromeAlert` takes optional slots, its API otherwise unchanged:
+  `leading` (a 30 square before the title, the title 13 after it, as an
+  alert about one chat or user), `messageSpan` (the message as rich text, a
+  name bold) and `check` (`ChromeAlertCheck`: a 48-tall check row under the
+  message, an 18 rounded square 25 from the start, the label at 16; a tap
+  on the row toggles it). `ChromeAlert.showChecked` shows one with a check
+  row and answers `ChromeAlertAnswer` (`confirmed`, `checked`), once for a
+  burst of taps. Existing `ChromeAlert.show` calls behave as before.
+- `ChromeAlert`'s two actions stack at the end, the confirming one on top,
+  when they do not fit one row (long words, large text) instead of
+  overflowing.
+- `ChatListStrings.actions` (`ChatListActionStrings`): the chat list's
+  actions on whole chats (mark read / unread, pin, mute, archive, delete),
+  the delete's question per kind of chat (title, question with the name
+  between `**`, "also delete for", the button), the notices after (deleted,
+  left, muted, archived, the pin limit, Undo) and the mute durations; the
+  presets carry English and Russian. `ChatListStrings` now requires
+  `actions`: a host that builds its own strings adds the group.
+
 ### Added (peek)
 
 - The **peek** (ADR 056): a press held on a source shows it large over the

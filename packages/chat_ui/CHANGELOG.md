@@ -2,6 +2,21 @@
 
 ## [Unreleased]
 
+- `ChatPreviewScope` / `ChatPreviewController`: a chat shown as a preview
+  (a card over the chat list). The screen reads `previewingOf` (false
+  outside one) and builds no composer, no bottom fade, a header without
+  back or menu, takes no message gesture and marks nothing read; `expand`
+  ends the preview for good; `ready` completes at the chat's first frame
+  (`HeldOpenScope.ready`, now heard by a preview too) or after 200 ms;
+  `openInfo` is the header avatar's way to the chat's info.
+- `ChatReadGate`: whether the chat is being read, one listenable of the app
+  shown, the chat's route current and not in preview (a chat in a card over
+  the list sees the list's route, which is current).
+- `ChatDeletePrompt` / `ChatDeleteDialog`: the delete's question per kind of
+  chat (direct with "also delete for", saved, group: delete and leave,
+  channel: leave, several) on the chrome's alert, answering each chat's
+  `ChatDeletion`. `ChatMuteChoices`: the mute durations as a chrome sheet.
+
 - **BREAKING**: a row's preview is drawn by the markdown engine the message
   bodies use (`ChatListPreviewText`, over `ChatListPreviewMarkdown`), not by
   hand-made spans; `ChatListPreviewSpans` is gone and `ChatListCell.preview`

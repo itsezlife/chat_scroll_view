@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_ui/src/open/chat_preview.dart';
 import 'package:chat_ui/src/open/held_open_policy.dart';
 import 'package:flutter/widgets.dart';
 
@@ -149,7 +150,12 @@ final class HeldOpenScope extends InheritedWidget {
   /// Says the page around [context] has its first frame ready: a held
   /// transition starts now. No change for a page that is not held, or no
   /// longer is (pushed without a hold, already opening, the root page).
+  ///
+  /// A chat shown as a preview hears the same call
+  /// (`ChatPreviewScope.ready`): its card opens now. A page says it once,
+  /// whichever way it was opened.
   static void ready(BuildContext context) {
+    ChatPreviewScope.ready(context);
     final route = context.getInheritedWidgetOfExactType<HeldOpenScope>()?.route;
     if (route case final route? when route._$held) {
       route._$hold?._$ready(route);

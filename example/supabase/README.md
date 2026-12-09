@@ -279,6 +279,8 @@ RPCs the signed-in user calls (`supabase.rpc`); each appends its updates.
 | `save_draft` | `p_chat_id, p_draft` (`{ text, … }` or null) | the draft with its date, or null |
 | `update_chat_settings` | `p_chat_id, p_settings` (`folder`, `muted_until`, `marked_unread`; keys left out stay) | the dialog |
 | `set_pinned_chats` | `p_chat_ids` (in order, at most 100; the rest unpinned) | the order |
+| `pin_chat` | `p_chat_id, p_pinned` (on top of the pinned ones, or unpinned) | the order |
+| `delete_chat` | `p_chat_id, p_how` (`for_me`, `for_everyone`, `leave`) | `{ removed: true }` |
 
 `read_history` clamps the mark to the chat's newest message and writes
 `chat_read_state` as `update_read_state` does; a mark at or below the
@@ -319,6 +321,9 @@ The example app follows this log with `CHAT_SOURCE=backend`
 | `too_long` | `load_dialogs` (first page), then `changes_since` for every cached chat; no cached row is dropped |
 | unknown chat | `get_peer_dialogs` |
 | read mark | `read_history` (held a few seconds, the highest sent) |
+| mark unread, mute, archive | `update_chat_settings` (`marked_unread`, `muted_until`, `folder`) |
+| pin, unpin | `pin_chat` |
+| delete a chat | `delete_chat` (after the Undo notice has gone) |
 | send, edit, delete | the older chat functions, `sender_id` the joined user |
 
 Every answer is decoded strictly (a missing field or a wrong type fails the
@@ -333,6 +338,32 @@ What is left on the server for the app: the chat functions (`send_message`,
 `get_read_state`, `changes_since`) still take `sender_id` / `user_id` in
 the body with the service role, so they trust the app to name its own
 user; moving them to the caller's session (`auth.uid()`) is the next step.
+
+## The chat list's commands
+
+The chat list's commands (mark read or unread, pin, mute, archive, delete)
+are pending actions of the app's outbox like a message's delete: shown in
+the list at once, kept across a restart, sent again after a lost answer,
+and dropped silently when refused. Each is one RPC of the signed-in user
+(the table under "The app's client"), and comes back to every device of
+the user through the update log.
+
+Migration `20261209000000_chat_list_commands.sql`:
+
+| Object | Role |
+| --- | --- |
+| `chat_members.cleared_up_to` | the newest message of a chat the member deleted for themselves: the member's list shows nothing at or below it (no top message, no unread), and leaves the chat out while nothing newer is in it and no draft; a new message brings it back |
+| `recount_chat_member`, `user_dialogs` | replaced: they count and show from above `cleared_up_to` |
+| `pin_limit(folder)` | 5 pinned chats in the main list, 100 in the archive |
+| `pin_chat(p_chat_id, p_pinned)` | pins the chat on top of the caller's pinned ones (one `pinned_order` update), or unpins it; a pin past the folder's limit is refused (`pinned_limit`, SQLSTATE 22023) |
+| `delete_chat(p_chat_id, p_how)` | `for_me`: the history cleared for the caller (read up to it, unpinned, the mark and the draft gone) and `chat_removed` to the caller; `for_everyone` (a direct chat): every message flagged `DELETED` first (a `delete_messages` to every member each); `leave` (a group or a channel): the membership removed (`chat_removed` by its trigger). A chat gone already changes nothing |
+
+pgTAP: `tests/database/chat_list_commands.test.sql`. `load_messages`
+still serves the whole history to the service role: a chat reopened after
+a delete for me shows what the server keeps until it reads as the caller
+(`auth.uid()`) and honours `cleared_up_to`, the next step with the other
+chat functions. Nothing of it is applied to any hosted project by the
+change that added it: `supabase db push` it.
 
 ## Keys
 

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view/src/chat_list/chat_list_local_changes.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatFolder, ChatList, ChatSummary;
 import 'package:flutter/foundation.dart' show ValueChanged, listEquals;
@@ -282,21 +283,35 @@ abstract class ChatListDataSource {
 /// next page from the server (the chats it adds are handed to the engine to
 /// store); every change the engine commits arrives through the list.
 ///
-/// It does not own the [ChatList]: the host disposes the list after this.
+/// With [local], the user's changes the server has not confirmed yet show
+/// over the list's summaries (`ChatListLocalChanges.apply`): a chat read,
+/// pinned or deleted moves at once.
+///
+/// It owns neither the [ChatList] nor [local]: the host disposes them after
+/// this.
 final class SyncChatListDataSource extends ChatListDataSource {
-  /// The data source of [list].
-  SyncChatListDataSource(this.list) {
+  /// The data source of [list], with [local]'s changes over it.
+  SyncChatListDataSource(this.list, {this.local}) {
     list.addListener(_follow);
-    putChats(list.value);
+    local?.addListener(_show);
+    _show();
   }
 
   /// The headless list followed.
   final ChatList list;
 
+  /// The changes shown over [list]'s summaries; null for none.
+  final ChatListLocalChanges? local;
+
   void _follow() {
     hasMore = list.hasMore;
-    putChats(list.value);
+    _show();
   }
+
+  void _show() => putChats(switch (local) {
+    final local? => local.apply(list.value),
+    null => list.value,
+  });
 
   @override
   @protected
@@ -313,6 +328,7 @@ final class SyncChatListDataSource extends ChatListDataSource {
   void dispose() {
     if (isDisposed) return;
     list.removeListener(_follow);
+    local?.removeListener(_show);
     super.dispose();
   }
 }

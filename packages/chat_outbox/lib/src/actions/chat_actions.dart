@@ -32,9 +32,10 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// | any | [put], one in its server call | queued behind it ([ActionPut.behind]); once that one is applied it is the new one's base |
 /// | read mark | [put] not above the pending one | [ActionPut.ignored] |
 /// | delete | [put] while other actions on its message are queued | those are `ActionSettlement.dropped` |
+/// | delete chat | [put] while other chat-level actions of the chat are queued | those are `ActionSettlement.dropped` |
 /// | any | the server applies it | `ActionSettlement.applied` |
 /// | any | no network, a timeout, a 5xx, a rate limit | still pending; sent again with the same key once online, or after the backoff |
-/// | delete, read mark, chat state | the server refuses it | `ActionSettlement.rejected`, no revert: dropped silently |
+/// | delete, read mark, chat state, the chat list's commands | the server refuses it | `ActionSettlement.rejected`, no revert: dropped silently |
 /// | reaction | the server refuses it | `ActionSettlement.rejected` with revert: back to its base |
 /// | any | a restart | [pendingFor] reads it back and it goes on, with its key |
 /// | held (delayed) | [flush], [dispose] | journaled at once |
@@ -106,7 +107,14 @@ final class ChatActions {
   /// replaces it. See the class table for what happens next.
   ActionPut put(ChatId chatId, ChatAction action, {ChatAction? base}) {
     _checkNotDisposed();
-    if (action case ChatAction$Delete()) _dropOthersOn(chatId, action);
+    switch (action) {
+      case ChatAction$Delete():
+        _dropOthersOn(chatId, action);
+      case ChatAction$DeleteChat():
+        _dropChatStateOf(chatId);
+      case _:
+        break;
+    }
     final key = _keyOf(chatId, action.kind, action.target);
     final current = _$latest[key];
     final effect = _policy.put(
@@ -173,6 +181,25 @@ final class ChatActions {
       entry.hold = null;
       if (entry.job case final job?) _transfers.cancel(job);
       _drop(entry, 'deleted');
+    }
+  }
+
+  // A deleted chat's other chat-level actions with no call out are moot:
+  // none of them reaches the server. Actions on its messages stay (a
+  // delete for everyone still matters to the other members).
+  void _dropChatStateOf(ChatId chatId) {
+    for (final entry in [..._$entries.values]) {
+      final pending = entry.pending;
+      if (pending.chatId != chatId ||
+          pending.action.kind == PendingActionKind.deleteChat ||
+          pending.action.target != const ActionTarget.chat() ||
+          entry.inCall) {
+        continue;
+      }
+      entry.hold?.timer?.cancel();
+      entry.hold = null;
+      if (entry.job case final job?) _transfers.cancel(job);
+      _drop(entry, 'chatDeleted');
     }
   }
 

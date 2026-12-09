@@ -16,10 +16,16 @@ import 'chat_chunk_fetch_scheduler_test.dart'
     as chat_chunk_fetch_scheduler_test;
 import 'chat_floating_header_controller_test.dart'
     as chat_floating_header_controller_test;
+import 'chat_list/chat_list_actions_test.dart'
+    as chat_list_chat_list_actions_test;
+import 'chat_list/chat_list_commands_test.dart'
+    as chat_list_chat_list_commands_test;
 import 'chat_list/chat_list_controller_test.dart'
     as chat_list_chat_list_controller_test;
 import 'chat_list/chat_list_data_source_test.dart'
     as chat_list_chat_list_data_source_test;
+import 'chat_list/chat_list_local_changes_test.dart'
+    as chat_list_chat_list_local_changes_test;
 import 'chat_list/chat_list_motion_test.dart'
     as chat_list_chat_list_motion_test;
 import 'chat_list/chat_list_row_test.dart' as chat_list_chat_list_row_test;
@@ -207,12 +213,24 @@ void main() {
   group('benchmark/listview_bench_test.dart', listview_bench_test.main);
   group('chat_animator_test.dart', chat_animator_test.main);
   group(
+    'chat_list/chat_list_actions_test.dart',
+    chat_list_chat_list_actions_test.main,
+  );
+  group(
+    'chat_list/chat_list_commands_test.dart',
+    chat_list_chat_list_commands_test.main,
+  );
+  group(
     'chat_list/chat_list_controller_test.dart',
     chat_list_chat_list_controller_test.main,
   );
   group(
     'chat_list/chat_list_data_source_test.dart',
     chat_list_chat_list_data_source_test.main,
+  );
+  group(
+    'chat_list/chat_list_local_changes_test.dart',
+    chat_list_chat_list_local_changes_test.main,
   );
   group(
     'chat_list/chat_list_motion_test.dart',

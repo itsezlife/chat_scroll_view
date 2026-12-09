@@ -377,6 +377,52 @@ void main() {
     expect(server.applied, [delete]);
   });
 
+  test('chat commands queued, then the chat deleted: the commands are '
+      'dropped, the message actions stay, the delete goes', () async {
+    await open(online: false);
+    server.reachable = false;
+    final (:actions, outbox: _, edits: _) = over(harness.transfers);
+    actions
+      ..put(chat, const ChatAction.pinChat(pinned: true))
+      ..put(chat, const ChatAction.markUnread(unread: true))
+      ..put(chat, delete);
+    await pumpEventQueue();
+    actions.put(chat, const ChatAction.deleteChat(ChatDeletion.forMe));
+    expect(settled, hasLength(2));
+    expect(settled, everyElement(isA<ActionSettlement$Dropped>()));
+    expect(
+      [for (final settlement in settled) settlement.pending.action],
+      unorderedEquals([
+        const ChatAction.pinChat(pinned: true),
+        const ChatAction.markUnread(unread: true),
+      ]),
+    );
+
+    server.reachable = true;
+    harness.transfers.connectivityChanged(online: true);
+    await pumpEventQueue();
+    expect(
+      server.applied,
+      unorderedEquals([
+        delete,
+        const ChatAction.deleteChat(ChatDeletion.forMe),
+      ]),
+    );
+  });
+
+  test('a chat command pending at a restart: read back typed', () async {
+    await open(online: false);
+    server.reachable = false;
+    final first = over(harness.transfers);
+    first.actions.put(chat, ChatAction.mute(ChatMute.forever));
+    await pumpEventQueue();
+    final restored = await over(harness.transfers).actions.pendingFor(chat);
+    expect(
+      [for (final pending in restored) pending.action],
+      [ChatAction.mute(ChatMute.forever)],
+    );
+  });
+
   test('delete, the sender throws while online: refused', () async {
     await open(online: true);
     server.throwNext = true;

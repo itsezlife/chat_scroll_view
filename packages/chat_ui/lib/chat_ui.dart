@@ -24,9 +24,18 @@
 ///
 /// A page pushed at a tap prepares itself while its open transition waits
 /// for its first frame, or a short timeout (`HeldOpen`, `HeldOpenRoute`).
+///
+/// A chat shown as a preview (`ChatPreviewScope`, `ChatPreviewController`)
+/// builds no composer, takes no message gesture and marks nothing read
+/// (`ChatReadGate`: the app shown, the route current, not in preview).
+///
+/// The chat list's actions on whole chats ask before a delete
+/// (`ChatDeleteDialog`, per kind of chat) and offer the mute durations
+/// (`ChatMuteChoices`).
 library;
 
 export 'src/chat_list/chat_avatar.dart';
+export 'src/chat_list/chat_delete_dialog.dart';
 export 'src/chat_list/chat_list_cell.dart';
 export 'src/chat_list/chat_list_cell_style.dart';
 export 'src/chat_list/chat_list_date.dart';
@@ -36,6 +45,7 @@ export 'src/chat_list/chat_list_preview_markdown.dart';
 export 'src/chat_list/chat_list_preview_text.dart';
 export 'src/chat_list/chat_list_row_cell.dart';
 export 'src/chat_list/chat_list_view.dart';
+export 'src/chat_list/chat_mute_choices.dart';
 export 'src/connection/connection_status_line.dart';
 export 'src/media_viewer/chat_media_gallery.dart';
 export 'src/media_viewer/chat_media_gallery_state.dart';
@@ -48,5 +58,7 @@ export 'src/media_viewer/chat_viewer_chrome.dart';
 export 'src/media_viewer/chat_viewer_icons.dart';
 export 'src/media_viewer/chat_viewer_menu.dart';
 export 'src/media_viewer/scanning_chat_media_history.dart';
+export 'src/open/chat_preview.dart';
+export 'src/open/chat_read_gate.dart';
 export 'src/open/held_open.dart';
 export 'src/open/held_open_policy.dart';

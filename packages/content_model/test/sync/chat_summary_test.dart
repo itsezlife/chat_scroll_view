@@ -187,4 +187,51 @@ void main() {
       expect(chat.topMessage.toString(), isNot(contains('secret')));
     });
   });
+
+  group('copyWith', () {
+    test('keeps every field left out and sets the ones given', () {
+      final before = summary('a', topAt: 1, draftAt: 2, pinnedRank: 3);
+      expect(before.copyWith(), before);
+      final after = before.copyWith(
+        unreadCount: 4,
+        markedUnread: true,
+        folder: ChatFolder.archive,
+        muted: true,
+        pinnedRank: () => null,
+        draft: () => null,
+      );
+      expect(after.unreadCount, 4);
+      expect(after.markedUnread, isTrue);
+      expect(after.folder, ChatFolder.archive);
+      expect(after.muted, isTrue);
+      expect(after.pinnedRank, isNull);
+      expect(after.draft, isNull);
+      expect(after.topMessage, before.topMessage);
+      expect(after.order.date, at(1));
+    });
+  });
+
+  group('ChatMute', () {
+    final now = DateTime.utc(2026, 12, 9);
+
+    test('off, until a date, for a duration, forever', () {
+      expect(const ChatMute.off().mutedAt(now), isFalse);
+      expect(
+        ChatMute.until(now.subtract(const Duration(seconds: 1))).mutedAt(now),
+        isFalse,
+      );
+      expect(
+        ChatMute.forDuration(const Duration(hours: 1), now: now).mutedAt(now),
+        isTrue,
+      );
+      expect(ChatMute.forever.mutedAt(now), isTrue);
+      expect(ChatMute.forever.isForever, isTrue);
+      expect(
+        ChatMute.forever.until!.millisecondsSinceEpoch ~/ 1000,
+        0x7fffffff,
+      );
+      expect(const ChatMute.off(), const ChatMute.off());
+      expect(ChatMute.until(now), ChatMute.until(now));
+    });
+  });
 }

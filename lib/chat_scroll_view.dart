@@ -30,8 +30,11 @@ library;
 export 'package:flutter_md/flutter_md.dart'
     show Markdown, MarkdownSelection, MarkdownPosition;
 
+export 'src/chat_list/chat_list_actions.dart';
+export 'src/chat_list/chat_list_commands.dart';
 export 'src/chat_list/chat_list_controller.dart';
 export 'src/chat_list/chat_list_data_source.dart';
+export 'src/chat_list/chat_list_local_changes.dart';
 export 'src/chat_list/chat_list_motion.dart';
 export 'src/chat_list/chat_list_open_guard.dart';
 export 'src/chat_list/chat_list_row.dart';

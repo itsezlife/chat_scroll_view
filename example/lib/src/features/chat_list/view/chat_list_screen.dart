@@ -1,20 +1,41 @@
 import 'dart:async';
 
+import 'package:bulletins/bulletins.dart'
+    show Bulletin, BulletinAction, BulletinScope, BulletinSurface;
 import 'package:chat_outbox/chat_outbox.dart'
     show OutgoingStatus, OutgoingStatus$Failed;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show ChatDeliveryMark, ChatListController, SyncChatListDataSource;
+    show
+        ChatDeliveryMark,
+        ChatListActionPolicy,
+        ChatListActions,
+        ChatListCommandResult$Done,
+        ChatListCommandResult$PinLimit,
+        ChatListCommands,
+        ChatListController,
+        ChatListLocalChanges,
+        OptimisticChatListCommands,
+        SyncChatListDataSource;
 import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_tile.dart';
 import 'package:chat_ui/chat_ui.dart'
-    show ChatListView, ConnectionStatusLine, HeldOpen;
+    show
+        ChatDeleteDialog,
+        ChatDeletePrompt,
+        ChatListView,
+        ChatMuteChoices,
+        ConnectionStatusLine,
+        HeldOpen;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:collection/collection.dart';
+import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:content_model/content_model.dart'
-    show CachedChatId, ChatList, ChatSummary, ConnectionStatus;
+    show CachedChatId, ChatList, ChatMute, ChatSummary, ConnectionStatus;
 import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
 
@@ -44,10 +65,16 @@ import 'package:flutter/material.dart';
 /// A chat opens held ([HeldOpen]): it is built at the tap and slides in
 /// with its first rows, and taps while one opens open nothing more.
 ///
-/// A long press selects chats; the header then shows how many, a pin that
-/// pins or unpins them through [setPinned] (the host's command, which the
-/// account's log carries to every device), and a close. A tap on the title
-/// scrolls the list to the top.
+/// A long press selects chats; the header then shows how many, a close and
+/// the chat list's commands on them ([ChatListCommands] over [actionLog],
+/// the outbox's action log, which the account's log carries to every
+/// device): pin or unpin (refused past the pin limit, with a notice), mute
+/// or unmute (one chat asks how long), delete (the question per kind of
+/// chat, then an Undo notice; sent when the notice goes), and under more
+/// options archive or unarchive (with Undo) and mark read or unread. Each
+/// shows in the list at once, before the server has it. A tap on the title
+/// scrolls the list to the top; opening a chat marked unread takes the mark
+/// off.
 class ChatListScreen extends StatefulWidget {
   /// Lists [entries]; a tap pushes [chat].
   const ChatListScreen({
@@ -58,18 +85,17 @@ class ChatListScreen extends StatefulWidget {
     this.chatList,
     this.unsentStatusOf,
     this.unsentChanges,
-    this.isPinned,
-    this.setPinned,
+    this.actionLog,
     super.key,
   });
 
-  /// Whether a chat (by its id) is pinned, for the selection's pin action;
-  /// null shows no pin action.
-  final bool Function(String chatId)? isPinned;
+  /// Where the chat list's commands go (the outbox's action log); null
+  /// shows no command on the selection.
+  final ChatListActionLog? actionLog;
 
-  /// Pins or unpins a chat (by its id): the host's command over the
-  /// account; null shows no pin action.
-  final void Function(String chatId, {required bool pinned})? setPinned;
+  /// Key of the selection's action [id] (`pin`, `mute`, `delete`, `more`).
+  static ValueKey<String> actionKey(String id) =>
+      ValueKey<String>('chat-list-action-$id');
 
   /// The chats as account sync keeps them; null shows the [entries] as
   /// they are.
@@ -187,24 +213,55 @@ class _ChatListScreenState extends State<ChatListScreen> {
   SyncChatListDataSource? _data;
   ChatListController? _controller;
 
+  /// The user's changes shown before the server has them.
+  final ChatListLocalChanges _local = ChatListLocalChanges();
+
+  /// The commands on whole chats; null without an action log.
+  ChatListCommands? _commands;
+  void Function()? _stopSettling;
+
+  /// A command asking its question (a delete, a mute's duration): the
+  /// selection's actions do nothing more until it is answered.
+  bool _asking = false;
+
   @override
   void initState() {
     super.initState();
     if (widget.chatList case final list?) {
-      final data = _data = SyncChatListDataSource(list);
+      final data = _data = SyncChatListDataSource(list, local: _local);
       _controller = ChatListController(
-        onOpen: (summary) => _open(_entryOf(summary)),
+        onOpen: (summary) {
+          // Opened, a chat marked unread is not any more.
+          _commands?.clearUnreadMark(summary.chat);
+          return _open(_entryOf(summary));
+        },
       )..addSelectionListener(_onSelection);
+      if (widget.actionLog case final log?) {
+        _commands = OptimisticChatListCommands(
+          data: data,
+          local: _local,
+          write: log.write,
+          policy: _policy,
+        );
+        _stopSettling = log.follow(_local);
+      }
       unawaited(data.load());
     }
   }
+
+  /// The account's rules: the saved chat is the demo's entry of that kind.
+  late final ChatListActionPolicy _policy = ChatListActionPolicy(
+    isSaved: (summary) => _entryOf(summary).kind == ChatKind.savedMessages,
+  );
 
   void _onSelection(Set<CachedChatId> _) => setState(() {});
 
   @override
   void dispose() {
+    _stopSettling?.call();
     _controller?.dispose();
     _data?.dispose();
+    _local.dispose();
     _opens.dispose();
     super.dispose();
   }
@@ -268,72 +325,277 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
     const title = Text('Chats');
     return Scaffold(
-      body: ChromeTextRoot(
-        child: Stack(
-          children: [
-            Positioned.fill(
-              child: switch ((_data, _controller)) {
-                (final data?, final controller?) => _synced(
-                  context,
-                  data,
-                  controller,
-                ),
-                _ => _entries(context),
-              },
-            ),
-            Positioned(
-              top: 0,
-              left: 0,
-              right: 0,
-              child: switch (_controller) {
-                final controller? when controller.selecting => _selectionBar(
-                  controller,
-                  titleStyle,
-                ),
-                _ => _titleBar(titleStyle, title),
-              },
-            ),
-          ],
+      // The list's own notices (a delete's Undo, a mute), over the list.
+      body: BulletinSurface(
+        child: ChromeTextRoot(
+          child: Stack(
+            children: [
+              Positioned.fill(
+                child: switch ((_data, _controller)) {
+                  (final data?, final controller?) => _synced(
+                    context,
+                    data,
+                    controller,
+                  ),
+                  _ => _entries(context),
+                },
+              ),
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                child: switch (_controller) {
+                  final controller? when controller.selecting => _selectionBar(
+                    controller,
+                    titleStyle,
+                  ),
+                  _ => _titleBar(titleStyle, title),
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 
-  // The header while chats are selected: their count, the pin, the close.
+  // The header while chats are selected: the close, their count, and the
+  // commands on them in the form that applies to all of them
+  // ([ChatListActions]).
   Widget _selectionBar(ChatListController controller, TextStyle titleStyle) {
     final selected = controller.selected;
-    final isPinned = widget.isPinned;
-    final setPinned = widget.setPinned;
-    // Pin unless every selected chat is pinned already: the action offered
-    // is the one that applies to all of them.
-    final pin = switch (isPinned) {
-      final isPinned? => !selected.every((chat) => isPinned(chat.value)),
-      null => true,
-    };
-    return GlassHeaderBar(
-      leading: GlassHeaderButton(
-        label: 'Cancel',
-        icon: const ChromeIcon(ChromeIconId.close),
-        onPressed: controller.clearSelection,
+    final strings = ChromeStringsScope.chatListOf(context).actions;
+    final commands = _commands;
+    final summaries = _selectedSummaries(controller);
+    final actions = ChatListActions.of(summaries, policy: _policy);
+    return Builder(
+      builder: (context) => GlassHeaderBar(
+        leading: GlassHeaderButton(
+          label: strings.clearSelection,
+          icon: const ChromeIcon(ChromeIconId.close),
+          onPressed: controller.clearSelection,
+        ),
+        title: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 20),
+          child: Text('${selected.length}', style: titleStyle),
+        ),
+        actions: [
+          if (commands != null) ...[
+            GlassHeaderButton(
+              key: ChatListScreen.actionKey('pin'),
+              label: actions.pin ? strings.pin : strings.unpin,
+              icon: const ChromeIcon(ChromeIconId.pin),
+              onPressed: () => _pin(context, commands, controller, actions),
+            ),
+            GlassHeaderButton(
+              key: ChatListScreen.actionKey('mute'),
+              label: actions.mute ? strings.mute : strings.unmute,
+              icon: Icon(
+                actions.mute
+                    ? Icons.notifications_off_outlined
+                    : Icons.notifications_outlined,
+              ),
+              onPressed: () =>
+                  unawaited(_mute(context, commands, controller, actions)),
+            ),
+            GlassHeaderButton(
+              key: ChatListScreen.actionKey('delete'),
+              label: strings.delete,
+              icon: const ChromeIcon(ChromeIconId.delete),
+              onPressed: () =>
+                  unawaited(_delete(context, commands, controller, summaries)),
+            ),
+            ChromeMenuAnchor(
+              look: const GlassMenuLook(),
+              entries: () => [
+                if (actions.archive case final archive?)
+                  ChromeMenuEntry.action(
+                    id: 'archive',
+                    icon: Icon(
+                      archive
+                          ? Icons.archive_outlined
+                          : Icons.unarchive_outlined,
+                    ),
+                    label: archive ? strings.archive : strings.unarchive,
+                    onSelected: () =>
+                        _archive(context, commands, controller, archive),
+                  ),
+                ChromeMenuEntry.action(
+                  id: 'read',
+                  icon: Icon(
+                    actions.markRead
+                        ? Icons.mark_chat_read_outlined
+                        : Icons.mark_chat_unread_outlined,
+                  ),
+                  label: actions.markRead
+                      ? strings.markAsRead
+                      : strings.markAsUnread,
+                  onSelected: () {
+                    final chats = controller.selected;
+                    if (actions.markRead) {
+                      commands.markRead(chats);
+                    } else {
+                      commands.markUnread(chats);
+                    }
+                    controller.clearSelection();
+                  },
+                ),
+              ],
+              child: ChromeMenuTrigger(
+                child: Builder(
+                  builder: (context) => GlassHeaderButton(
+                    key: ChatListScreen.actionKey('more'),
+                    label: 'More options',
+                    icon: const ChromeIcon(ChromeIconId.more),
+                    onPressed: () =>
+                        unawaited(ChromeMenuAnchor.of(context).open()),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ],
       ),
-      title: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 20),
-        child: Text('${selected.length}', style: titleStyle),
-      ),
-      actions: [
-        if (setPinned != null)
-          GlassHeaderButton(
-            label: pin ? 'Pin' : 'Unpin',
-            lone: true,
-            icon: const ChromeIcon(ChromeIconId.pin),
-            onPressed: () {
-              for (final chat in selected) {
-                setPinned(chat.value, pinned: pin);
-              }
-              controller.clearSelection();
-            },
+    );
+  }
+
+  List<ChatSummary> _selectedSummaries(ChatListController controller) => [
+    for (final chat in controller.selected) ?_data?.chatOf(chat),
+  ];
+
+  // Pins or unpins the selection; past the folder's limit nothing is
+  // pinned and a notice says so, the selection kept.
+  void _pin(
+    BuildContext context,
+    ChatListCommands commands,
+    ChatListController controller,
+    ChatListActions actions,
+  ) {
+    final result = commands.setPinned(controller.selected, pinned: actions.pin);
+    switch (result) {
+      case ChatListCommandResult$PinLimit():
+        BulletinScope.of(context).show(
+          ChatBulletins.notice(
+            ChromeStringsScope.chatListOf(context).actions.pinLimitReached,
           ),
-      ],
+        );
+      case ChatListCommandResult$Done():
+        controller.clearSelection();
+    }
+  }
+
+  // Mutes (one chat: for how long it asks; several: for good) or unmutes
+  // the selection, with a notice.
+  Future<void> _mute(
+    BuildContext context,
+    ChatListCommands commands,
+    ChatListController controller,
+    ChatListActions actions,
+  ) async {
+    if (_asking) return;
+    final strings = ChromeStringsScope.chatListOf(context).actions;
+    final chats = {...controller.selected};
+    final bulletins = BulletinScope.of(context);
+    final ChatMute mute;
+    if (!actions.mute) {
+      mute = const ChatMute.off();
+    } else if (chats.length == 1) {
+      _asking = true;
+      final picked = await ChatMuteChoices.show(context);
+      _asking = false;
+      if (picked == null || !mounted) return;
+      mute = picked;
+    } else {
+      mute = ChatMute.forever;
+    }
+    commands.setMuted(chats, mute);
+    controller.clearSelection();
+    final now = DateTime.now();
+    bulletins.show(
+      ChatBulletins.notice(switch (mute.until) {
+        null => strings.notificationsUnmuted,
+        _ when mute.isForever => strings.notificationsMuted,
+        final until => strings.notificationsMutedFor(
+          ChatMuteChoices.wordsOf(
+            strings,
+            Duration(hours: (until.difference(now).inMinutes / 60).round()),
+            asDuration: true,
+          ),
+        ),
+      }),
+    );
+  }
+
+  // Archives or unarchives the selection, with an Undo.
+  void _archive(
+    BuildContext context,
+    ChatListCommands commands,
+    ChatListController controller,
+    bool archive,
+  ) {
+    final strings = ChromeStringsScope.chatListOf(context).actions;
+    final chats = {...controller.selected};
+    commands.setArchived(chats, archived: archive);
+    controller.clearSelection();
+    BulletinScope.of(context).show(
+      Bulletin(
+        message: archive
+            ? strings.archived(chats.length)
+            : strings.unarchived(chats.length),
+        action: BulletinAction.undo(
+          onUndo: () => commands.setArchived(chats, archived: !archive),
+        ),
+      ),
+    );
+  }
+
+  // Asks the delete's question per kind of chat; confirmed, the chats leave
+  // the list at once and an Undo shows; the delete is sent when the notice
+  // goes without an undo.
+  Future<void> _delete(
+    BuildContext context,
+    ChatListCommands commands,
+    ChatListController controller,
+    List<ChatSummary> summaries,
+  ) async {
+    if (_asking || summaries.isEmpty) return;
+    final strings = ChromeStringsScope.chatListOf(context).actions;
+    final bulletins = BulletinScope.of(context);
+    _asking = true;
+    final answer = await ChatDeleteDialog.show(
+      context,
+      ChatDeletePrompt.of(summaries, isSaved: _policy.isSaved),
+    );
+    _asking = false;
+    if (answer == null || !mounted) return;
+    controller.clearSelection();
+    final deletions = [
+      for (final MapEntry(key: chat, value: how) in answer.entries)
+        commands.deleteChat(chat.chat, how),
+    ];
+    bulletins.show(
+      Bulletin(
+        message: switch (answer.entries.toList()) {
+          [MapEntry(key: ChatSummary(kind: model.ChatKind.group))] =>
+            strings.leftGroup,
+          [MapEntry(key: ChatSummary(kind: model.ChatKind.channel))] =>
+            strings.leftChannel,
+          [_] => strings.chatDeleted,
+          _ => strings.chatsDeleted,
+        },
+        action: BulletinAction.undo(
+          onUndo: () {
+            for (final deletion in deletions) {
+              deletion.undo();
+            }
+          },
+          onCommit: () {
+            for (final deletion in deletions) {
+              deletion.commit();
+            }
+          },
+        ),
+      ),
     );
   }
 
