@@ -29,6 +29,7 @@ export 'src/diagnostics/chat_event.dart';
 export 'src/emoji/emoji_entry.dart';
 export 'src/emoji/emoji_only_text.dart';
 export 'src/identity/content_descriptor.dart';
+export 'src/identity/content_descriptor_codec.dart';
 export 'src/identity/content_key.dart';
 export 'src/identity/inline_content_ref.dart';
 export 'src/link_preview/link_preview.dart';

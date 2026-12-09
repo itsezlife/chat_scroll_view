@@ -13,7 +13,7 @@ import 'package:flutter_md/flutter_md.dart';
 import 'package:message_media/message_media.dart'
     show MediaSpoilerLook, MediaSpoilerParticles;
 import 'package:mpx_core/mpx_core.dart'
-    show PlaybackClock, PlaybackSubscription;
+    show AssetPreset, PlaybackClock, PlaybackSubscription;
 
 /// A [ChatListPreviewLine] drawn on one line in [style].
 ///
@@ -69,6 +69,16 @@ class ChatListPreviewText extends StatelessWidget {
 
   /// The gap after the last thumb.
   static const double thumbEnd = 5;
+
+  /// How a thumb's picture is decoded at [devicePixelRatio]: a media
+  /// message's picture ([ContentAssetPresets.messagePicture]) at the thumb's
+  /// size. A warm-up of the list's thumbs (`ChatListMediaWarmup`) decodes at
+  /// this preset, so the row finds the entry it warmed.
+  static AssetPreset thumbPreset(double devicePixelRatio) =>
+      ContentAssetPresets.messagePicture(
+        size: const Size.square(thumbSize),
+        devicePixelRatio: devicePixelRatio,
+      );
 
   /// The cover of a hidden thumb: a strong blur for its size, under fine
   /// white dust at 0.325 of its strength, dense enough to read on 18 points.
@@ -362,11 +372,28 @@ class _ThumbState extends State<_Thumb> {
   }
 
   void _sync() {
+    _know();
     final reduced = MediaQuery.maybeDisableAnimationsOf(context) ?? false;
     final host = widget.thumb.spoiler && !reduced ? widget.host : null;
     if (identical(host, _moving)) return;
     _moving?.removeThumb();
     _moving = host?..addThumb();
+  }
+
+  // The descriptor this thumb told its scope last.
+  model.ContentDescriptor? _known;
+
+  // Tells the scope what the item is, as the summary describes it, before
+  // the picture attaches: without it, content only its chat's messages
+  // describe draws nothing, not even its small preview, until that chat is
+  // opened.
+  void _know() {
+    final descriptor = widget.thumb.descriptor;
+    if (descriptor == null || descriptor == _known) return;
+    if (ContentAssetProvider.maybeOf(context) case final scope?) {
+      if (descriptor.mediaDescriptor case final media?) scope.media.know(media);
+      _known = descriptor;
+    }
   }
 
   @override
@@ -385,9 +412,8 @@ class _ThumbState extends State<_Thumb> {
       final scope? => ContentAssetView(
         content: thumb.content,
         scope: scope,
-        preset: ContentAssetPresets.messagePicture(
-          size: const Size.square(side),
-          devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+        preset: ChatListPreviewText.thumbPreset(
+          MediaQuery.devicePixelRatioOf(context),
         ),
       ),
       null => ColoredBox(color: widget.placeholder),

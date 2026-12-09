@@ -985,6 +985,13 @@ Future<AccountSync> _demoSync(
   // The chat list's commands (mark unread, mute, pin, archive, delete)
   // reach the demo server's account log through the outbox's action log.
   final outbox = dependencies.outbox;
+  // The user's own media in the chats' newest messages comes from where it
+  // was picked: told again now, the chat list's thumbs of it draw and warm
+  // before any chat is opened.
+  outbox.knowServerMedia([
+    for (final chat in log.directory)
+      if (context.chatServer.history(chat.id) case [..., final newest]) newest,
+  ]);
   outbox.chatStateWriter = DemoLogChatStateWriter(
     log,
     cut: () => outbox.serverCut,

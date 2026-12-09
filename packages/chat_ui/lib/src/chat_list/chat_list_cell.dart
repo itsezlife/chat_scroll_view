@@ -263,13 +263,33 @@ class _ChatListCellState extends State<ChatListCell> {
                         ? style.previewEndInset
                         : style.badgeEndInset,
                     top: style.previewTop + growth.title,
+                    // The preview's start and baseline never move with the
+                    // badges: it sits at the line's top whatever their
+                    // height, and the badges keep their own top. Only its
+                    // width (where it is cut) gives way to them. Centred
+                    // in one row, a badge taller than the line pushed the
+                    // line down as a chat was marked unread.
                     child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Expanded(child: widget.preview),
                         if (badgeRow.isNotEmpty) ...[
                           // The preview stops 7.33 before the first badge.
                           const SizedBox(width: 7.333),
-                          ...badgeRow,
+                          Transform.translate(
+                            // The badges' top, centred on what the text
+                            // scale grew the line by.
+                            offset: Offset(
+                              0,
+                              style.badgeTop -
+                                  style.previewTop +
+                                  growth.preview / 2,
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: badgeRow,
+                            ),
+                          ),
                         ],
                       ],
                     ),

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'dart:typed_data';
 
 import 'package:attach_model/attach_model.dart';
@@ -19,6 +21,7 @@ import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/testing.dart' show FakeFetcher;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 void main() {
@@ -644,6 +647,50 @@ void main() {
         [for (final item in mediaAt(history)) item.descriptor.key],
         [for (final item in message.items) item.localKey],
       );
+    });
+
+    test('after a restart the items the server keeps are known again, '
+        'sources and descriptors, before any chat opens', () async {
+      final bound = await openChat();
+      final message = sendAlbum(bound);
+      await pumpEventQueue();
+      transfers.setState(
+        transfers.jobs.single.id,
+        const PublishJobState.publishing(),
+      );
+      await pumpEventQueue();
+      await demo.dispose();
+
+      final known = <MediaDescriptor>[];
+      final media = DemoOutgoingMedia(know: known.add);
+      demo = DemoOutbox(
+        transfers: FakeOutboxTransfers(),
+        server: server,
+        sender: 'Hixie',
+        media: media,
+      )..knowServerMedia(server.history(chat));
+
+      final keys = [for (final item in message.items) item.localKey.mediaKey];
+      expect([for (final descriptor in known) descriptor.key], keys);
+      // The route sends each item to where it was picked (here, its
+      // source key's fetcher); a source not known would fail for good
+      // before any fetcher is asked.
+      final sources = FakeFetcher(autoRespond: false);
+      final route = media.route(sources);
+      for (final key in keys) {
+        unawaited(
+          route.fetch(
+            FetchRequest(
+              descriptor: MediaDescriptor(key: key),
+              part: FetchPart.content,
+              priority: AssetPriority.visible,
+              cancellation: CancellationToken(),
+            ),
+          ),
+        );
+      }
+      await pumpEventQueue();
+      expect(sources.fetches, hasLength(keys.length));
     });
   });
 }

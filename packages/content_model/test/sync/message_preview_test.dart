@@ -88,9 +88,9 @@ void main() {
             name: 'a GIF sent from the panel',
             body: embed('gif', gif),
             media: const [],
-            expected: const MessagePreview(
+            expected: MessagePreview(
               kind: MessagePreviewKind.gif,
-              thumbs: [MessagePreviewThumb(gif, plays: true)],
+              thumbs: [MessagePreviewThumb.of(describe(gif)!, plays: true)],
             ),
           ),
           (
@@ -103,37 +103,54 @@ void main() {
             name: 'a photo',
             body: RichText.empty,
             media: [item(photo, MediaItemKind.photo)],
-            expected: const MessagePreview(
+            expected: MessagePreview(
               kind: MessagePreviewKind.photo,
-              thumbs: [MessagePreviewThumb(photo)],
+              thumbs: [
+                MessagePreviewThumb.of(const ContentDescriptor(key: photo)),
+              ],
             ),
           ),
           (
             name: 'a photo with a caption',
             body: const RichText.plain('At noon'),
             media: [item(photo, MediaItemKind.photo, spoiler: true)],
-            expected: const MessagePreview(
+            expected: MessagePreview(
               kind: MessagePreviewKind.photo,
-              text: RichText.plain('At noon'),
-              thumbs: [MessagePreviewThumb(photo, spoiler: true)],
+              text: const RichText.plain('At noon'),
+              thumbs: [
+                MessagePreviewThumb.of(
+                  const ContentDescriptor(key: photo),
+                  spoiler: true,
+                ),
+              ],
             ),
           ),
           (
             name: 'a video',
             body: RichText.empty,
             media: [item(clip, MediaItemKind.video)],
-            expected: const MessagePreview(
+            expected: MessagePreview(
               kind: MessagePreviewKind.video,
-              thumbs: [MessagePreviewThumb(clip, plays: true)],
+              thumbs: [
+                MessagePreviewThumb.of(
+                  const ContentDescriptor(key: clip),
+                  plays: true,
+                ),
+              ],
             ),
           ),
           (
             name: 'a GIF attached',
             body: RichText.empty,
             media: [item(clip, MediaItemKind.animation)],
-            expected: const MessagePreview(
+            expected: MessagePreview(
               kind: MessagePreviewKind.gif,
-              thumbs: [MessagePreviewThumb(clip, plays: true)],
+              thumbs: [
+                MessagePreviewThumb.of(
+                  const ContentDescriptor(key: clip),
+                  plays: true,
+                ),
+              ],
             ),
           ),
           (
@@ -154,13 +171,13 @@ void main() {
               item(gif, MediaItemKind.photo),
               item(doc, MediaItemKind.photo),
             ],
-            expected: const MessagePreview(
+            expected: MessagePreview(
               kind: MessagePreviewKind.photo,
               count: 4,
               thumbs: [
-                MessagePreviewThumb(photo),
-                MessagePreviewThumb(clip),
-                MessagePreviewThumb(gif),
+                MessagePreviewThumb.of(const ContentDescriptor(key: photo)),
+                MessagePreviewThumb.of(const ContentDescriptor(key: clip)),
+                MessagePreviewThumb.of(const ContentDescriptor(key: gif)),
               ],
             ),
           ),
@@ -172,13 +189,16 @@ void main() {
               item(clip, MediaItemKind.video),
               item(doc, MediaItemKind.file, name: 'a.pdf'),
             ],
-            expected: const MessagePreview(
+            expected: MessagePreview(
               kind: MessagePreviewKind.media,
               count: 3,
-              text: RichText.plain('Three'),
+              text: const RichText.plain('Three'),
               thumbs: [
-                MessagePreviewThumb(photo),
-                MessagePreviewThumb(clip, plays: true),
+                MessagePreviewThumb.of(const ContentDescriptor(key: photo)),
+                MessagePreviewThumb.of(
+                  const ContentDescriptor(key: clip),
+                  plays: true,
+                ),
               ],
             ),
           ),

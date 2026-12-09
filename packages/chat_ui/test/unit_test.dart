@@ -10,7 +10,11 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'chat_list/chat_delete_dialog_test.dart'
     as chat_list_chat_delete_dialog_test;
+import 'chat_list/chat_list_cell_layout_test.dart'
+    as chat_list_chat_list_cell_layout_test;
 import 'chat_list/chat_list_date_test.dart' as chat_list_chat_list_date_test;
+import 'chat_list/chat_list_media_warmup_test.dart'
+    as chat_list_chat_list_media_warmup_test;
 import 'chat_list/chat_list_preview_line_test.dart'
     as chat_list_chat_list_preview_line_test;
 import 'chat_list/chat_list_preview_test.dart'
@@ -45,7 +49,15 @@ void main() {
     'chat_list_chat_delete_dialog_test',
     chat_list_chat_delete_dialog_test.main,
   );
+  group(
+    'chat_list_chat_list_cell_layout_test',
+    chat_list_chat_list_cell_layout_test.main,
+  );
   group('chat_list_chat_list_date_test', chat_list_chat_list_date_test.main);
+  group(
+    'chat_list_chat_list_media_warmup_test',
+    chat_list_chat_list_media_warmup_test.main,
+  );
   group(
     'chat_list_chat_list_preview_test',
     chat_list_chat_list_preview_test.main,

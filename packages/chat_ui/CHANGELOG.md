@@ -2,6 +2,18 @@
 
 ## [Unreleased]
 
+- `ChatListMediaWarmup`: warms the top messages' media of the list's first
+  chats ahead of their rows (each thumb's descriptor told to the pipeline,
+  its picture preloaded at the row thumb's size, at preload priority, once
+  per top message). `ChatListView` runs one for its folder's first
+  `warmMedia` chats (20; 0 for none). A row's thumb tells the scope its
+  descriptor before it attaches, so it draws without its chat opened.
+  `ChatListPreviewText.thumbPreset` is the thumb's preset.
+- A chat list row's preview no longer moves when a badge shows: it sits at
+  the line's top whatever the badges' height, and the badges keep their
+  own top. Before, a badge taller than the line (a chat marked unread at a
+  text scale of 1) pushed the line down by 1.3.
+
 - `ChatMuteChoices` is a `ChromeSheet`: a pull down from its title or its
   choices closes it (answering null), as a tap on the dim does. Before, a
   pull did nothing.

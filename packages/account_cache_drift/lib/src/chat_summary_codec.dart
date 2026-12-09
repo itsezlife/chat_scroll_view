@@ -10,15 +10,21 @@
 ///
 /// | Part | Object |
 /// | --- | --- |
-/// | top message, version 2 | `{"v": 2, "id": int, "sender": string, "date": int, "preview": <preview>, "outgoing": bool}` |
+/// | top message, version 3 | `{"v": 3, "id": int, "sender": string, "date": int, "preview": <preview>, "outgoing": bool}` |
+/// | top message, version 2 (read only) | the same, its thumbs without a descriptor |
 /// | top message, version 1 (read only) | the same with `"preview"` a plain string, read as words only |
 /// | draft, version 1 | `{"v": 1, "text": <rich text>, "date": int}` |
 ///
 /// A preview is `{"kind": string, "count": int, "text": (rich text),
-/// "thumbs": [{"key": string, "plays": bool, "spoiler": bool}], "file":
-/// string?, "emoji": string?}`: the kind is `MessagePreviewKind.value` (an
-/// unknown one reads as words), the key `ContentKey.encoded` (a thumb whose
-/// key does not parse is dropped).
+/// "thumbs": [{"key": string, "plays": bool, "spoiler": bool,
+/// "descriptor": object?}], "file": string?, "emoji": string?}`: the kind is
+/// `MessagePreviewKind.value` (an unknown one reads as words), the key
+/// `ContentKey.encoded` (a thumb whose key does not parse is dropped), the
+/// descriptor what the item is (`ContentDescriptorCodec`'s form: its form,
+/// size and small preview, so a row draws it before its chat is opened),
+/// left out when the thumb names only its key. Version 3 added the
+/// descriptor; a version 2 thumb reads without one. A descriptor that does
+/// not read, or names another key, is dropped and the thumb kept.
 ///
 /// Dates are microseconds since the epoch and decode as UTC: the summary
 /// compares instants, not zones. `v` is the format's version: a decoder
@@ -73,9 +79,10 @@ abstract final class _Key {
   static const String spoiler = 'spoiler';
   static const String file = 'file';
   static const String emoji = 'emoji';
+  static const String descriptor = 'descriptor';
 
   /// The version the top message's encoder writes.
-  static const int topMessage = 2;
+  static const int topMessage = 3;
 
   /// The version the draft's encoder writes.
   static const int draft = 1;
@@ -104,6 +111,8 @@ final class _TopMessageEncoder extends Converter<ChatTopMessage, String> {
           _Key.key: thumb.content.encoded,
           _Key.plays: thumb.plays,
           _Key.spoiler: thumb.spoiler,
+          if (thumb.descriptor case final descriptor?)
+            _Key.descriptor: const ContentDescriptorCodec().encode(descriptor),
         },
     ],
     _Key.file: ?preview.fileName,
@@ -120,7 +129,7 @@ final class _TopMessageDecoder extends Converter<String, ChatTopMessage> {
     final version = _Read.version(json, input);
     final preview = switch (version) {
       1 => MessagePreview.text(_Read.field<String>(json, _Key.preview, input)),
-      2 => _preview(
+      2 || 3 => _preview(
         _Read.field<Map<String, Object?>>(json, _Key.preview, input),
         input,
       ),
@@ -157,7 +166,18 @@ final class _TopMessageDecoder extends Converter<String, ChatTopMessage> {
               _Key.spoiler: final bool spoiler,
             })
               if (ContentKey.tryParse(key) case final content?)
-                MessagePreviewThumb(content, plays: plays, spoiler: spoiler),
+                switch (_descriptor(thumb[_Key.descriptor], content)) {
+                  final descriptor? => MessagePreviewThumb.of(
+                    descriptor,
+                    plays: plays,
+                    spoiler: spoiler,
+                  ),
+                  null => MessagePreviewThumb(
+                    content,
+                    plays: plays,
+                    spoiler: spoiler,
+                  ),
+                },
         ],
         fileName: switch (json[_Key.file]) {
           final String name => name,
@@ -168,6 +188,21 @@ final class _TopMessageDecoder extends Converter<String, ChatTopMessage> {
           _ => null,
         },
       );
+
+  // The thumb's descriptor, or null when it has none, does not read or
+  // describes another key: the thumb still shows by its key, and the
+  // host's pipeline describes it.
+  static ContentDescriptor? _descriptor(Object? json, ContentKey content) {
+    if (json case final Map<String, Object?> map) {
+      try {
+        final descriptor = const ContentDescriptorCodec().decode(map);
+        return descriptor.key == content ? descriptor : null;
+      } on FormatException {
+        return null;
+      }
+    }
+    return null;
+  }
 }
 
 final class _DraftEncoder extends Converter<ChatDraft, String> {

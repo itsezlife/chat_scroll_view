@@ -184,4 +184,49 @@ void main() {
       names('"spoiler"'),
     );
   });
+
+  group('ContentDescriptorCodec', () {
+    const descriptors = ContentDescriptorCodec();
+    final photo = ContentDescriptor(
+      key: const ContentKey.document('photo-1'),
+      mediaForm: MediaForm.still,
+      size: const ContentSize(1280, 960),
+      preview: ContentPreview.raster(Uint8List.fromList([255, 216, 0, 1])),
+    );
+
+    test('round-trips a descriptor alone', () {
+      expect(
+        descriptors.decode(
+          jsonDecode(jsonEncode(descriptors.encode(photo)))
+              as Map<String, Object?>,
+        ),
+        photo,
+      );
+    });
+
+    test('is the form a media item embeds', () {
+      final item = MediaItem(
+        id: const MediaItemId('a1'),
+        kind: MediaItemKind.photo,
+        descriptor: photo,
+      );
+      expect(codec.encode(item)['descriptor'], descriptors.encode(photo));
+    });
+
+    test('names the field it cannot read', () {
+      expect(
+        () => descriptors.decode(const {
+          'key': 'document:p',
+          'size': [0, 1],
+        }),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('"size"'),
+          ),
+        ),
+      );
+    });
+  });
 }

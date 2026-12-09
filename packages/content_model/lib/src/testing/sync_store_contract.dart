@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:content_model/content_model.dart';
 import 'package:test/test.dart';
@@ -107,7 +108,29 @@ abstract final class SyncStoreContract {
               id: 9,
               sender: 'sender "x"',
               date: DateTime.fromMicrosecondsSinceEpoch(1234567, isUtc: true),
-              preview: MessagePreview.text('line\nbreak'),
+              // A photo album: every thumb with what it is, its small
+              // preview among it, so a row draws it before its chat opens.
+              preview: MessagePreview(
+                kind: MessagePreviewKind.photo,
+                count: 2,
+                text: MessagePreview.oneLine(
+                  const RichText.plain('line\nbreak'),
+                ),
+                thumbs: [
+                  MessagePreviewThumb.of(
+                    ContentDescriptor(
+                      key: const ContentKey.document('photo:1'),
+                      mediaForm: MediaForm.still,
+                      size: const ContentSize(1280, 853),
+                      preview: ContentPreview.raster(
+                        Uint8List.fromList(const [255, 216, 255, 224]),
+                      ),
+                    ),
+                    spoiler: true,
+                  ),
+                  const MessagePreviewThumb(ContentKey.document('photo:2')),
+                ],
+              ),
               outgoing: true,
             ),
             unreadCount: 3,

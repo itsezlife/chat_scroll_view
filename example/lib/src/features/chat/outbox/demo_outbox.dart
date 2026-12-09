@@ -317,6 +317,14 @@ final class DemoOutbox {
     };
   }
 
+  /// Tells the app's pipeline and route again where the media of each of
+  /// [messages] comes from (a restart forgot them), before any chat shows
+  /// them: the chat list's thumbs of the newest messages fetch their
+  /// pictures from the same sources their chat's cells do, with no chat
+  /// opened first. An item the codec cannot read is skipped.
+  void knowServerMedia(Iterable<DemoServerMessage> messages) =>
+      messages.forEach(_mediaOfServer);
+
   // The media a stored message carries, each item known to the app's
   // pipeline and route again (a restart forgot them); an item the codec
   // cannot read is left out.
