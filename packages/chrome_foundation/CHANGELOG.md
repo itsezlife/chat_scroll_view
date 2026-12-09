@@ -6,6 +6,34 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (the card peek, after a device pass)
+
+- A card peek's content takes no tap and no long press: the card joins
+  the gesture arena for every press on it and takes a tap as it lifts
+  (which expands a chat preview) and a press held still for
+  `PeekTiming.cardContentHold` (400 ms), so a link, a message or a long
+  press under the card never fires; a scroll still reaches the content.
+  `PeekKeepsTap` controls keep their presses as before; the new
+  `PeekExpandsOnLift` makes a part's press expand the card as it lifts,
+  however long it was held or far it moved (a previewed chat's header).
+  A passive card's content takes no press. `PeekTapClaims.claimOf` /
+  `claimExpand` and `PeekPressClaim` carry the two kinds of claim.
+- The card's close no longer slides: the card's rise (40) and the menu's
+  drop (70, 0.95) play on the open only; going, both stay in place and
+  only fade and shrink to 0.9 with the container.
+- `ChromeScrimPreset` takes `dimFadeOut` and `stillFadeOut` (each the fade
+  in's spec unless set; a fade out's curve is read on the clock running
+  back). `peekCard` now fades its still 190 ms in / 150 ms out (linear)
+  and its dim on the card's eased value: in on the overshoot (held at full
+  past 1), out over 150 ms ease-out-quint. It was 190 ms linear both ways.
+- `ClassicMenuLook.shadows` (and `shadowsOf`): a look's own card shadow.
+  `PeekCardFrame.defaultMenuLook` uses `PeekCardFrame.menuShadow`, the
+  popup nine-patch's faint shadow (a 13 % hairline over a 3 / 5 deep tail),
+  in place of the soft 12-blur shadow that read as a halo on a dark scrim.
+- `ChromeHaptics.longPress()`: one long-press feedback (vibrate on
+  Android, a medium impact on iOS) for the chrome menus, the peek's open
+  and the chat list's selection.
+
 ### Changed (pull-to-close is the sheet's default)
 
 - `ChromeSheetRoute` / `ChromeSheetRoute.show` close on a pull down by

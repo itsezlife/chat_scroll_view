@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- A press on a previewed chat's header opens the chat fully, as a tap on
+  the card does (no info hook: `onOpenInfo` / `openInfo` are gone). The
+  preview ends as the expand starts (`ChatPreviewController.expand` is called when
+  the card's bounce begins), so the screen becomes the full chat under the
+  bounce.
+- `ChatListView`: a long press that selects a chat, or flips one while
+  selecting, is felt once (`ChromeHaptics.longPress`); a tap is not, and a
+  long press that previews is felt by its card alone.
+
 - `ChatMuteChoices` is a `ChromeSheet`: a pull down from its title or its
   choices closes it (answering null), as a tap on the dim does. Before, a
   pull did nothing.
@@ -26,8 +35,7 @@
   outside one) and builds no composer, no bottom fade, a header without
   back or menu, takes no message gesture and marks nothing read; `expand`
   ends the preview for good; `ready` completes at the chat's first frame
-  (`HeldOpenScope.ready`, now heard by a preview too) or after 200 ms;
-  `openInfo` is the header avatar's way to the chat's info.
+  (`HeldOpenScope.ready`, now heard by a preview too) or after 200 ms.
 - `ChatReadGate`: whether the chat is being read, one listenable of the app
   shown, the chat's route current and not in preview (a chat in a card over
   the list sees the list's route, which is current).

@@ -124,9 +124,10 @@ are its motion. The desktop popup preset (D7) is P9.
 
 The scrim gains `ChromeScrimPreset.peekCard`: a 1/9 still blurred by
 `max(9, max(w, h) / 180)` under a wash of the window's background at
-100 / 255 (`ChromeScrimStill.washOpacity`), under `0x2E000000`, both fading
-linearly over 190 ms (the raw progress, not the overshoot), closing on
-release, taking no back. D8: `PeekController.blursBackground` is the one
+100 / 255 (`ChromeScrimStill.washOpacity`), under `0x2E000000`, the still
+fading on the raw progress (190 ms in, 150 ms out, linear) and the dim on
+the eased value (in on the overshoot, out over 150 ms ease-out-quint;
+amended 2026-12-10), closing on release, taking no back. D8: `PeekController.blursBackground` is the one
 setting every peek reads.
 
 ### The menu inside a peek
@@ -152,14 +153,15 @@ rows take taps once pinned.
 A screen previewed builds no composer and no bottom fade (D10), keeps the
 page-down, mention and reaction buttons (D9), shows a preview header, turns
 message taps, long presses, menus, reply swipe and text selection off,
-refuses pushes except the header avatar, and its read gate becomes one
+refuses pushes (a press on its header expands it; amended 2026-12-10),
+and its read gate becomes one
 "being read" listenable (lifecycle × route × preview), never
 `ModalRoute.isCurrent` alone.
 
 As built (2026-12-09): `ChatPreviewController` is the preview's value
 (`true` until `expand`, for good), its `ready` (the chat's
-`HeldOpenScope.ready`, which a preview hears too, or 200 ms) and its
-`openInfo` (the site's way to the chat's info); `ChatReadGate` is the
+`HeldOpenScope.ready`, which a preview hears too, or 200 ms);
+`ChatReadGate` is the
 gate, with its table test. The example's chat screen keeps every slot of
 its stack in a preview (an empty positioned box where the composer and the
 fade go), so the expand rebuilds them in place without losing the rest;
@@ -168,8 +170,8 @@ the card), its viewport takes no tap or long press, and message selection
 is off. A control claims its press with `PeekKeepsTap` (P6): it records
 the pointer as the press goes down (pointer events reach the deepest
 listener first), and the card frame counts no tap toward expanding for a
-claimed pointer; the example wraps the chat's page-down, and the preview
-header's title when the site opens the chat's info.
+claimed pointer; the example wraps the chat's page-down. (The rest of the
+content's presses: see the amendment below.)
 
 ### The chat list's site (P6, P8)
 
@@ -257,13 +259,41 @@ reparent keeps everything with no second load and no jump.
   `panel_pages`).
 - A content peek's durations now follow the motion speed (they did not);
   at normal speed nothing changes.
-- The card's scrim fades over 190 ms both ways (the reference fades its
-  blur on the raw progress, which runs 150 ms going); one spec per preset.
+- The card's scrim fades in over 190 ms and out over 150 ms
+  (`ChromeScrimPreset.dimFadeOut` / `stillFadeOut`, amended 2026-12-10).
 - Tap-to-expand counts a press within 6 and lifted within 100 ms; the
-  content gets the press as well, except a press a `PeekKeepsTap` claims.
+  content never gets a tap or a long press (amended 2026-12-10).
 - A screen a site previews must not depend on anything only the peek's
   overlay provides, so that it can move into a route on an expand: the
   site's own scopes go inside the keyed subtree.
+
+## Amendment (2026-12-10): after the first device pass
+
+A device pass found a link followed under the tap that expanded the card,
+a halo under the menu, a sliding close, rows jumping through the expand
+and no fade under the header. Traced again from the reference
+(`ActionBarLayout`, `ChatActivity`, `ActionBarPopupWindow`,
+`ChatActivityFadeView`):
+
+| Item | Reference | Here |
+| --- | --- | --- |
+| A press on the card's content | `ChatActivity.java:18211-18273`: a press within 6 dp lifted within the tap timeout expands, and the lift is turned into `ACTION_CANCEL` for the content (no link, no tap); moves reach the list (it scrolls); `canPerformActions` false (no long press) | the card joins the gesture arena for every unclaimed press: it takes a tap at the lift (expands) and a still press at `PeekTiming.cardContentHold` (400 ms, under the chat's 500 ms long press); a scroll that claims the press first is the content's. A scroll that starts after a still 400 ms is the card's: the one difference |
+| Controls | the page-down / mention / reaction boxes (56 × 61) are left out | `PeekKeepsTap` (unchanged) |
+| Header | `pressActionBar`: a press on the avatar container acts at the lift whatever its move or time; the code opens the profile, the device opens the chat fully | the device's: `PeekExpandsOnLift` on the preview header's title expands; `openInfo` is gone |
+| Passive card | `dispatchTouchEvent` returns false for a down (`ActionBarLayout.java:437-440`) | the content absorbs every press |
+| Close | `startLayoutAnimation` going: alpha `1 − quint(t)`, scale `0.9 + 0.1(1 − quint(t))`, 150 ms; the card's 40 rise and the menu's −70 / 0.95 are set only on the open (`:1990-2003`) | rise and drop open-only; going, the card and menu stay in place and only fade and shrink |
+| Scrim | dim `0x2e · clamp(overshoot(t))` in over 190 ms, `0x2e · (1 − quint(t))` out over 150 ms; the list's blur `1 − t` / `t` on the raw progress (`DialogsActivity.java:8899-8908`) | `peekCard`: dim in on `OvershootCurve(1.02)` (clamped), out on the flipped quint, 190 / 150 ms; still linear 190 / 150 ms |
+| Menu shadow | `popup_fixed_alert4.9.png`: a 1 px edge at alpha 33 / 255 over a tail of ≤ 16 / 255 fading over 3 dp (top, sides) to 5 dp (bottom), `MULTIPLY`-tinted by the menu background (black stays black) | `PeekCardFrame.menuShadow`: `0x21000000` hairline (1/3 spread) and `0x1F000000` blur 3 offset 1, both themes |
+| Top fade | `ChatActivityFadeView`: top zone = action bar height + 1 (+ top panels), `setFadeHeightTop(dp(48))`, in preview too | `ChatTopFade` (example): the composer fade's ramp upside down over `topPadding + 1`, 48 ramp, both modes |
+| Expand | `expandPreviewFragment`: margins snap to 0, `setInPreviewMode(false)` at once (composer, back arrow, status bar), the 1.05 bounce; the list relayouts | the preview ends as the expand starts (`ChatListPreview` hears the phase); the example's screen holds its rows (`PreviewExpandHold`: a floor under the bottom inset at the card's band edge, and off the tail a scroll for the box's move), then lets the floor down over 250 ms ease-out-quint after the bounce, so the rows come down to the composer instead of jumping |
+| Back from the expanded chat | an ordinary pop | `ChatPageRoute.expanded` pops as a tapped chat does: a test compares the two frame by frame |
+
+The selection haptic: `RecyclerListView` plays `LONG_PRESS` for an
+accepted long press (selection or preview, one each); a tap that toggles in
+action mode plays none; a long press in action mode toggles
+(`showOrUpdateActionMode`). Here `ChromeHaptics.longPress` is the one
+long-press feedback (menus, the peek, the list), and
+`ChatListController.hold` toggles while selecting.
 
 ## Related
 
