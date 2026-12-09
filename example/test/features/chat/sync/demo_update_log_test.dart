@@ -344,4 +344,94 @@ void main() {
       expect(second.isMuted('ada'), isTrue);
     });
   });
+
+  group('the chat list\'s commands', () {
+    Future<List<SyncUpdate>> updatesOf(
+      DemoUpdateLog log,
+      void Function() act,
+    ) async {
+      final heard = <SyncUpdate>[];
+      final stop = log.listen(
+        onBatch: (batch) => heard.addAll(batch.updates),
+        onResubscribed: () {},
+      );
+      addTearDown(stop);
+      act();
+      await pumpEventQueue();
+      return heard;
+    }
+
+    test('mark unread and archive are the chat\'s summary again, and '
+        'outlive the run', () async {
+      final store = FakeKeyValueStore();
+      final (server, log) = await _logOver(store: store);
+      final updates = await updatesOf(log, () {
+        log
+          ..setMarkedUnread('ada', marked: true)
+          ..setArchived('grace', archived: true);
+      });
+      expect(updates, [
+        isA<SyncUpdate$ChatSummary>(),
+        isA<SyncUpdate$ChatSummary>(),
+      ]);
+      final summaries = await log.chatsById([
+        const CachedChatId('ada'),
+        const CachedChatId('grace'),
+      ]);
+      expect(summaries.first.markedUnread, isTrue);
+      expect(summaries.last.folder, ChatFolder.archive);
+
+      final second = await DemoUpdateLog.load(
+        server: server,
+        chats: _directory,
+        user: _user,
+        store: store,
+        latency: Duration.zero,
+      );
+      addTearDown(second.dispose);
+      expect(second.isMarkedUnread('ada'), isTrue);
+      expect(second.isArchived('grace'), isTrue);
+    });
+
+    test('deleted for me: removed, out of the list until a new '
+        'message', () async {
+      final (_, log) = await _logOver();
+      final updates = await updatesOf(
+        log,
+        () => log.deleteChat('ada', ChatDeletion.forMe),
+      );
+      expect(updates.single, isA<SyncUpdate$ChatRemoved>());
+      expect(log.isGone('ada'), isTrue);
+      expect(await log.chatsById([const CachedChatId('ada')]), isEmpty);
+      final page = await log.chats(limit: 10);
+      expect([for (final c in page.chats) c.chat.value], ['grace']);
+
+      log.postPeer('ada', body: 'back');
+      await pumpEventQueue();
+      expect(log.isGone('ada'), isFalse);
+      final back = (await log.chatsById([const CachedChatId('ada')])).single;
+      expect(back.unreadCount, 1, reason: 'the cleared history is not counted');
+    });
+
+    test('left: stays gone, a new message brings nothing', () async {
+      final (_, log) = await _logOver();
+      log
+        ..deleteChat('grace', ChatDeletion.leave)
+        ..postPeer('grace', body: 'still here?');
+      await pumpEventQueue();
+      expect(log.isGone('grace'), isTrue);
+      expect(await log.chatsById([const CachedChatId('grace')]), isEmpty);
+    });
+
+    test('deleted for everyone: the server\'s messages go too', () async {
+      final (server, log) = await _logOver();
+      log.postPeer('ada', body: 'one');
+      await pumpEventQueue();
+      expect(server.history('ada'), isNotEmpty);
+      log.deleteChat('ada', ChatDeletion.forEveryone);
+      await pumpEventQueue();
+      expect(server.history('ada'), isEmpty);
+      expect(log.isGone('ada'), isTrue);
+    });
+  });
 }

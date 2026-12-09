@@ -1,0 +1,123 @@
+/// The chat screen shown as a preview (`ChatPreviewScope`): no composer, no
+/// bottom fade, the preview header (no back, no search, no more options; the
+/// title opens the info), the page-down kept, nothing read; and all of it
+/// back when the preview expands.
+///
+/// **Seam:** the real chat screen on a generated source, under the app's
+/// chrome, inside a preview scope.
+library;
+
+import 'package:chat_composer/chat_composer.dart'
+    show ComposerBottomFade, ComposerView;
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
+import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_chat_theme.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_markdown_theme.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/scroll_to_bottom_button.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show ChatPreviewController, ChatPreviewScope;
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../support/fake_soft_keyboard.dart';
+import '../support/test_dependencies.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Dependencies dependencies;
+  late FakeSoftKeyboard keyboard;
+  late ChatPreviewController preview;
+  var infos = 0;
+
+  Future<void> pumpPreview(WidgetTester tester) async {
+    keyboard = FakeSoftKeyboard();
+    addTearDown(keyboard.dispose);
+    dependencies = (await tester.runAsync(createTestDependencies))!;
+    addTearDown(dependencies.dispose);
+    infos = 0;
+    preview = ChatPreviewController(onOpenInfo: () => infos++);
+    addTearDown(preview.dispose);
+    final source = GeneratedChatDataSource(messageCount: 120);
+    await tester.pumpWidget(
+      dependencies.inject(
+        MaterialApp(
+          builder: (context, child) => AppChrome(
+            dependencies: dependencies,
+            child: DemoMarkdownTheme(child: DemoChatTheme(child: child!)),
+          ),
+          home: ChatPreviewScope(
+            controller: preview,
+            child: WidgetChatScreen(
+              dependencies: dependencies,
+              dataSourceLoader: () async => source,
+              softKeyboard: keyboard,
+              title: 'Ada',
+            ),
+          ),
+        ),
+      ),
+    );
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+  }
+
+  ChatScrollToBottomButton pageDown(WidgetTester tester) => tester
+      .widget<ChatScrollToBottomButton>(find.byType(ChatScrollToBottomButton));
+
+  testWidgets('in preview: no composer, no fade, the preview header, the '
+      'page-down kept, nothing read; its first frame opens the card', (
+    tester,
+  ) async {
+    await pumpPreview(tester);
+
+    expect(find.byType(ChatScrollView), findsOneWidget);
+    expect(find.byType(ComposerView), findsNothing);
+    expect(find.byType(ComposerBottomFade), findsNothing);
+    expect(find.byKey(ChatHeader.backKey), findsNothing);
+    expect(find.byKey(ChatHeader.searchKey), findsNothing);
+    expect(find.byKey(ChatHeader.menuKey), findsNothing);
+    expect(find.byType(ChatScrollToBottomButton), findsOneWidget);
+    expect(pageDown(tester).reading!.value, isFalse, reason: 'not read');
+    expect(preview.isReady, isTrue, reason: 'the chat said it is ready');
+    expect(
+      FocusManager.instance.primaryFocus?.context?.widget,
+      isNot(isA<EditableText>()),
+    );
+
+    final title = tester.widget<GestureDetector>(
+      find.byKey(ChatHeader.titleKey),
+    );
+    expect(title.onTap, isNotNull);
+    await tester.tap(find.byKey(ChatHeader.titleKey));
+    expect(infos, 1);
+    // The title starts at the bar's edge: no back before it.
+    expect(
+      tester.getRect(find.byKey(ChatHeader.titleKey)).left,
+      lessThan(GlassHeaderMetrics.pillHeight),
+    );
+  });
+
+  testWidgets('expanded: the composer, the header and reading come back', (
+    tester,
+  ) async {
+    await pumpPreview(tester);
+    preview.expand();
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    expect(find.byType(ComposerView), findsOneWidget);
+    expect(find.byKey(ChatHeader.searchKey), findsOneWidget);
+    expect(find.byKey(ChatHeader.menuKey), findsOneWidget);
+    expect(pageDown(tester).reading!.value, isTrue);
+    await tester.tap(find.byKey(ChatHeader.titleKey));
+    expect(infos, 0, reason: 'the info hook is the preview\'s alone');
+  });
+}

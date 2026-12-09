@@ -284,6 +284,8 @@ import 'features/chat/utils/message_menu_policy_test.dart'
 import 'features/chat/video_sticker_pack_test.dart' as video_sticker_pack_test;
 import 'features/chat/wallpaper/downloaded_pattern_test.dart'
     as downloaded_pattern_test;
+import 'features/chat_list/chat_list_commands_screen_test.dart'
+    as chat_list_commands_screen_test;
 import 'features/logs/diagnostics_journal_test.dart'
     as diagnostics_journal_test;
 import 'features/logs/journal_page_test.dart' as journal_page_test;
@@ -344,6 +346,7 @@ import 'widgets/chat_list_held_open_test.dart' as chat_list_held_open_test;
 import 'widgets/chat_media_viewer_test.dart' as chat_media_viewer_test;
 import 'widgets/chat_open_at_last_read_test.dart'
     as chat_open_at_last_read_test;
+import 'widgets/chat_preview_screen_test.dart' as chat_preview_screen_test;
 import 'widgets/chat_scroll_to_bottom_button_test.dart'
     as chat_scroll_to_bottom_button_test;
 import 'widgets/chat_selection_test.dart' as chat_selection_test;
@@ -398,6 +401,11 @@ import 'widgets/widget_chat_screen_source_test.dart'
 void main() {
   group('widgets/chat_header_test.dart', chat_header_test.main);
   group('widgets/chat_list_held_open_test.dart', chat_list_held_open_test.main);
+  group('widgets/chat_preview_screen_test.dart', chat_preview_screen_test.main);
+  group(
+    'features/chat_list/chat_list_commands_screen_test.dart',
+    chat_list_commands_screen_test.main,
+  );
   group('widgets/document_row_bubble_test.dart', document_row_bubble_test.main);
   group(
     'features/chat/reference_media_sizes_test.dart',

@@ -2374,9 +2374,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         // panel is not washed, and outside the glass source so the island
         // frosts the chat and not this wash. None in a preview: there is no
         // composer to fade under. Each slot keeps its place in the stack
-        // (an empty box in a preview), so expanding keeps the others' state.
+        // (an empty positioned box in a preview: a box that is not
+        // positioned would size the stack to itself), so expanding keeps
+        // the others' state.
         if (previewing)
-          const SizedBox.shrink()
+          const _EmptySlot()
         else
           ValueListenableBuilder<double>(
             valueListenable: insets.bottomPadding,
@@ -2400,7 +2402,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         // is taller, bottom safe area included; the composer's own pad is
         // the part of the band the occupancy has not covered.
         if (previewing)
-          const SizedBox.shrink()
+          const _EmptySlot()
         else
           Positioned(
             left: 0,
@@ -2748,4 +2750,14 @@ class _CopySelectedAction extends Action<CopySelectionTextIntent> {
     onCopy();
     return null;
   }
+}
+
+/// A slot of the chat region's stack that shows nothing (a preview's
+/// composer and fade): positioned, so the stack keeps sizing to its box.
+class _EmptySlot extends StatelessWidget {
+  const _EmptySlot();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Positioned(left: 0, top: 0, child: SizedBox.shrink());
 }
