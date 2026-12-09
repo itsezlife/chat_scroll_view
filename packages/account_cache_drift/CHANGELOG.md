@@ -7,6 +7,12 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- A stored top message is version 3: each thumb carries its descriptor
+  (`ContentDescriptorCodec`'s form), so the chat list draws it from the
+  device's copy before its chat opens. Versions 2 (thumbs by key alone) and
+  1 still read; a descriptor that does not read, or names another key, is
+  dropped and the thumb kept.
+
 - A stored top message is version 2: its preview is the `MessagePreview`
   object (kind, count, rich text, thumbs, file name, emoji). A version 1
   row (a plain line) still reads, as words.

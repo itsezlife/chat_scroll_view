@@ -30,8 +30,8 @@ enum MessagePreviewKind {
   /// A sticker; [MessagePreview.emoji] is the emoji it stands for.
   sticker('sticker'),
 
-  /// A file, or several in one album; [MessagePreview.fileName] names a
-  /// lone one.
+  /// A file, or several in one album; [MessagePreview.fileName] names the
+  /// first.
   file('file'),
 
   /// A voice message.
@@ -77,15 +77,32 @@ enum MessagePreviewKind {
 /// One small picture a chat list row shows before its text: a photo's, a
 /// video's (with a play glyph) or a GIF's. A sticker has none: it is named
 /// by its emoji.
+///
+/// [descriptor] is what the item is, as the message describes it: its
+/// form, its size and the small preview the message carries (a server's
+/// stripped thumbnail). A row draws the thumb from it before the chat has
+/// ever been opened, and a host warms the item's picture by it ahead of
+/// the row, the way the message's own cell in the chat would: the same key,
+/// the same facts. Null for a thumb that names only its key (a summary kept
+/// before the descriptor was carried); the host's pipeline then describes
+/// the key itself.
 @immutable
 final class MessagePreviewThumb {
-  /// The picture of [content]; [plays] for a video or a GIF, [spoiler] when
-  /// the item hides behind a spoiler (the thumb is blurred).
+  /// The picture of [content], which only its key names; [plays] for a
+  /// video or a GIF, [spoiler] when the item hides behind a spoiler (the
+  /// thumb is blurred).
   const MessagePreviewThumb(
     this.content, {
     this.plays = false,
     this.spoiler = false,
-  });
+  }) : descriptor = null;
+
+  /// The thumb of [descriptor]'s content, as its message describes it.
+  MessagePreviewThumb.of(
+    ContentDescriptor this.descriptor, {
+    this.plays = false,
+    this.spoiler = false,
+  }) : content = descriptor.key;
 
   /// The content shown.
   final ContentKey content;
@@ -96,15 +113,20 @@ final class MessagePreviewThumb {
   /// Whether the item is hidden behind a spoiler.
   final bool spoiler;
 
+  /// What the item is, as its message describes it; null when the thumb
+  /// names only [content].
+  final ContentDescriptor? descriptor;
+
   @override
   bool operator ==(Object other) =>
       other is MessagePreviewThumb &&
       other.content == content &&
       other.plays == plays &&
-      other.spoiler == spoiler;
+      other.spoiler == spoiler &&
+      other.descriptor == descriptor;
 
   @override
-  int get hashCode => Object.hash(content, plays, spoiler);
+  int get hashCode => Object.hash(content, plays, spoiler, descriptor);
 
   @override
   String toString() => 'MessagePreviewThumb($content)';
@@ -153,7 +175,8 @@ final class MessagePreview {
   /// | one item, or several of one kind | that kind (a photo, a video, an animation as a GIF, a file), [count] of them; the body is the caption | each picture, up to [maxThumbs] |
   /// | several of more than one kind | [MessagePreviewKind.media] | each picture, up to [maxThumbs] |
   ///
-  /// A file has no thumb. [service] makes the body a service line
+  /// A file has no thumb. [fileName] is the first item's name, so an album
+  /// of files reads as its first file, as one of a single file does. [service] makes the body a service line
   /// ([MessagePreviewKind.service]), whatever else the message holds.
   factory MessagePreview.of(
     RichText body, {
@@ -179,13 +202,13 @@ final class MessagePreview {
       thumbs: [
         for (final item in media)
           if (item.kind.isPicture)
-            MessagePreviewThumb(
-              item.descriptor.key,
+            MessagePreviewThumb.of(
+              item.descriptor,
               plays: item.kind.plays,
               spoiler: item.spoiler,
             ),
       ].take(maxThumbs).toList(growable: false),
-      fileName: media.length == 1 ? media.single.descriptor.fileName : null,
+      fileName: media.first.descriptor.fileName,
     );
   }
 
@@ -202,7 +225,7 @@ final class MessagePreview {
   /// The pictures shown before the text, at most [maxThumbs].
   final List<MessagePreviewThumb> thumbs;
 
-  /// A lone file's name, or null.
+  /// The name of the first item's file, or null.
   final String? fileName;
 
   /// The emoji a sticker stands for, or null.
@@ -303,10 +326,12 @@ final class MessagePreview {
               _ => null,
             },
           ),
-        ContentDescriptor(semanticKind: SemanticKind.gif) => MessagePreview(
-          kind: MessagePreviewKind.gif,
-          thumbs: [MessagePreviewThumb(key, plays: true)],
-        ),
+        final ContentDescriptor descriptor
+            when descriptor.semanticKind == SemanticKind.gif =>
+          MessagePreview(
+            kind: MessagePreviewKind.gif,
+            thumbs: [MessagePreviewThumb.of(descriptor, plays: true)],
+          ),
         _ => null,
       };
     }

@@ -30,9 +30,10 @@ enum ChatListPrefixKind {
 /// | media with a caption | the caption, after an emoji naming the kind when no thumb shows it (🖼 photo, 📹 video, 🎤 voice, 🎧 music, 📎 else) | no |
 /// | a photo, a video, a GIF, voice, a round video, a location, a contact | its name ("Photo") | yes |
 /// | an album | "N photos" when every item is a photo, else "N media" | yes |
-/// | a file | its name, else "File" | yes |
+/// | a file, or an album of files | the (first) file's name, else "File" | yes |
 /// | a sticker | its emoji, then "Sticker" | yes |
-/// | a song, a poll | the words the preview carries (performer and title, the question), the song after 🎧 | no |
+/// | a song | its performer and title, after 🎧 | yes |
+/// | a poll | its question, after 📊 | yes |
 /// | a service line | its words, never a prefix | yes |
 ///
 /// A draft's body is its words. Thumbs show for the top message only.
@@ -88,10 +89,11 @@ final class ChatListPreviewLine {
         return (text, false);
       case MessagePreviewKind.service:
         return (text, true);
+      // What the media is, not words someone wrote: the media colour.
       case MessagePreviewKind.music:
-        return (_after('🎧', text), false);
+        return (_after('🎧', text), true);
       case MessagePreviewKind.poll:
-        return (text, false);
+        return (_after('📊', text), true);
       case MessagePreviewKind.sticker:
         return (
           RichText.plain(switch (preview.emoji) {

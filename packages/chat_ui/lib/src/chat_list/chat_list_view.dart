@@ -14,7 +14,9 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_ui/src/chat_list/chat_avatar.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
 import 'package:chat_ui/src/chat_list/chat_list_date.dart';
+import 'package:chat_ui/src/chat_list/chat_list_media_warmup.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview.dart';
+import 'package:chat_ui/src/chat_list/chat_list_preview_text.dart';
 import 'package:chat_ui/src/chat_list/chat_list_row_cell.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -67,6 +69,12 @@ typedef ChatDeliveryOf = ChatDeliveryMark? Function(ChatSummary summary);
 /// [PlaybackPauseLayer.fastScroll] layer of the content scope's clock from
 /// a scroll's start to its end, so the frames go to the scroll.
 ///
+/// The media of the top messages of the folder's first [warmMedia] chats
+/// is warmed ahead of their rows ([ChatListMediaWarmup], at preload
+/// priority, once per top message), so a row draws its thumb from the
+/// summary without its chat ever opened, and the chat finds the content
+/// fetched.
+///
 /// Wants a `ChromeThemeScope` (chat list tokens), a `ChromeStringsScope`
 /// (chat list strings) and a `ChromeTextRoot` above it; a
 /// `ContentAssetProvider` draws pictures and inline emoji.
@@ -87,8 +95,13 @@ class ChatListView extends StatefulWidget {
     this.archiveRow = true,
     this.preview,
     this.actionPolicy = const ChatListActionPolicy(),
+    this.warmMedia = ChatListMediaWarmup.defaultCount,
     super.key,
   });
+
+  /// How many chats from the top of the folder have their top message's
+  /// media warmed ([ChatListMediaWarmup]); 0 for none.
+  final int warmMedia;
 
   /// The chat preview a long press on a row's avatar shows; null for none.
   final ChatListPreview? preview;
@@ -161,6 +174,8 @@ class _ChatListViewState extends State<ChatListView>
   late ChatFolder _folder;
   PlaybackClock? _clock;
   bool _pausing = false;
+  ChatListMediaWarmup? _warmup;
+  (ContentAssetScope, double, int)? _warmupOf;
 
   ChatListDataSource get _data => widget.dataSource;
   ChatListController get _controller => widget.controller;
@@ -210,6 +225,11 @@ class _ChatListViewState extends State<ChatListView>
       _take();
       _motion.reset(_keys);
     }
+    if (oldWidget.warmMedia != widget.warmMedia) {
+      _syncWarmup(ContentAssetProvider.maybeOf(context));
+    } else if (!identical(oldWidget.dataSource, widget.dataSource)) {
+      _warm();
+    }
   }
 
   @override
@@ -218,15 +238,42 @@ class _ChatListViewState extends State<ChatListView>
     _progress.duration = ChromeMotionScope.of(
       context,
     ).speed.scale(ChatListMotion.duration);
-    final clock = ContentAssetProvider.maybeOf(context)?.clock;
+    final scope = ContentAssetProvider.maybeOf(context);
+    final clock = scope?.clock;
     if (!identical(clock, _clock)) {
       _setPausing(paused: false);
       _clock = clock;
     }
+    _syncWarmup(scope);
   }
+
+  // The warm-up of [scope] at the screen's density, made again when either
+  // or the count changes; none without a scope or a count.
+  void _syncWarmup(ContentAssetScope? scope) {
+    final dpr = MediaQuery.devicePixelRatioOf(context);
+    final of = switch (scope) {
+      final scope? when widget.warmMedia > 0 => (scope, dpr, widget.warmMedia),
+      _ => null,
+    };
+    if (of == _warmupOf) return;
+    _warmup?.dispose();
+    _warmupOf = of;
+    _warmup = switch (of) {
+      (final scope, final dpr, final count) => ChatListMediaWarmup(
+        scope: scope,
+        preset: ChatListPreviewText.thumbPreset(dpr),
+        count: count,
+      ),
+      null => null,
+    };
+    _warm();
+  }
+
+  void _warm() => _warmup?.update(_data.chatsIn(_folder));
 
   @override
   void dispose() {
+    _warmup?.dispose();
     _setPausing(paused: false);
     _controller.reportScrolling(scrolling: false);
     _unfollow(_data, _controller);
@@ -261,6 +308,7 @@ class _ChatListViewState extends State<ChatListView>
     if (_motion.change(_keys, t, itemOf: (key) => oldItems[key]!)) {
       _progress.forward(from: 0);
     }
+    _warm();
     setState(() {});
   }
 
@@ -268,6 +316,7 @@ class _ChatListViewState extends State<ChatListView>
     _take();
     _progress.value = 1;
     _motion.reset(_keys);
+    _warm();
     setState(() {});
   }
 

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:account_cache_drift/src/chat_summary_codec.dart';
 import 'package:content_model/content_model.dart';
@@ -7,6 +8,13 @@ import 'package:test/test.dart';
 void main() {
   const topCodec = ChatTopMessageCodec();
   const draftCodec = ChatDraftCodec();
+  // A photo as its message describes it: form, size, the small preview.
+  final photo = ContentDescriptor(
+    key: const ContentKey.document('p:1'),
+    mediaForm: MediaForm.still,
+    size: const ContentSize(1280, 853),
+    preview: ContentPreview.raster(Uint8List.fromList(const [255, 216, 1])),
+  );
 
   final top = ChatTopMessage(
     id: 9,
@@ -16,9 +24,9 @@ void main() {
       kind: MessagePreviewKind.photo,
       count: 2,
       text: RichText('caption', const [Entity(0, 3, EntityKind.spoiler)]),
-      thumbs: const [
-        MessagePreviewThumb(ContentKey.document('p:1'), spoiler: true),
-        MessagePreviewThumb(ContentKey.document('v:1'), plays: true),
+      thumbs: [
+        MessagePreviewThumb.of(photo, spoiler: true),
+        const MessagePreviewThumb(ContentKey.document('v:1'), plays: true),
       ],
       fileName: 'a.pdf',
       emoji: '\u{1F44D}',
@@ -35,9 +43,9 @@ void main() {
       expect(topCodec.decode(topCodec.encode(top)), top);
     });
 
-    test('is written in version 2', () {
+    test('is written in version 3, a thumb with its descriptor', () {
       expect(jsonDecode(topCodec.encode(top)), {
-        'v': 2,
+        'v': 3,
         'id': 9,
         'sender': 'sender "x"',
         'date': 1234567,
@@ -46,7 +54,12 @@ void main() {
           'count': 2,
           'text': top.preview.text.toJson(),
           'thumbs': [
-            {'key': 'document:p:1', 'plays': false, 'spoiler': true},
+            {
+              'key': 'document:p:1',
+              'plays': false,
+              'spoiler': true,
+              'descriptor': const ContentDescriptorCodec().encode(photo),
+            },
             {'key': 'document:v:1', 'plays': true, 'spoiler': false},
           ],
           'file': 'a.pdf',
@@ -62,6 +75,34 @@ void main() {
         '"outgoing": false}',
       );
       expect(read.preview, MessagePreview.text('p'));
+    });
+
+    test('reads version 2, its thumbs by their keys alone', () {
+      final read = topCodec.decode(
+        '{"v": 2, "id": 1, "sender": "s", "date": 1, "outgoing": false, '
+        '"preview": {"kind": "photo", "count": 1, "text": {"text": ""}, '
+        '"thumbs": [{"key": "document:p:1", "plays": false, '
+        '"spoiler": true}]}}',
+      );
+      expect(read.preview.thumbs, const [
+        MessagePreviewThumb(ContentKey.document('p:1'), spoiler: true),
+      ]);
+    });
+
+    test('keeps a thumb whose descriptor does not read, or names another '
+        'key, by its key alone', () {
+      final read = topCodec.decode(
+        '{"v": 3, "id": 1, "sender": "s", "date": 1, "outgoing": false, '
+        '"preview": {"kind": "photo", "count": 2, "text": {"text": ""}, '
+        '"thumbs": [{"key": "document:p:1", "plays": false, "spoiler": false, '
+        '"descriptor": {"key": "document:p:1", "size": [0, 0]}}, '
+        '{"key": "document:p:2", "plays": false, "spoiler": false, '
+        '"descriptor": {"key": "document:other"}}]}}',
+      );
+      expect(read.preview.thumbs, const [
+        MessagePreviewThumb(ContentKey.document('p:1')),
+        MessagePreviewThumb(ContentKey.document('p:2')),
+      ]);
     });
 
     test('reads an unknown kind as words and drops a thumb it cannot key', () {
@@ -92,7 +133,7 @@ void main() {
       ('not JSON', 'nope'),
       ('not an object', '[1]'),
       ('without a version', '{"id": 1}'),
-      ('of an unknown version', '{"v": 3}'),
+      ('of an unknown version', '{"v": 4}'),
       (
         'with a missing field',
         '{"v": 1, "id": 1, "sender": "s", "date": 1, "outgoing": true}',

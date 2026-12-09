@@ -6,6 +6,23 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `MessagePreview.of` names the first file of an album of files
+  (`fileName`), as of a single one. Before, a message of two or more files
+  had no name and its row read "File".
+
+- `MessagePreviewThumb.descriptor` (made by `MessagePreviewThumb.of`, and
+  by `MessagePreview.of` from each item): what the thumb's item is, as its
+  message describes it (form, size, the small preview it carries). A chat
+  list row draws the thumb, and a host warms its picture, from the summary
+  alone; before, content only its chat's messages described showed nothing
+  in the row until that chat was opened. `MessagePreviewThumb(key)` still
+  names a thumb by its key alone. Existing code comparing
+  `MessagePreview.of` thumbs to `MessagePreviewThumb(key)` now sees them
+  differ by the descriptor.
+- `ContentDescriptorCodec`: the descriptor's stored form on its own, the
+  one `MediaItemCodec` embeds (unchanged), for a record that keeps a
+  descriptor outside a media item.
+
 - `ChatSummary.copyWith`: the summary with some fields changed (a nullable
   one set through a function, so it can be set to null). `ChatListPatch`
   uses it.
