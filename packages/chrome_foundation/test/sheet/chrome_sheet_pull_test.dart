@@ -5,6 +5,7 @@
 library;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/animation.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
@@ -49,6 +50,21 @@ void main() {
       final owner = drag()..take(30);
 
       expect(owner.release(3499), ChromeSheetRelease.springBack);
+    });
+
+    test('a flick up keeps it open however long the pull', () {
+      final owner = drag()..take(200);
+
+      expect(owner.release(-3500), ChromeSheetRelease.springBack);
+    });
+
+    test('the standard rule: 0.8 cm at 160 dpi, 3500 px/s, 250 ms', () {
+      const spec = ChromeSheetDragSpec.standard;
+
+      expect(spec.dismissDistance, closeTo(50.39, 0.01));
+      expect(spec.dismissVelocity, 3500);
+      expect(spec.springBack, const Duration(milliseconds: 250));
+      expect(spec.springBackCurve, Curves.ease);
     });
 
     test('with no pull held the release is the content’s, even a flick', () {

@@ -6,6 +6,32 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (pull-to-close is the sheet's default)
+
+- `ChromeSheetRoute` / `ChromeSheetRoute.show` close on a pull down by
+  default: `drag` defaults to `ChromeSheetDragSpec.standard` (0.8 cm at
+  160 dpi, about 50 px; a downward flick of 3500 physical px/s; spring back
+  in 250 ms times the pull's share) and is no longer nullable. A sheet that
+  must not close by a pull, or that moves itself, passes
+  `draggable: false`. Before, a sheet without a `drag` argument never
+  moved, and every new sheet forgot it. Existing code that passed no `drag`
+  now gets a `ChromeSheetDrag` above its content; code that passed
+  `drag: null` passes `draggable: false` instead.
+- `ChromeSheetPull.release`: an upward flick as fast as the dismiss
+  velocity springs the sheet back however far it was pulled.
+
+### Added
+
+- `ChromeSheet` (and `ChromeSheet.builder`): the standard bottom sheet
+  surface. Optional `ChromeSheetGrabHandle` and header in the drag band, a
+  body scrolled with the pull physics, a gap under the status bar, the
+  bottom safe area cleared; a site that uses it closes on a pull from its
+  body or header with no code of its own.
+- `ChromeSheetContentPull` (physics for a sheet's own scrollable: past its
+  top a drag pulls the sheet, a push back up gives the pull back first) and
+  `ChromeSheetDragArea` (a header band that pulls the sheet).
+- `ChromeSheetTiming.springBack`: the standard spring back (250 ms).
+
 ### Added (chat preview from the list)
 
 - `PeekKeepsTap`: a control in a peek's content claims its presses, and

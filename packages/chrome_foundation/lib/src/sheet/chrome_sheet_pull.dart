@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:chrome_foundation/src/motion/chrome_sheet_timing.dart';
 import 'package:flutter/widgets.dart';
 
 /// What a release does to a bottom sheet that a drag pulled down.
@@ -17,9 +18,12 @@ enum ChromeSheetRelease {
 
 /// How a bottom sheet's pull closes it: past [dismissDistance] logical
 /// pixels, or on a downward flick of [dismissVelocity] physical pixels per
-/// second; a shorter, slower pull springs back over [springBack] scaled by
-/// the share of the distance it holds, on [springBackCurve], from wherever
-/// the finger left the sheet.
+/// second; a shorter, slower pull, or an upward flick as fast, springs back
+/// over [springBack] scaled by the share of the distance it holds, on
+/// [springBackCurve], from wherever the finger left the sheet.
+///
+/// Every chrome sheet closes by [standard] unless it says otherwise
+/// (`ChromeSheetRoute.show`).
 @immutable
 final class ChromeSheetDragSpec {
   /// A spec closing past [dismissDistance] or on [dismissVelocity].
@@ -29,6 +33,16 @@ final class ChromeSheetDragSpec {
     required this.springBack,
     this.springBackCurve = Curves.ease,
   });
+
+  /// The standard bottom sheet's rule: a pull past 0.8 cm (at the 160 dpi
+  /// of one logical pixel, about 50 px) or a downward flick of 3500
+  /// physical px/s closes it; a shorter pull springs back in 250 ms for the
+  /// whole distance, its share of it for less, on the standard ease.
+  static const ChromeSheetDragSpec standard = ChromeSheetDragSpec(
+    dismissDistance: 0.8 / 2.54 * 160,
+    dismissVelocity: 3500,
+    springBack: ChromeSheetTiming.springBack,
+  );
 
   /// How far a pull closes the sheet, in logical pixels.
   final double dismissDistance;
@@ -83,15 +97,15 @@ final class ChromeSheetPull {
   /// px/s: the speed of the sheet's own pull, not of the finger's whole drag.
   ///
   /// Only a sheet that holds a pull settles: one that gave it all back leaves
-  /// the release to the content. The flick closes it however short the pull.
-  ChromeSheetRelease release(double velocity) {
-    if (_translation <= 0) return ChromeSheetRelease.rest;
-    if (_translation > spec.dismissDistance ||
-        velocity >= spec.dismissVelocity) {
-      return ChromeSheetRelease.dismiss;
-    }
-    return ChromeSheetRelease.springBack;
-  }
+  /// the release to the content. A flick down closes it however short the
+  /// pull; a flick up as fast keeps it open however long.
+  ChromeSheetRelease release(double velocity) => switch (velocity) {
+    _ when _translation <= 0 => ChromeSheetRelease.rest,
+    final v when v <= -spec.dismissVelocity => ChromeSheetRelease.springBack,
+    final v when v >= spec.dismissVelocity => ChromeSheetRelease.dismiss,
+    _ when _translation > spec.dismissDistance => ChromeSheetRelease.dismiss,
+    _ => ChromeSheetRelease.springBack,
+  };
 }
 
 /// Where a bottom sheet's content hands it the drags that move it:
