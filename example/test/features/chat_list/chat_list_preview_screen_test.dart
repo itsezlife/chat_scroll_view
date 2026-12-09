@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/dependencies
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_top_fade.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatAvatar;
@@ -224,6 +225,81 @@ void main() {
     await _settle(tester);
     expect(find.byType(WidgetChatScreen), findsNothing);
     expect(find.byType(ChatListScreen), findsOneWidget);
+  });
+
+  testWidgets('a press on the card\'s header opens the chat fully', (
+    tester,
+  ) async {
+    await pumpList(tester);
+    await preview(tester, 'ada');
+    await tester.tap(find.byKey(ChatHeader.titleKey));
+    await tester.pump();
+    expect(find.byType(ComposerView), findsOneWidget);
+    await _settle(tester);
+    final route = ModalRoute.of(tester.element(find.byType(WidgetChatScreen)));
+    expect(route, isA<ChatPageRoute<void>>());
+    expect(route!.isCurrent, isTrue);
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+  });
+
+  testWidgets('the fade under the header, in the card and in the full chat', (
+    tester,
+  ) async {
+    await pumpList(tester);
+    await preview(tester, 'ada');
+    final header = tester.getRect(find.byType(ChatHeader));
+    final fade = tester.getRect(find.byKey(ChatTopFade.fadeKey));
+    expect(fade.top, moreOrLessEquals(header.top, epsilon: 0.5));
+    expect(fade.height, greaterThan(header.height));
+
+    await tester.tapAt(tester.getRect(find.byType(ChatScrollView)).center);
+    await _settle(tester);
+    expect(find.byKey(ChatTopFade.fadeKey), findsOneWidget);
+    expect(tester.getRect(find.byKey(ChatTopFade.fadeKey)).top, 0);
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+  });
+
+  testWidgets('back from a chat opened from the card plays as back from one '
+      'opened by a tap', (tester) async {
+    await pumpList(tester);
+
+    // The chat page's left edge and the list's, through the back.
+    Future<List<(double, double)>> back() async {
+      await tester.binding.handlePopRoute();
+      final frames = <(double, double)>[];
+      for (var i = 0; i < 14; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        if (find.byType(WidgetChatScreen).evaluate().isEmpty) break;
+        frames.add((
+          tester.getTopLeft(find.byType(WidgetChatScreen)).dx,
+          tester.getTopLeft(find.byType(ChatListScreen)).dx,
+        ));
+      }
+      await _settle(tester);
+      return frames;
+    }
+
+    await preview(tester, 'ada');
+    await tester.tapAt(tester.getRect(find.byType(ChatScrollView)).center);
+    await _settle(tester);
+    final fromCard = await back();
+
+    await tester.tap(row('ada'));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await _settle(tester);
+    }
+    final fromTap = await back();
+
+    expect(fromCard, hasLength(fromTap.length));
+    for (var i = 0; i < fromTap.length; i++) {
+      expect(fromCard[i].$1, moreOrLessEquals(fromTap[i].$1, epsilon: 0.5));
+      expect(fromCard[i].$2, moreOrLessEquals(fromTap[i].$2, epsilon: 0.5));
+    }
   });
 
   testWidgets('the saved chat shows the bookmark on its gradient, in its row '

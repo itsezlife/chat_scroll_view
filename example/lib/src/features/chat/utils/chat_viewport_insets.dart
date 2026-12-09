@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show Rect, Size;
 
 import 'package:flutter/foundation.dart';
 import 'package:panel_presentation/panel_presentation.dart';
@@ -36,6 +37,7 @@ final class ChatViewportInsets {
        _safeTop = safeTop,
        _topPadding = ValueNotifier<double>(safeTop),
        _bottomPadding = ValueNotifier<double>(0),
+       _chromeBottom = ValueNotifier<double>(0),
        _inlineEnd = ValueNotifier<double>(0) {
     _publishBottom();
     composerExtent.addListener(_publishBottom);
@@ -57,6 +59,7 @@ final class ChatViewportInsets {
 
   final ValueNotifier<double> _topPadding;
   final ValueNotifier<double> _bottomPadding;
+  final ValueNotifier<double> _chromeBottom;
   final ValueNotifier<double> _inlineEnd;
 
   /// Reserved top inset for the viewport `topPadding`.
@@ -71,6 +74,11 @@ final class ChatViewportInsets {
   /// presentation's bottom occupancy. Overlay chrome positions against this
   /// value and does not contribute to it.
   ValueListenable<double> get bottomPadding => _bottomPadding;
+
+  /// The bottom inset the chrome itself takes (the composer and the band
+  /// under it), without the floor ([setBottomFloor]): what the fade under
+  /// the composer covers.
+  ValueListenable<double> get chromeBottom => _chromeBottom;
 
   /// The width a docked presentation takes at the end edge; zero otherwise.
   ///
@@ -115,6 +123,18 @@ final class ChatViewportInsets {
     _publishBottom();
   }
 
+  /// The least the bottom inset is, whatever the composer and the
+  /// occupancy say: while a chat in preview turns into the full chat, the
+  /// band's edge stays where the card's was ([PreviewExpandHold]) and comes
+  /// down to the composer as the floor goes back to 0.
+  void setBottomFloor(double value) {
+    if (_bottomFloor == value) return;
+    _bottomFloor = value;
+    _publishBottom();
+  }
+
+  double _bottomFloor = 0;
+
   /// Stops following the composer and the presentation and releases every
   /// notifier this object owns; the two observables it was given stay theirs.
   void dispose() {
@@ -124,6 +144,7 @@ final class ChatViewportInsets {
     _occupancy.removeListener(_publishBottom);
     _topPadding.dispose();
     _bottomPadding.dispose();
+    _chromeBottom.dispose();
     _inlineEnd.dispose();
   }
 
@@ -134,10 +155,53 @@ final class ChatViewportInsets {
   void _publishBottom() {
     final extent = _composerExtent.value;
     final occupancy = _occupancy.value;
-    _bottomPadding.value = _composerShown
+    final chrome = _composerShown
         ? (extent > 0 ? extent : composerSeed) +
               math.max(_safeBottom, occupancy.bottom)
         : _safeBottom;
+    _chromeBottom.value = chrome;
+    _bottomPadding.value = math.max(chrome, _bottomFloor);
     _inlineEnd.value = occupancy.inlineEnd;
   }
+}
+
+/// How a chat that was a preview keeps its rows where they were as it
+/// becomes the full chat: the card it stood in snaps to the window, its
+/// header takes the status bar and its composer comes in, and none of that
+/// may move a row.
+///
+/// The viewport keeps its rows against the band's bottom edge at the tail
+/// (it grows with the box) and against its top elsewhere, and moves them
+/// with any change of the bottom inset. So the edge is held where the
+/// card's was by a floor under the bottom inset
+/// ([ChatViewportInsets.setBottomFloor]); off the tail, the box's top
+/// moving up and the inset growing are scrolled back. The floor then goes
+/// back to 0, and the rows come down to the composer with it.
+@immutable
+final class PreviewExpandHold {
+  const PreviewExpandHold._({required this.floor, required this.scroll});
+
+  /// The hold for a chat whose box stood at [card] (global, as drawn) and
+  /// now fills [window], its bottom inset [bottomPadding] until now, at
+  /// the tail or not ([atTail]).
+  factory PreviewExpandHold.of({
+    required Rect card,
+    required Size window,
+    required double bottomPadding,
+    required bool atTail,
+  }) {
+    final floor = math.max(0, window.height - card.bottom) + bottomPadding;
+    return PreviewExpandHold._(
+      floor: floor.toDouble(),
+      scroll: atTail ? 0 : card.top + floor - bottomPadding,
+    );
+  }
+
+  /// The bottom inset's floor: the window's bottom less the card's band
+  /// edge.
+  final double floor;
+
+  /// What to scroll by (older content down) as the box grows; 0 at the
+  /// tail, where the viewport follows the box's bottom itself.
+  final double scroll;
 }
