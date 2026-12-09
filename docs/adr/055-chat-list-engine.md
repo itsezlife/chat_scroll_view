@@ -56,7 +56,7 @@ root package    ChatListDataSource ── SyncChatListDataSource                
                 ChatListRow (widget-free row rules)  ◄─────────────────────────┘
                 ChatListMotion, ChatListOpenGuard
 chat_ui         ChatListView (the skin over both), ChatListRowCell / ChatListCell,
-                ChatListPreviewLine (the preview in words), ChatListPreviewSpans (drawn)
+                ChatListPreviewLine (the preview in words), ChatListPreviewText (drawn)
 host            the opener, the delivery marks, the commands (pin, mute, …)
 ```
 
@@ -122,13 +122,39 @@ skin also draws bold, italic and underline, and inline custom emoji through
 the content scope (the maintainer's request). Links and mentions read as
 plain words, as in the reference.
 
+### The preview drawn by the bodies' markdown engine (amended 2026-12-09)
+
+The first skin drew the line with hand-made `InlineSpan`s: a spoiler was a
+block of the line's colour, so it could not move the dust the chat's
+spoilers move. The line is now drawn by `flutter_md`, the engine of the
+message bodies, which `chat_ui` declares by the root's git tag (ADR 035;
+the local `dependency_overrides` stays at the root only).
+`ChatListPreviewMarkdown` builds the engine's spans straight from the rich
+text (no markdown source, nothing to parse); `ChatListPreviewText` draws
+them. As the reference's dialog cell does, the words are measured and cut
+before they are drawn (the engine has no line limit): at the last
+character that leaves room for "…" and a 12 point slack. The prefix is a
+mention span whose colour is the theme's mention colour; with thumbs it is
+a paragraph of its own, at most half the width, before them.
+
+Every row under one content scope shares one spoiler controller fed by the
+scope's clock (`ChatSpoilerDust`), one embed resolver and one theme per
+style, so the dust of all hidden spoilers is one tile per dust frame and
+the engine keeps each row's laid-out paragraph across rebuilds. A spoiler
+is never revealed by a tap here (the reference opens the chat; the line
+takes no pointer). A hidden thumb is blurred under the media spoiler's
+particles (`MediaSpoilerParticles`, `message_media`) in white at 0.325
+strength, without the play glyph, as in the reference; the thumbs' dust
+follows the same clock through one subscription.
+
 ### Playback while the list moves
 
 The reference's dialog list stops heavy operations while it scrolls
 (`RecyclerListView.checkStopHeavyOperations` → `stopAllHeavyOperations`
 with layer 512, switched on for the dialogs list). `ChatListView` holds the
 content scope clock's `PlaybackPauseLayer.fastScroll` from a scroll's start
-to its end, so inline emoji and thumbs in the rows pause, and reports it
+to its end, so inline emoji, thumbs and the spoiler dust in the rows pause,
+and reports it
 through `ChatListController.reportScrolling`.
 
 ### Commands (left for the chat preview spec)

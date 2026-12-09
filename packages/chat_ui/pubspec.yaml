@@ -28,6 +28,13 @@ dependencies:
   # its item in.
   message_media:
     path: ../message_media
+  # The preview line of a chat list row is drawn by the markdown engine the
+  # message bodies use (its spoiler dust, its inline embeds); pinned to the
+  # root's tag (ADR 035).
+  flutter_md:
+    git:
+      url: https://github.com/itsezlife/md.git
+      ref: v0.9.3
   # The gallery controller's state and handlers.
   control: 1.0.0-dev.1
   equatable: ^2.0.7
