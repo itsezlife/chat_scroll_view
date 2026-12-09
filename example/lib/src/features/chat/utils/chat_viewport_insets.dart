@@ -52,6 +52,7 @@ final class ChatViewportInsets {
   double _safeTop;
   double _safeBottom = 0;
   double _headerBar = 0;
+  bool _composerShown = true;
   var _disposed = false;
 
   final ValueNotifier<double> _topPadding;
@@ -105,6 +106,15 @@ final class ChatViewportInsets {
     _publishTop();
   }
 
+  /// Whether the chat shows its composer. A chat in preview builds none:
+  /// the viewport then reserves the bottom safe area alone, no composer
+  /// extent and no occupancy (no keyboard or panel opens there).
+  void setComposerShown({required bool shown}) {
+    if (_composerShown == shown) return;
+    _composerShown = shown;
+    _publishBottom();
+  }
+
   /// Stops following the composer and the presentation and releases every
   /// notifier this object owns; the two observables it was given stay theirs.
   void dispose() {
@@ -124,9 +134,10 @@ final class ChatViewportInsets {
   void _publishBottom() {
     final extent = _composerExtent.value;
     final occupancy = _occupancy.value;
-    _bottomPadding.value =
-        (extent > 0 ? extent : composerSeed) +
-        math.max(_safeBottom, occupancy.bottom);
+    _bottomPadding.value = _composerShown
+        ? (extent > 0 ? extent : composerSeed) +
+              math.max(_safeBottom, occupancy.bottom)
+        : _safeBottom;
     _inlineEnd.value = occupancy.inlineEnd;
   }
 }

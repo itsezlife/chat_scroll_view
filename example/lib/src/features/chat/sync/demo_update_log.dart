@@ -62,6 +62,15 @@ final class DemoSyncChat {
 /// | the user's draft changed ([putDraft]) | `draft` |
 /// | the user pinned or unpinned a chat ([setPinned]) | `pinnedOrder` |
 /// | the user muted or unmuted a chat ([setMuted]) | `chatSummary` |
+/// | the user marked a chat unread or took the mark off ([setMarkedUnread]) | `chatSummary` |
+/// | the user archived a chat or brought it back ([setArchived]) | `chatSummary` |
+/// | the user deleted a chat or left it ([deleteChat]) | `chatRemoved` |
+///
+/// A chat deleted for the user (or for everyone) is gone from the list, its
+/// history up to then cleared for the user, until a new message comes into
+/// it; a chat the user left stays gone. Deleted for everyone, its stored
+/// messages are deleted on the server too (each a `deleteMessages` the list
+/// does not show).
 ///
 /// An edit of the shipped history is not in the log: the server holds no
 /// row of it, and the chat applies it from the changes the server keeps.
@@ -96,10 +105,18 @@ final class DemoUpdateLog implements SyncSource {
     required Map<String, int> readMarks,
     required List<String> pinned,
     required Set<String> muted,
+    required Set<String> markedUnread,
+    required Set<String> archived,
+    required Set<String> left,
+    required Map<String, int> cleared,
     required Map<String, ChatDraft> drafts,
   }) : _server = server,
        _$pinned = pinned,
        _$muted = muted,
+       _$markedUnread = markedUnread,
+       _$archived = archived,
+       _$left = left,
+       _$cleared = cleared,
        _$drafts = drafts,
        _chats = {for (final chat in chats) chat.id: chat},
        _reachable = reachable,
@@ -135,6 +152,10 @@ final class DemoUpdateLog implements SyncSource {
     var readMarks = <String, int>{};
     var pinned = <String>[];
     var muted = <String>{};
+    var markedUnread = <String>{};
+    var archived = <String>{};
+    var left = <String>{};
+    var cleared = <String, int>{};
     if (store != null) {
       if (await store.read(namespace, _stateKey) case StoredValue(
         version: _stateVersion,
@@ -158,6 +179,22 @@ final class DemoUpdateLog implements SyncSource {
             if (state case {'muted': final List<Object?> kept}) {
               muted = {...kept.whereType<String>()};
             }
+            // Kept since the chat list's commands: absent before.
+            if (state case {'markedUnread': final List<Object?> kept}) {
+              markedUnread = {...kept.whereType<String>()};
+            }
+            if (state case {'archived': final List<Object?> kept}) {
+              archived = {...kept.whereType<String>()};
+            }
+            if (state case {'left': final List<Object?> kept}) {
+              left = {...kept.whereType<String>()};
+            }
+            if (state case {'cleared': final Map<String, Object?> kept}) {
+              cleared = {
+                for (final MapEntry(:key, :value) in kept.entries)
+                  if (value case final int id) key: id,
+              };
+            }
           case _:
             l.w('The demo update log state did not decode; starting over');
         }
@@ -175,6 +212,10 @@ final class DemoUpdateLog implements SyncSource {
       readMarks: readMarks,
       pinned: pinned,
       muted: muted,
+      markedUnread: markedUnread,
+      archived: archived,
+      left: left,
+      cleared: cleared,
       drafts: {...drafts},
     );
   }
@@ -211,6 +252,13 @@ final class DemoUpdateLog implements SyncSource {
   final Map<String, int?> _$tops = {};
   final List<String> _$pinned;
   final Set<String> _$muted;
+  final Set<String> _$markedUnread;
+  final Set<String> _$archived;
+  final Set<String> _$left;
+
+  /// The newest message of each chat the user cleared (deleted for
+  /// themselves): the chat is out of the list until one newer comes.
+  final Map<String, int> _$cleared;
   final Map<String, ChatDraft> _$drafts;
   final List<_Listener> _$listeners = [];
   bool _$lost = false;
@@ -327,11 +375,97 @@ final class DemoUpdateLog implements SyncSource {
     _append(SyncUpdate.chatSummary(_summaryOf(chatId)));
   }
 
+  /// Whether [chatId] is marked unread by hand.
+  bool isMarkedUnread(String chatId) => _$markedUnread.contains(chatId);
+
+  /// Marks [chatId] unread by hand, or takes the mark off: the chat's
+  /// summary again.
+  void setMarkedUnread(String chatId, {required bool marked}) {
+    if (_$disposed ||
+        isMarkedUnread(chatId) == marked ||
+        !_chats.containsKey(chatId)) {
+      return;
+    }
+    if (marked) {
+      _$markedUnread.add(chatId);
+    } else {
+      _$markedUnread.remove(chatId);
+    }
+    _persist();
+    _append(SyncUpdate.chatSummary(_summaryOf(chatId)));
+  }
+
+  /// Whether [chatId] is in the archive.
+  bool isArchived(String chatId) => _$archived.contains(chatId);
+
+  /// Moves [chatId] to the archive or back: the chat's summary again.
+  void setArchived(String chatId, {required bool archived}) {
+    if (_$disposed ||
+        isArchived(chatId) == archived ||
+        !_chats.containsKey(chatId)) {
+      return;
+    }
+    if (archived) {
+      _$archived.add(chatId);
+    } else {
+      _$archived.remove(chatId);
+    }
+    _persist();
+    _append(SyncUpdate.chatSummary(_summaryOf(chatId)));
+  }
+
+  /// Whether [chatId] is out of the list: left, or cleared with nothing
+  /// newer since.
+  bool isGone(String chatId) =>
+      _$left.contains(chatId) ||
+      switch (_$cleared[chatId]) {
+        final upTo? => (_newestIdOf(chatId) ?? -1) <= upTo,
+        null => false,
+      };
+
+  /// Deletes [chatId] from the user's list as [how] says: its history
+  /// cleared for the user (for every member too with
+  /// [ChatDeletion.forEveryone]), or the user leaving it. A chat removed
+  /// update; a chat gone already changes nothing.
+  void deleteChat(String chatId, ChatDeletion how) {
+    if (_$disposed || !_chats.containsKey(chatId) || isGone(chatId)) return;
+    switch (how) {
+      case ChatDeletion.leave:
+        _$left.add(chatId);
+      case ChatDeletion.forMe || ChatDeletion.forEveryone:
+        _$cleared[chatId] = _newestIdOf(chatId) ?? -1;
+    }
+    _$pinned.remove(chatId);
+    _$markedUnread.remove(chatId);
+    _$drafts.remove(chatId);
+    _persist();
+    _append(SyncUpdate.chatRemoved(CachedChatId(chatId)));
+    if (how == ChatDeletion.forEveryone) {
+      for (final message in [..._server.history(chatId)]) {
+        _server.applyDelete(chatId, message.id);
+      }
+    }
+  }
+
+  int? _newestIdOf(String chatId) => switch (_server.history(chatId)) {
+    [] => _chats[chatId]?.newest?.id,
+    final history => history.last.id,
+  };
+
   void _onChange(DemoServerChange change) {
     // A chat the account does not list (the demo's lone chat) is still in
     // the log: an open chat follows its own changes, and the list leaves it
     // out (asked by id, the server answers none).
     if (_$disposed) return;
+    // A chat out of the user's list hears nothing of its messages; a new
+    // one brings a cleared chat back (its summary fetched by id).
+    if (_$left.contains(change.chatId)) return;
+    if (switch (change) {
+      DemoServerChange$Stored() => false,
+      _ => isGone(change.chatId),
+    }) {
+      return;
+    }
     final chat = CachedChatId(change.chatId);
     final update = switch (change) {
       DemoServerChange$Stored(:final chatId, :final message) => _newMessage(
@@ -424,6 +558,10 @@ final class DemoUpdateLog implements SyncSource {
         'read': _$readMarks,
         'pinned': _$pinned,
         'muted': [..._$muted],
+        'markedUnread': [..._$markedUnread],
+        'archived': [..._$archived],
+        'left': [..._$left],
+        'cleared': _$cleared,
       }),
       version: _stateVersion,
     );
@@ -443,7 +581,10 @@ final class DemoUpdateLog implements SyncSource {
       _$readMarks[chatId] ?? _shippedOf(chatId) - 1;
 
   int _unreadOf(String chatId) {
-    final mark = _readMarkOf(chatId);
+    final mark = switch (_$cleared[chatId]) {
+      final cleared? when cleared > _readMarkOf(chatId) => cleared,
+      _ => _readMarkOf(chatId),
+    };
     return _server
         .history(chatId)
         .where((message) => message.sender != user && message.id > mark)
@@ -452,10 +593,13 @@ final class DemoUpdateLog implements SyncSource {
 
   ChatSummary _summaryOf(String chatId) {
     final chat = _chats[chatId]!;
+    final cleared = _$cleared[chatId];
     final newest = switch (_server.history(chatId)) {
       [] => null,
       final history => history.last,
     };
+    // A cleared chat shows nothing of the history before the clear.
+    final shippedShown = cleared == null;
     return ChatSummary(
       chat: CachedChatId(chatId),
       title: chat.title,
@@ -469,14 +613,14 @@ final class DemoUpdateLog implements SyncSource {
           outgoing: message.sender == user,
         ),
         null => switch (chat.newest) {
-          final newest? => ChatTopMessage(
+          final newest? when shippedShown => ChatTopMessage(
             id: newest.id,
             sender: newest.sender,
             date: chat.date,
             preview: ChatMessagePreview.of(newest),
             outgoing: newest.sender == user,
           ),
-          null => null,
+          _ => null,
         },
       },
       pinnedRank: switch (_$pinned.indexOf(chatId)) {
@@ -484,6 +628,10 @@ final class DemoUpdateLog implements SyncSource {
         final rank => rank,
       },
       muted: _$muted.contains(chatId),
+      markedUnread: _$markedUnread.contains(chatId),
+      folder: _$archived.contains(chatId)
+          ? ChatFolder.archive
+          : ChatFolder.main,
       draft: _$drafts[chatId],
       unreadCount: _unreadOf(chatId),
       readInboxMaxId: switch (_readMarkOf(chatId)) {
@@ -549,8 +697,10 @@ final class DemoUpdateLog implements SyncSource {
   @override
   Future<ChatListPage> chats({required int limit, PageToken? after}) async {
     await _request();
-    final all = [for (final chat in _chats.keys) _summaryOf(chat)]
-      ..sort(ChatSummary.compare);
+    final all = [
+      for (final chat in _chats.keys)
+        if (!isGone(chat)) _summaryOf(chat),
+    ]..sort(ChatSummary.compare);
     final start = switch (after) {
       final token? => int.tryParse(token.value) ?? 0,
       null => 0,
@@ -567,7 +717,8 @@ final class DemoUpdateLog implements SyncSource {
     await _request();
     return [
       for (final id in ids.toSet())
-        if (_chats.containsKey(id.value)) _summaryOf(id.value),
+        if (_chats.containsKey(id.value) && !isGone(id.value))
+          _summaryOf(id.value),
     ];
   }
 

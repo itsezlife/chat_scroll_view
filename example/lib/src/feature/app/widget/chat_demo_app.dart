@@ -29,6 +29,7 @@ import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpa
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_chat_theme.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/unread_separator.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
@@ -186,10 +187,14 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           chatList: _dependencies.accountSync?.chatList,
           unsentStatusOf: _dependencies.outbox.unsentStatusOf,
           unsentChanges: _dependencies.outbox.unsentChanges,
-          // The demo server's log carries pins; a backend has no pin
-          // command yet.
-          isPinned: _dependencies.accountSync?.log?.isPinned,
-          setPinned: _dependencies.accountSync?.log?.setPinned,
+          // The chat list's commands go through the outbox's action log
+          // to the account's server (the demo log, or the backend's RPCs).
+          actionLog: ChatListActionLog(
+            actions: _dependencies.outbox.actions,
+            addSettledListener: _dependencies.outbox.addActionSettledListener,
+            removeSettledListener:
+                _dependencies.outbox.removeActionSettledListener,
+          ),
           connection: _dependencies.connection.status,
           settings: () => SettingsPage.route(
             largeEmoji: _dependencies.largeEmoji,

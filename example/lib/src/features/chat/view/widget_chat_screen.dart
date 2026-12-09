@@ -355,11 +355,19 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// Writes this chat's reading position and draft when the app hides.
   late final AppLifecycleListener _lifecycle;
 
-  /// Whether the reader can see the chat: the app is shown. Read marks move
-  /// only while it is true (and the chat's page is on top): a message that
-  /// arrived and followed at the tail while the app was hidden is not read
-  /// until the reader sees it.
-  final ValueNotifier<bool> _reading = ValueNotifier<bool>(true);
+  /// Whether the reader sees the chat ([ChatReadGate]): the app shown, the
+  /// chat's route current and the chat not in a preview. Read marks move,
+  /// and what scrolls by counts as seen, only while it is true: a message
+  /// that arrived at the tail while the app was hidden, or while the chat
+  /// was a preview over the chat list, is not read until the reader sees
+  /// it. The route alone said yes in a preview (the list's route is
+  /// current), so a chat built in a card would have marked itself read.
+  final ChatReadGate _readGate = ChatReadGate();
+
+  /// Whether the chat is shown as a preview ([ChatPreviewScope]); a stable
+  /// listenable the message rows follow, so they take no gesture until the
+  /// preview expands.
+  final ValueNotifier<bool> _previewing = ValueNotifier<bool>(false);
 
   /// The server's unread count of this chat, for the page-down counter
   /// (account sync's; null for a chat not on it).
@@ -555,17 +563,16 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       canInteract: () => true,
     );
     _pillLastSeenBaseline.addListener(_onPillBaselineChanged);
+    _readGate.addListener(_onReadGateChanged);
     _lifecycle = AppLifecycleListener(
       onHide: () {
-        _reading.value = false;
+        _readGate.appShown = false;
         _readingPosition?.flush();
         _inputSet?.flushDraft();
       },
-      onShow: () {
-        _reading.value = true;
-        // What shows now is seen: the read mark catches up with it.
-        _onPillBaselineChanged();
-      },
+      // What shows now is seen: the gate opens and the read mark catches
+      // up with it.
+      onShow: () => _readGate.appShown = true,
     );
     _init();
   }
@@ -686,15 +693,40 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           context,
         ).particles.tickAt(ChromeMotionScope.of(context).speed) !=
         null;
+    // A preview is a card below the status bar with nothing to type into:
+    // its header is not under the status bar and the viewport keeps no
+    // room for a composer.
+    final preview = ChatPreviewScope.maybeOf(context);
+    final previewing = preview?.value ?? false;
     final safe = MediaQuery.viewPaddingOf(context);
     input
       ..updateEnvironment(
         size: MediaQuery.sizeOf(context),
-        safeTop: safe.top,
+        safeTop: previewing ? 0 : safe.top,
         safeBottom: safe.bottom,
       )
       ..applyTheme(ChromeThemeScope.composerOf(context));
-    input.insets.setHeaderBar(GlassHeaderMetrics.barHeight);
+    input.insets
+      ..setHeaderBar(GlassHeaderMetrics.barHeight)
+      ..setComposerShown(shown: !previewing);
+    _readGate
+      ..previewing = preview
+      ..routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    if (_previewing.value != previewing) {
+      _previewing.value = previewing;
+      // No message selection in a preview: the span gesture finds no row.
+      _selection.selectionAllowed = previewing ? _noSelection : null;
+      if (previewing) _selection.clear();
+    }
+  }
+
+  static ChatSelectionAllowed _noSelection(int messageId) =>
+      ChatSelectionAllowed.none;
+
+  // The gate opened (the app shown again, the route back on top, the
+  // preview expanded): what shows now is seen.
+  void _onReadGateChanged() {
+    if (_readGate.value) _onPillBaselineChanged();
   }
 
   void _onSelectionInteraction(ChatSelectionInteraction interaction) {
@@ -1102,7 +1134,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _outboxChat?.flushActions();
     }
     _pillLastSeenBaseline.dispose();
-    _reading.dispose();
+    _readGate
+      ..removeListener(_onReadGateChanged)
+      ..dispose();
+    _previewing.dispose();
     _serverUnread?.dispose();
     _historyStale?.removeListener(_onHistoryStale);
     _pageDownChromeVisible.dispose();
@@ -1449,14 +1484,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   //
   // A chat on account sync puts its read mark at the server's id of the
   // newest message read. Read marks move only while the chat can be seen:
-  // the app shown and the chat's page on top.
+  // the app shown, the chat's page on top, not a preview ([ChatReadGate]).
   void _onPillBaselineChanged() {
     if (!mounted) return;
     final baseline = _pillLastSeenBaseline.value;
     if (baseline == null || _dataSource?.newestKnownId == null) return;
-    if (!_reading.value || !(ModalRoute.of(context)?.isCurrent ?? true)) {
-      return;
-    }
+    if (!_readGate.value) return;
     switch ((_dataSource, _outboxChat)) {
       case (BackendChatDataSource(), final chat?):
         chat.markRead(baseline);
@@ -1731,23 +1764,31 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// so the viewport's skip-rebuild cache stays warm across parent rebuilds.
   /// Sender-run chrome comes from viewport [MessageRunLayout], not ad-hoc
   /// neighbor walks here.
+  // In a preview a row takes no gesture (a tap, a long press, a double tap,
+  // a link, a media cell): the viewport under it still scrolls, and the tap
+  // goes to the preview's card.
   Widget _buildMessage(
     BuildContext context,
     int id,
     IChatMessage? message,
     ChatMessageStatus status,
     MessageRunLayout runLayout,
-  ) => buildDemoMessage(
-    context,
-    id,
-    message,
-    status,
-    runLayout,
-    selection: _selection,
-    host: _bodies,
-    outbox: _outboxChat,
-    onAvatarTap: _onAvatarTap,
-    onSenderTap: _onAvatarTap,
+  ) => ValueListenableBuilder<bool>(
+    valueListenable: _previewing,
+    builder: (context, previewing, row) =>
+        IgnorePointer(ignoring: previewing, child: row),
+    child: buildDemoMessage(
+      context,
+      id,
+      message,
+      status,
+      runLayout,
+      selection: _selection,
+      host: _bodies,
+      outbox: _outboxChat,
+      onAvatarTap: _onAvatarTap,
+      onSenderTap: _onAvatarTap,
+    ),
   );
 
   void _selectTextFromBar() {
@@ -2043,10 +2084,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
     return ControllerScope.value(
       search,
+      // In a preview the back is the preview's own: the chat claims none
+      // (it would see the list's route under the card).
       child: PopScope(
-        canPop: false,
+        canPop: _previewing.value,
         onPopInvokedWithResult: (didPop, result) {
-          if (didPop) return;
+          if (didPop || _previewing.value) return;
           _runBack(ChatBackTrigger.system);
         },
         // The user's message corners (the settings), as they move.
@@ -2104,7 +2147,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                         _ => false,
                       },
                       focusFallback: () =>
-                          _selection.isSelectionMode ||
+                          _previewing.value ||
+                              _selection.isSelectionMode ||
                               _selection.isTextSelectionActive
                           ? null
                           : _input.composer.focusNode,
@@ -2228,6 +2272,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }) {
     final input = _input;
     final insets = input.insets;
+    final previewing = _previewing.value;
     return Stack(
       children: <Widget>[
         // Chat fills the screen; the composer is stacked over its bottom.
@@ -2265,9 +2310,15 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                                 dataSource: _dataSource!,
                                 controller: _controller,
                                 selectionController: _selection,
-                                onIdleMessageTap: _presentMessageMenu,
-                                onSecondaryMessageTap: _presentMessageMenu,
-                                onMessageLongPress: _takesMessageLongPress,
+                                onIdleMessageTap: previewing
+                                    ? null
+                                    : _presentMessageMenu,
+                                onSecondaryMessageTap: previewing
+                                    ? null
+                                    : _presentMessageMenu,
+                                onMessageLongPress: previewing
+                                    ? null
+                                    : _takesMessageLongPress,
                                 isSelfMessage: _isSelfMessage,
                                 bottomPadding: insets.bottomPadding,
                                 topPadding: insets.topPadding,
@@ -2312,7 +2363,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             dataSource: _dataSource!,
             isSelfMessage: _isSelfMessage,
             lastSeenNewestId: _pillLastSeenBaseline,
-            reading: _reading,
+            reading: _readGate,
             serverUnread: _serverUnread,
             interceptTap: _pageDownToUnseenBoundary,
             onChromeVisibleChanged: (visible) =>
@@ -2321,46 +2372,54 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         ),
         // Soft fade over chat in the chrome zone. Under the composer so the
         // panel is not washed, and outside the glass source so the island
-        // frosts the chat and not this wash.
-        ValueListenableBuilder<double>(
-          valueListenable: insets.bottomPadding,
-          builder: (context, zoneHeight, _) {
-            if (zoneHeight <= 0) return const SizedBox.shrink();
-            return Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: zoneHeight,
-              child: ComposerBottomFade(
-                zoneHeight: zoneHeight,
-                color: ChromeThemeScope.composerOf(context).contentFade,
-              ),
-            );
-          },
-        ),
+        // frosts the chat and not this wash. None in a preview: there is no
+        // composer to fade under. Each slot keeps its place in the stack
+        // (an empty box in a preview), so expanding keeps the others' state.
+        if (previewing)
+          const SizedBox.shrink()
+        else
+          ValueListenableBuilder<double>(
+            valueListenable: insets.bottomPadding,
+            builder: (context, zoneHeight, _) {
+              if (zoneHeight <= 0) return const SizedBox.shrink();
+              return Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: zoneHeight,
+                child: ComposerBottomFade(
+                  zoneHeight: zoneHeight,
+                  color: ChromeThemeScope.composerOf(context).contentFade,
+                ),
+              );
+            },
+          ),
         // Bottom chrome. Insets math:
         //   bottomPadding = composer extent + presentation occupancy.bottom
         // The occupancy holds the live soft keyboard or the panel, whichever
         // is taller, bottom safe area included; the composer's own pad is
         // the part of the band the occupancy has not covered.
-        Positioned(
-          left: 0,
-          right: 0,
-          bottom: 0,
-          child: ChatBottomChrome(
-            input: input,
-            selection: _selection,
-            islandKey: _composerGlassKey,
-            anchorSpace: _presentationSpace,
-            bulletins: _bulletins,
-            onAttachPressed: () => unawaited(_attach.open(context)),
-            onVoicePressed: () => _showNotice('Voice is not in the demo'),
-            searching: search.select(
-              (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
+        if (previewing)
+          const SizedBox.shrink()
+        else
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: ChatBottomChrome(
+              input: input,
+              selection: _selection,
+              islandKey: _composerGlassKey,
+              anchorSpace: _presentationSpace,
+              bulletins: _bulletins,
+              onAttachPressed: () => unawaited(_attach.open(context)),
+              onVoicePressed: () => _showNotice('Voice is not in the demo'),
+              searching: search.select(
+                (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
+              ),
+              searchPanel: const ChatSearchPanel(),
             ),
-            searchPanel: const ChatSearchPanel(),
           ),
-        ),
         // The chat's header: back, the chat with its subtitle (the
         // connection's status while the app is not online), search and the
         // more-options menu; the search field while searching, the count
@@ -2375,23 +2434,32 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               valueListenable: search.select(
                 (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
               ),
-              builder: (context, searchOpen, _) => ChatHeader(
-                title: widget.title,
-                subtitle: _headerSubtitle,
-                status: widget.dependencies.connection.status,
-                avatarColor: widget.avatarColor,
-                onBack: _headerBack,
-                backInChat:
-                    ModalRoute.of(context)?.impliesAppBarDismissal ?? false,
-                onSearch: search.open,
-                searchOpen: searchOpen,
-                searchField: const ChatSearchField(),
-                menu: _headerMenu(),
-                onMenuOpenChanged: (open) => _optionsMenuOpen = open,
-                selectionCount: selected.count,
-                selectionActions: selected.actions,
-                selectionCapHits: _selection.capHits,
-              ),
+              builder: (context, searchOpen, _) => previewing
+                  ? ChatHeader.preview(
+                      title: widget.title,
+                      subtitle: _headerSubtitle,
+                      status: widget.dependencies.connection.status,
+                      avatarColor: widget.avatarColor,
+                      onTitleTap: ChatPreviewScope.maybeOf(context)?.openInfo,
+                    )
+                  : ChatHeader(
+                      title: widget.title,
+                      subtitle: _headerSubtitle,
+                      status: widget.dependencies.connection.status,
+                      avatarColor: widget.avatarColor,
+                      onBack: _headerBack,
+                      backInChat:
+                          ModalRoute.of(context)?.impliesAppBarDismissal ??
+                          false,
+                      onSearch: search.open,
+                      searchOpen: searchOpen,
+                      searchField: const ChatSearchField(),
+                      menu: _headerMenu(),
+                      onMenuOpenChanged: (open) => _optionsMenuOpen = open,
+                      selectionCount: selected.count,
+                      selectionActions: selected.actions,
+                      selectionCapHits: _selection.capHits,
+                    ),
             ),
           ),
         ),
