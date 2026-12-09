@@ -6,6 +6,13 @@ this package is pre-1.0.
 
 ## 0.1.0 (unreleased)
 
+### Added (spoiler particles)
+
+- `MediaSpoilerParticles`: the spoiler cover's particles alone, moved by a
+  time the caller gives, for a surface that blurs its own small picture (a
+  chat list thumb) and feeds many covers from one pausable clock.
+  `MediaSpoilerCover` draws its particles through it.
+
 ### Fixed (stroke glyphs)
 
 - The link preview card's enlarge glyph has no bump at its corners: each

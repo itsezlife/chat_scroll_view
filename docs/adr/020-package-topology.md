@@ -160,7 +160,7 @@ with its own amendment here.
 
 | Package | Role | Depends on |
 | ------- | ---- | ---------- |
-| `chat_ui` | The chat's own UI over its packages, by mechanism (`src/media_viewer/` first): the chat's media lists (`ChatMediaHistory`, `ScanningChatMediaHistory` over a `ChatMessageArchive`), the gallery the viewer pages (`ChatMediaGallery`), its bridge to the chat's cells, its chrome and the one entry a cell calls (`ChatMediaViewer.open`); fakes in `testing.dart` | `chat_scroll_view` (root), `message_media`, `content_model`, `content_assets`, `chrome_foundation`, `mpx_ui`, `mpx_player`, `mpx_core` (git); `control`, `equatable`, `meta` |
+| `chat_ui` | The chat's own UI over its packages, by mechanism (`src/media_viewer/` first): the chat's media lists (`ChatMediaHistory`, `ScanningChatMediaHistory` over a `ChatMessageArchive`), the gallery the viewer pages (`ChatMediaGallery`), its bridge to the chat's cells, its chrome and the one entry a cell calls (`ChatMediaViewer.open`); fakes in `testing.dart` | `chat_scroll_view` (root), `message_media`, `content_model`, `content_assets`, `chrome_foundation`, `mpx_ui`, `mpx_player`, `mpx_core` (git); `flutter_md` (git tag, ADR 035; the chat list's preview line, ADR 055); `control`, `equatable`, `meta` |
 
 Rules added, held by convention (the dependency lint is not extended):
 

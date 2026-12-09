@@ -4,7 +4,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
-import 'package:flutter/widgets.dart' as widgets show RichText;
+import 'package:flutter_md/flutter_md.dart' show MarkdownWidget;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'chat_list_support.dart';
@@ -398,7 +398,7 @@ void main() {
       expect(find.byType(ImageFiltered), findsOneWidget);
       await pumpRow(tester, rows['a sticker, named by its emoji, no thumb']!);
       expect(find.byType(ClipRRect), findsNothing);
-      expect(find.text('🦆 Sticker', findRichText: true), findsOneWidget);
+      expect(previewText('🦆 Sticker'), findsOneWidget);
     });
 
     testWidgets('the media name is in the media colour', (tester) async {
@@ -406,22 +406,8 @@ void main() {
       final tokens = ChromeThemeScope.chatListOf(
         tester.element(find.byType(ChatListRowCell)),
       );
-      final text = tester.widget<widgets.RichText>(
-        find
-            .descendant(
-              of: find.byType(ChatListRowCell),
-              matching: find.byType(widgets.RichText),
-            )
-            .last,
-      );
-      final spans = <TextSpan>[];
-      text.text.visitChildren((span) {
-        if (span case final TextSpan span when span.text == 'Photo') {
-          spans.add(span);
-        }
-        return true;
-      });
-      expect(spans.single.style?.color, tokens.mediaText);
+      final preview = tester.widget<MarkdownWidget>(previewText('Photo'));
+      expect(preview.theme!.textStyle.color, tokens.mediaText);
     });
   });
 }

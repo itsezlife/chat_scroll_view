@@ -89,8 +89,9 @@ class ChatListCell extends StatefulWidget {
   /// Whether the muted mark follows the title.
   final bool muted;
 
-  /// The preview line, its prefix included.
-  final InlineSpan preview;
+  /// The preview line, its prefix included, on one line in its own style
+  /// (`ChatListCellStyle.previewStyle`).
+  final Widget preview;
 
   /// The date, or null for none.
   final String? date;
@@ -264,15 +265,7 @@ class _ChatListCellState extends State<ChatListCell> {
                     top: style.previewTop + growth.title,
                     child: Row(
                       children: [
-                        Expanded(
-                          child: Text.rich(
-                            widget.preview,
-                            maxLines: 1,
-                            softWrap: false,
-                            overflow: TextOverflow.ellipsis,
-                            style: style.previewStyle(base, tokens.preview),
-                          ),
-                        ),
+                        Expanded(child: widget.preview),
                         if (badgeRow.isNotEmpty) ...[
                           // The preview stops 7.33 before the first badge.
                           const SizedBox(width: 7.333),
