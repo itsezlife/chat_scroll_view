@@ -253,6 +253,42 @@ final class ChatSummary {
   /// Its place in the chat list.
   final ChatOrder order;
 
+  /// This summary with the fields given changed. A field left out (null)
+  /// keeps this summary's own; a field that may be null itself takes a
+  /// function, so that null can be set too (`draft: () => null`).
+  ChatSummary copyWith({
+    String? title,
+    ChatKind? kind,
+    int? Function()? avatarVersion,
+    ChatTopMessage? Function()? topMessage,
+    int? unreadCount,
+    int? unreadMentions,
+    int? unreadReactions,
+    int? readInboxMaxId,
+    int? readOutboxMaxId,
+    bool? markedUnread,
+    int? Function()? pinnedRank,
+    ChatFolder? folder,
+    ChatDraft? Function()? draft,
+    bool? muted,
+  }) => ChatSummary(
+    chat: chat,
+    title: title ?? this.title,
+    kind: kind ?? this.kind,
+    avatarVersion: avatarVersion == null ? this.avatarVersion : avatarVersion(),
+    topMessage: topMessage == null ? this.topMessage : topMessage(),
+    unreadCount: unreadCount ?? this.unreadCount,
+    unreadMentions: unreadMentions ?? this.unreadMentions,
+    unreadReactions: unreadReactions ?? this.unreadReactions,
+    readInboxMaxId: readInboxMaxId ?? this.readInboxMaxId,
+    readOutboxMaxId: readOutboxMaxId ?? this.readOutboxMaxId,
+    markedUnread: markedUnread ?? this.markedUnread,
+    pinnedRank: pinnedRank == null ? this.pinnedRank : pinnedRank(),
+    folder: folder ?? this.folder,
+    draft: draft == null ? this.draft : draft(),
+    muted: muted ?? this.muted,
+  );
+
   static DateTime? _latest(DateTime? a, DateTime? b) => switch ((a, b)) {
     (final DateTime a, final DateTime b) => b.isAfter(a) ? b : a,
     (final DateTime a, null) => a,

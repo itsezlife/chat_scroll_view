@@ -4,6 +4,7 @@ import 'package:chat_outbox/src/actions/chat_action_policy.dart';
 import 'package:chat_outbox/src/edits/pending_action_record.dart';
 import 'package:chat_outbox/src/edits/pending_edit.dart';
 import 'package:chat_outbox/src/message/outgoing_ids.dart';
+import 'package:content_model/content_model.dart' show ChatDeletion, ChatMute;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
 
@@ -94,8 +95,21 @@ final class ActionTarget$Chat extends ActionTarget {
 /// log keeps it (`ChatActions`): its kind, its target and what it sets.
 ///
 /// A delete and a read mark have forms of their own, since the log
-/// coalesces and waits by what they hold; every other kind is a
+/// coalesces and waits by what they hold; so do the chat list's commands
+/// (mark unread, mute, pin, archive, delete the chat), whose bytes every
+/// host reads alike. A reaction, a cleared history and a draft are a
 /// [ChatAction.state]: the whole new state, in the host's bytes.
+///
+/// | Form | Kind | Payload |
+/// | --- | --- | --- |
+/// | [ChatAction.delete] | delete | 1 byte: 1 for everyone, 0 for the user |
+/// | [ChatAction.readMark] | read mark | 8 bytes: the message's server id, big endian |
+/// | [ChatAction.markUnread] | mark unread | 1 byte: 1 marked, 0 the mark off |
+/// | [ChatAction.mute] | mute | 8 bytes: the Unix second it ends, big endian; 0 for unmuted |
+/// | [ChatAction.pinChat] | pin chat | 1 byte: 1 pinned, 0 unpinned |
+/// | [ChatAction.archive] | archive | 1 byte: 1 archived, 0 back to the main list |
+/// | [ChatAction.deleteChat] | delete chat | 1 byte: the `ChatDeletion` index |
+/// | [ChatAction.state] | reaction, clear history, draft | the host's bytes |
 @immutable
 sealed class ChatAction {
   const ChatAction._();
@@ -109,11 +123,28 @@ sealed class ChatAction {
   /// The chat read up to the message [upTo] (by its server id).
   const factory ChatAction.readMark(int upTo) = ChatAction$ReadMark;
 
+  /// The chat marked [unread] by hand, or the mark taken off.
+  const factory ChatAction.markUnread({required bool unread}) =
+      ChatAction$MarkUnread;
+
+  /// The chat's notifications as [mute] sets them.
+  const factory ChatAction.mute(ChatMute mute) = ChatAction$Mute;
+
+  /// The chat [pinned] to the top of the list (above the pinned ones), or
+  /// unpinned.
+  const factory ChatAction.pinChat({required bool pinned}) = ChatAction$PinChat;
+
+  /// The chat moved to the archive ([archived]), or back to the main list.
+  const factory ChatAction.archive({required bool archived}) =
+      ChatAction$Archive;
+
+  /// The chat deleted from the user's list, as [how] says.
+  const factory ChatAction.deleteChat(ChatDeletion how) = ChatAction$DeleteChat;
+
   /// The new state [value] (the host's bytes, copied) of a [kind] that has
   /// no form of its own ([PendingActionKind.reaction], `clearHistory`,
-  /// `mute`, `archive`, `pinChat`, `draft`) on [target]. Throws an
-  /// [ArgumentError] for another kind, or a target of the wrong form
-  /// ([ChatActionPolicy.ruleOf]).
+  /// `draft`) on [target]. Throws an [ArgumentError] for another kind, or a
+  /// target of the wrong form ([ChatActionPolicy.ruleOf]).
   factory ChatAction.state(
     PendingActionKind kind,
     ActionTarget target,
@@ -142,6 +173,28 @@ sealed class ChatAction {
       (PendingActionKind.readMark, ActionTarget$Chat())
           when payload.length == 8 =>
         ChatAction.readMark(ByteData.sublistView(payload).getInt64(0)),
+      (PendingActionKind.markUnread, ActionTarget$Chat()) =>
+        ChatAction.markUnread(unread: _flag(payload, 'mark unread')),
+      (PendingActionKind.mute, ActionTarget$Chat()) when payload.length == 8 =>
+        ChatAction.mute(switch (ByteData.sublistView(payload).getInt64(0)) {
+          0 => const ChatMute.off(),
+          final seconds => ChatMute.until(
+            DateTime.fromMillisecondsSinceEpoch(seconds * 1000, isUtc: true),
+          ),
+        }),
+      (PendingActionKind.pinChat, ActionTarget$Chat()) => ChatAction.pinChat(
+        pinned: _flag(payload, 'pin chat'),
+      ),
+      (PendingActionKind.archive, ActionTarget$Chat()) => ChatAction.archive(
+        archived: _flag(payload, 'archive'),
+      ),
+      (PendingActionKind.deleteChat, ActionTarget$Chat()) => switch (payload) {
+        [final index] when index < ChatDeletion.values.length =>
+          ChatAction.deleteChat(ChatDeletion.values[index]),
+        _ => throw const FormatException(
+          'A delete chat payload is one ChatDeletion index',
+        ),
+      },
       _ => switch (ChatAction$State._problemOf(kind, at)) {
         final problem? => throw FormatException(
           'Not a pending action: $problem',
@@ -151,6 +204,12 @@ sealed class ChatAction {
       },
     };
   }
+
+  static bool _flag(Uint8List payload, String kind) => switch (payload) {
+    [1] => true,
+    [0] => false,
+    _ => throw FormatException('A $kind payload is 0 or 1'),
+  };
 
   /// The kind.
   PendingActionKind get kind;
@@ -225,6 +284,136 @@ final class ChatAction$ReadMark extends ChatAction {
   String toString() => 'ChatAction.readMark($upTo)';
 }
 
+/// A chat-level action whose payload is one flag byte.
+sealed class _ChatFlagAction extends ChatAction {
+  const _ChatFlagAction({required bool on}) : _on = on, super._();
+
+  final bool _on;
+
+  @override
+  ActionTarget get target => const ActionTarget.chat();
+
+  @override
+  Uint8List get payload => Uint8List.fromList([if (_on) 1 else 0]);
+
+  @override
+  bool operator ==(Object other) =>
+      other.runtimeType == runtimeType &&
+      other is _ChatFlagAction &&
+      other._on == _on;
+
+  @override
+  int get hashCode => Object.hash(runtimeType, _on);
+}
+
+/// [ChatAction.markUnread].
+final class ChatAction$MarkUnread extends _ChatFlagAction {
+  /// See [ChatAction.markUnread].
+  const ChatAction$MarkUnread({required bool unread}) : super(on: unread);
+
+  /// Whether the chat is marked unread.
+  bool get unread => _on;
+
+  @override
+  PendingActionKind get kind => PendingActionKind.markUnread;
+
+  @override
+  String toString() => 'ChatAction.markUnread(unread: $unread)';
+}
+
+/// [ChatAction.pinChat].
+final class ChatAction$PinChat extends _ChatFlagAction {
+  /// See [ChatAction.pinChat].
+  const ChatAction$PinChat({required bool pinned}) : super(on: pinned);
+
+  /// Whether the chat is pinned.
+  bool get pinned => _on;
+
+  @override
+  PendingActionKind get kind => PendingActionKind.pinChat;
+
+  @override
+  String toString() => 'ChatAction.pinChat(pinned: $pinned)';
+}
+
+/// [ChatAction.archive].
+final class ChatAction$Archive extends _ChatFlagAction {
+  /// See [ChatAction.archive].
+  const ChatAction$Archive({required bool archived}) : super(on: archived);
+
+  /// Whether the chat is in the archive.
+  bool get archived => _on;
+
+  @override
+  PendingActionKind get kind => PendingActionKind.archive;
+
+  @override
+  String toString() => 'ChatAction.archive(archived: $archived)';
+}
+
+/// [ChatAction.mute].
+final class ChatAction$Mute extends ChatAction {
+  /// See [ChatAction.mute].
+  const ChatAction$Mute(this.mute) : super._();
+
+  /// The chat's notifications from now on.
+  final ChatMute mute;
+
+  @override
+  PendingActionKind get kind => PendingActionKind.mute;
+
+  @override
+  ActionTarget get target => const ActionTarget.chat();
+
+  @override
+  Uint8List get payload =>
+      (ByteData(8)..setInt64(0, switch (mute.until) {
+            final until? => until.millisecondsSinceEpoch ~/ 1000,
+            null => 0,
+          }))
+          .buffer
+          .asUint8List();
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatAction$Mute && other.mute == mute;
+
+  @override
+  int get hashCode => Object.hash(ChatAction$Mute, mute);
+
+  @override
+  String toString() => 'ChatAction.mute($mute)';
+}
+
+/// [ChatAction.deleteChat].
+final class ChatAction$DeleteChat extends ChatAction {
+  /// See [ChatAction.deleteChat].
+  const ChatAction$DeleteChat(this.how) : super._();
+
+  /// What goes: the history for the user or for everyone, or the user
+  /// leaves.
+  final ChatDeletion how;
+
+  @override
+  PendingActionKind get kind => PendingActionKind.deleteChat;
+
+  @override
+  ActionTarget get target => const ActionTarget.chat();
+
+  @override
+  Uint8List get payload => Uint8List.fromList([how.index]);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatAction$DeleteChat && other.how == how;
+
+  @override
+  int get hashCode => Object.hash(ChatAction$DeleteChat, how);
+
+  @override
+  String toString() => 'ChatAction.deleteChat(${how.name})';
+}
+
 /// [ChatAction.state].
 final class ChatAction$State extends ChatAction {
   /// See [ChatAction.state].
@@ -241,7 +430,12 @@ final class ChatAction$State extends ChatAction {
       switch (kind) {
         PendingActionKind.edit ||
         PendingActionKind.delete ||
-        PendingActionKind.readMark => '${kind.name} has a form of its own',
+        PendingActionKind.readMark ||
+        PendingActionKind.markUnread ||
+        PendingActionKind.mute ||
+        PendingActionKind.pinChat ||
+        PendingActionKind.archive ||
+        PendingActionKind.deleteChat => '${kind.name} has a form of its own',
         _ when const ChatActionPolicy().ruleOf(kind).target != target.form =>
           '$target is not a target of ${kind.name}',
         _ => null,

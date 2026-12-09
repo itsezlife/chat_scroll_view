@@ -54,7 +54,7 @@ void main() {
   });
 
   final bad = <String, Map<String, Object?> Function()>{
-    'v': () => stored()..['v'] = 3,
+    'v': () => stored()..['v'] = 4,
     'kind': () => stored()..['kind'] = 'react',
     'chat': () => stored()..remove('chat'),
     'target': () => stored()..['target'] = 7,
@@ -77,7 +77,7 @@ void main() {
     });
   }
 
-  test('an action of a later kind is stored as version 2 and read back', () {
+  test('an action of a later kind is stored at its version and read back', () {
     for (final kind in PendingActionKind.values) {
       final action = PendingActionRecord(
         kind: kind,
@@ -88,9 +88,36 @@ void main() {
       );
       final json =
           jsonDecode(utf8.decode(codec.encode(action))) as Map<String, Object?>;
-      expect(json['v'], kind == PendingActionKind.edit ? 1 : 2);
+      expect(json['v'], switch (kind) {
+        PendingActionKind.edit => 1,
+        PendingActionKind.markUnread || PendingActionKind.deleteChat => 3,
+        _ => 2,
+      });
       expect(json['kind'], kind.name);
       expect(codec.decode(codec.encode(action)), action);
+    }
+  });
+
+  test('version 2 does not hold the kinds version 3 added', () {
+    for (final kind in ['markUnread', 'deleteChat']) {
+      expect(
+        () => codec.decode(
+          encodeJson(
+            stored()
+              ..['v'] = 2
+              ..['kind'] = kind
+              ..['target'] = 'chat',
+          ),
+        ),
+        throwsA(
+          isA<FormatException>().having(
+            (error) => error.message,
+            'message',
+            contains('"kind"'),
+          ),
+        ),
+        reason: kind,
+      );
     }
   });
 
