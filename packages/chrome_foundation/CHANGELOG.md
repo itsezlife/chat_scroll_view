@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `ChatListStrings` names what a preview shows in place of words: `photo`,
+  `video`, `gif`, `sticker`, `file`, `voice`, `roundVideo`, `location`,
+  `contact`, `album`, `photos(count)`, `media(count)`; the presets carry
+  English and Russian. A host's own `ChatListStrings` must supply them.
+- `ChatListTokens.mediaText`: the colour of a preview's media name and of a
+  service line.
+
 ### Added (chat list)
 
 - `ChatListTokens`: the chat list's colours (title, preview, sender

@@ -1,0 +1,337 @@
+import 'package:content_model/src/emoji/emoji_only_text.dart';
+import 'package:content_model/src/identity/content_descriptor.dart';
+import 'package:content_model/src/identity/content_key.dart';
+import 'package:content_model/src/media/media_item.dart';
+import 'package:content_model/src/media/media_item_kind.dart';
+import 'package:content_model/src/rich_text/entity.dart';
+import 'package:content_model/src/rich_text/entity_kind.dart';
+import 'package:content_model/src/rich_text/rich_text.dart';
+import 'package:content_model/src/value_equality.dart';
+import 'package:meta/meta.dart';
+
+/// What a message is, as a chat list row names it.
+///
+/// Open in the sense that a newer source may send a kind an older build does
+/// not know: [fromValue] reads it as [text], so the row still shows the
+/// message's words.
+enum MessagePreviewKind {
+  /// Words only.
+  text('text'),
+
+  /// A photo, or several in one album.
+  photo('photo'),
+
+  /// A video, or several in one album.
+  video('video'),
+
+  /// A GIF.
+  gif('gif'),
+
+  /// A sticker; [MessagePreview.emoji] is the emoji it stands for.
+  sticker('sticker'),
+
+  /// A file, or several in one album; [MessagePreview.fileName] names a
+  /// lone one.
+  file('file'),
+
+  /// A voice message.
+  voice('voice'),
+
+  /// A round video message.
+  roundVideo('round_video'),
+
+  /// A song; [MessagePreview.text] is its performer and title.
+  music('music'),
+
+  /// An album of more than one kind of media.
+  media('media'),
+
+  /// A location.
+  location('location'),
+
+  /// A contact.
+  contact('contact'),
+
+  /// A poll; [MessagePreview.text] is its question.
+  poll('poll'),
+
+  /// Something that happened in the chat (a member joined, the title
+  /// changed): [MessagePreview.text] says what, and the row shows it
+  /// without a sender, in the service style.
+  service('service');
+
+  const MessagePreviewKind(this.value);
+
+  /// The kind written as [value]; an unknown or missing value is [text].
+  factory MessagePreviewKind.fromValue(String? value) {
+    for (final kind in values) {
+      if (kind.value == value) return kind;
+    }
+    return text;
+  }
+
+  /// The stable string a store writes.
+  final String value;
+}
+
+/// One small picture a chat list row shows before its text: a photo's, a
+/// video's (with a play glyph) or a GIF's. A sticker has none: it is named
+/// by its emoji.
+@immutable
+final class MessagePreviewThumb {
+  /// The picture of [content]; [plays] for a video or a GIF, [spoiler] when
+  /// the item hides behind a spoiler (the thumb is blurred).
+  const MessagePreviewThumb(
+    this.content, {
+    this.plays = false,
+    this.spoiler = false,
+  });
+
+  /// The content shown.
+  final ContentKey content;
+
+  /// Whether the item plays (the thumb carries a play glyph).
+  final bool plays;
+
+  /// Whether the item is hidden behind a spoiler.
+  final bool spoiler;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MessagePreviewThumb &&
+      other.content == content &&
+      other.plays == plays &&
+      other.spoiler == spoiler;
+
+  @override
+  int get hashCode => Object.hash(content, plays, spoiler);
+
+  @override
+  String toString() => 'MessagePreviewThumb($content)';
+}
+
+/// A message as one chat list row shows it, before it is put in words: its
+/// kind (a photo, an album of three videos, a sticker, words only), the
+/// small pictures shown before the text, and its text as one line.
+///
+/// The words around the kind ("Photo", "3 videos", "File: name") are the
+/// presentation's, in its language; this value carries only what the
+/// message is, so the same summary reads right in every language and the
+/// device's copy of the chat list needs no rewrite when the language
+/// changes.
+///
+/// [text] is already one line ([oneLine]): line breaks and runs of blanks
+/// are one space, the ends trimmed, cut at [maxLength]. It keeps the
+/// entities a line can draw (styles, spoilers, links, mentions, usernames,
+/// hashtags, inline content such as a custom emoji); block ones (a code
+/// block, a list, a quote) read as their text.
+@immutable
+final class MessagePreview {
+  /// A preview of [kind], [count] items of it, with [text] and [thumbs].
+  ///
+  /// [text] is taken as given; [MessagePreview.of] makes it one line.
+  const MessagePreview({
+    this.kind = MessagePreviewKind.text,
+    this.count = 1,
+    this.text = RichText.empty,
+    this.thumbs = const [],
+    this.fileName,
+    this.emoji,
+  }) : assert(count >= 1, 'A preview names at least one item.');
+
+  /// A preview of words only: [text] as one line.
+  factory MessagePreview.text(String text) =>
+      MessagePreview(text: oneLine(RichText.plain(text)));
+
+  /// The preview of a message of [body] with [media] attached, in order.
+  ///
+  /// | Message | Kind | Thumbs |
+  /// | --- | --- | --- |
+  /// | no media, a body of one document-keyed emoji [describe] calls a sticker | [MessagePreviewKind.sticker], [emoji] the descriptor's, else the alt when that is an emoji; no text | none: a sticker is named by its emoji |
+  /// | no media, a body of one document-keyed emoji [describe] calls a GIF | [MessagePreviewKind.gif]; no text | the document |
+  /// | no media | [MessagePreviewKind.text] | none |
+  /// | one item, or several of one kind | that kind (a photo, a video, an animation as a GIF, a file), [count] of them; the body is the caption | each picture, up to [maxThumbs] |
+  /// | several of more than one kind | [MessagePreviewKind.media] | each picture, up to [maxThumbs] |
+  ///
+  /// A file has no thumb. [service] makes the body a service line
+  /// ([MessagePreviewKind.service]), whatever else the message holds.
+  factory MessagePreview.of(
+    RichText body, {
+    List<MediaItem> media = const [],
+    ContentDescriptor? Function(ContentKey key)? describe,
+    bool service = false,
+  }) {
+    if (service) {
+      return MessagePreview(
+        kind: MessagePreviewKind.service,
+        text: oneLine(body),
+      );
+    }
+    if (media.isEmpty) {
+      if (_lone(body, describe) case final lone?) return lone;
+      return MessagePreview(text: oneLine(body));
+    }
+    final kinds = {for (final item in media) _kindOf(item.kind)};
+    return MessagePreview(
+      kind: kinds.length == 1 ? kinds.single : MessagePreviewKind.media,
+      count: media.length,
+      text: oneLine(body),
+      thumbs: [
+        for (final item in media)
+          if (item.kind.isPicture)
+            MessagePreviewThumb(
+              item.descriptor.key,
+              plays: item.kind.plays,
+              spoiler: item.spoiler,
+            ),
+      ].take(maxThumbs).toList(growable: false),
+      fileName: media.length == 1 ? media.single.descriptor.fileName : null,
+    );
+  }
+
+  /// What the message is.
+  final MessagePreviewKind kind;
+
+  /// How many items of [kind] (an album's); 1 for a message of one or none.
+  final int count;
+
+  /// The message's words as one line (a caption, the text, a poll's
+  /// question, a service line), with its inline entities.
+  final RichText text;
+
+  /// The pictures shown before the text, at most [maxThumbs].
+  final List<MessagePreviewThumb> thumbs;
+
+  /// A lone file's name, or null.
+  final String? fileName;
+
+  /// The emoji a sticker stands for, or null.
+  final String? emoji;
+
+  /// How long [text] may be: a row shows one line, and the rest is never
+  /// laid out.
+  static const int maxLength = 150;
+
+  /// How many pictures a row shows at most.
+  static const int maxThumbs = 3;
+
+  /// [text] as one line: every run of blanks (line breaks among them) one
+  /// space, the ends trimmed, cut at [maxLength] (never inside a surrogate
+  /// pair), with its inline entities moved along and its block ones (a code
+  /// block, a list, a quote) dropped.
+  static RichText oneLine(RichText text) {
+    final plain = text.plain;
+    final out = StringBuffer();
+    // The output offset of each input code unit, for the spoilers.
+    final at = List<int>.filled(plain.length + 1, 0);
+    var pendingBlank = false;
+    for (var i = 0; i < plain.length; i++) {
+      at[i] = out.length + (pendingBlank && out.isNotEmpty ? 1 : 0);
+      final unit = plain.codeUnitAt(i);
+      if (_isBlank(unit)) {
+        pendingBlank = true;
+        continue;
+      }
+      if (pendingBlank && out.isNotEmpty) out.write(' ');
+      pendingBlank = false;
+      out.writeCharCode(unit);
+    }
+    at[plain.length] = out.length;
+    var line = out.toString();
+    if (line.length > maxLength) {
+      var end = maxLength;
+      if (RichText.splitsSurrogatePair(line, end)) end--;
+      line = line.substring(0, end);
+    }
+    final kept = <Entity>[];
+    for (final entity in text.entities) {
+      if (!_inline(entity.kind)) continue;
+      final start = at[entity.offset].clamp(0, line.length);
+      final end = at[entity.end].clamp(0, line.length);
+      // An atomic entity (an inline emoji) cut short is dropped, not drawn
+      // half.
+      if (end <= start) continue;
+      if (entity.kind.isAtomic && end - start != entity.length) continue;
+      kept.add(Entity(start, end - start, entity.kind));
+    }
+    return RichText(line, kept);
+  }
+
+  static bool _inline(EntityKind kind) => switch (kind) {
+    EntityKind$CodeBlock() || EntityKind$List() => false,
+    EntityKind$Style(style: EntityStyle.quote) => false,
+    _ => true,
+  };
+
+  static bool _isBlank(int unit) =>
+      unit == 0x20 ||
+      unit == 0x09 ||
+      unit == 0x0A ||
+      unit == 0x0D ||
+      unit == 0x0B ||
+      unit == 0x0C ||
+      unit == 0xA0 ||
+      unit == 0x2028 ||
+      unit == 0x2029;
+
+  static MessagePreviewKind _kindOf(MediaItemKind kind) => switch (kind) {
+    MediaItemKind.photo => MessagePreviewKind.photo,
+    MediaItemKind.video => MessagePreviewKind.video,
+    MediaItemKind.animation => MessagePreviewKind.gif,
+    _ => MessagePreviewKind.file,
+  };
+
+  // A body of one document-keyed emoji the host calls a sticker or a GIF.
+  static MessagePreview? _lone(
+    RichText body,
+    ContentDescriptor? Function(ContentKey key)? describe,
+  ) {
+    if (describe == null) return null;
+    final only = EmojiOnlyText.of(body);
+    if (only == null || only.items.length != 1) return null;
+    final item = only.items.single;
+    if (item.key case final ContentKey$Document key) {
+      return switch (describe(key)) {
+        // A sticker is named by its emoji, never drawn: the pack's emoji
+        // first, the alt the sender wrote when that is one.
+        ContentDescriptor(semanticKind: SemanticKind.sticker, :final emoji) =>
+          MessagePreview(
+            kind: MessagePreviewKind.sticker,
+            emoji: switch ((emoji, item.alt.trim())) {
+              (final emoji?, _) when emoji.isNotEmpty => emoji,
+              (_, final alt) when alt.isNotEmpty && _isEmoji(alt) => alt,
+              _ => null,
+            },
+          ),
+        ContentDescriptor(semanticKind: SemanticKind.gif) => MessagePreview(
+          kind: MessagePreviewKind.gif,
+          thumbs: [MessagePreviewThumb(key, plays: true)],
+        ),
+        _ => null,
+      };
+    }
+    return null;
+  }
+
+  static bool _isEmoji(String text) =>
+      EmojiOnlyText.of(RichText.plain(text)) != null;
+
+  @override
+  bool operator ==(Object other) =>
+      other is MessagePreview &&
+      other.kind == kind &&
+      other.count == count &&
+      other.text == text &&
+      ValueEquality.lists(other.thumbs, thumbs) &&
+      other.fileName == fileName &&
+      other.emoji == emoji;
+
+  @override
+  int get hashCode =>
+      Object.hash(kind, count, text, Object.hashAll(thumbs), fileName, emoji);
+
+  // The text is user content: it stays out of logs.
+  @override
+  String toString() =>
+      'MessagePreview(${kind.name}${count > 1 ? ' × $count' : ''})';
+}

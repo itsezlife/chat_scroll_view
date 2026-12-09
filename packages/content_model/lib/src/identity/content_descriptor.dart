@@ -257,6 +257,7 @@ final class ContentDescriptor {
     this.pack,
     this.fileName,
     this.mimeType,
+    this.emoji,
   }) : assert(byteSize == null || byteSize >= 0, 'byteSize is not negative.');
 
   /// The content this descriptor describes.
@@ -330,6 +331,11 @@ final class ContentDescriptor {
   /// of the content, not of a message that carries it.
   final String? mimeType;
 
+  /// The emoji a sticker or a custom emoji stands for, when its pack says:
+  /// what a one-line preview names it by ("🦆 Sticker") and what it reads as
+  /// in plain text. Not identity.
+  final String? emoji;
+
   /// A copy with the given facts replaced. A null argument keeps the current
   /// value; a descriptor loses a fact by being built again without it.
   ContentDescriptor copyWith({
@@ -350,6 +356,7 @@ final class ContentDescriptor {
     PackId? pack,
     String? fileName,
     String? mimeType,
+    String? emoji,
   }) => ContentDescriptor(
     key: key ?? this.key,
     semanticKind: semanticKind ?? this.semanticKind,
@@ -368,6 +375,7 @@ final class ContentDescriptor {
     pack: pack ?? this.pack,
     fileName: fileName ?? this.fileName,
     mimeType: mimeType ?? this.mimeType,
+    emoji: emoji ?? this.emoji,
   );
 
   @override
@@ -389,7 +397,8 @@ final class ContentDescriptor {
       other.shortcode == shortcode &&
       other.pack == pack &&
       other.fileName == fileName &&
-      other.mimeType == mimeType;
+      other.mimeType == mimeType &&
+      other.emoji == emoji;
 
   @override
   int get hashCode => Object.hash(
@@ -410,6 +419,7 @@ final class ContentDescriptor {
     pack,
     fileName,
     mimeType,
+    emoji,
   );
 
   @override

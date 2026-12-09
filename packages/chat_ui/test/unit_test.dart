@@ -8,12 +8,9 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
-import 'chat_list/chat_list_controller_test.dart'
-    as chat_list_chat_list_controller_test;
 import 'chat_list/chat_list_date_test.dart' as chat_list_chat_list_date_test;
-import 'chat_list/chat_list_motion_test.dart'
-    as chat_list_chat_list_motion_test;
-import 'chat_list/chat_list_row_test.dart' as chat_list_chat_list_row_test;
+import 'chat_list/chat_list_preview_line_test.dart'
+    as chat_list_chat_list_preview_line_test;
 import 'chat_list/chat_list_view_test.dart' as chat_list_chat_list_view_test;
 import 'connection/connection_status_line_test.dart'
     as connection_connection_status_line_test;
@@ -37,16 +34,11 @@ import 'open/held_open_policy_test.dart' as open_held_open_policy_test;
 import 'open/held_open_test.dart' as open_held_open_test;
 
 void main() {
-  group(
-    'chat_list_chat_list_controller_test',
-    chat_list_chat_list_controller_test.main,
-  );
   group('chat_list_chat_list_date_test', chat_list_chat_list_date_test.main);
   group(
-    'chat_list_chat_list_motion_test',
-    chat_list_chat_list_motion_test.main,
+    'chat_list_chat_list_preview_line_test',
+    chat_list_chat_list_preview_line_test.main,
   );
-  group('chat_list_chat_list_row_test', chat_list_chat_list_row_test.main);
   group('chat_list_chat_list_view_test', chat_list_chat_list_view_test.main);
   group(
     'connection_connection_status_line_test',

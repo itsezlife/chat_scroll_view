@@ -81,7 +81,7 @@ final class DemoOutbox {
     ValueListenable<NetworkClass>? network,
     ValueListenable<bool>? networkCut,
     this.editLatency = defaultEditLatency,
-    this.sender = 'Hixie',
+    this.sender = defaultSender,
     OutgoingClock? clock,
   }) : clock = clock ?? OutgoingClock(),
        server = server ?? DemoChatServer(),
@@ -164,6 +164,9 @@ final class DemoOutbox {
 
   /// The outgoing items' keys and where their pictures come from.
   final DemoOutgoingMedia media;
+
+  /// The demo's signed-in user: who [sender] is unless given.
+  static const String defaultSender = 'Hixie';
 
   /// The user the demo sends as.
   final String sender;

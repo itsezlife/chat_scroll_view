@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:chat_ui/chat_ui.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
@@ -25,6 +25,7 @@ ChatSummary chat(
   ChatKind kind = ChatKind.direct,
   String sender = 'Ann',
   String preview = 'hello',
+  MessagePreview? content,
   bool outgoing = false,
   int topId = 10,
   int unread = 0,
@@ -46,7 +47,7 @@ ChatSummary chat(
           id: topId,
           sender: sender,
           date: minutesAgo(ago),
-          preview: preview,
+          preview: content ?? MessagePreview.text(preview),
           outgoing: outgoing,
         ),
   unreadCount: unread,
@@ -68,10 +69,15 @@ CachedMessage message(int id, {int ago = 0}) => CachedMessage(
   body: 'b',
 );
 
-/// The headless chat list over fakes, its controller, and the device's copy
-/// to start from.
+/// The headless chat list over fakes, its data source and controller, and
+/// the device's copy to start from.
 final class ChatListRig {
-  ChatListRig._({required int pageSize, required ChatFolder folder}) {
+  ChatListRig._({
+    required int pageSize,
+    required ChatFolder folder,
+    FutureOr<void> Function(ChatSummary chat)? onOpen,
+    FutureOr<void> Function()? onOpenArchive,
+  }) {
     engine = SyncEngine(source: source, store: store);
     list = ChatList(
       engine: engine,
@@ -79,18 +85,31 @@ final class ChatListRig {
       source: source,
       pageSize: pageSize,
     );
-    controller = ChatListController(list: list, folder: folder);
+    data = SyncChatListDataSource(list);
+    controller = ChatListController(
+      folder: folder,
+      onOpen: onOpen,
+      onOpenArchive: onOpenArchive,
+    );
   }
 
   /// A rig whose device copy holds [cached] and whose server holds
-  /// [server]; [pageSize] chats a page.
+  /// [server]; [pageSize] chats a page; opening through [onOpen] and
+  /// [onOpenArchive].
   static Future<ChatListRig> create({
     List<ChatSummary> cached = const [],
     List<ChatSummary> server = const [],
     int pageSize = 100,
     ChatFolder folder = ChatFolder.main,
+    FutureOr<void> Function(ChatSummary chat)? onOpen,
+    FutureOr<void> Function()? onOpenArchive,
   }) async {
-    final rig = ChatListRig._(pageSize: pageSize, folder: folder);
+    final rig = ChatListRig._(
+      pageSize: pageSize,
+      folder: folder,
+      onOpen: onOpen,
+      onOpenArchive: onOpenArchive,
+    );
     server.forEach(rig.source.putChat);
     if (cached.isNotEmpty) {
       await rig.store.apply(
@@ -115,17 +134,21 @@ final class ChatListRig {
   /// The headless list.
   late final ChatList list;
 
-  /// The controller under test.
+  /// The list's data.
+  late final SyncChatListDataSource data;
+
+  /// The controller.
   late final ChatListController controller;
 
-  /// The chats shown, in order.
+  /// The chats of the folder shown, in order.
   List<CachedChatId> get order => [
-    for (final summary in controller.state.data.chats) summary.chat,
+    for (final summary in data.chatsIn(controller.folder)) summary.chat,
   ];
 
   /// Disposes everything, the controller first.
   void dispose() {
     controller.dispose();
+    data.dispose();
     list.dispose();
     engine.dispose();
   }

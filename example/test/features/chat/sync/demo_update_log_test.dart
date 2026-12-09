@@ -5,6 +5,7 @@
 /// through `SyncSource` and its live feed.
 library;
 
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/demo_update_log.dart';
 import 'package:content_model/content_model.dart';
@@ -15,17 +16,27 @@ import 'package:flutter_test/flutter_test.dart';
 const _user = 'Me';
 const _shipped = 10;
 
+UserChatMessage _shippedNewest(String sender, String body) => UserChatMessage(
+  id: _shipped - 1,
+  sender: sender,
+  createdAt: DateTime.utc(2025),
+  updatedAt: DateTime.utc(2025),
+  content: body,
+);
+
 final _directory = [
   DemoSyncChat(
     id: 'ada',
     title: 'Ada',
-    preview: 'Sent a sticker',
+    shippedCount: _shipped,
+    newest: _shippedNewest('Ada', 'Sent a sticker'),
     date: DateTime.utc(2026),
   ),
   DemoSyncChat(
     id: 'grace',
     title: 'Grace',
-    preview: 'See you tomorrow',
+    shippedCount: _shipped,
+    newest: _shippedNewest('Grace', 'See you **tomorrow**'),
     date: DateTime.utc(2025, 12, 31),
   ),
 ];
@@ -39,7 +50,6 @@ Future<(DemoChatServer, DemoUpdateLog)> _logOver({
     server: server,
     chats: _directory,
     user: _user,
-    shippedCount: _shipped,
     reachable: reachable,
     store: store,
     latency: Duration.zero,
@@ -159,7 +169,7 @@ void main() {
         ),
       );
       expect(summary.unreadCount, 1);
-      expect(summary.topMessage?.preview, 'two');
+      expect(summary.topMessage?.preview, MessagePreview.text('two'));
     });
 
     test('a chat with no stored message shows its shipped newest', () async {
@@ -170,7 +180,12 @@ void main() {
       ])).single;
 
       expect(summary.topMessage?.id, _shipped - 1);
-      expect(summary.topMessage?.preview, 'See you tomorrow');
+      expect(summary.topMessage?.sender, 'Grace');
+      expect(summary.topMessage?.preview.text.plain, 'See you tomorrow');
+      expect(
+        summary.topMessage?.preview.text.entities.single.kind,
+        EntityKind.bold,
+      );
       expect(summary.unreadCount, 0);
     });
 
@@ -248,7 +263,6 @@ void main() {
         server: server,
         chats: _directory,
         user: _user,
-        shippedCount: _shipped,
         store: store,
         latency: Duration.zero,
       );
@@ -265,6 +279,69 @@ void main() {
       ])).single;
       expect(summary.readInboxMaxId, peer.id);
       expect(summary.unreadCount, 1);
+    });
+  });
+
+  group("the user's own changes to the list", () {
+    test('a draft is a draft update; the same one again is not', () async {
+      final (_, log) = await _logOver();
+      final before = await log.state();
+      log
+        ..putDraft('ada', const RichText.plain('half'))
+        ..putDraft('ada', const RichText.plain('half'))
+        ..putDraft('ada', const RichText.plain('  '));
+      final difference = await log.difference(before);
+      final updates = switch (difference) {
+        Difference$Complete(:final updates) => updates,
+        _ => const <SyncUpdate>[],
+      };
+      expect(updates, hasLength(2));
+      expect(updates.first, isA<SyncUpdate$Draft>());
+      expect((updates.last as SyncUpdate$Draft).draft, isNull);
+    });
+
+    test(
+      'a draft dates and shows in the summary until the user sends',
+      () async {
+        final (server, log) = await _logOver();
+        log.putDraft('grace', const RichText.plain('typing'));
+        var summary = (await log.chatsById([
+          const CachedChatId('grace'),
+        ])).single;
+        expect(summary.draft?.text.plain, 'typing');
+        server.open('grace', nextId: _shipped);
+        server.postPeer('grace', body: 'x');
+        log.postPeer('grace', body: 'peer');
+        summary = (await log.chatsById([const CachedChatId('grace')])).single;
+        expect(summary.draft?.text.plain, 'typing');
+      },
+    );
+
+    test('pins and mutes are updates and outlive the run', () async {
+      final store = FakeKeyValueStore();
+      final (server, first) = await _logOver(store: store);
+      first
+        ..setPinned('grace', pinned: true)
+        ..setPinned('ada', pinned: true)
+        ..setMuted('ada', muted: true);
+      await pumpEventQueue();
+      final summaries = await first.chatsById([
+        const CachedChatId('ada'),
+        const CachedChatId('grace'),
+      ]);
+      expect([for (final s in summaries) s.pinnedRank], [0, 1]);
+      expect(summaries.first.muted, isTrue);
+
+      final second = await DemoUpdateLog.load(
+        server: server,
+        chats: _directory,
+        user: _user,
+        store: store,
+        latency: Duration.zero,
+      );
+      addTearDown(second.dispose);
+      expect(second.isPinned('grace'), isTrue);
+      expect(second.isMuted('ada'), isTrue);
     });
   });
 }

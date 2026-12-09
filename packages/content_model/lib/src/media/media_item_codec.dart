@@ -35,7 +35,7 @@ import 'package:content_model/src/pack/pack.dart';
 /// | `durationUs` | the duration in microseconds, an integer |
 /// | `thumbnail` | the [ThumbnailRef], a string |
 /// | `preview` | `{"raster": base64}` or `{"outline": path, "box": [w, h]}` |
-/// | `spokenName`, `shortcode`, `pack`, `fileName`, `mimeType` | strings |
+/// | `spokenName`, `shortcode`, `pack`, `fileName`, `mimeType`, `emoji` | strings |
 ///
 /// The format carries no version of its own: a record that embeds it is
 /// versioned, and a change here is a new version of that record.
@@ -84,6 +84,7 @@ abstract final class _Key {
   static const String pack = 'pack';
   static const String fileName = 'fileName';
   static const String mimeType = 'mimeType';
+  static const String emoji = 'emoji';
 }
 
 final class _Encoder extends Converter<MediaItem, Map<String, Object?>> {
@@ -116,6 +117,7 @@ final class _Encoder extends Converter<MediaItem, Map<String, Object?>> {
     _Key.pack: ?d.pack?.value,
     _Key.fileName: ?d.fileName,
     _Key.mimeType: ?d.mimeType,
+    _Key.emoji: ?d.emoji,
   };
 
   static List<int> _size(ContentSize size) => [size.width, size.height];
@@ -198,6 +200,7 @@ final class _Decoder extends Converter<Map<String, Object?>, MediaItem> {
           null => null,
         },
         fileName: _string(map, _Key.fileName),
+        emoji: _string(map, _Key.emoji),
         mimeType: _string(map, _Key.mimeType),
       );
 

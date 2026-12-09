@@ -7,6 +7,10 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- A stored top message is version 2: its preview is the `MessagePreview`
+  object (kind, count, rich text, thumbs, file name, emoji). A version 1
+  row (a plain line) still reads, as words.
+
 ### Changed
 
 - The generated table class of `sync_state` is `SyncStateTable` (the

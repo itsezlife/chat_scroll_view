@@ -317,6 +317,14 @@ row). `readOutbox(maxId)` marks every own message up to it read.
   reset is owed. The first build that learns a kind an earlier build
   skipped adds it, as a column of `sync_state` with its drift step.
 
+**Amendment (2026-12-09, [ADR 055](055-chat-list-engine.md)).** The chat
+list's `control` controller in `chat_ui` is replaced by the root package's
+chat list engine: `ChatListDataSource` (`SyncChatListDataSource` over
+`ChatList`), `ChatListController` with typed listeners, the widget-free
+`ChatListRow`; `chat_ui` keeps the skin. `ChatTopMessage.preview` is a
+`MessagePreview` (kind, count, one line of rich text, thumbs), put in words
+by the skin; the account cache stores it as the top message's version 2.
+
 ### The account cache (persistence and the disposal group)
 
 The sync state, the chat summaries and the message cache's tables are one

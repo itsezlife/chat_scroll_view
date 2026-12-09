@@ -57,6 +57,7 @@ export 'src/sync/chat_list.dart';
 export 'src/sync/chat_list_patch.dart';
 export 'src/sync/chat_summary.dart';
 export 'src/sync/difference.dart';
+export 'src/sync/message_preview.dart';
 export 'src/sync/sync_commit.dart';
 export 'src/sync/sync_engine.dart';
 export 'src/sync/sync_phase.dart';

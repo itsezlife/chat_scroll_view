@@ -31,8 +31,8 @@ class ChatListTile extends StatelessWidget {
     final theme = Theme.of(context);
     final top = summary?.topMessage;
     final preview = switch (top) {
-      final top? when top.outgoing => 'You: ${top.preview}',
-      final top? => top.preview,
+      final top? when top.outgoing => 'You: ${top.preview.text.plain}',
+      final top? => top.preview.text.plain,
       null => entry.preview,
     };
     // The shipped history's newest has no server date: the entry's time.

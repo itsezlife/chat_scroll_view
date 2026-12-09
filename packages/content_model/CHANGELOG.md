@@ -6,6 +6,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- **BREAKING**: `ChatTopMessage.preview` and the `preview` of
+  `SyncUpdate.newMessage` / `editMessage` are a `MessagePreview` (what a
+  row shows of a message: its kind, an album's count, its words as one line
+  with their inline entities, up to three thumbs, a file's name, a sticker's
+  emoji), not a line of text. Build one with `MessagePreview.of(body,
+  media:, describe:)`, or `MessagePreview.text` for words alone; the words
+  around the kind are the presentation's.
+- `ContentDescriptor.emoji`: the emoji a sticker or custom emoji stands for,
+  when its pack says; the media item codec carries it.
+
 ### Added
 
 - `TransportLink` and `LinkProbePolicy`: a link of the `ConnectionMonitor`

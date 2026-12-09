@@ -23,7 +23,7 @@ ChatSummary _summary(
     id: top ?? n,
     sender: 'peer',
     date: _at(top ?? n),
-    preview: 'p',
+    preview: MessagePreview.text('p'),
     outgoing: false,
   ),
 );
@@ -86,7 +86,11 @@ void main() {
       expect(h.order, [_id(2), _id(1)]);
 
       h.source.append([
-        SyncUpdate.newMessage(_id(1), _row(10), preview: 'ten'),
+        SyncUpdate.newMessage(
+          _id(1),
+          _row(10),
+          preview: MessagePreview.text('ten'),
+        ),
       ]);
       h.flush();
 
@@ -115,7 +119,13 @@ void main() {
       h.flush();
       h.source.putChat(_summary(5, top: 20, unread: 1));
 
-      h.source.append([SyncUpdate.newMessage(_id(5), _row(20), preview: 'x')]);
+      h.source.append([
+        SyncUpdate.newMessage(
+          _id(5),
+          _row(20),
+          preview: MessagePreview.text('x'),
+        ),
+      ]);
       h.flush();
 
       expect(h.order, [_id(5), _id(1)]);
@@ -224,7 +234,13 @@ void main() {
       expect([for (final s in archive.value) s.chat], [_id(2)]);
       expect(archiveNotified, 1);
 
-      h.source.append([SyncUpdate.newMessage(_id(1), _row(9), preview: 'x')]);
+      h.source.append([
+        SyncUpdate.newMessage(
+          _id(1),
+          _row(9),
+          preview: MessagePreview.text('x'),
+        ),
+      ]);
       h.flush();
 
       expect([for (final s in main.value) s.chat], [_id(1), _id(3)]);
@@ -254,7 +270,13 @@ void main() {
       h.flush();
       h.list.dispose();
 
-      h.source.append([SyncUpdate.newMessage(_id(1), _row(9), preview: 'x')]);
+      h.source.append([
+        SyncUpdate.newMessage(
+          _id(1),
+          _row(9),
+          preview: MessagePreview.text('x'),
+        ),
+      ]);
       h.flush();
 
       expect(h.list.value.single.topMessage?.id, 1);

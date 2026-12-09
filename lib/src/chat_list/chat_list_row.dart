@@ -77,12 +77,13 @@ final class ChatRowSender$Named extends ChatRowSender {
 
 /// What one chat list row shows of a [ChatSummary], decided once and
 /// without a widget: the preview (a draft or the top message, with its
-/// sender), the date, the delivery mark and the badges.
+/// sender), the date, the delivery mark and the badges. A skin puts it in
+/// words and draws it; the rules are here so that every skin keeps them.
 ///
 /// | Part | Rule |
 /// | --- | --- |
 /// | Draft | shown in the top message's place, unless its text is empty, or an unread top message came after it |
-/// | Sender prefix | in a group only: "You" for the user's message, else the sender's name; none in a direct chat or a channel |
+/// | Sender prefix | in a group only: "You" for the user's message, else the sender's name; none in a direct chat (Saved Messages among them) or a channel, none for a service line, none for a message without a sender |
 /// | Date | the draft's when it shows, else the top message's |
 /// | Delivery | the user's top message with no draft shown: read when the others read up to it (always in a channel), else sent; a host's mark ([of]'s `delivery`) wins |
 /// | Unread badge | the count; a dot when the user marked the chat unread and nothing is unread; grey when muted |
@@ -116,7 +117,7 @@ final class ChatListRow {
       return ChatListRow._(
         summary: summary,
         draft: true,
-        preview: draft.text.plain,
+        preview: MessagePreview(text: MessagePreview.oneLine(draft.text)),
         sender: const ChatRowSender.none(),
         date: draft.date,
         delivery: ChatDeliveryMark.none,
@@ -126,15 +127,25 @@ final class ChatListRow {
       return ChatListRow._(
         summary: summary,
         draft: false,
-        preview: '',
+        preview: const MessagePreview(),
         sender: const ChatRowSender.none(),
         date: null,
         delivery: ChatDeliveryMark.none,
       );
     }
-    final sender = switch ((summary.kind, top.outgoing)) {
-      (ChatKind.group, true) => const ChatRowSender.you(),
-      (ChatKind.group, false) => ChatRowSender.named(top.sender),
+    final sender = switch ((summary.kind, top.outgoing, top)) {
+      (
+        _,
+        _,
+        ChatTopMessage(
+          preview: MessagePreview(kind: MessagePreviewKind.service),
+        ),
+      ) =>
+        const ChatRowSender.none(),
+      (ChatKind.group, true, _) => const ChatRowSender.you(),
+      (ChatKind.group, false, ChatTopMessage(:final sender))
+          when sender.trim().isNotEmpty =>
+        ChatRowSender.named(sender.trim()),
       _ => const ChatRowSender.none(),
     };
     final read =
@@ -174,8 +185,9 @@ final class ChatListRow {
   /// Whether the preview is the user's draft ("Draft: …").
   final bool draft;
 
-  /// The previewed text, one line; empty when the chat has nothing.
-  final String preview;
+  /// What the row previews: the draft's words, or the top message; empty
+  /// words when the chat has nothing.
+  final MessagePreview preview;
 
   /// Who wrote the previewed text.
   final ChatRowSender sender;

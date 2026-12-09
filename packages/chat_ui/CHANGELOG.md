@@ -2,6 +2,25 @@
 
 ## [Unreleased]
 
+- **BREAKING**: the chat list's `ChatListController` and `ChatListState`
+  (a `control` state controller) are gone. The chat list engine is the root
+  package's: `ChatListDataSource` / `SyncChatListDataSource`, a
+  `ChatListController` with typed listeners, `ChatListRow`, `ChatListMotion`
+  and `ChatListOpenGuard` (moved there). `ChatListView` takes `dataSource`
+  and `controller`; the opener and the archive opener are the controller's
+  (`onOpen`, `onOpenArchive`), and `scrollController` is gone (the
+  controller keeps the offset and carries jumps and scrolls to the top).
+- A row's preview is a `MessagePreview` put in words (`ChatListPreviewLine`)
+  and drawn (`ChatListPreviewSpans`): a caption in place of the media's
+  name, "3 photos" / "3 media", "🦆 Sticker", a file's name, the media name
+  and a service line in the media colour, up to three thumbs, inline styles,
+  masked spoilers and inline emoji. No more empty "Name: " before a message
+  without a sender, and none before a service line.
+- A long press selects a chat (`ChatListSelectedCheck` over its avatar); a
+  tap then toggles it instead of opening.
+- While the list scrolls, what plays in its rows pauses (the content
+  scope clock's `fastScroll` layer).
+
 - A chat list row presses with `ChromeInk` (the platform's ripple or
   highlight in the `pressed` token, under the row's content) instead of a
   flat fill while the finger is down.

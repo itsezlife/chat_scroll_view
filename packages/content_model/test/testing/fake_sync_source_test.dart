@@ -13,7 +13,7 @@ void main() {
       id: minute,
       sender: 's',
       date: DateTime.utc(2026, 1, 1, 0, minute),
-      preview: 'p',
+      preview: MessagePreview.text('p'),
       outgoing: false,
     ),
   );

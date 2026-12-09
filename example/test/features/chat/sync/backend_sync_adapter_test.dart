@@ -99,7 +99,7 @@ void main() {
         SyncUpdate.newMessage(
           _chat,
           message,
-          preview: 'Hello',
+          preview: MessagePreview.text('Hello there'),
           clientMessageId: 'c-41',
           mentionsMe: true,
           unreadCount: 4,
@@ -107,7 +107,11 @@ void main() {
       ),
       'edit_message': (
         _row('edit_message', {'message': _message(), 'counters': _counters}),
-        SyncUpdate.editMessage(_chat, message, preview: 'Hello'),
+        SyncUpdate.editMessage(
+          _chat,
+          message,
+          preview: MessagePreview.text('Hello there'),
+        ),
       ),
       'delete_messages': (
         _row('delete_messages', {
@@ -124,7 +128,7 @@ void main() {
             id: 40,
             sender: 'user2',
             date: _at,
-            preview: 'Before',
+            preview: MessagePreview.text('Before'),
             outgoing: false,
           ),
           unreadCount: 4,
@@ -218,7 +222,7 @@ void main() {
     expect(summary.title, 'Ada');
     expect(summary.kind, ChatKind.direct);
     expect(summary.topMessage?.outgoing, isTrue);
-    expect(summary.topMessage?.preview, 'Before');
+    expect(summary.topMessage?.preview, MessagePreview.text('Before'));
     expect(summary.unreadCount, 2);
     expect(summary.unreadMentions, 1);
     expect(summary.unreadReactions, 0);

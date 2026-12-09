@@ -25,6 +25,18 @@ final class ChatListStrings {
     required this.sent,
     required this.read,
     required this.failed,
+    required this.photo,
+    required this.video,
+    required this.gif,
+    required this.sticker,
+    required this.file,
+    required this.voice,
+    required this.roundVideo,
+    required this.location,
+    required this.contact,
+    required this.album,
+    required this.photos,
+    required this.media,
   });
 
   /// The prefix of an unsent draft, without its colon ("Draft").
@@ -81,4 +93,46 @@ final class ChatListStrings {
 
   /// Spoken: the user's last message failed to send.
   final String failed;
+
+  // --- What a preview names a message by -----------------------------------
+  //
+  // A row shows one of these in place of a message's words when it has none
+  // (a caption takes their place), in the media colour.
+
+  /// A photo ("Photo").
+  final String photo;
+
+  /// A video ("Video").
+  final String video;
+
+  /// A GIF ("GIF").
+  final String gif;
+
+  /// A sticker, after the emoji it stands for when known ("Sticker").
+  final String sticker;
+
+  /// A file without a name ("File"); a named one shows its name.
+  final String file;
+
+  /// A voice message ("Voice message").
+  final String voice;
+
+  /// A round video message ("Video message").
+  final String roundVideo;
+
+  /// A location ("Location").
+  final String location;
+
+  /// A contact ("Contact").
+  final String contact;
+
+  /// An album that names no count ("Album").
+  final String album;
+
+  /// An album of [count] photos ("3 photos").
+  final String Function(int count) photos;
+
+  /// An album of [count] items of more than one kind, or of videos
+  /// ("3 media").
+  final String Function(int count) media;
 }

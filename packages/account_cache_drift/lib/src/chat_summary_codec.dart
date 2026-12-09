@@ -6,12 +6,19 @@
 /// (the rich-text wire of `RichText.toJson`), so each is one JSON object
 /// rather than a group of nullable columns that must all be set or all null.
 ///
-/// ## Format, version 1
+/// ## Format
 ///
 /// | Part | Object |
 /// | --- | --- |
-/// | top message | `{"v": 1, "id": int, "sender": string, "date": int, "preview": string, "outgoing": bool}` |
-/// | draft | `{"v": 1, "text": <rich text>, "date": int}` |
+/// | top message, version 2 | `{"v": 2, "id": int, "sender": string, "date": int, "preview": <preview>, "outgoing": bool}` |
+/// | top message, version 1 (read only) | the same with `"preview"` a plain string, read as words only |
+/// | draft, version 1 | `{"v": 1, "text": <rich text>, "date": int}` |
+///
+/// A preview is `{"kind": string, "count": int, "text": (rich text),
+/// "thumbs": [{"key": string, "plays": bool, "spoiler": bool}], "file":
+/// string?, "emoji": string?}`: the kind is `MessagePreviewKind.value` (an
+/// unknown one reads as words), the key `ContentKey.encoded` (a thumb whose
+/// key does not parse is dropped).
 ///
 /// Dates are microseconds since the epoch and decode as UTC: the summary
 /// compares instants, not zones. `v` is the format's version: a decoder
@@ -58,9 +65,20 @@ abstract final class _Key {
   static const String preview = 'preview';
   static const String outgoing = 'outgoing';
   static const String text = 'text';
+  static const String kind = 'kind';
+  static const String count = 'count';
+  static const String thumbs = 'thumbs';
+  static const String key = 'key';
+  static const String plays = 'plays';
+  static const String spoiler = 'spoiler';
+  static const String file = 'file';
+  static const String emoji = 'emoji';
 
-  /// The version every encoder writes.
-  static const int current = 1;
+  /// The version the top message's encoder writes.
+  static const int topMessage = 2;
+
+  /// The version the draft's encoder writes.
+  static const int draft = 1;
 }
 
 final class _TopMessageEncoder extends Converter<ChatTopMessage, String> {
@@ -68,13 +86,29 @@ final class _TopMessageEncoder extends Converter<ChatTopMessage, String> {
 
   @override
   String convert(ChatTopMessage input) => jsonEncode({
-    _Key.version: _Key.current,
+    _Key.version: _Key.topMessage,
     _Key.id: input.id,
     _Key.sender: input.sender,
     _Key.date: input.date.microsecondsSinceEpoch,
-    _Key.preview: input.preview,
+    _Key.preview: _preview(input.preview),
     _Key.outgoing: input.outgoing,
   });
+
+  static Map<String, Object?> _preview(MessagePreview preview) => {
+    _Key.kind: preview.kind.value,
+    _Key.count: preview.count,
+    _Key.text: preview.text.toJson(),
+    _Key.thumbs: [
+      for (final thumb in preview.thumbs)
+        {
+          _Key.key: thumb.content.encoded,
+          _Key.plays: thumb.plays,
+          _Key.spoiler: thumb.spoiler,
+        },
+    ],
+    _Key.file: ?preview.fileName,
+    _Key.emoji: ?preview.emoji,
+  };
 }
 
 final class _TopMessageDecoder extends Converter<String, ChatTopMessage> {
@@ -83,20 +117,57 @@ final class _TopMessageDecoder extends Converter<String, ChatTopMessage> {
   @override
   ChatTopMessage convert(String input) {
     final json = _Read.object(input);
-    return switch (_Read.version(json, input)) {
-      1 => ChatTopMessage(
-        id: _Read.field<int>(json, _Key.id, input),
-        sender: _Read.field<String>(json, _Key.sender, input),
-        date: _Read.date(json, input),
-        preview: _Read.field<String>(json, _Key.preview, input),
-        outgoing: _Read.field<bool>(json, _Key.outgoing, input),
+    final version = _Read.version(json, input);
+    final preview = switch (version) {
+      1 => MessagePreview.text(_Read.field<String>(json, _Key.preview, input)),
+      2 => _preview(
+        _Read.field<Map<String, Object?>>(json, _Key.preview, input),
+        input,
       ),
-      final version => throw FormatException(
+      _ => throw FormatException(
         'A top message of version $version, not one this build reads',
         input,
       ),
     };
+    return ChatTopMessage(
+      id: _Read.field<int>(json, _Key.id, input),
+      sender: _Read.field<String>(json, _Key.sender, input),
+      date: _Read.date(json, input),
+      preview: preview,
+      outgoing: _Read.field<bool>(json, _Key.outgoing, input),
+    );
   }
+
+  static MessagePreview _preview(Map<String, Object?> json, String source) =>
+      MessagePreview(
+        kind: MessagePreviewKind.fromValue(
+          _Read.field<String>(json, _Key.kind, source),
+        ),
+        count: _Read.field<int>(json, _Key.count, source),
+        text: RichText.fromJson(json[_Key.text]),
+        thumbs: [
+          for (final thumb in _Read.field<List<Object?>>(
+            json,
+            _Key.thumbs,
+            source,
+          ))
+            if (thumb case {
+              _Key.key: final String key,
+              _Key.plays: final bool plays,
+              _Key.spoiler: final bool spoiler,
+            })
+              if (ContentKey.tryParse(key) case final content?)
+                MessagePreviewThumb(content, plays: plays, spoiler: spoiler),
+        ],
+        fileName: switch (json[_Key.file]) {
+          final String name => name,
+          _ => null,
+        },
+        emoji: switch (json[_Key.emoji]) {
+          final String emoji => emoji,
+          _ => null,
+        },
+      );
 }
 
 final class _DraftEncoder extends Converter<ChatDraft, String> {
@@ -104,7 +175,7 @@ final class _DraftEncoder extends Converter<ChatDraft, String> {
 
   @override
   String convert(ChatDraft input) => jsonEncode({
-    _Key.version: _Key.current,
+    _Key.version: _Key.draft,
     _Key.text: input.text.toJson(),
     _Key.date: input.date.microsecondsSinceEpoch,
   });

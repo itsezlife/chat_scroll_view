@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_dat
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_dto.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_message_preview.dart';
 import 'package:content_model/content_model.dart';
 
 /// The demo backend's account sync DTOs as the sync domain, for the user
@@ -17,7 +18,7 @@ import 'package:content_model/content_model.dart';
 /// | --- | --- |
 /// | a chat's id | `backend.<chat_id>`, the message cache's key of the backend chat |
 /// | a message's row | the message the chat would show, in the cache's body form ([codec]) |
-/// | a preview | the first non-empty line of the message's plain text (the chat list's top: the server's `content_preview`) |
+/// | a preview | the message's body through `ChatMessagePreview` (one line, inline styles kept, a lone sticker named by its emoji); the chat list's top: the server's `content_preview` as words |
 /// | outgoing | the sender is [userId] (a new message: the server's `outgoing`) |
 /// | muted | `muted_until` after [now] |
 /// | avatar version | a hash of the picture's address: a new picture is a new address |
@@ -176,7 +177,7 @@ final class BackendSyncAdapter {
     id: dto.id,
     sender: _senderOf(dto.senderId),
     date: _seconds(dto.createdAt),
-    preview: dto.contentPreview,
+    preview: MessagePreview.text(dto.contentPreview),
     outgoing: dto.senderId == userId,
   );
 
@@ -200,15 +201,11 @@ final class BackendSyncAdapter {
     );
   }
 
-  /// [content]'s first non-empty line of plain text.
-  static String previewOf(String content) {
-    final plain = ChatBodyMarkdown.decode(content).plain;
-    for (final line in plain.split('\n')) {
-      final trimmed = line.trim();
-      if (trimmed.isNotEmpty) return trimmed;
-    }
-    return '';
-  }
+  /// What a chat list row shows of a message of [content]
+  /// ([ChatMessagePreview]: its words as one line, inline styles kept, a
+  /// lone sticker named by its emoji).
+  static MessagePreview previewOf(String content) =>
+      ChatMessagePreview.ofBody(content);
 
   // The sender's name as the backend chat shows it.
   static String _senderOf(int senderId) => 'user$senderId';

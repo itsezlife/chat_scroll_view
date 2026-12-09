@@ -125,8 +125,18 @@ void main() {
         isNot(const SyncUpdate.pinnedOrder([b, a])),
       );
       expect(
-        SyncUpdate.newMessage(a, message(1), preview: 'p', outgoing: true),
-        SyncUpdate.newMessage(a, message(1), preview: 'p', outgoing: true),
+        SyncUpdate.newMessage(
+          a,
+          message(1),
+          preview: MessagePreview.text('p'),
+          outgoing: true,
+        ),
+        SyncUpdate.newMessage(
+          a,
+          message(1),
+          preview: MessagePreview.text('p'),
+          outgoing: true,
+        ),
       );
       expect(
         Difference.complete(const [SyncUpdate.unknown('x')], state),
@@ -139,7 +149,7 @@ void main() {
       final update = SyncUpdate$NewMessage(
         a,
         message(7),
-        preview: 'hello',
+        preview: MessagePreview.text('hello'),
         outgoing: true,
       );
 
@@ -149,14 +159,18 @@ void main() {
           id: 7,
           sender: 's',
           date: DateTime.utc(2026),
-          preview: 'hello',
+          preview: MessagePreview.text('hello'),
           outgoing: true,
         ),
       );
     });
 
     test('keep user content out of their text forms', () {
-      final update = SyncUpdate.newMessage(a, message(1), preview: 'secret');
+      final update = SyncUpdate.newMessage(
+        a,
+        message(1),
+        preview: MessagePreview.text('secret'),
+      );
 
       expect(update.toString(), isNot(contains('secret')));
     });

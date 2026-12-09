@@ -38,7 +38,9 @@ void main() {
     );
     await tester.pump();
     final ada = ChatListScreen.demoEntries[1];
-    expect(find.text(ada.preview), findsOneWidget);
+    // Ada's history ends with a sticker: the row names it by its emoji, then
+    // the word for a sticker in the app's strings.
+    expect(find.textContaining('❤️ ', findRichText: true), findsOneWidget);
 
     sync.log!.postPeer(ada.id, body: 'Are you there?');
     await tester.runAsync(
@@ -46,7 +48,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Are you there?'), findsOneWidget);
+    expect(find.text('Are you there?', findRichText: true), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(ValueKey<Object>(CachedChatId(ada.id))),

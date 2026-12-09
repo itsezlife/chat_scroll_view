@@ -16,11 +16,13 @@ import 'package:chat_scroll_view_example/src/feature/initialization/dependencies
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart'
     show AttachPicker;
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
@@ -184,6 +186,10 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           chatList: _dependencies.accountSync?.chatList,
           unsentStatusOf: _dependencies.outbox.unsentStatusOf,
           unsentChanges: _dependencies.outbox.unsentChanges,
+          // The demo server's log carries pins; a backend has no pin
+          // command yet.
+          isPinned: _dependencies.accountSync?.log?.isPinned,
+          setPinned: _dependencies.accountSync?.log?.setPinned,
           connection: _dependencies.connection.status,
           settings: () => SettingsPage.route(
             largeEmoji: _dependencies.largeEmoji,
@@ -225,7 +231,11 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       dependencies: _dependencies,
       dataSourceLoader:
           widget.chatDataSourceLoader ??
-          widget.chatDataSourceFor?.call(_dependencies, chatId ?? _startChatId),
+          widget.chatDataSourceFor?.call(
+            _dependencies,
+            chatId ?? _startChatId,
+          ) ??
+          _demoChatLoader(chatId),
       softKeyboard: widget.softKeyboard,
       presentationPolicy: widget.presentationPolicy,
       kind: kind,
@@ -235,6 +245,19 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       avatarColor: avatarColor ?? WidgetChatScreen.defaultAvatarColor,
       attachPicker: widget.attachPicker,
     ),
+  );
+}
+
+// The history of a demo chat of the list ([DemoChatHistory]): its own
+// closing messages after the shared comments and media, Saved Messages the
+// user's own. Null for the demo's lone chat, which keeps the screen's own
+// loader.
+ChatDataSourceLoader? _demoChatLoader(String? chatId) {
+  if (chatId == null || chatId == 'chat') return null;
+  return () async => CommentsDataSource.demoChat(
+    await CommentsDataSource.readManifest(),
+    DemoChatHistory.of(chatId, user: DemoOutbox.defaultSender),
+    tailMedia: DemoMediaMessages.all,
   );
 }
 

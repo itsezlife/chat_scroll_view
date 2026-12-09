@@ -165,7 +165,7 @@ void main() {
         SyncUpdate.newMessage(
           chat,
           row(120),
-          preview: 'hi',
+          preview: MessagePreview.text('hi'),
           outgoing: true,
           clientMessageId: 'm1',
         ),

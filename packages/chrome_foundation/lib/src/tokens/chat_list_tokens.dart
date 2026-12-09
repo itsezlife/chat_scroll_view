@@ -18,6 +18,7 @@ final class ChatListTokens {
     required this.title,
     required this.preview,
     required this.senderPrefix,
+    required this.mediaText,
     required this.draft,
     required this.date,
     required this.dateCounted,
@@ -57,6 +58,7 @@ final class ChatListTokens {
           title: palette.onSurface,
           preview: palette.onSurfaceMuted,
           senderPrefix: palette.accent,
+          mediaText: palette.accent,
           draft: palette.destructive,
           date: palette.onSurfaceMuted,
           dateCounted: palette.accent,
@@ -83,6 +85,7 @@ final class ChatListTokens {
     title: const Color(0xFF1A1D21),
     preview: const Color(0xFF8E9091),
     senderPrefix: const Color(0xFF298ACF),
+    mediaText: const Color(0xFF298ACF),
     draft: const Color(0xFFDD4B39),
     date: const Color(0xFF848688),
     dateCounted: const Color(0xFF298ACF),
@@ -136,6 +139,9 @@ final class ChatListTokens {
 
   /// The sender's name before the text in a group ("Name:", "You:").
   final Color senderPrefix;
+
+  /// A preview's media name ("Photo", "3 media") and a service line.
+  final Color mediaText;
 
   /// The "Draft:" prefix.
   final Color draft;
@@ -204,6 +210,7 @@ final class ChatListTokens {
     Color? title,
     Color? preview,
     Color? senderPrefix,
+    Color? mediaText,
     Color? draft,
     Color? date,
     Color? dateCounted,
@@ -227,6 +234,7 @@ final class ChatListTokens {
     title: title ?? this.title,
     preview: preview ?? this.preview,
     senderPrefix: senderPrefix ?? this.senderPrefix,
+    mediaText: mediaText ?? this.mediaText,
     draft: draft ?? this.draft,
     date: date ?? this.date,
     dateCounted: dateCounted ?? this.dateCounted,
@@ -261,6 +269,7 @@ final class ChatListTokens {
       title: c(a.title, b.title),
       preview: c(a.preview, b.preview),
       senderPrefix: c(a.senderPrefix, b.senderPrefix),
+      mediaText: c(a.mediaText, b.mediaText),
       draft: c(a.draft, b.draft),
       date: c(a.date, b.date),
       dateCounted: c(a.dateCounted, b.dateCounted),
@@ -287,6 +296,7 @@ final class ChatListTokens {
     title,
     preview,
     senderPrefix,
+    mediaText,
     draft,
     date,
     dateCounted,

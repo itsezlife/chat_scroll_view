@@ -48,12 +48,11 @@ void main() {
           DemoSyncChat(
             id: id,
             title: id,
-            preview: 'shipped',
+            shippedCount: _history,
             date: DateTime.utc(2026),
           ),
       ],
       user: 'Hixie',
-      shippedCount: _history,
       latency: Duration.zero,
     );
     sync = AccountSync(
@@ -96,7 +95,7 @@ void main() {
     expect(source.newestKnownId, _history);
     expect(source.getMessage(_history)!.sender, DemoChatServer.peerName);
     expect(summaryOf(_chat).unreadCount, 1);
-    expect(summaryOf(_chat).topMessage?.preview, 'hello');
+    expect(summaryOf(_chat).topMessage?.preview, MessagePreview.text('hello'));
   });
 
   test('the echo of the user\'s own send adds no twin', () async {

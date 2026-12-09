@@ -8,7 +8,7 @@ void main() {
     id: id,
     sender: 'u',
     date: at(minute),
-    preview: 'p',
+    preview: MessagePreview.text('p'),
     outgoing: false,
   );
 
@@ -108,7 +108,7 @@ void main() {
           id: 1,
           sender: 'u',
           date: at(30).toLocal(),
-          preview: 'p',
+          preview: MessagePreview.text('p'),
           outgoing: false,
         ),
       );
@@ -177,7 +177,7 @@ void main() {
           id: 1,
           sender: 'u',
           date: at(1),
-          preview: 'secret preview',
+          preview: MessagePreview.text('secret preview'),
           outgoing: false,
         ),
       );

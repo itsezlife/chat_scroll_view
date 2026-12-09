@@ -1,5 +1,6 @@
 import 'package:content_model/src/data/message_cache.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
+import 'package:content_model/src/sync/message_preview.dart';
 import 'package:content_model/src/value_equality.dart';
 import 'package:meta/meta.dart';
 
@@ -11,8 +12,8 @@ import 'package:meta/meta.dart';
 /// every client knows them.
 @immutable
 sealed class SyncUpdate {
-  /// A message [message] arrived in [chat]. [preview] is its text as one
-  /// line for the chat list (the adapter makes it: only it reads the body);
+  /// A message [message] arrived in [chat]. [preview] is what the chat
+  /// list shows of it (the adapter makes it: only it reads the body);
   /// [outgoing] when the user sent it, from this device or another, and
   /// then [clientMessageId] is the sending device's id of it when known
   /// (a send's echo); [mentionsMe] when it mentions the user;
@@ -21,7 +22,7 @@ sealed class SyncUpdate {
   const factory SyncUpdate.newMessage(
     CachedChatId chat,
     CachedMessage message, {
-    required String preview,
+    required MessagePreview preview,
     bool outgoing,
     String? clientMessageId,
     bool mentionsMe,
@@ -33,7 +34,7 @@ sealed class SyncUpdate {
   const factory SyncUpdate.editMessage(
     CachedChatId chat,
     CachedMessage message, {
-    required String preview,
+    required MessagePreview preview,
   }) = SyncUpdate$EditMessage;
 
   /// The messages [ids] of [chat] were deleted. When the chat's top message
@@ -109,8 +110,8 @@ final class SyncUpdate$NewMessage extends SyncUpdate {
   /// The message's row.
   final CachedMessage message;
 
-  /// Its text as one line.
-  final String preview;
+  /// What the chat list shows of it.
+  final MessagePreview preview;
 
   /// Whether the user sent it.
   final bool outgoing;
@@ -171,8 +172,8 @@ final class SyncUpdate$EditMessage extends SyncUpdate {
   /// The message's row as it is now.
   final CachedMessage message;
 
-  /// Its text as one line.
-  final String preview;
+  /// What the chat list shows of it.
+  final MessagePreview preview;
 
   @override
   bool operator ==(Object other) =>

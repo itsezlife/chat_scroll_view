@@ -1,0 +1,262 @@
+import 'package:content_model/content_model.dart';
+import 'package:test/test.dart';
+
+void main() {
+  const sticker = ContentKey.document('pack:duck');
+  const gif = ContentKey.document('gifs:bars');
+  const custom = ContentKey.document('emoji:smile');
+  const packed = ContentKey.document('pack:heart');
+  ContentDescriptor? describe(ContentKey key) => switch (key) {
+    _ when key == sticker => ContentDescriptor(
+      key: key,
+      semanticKind: SemanticKind.sticker,
+    ),
+    _ when key == packed => ContentDescriptor(
+      key: key,
+      semanticKind: SemanticKind.sticker,
+      emoji: '❤️',
+    ),
+    _ when key == gif => ContentDescriptor(
+      key: key,
+      semanticKind: SemanticKind.gif,
+    ),
+    _ when key == custom => ContentDescriptor(
+      key: key,
+      semanticKind: SemanticKind.customEmoji,
+    ),
+    _ => null,
+  };
+  const photo = ContentKey.document('photo:1');
+  const clip = ContentKey.document('video:1');
+  const doc = ContentKey.document('file:1');
+  MediaItem item(
+    ContentKey key,
+    MediaItemKind kind, {
+    String? name,
+    bool spoiler = false,
+  }) => MediaItem(
+    id: MediaItemId(key.encoded),
+    descriptor: ContentDescriptor(key: key, fileName: name),
+    kind: kind,
+    spoiler: spoiler,
+  );
+  RichText embed(String alt, ContentKey key) =>
+      RichText(alt, [Entity(0, alt.length, EntityKind.inlineContent(key))]);
+
+  group('MessagePreview.of', () {
+    // One row per kind of message: what the row is told it is.
+    final table =
+        <
+          ({
+            String name,
+            RichText body,
+            List<MediaItem> media,
+            MessagePreview expected,
+          })
+        >[
+          (
+            name: 'words, blanks folded',
+            body: const RichText.plain('Hello\n\n  there '),
+            media: const [],
+            expected: const MessagePreview(text: RichText.plain('Hello there')),
+          ),
+          (
+            name: 'a sticker, its alt an emoji',
+            body: embed('🦆', sticker),
+            media: const [],
+            expected: const MessagePreview(
+              kind: MessagePreviewKind.sticker,
+              emoji: '🦆',
+            ),
+          ),
+          (
+            name: "a sticker, its pack's emoji over a name alt",
+            body: embed('utya_duck 4', packed),
+            media: const [],
+            expected: const MessagePreview(
+              kind: MessagePreviewKind.sticker,
+              emoji: '❤️',
+            ),
+          ),
+          (
+            name: 'a sticker, its alt a name',
+            body: embed('utya_duck 4', sticker),
+            media: const [],
+            expected: const MessagePreview(kind: MessagePreviewKind.sticker),
+          ),
+          (
+            name: 'a GIF sent from the panel',
+            body: embed('gif', gif),
+            media: const [],
+            expected: const MessagePreview(
+              kind: MessagePreviewKind.gif,
+              thumbs: [MessagePreviewThumb(gif, plays: true)],
+            ),
+          ),
+          (
+            name: 'a custom emoji is words',
+            body: embed('😀', custom),
+            media: const [],
+            expected: MessagePreview(text: embed('😀', custom)),
+          ),
+          (
+            name: 'a photo',
+            body: RichText.empty,
+            media: [item(photo, MediaItemKind.photo)],
+            expected: const MessagePreview(
+              kind: MessagePreviewKind.photo,
+              thumbs: [MessagePreviewThumb(photo)],
+            ),
+          ),
+          (
+            name: 'a photo with a caption',
+            body: const RichText.plain('At noon'),
+            media: [item(photo, MediaItemKind.photo, spoiler: true)],
+            expected: const MessagePreview(
+              kind: MessagePreviewKind.photo,
+              text: RichText.plain('At noon'),
+              thumbs: [MessagePreviewThumb(photo, spoiler: true)],
+            ),
+          ),
+          (
+            name: 'a video',
+            body: RichText.empty,
+            media: [item(clip, MediaItemKind.video)],
+            expected: const MessagePreview(
+              kind: MessagePreviewKind.video,
+              thumbs: [MessagePreviewThumb(clip, plays: true)],
+            ),
+          ),
+          (
+            name: 'a GIF attached',
+            body: RichText.empty,
+            media: [item(clip, MediaItemKind.animation)],
+            expected: const MessagePreview(
+              kind: MessagePreviewKind.gif,
+              thumbs: [MessagePreviewThumb(clip, plays: true)],
+            ),
+          ),
+          (
+            name: 'a file, named',
+            body: RichText.empty,
+            media: [item(doc, MediaItemKind.file, name: 'report.pdf')],
+            expected: const MessagePreview(
+              kind: MessagePreviewKind.file,
+              fileName: 'report.pdf',
+            ),
+          ),
+          (
+            name: 'an album of four photos, three thumbs',
+            body: RichText.empty,
+            media: [
+              item(photo, MediaItemKind.photo),
+              item(clip, MediaItemKind.photo),
+              item(gif, MediaItemKind.photo),
+              item(doc, MediaItemKind.photo),
+            ],
+            expected: const MessagePreview(
+              kind: MessagePreviewKind.photo,
+              count: 4,
+              thumbs: [
+                MessagePreviewThumb(photo),
+                MessagePreviewThumb(clip),
+                MessagePreviewThumb(gif),
+              ],
+            ),
+          ),
+          (
+            name: 'a mixed album with a caption',
+            body: const RichText.plain('Three'),
+            media: [
+              item(photo, MediaItemKind.photo),
+              item(clip, MediaItemKind.video),
+              item(doc, MediaItemKind.file, name: 'a.pdf'),
+            ],
+            expected: const MessagePreview(
+              kind: MessagePreviewKind.media,
+              count: 3,
+              text: RichText.plain('Three'),
+              thumbs: [
+                MessagePreviewThumb(photo),
+                MessagePreviewThumb(clip, plays: true),
+              ],
+            ),
+          ),
+        ];
+    for (final row in table) {
+      test(row.name, () {
+        expect(
+          MessagePreview.of(row.body, media: row.media, describe: describe),
+          row.expected,
+        );
+      });
+    }
+
+    test('a service line keeps its words and drops the media', () {
+      expect(
+        MessagePreview.of(
+          const RichText.plain('Ann joined'),
+          media: [item(photo, MediaItemKind.photo)],
+          service: true,
+        ),
+        const MessagePreview(
+          kind: MessagePreviewKind.service,
+          text: RichText.plain('Ann joined'),
+        ),
+      );
+    });
+
+    test('without a describe a lone document is words', () {
+      expect(
+        MessagePreview.of(embed('🦆', sticker)).kind,
+        MessagePreviewKind.text,
+      );
+    });
+  });
+
+  group('MessagePreview.oneLine', () {
+    test('keeps inline entities where they land after the blanks fold', () {
+      final text = RichText('a\n\nsecret  b', const [
+        Entity(0, 1, EntityKind.bold),
+        Entity(3, 6, EntityKind.spoiler),
+      ]);
+      final line = MessagePreview.oneLine(text);
+      expect(line.plain, 'a secret b');
+      expect(line.entities, [
+        const Entity(0, 1, EntityKind.bold),
+        const Entity(2, 6, EntityKind.spoiler),
+      ]);
+    });
+
+    test('drops block entities and keeps their text', () {
+      final text = RichText('one\ntwo', const [
+        Entity(0, 7, EntityKind.codeBlock()),
+      ]);
+      final line = MessagePreview.oneLine(text);
+      expect(line.plain, 'one two');
+      expect(line.entities, isEmpty);
+    });
+
+    test('cuts at the limit, never inside a surrogate pair', () {
+      final long = '${'x' * (MessagePreview.maxLength - 1)}😀tail';
+      final line = MessagePreview.oneLine(RichText.plain(long)).plain;
+      expect(line.length, MessagePreview.maxLength - 1);
+    });
+
+    test('a link and a mention stay', () {
+      final text = RichText('see @ann at x.io', const [
+        Entity(4, 4, EntityKind.mention('1')),
+        Entity(12, 4, EntityKind.link('https://x.io')),
+      ]);
+      expect(MessagePreview.oneLine(text).entities, hasLength(2));
+    });
+  });
+
+  test('an unknown stored kind reads as words', () {
+    expect(MessagePreviewKind.fromValue('hologram'), MessagePreviewKind.text);
+    expect(
+      MessagePreviewKind.fromValue('round_video'),
+      MessagePreviewKind.roundVideo,
+    );
+  });
+}

@@ -1,21 +1,25 @@
-import 'dart:async';
-
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show
+        ChatDeliveryMark,
+        ChatListController,
+        ChatListDataSource,
+        ChatListMotion,
+        ChatListPaging,
+        ChatListPaging$Failed,
+        ChatListRow;
 import 'package:chat_ui/src/chat_list/chat_avatar.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
-import 'package:chat_ui/src/chat_list/chat_list_controller.dart';
 import 'package:chat_ui/src/chat_list/chat_list_date.dart';
-import 'package:chat_ui/src/chat_list/chat_list_motion.dart';
-import 'package:chat_ui/src/chat_list/chat_list_open_guard.dart';
-import 'package:chat_ui/src/chat_list/chat_list_row.dart';
 import 'package:chat_ui/src/chat_list/chat_list_row_cell.dart';
-import 'package:chat_ui/src/chat_list/chat_list_state.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
+import 'package:mpx_core/mpx_core.dart' show PlaybackClock, PlaybackPauseLayer;
 
 /// Builds one chat's row: [cell] is the row the list would show, [onTap]
-/// opens the chat through the list's guard. A host wraps [cell] (a pick's
-/// check, a swipe) or returns its own; a row's height is the list's.
+/// is the controller's tap on it. A host wraps [cell] (a swipe) or returns
+/// its own; a row's height is the list's.
 typedef ChatListCellBuilder =
     Widget Function(
       BuildContext context,
@@ -28,27 +32,33 @@ typedef ChatListCellBuilder =
 /// one that failed), or null to read it from the summary.
 typedef ChatDeliveryOf = ChatDeliveryMark? Function(ChatSummary summary);
 
-/// The chat list's skin over a [ChatListController]: the folder's chats in
-/// order, the archive row above them in the main folder, the next page
-/// asked as the end comes near, and a retry row when a page failed.
+/// The chat list's skin over a [ChatListDataSource] and a
+/// [ChatListController]: the folder's chats in order, the archive row above
+/// them in the main folder, the next page asked as the end comes near, and a
+/// retry row when a page failed.
 ///
 /// Rows move as the order changes ([ChatListMotion]: a row slides to its
 /// new place, removed rows stay under the ones sliding over them); a folder
 /// switch shows the new folder at once. Every row has the same height, the
 /// cell style's under the ambient text scale.
 ///
-/// Taps open one chat at a time ([ChatListOpenGuard]): [onOpen] answering
-/// the pushed route's future keeps the other rows from opening until it
-/// completes.
+/// A tap is the controller's ([ChatListController.activate]: opens, one at
+/// a time, or toggles while selecting), a long press selects
+/// ([ChatListController.hold]). The view keeps the controller's offset as
+/// the user scrolls and carries out its jumps and scrolls to the top, and
+/// reports whether the list moves. While it moves, what plays in the rows
+/// (inline emoji, thumbs) pauses: the view holds the
+/// [PlaybackPauseLayer.fastScroll] layer of the content scope's clock from
+/// a scroll's start to its end, so the frames go to the scroll.
 ///
 /// Wants a `ChromeThemeScope` (chat list tokens), a `ChromeStringsScope`
-/// (chat list strings) and a `ChromeTextRoot` above it.
+/// (chat list strings) and a `ChromeTextRoot` above it; a
+/// `ContentAssetProvider` draws pictures and inline emoji.
 class ChatListView extends StatefulWidget {
-  /// The list of [controller]'s chats, opening one with [onOpen].
+  /// The list of [dataSource]'s chats under [controller].
   const ChatListView({
+    required this.dataSource,
     required this.controller,
-    required this.onOpen,
-    this.onOpenArchive,
     this.style = ChatListCellStyle.$Android,
     this.cellBuilder,
     this.avatarBuilder,
@@ -56,20 +66,17 @@ class ChatListView extends StatefulWidget {
     this.dateText = ChatListDateForm.text,
     this.now = DateTime.now,
     this.emptyBuilder,
-    this.scrollController,
     this.loadAhead = 10,
     this.padding = EdgeInsets.zero,
+    this.archiveRow = true,
     super.key,
   });
 
-  /// The chats shown.
+  /// The chats.
+  final ChatListDataSource dataSource;
+
+  /// The folder, opening, selection and scrolling.
   final ChatListController controller;
-
-  /// Opens a chat; a future keeps the rows guarded until it completes.
-  final FutureOr<void> Function(ChatSummary chat) onOpen;
-
-  /// Opens the archive; null hides the archive row.
-  final FutureOr<void> Function()? onOpenArchive;
 
   /// The rows' look.
   final ChatListCellStyle style;
@@ -93,15 +100,16 @@ class ChatListView extends StatefulWidget {
   /// for nothing.
   final WidgetBuilder? emptyBuilder;
 
-  /// The list's scroll controller.
-  final ScrollController? scrollController;
-
   /// How many rows before the end the next page is asked.
   final int loadAhead;
 
   /// Room kept around the rows inside the scroll view: a host's glass
   /// header and the safe insets, which the rows scroll under.
   final EdgeInsets padding;
+
+  /// Whether the main folder shows the archive row when the archive has
+  /// chats and the controller opens it.
+  final bool archiveRow;
 
   @override
   State<ChatListView> createState() => _ChatListViewState();
@@ -116,34 +124,65 @@ final class _ArchiveRowKey {
 
 class _ChatListViewState extends State<ChatListView>
     with SingleTickerProviderStateMixin {
-  final ChatListOpenGuard _guard = ChatListOpenGuard();
   late final AnimationController _progress = AnimationController(
     vsync: this,
     duration: ChatListMotion.duration,
     value: 1,
   )..addStatusListener(_onProgressStatus);
   late final ChatListMotion<Object> _motion;
+  late ScrollController _scroll;
   late List<Object> _keys;
   late Map<Object, Object> _items;
   late ChatFolder _folder;
+  PlaybackClock? _clock;
+  bool _pausing = false;
 
-  ChatListStateEntity get _data => widget.controller.state.data;
+  ChatListDataSource get _data => widget.dataSource;
+  ChatListController get _controller => widget.controller;
 
   @override
   void initState() {
     super.initState();
-    _take(_data);
+    _take();
     _motion = ChatListMotion(keys: _keys);
-    widget.controller.addListener(_onState);
+    _scroll = _newScroll();
+    _follow(_data, _controller);
+  }
+
+  ScrollController _newScroll() =>
+      ScrollController(initialScrollOffset: _controller.offset)
+        ..addListener(_onScrolled);
+
+  void _follow(ChatListDataSource data, ChatListController controller) {
+    data
+      ..addChatsListener(_onChats)
+      ..addPagingListener(_onPaging);
+    controller
+      ..addFolderListener(_onFolder)
+      ..addSelectionListener(_onSelection)
+      ..addJumpListener(_onJump)
+      ..addScrollToTopListener(_onTop);
+  }
+
+  void _unfollow(ChatListDataSource data, ChatListController controller) {
+    data
+      ..removeChatsListener(_onChats)
+      ..removePagingListener(_onPaging);
+    controller
+      ..removeFolderListener(_onFolder)
+      ..removeSelectionListener(_onSelection)
+      ..removeJumpListener(_onJump)
+      ..removeScrollToTopListener(_onTop);
   }
 
   @override
   void didUpdateWidget(ChatListView oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.controller, widget.controller)) {
-      oldWidget.controller.removeListener(_onState);
-      widget.controller.addListener(_onState);
-      _take(_data);
+    if (!identical(oldWidget.controller, widget.controller) ||
+        !identical(oldWidget.dataSource, widget.dataSource)) {
+      _unfollow(oldWidget.dataSource, oldWidget.controller);
+      _follow(widget.dataSource, widget.controller);
+      _take();
       _motion.reset(_keys);
     }
   }
@@ -154,44 +193,97 @@ class _ChatListViewState extends State<ChatListView>
     _progress.duration = ChromeMotionScope.of(
       context,
     ).speed.scale(ChatListMotion.duration);
+    final clock = ContentAssetProvider.maybeOf(context)?.clock;
+    if (!identical(clock, _clock)) {
+      _setPausing(paused: false);
+      _clock = clock;
+    }
   }
 
   @override
   void dispose() {
-    widget.controller.removeListener(_onState);
+    _setPausing(paused: false);
+    _controller.reportScrolling(scrolling: false);
+    _unfollow(_data, _controller);
+    _scroll.dispose();
     _progress.dispose();
     super.dispose();
   }
 
-  bool _showsArchive(ChatListStateEntity data) =>
-      widget.onOpenArchive != null && data.showsArchive;
+  bool get _showsArchive =>
+      widget.archiveRow &&
+      _controller.onOpenArchive != null &&
+      _controller.folder == ChatFolder.main &&
+      _data.chatsIn(ChatFolder.archive).isNotEmpty;
 
   // The rows' keys and items: the archive row first when it shows.
-  void _take(ChatListStateEntity data) {
-    _folder = data.folder;
-    _keys = [
-      if (_showsArchive(data)) _archiveKey,
-      for (final chat in data.chats) chat.chat,
-    ];
+  void _take() {
+    _folder = _controller.folder;
+    final chats = _data.chatsIn(_folder);
+    final archive = _showsArchive;
+    _keys = [if (archive) _archiveKey, for (final chat in chats) chat.chat];
     _items = {
-      if (_showsArchive(data)) _archiveKey: data.archived,
-      for (final chat in data.chats) chat.chat: chat,
+      if (archive) _archiveKey: _data.chatsIn(ChatFolder.archive),
+      for (final chat in chats) chat.chat: chat,
     };
   }
 
-  void _onState() {
-    final data = _data;
+  void _onChats(List<ChatSummary> chats) {
+    _controller.retainSelected({for (final chat in chats) chat.chat});
     final oldItems = _items;
-    final folderChanged = data.folder != _folder;
     final t = ChatListMotion.curve.transform(_progress.value);
-    _take(data);
-    if (folderChanged) {
-      _progress.value = 1;
-      _motion.reset(_keys);
-    } else if (_motion.change(_keys, t, itemOf: (key) => oldItems[key]!)) {
+    _take();
+    if (_motion.change(_keys, t, itemOf: (key) => oldItems[key]!)) {
       _progress.forward(from: 0);
     }
     setState(() {});
+  }
+
+  void _onFolder(ChatFolder _) {
+    _take();
+    _progress.value = 1;
+    _motion.reset(_keys);
+    setState(() {});
+  }
+
+  void _onPaging(ChatListPaging _) => setState(() {});
+
+  void _onSelection(Set<CachedChatId> _) => setState(() {});
+
+  void _onJump(double pixels) {
+    if (_scroll.hasClients) _scroll.jumpTo(pixels);
+  }
+
+  void _onTop() {
+    if (!_scroll.hasClients) return;
+    _scroll.animateTo(
+      0,
+      duration: const Duration(milliseconds: 250),
+      curve: Curves.easeOutCubic,
+    );
+  }
+
+  void _onScrolled() => _controller.correctOffset(_scroll.offset);
+
+  bool _onScrollNotification(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    switch (notification) {
+      case ScrollStartNotification():
+        _controller.reportScrolling(scrolling: true);
+        _setPausing(paused: true);
+      case ScrollEndNotification():
+        _controller.reportScrolling(scrolling: false);
+        _setPausing(paused: false);
+      default:
+        break;
+    }
+    return false;
+  }
+
+  void _setPausing({required bool paused}) {
+    if (_pausing == paused) return;
+    _pausing = paused;
+    _clock?.setPaused(PlaybackPauseLayer.fastScroll, paused: paused);
   }
 
   void _onProgressStatus(AnimationStatus status) {
@@ -199,20 +291,11 @@ class _ChatListViewState extends State<ChatListView>
     setState(_motion.settle);
   }
 
-  void _open(ChatSummary chat) => _guard.run(() => widget.onOpen(chat));
-
-  void _openArchive() {
-    if (widget.onOpenArchive case final open?) _guard.run(open);
-  }
-
   void _askMore(int index, int count) {
-    final state = widget.controller.state;
-    if (index < count - widget.loadAhead || !state.canLoadMore) return;
-    if (state.isFailed) return;
+    if (index < count - widget.loadAhead || !_data.hasMore) return;
+    if (_data.paging != const ChatListPaging.idle()) return;
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final now = widget.controller.state;
-      if (now.canLoadMore && !now.isFailed) widget.controller.loadMore();
+      if (mounted) _data.loadMore();
     });
   }
 
@@ -229,7 +312,7 @@ class _ChatListViewState extends State<ChatListView>
           delivery: widget.deliveryOf?.call(chat),
           drafts: widget.style.drafts,
         );
-        void onTap() => _open(chat);
+        void onTap() => _controller.activate(chat);
         final cell = ChatListRowCell(
           row: row,
           now: now,
@@ -237,7 +320,9 @@ class _ChatListViewState extends State<ChatListView>
           growth: growth,
           dateText: widget.dateText,
           avatarBuilder: widget.avatarBuilder,
+          selected: _controller.selected.contains(chat.chat),
           onTap: onTap,
+          onLongPress: () => _controller.hold(chat),
         );
         return switch (widget.cellBuilder) {
           final build? => build(context, row, onTap, cell),
@@ -250,7 +335,7 @@ class _ChatListViewState extends State<ChatListView>
           style: widget.style,
           growth: growth,
           dateText: widget.dateText,
-          onTap: _openArchive,
+          onTap: _controller.openArchive,
         );
       default:
         throw StateError('A chat list row of ${item.runtimeType}');
@@ -259,8 +344,10 @@ class _ChatListViewState extends State<ChatListView>
 
   @override
   Widget build(BuildContext context) {
-    final state = widget.controller.state;
-    final data = state.data;
+    final failed = switch (_data.paging) {
+      ChatListPaging$Failed() => true,
+      _ => false,
+    };
     final tokens = ChromeThemeScope.chatListOf(context);
     final growth = widget.style.growthFor(
       MediaQuery.textScalerOf(context),
@@ -268,93 +355,94 @@ class _ChatListViewState extends State<ChatListView>
     );
     final extent = widget.style.extentWith(growth);
     final now = widget.now();
-    if (data.loaded && _keys.isEmpty && !_motion.moving && !state.isFailed) {
+    if (_data.loaded && _keys.isEmpty && !_motion.moving && !failed) {
       if (widget.emptyBuilder case final empty?) {
         return ColoredBox(color: tokens.background, child: empty(context));
       }
     }
     return ColoredBox(
       color: tokens.background,
-      child: AnimatedBuilder(
-        animation: _progress,
-        builder: (context, _) {
-          final t = ChatListMotion.curve.transform(_progress.value);
-          final slots = _motion.slotsFor(_keys.length);
-          return CustomScrollView(
-            controller: widget.scrollController,
-            slivers: [
-              SliverPadding(
-                padding: widget.padding.copyWith(bottom: 0),
-                sliver: SliverFixedExtentList(
-                  itemExtent: extent,
-                  delegate: SliverChildBuilderDelegate(
-                    (context, index) {
-                      _askMore(index, _keys.length);
-                      final ghosts = _motion.ghostsAt(index);
-                      final key = index < _keys.length ? _keys[index] : null;
-                      return Stack(
-                        key: switch (key) {
-                          final key? => ValueKey<Object>(key),
-                          null => null,
-                        },
-                        clipBehavior: Clip.none,
-                        children: [
-                          for (final ghost in ghosts)
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              top: (ghost.slot - index) * extent,
-                              height: extent,
-                              child: IgnorePointer(
-                                child: ExcludeSemantics(
-                                  child: _rowOf(
-                                    context,
-                                    ghost.item,
-                                    now,
-                                    growth,
+      child: NotificationListener<ScrollNotification>(
+        onNotification: _onScrollNotification,
+        child: AnimatedBuilder(
+          animation: _progress,
+          builder: (context, _) {
+            final t = ChatListMotion.curve.transform(_progress.value);
+            final slots = _motion.slotsFor(_keys.length);
+            return CustomScrollView(
+              controller: _scroll,
+              slivers: [
+                SliverPadding(
+                  padding: widget.padding.copyWith(bottom: 0),
+                  sliver: SliverFixedExtentList(
+                    itemExtent: extent,
+                    delegate: SliverChildBuilderDelegate(
+                      (context, index) {
+                        _askMore(index, _keys.length);
+                        final ghosts = _motion.ghostsAt(index);
+                        final key = index < _keys.length ? _keys[index] : null;
+                        return Stack(
+                          key: switch (key) {
+                            final key? => ValueKey<Object>(key),
+                            null => null,
+                          },
+                          clipBehavior: Clip.none,
+                          children: [
+                            for (final ghost in ghosts)
+                              Positioned(
+                                left: 0,
+                                right: 0,
+                                top: (ghost.slot - index) * extent,
+                                height: extent,
+                                child: IgnorePointer(
+                                  child: ExcludeSemantics(
+                                    child: _rowOf(
+                                      context,
+                                      ghost.item,
+                                      now,
+                                      growth,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                          if (key != null)
-                            Positioned.fill(
-                              child: Transform.translate(
-                                offset: Offset(
-                                  0,
-                                  _motion.offsetOf(key, t) * extent,
-                                ),
-                                child: Opacity(
-                                  opacity: _motion.opacityOf(key, t),
-                                  child: _rowOf(
-                                    context,
-                                    _items[key]!,
-                                    now,
-                                    growth,
+                            if (key != null)
+                              Positioned.fill(
+                                child: Transform.translate(
+                                  offset: Offset(
+                                    0,
+                                    _motion.offsetOf(key, t) * extent,
+                                  ),
+                                  child: Opacity(
+                                    opacity: _motion.opacityOf(key, t),
+                                    child: _rowOf(
+                                      context,
+                                      _items[key]!,
+                                      now,
+                                      growth,
+                                    ),
                                   ),
                                 ),
                               ),
-                            ),
-                        ],
-                      );
-                    },
-                    childCount: slots,
-                    findChildIndexCallback: (key) => switch (key) {
-                      ValueKey<Object>(:final value) => _indexOf(value),
-                      _ => null,
-                    },
+                          ],
+                        );
+                      },
+                      childCount: slots,
+                      findChildIndexCallback: (key) => switch (key) {
+                        ValueKey<Object>(:final value) => _indexOf(value),
+                        _ => null,
+                      },
+                    ),
                   ),
                 ),
-              ),
-              if (state.isFailed && data.loaded)
+                if (failed && _data.loaded)
+                  SliverToBoxAdapter(child: _RetryRow(onRetry: _data.loadMore)),
                 SliverToBoxAdapter(
-                  child: _RetryRow(onRetry: widget.controller.loadMore),
+                  child: SizedBox(height: widget.padding.bottom),
                 ),
-              SliverToBoxAdapter(
-                child: SizedBox(height: widget.padding.bottom),
-              ),
-            ],
-          );
-        },
+              ],
+            );
+          },
+        ),
       ),
     );
   }

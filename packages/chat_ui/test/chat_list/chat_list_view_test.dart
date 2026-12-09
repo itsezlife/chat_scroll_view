@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -32,16 +33,17 @@ void main() {
       cached: cached,
       server: server,
       pageSize: pageSize,
+      onOpen: (log ?? OpenLog()).open,
+      onOpenArchive: onOpenArchive,
     );
     addTearDown(rig.dispose);
     rig.source.unreachable = unreachable;
-    unawaited(rig.controller.load());
+    unawaited(rig.data.load());
     await tester.pumpWidget(
       chatListHost(
         ChatListView(
+          dataSource: rig.data,
           controller: rig.controller,
-          onOpen: (log ?? OpenLog()).open,
-          onOpenArchive: onOpenArchive,
           cellBuilder: cellBuilder,
           deliveryOf: deliveryOf,
           avatarBuilder: avatarBuilder,
@@ -223,7 +225,11 @@ void main() {
       final third = tester.getTopLeft(find.text('Chat 3')).dy;
 
       rig.source.append([
-        SyncUpdate.newMessage(chatId(3), message(30), preview: 'up'),
+        SyncUpdate.newMessage(
+          chatId(3),
+          message(30),
+          preview: MessagePreview.text('up'),
+        ),
       ]);
       await tester.pump();
       await tester.pump();
@@ -339,7 +345,7 @@ void main() {
         await tester.pumpAndSettle();
       }
       expect(rig.order, hasLength(60));
-      expect(rig.controller.state.data.hasMore, isFalse);
+      expect(rig.data.hasMore, isFalse);
     });
 
     testWidgets('a failed page shows the retry row, which asks again', (
@@ -351,7 +357,7 @@ void main() {
         unreachable: true,
       );
       await tester.pumpAndSettle();
-      expect(rig.controller.state.isFailed, isTrue);
+      expect(rig.data.paging, isA<ChatListPaging$Failed>());
       final retry = find.text(
         '${strings.chatList.loadMoreFailed}. ${strings.chatList.retry}',
         findRichText: true,
@@ -364,6 +370,54 @@ void main() {
       await tester.pumpAndSettle();
       expect(rig.order, hasLength(4));
       expect(retry, findsNothing);
+    });
+  });
+
+  group('selection and scrolling', () {
+    testWidgets('a long press selects with the check; a tap then toggles', (
+      tester,
+    ) async {
+      final log = OpenLog();
+      final rig = await pumpList(
+        tester,
+        cached: [chat(1), chat(2, ago: 2)],
+        log: log,
+      );
+      await tester.longPress(find.text('Chat 1'));
+      await tester.pumpAndSettle();
+      expect(rig.controller.selected, {chatId(1)});
+      expect(find.byType(ChatListSelectedCheck), findsNWidgets(2));
+      await tester.tap(find.text('Chat 2'));
+      await tester.pump();
+      expect(rig.controller.selected, {chatId(1), chatId(2)});
+      expect(log.opened, isEmpty);
+    });
+
+    testWidgets('the list reports moving while dragged, and keeps its '
+        'offset for the next view', (tester) async {
+      final rig = await pumpList(
+        tester,
+        cached: [for (var i = 0; i < 40; i++) chat(i, ago: i + 1)],
+      );
+      final moving = <bool>[];
+      rig.controller.addScrollingListener(moving.add);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.byType(ChatListView)),
+      );
+      for (var i = 0; i < 10; i++) {
+        await gesture.moveBy(const Offset(0, -30));
+        await tester.pump();
+      }
+      expect(rig.controller.scrolling, isTrue);
+      final position = tester
+          .state<ScrollableState>(find.byType(Scrollable).first)
+          .position;
+      expect(position.pixels, greaterThan(0), reason: 'dragged');
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(moving, [true, false]);
+      expect(rig.order, hasLength(40));
+      expect(rig.controller.offset, greaterThan(0));
     });
   });
 

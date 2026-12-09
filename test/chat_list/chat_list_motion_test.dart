@@ -1,6 +1,6 @@
 import 'dart:async';
 
-import 'package:chat_ui/chat_ui.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
