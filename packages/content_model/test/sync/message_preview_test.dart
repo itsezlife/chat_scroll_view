@@ -163,6 +163,34 @@ void main() {
             ),
           ),
           (
+            name: "an album of files: the first one's name, no thumbs",
+            body: RichText.empty,
+            media: [
+              item(doc, MediaItemKind.file, name: 'report.pdf'),
+              item(photo, MediaItemKind.file, name: 'scan.jpg'),
+              item(clip, MediaItemKind.file, name: 'notes.txt'),
+            ],
+            expected: const MessagePreview(
+              kind: MessagePreviewKind.file,
+              count: 3,
+              fileName: 'report.pdf',
+            ),
+          ),
+          (
+            name: 'an album of files with a caption',
+            body: const RichText.plain('the drafts'),
+            media: [
+              item(doc, MediaItemKind.file, name: 'a.pdf'),
+              item(clip, MediaItemKind.file, name: 'b.pdf'),
+            ],
+            expected: const MessagePreview(
+              kind: MessagePreviewKind.file,
+              count: 2,
+              text: RichText.plain('the drafts'),
+              fileName: 'a.pdf',
+            ),
+          ),
+          (
             name: 'an album of four photos, three thumbs',
             body: RichText.empty,
             media: [

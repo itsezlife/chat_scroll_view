@@ -30,8 +30,8 @@ enum MessagePreviewKind {
   /// A sticker; [MessagePreview.emoji] is the emoji it stands for.
   sticker('sticker'),
 
-  /// A file, or several in one album; [MessagePreview.fileName] names a
-  /// lone one.
+  /// A file, or several in one album; [MessagePreview.fileName] names the
+  /// first.
   file('file'),
 
   /// A voice message.
@@ -175,7 +175,8 @@ final class MessagePreview {
   /// | one item, or several of one kind | that kind (a photo, a video, an animation as a GIF, a file), [count] of them; the body is the caption | each picture, up to [maxThumbs] |
   /// | several of more than one kind | [MessagePreviewKind.media] | each picture, up to [maxThumbs] |
   ///
-  /// A file has no thumb. [service] makes the body a service line
+  /// A file has no thumb. [fileName] is the first item's name, so an album
+  /// of files reads as its first file, as one of a single file does. [service] makes the body a service line
   /// ([MessagePreviewKind.service]), whatever else the message holds.
   factory MessagePreview.of(
     RichText body, {
@@ -207,7 +208,7 @@ final class MessagePreview {
               spoiler: item.spoiler,
             ),
       ].take(maxThumbs).toList(growable: false),
-      fileName: media.length == 1 ? media.single.descriptor.fileName : null,
+      fileName: media.first.descriptor.fileName,
     );
   }
 
@@ -224,7 +225,7 @@ final class MessagePreview {
   /// The pictures shown before the text, at most [maxThumbs].
   final List<MessagePreviewThumb> thumbs;
 
-  /// A lone file's name, or null.
+  /// The name of the first item's file, or null.
   final String? fileName;
 
   /// The emoji a sticker stands for, or null.

@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `ChatListPreviewLine`: a poll reads as its question after 📊, and a poll
+  and a song are in the media colour (what the media is, not words someone
+  wrote); an album of files reads as its first file's name.
+
 - `ChatListMediaWarmup`: warms the top messages' media of the list's first
   chats ahead of their rows (each thumb's descriptor told to the pipeline,
   its picture preloaded at the row thumb's size, at preload priority, once

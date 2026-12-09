@@ -6,6 +6,10 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `MessagePreview.of` names the first file of an album of files
+  (`fileName`), as of a single one. Before, a message of two or more files
+  had no name and its row read "File".
+
 - `MessagePreviewThumb.descriptor` (made by `MessagePreviewThumb.of`, and
   by `MessagePreview.of` from each item): what the thumb's item is, as its
   message describes it (form, size, the small preview it carries). A chat

@@ -56,4 +56,39 @@ void main() {
     );
     expect(preview.kind, MessagePreviewKind.service);
   });
+
+  test("a message of several files reads as its first file's name, and "
+      'its thumb carries the descriptor the row draws from', () {
+    final files = UserChatMessage(
+      id: 2,
+      sender: 'Ann',
+      createdAt: DateTime.utc(2026),
+      updatedAt: DateTime.utc(2026),
+      content: '',
+      media: [
+        for (final (index, name) in ['report.pdf', 'notes.txt'].indexed)
+          MediaItem(
+            id: MediaItemId('2.$index'),
+            kind: MediaItemKind.file,
+            descriptor: ContentDescriptor(
+              key: ContentKey.document('file:$index'),
+              fileName: name,
+            ),
+          ),
+      ],
+    );
+    final preview = ChatMessagePreview.of(files);
+    expect(preview.kind, MessagePreviewKind.file);
+    expect(preview.count, 2);
+    expect(preview.fileName, 'report.pdf');
+
+    final photo = ChatMessagePreview.of(
+      DemoMediaMessages.all[1].toMessage(
+        id: 1,
+        sender: 'Ann',
+        time: DateTime.utc(2026),
+      ),
+    );
+    expect(photo.thumbs.single.descriptor?.preview, isNotNull);
+  });
 }
