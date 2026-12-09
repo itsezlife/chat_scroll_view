@@ -1,9 +1,12 @@
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatDeliveryMark, ChatListRow;
 import 'package:chat_ui/src/chat_list/chat_avatar.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
 import 'package:chat_ui/src/chat_list/chat_list_date.dart';
 import 'package:chat_ui/src/chat_list/chat_list_marks.dart';
-import 'package:chat_ui/src/chat_list/chat_list_row.dart';
+import 'package:chat_ui/src/chat_list/chat_list_preview_line.dart';
+import 'package:chat_ui/src/chat_list/chat_list_preview_spans.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
@@ -30,6 +33,8 @@ class ChatListRowCell extends StatelessWidget {
     this.dateText = ChatListDateForm.text,
     this.avatarBuilder,
     this.onTap,
+    this.onLongPress,
+    this.selected = false,
     super.key,
   });
 
@@ -54,23 +59,23 @@ class ChatListRowCell extends StatelessWidget {
   /// What a tap does.
   final VoidCallback? onTap;
 
+  /// What a long press does.
+  final VoidCallback? onLongPress;
+
+  /// Whether the chat is selected: the check over the avatar.
+  final bool selected;
+
   @override
   Widget build(BuildContext context) {
     final strings = ChromeStringsScope.chatListOf(context);
     final tokens = ChromeThemeScope.chatListOf(context);
     final summary = row.summary;
+    final line = ChatListPreviewLine.of(row, strings);
     final use24h = MediaQuery.alwaysUse24HourFormatOf(context);
     final date = switch (row.date) {
       final date? => dateText(strings, date, now, use24h: use24h),
       null => null,
     };
-    final prefix = switch ((row.draft, row.sender)) {
-      (true, _) => (strings.draft, tokens.draft),
-      (false, ChatRowSender$You()) => (strings.you, tokens.senderPrefix),
-      (false, ChatRowSender$Named(:final name)) => (name, tokens.senderPrefix),
-      (false, ChatRowSender$None()) => null,
-    };
-    final text = row.preview.replaceAll('\n', ' ');
     final placeholder = ChatAvatar(
       chat: summary.chat,
       title: summary.title,
@@ -87,40 +92,37 @@ class ChatListRowCell extends StatelessWidget {
     return ChatListCell(
       style: style,
       growth: growth,
-      avatar: switch (avatarBuilder) {
-        final build? => build(
-          context,
-          summary.chat,
-          summary.avatarVersion,
-          placeholder,
-        ),
-        null => placeholder,
-      },
+      avatar: ChatListSelectedCheck(
+        selected: selected,
+        child: switch (avatarBuilder) {
+          final build? => build(
+            context,
+            summary.chat,
+            summary.avatarVersion,
+            placeholder,
+          ),
+          null => placeholder,
+        },
+      ),
       title: summary.title,
       muted: row.muted,
-      preview: TextSpan(
-        children: [
-          if (prefix case (final word, final color))
-            TextSpan(
-              text: '$word: ',
-              style: TextStyle(color: color),
-            ),
-          TextSpan(text: text),
-        ],
+      preview: ChatListPreviewSpans.of(
+        context,
+        line,
+        tokens: tokens,
+        fontSize: style.previewSize,
       ),
       date: date,
       pinned: row.pinned,
       delivery: row.delivery,
       badges: badges,
       onTap: onTap,
+      onLongPress: onLongPress,
       semanticLabel: [
         summary.title,
         if (row.muted) strings.muted,
         if (row.pinned && style.pinnedMark) strings.pinned,
-        switch (prefix) {
-          (final word, _) => '$word: $text',
-          null => text,
-        },
+        line.plainText(),
         ?date,
         if (style.deliveryMarks)
           ?switch (row.delivery) {

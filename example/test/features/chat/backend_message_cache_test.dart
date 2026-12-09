@@ -185,7 +185,7 @@ void main() {
               content: 'live',
             ),
           ),
-          preview: 'live',
+          preview: MessagePreview.text('live'),
         ),
       ]);
       await settle();

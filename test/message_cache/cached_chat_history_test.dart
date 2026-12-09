@@ -381,7 +381,7 @@ void main() {
         SyncUpdate.newMessage(
           chat,
           const _MessageCodec().encode(_Message(71, 'new')),
-          preview: 'new',
+          preview: MessagePreview.text('new'),
         ),
       ]);
       await _settle();
@@ -394,7 +394,7 @@ void main() {
         SyncUpdate.newMessage(
           chat,
           const _MessageCodec().encode(_Message(72, 'newer')),
-          preview: 'newer',
+          preview: MessagePreview.text('newer'),
         ),
       ]);
       await _settle();

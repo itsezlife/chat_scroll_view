@@ -40,6 +40,7 @@ final class LottieSticker implements BundledItem {
     spokenName: spokenName,
     pack: LottieStickerPack.packId,
     preview: PackedPath.outlineOf(outline),
+    emoji: LottieStickerPack._emojis[name],
   );
 
   @override
@@ -77,6 +78,15 @@ abstract final class LottieStickerPack {
   static const String _keyPrefix = 'demo-lottie:';
 
   static const int _pixelSize = 512;
+
+  // The emoji each sticker stands for, as a pack lists one per sticker: what
+  // a chat list row names a sent one by, and the alt text it is sent with.
+  static const Map<String, String> _emojis = {
+    'bounce': '⚽',
+    'dots': '💬',
+    'heart': '❤️',
+    'star': '⭐',
+  };
 
   /// The stickers, in the order the pack shows them. Each has a file in
   /// `assets/lottie_stickers/`; the two are kept by hand. The outlines stand

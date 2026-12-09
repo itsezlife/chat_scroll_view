@@ -28,7 +28,7 @@ ChatSummary _summary(CachedChatId chat, {int top = 1, int unread = 0}) =>
         id: top,
         sender: 'peer',
         date: _at(top),
-        preview: 'p',
+        preview: MessagePreview.text('p'),
         outgoing: false,
       ),
     );
@@ -37,7 +37,7 @@ SyncUpdate _read(int maxId, [CachedChatId chat = _a]) =>
     SyncUpdate.readInbox(chat, maxId: maxId, stillUnread: 0);
 
 SyncUpdate _new(int id, [CachedChatId chat = _a]) =>
-    SyncUpdate.newMessage(chat, _row(id), preview: 'm$id');
+    SyncUpdate.newMessage(chat, _row(id), preview: MessagePreview.text('m$id'));
 
 /// A chat's catch-up server that records what it was asked.
 final class _ChatBoxes implements MessageChangesSource {
@@ -778,7 +778,11 @@ void main() {
         h.source.append([
           _new(5),
           _new(6),
-          SyncUpdate.editMessage(_a, _row(5), preview: 'e'),
+          SyncUpdate.editMessage(
+            _a,
+            _row(5),
+            preview: MessagePreview.text('e'),
+          ),
           const SyncUpdate.deleteMessages(_a, [6]),
           const SyncUpdate.readInbox(_a, maxId: 5, stillUnread: 0),
           const SyncUpdate.readOutbox(_a, maxId: 4),
@@ -811,7 +815,7 @@ void main() {
           SyncUpdate.newMessage(
             _a,
             _row(5),
-            preview: 'm',
+            preview: MessagePreview.text('m'),
             outgoing: true,
             clientMessageId: 'c5',
           ),

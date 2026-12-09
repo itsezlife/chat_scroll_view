@@ -1,5 +1,18 @@
 ## Unreleased
 
+### Chat list engine
+- **ADDED**: the chat list's data and controller, shaped as the chat's
+  (ADR 055): `ChatListDataSource` (the chats in order, folder views, the
+  fetch contract `readCached` / `readPage`, `load` and `loadMore` with a
+  sealed `ChatListPaging`, typed chats and paging listeners) and
+  `SyncChatListDataSource` over `content_model`'s `ChatList`;
+  `ChatListController` (typed listeners for open, folder, selection, jump,
+  scroll to top and scrolling; `activate` and `hold` for a row's tap and
+  long press; the silent `correctOffset`). `ChatListRow`, `ChatListMotion`
+  and `ChatListOpenGuard` moved here from `chat_ui`; `ChatListRow.preview`
+  is a `MessagePreview`, and a group's prefix is left out for a service line
+  or a sender with no name.
+
 ### Sticker messages
 - **CHANGED**: a sticker message (`ChatEmojiBody` with a sticker) shows no
   raster preview: it rises over its outline or nothing, never over a

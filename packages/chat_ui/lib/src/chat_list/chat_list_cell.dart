@@ -1,6 +1,6 @@
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDeliveryMark;
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
 import 'package:chat_ui/src/chat_list/chat_list_marks.dart';
-import 'package:chat_ui/src/chat_list/chat_list_row.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -69,6 +69,7 @@ class ChatListCell extends StatefulWidget {
     this.delivery = ChatDeliveryMark.none,
     this.badges = ChatListBadges.none,
     this.onTap,
+    this.onLongPress,
     super.key,
   });
 
@@ -105,6 +106,9 @@ class ChatListCell extends StatefulWidget {
 
   /// What a tap does; null for a row that does not open.
   final VoidCallback? onTap;
+
+  /// What a long press does (selection); null for none.
+  final VoidCallback? onLongPress;
 
   /// What assistive technology reads.
   final String semanticLabel;
@@ -197,92 +201,96 @@ class _ChatListCellState extends State<ChatListCell> {
       excludeSemantics: true,
       child: ColoredBox(
         color: tokens.background,
-        // The platform's press feedback, under the row's content.
-        child: ChromeInk(
-          color: tokens.pressed,
-          onTap: widget.onTap,
-          behindChild: true,
-          child: SizedBox(
-            height: extent,
-            child: Stack(
-              children: [
-                PositionedDirectional(
-                  start: style.avatarStart,
-                  top: (extent - 1 - style.avatarSize) / 2,
-                  width: style.avatarSize,
-                  height: style.avatarSize,
-                  child: widget.avatar,
-                ),
-                PositionedDirectional(
-                  start: style.textStart,
-                  // The pinned pill reaches 2 past the date's inset.
-                  end: pinned ? style.endInset - 2 : style.endInset,
-                  top: style.titleTop,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                widget.title,
-                                maxLines: 1,
-                                softWrap: false,
-                                overflow: TextOverflow.ellipsis,
-                                style: style.titleStyle(base, tokens.title),
-                              ),
-                            ),
-                            if (widget.muted) ...[
-                              const SizedBox(width: 4),
-                              ChatListMark(
-                                ChatListMarkKind.muted,
-                                color: tokens.mutedIcon,
-                              ),
-                            ],
-                          ],
-                        ),
-                      ),
-                      // The title stops 7 before the date's side.
-                      const SizedBox(width: 7),
-                      if (mark != null) ...[mark, const SizedBox(width: 5)],
-                      ?date,
-                    ],
-                  ),
-                ),
-                PositionedDirectional(
-                  start: style.textStart,
-                  end: badgeRow.isEmpty
-                      ? style.previewEndInset
-                      : style.badgeEndInset,
-                  top: style.previewTop + growth.title,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text.rich(
-                          widget.preview,
-                          maxLines: 1,
-                          softWrap: false,
-                          overflow: TextOverflow.ellipsis,
-                          style: style.previewStyle(base, tokens.preview),
-                        ),
-                      ),
-                      if (badgeRow.isNotEmpty) ...[
-                        // The preview stops 7.33 before the first badge.
-                        const SizedBox(width: 7.333),
-                        ...badgeRow,
-                      ],
-                    ],
-                  ),
-                ),
-                if (style.separator)
+        // The platform's press feedback, under the row's content; a long
+        // press beside it, for selection.
+        child: GestureDetector(
+          onLongPress: widget.onLongPress,
+          child: ChromeInk(
+            color: tokens.pressed,
+            onTap: widget.onTap,
+            behindChild: true,
+            child: SizedBox(
+              height: extent,
+              child: Stack(
+                children: [
                   PositionedDirectional(
-                    start: style.separatorStart,
-                    end: 0,
-                    bottom: 0,
-                    height: hairline,
-                    child: ColoredBox(color: tokens.separator),
+                    start: style.avatarStart,
+                    top: (extent - 1 - style.avatarSize) / 2,
+                    width: style.avatarSize,
+                    height: style.avatarSize,
+                    child: widget.avatar,
                   ),
-              ],
+                  PositionedDirectional(
+                    start: style.textStart,
+                    // The pinned pill reaches 2 past the date's inset.
+                    end: pinned ? style.endInset - 2 : style.endInset,
+                    top: style.titleTop,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  widget.title,
+                                  maxLines: 1,
+                                  softWrap: false,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: style.titleStyle(base, tokens.title),
+                                ),
+                              ),
+                              if (widget.muted) ...[
+                                const SizedBox(width: 4),
+                                ChatListMark(
+                                  ChatListMarkKind.muted,
+                                  color: tokens.mutedIcon,
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        // The title stops 7 before the date's side.
+                        const SizedBox(width: 7),
+                        if (mark != null) ...[mark, const SizedBox(width: 5)],
+                        ?date,
+                      ],
+                    ),
+                  ),
+                  PositionedDirectional(
+                    start: style.textStart,
+                    end: badgeRow.isEmpty
+                        ? style.previewEndInset
+                        : style.badgeEndInset,
+                    top: style.previewTop + growth.title,
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text.rich(
+                            widget.preview,
+                            maxLines: 1,
+                            softWrap: false,
+                            overflow: TextOverflow.ellipsis,
+                            style: style.previewStyle(base, tokens.preview),
+                          ),
+                        ),
+                        if (badgeRow.isNotEmpty) ...[
+                          // The preview stops 7.33 before the first badge.
+                          const SizedBox(width: 7.333),
+                          ...badgeRow,
+                        ],
+                      ],
+                    ),
+                  ),
+                  if (style.separator)
+                    PositionedDirectional(
+                      start: style.separatorStart,
+                      end: 0,
+                      bottom: 0,
+                      height: hairline,
+                      child: ColoredBox(color: tokens.separator),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

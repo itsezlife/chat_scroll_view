@@ -32,7 +32,11 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/packs_setup.dart
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_message_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/chat_draft_store.dart'
+    as draft_store
+    show ChatDraft;
 import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
@@ -45,13 +49,17 @@ import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/observed_backend_transport.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/supabase_backend_transport.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/demo_update_log.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/journal_store.dart';
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart' as summary show ChatKind;
-import 'package:content_model/content_model.dart' hide ChatKind;
+import 'package:content_model/content_model.dart'
+    as summary
+    show ChatDraft, ChatKind;
+import 'package:content_model/content_model.dart' hide ChatDraft, ChatKind;
 import 'package:control/control.dart';
 import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
     show EmojiCatalogPackAssets, EmojiCatalogStructure;
@@ -919,38 +927,75 @@ Future<AccountSync> _demoSync(
     store,
     AccountCacheOwner.demo,
   );
-  final shipped = await CommentsDataSource.load(
-    tailMedia: DemoMediaMessages.all,
-  );
-  final shippedCount = shipped.shippedCount;
-  shipped.dispose();
+  // Each chat of the list ships its own history (DemoChatHistory): the
+  // log lists how many messages and the newest, which the row previews, as
+  // the chat that opens ends with it.
+  final manifest = await CommentsDataSource.readManifest();
+  final user = dependencies.outbox.sender;
   final now = DateTime.now().toUtc();
+  final chats = <DemoSyncChat>[];
+  final drafts = <String, summary.ChatDraft>{};
+  for (final (index, entry) in ChatListScreen.demoEntries.indexed) {
+    final shipped = CommentsDataSource.demoChat(
+      manifest,
+      DemoChatHistory.of(entry.id, user: user),
+      tailMedia: DemoMediaMessages.all,
+    );
+    chats.add(
+      DemoSyncChat(
+        id: entry.id,
+        title: entry.title,
+        kind: switch (entry.kind) {
+          ChatKind.privateChat ||
+          ChatKind.savedMessages => summary.ChatKind.direct,
+          ChatKind.group => summary.ChatKind.group,
+          ChatKind.channel => summary.ChatKind.channel,
+        },
+        shippedCount: shipped.shippedCount,
+        newest: shipped.shippedNewest,
+        // The entries' own order, newest first.
+        date: now.subtract(Duration(hours: index + 1)),
+      ),
+    );
+    shipped.dispose();
+    // A draft kept on the device dates its chat from the first frame; one
+    // that edits a message is not a draft of the list.
+    if (await dependencies.drafts.read(WidgetChatScreen.demoChatKey(entry.id))
+        case draft_store.ChatDraft(:final markdown, editing: null)
+        when markdown.trim().isNotEmpty) {
+      drafts[entry.id] = summary.ChatDraft(
+        text: ChatBodyMarkdown.decodeDraft(markdown),
+        date: now,
+      );
+    }
+  }
   final log = context.teardowns.own(
     await DemoUpdateLog.load(
       server: context.chatServer,
-      chats: [
-        for (final (index, entry) in ChatListScreen.demoEntries.indexed)
-          DemoSyncChat(
-            id: entry.id,
-            title: entry.title,
-            preview: entry.preview,
-            kind: switch (entry.kind) {
-              ChatKind.privateChat ||
-              ChatKind.savedMessages => summary.ChatKind.direct,
-              ChatKind.group => summary.ChatKind.group,
-              ChatKind.channel => summary.ChatKind.channel,
-            },
-            // The entries' own order, newest first.
-            date: now.subtract(Duration(hours: index + 1)),
-          ),
-      ],
-      user: dependencies.outbox.sender,
-      shippedCount: shippedCount,
+      chats: chats,
+      user: user,
+      drafts: drafts,
       reachable: dependencies.connection.serverReachable,
       store: dependencies.keyValueStore,
     ),
     (log) => log.dispose(),
   );
+  // The composer's draft of a demo chat is the account's draft of it: the
+  // row shows it, dates the chat by it, and a send clears it.
+  final byKey = {
+    for (final entry in ChatListScreen.demoEntries)
+      WidgetChatScreen.demoChatKey(entry.id): entry.id,
+  };
+  dependencies.drafts.onWrite = (key, draft) {
+    if (byKey[key] case final chatId?) {
+      log.putDraft(chatId, switch (draft) {
+        draft_store.ChatDraft(:final markdown, editing: null) =>
+          ChatBodyMarkdown.decodeDraft(markdown),
+        _ => null,
+      });
+    }
+  };
+  context.teardowns.add(() => dependencies.drafts.onWrite = null);
   return context.teardowns.own<AccountSync>(
     AccountSync(
       source: log,

@@ -12,7 +12,17 @@ void main() {
     id: 9,
     sender: 'sender "x"',
     date: DateTime.fromMicrosecondsSinceEpoch(1234567, isUtc: true),
-    preview: 'line\nbreak \u{1F44D}',
+    preview: MessagePreview(
+      kind: MessagePreviewKind.photo,
+      count: 2,
+      text: RichText('caption', const [Entity(0, 3, EntityKind.spoiler)]),
+      thumbs: const [
+        MessagePreviewThumb(ContentKey.document('p:1'), spoiler: true),
+        MessagePreviewThumb(ContentKey.document('v:1'), plays: true),
+      ],
+      fileName: 'a.pdf',
+      emoji: '\u{1F44D}',
+    ),
     outgoing: true,
   );
   final draft = ChatDraft(
@@ -25,15 +35,42 @@ void main() {
       expect(topCodec.decode(topCodec.encode(top)), top);
     });
 
-    test('is written in version 1', () {
+    test('is written in version 2', () {
       expect(jsonDecode(topCodec.encode(top)), {
-        'v': 1,
+        'v': 2,
         'id': 9,
         'sender': 'sender "x"',
         'date': 1234567,
-        'preview': 'line\nbreak \u{1F44D}',
+        'preview': {
+          'kind': 'photo',
+          'count': 2,
+          'text': top.preview.text.toJson(),
+          'thumbs': [
+            {'key': 'document:p:1', 'plays': false, 'spoiler': true},
+            {'key': 'document:v:1', 'plays': true, 'spoiler': false},
+          ],
+          'file': 'a.pdf',
+          'emoji': '\u{1F44D}',
+        },
         'outgoing': true,
       });
+    });
+
+    test('reads version 1, its preview a plain line', () {
+      final read = topCodec.decode(
+        '{"v": 1, "id": 1, "sender": "s", "date": 1, "preview": "p", '
+        '"outgoing": false}',
+      );
+      expect(read.preview, MessagePreview.text('p'));
+    });
+
+    test('reads an unknown kind as words and drops a thumb it cannot key', () {
+      final read = topCodec.decode(
+        '{"v": 2, "id": 1, "sender": "s", "date": 1, "outgoing": false, '
+        '"preview": {"kind": "hologram", "count": 1, "text": {"text": "x"}, '
+        '"thumbs": [{"key": "??", "plays": false, "spoiler": false}]}}',
+      );
+      expect(read.preview, const MessagePreview(text: RichText.plain('x')));
     });
 
     test('decodes a local date as the same instant, in UTC', () {
@@ -41,7 +78,7 @@ void main() {
         id: 1,
         sender: 's',
         date: DateTime.fromMicrosecondsSinceEpoch(5),
-        preview: 'p',
+        preview: MessagePreview.text('p'),
         outgoing: false,
       );
 
@@ -55,7 +92,7 @@ void main() {
       ('not JSON', 'nope'),
       ('not an object', '[1]'),
       ('without a version', '{"id": 1}'),
-      ('of an unknown version', '{"v": 2}'),
+      ('of an unknown version', '{"v": 3}'),
       (
         'with a missing field',
         '{"v": 1, "id": 1, "sender": "s", "date": 1, "outgoing": true}',

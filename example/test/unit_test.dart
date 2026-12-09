@@ -103,6 +103,8 @@ import 'features/chat/chat_data_source_bodies_test.dart'
 import 'features/chat/chat_draft_options_test.dart' as chat_draft_options_test;
 import 'features/chat/chat_draft_store_test.dart' as chat_draft_store_test;
 import 'features/chat/chat_header_screen_test.dart' as chat_header_screen_test;
+import 'features/chat/chat_message_preview_test.dart'
+    as chat_message_preview_test;
 import 'features/chat/chat_messages_copy_format_test.dart'
     as chat_messages_copy_format_test;
 import 'features/chat/chat_open_window_test.dart' as chat_open_window_test;
@@ -759,6 +761,10 @@ void main() {
   group(
     'features/chat/outbox/chat_outbox_screen_test.dart',
     outbox_chat_outbox_screen_test.main,
+  );
+  group(
+    'features/chat/chat_message_preview_test.dart',
+    chat_message_preview_test.main,
   );
   group(
     'features/chat/sticker_message_body_test.dart',

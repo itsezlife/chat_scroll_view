@@ -20,7 +20,7 @@ ChatTopMessage _top(int id, {String preview = 'p', bool outgoing = false}) =>
       id: id,
       sender: 'peer',
       date: _at(id),
-      preview: preview,
+      preview: MessagePreview.text(preview),
       outgoing: outgoing,
     );
 
@@ -67,7 +67,11 @@ final List<_Row> _table = [
   (
     name: 'newMessage incoming, present: top, unread +1',
     before: [_summary(_a, top: _top(5), unread: 1, readInbox: 4)],
-    update: SyncUpdate.newMessage(_a, _message(6), preview: 'six'),
+    update: SyncUpdate.newMessage(
+      _a,
+      _message(6),
+      preview: MessagePreview.text('six'),
+    ),
     after: [
       _summary(_a, top: _top(6, preview: 'six'), unread: 2, readInbox: 4),
     ],
@@ -81,7 +85,7 @@ final List<_Row> _table = [
     update: SyncUpdate.newMessage(
       _a,
       _message(6),
-      preview: 'six',
+      preview: MessagePreview.text('six'),
       unreadCount: 7,
     ),
     after: [
@@ -97,7 +101,7 @@ final List<_Row> _table = [
     update: SyncUpdate.newMessage(
       _a,
       _message(6),
-      preview: 'six',
+      preview: MessagePreview.text('six'),
       mentionsMe: true,
     ),
     after: [
@@ -116,7 +120,11 @@ final List<_Row> _table = [
   (
     name: 'newMessage older than the top: nothing changes',
     before: [_summary(_a, top: _top(9), unread: 1)],
-    update: SyncUpdate.newMessage(_a, _message(6), preview: 'six'),
+    update: SyncUpdate.newMessage(
+      _a,
+      _message(6),
+      preview: MessagePreview.text('six'),
+    ),
     after: [_summary(_a, top: _top(9), unread: 1)],
     upserted: {},
     removed: {},
@@ -128,7 +136,7 @@ final List<_Row> _table = [
     update: SyncUpdate.newMessage(
       _a,
       _message(6),
-      preview: 'six',
+      preview: MessagePreview.text('six'),
       outgoing: true,
       clientMessageId: 'c1',
     ),
@@ -142,7 +150,11 @@ final List<_Row> _table = [
   (
     name: 'newMessage, absent: fetched',
     before: [_summary(_a)],
-    update: SyncUpdate.newMessage(_absent, _message(1), preview: 'one'),
+    update: SyncUpdate.newMessage(
+      _absent,
+      _message(1),
+      preview: MessagePreview.text('one'),
+    ),
     after: [_summary(_a)],
     upserted: {},
     removed: {},
@@ -151,7 +163,11 @@ final List<_Row> _table = [
   (
     name: "editMessage of the top: the top's preview",
     before: [_summary(_a, top: _top(5))],
-    update: SyncUpdate.editMessage(_a, _message(5), preview: 'edited'),
+    update: SyncUpdate.editMessage(
+      _a,
+      _message(5),
+      preview: MessagePreview.text('edited'),
+    ),
     after: [_summary(_a, top: _top(5, preview: 'edited'))],
     upserted: {_a},
     removed: {},
@@ -160,7 +176,11 @@ final List<_Row> _table = [
   (
     name: 'editMessage of another message: nothing changes',
     before: [_summary(_a, top: _top(5))],
-    update: SyncUpdate.editMessage(_a, _message(3), preview: 'edited'),
+    update: SyncUpdate.editMessage(
+      _a,
+      _message(3),
+      preview: MessagePreview.text('edited'),
+    ),
     after: [_summary(_a, top: _top(5))],
     upserted: {},
     removed: {},
@@ -169,7 +189,11 @@ final List<_Row> _table = [
   (
     name: 'editMessage, absent: fetched',
     before: [],
-    update: SyncUpdate.editMessage(_absent, _message(3), preview: 'edited'),
+    update: SyncUpdate.editMessage(
+      _absent,
+      _message(3),
+      preview: MessagePreview.text('edited'),
+    ),
     after: [],
     upserted: {},
     removed: {},
@@ -423,19 +447,30 @@ void main() {
     test('never changes the map it was given', () {
       final before = {_a: _summary(_a)};
 
-      ChatListPatch(
-        before,
-      ).apply(SyncUpdate.newMessage(_a, _message(1), preview: 'one'));
+      ChatListPatch(before).apply(
+        SyncUpdate.newMessage(
+          _a,
+          _message(1),
+          preview: MessagePreview.text('one'),
+        ),
+      );
 
       expect(before, {_a: _summary(_a)});
     });
 
     test('a new message moves its chat up the list, a pinned one stays', () {
-      final patch = ChatListPatch({
-        _a: _summary(_a, top: _top(5)),
-        _b: _summary(_b, top: _top(9)),
-        _absent: _summary(_absent, pinned: 0),
-      })..apply(SyncUpdate.newMessage(_a, _message(10), preview: 'ten'));
+      final patch =
+          ChatListPatch({
+            _a: _summary(_a, top: _top(5)),
+            _b: _summary(_b, top: _top(9)),
+            _absent: _summary(_absent, pinned: 0),
+          })..apply(
+            SyncUpdate.newMessage(
+              _a,
+              _message(10),
+              preview: MessagePreview.text('ten'),
+            ),
+          );
 
       final order = [
         for (final s in patch.chats.values.toList()..sort(ChatSummary.compare))

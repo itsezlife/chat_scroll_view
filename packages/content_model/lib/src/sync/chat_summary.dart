@@ -1,5 +1,6 @@
 import 'package:content_model/src/data/message_cache.dart';
 import 'package:content_model/src/rich_text/rich_text.dart';
+import 'package:content_model/src/sync/message_preview.dart';
 import 'package:meta/meta.dart';
 
 /// What kind of chat a [ChatSummary] is.
@@ -40,15 +41,17 @@ final class ChatTopMessage {
   /// The message's id in its chat.
   final int id;
 
-  /// Who wrote it.
+  /// Who wrote it, by the name a group's row prefixes it with; empty for a
+  /// message nobody wrote (a service line).
   final String sender;
 
   /// When it was sent.
   final DateTime date;
 
-  /// Its text as one plain line, made by the side that can read the
-  /// message's body (the source's adapter), never by the list.
-  final String preview;
+  /// What it is and its words as one line, made by the side that can read
+  /// the message's body (the source's adapter), never by the list; the
+  /// presentation puts it in words.
+  final MessagePreview preview;
 
   /// Whether the user sent it.
   final bool outgoing;

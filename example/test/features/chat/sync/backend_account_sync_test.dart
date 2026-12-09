@@ -84,7 +84,7 @@ void main() {
       await _settle();
 
       final demoChat = summaryOf(_demo)!;
-      expect(demoChat.topMessage?.preview, 'two');
+      expect(demoChat.topMessage?.preview.text.plain, 'two');
       expect(demoChat.topMessage?.outgoing, isFalse);
       expect(demoChat.unreadCount, 2);
       expect(sync.chatList.value.first.chat, _demo);
@@ -102,7 +102,9 @@ void main() {
     await _settle();
 
     expect(
-      summaryOf(const CachedChatId('backend.2'))?.topMessage?.preview,
+      summaryOf(
+        const CachedChatId('backend.2'),
+      )?.topMessage?.preview.text.plain,
       'while away',
     );
   });
@@ -126,7 +128,9 @@ void main() {
       contains('get_difference'),
     );
     expect(
-      summaryOf(const CachedChatId('backend.3'))?.topMessage?.preview,
+      summaryOf(
+        const CachedChatId('backend.3'),
+      )?.topMessage?.preview.text.plain,
       'missed',
     );
   });

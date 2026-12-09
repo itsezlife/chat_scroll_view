@@ -223,6 +223,12 @@ class WidgetChatScreen extends StatefulWidget {
   /// The fill of the chat's avatar in its header.
   final Color avatarColor;
 
+  /// The per-chat store key of the demo chat [chatId]: `comments` for the
+  /// demo's lone chat (as before the list had chats of its own), else
+  /// `comments.<chatId>`.
+  static String demoChatKey(String chatId) =>
+      chatId == 'chat' ? 'comments' : 'comments.$chatId';
+
   @override
   State<WidgetChatScreen> createState() => _WidgetChatScreenState();
 }
@@ -1491,10 +1497,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   /// Key of [source]'s chat in the per-chat stores, the center-band and the
   /// draft store (a key-value name), or `null` for a chat whose history does
-  /// not survive a relaunch.
-  static String? _chatKey(ChatDataSource source) => switch (source) {
+  /// not survive a relaunch. Each demo chat of the list has its own
+  /// ([demoChatKey]): its draft is its own and its row shows it.
+  String? _chatKey(ChatDataSource source) => switch (source) {
     BackendChatDataSource(:final chatId) => 'backend.$chatId',
-    CommentsDataSource() => 'comments',
+    CommentsDataSource() => WidgetChatScreen.demoChatKey(widget.chatId),
     _ => null,
   };
 

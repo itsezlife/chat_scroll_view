@@ -1,23 +1,26 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_message_preview.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:l/l.dart';
 
 /// One chat of the demo account, as the update log lists it before the
-/// server stores a message of it: its title, its kind, and the newest
-/// message of the history the client shipped with.
+/// server stores a message of it: its title, its kind, and the history the
+/// client shipped with (how many messages, and the newest).
 @foundation.immutable
 final class DemoSyncChat {
-  /// The chat [id], called [title], of [kind]; its shipped history ends
-  /// with a message shown as [preview], sent at [date].
+  /// The chat [id], called [title], of [kind]; its shipped history holds
+  /// [shippedCount] messages and ends with [newest], dated [date].
   const DemoSyncChat({
     required this.id,
     required this.title,
-    required this.preview,
+    required this.shippedCount,
     required this.date,
+    this.newest,
     this.kind = ChatKind.direct,
   });
 
@@ -30,10 +33,14 @@ final class DemoSyncChat {
   /// What kind of chat it is.
   final ChatKind kind;
 
-  /// The newest shipped message as one line.
-  final String preview;
+  /// How many messages its shipped history holds (ids `0..shippedCount-1`):
+  /// the server's counter of the chat starts after them.
+  final int shippedCount;
 
-  /// When the newest shipped message was sent.
+  /// The newest shipped message, or null for an empty history.
+  final IChatMessage? newest;
+
+  /// When the newest shipped message was sent, as the list dates it.
   final DateTime date;
 }
 
@@ -52,6 +59,9 @@ final class DemoSyncChat {
 /// | messages deleted | `deleteMessages`, with the new top when the top went, and the unread count after |
 /// | a peer read the chat | `readOutbox` |
 /// | the user read the chat (a read mark of theirs) | `readInbox`, with what is still unread |
+/// | the user's draft changed ([putDraft]) | `draft` |
+/// | the user pinned or unpinned a chat ([setPinned]) | `pinnedOrder` |
+/// | the user muted or unmuted a chat ([setMuted]) | `chatSummary` |
 ///
 /// An edit of the shipped history is not in the log: the server holds no
 /// row of it, and the chat applies it from the changes the server keeps.
@@ -78,14 +88,19 @@ final class DemoUpdateLog implements SyncSource {
     required DemoChatServer server,
     required List<DemoSyncChat> chats,
     required this.user,
-    required this.shippedCount,
     required foundation.ValueListenable<bool>? reachable,
     required KeyValueStore? store,
     required this.latency,
     required DateTime Function() now,
     required int pts,
     required Map<String, int> readMarks,
+    required List<String> pinned,
+    required Set<String> muted,
+    required Map<String, ChatDraft> drafts,
   }) : _server = server,
+       _$pinned = pinned,
+       _$muted = muted,
+       _$drafts = drafts,
        _chats = {for (final chat in chats) chat.id: chat},
        _reachable = reachable,
        _store = store,
@@ -101,28 +116,32 @@ final class DemoUpdateLog implements SyncSource {
     }
   }
 
-  /// A log over [server] for [user], listing [chats], whose cursor and read
-  /// marks [store] keeps (none kept without one). Each chat's shipped
-  /// history holds [shippedCount] messages: a chat the server has not
-  /// opened yet opens with its counter after them.
+  /// A log over [server] for [user], listing [chats], whose cursor, read
+  /// marks, pins and mutes [store] keeps (none kept without one). A chat
+  /// the server has not opened yet opens with its counter after its shipped
+  /// history. [drafts] are the user's unsent drafts as the device kept them,
+  /// by chat.
   static Future<DemoUpdateLog> load({
     required DemoChatServer server,
     required List<DemoSyncChat> chats,
     required String user,
-    required int shippedCount,
     foundation.ValueListenable<bool>? reachable,
     KeyValueStore? store,
+    Map<String, ChatDraft> drafts = const {},
     Duration latency = defaultLatency,
     DateTime Function() now = DateTime.now,
   }) async {
     var pts = 0;
     var readMarks = <String, int>{};
+    var pinned = <String>[];
+    var muted = <String>{};
     if (store != null) {
       if (await store.read(namespace, _stateKey) case StoredValue(
         version: _stateVersion,
         :final value,
       )) {
-        switch (jsonDecode(value)) {
+        final state = jsonDecode(value);
+        switch (state) {
           case {
             'pts': final int stored,
             'read': final Map<String, Object?> read,
@@ -132,6 +151,13 @@ final class DemoUpdateLog implements SyncSource {
               for (final MapEntry(:key, :value) in read.entries)
                 if (value case final int mark) key: mark,
             };
+            // Kept since the chat list's pins and mutes: absent before.
+            if (state case {'pinned': final List<Object?> kept}) {
+              pinned = [...kept.whereType<String>()];
+            }
+            if (state case {'muted': final List<Object?> kept}) {
+              muted = {...kept.whereType<String>()};
+            }
           case _:
             l.w('The demo update log state did not decode; starting over');
         }
@@ -141,13 +167,15 @@ final class DemoUpdateLog implements SyncSource {
       server: server,
       chats: chats,
       user: user,
-      shippedCount: shippedCount,
       reachable: reachable,
       store: store,
       latency: latency,
       now: now,
       pts: pts,
       readMarks: readMarks,
+      pinned: pinned,
+      muted: muted,
+      drafts: {...drafts},
     );
   }
 
@@ -172,9 +200,6 @@ final class DemoUpdateLog implements SyncSource {
   /// The user the log is of: their messages are outgoing.
   final String user;
 
-  /// How many messages each chat's shipped history holds.
-  final int shippedCount;
-
   /// How long each request takes.
   final Duration latency;
 
@@ -184,6 +209,9 @@ final class DemoUpdateLog implements SyncSource {
   final int _$horizon;
   final Map<String, int> _$readMarks;
   final Map<String, int?> _$tops = {};
+  final List<String> _$pinned;
+  final Set<String> _$muted;
+  final Map<String, ChatDraft> _$drafts;
   final List<_Listener> _$listeners = [];
   bool _$lost = false;
   late bool _$feedUp;
@@ -233,8 +261,70 @@ final class DemoUpdateLog implements SyncSource {
   /// A peer posts [body] to [chatId], opening the chat on the server first
   /// when it is not open yet (its counter after the shipped history).
   DemoServerMessage postPeer(String chatId, {required String body}) {
-    if (!_server.isOpen(chatId)) _server.open(chatId, nextId: shippedCount);
+    if (!_server.isOpen(chatId)) {
+      _server.open(chatId, nextId: _shippedOf(chatId));
+    }
     return _server.postPeer(chatId, body: body);
+  }
+
+  int _shippedOf(String chatId) => _chats[chatId]?.shippedCount ?? 0;
+
+  // --- The user's own changes to the list -------------------------------------
+
+  /// The user's draft of [chatId] is now [text] (none when null or blank):
+  /// a draft update, which every device's row shows and dates the chat by.
+  /// The same draft again changes nothing.
+  void putDraft(String chatId, RichText? text) {
+    if (_$disposed || !_chats.containsKey(chatId)) return;
+    final draft = switch (text) {
+      final text? when text.plain.trim().isNotEmpty => ChatDraft(
+        text: text,
+        date: _now().toUtc(),
+      ),
+      _ => null,
+    };
+    if (draft?.text == _$drafts[chatId]?.text) return;
+    if (draft == null) {
+      _$drafts.remove(chatId);
+    } else {
+      _$drafts[chatId] = draft;
+    }
+    _append(SyncUpdate.draft(CachedChatId(chatId), draft));
+  }
+
+  /// Whether [chatId] is pinned.
+  bool isPinned(String chatId) => _$pinned.contains(chatId);
+
+  /// Pins [chatId] on top of the pinned chats, or unpins it: a pinned order
+  /// update.
+  void setPinned(String chatId, {required bool pinned}) {
+    if (_$disposed || isPinned(chatId) == pinned) return;
+    if (pinned) {
+      _$pinned.insert(0, chatId);
+    } else {
+      _$pinned.remove(chatId);
+    }
+    _persist();
+    _append(
+      SyncUpdate.pinnedOrder([for (final id in _$pinned) CachedChatId(id)]),
+    );
+  }
+
+  /// Whether [chatId] is muted.
+  bool isMuted(String chatId) => _$muted.contains(chatId);
+
+  /// Mutes or unmutes [chatId]: the chat's summary again.
+  void setMuted(String chatId, {required bool muted}) {
+    if (_$disposed || isMuted(chatId) == muted || !_chats.containsKey(chatId)) {
+      return;
+    }
+    if (muted) {
+      _$muted.add(chatId);
+    } else {
+      _$muted.remove(chatId);
+    }
+    _persist();
+    _append(SyncUpdate.chatSummary(_summaryOf(chatId)));
   }
 
   void _onChange(DemoServerChange change) {
@@ -272,6 +362,9 @@ final class DemoUpdateLog implements SyncSource {
   SyncUpdate _newMessage(String chatId, DemoServerMessage message) {
     final outgoing = message.sender == user;
     _$tops[chatId] = message.id;
+    // A message the user sent was the draft: the server clears it (the
+    // chat list's patch clears it too).
+    if (outgoing) _$drafts.remove(chatId);
     return SyncUpdate.newMessage(
       CachedChatId(chatId),
       _rowOf(message),
@@ -326,7 +419,12 @@ final class DemoUpdateLog implements SyncSource {
     final store = _store;
     if (store == null || _$disposed) return;
     final value = StoredValue(
-      jsonEncode({'pts': _$pts, 'read': _$readMarks}),
+      jsonEncode({
+        'pts': _$pts,
+        'read': _$readMarks,
+        'pinned': _$pinned,
+        'muted': [..._$muted],
+      }),
       version: _stateVersion,
     );
     // Each write waits for the one before it; a failed one loses this
@@ -341,7 +439,8 @@ final class DemoUpdateLog implements SyncSource {
 
   // --- The server's view of a chat --------------------------------------------
 
-  int _readMarkOf(String chatId) => _$readMarks[chatId] ?? shippedCount - 1;
+  int _readMarkOf(String chatId) =>
+      _$readMarks[chatId] ?? _shippedOf(chatId) - 1;
 
   int _unreadOf(String chatId) {
     final mark = _readMarkOf(chatId);
@@ -369,15 +468,23 @@ final class DemoUpdateLog implements SyncSource {
           preview: _previewOf(message),
           outgoing: message.sender == user,
         ),
-        null when shippedCount > 0 => ChatTopMessage(
-          id: shippedCount - 1,
-          sender: '',
-          date: chat.date,
-          preview: chat.preview,
-          outgoing: false,
-        ),
-        null => null,
+        null => switch (chat.newest) {
+          final newest? => ChatTopMessage(
+            id: newest.id,
+            sender: newest.sender,
+            date: chat.date,
+            preview: ChatMessagePreview.of(newest),
+            outgoing: newest.sender == user,
+          ),
+          null => null,
+        },
       },
+      pinnedRank: switch (_$pinned.indexOf(chatId)) {
+        < 0 => null,
+        final rank => rank,
+      },
+      muted: _$muted.contains(chatId),
+      draft: _$drafts[chatId],
       unreadCount: _unreadOf(chatId),
       readInboxMaxId: switch (_readMarkOf(chatId)) {
         < 0 => 0,
@@ -398,11 +505,8 @@ final class DemoUpdateLog implements SyncSource {
     body: jsonEncode(const DemoServerMessageCodec().encode(message)),
   );
 
-  static String _previewOf(DemoServerMessage message) {
-    final line = message.body.trim().split('\n').first.trim();
-    if (line.isNotEmpty) return line;
-    return message.media.isEmpty ? '' : 'Media';
-  }
+  static MessagePreview _previewOf(DemoServerMessage message) =>
+      ChatMessagePreview.ofStored(message.body, media: message.media);
 
   // --- SyncSource -------------------------------------------------------------
 

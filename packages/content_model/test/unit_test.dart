@@ -56,6 +56,7 @@ import 'store/stored_content_library_test.dart' as stored_content_library_test;
 import 'sync/chat_list_patch_test.dart' as chat_list_patch_test;
 import 'sync/chat_list_test.dart' as chat_list_test;
 import 'sync/chat_summary_test.dart' as chat_summary_test;
+import 'sync/message_preview_test.dart' as message_preview_test;
 import 'sync/sync_application_test.dart' as sync_application_test;
 import 'sync/sync_engine_test.dart' as sync_engine_test;
 import 'sync/update_batch_test.dart' as update_batch_test;
@@ -153,6 +154,7 @@ void main() {
   group('sync/chat_list_patch_test.dart', chat_list_patch_test.main);
   group('sync/chat_list_test.dart', chat_list_test.main);
   group('sync/chat_summary_test.dart', chat_summary_test.main);
+  group('sync/message_preview_test.dart', message_preview_test.main);
   group('sync/sync_application_test.dart', sync_application_test.main);
   group('sync/sync_engine_test.dart', sync_engine_test.main);
   group('sync/update_batch_test.dart', update_batch_test.main);

@@ -1,0 +1,163 @@
+# ADR 055: The chat list engine
+
+The chat list is worked with the way the chat is: a **data source** that
+owns the chats, their order and the fetch contract, a **controller** with
+typed listeners that owns what the host drives (the folder shown, opening,
+selection, scrolling), and a widget-free **row model** that decides what a
+row shows. They live in the root package (`chat_scroll_view`,
+`lib/src/chat_list/`), beside `ChatDataSource` and `ChatScrollController`.
+`chat_ui` keeps only the skin: the list view, the cells, the preview line
+in words, the presets and tokens. A message's preview is a structured
+value (`MessagePreview`, `content_model`), put in words by the skin.
+
+**Status**: Proposed (2026-12-09, chat list engine)  
+**Date**: 2026-12-09  
+**Amends**: [ADR 053](053-account-sync.md) ("The chat list (S5, S7)": the
+`control`-based `ChatListController` in `chat_ui` is gone; `ChatTopMessage.preview`
+is a `MessagePreview`, not a line of text)  
+**Relates to**: [ADR 020](020-package-topology.md) (no new edge: the root
+package already depends on `content_model`; `chat_ui` on the root package),
+[ADR 002](002-position-model.md) (the chat's data source and controller,
+whose shape this follows), [ADR 031](031-localization-accessibility-and-input.md)
+(the preview's words are chrome strings)
+
+Notes: the reference survey of the dialog list (preview text per content
+kind, prefix rules, drafts, order, every micro behaviour with file:line) is
+`.scratch/sync/chat-list-micro.md`; the cell's metrics and motion are
+`.scratch/sync/s7-dialog-cell.md`.
+
+## Context
+
+S7 put a `ChatListController` in `chat_ui`: a `control` `StateController`
+whose state projected one folder of the headless `ChatList` with a paging
+phase. It worked, but it was a different shape from everything else the
+chat viewport does: an opaque state stream instead of typed intents, the
+open guard in the view, no selection, no scroll position the host could
+read or restore, and the list's behaviour (which chat opens, which is
+selected, whether the list moves) reachable only through the skin. A host
+that wanted its own list had nothing to build on.
+
+The row's preview was a `String` made by each source's adapter: the first
+line of the body's plain text. Every source wrote it differently (the demo
+log `'Media'`, the backend the first line, the shipped history a made-up
+line with no sender), so the device showed raw markdown for a sticker
+(`![name](document:…)`), a colon with no name before a group's message, and
+words that could not be translated after they were stored.
+
+## Decision
+
+### Layers
+
+```
+content_model   ChatList (the sync engine's consumer, the list's writer)   MessagePreview
+                     │ followed by                                             │ carried by ChatTopMessage
+root package    ChatListDataSource ── SyncChatListDataSource                 │
+                ChatListController (typed listeners)                         │
+                ChatListRow (widget-free row rules)  ◄─────────────────────────┘
+                ChatListMotion, ChatListOpenGuard
+chat_ui         ChatListView (the skin over both), ChatListRowCell / ChatListCell,
+                ChatListPreviewLine (the preview in words), ChatListPreviewSpans (drawn)
+host            the opener, the delivery marks, the commands (pin, mute, …)
+```
+
+The sync engine stays the only writer: `ChatList` (`content_model`) patches
+the summaries per update and pages the server; `SyncChatListDataSource`
+follows it. The data source never writes the account; a host's commands
+(pin, mute, mark read, archive, delete) go to the host's backend, whose log
+comes back through the engine.
+
+### `ChatListDataSource` (root)
+
+The chats in `ChatSummary.order` (pinned by rank, then the newest of the top
+message's and the draft's date, then the chat id: no ties), the folder views
+(`chatsIn`), `chatOf`, `loaded`, `hasMore`, and `paging` (sealed:
+`idle`, `loading`, `failed(error)`). Fetch contract: `readCached()` and
+`readPage()` (answers whether the server may have more); a subclass told of
+changes by someone else calls `putChats`. `load()` is once-only; `loadMore()`
+is dropped while a read runs, before `load`, or without more; a failure is
+`paging`'s and asking again is the retry. Typed listeners
+(`addChatsListener`, `addPagingListener`) with the repository's contract:
+dedup on add, snapshot dispatch, an equal list notifies no one, silent after
+`dispose`.
+
+### `ChatListController` (root)
+
+| Intent | API | Listener |
+| --- | --- | --- |
+| folder | `showFolder` | `addFolderListener` |
+| open | `activate(chat)` (a tap: opens through `onOpen`, or toggles while selecting), `openArchive()` | `addOpenListener` |
+| select | `hold(chat)` (a long press), `toggle`, `clearSelection`, `retainSelected` | `addSelectionListener` |
+| scroll | `jumpTo`, `scrollToTop`; `correctOffset` (the view's silent corrector: a host MUST NOT navigate with it); `offset` for a view built again | `addJumpListener`, `addScrollToTopListener` |
+| moving | `reportScrolling` (the view's) | `addScrollingListener` |
+
+Opening is guarded (`ChatListOpenGuard`, the reference's refusal to present
+a page while a transition runs): one open at a time, busy until the opener's
+future completes, or to the end of the frame for one answering at once.
+
+### The preview
+
+`MessagePreview` (`content_model`) is what a row shows of a message before
+it is put in words: its kind (text, photo, video, GIF, sticker, file, voice,
+round video, music, mixed media, location, contact, poll, service), a count
+for an album, its words as one line (blanks folded, cut at 150, inline
+entities kept: styles, spoilers, links, mentions, inline emoji; block ones
+dropped), up to three thumbs (photo, video, GIF; a sticker has none, it is
+named by its emoji), a file's name, a sticker's emoji. `MessagePreview.of`
+builds it from a body and its media; a host's describe tells a lone sticker
+or GIF document. The sticker's emoji is the pack's (`ContentDescriptor.emoji`,
+added here and carried by the media item codec), else the alt when it is an
+emoji; the demo's sticker messages are now sent with the emoji as their alt.
+
+Stored with the summary (`account_cache_drift`'s top message JSON, version
+2; version 1, a plain line, reads as words). The skin puts it in words
+(`ChatListPreviewLine`, chrome strings): a caption takes the label's place,
+after 🖼 / 📹 / 🎤 / 🎧 / 📎 when no thumb names the kind; an album is
+"N photos" or "N media"; a sticker "🦆 Sticker"; a media name and a service
+line in the media colour; "Draft: " and "Name: " / "You: " prefixes in theirs.
+Prefix rules (`ChatListRow`): groups only, none for a service line or a
+message without a sender name.
+
+The reference keeps only spoiler and strike entities in a preview; this
+skin also draws bold, italic and underline, and inline custom emoji through
+the content scope (the maintainer's request). Links and mentions read as
+plain words, as in the reference.
+
+### Playback while the list moves
+
+The reference's dialog list stops heavy operations while it scrolls
+(`RecyclerListView.checkStopHeavyOperations` → `stopAllHeavyOperations`
+with layer 512, switched on for the dialogs list). `ChatListView` holds the
+content scope clock's `PlaybackPauseLayer.fastScroll` from a scroll's start
+to its end, so inline emoji and thumbs in the rows pause, and reports it
+through `ChatListController.reportScrolling`.
+
+### Commands (left for the chat preview spec)
+
+Pin, mute, mark read / unread, archive and delete are the host's commands,
+not the data source's or the controller's: they write the account, whose
+change comes back through the log. Their home is a `ChatListCommands` seam
+the host implements (`.scratch/chat-preview/spec.md`), called from the
+selection's actions and a chat preview's menu; the controller's selection
+(`selected`) is its input. The demo's pin (`DemoUpdateLog.setPinned`, a
+pinned order update) stands in for it until then.
+
+## Consequences
+
+- `chat_ui` no longer depends on `control` for the chat list (the media
+  viewer's gallery still uses it). Hosts import the controller, data source,
+  row, motion and open guard from `chat_scroll_view`.
+- A source's adapter builds a `MessagePreview` from the message, never a
+  string; changing the words is a strings change, with no rewrite of the
+  device's copy.
+- The account cache's stored top messages are version 2; a version 1 row
+  still reads.
+
+## Rejected
+
+| Alternative | Why not |
+| --- | --- |
+| Keep the `control` controller in `chat_ui` | Not the shape of the chat's controllers; no typed intents, no selection or scroll for a host, behaviour only reachable through the skin |
+| Replace `ChatList` with the data source | `ChatList` is the engine's consumer in pure Dart and keeps paging and patching testable without Flutter; the data source is the view's seam over it |
+| The list view in the root package | It is a standard sliver list with a motion over it, not a layout engine; the row model, motion and guard that a host's own skin needs are in the root package |
+| A preview string made by each adapter | Untranslatable once stored, and each source wrote it differently (raw markdown, empty senders) |
+| Thumbs for stickers | The reference names a sticker by its emoji, never draws it in the row |

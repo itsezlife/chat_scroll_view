@@ -1,4 +1,4 @@
-import 'package:chat_ui/chat_ui.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -62,6 +62,38 @@ void main() {
             preview: 'typing',
             sender: const ChatRowSender.none(),
           ),
+          'a group service line: no prefix': (
+            chat(
+              1,
+              kind: ChatKind.group,
+              sender: '',
+              content: const MessagePreview(
+                kind: MessagePreviewKind.service,
+                text: RichText.plain('Ann joined'),
+              ),
+            ),
+            draft: false,
+            preview: 'Ann joined',
+            sender: const ChatRowSender.none(),
+          ),
+          'a group message without a sender name: no empty prefix': (
+            chat(1, kind: ChatKind.group, sender: '  '),
+            draft: false,
+            preview: 'hello',
+            sender: const ChatRowSender.none(),
+          ),
+          'a draft over several lines reads as one': (
+            chat(1, draft: draft('one\n\ntwo')),
+            draft: true,
+            preview: 'one two',
+            sender: const ChatRowSender.none(),
+          ),
+          'a blank draft does not show': (
+            chat(1, draft: draft(' \n ')),
+            draft: false,
+            preview: 'hello',
+            sender: const ChatRowSender.none(),
+          ),
           'no top message: nothing to preview': (
             chat(1, noTop: true),
             draft: false,
@@ -73,7 +105,7 @@ void main() {
       test(name, () {
         final row = ChatListRow.of(expected.$1);
         expect(row.draft, expected.draft);
-        expect(row.preview, expected.preview);
+        expect(row.preview.text.plain, expected.preview);
         expect(row.sender, expected.sender);
       });
     }
@@ -81,7 +113,7 @@ void main() {
     test('drafts off (search) shows the top message', () {
       final row = ChatListRow.of(chat(1, draft: draft('x')), drafts: false);
       expect(row.draft, isFalse);
-      expect(row.preview, 'hello');
+      expect(row.preview.text.plain, 'hello');
     });
 
     test('the date is the draft date while the draft shows', () {

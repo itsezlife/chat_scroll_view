@@ -13,12 +13,14 @@ import 'package:content_model/markdown.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
-  test('is the lone document the showcase sends: alt text and the key', () {
+  test('is the lone document the showcase sends: its emoji as the alt, and '
+      'the key', () {
     final sticker = LottieStickerPack.stickers.first;
 
+    expect(sticker.descriptor.emoji, isNotNull);
     expect(
       StickerMessageBody.of(sticker),
-      '![${sticker.spokenName}](${sticker.key.encoded})',
+      '![${sticker.descriptor.emoji}](${sticker.key.encoded})',
     );
   });
 

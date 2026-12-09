@@ -13,11 +13,13 @@
 /// A chat's source serves its history from the device's message cache first
 /// and refreshes it from the server behind (`CachedChatHistory`).
 ///
-/// The chat list's skin over the headless `ChatList`: its controller
-/// (`ChatListController`, one folder, the archive row, paging), the list
-/// (`ChatListView`, rows moving as the order changes) and the row
-/// (`ChatListCell`, filled from a chat by `ChatListRowCell` through the
-/// widget-free `ChatListRow`), in the look `ChatListCellStyle` presets.
+/// The chat list's skin over the root package's chat list engine
+/// (`ChatListDataSource`, `ChatListController`, the widget-free
+/// `ChatListRow`): the list (`ChatListView`, rows moving as the order
+/// changes, playback paused while it scrolls), the row (`ChatListCell`,
+/// filled from a chat by `ChatListRowCell`), the preview line in words
+/// (`ChatListPreviewLine`, drawn by `ChatListPreviewSpans`: prefix, thumbs,
+/// rich text), in the look `ChatListCellStyle` presets.
 ///
 /// A page pushed at a tap prepares itself while its open transition waits
 /// for its first frame, or a short timeout (`HeldOpen`, `HeldOpenRoute`).
@@ -26,14 +28,11 @@ library;
 export 'src/chat_list/chat_avatar.dart';
 export 'src/chat_list/chat_list_cell.dart';
 export 'src/chat_list/chat_list_cell_style.dart';
-export 'src/chat_list/chat_list_controller.dart';
 export 'src/chat_list/chat_list_date.dart';
 export 'src/chat_list/chat_list_marks.dart';
-export 'src/chat_list/chat_list_motion.dart';
-export 'src/chat_list/chat_list_open_guard.dart';
-export 'src/chat_list/chat_list_row.dart';
+export 'src/chat_list/chat_list_preview_line.dart';
+export 'src/chat_list/chat_list_preview_spans.dart';
 export 'src/chat_list/chat_list_row_cell.dart';
-export 'src/chat_list/chat_list_state.dart';
 export 'src/chat_list/chat_list_view.dart';
 export 'src/connection/connection_status_line.dart';
 export 'src/media_viewer/chat_media_gallery.dart';

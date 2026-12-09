@@ -51,31 +51,34 @@ Fakes: `FakeChatMediaHistory` in `testing.dart`.
 
 ## The chat list
 
-The chat list's skin over `content_model`'s headless `ChatList` (cached
-first, kept current by the sync engine, paged from the server). The host
-makes the `ChatList`, a `ChatListController` over it, and a `ChatListView`
-under the chrome's theme, strings and text root:
+The chat list's skin over the root package's chat list engine: a
+`ChatListDataSource` (`SyncChatListDataSource` over `content_model`'s
+`ChatList`, kept by the sync engine), a `ChatListController` (open, select,
+folder, scroll) and the widget-free `ChatListRow`. The host makes them and a
+`ChatListView` under the chrome's theme, strings and text root:
 
 ```dart
-final controller = ChatListController(list: chatList)..load();
+final data = SyncChatListDataSource(chatList)..load();
+final controller = ChatListController(
+  onOpen: (chat) => Navigator.of(context).push(chatRoute(chat)),
+  onOpenArchive: () => controller.showFolder(ChatFolder.archive),
+);
 
 ChatListView(
+  dataSource: data,
   controller: controller,
-  onOpen: (chat) => Navigator.of(context).push(chatRoute(chat)),
-  onOpenArchive: () => Navigator.of(context).push(archiveRoute()),
   deliveryOf: (chat) => outbox.sending(chat.chat) ? ChatDeliveryMark.sending : null,
 );
 ```
 
 | Type | Role |
 | --- | --- |
-| `ChatListController` | One folder of the list (`showFolder`), the archive for the main folder's archive row, `load` (the device's copy, then a first page if empty) and `loadMore` (a page; again after a failure is the retry). |
-| `ChatListView` | The rows, moving when the order changes, the archive row, paging near the end, the retry row, one open per burst of taps. |
-| `ChatListRow` | A chat's row decided without a widget: preview (draft or top message), sender prefix, date, delivery mark, badges. |
-| `ChatListCell` | One row from its parts; `ChatListRowCell` and `ChatListArchiveCell` fill it from a chat and from the archive. |
+| `ChatListView` | The rows, moving when the order changes, the archive row, paging near the end, the retry row; taps and long presses go to the controller, the offset is kept in it, and what plays in the rows pauses while the list scrolls (the content scope clock's `fastScroll` layer). |
+| `ChatListPreviewLine` | A row's second line in words: the prefix ("Draft", "You", a name), the thumbs, the body (a caption, a media name such as "3 photos" or "🦆 Sticker", the words), and whether it is in the media colour. |
+| `ChatListPreviewSpans` | Draws it: prefix colours, 18 × 18 thumbs (blurred under a spoiler, a play glyph on what plays), inline styles, spoilers masked, inline emoji through the content scope. |
+| `ChatListCell` | One row from its parts; `ChatListRowCell` and `ChatListArchiveCell` fill it from a chat and from the archive; `ChatListSelectedCheck` marks a selected chat. |
 | `ChatListCellStyle` | Geometry, type sizes and which parts show; `$Android` for the main list, the archive and pickers, `$AndroidSearch` for results. |
 | `ChatListDateForm` | Which date form a row shows; the words are the chrome's `ChatListStrings`. |
-| `ChatListMotion` | The rows' moves, headless: slots over one progress. |
 
 Colours are the chrome's `ChatListTokens`; words are its `ChatListStrings`.
 A picker uses `$Android` with a `cellBuilder` that adds its check.
