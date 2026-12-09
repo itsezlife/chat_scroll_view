@@ -11,10 +11,18 @@ import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_s
 import 'package:chat_ui/chat_ui.dart' show ChatListBadge;
 import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:flutter/material.dart';
+import 'package:flutter_md/flutter_md.dart' show MarkdownWidget;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../../support/fake_soft_keyboard.dart';
 import '../../../support/test_dependencies.dart';
+
+// A row's preview line holding [text]: the markdown the row draws it with.
+Finder _preview(String text) => find.byWidgetPredicate(
+  (widget) =>
+      widget is MarkdownWidget && widget.markdown.markdown.contains(text),
+  description: 'a preview with "$text"',
+);
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
@@ -40,7 +48,7 @@ void main() {
     final ada = ChatListScreen.demoEntries[1];
     // Ada's history ends with a sticker: the row names it by its emoji, then
     // the word for a sticker in the app's strings.
-    expect(find.textContaining('❤️ ', findRichText: true), findsOneWidget);
+    expect(_preview('❤️ '), findsOneWidget);
 
     sync.log!.postPeer(ada.id, body: 'Are you there?');
     await tester.runAsync(
@@ -48,7 +56,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('Are you there?', findRichText: true), findsOneWidget);
+    expect(_preview('Are you there?'), findsOneWidget);
     expect(
       find.descendant(
         of: find.byKey(ValueKey<Object>(CachedChatId(ada.id))),
@@ -58,17 +66,14 @@ void main() {
       ),
       findsOneWidget,
     );
-    expect(
-      find.textContaining(
-        ChatListScreen.demoEntries[0].preview,
-        findRichText: true,
-      ),
-      findsOneWidget,
-    );
+    expect(_preview(ChatListScreen.demoEntries[0].preview), findsOneWidget);
     // The row's slide to the top runs to its end, and the list's first
     // page, asked while the list was empty at its first build, is answered
-    // after the demo server's latency.
+    // after the demo server's latency. A row with a hidden spoiler keeps its
+    // dust moving, so the list never settles: the time is pumped instead.
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.pumpAndSettle();
+    for (var i = 0; i < 20; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
   });
 }

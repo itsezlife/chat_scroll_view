@@ -27,6 +27,30 @@ package is pre-1.0.
   presets carry English and Russian. `ChatListStrings` now requires
   `actions`: a host that builds its own strings adds the group.
 
+### Added (peek)
+
+- The **peek** (ADR 056): a press held on a source shows it large over the
+  window, perhaps with a menu, until it closes, a row is chosen or it
+  expands. `PeekPolicy` is the pure gesture table (`step` from a sealed
+  `PeekPhase` and `PeekTrigger` to the next phase and a `PeekEffect`) with
+  presets for a chat preview (with its menu, and passive), stickers, custom
+  emoji, GIFs and a mouse. `PeekSession.show` runs it in the root overlay
+  under the opener's scopes and a text root, over a scrim, with its guards:
+  input and back refused while a card opens, one card at a time (a burst
+  opens one), a rotation closes it, a closing peek takes nothing. It closes
+  the keyboard (unless it stands over a keyboard-replacing panel) and gives
+  none back. `PeekController` is the host's handle (`isOpen`, `dismiss`,
+  `blursBackground`).
+- `PeekCardFrame` and `PeekCardLayout`: the card peek's look and geometry;
+  `PeekMotion` (card, content, mouse, the pull's settle) and `PeekTiming`.
+- `ChromeScrimPreset.peekCard` and `ChromeScrimStill.washOpacity`: a still
+  can be washed with the window's background, fading with it.
+- `ChromeMenuBody` / `ChromeMenuBodyController`: a chrome menu's rows, pages
+  and gesture embedded in a caller's own overlay. The overlay menu and the
+  body share their rows; `ChromeMenu.show` behaves as before.
+- `ChromeOverlayScopes` (moved from `panel_pages`, where it was private):
+  what an overlay surface takes from the page that opened it.
+
 - `ChatListStrings` names what a preview shows in place of words: `photo`,
   `video`, `gif`, `sticker`, `file`, `voice`, `roundVideo`, `location`,
   `contact`, `album`, `photos(count)`, `media(count)`; the presets carry

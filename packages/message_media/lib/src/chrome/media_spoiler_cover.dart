@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/src/chrome/media_chrome_slots.dart';
@@ -244,12 +245,10 @@ class _MediaSpoilerCoverState extends State<MediaSpoilerCover>
               ),
             ),
             ColoredBox(color: look.dim),
-            CustomPaint(
-              painter: _ParticlesPainter(
-                look: look,
-                seed: widget.item.id.hashCode,
-                elapsed: _elapsed,
-              ),
+            MediaSpoilerParticles(
+              look: look,
+              seed: widget.item.id.hashCode,
+              elapsed: _elapsed,
             ),
           ],
         ),
@@ -289,6 +288,42 @@ class _RevealClipper extends CustomClipper<Path> {
       oldClipper.hole != hole;
 }
 
+/// The particles of a spoiler cover, alone: [look]'s particles at places
+/// and drifts seeded by [seed], moved to [elapsed], filling the box they are
+/// given.
+///
+/// [MediaSpoilerCover] lays them over its blurred copy; a surface that
+/// draws its own blurred picture (a small thumb of a hidden item) lays them
+/// over that, so every hidden picture moves alike. The time is the caller's:
+/// a cover runs a ticker of its own, a surface with many small covers feeds
+/// them all from one clock it can pause. They repaint on [elapsed], never
+/// rebuild; a time that stands still keeps them still.
+class MediaSpoilerParticles extends StatelessWidget {
+  /// [look]'s particles seeded by [seed] at [elapsed].
+  const MediaSpoilerParticles({
+    required this.look,
+    required this.seed,
+    required this.elapsed,
+    super.key,
+  });
+
+  /// The particles' count, sizes, speed and colour.
+  final MediaSpoilerLook look;
+
+  /// Where the particles start and which way they drift: the same seed
+  /// draws the same particles.
+  final int seed;
+
+  /// The time the particles have drifted for.
+  final ValueListenable<Duration> elapsed;
+
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+    size: Size.infinite,
+    painter: _ParticlesPainter(look: look, seed: seed, elapsed: elapsed),
+  );
+}
+
 // Particles at seeded places drifting in seeded directions, wrapping at the
 // edges, twinkling; repaints with [elapsed], never rebuilds.
 class _ParticlesPainter extends CustomPainter {
@@ -300,7 +335,7 @@ class _ParticlesPainter extends CustomPainter {
 
   final MediaSpoilerLook look;
   final int seed;
-  final ValueNotifier<Duration> elapsed;
+  final ValueListenable<Duration> elapsed;
 
   static const int _maxParticles = 900;
 

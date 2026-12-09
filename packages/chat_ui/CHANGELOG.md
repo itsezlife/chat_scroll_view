@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- **BREAKING**: a row's preview is drawn by the markdown engine the message
+  bodies use (`ChatListPreviewText`, over `ChatListPreviewMarkdown`), not by
+  hand-made spans; `ChatListPreviewSpans` is gone and `ChatListCell.preview`
+  is a widget in its own style. A spoiler moves the same dust as in the
+  chat (paused while the list scrolls and under reduced motion) and is never
+  revealed by a tap, which opens the row; an inline emoji is the bodies'
+  embed; a line too long for the row is cut with an ellipsis. A hidden
+  thumb is blurred under the media spoiler's dust, without the play glyph.
+  `ChatListSelectedCheck` moved beside `ChatAvatar`. Depends on
+  `flutter_md`.
 - **BREAKING**: the chat list's `ChatListController` and `ChatListState`
   (a `control` state controller) are gone. The chat list engine is the root
   package's: `ChatListDataSource` / `SyncChatListDataSource`, a

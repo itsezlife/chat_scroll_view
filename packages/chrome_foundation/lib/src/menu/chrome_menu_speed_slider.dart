@@ -1,7 +1,7 @@
 import 'dart:async';
 
-import 'package:chrome_foundation/src/menu/chrome_menu.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_entry.dart';
+import 'package:chrome_foundation/src/menu/chrome_menu_pages.dart';
 import 'package:chrome_foundation/src/motion/chrome_menu_timing.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_speed.dart';

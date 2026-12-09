@@ -18,8 +18,9 @@
 /// `ChatListRow`): the list (`ChatListView`, rows moving as the order
 /// changes, playback paused while it scrolls), the row (`ChatListCell`,
 /// filled from a chat by `ChatListRowCell`), the preview line in words
-/// (`ChatListPreviewLine`, drawn by `ChatListPreviewSpans`: prefix, thumbs,
-/// rich text), in the look `ChatListCellStyle` presets.
+/// (`ChatListPreviewLine`, drawn by `ChatListPreviewText` through the
+/// markdown engine the message bodies use: prefix, thumbs, rich text, spoiler
+/// dust, inline emoji, one line), in the look `ChatListCellStyle` presets.
 ///
 /// A page pushed at a tap prepares itself while its open transition waits
 /// for its first frame, or a short timeout (`HeldOpen`, `HeldOpenRoute`).
@@ -40,7 +41,8 @@ export 'src/chat_list/chat_list_cell_style.dart';
 export 'src/chat_list/chat_list_date.dart';
 export 'src/chat_list/chat_list_marks.dart';
 export 'src/chat_list/chat_list_preview_line.dart';
-export 'src/chat_list/chat_list_preview_spans.dart';
+export 'src/chat_list/chat_list_preview_markdown.dart';
+export 'src/chat_list/chat_list_preview_text.dart';
 export 'src/chat_list/chat_list_row_cell.dart';
 export 'src/chat_list/chat_list_view.dart';
 export 'src/chat_list/chat_mute_choices.dart';

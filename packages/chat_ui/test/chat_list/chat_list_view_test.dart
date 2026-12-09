@@ -6,6 +6,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
+import 'package:flutter_md/flutter_md.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'chat_list_support.dart';
@@ -75,7 +76,7 @@ void main() {
     ) async {
       await pumpList(tester, cached: [chat(1, preview: 'see you', ago: 5)]);
       expect(find.text('Chat 1'), findsOneWidget);
-      expect(find.text('see you', findRichText: true), findsOneWidget);
+      expect(previewText('see you'), findsOneWidget);
       expect(find.text('11:55'), findsOneWidget);
       expect(find.text('CC', findRichText: true), findsNothing);
       expectChromeText(tester, within: find.byType(ChatListView));
@@ -102,8 +103,8 @@ void main() {
           chat(2, kind: ChatKind.group, outgoing: true, preview: 'yo', ago: 2),
         ],
       );
-      expect(find.text('Bob: hi', findRichText: true), findsOneWidget);
-      expect(find.text('You: yo', findRichText: true), findsOneWidget);
+      expect(previewText('Bob: hi'), findsOneWidget);
+      expect(previewText('You: yo'), findsOneWidget);
     });
 
     testWidgets('a draft reads Draft: in the draft colour', (tester) async {
@@ -119,13 +120,14 @@ void main() {
           ),
         ],
       );
-      final preview = find.text('Draft: half a thought', findRichText: true);
+      final preview = previewText('Draft: half a thought');
       expect(preview, findsOneWidget);
-      final span = tester.widget<Text>(
-        find.ancestor(of: preview, matching: find.byType(Text)).first,
-      );
-      final prefix = (span.textSpan! as TextSpan).children!.first as TextSpan;
-      expect(prefix.style!.color, ChatListTokens.android.draft);
+      final widget = tester.widget<MarkdownWidget>(preview);
+      final paragraph = widget.markdown.blocks.single as MD$Paragraph;
+      // The prefix is a span of its own, in the theme's prefix colour.
+      expect(paragraph.spans.first.text, 'Draft: ');
+      expect(paragraph.spans.first.style, MD$Style.mention);
+      expect(widget.theme!.mentionColor, ChatListTokens.android.draft);
     });
 
     testWidgets('delivery marks: sent, read, and the host clock', (
@@ -208,7 +210,7 @@ void main() {
         ],
         chromeStrings: ChromeStringsPresets.russian,
       );
-      expect(find.text('Вы: привет', findRichText: true), findsOneWidget);
+      expect(previewText('Вы: привет'), findsOneWidget);
       expect(find.text('пн'), findsOneWidget);
     });
   });

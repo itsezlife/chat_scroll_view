@@ -262,8 +262,8 @@ The time an applied **library edit** is shown but not yet committed, so it can b
 _Avoid_: Delayed request, pending flag on a list
 
 **Content preview**:
-The enlarged sticker, GIF or custom emoji shown while a cell is held, with its action menu. Never for a unicode emoji.
-_Avoid_: Peek, popup, zoom
+The enlarged sticker, GIF or custom emoji shown while a cell is held, with its action menu. Never for a unicode emoji. It is the content site of a **peek** (Chat Chrome glossary).
+_Avoid_: Popup, zoom
 
 **Pack sheet**:
 The surface that shows one pack (or several emoji packs) with its grid and its add or remove button; a bottom sheet on touch, a centred box under a pointer.

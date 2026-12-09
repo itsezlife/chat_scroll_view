@@ -6,6 +6,8 @@ import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart' hide RichText;
+import 'package:flutter_md/flutter_md.dart';
+import 'package:flutter_test/flutter_test.dart';
 
 /// Noon on a Wednesday, local: "now" for every dated row.
 final DateTime chatListNow = DateTime(2026, 12, 9, 12);
@@ -205,3 +207,10 @@ final class OpenLog {
     return (running = Completer<void>()).future;
   }
 }
+
+/// The preview line (or one paragraph of it) whose drawn words are [text]:
+/// the markdown the row hands the engine.
+Finder previewText(String text) => find.byWidgetPredicate(
+  (widget) => widget is MarkdownWidget && widget.markdown.markdown == text,
+  description: 'the preview "$text"',
+);

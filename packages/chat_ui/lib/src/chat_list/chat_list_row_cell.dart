@@ -6,7 +6,7 @@ import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
 import 'package:chat_ui/src/chat_list/chat_list_date.dart';
 import 'package:chat_ui/src/chat_list/chat_list_marks.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview_line.dart';
-import 'package:chat_ui/src/chat_list/chat_list_preview_spans.dart';
+import 'package:chat_ui/src/chat_list/chat_list_preview_text.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
@@ -106,11 +106,9 @@ class ChatListRowCell extends StatelessWidget {
       ),
       title: summary.title,
       muted: row.muted,
-      preview: ChatListPreviewSpans.of(
-        context,
-        line,
-        tokens: tokens,
-        fontSize: style.previewSize,
+      preview: ChatListPreviewText(
+        line: line,
+        style: style.previewStyle(ChromeTypography.of(context), tokens.preview),
       ),
       date: date,
       pinned: row.pinned,
@@ -207,16 +205,25 @@ class ChatListArchiveCell extends StatelessWidget {
         ),
       ),
       title: strings.archivedChats,
-      preview: TextSpan(
-        children: [
-          for (var i = 0; i < shown.length; i++)
-            TextSpan(
-              text: i == 0 ? shown[i].title : ', ${shown[i].title}',
-              style: shown[i].unreadCount > 0 || shown[i].markedUnread
-                  ? TextStyle(color: tokens.title, fontWeight: FontWeight.w500)
-                  : null,
-            ),
-        ],
+      preview: Text.rich(
+        TextSpan(
+          children: [
+            for (var i = 0; i < shown.length; i++)
+              TextSpan(
+                text: i == 0 ? shown[i].title : ', ${shown[i].title}',
+                style: shown[i].unreadCount > 0 || shown[i].markedUnread
+                    ? TextStyle(
+                        color: tokens.title,
+                        fontWeight: FontWeight.w500,
+                      )
+                    : null,
+              ),
+          ],
+        ),
+        maxLines: 1,
+        softWrap: false,
+        overflow: TextOverflow.ellipsis,
+        style: style.previewStyle(ChromeTypography.of(context), tokens.preview),
       ),
       date: date,
       badges: ChatListBadges(unread: unread, muted: true),
