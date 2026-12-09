@@ -38,6 +38,11 @@ abstract final class PeekTiming {
   /// peek): the platform's tap timeout, 100 ms.
   static const Duration tapTimeout = Duration(milliseconds: 100);
 
+  /// How long a press held on a card peek's content takes before the card
+  /// claims it, so no long press in the content fires: the platform's long
+  /// press, 400 ms, shorter than the content's own (a chat's 500 ms).
+  static const Duration cardContentHold = ChromeMenuTiming.hold;
+
   /// How long a chosen row's work waits after the close starts, for a row
   /// whose effect reorders what the peek stood over (a pin): 100 ms.
   static const Duration reorderDelay = Duration(milliseconds: 100);

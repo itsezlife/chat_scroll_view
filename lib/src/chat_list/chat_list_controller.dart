@@ -38,7 +38,8 @@ enum ChatListTapOutcome {
 /// ## Selection
 ///
 /// [hold] is a row's long press: it selects the chat, which turns selection
-/// on; [toggle] flips one chat, [clearSelection] ends it. Selection ends by
+/// on, and while selection is on flips it as a tap does; [toggle] flips one
+/// chat, [clearSelection] ends it. Selection ends by
 /// itself when its last chat is unselected.
 ///
 /// ## Scrolling
@@ -168,10 +169,13 @@ final class ChatListController {
   /// Whether selection is on: some chat is selected.
   bool get selecting => _$selected.isNotEmpty;
 
-  /// A row's long press on [chat]: selects it (turning selection on).
-  void hold(ChatSummary chat) {
-    if (_$disposed || _$selected.contains(chat.chat)) return;
-    _select({..._$selected, chat.chat});
+  /// A row's long press on [chat]: selects it (turning selection on), or,
+  /// while selection is on, flips it. True when the selection changed (the
+  /// view plays the long press's feedback then); false after [dispose].
+  bool hold(ChatSummary chat) {
+    if (_$disposed) return false;
+    toggle(chat.chat);
+    return true;
   }
 
   /// Selects [chat] when it is not selected, else unselects it.

@@ -165,6 +165,18 @@ void main() {
       expect(opened, isEmpty);
     });
 
+    test('a hold while selecting flips its chat, as a tap does, and says '
+        'it took', () {
+      final controller = ChatListController();
+      expect(controller.hold(chat(1)), isTrue);
+      expect(controller.hold(chat(2)), isTrue);
+      expect(controller.selected, {chatId(1), chatId(2)});
+      expect(controller.hold(chat(1)), isTrue);
+      expect(controller.selected, {chatId(2)});
+      controller.dispose();
+      expect(controller.hold(chat(3)), isFalse);
+    });
+
     test('chats that left the list leave the selection', () {
       final controller = ChatListController()
         ..hold(chat(1))

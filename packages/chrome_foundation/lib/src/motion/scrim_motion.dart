@@ -1,5 +1,6 @@
 import 'package:chrome_foundation/src/motion/appear_motion.dart';
 import 'package:chrome_foundation/src/motion/motion_spec.dart';
+import 'package:chrome_foundation/src/motion/overshoot_curve.dart';
 import 'package:chrome_foundation/src/motion/pointer_menu_motion.dart';
 import 'package:flutter/animation.dart';
 
@@ -50,10 +51,32 @@ abstract final class ScrimMotion {
     Curves.linear,
   );
 
-  /// A card peek's still and dim: they follow the peek's raw progress over
-  /// its open, 190 ms linear (and its close at the same pace).
-  static const MotionSpec peekCard = MotionSpec(
+  /// A card peek's still coming in: the open's raw progress, 190 ms
+  /// linear.
+  static const MotionSpec peekCardStillIn = MotionSpec(
     Duration(milliseconds: 190),
     Curves.linear,
+  );
+
+  /// A card peek's still going: the close's raw progress, 150 ms linear.
+  static const MotionSpec peekCardStillOut = MotionSpec(
+    Duration(milliseconds: 150),
+    Curves.linear,
+  );
+
+  /// A card peek's dim coming in: the open's eased value, 190 ms on the
+  /// overshoot of tension 1.02, held at full past 1.
+  static const MotionSpec peekCardDimIn = MotionSpec(
+    Duration(milliseconds: 190),
+    OvershootCurve(1.02),
+  );
+
+  /// A card peek's dim going: the close's eased value, 150 ms
+  /// ease-out-quint. A fade out's curve maps the clock running back from 1
+  /// to 0, so this is the quint flipped: after a fraction `s` of the close
+  /// the dim is at `1 - easeOutQuint(s)`.
+  static const MotionSpec peekCardDimOut = MotionSpec(
+    Duration(milliseconds: 150),
+    FlippedCurve(Curves.easeOutQuint),
   );
 }

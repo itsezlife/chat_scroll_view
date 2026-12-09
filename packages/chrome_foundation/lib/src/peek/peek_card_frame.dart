@@ -9,6 +9,7 @@ import 'package:chrome_foundation/src/motion/peek_timing.dart';
 import 'package:chrome_foundation/src/peek/peek_keeps_tap.dart';
 import 'package:chrome_foundation/src/peek/peek_session.dart';
 import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 
 /// Where a card peek's parts stand in the window: pure, so a host and a
@@ -108,15 +109,21 @@ final class PeekCardLayout {
 /// One progress drives it all: the card and its menu fade in and grow from
 /// 0.7 about the window's centre (past 1 on the open's overshoot), and go
 /// to 0.9 as they fade out; with a menu the card rises 40 into place and
-/// the menu drops 70 into place growing from 0.95. A passive card (no menu)
-/// follows the pull up and shows an arrow over it. Expanding, the card
-/// fills the window and bounces 1 → 1.05 → 1.
+/// the menu drops 70 into place growing from 0.95 as they come in (they
+/// stay in place as they go). A passive card (no menu) follows the pull up
+/// and shows an arrow over it. Expanding, the card fills the window and
+/// bounces 1 → 1.05 → 1.
 ///
-/// A tap on the content (a press that moved less than [tapSlop] and was
-/// held no longer than `PeekTiming.tapTimeout`) is a tap on the content
-/// for the policy (it expands a chat preview); the content gets the press
-/// as well. A press on a control the content wraps in a [PeekKeepsTap] (a
-/// chat's page-down button) is the control's alone: it never expands.
+/// The content of a card with a menu takes no tap and no long press: its
+/// scrolls alone reach it. A tap on it (a press that moved less than
+/// [tapSlop] and was held no longer than `PeekTiming.tapTimeout`) is a tap
+/// on the content for the policy (it expands a chat preview); a press held
+/// still for `PeekTiming.cardContentHold` is the card's, so no long press
+/// in the content fires (a scroll that starts later is the card's too). A
+/// press on a control the content wraps in a [PeekKeepsTap] (a chat's
+/// page-down button) is the control's alone: it never expands. A press on
+/// a part wrapped in a [PeekExpandsOnLift] (a chat's header) expands as it
+/// lifts, however it moved. A passive card's content takes nothing.
 final class PeekCardFrame<S extends Object> extends PeekFrame<S> {
   /// A card of [content], with [menu]'s rows under it when it gives any.
   const PeekCardFrame({
@@ -132,7 +139,16 @@ final class PeekCardFrame<S extends Object> extends PeekFrame<S> {
   /// 160 wide, corners 12.
   static const ClassicMenuLook defaultMenuLook = ClassicMenuLook(
     style: ChromeMenuStyle(minWidth: 160),
+    shadows: menuShadow,
   );
+
+  /// The menu card's shadow: the popup's nine-patch, a hairline at 13 %
+  /// black on the card's edge over a faint shadow 3 deep at the top and
+  /// sides and 5 at the bottom; the same black in both themes.
+  static const List<BoxShadow> menuShadow = [
+    BoxShadow(color: Color(0x21000000), spreadRadius: 1 / 3),
+    BoxShadow(color: Color(0x1F000000), blurRadius: 3, offset: Offset(0, 1)),
+  ];
 
   /// The press on the content that is still a tap: 6.
   static const double tapSlop = 6;
@@ -201,9 +217,7 @@ class _PeekCardView<S extends Object> extends StatefulWidget {
 class _PeekCardViewState<S extends Object> extends State<_PeekCardView<S>> {
   ChromeMenuBodyController? _$menu;
   final PeekTapClaims _$claims = PeekTapClaims();
-  int? _$pointer;
-  Offset? _$down;
-  Timer? _$tapWindow;
+  final Map<int, _ContentPress> _$presses = <int, _ContentPress>{};
 
   PeekView<S> get _view => widget.view;
 
@@ -226,41 +240,55 @@ class _PeekCardViewState<S extends Object> extends State<_PeekCardView<S>> {
   @override
   void dispose() {
     _view.backHandler = null;
-    _$tapWindow?.cancel();
+    for (final press in _$presses.values) {
+      press.end();
+    }
+    _$presses.clear();
     _$menu?.dispose();
     super.dispose();
   }
 
-  // A press on the content is a tap while it stays within the slop and is
-  // lifted before the tap timeout runs out.
+  // A press on the content joins the gesture arena as the card: it takes a
+  // tap as it lifts and a still press at the hold, so neither reaches the
+  // content; a scroll that claims the press first is the content's.
   void _onDown(PointerDownEvent event) {
+    final claim = _$claims.claimOf(event.pointer);
     // A control's own press (claimed by a PeekKeepsTap under the card,
-    // which hears it first) is no tap on the content.
-    if (_$claims.isClaimed(event.pointer)) return;
-    _$pointer = event.pointer;
-    _$down = event.position;
-    _$tapWindow?.cancel();
-    _$tapWindow = Timer(PeekTiming.tapTimeout, () => _$down = null);
+    // which hears it first) is the control's.
+    if (claim == PeekPressClaim.keep) return;
+    _$presses.remove(event.pointer)?.end();
+    _$presses[event.pointer] = _ContentPress(
+      pointer: event.pointer,
+      at: event.position,
+      expandsOnLift: claim == PeekPressClaim.expandOnLift,
+    );
   }
 
   void _onMove(PointerMoveEvent event) {
-    final down = _$down;
-    if (down == null || event.pointer != _$pointer) return;
-    if ((event.position - down).distance > PeekCardFrame.tapSlop) {
-      _$down = null;
+    final press = _$presses[event.pointer];
+    if (press == null) return;
+    if ((event.position - press.at).distance > PeekCardFrame.tapSlop) {
+      press.moved = true;
     }
   }
 
   void _onUp(PointerUpEvent event) {
     _$claims.release(event.pointer);
-    if (event.pointer != _$pointer) return;
-    final down = _$down;
-    _$down = null;
-    _$pointer = null;
-    _$tapWindow?.cancel();
-    if (down == null) return;
-    if ((event.position - down).distance > PeekCardFrame.tapSlop) return;
-    _view.tapContent();
+    final press = _$presses.remove(event.pointer);
+    if (press == null) return;
+    final tap =
+        press.expandsOnLift ||
+        (press.quick &&
+            !press.moved &&
+            (event.position - press.at).distance <= PeekCardFrame.tapSlop);
+    // Taken before the content's recognizers hear the lift: whatever they
+    // would make of it (a link, a message), the card has it.
+    if (press.take() && tap) _view.tapContent();
+  }
+
+  void _onCancel(PointerCancelEvent event) {
+    _$claims.release(event.pointer);
+    _$presses.remove(event.pointer)?.end();
   }
 
   @override
@@ -275,7 +303,10 @@ class _PeekCardViewState<S extends Object> extends State<_PeekCardView<S>> {
     // The card and its menu are one container, scaled about the window's
     // centre: up from 0.7 (past 1 on the overshoot), down to 0.9.
     final scale = view.closing ? 0.9 + 0.1 * v : 0.7 + 0.3 * v;
-    final rise = menu != null ? 40 * (1 - v) : 0.0;
+    // The card's rise and the menu's drop play on the open only: going, they
+    // stay in place and only fade and shrink with the container.
+    final open = view.closing ? 1.0 : v;
+    final rise = menu != null ? 40 * (1 - open) : 0.0;
     final expand = view.expand;
     final expanded = expand != null;
     final bounce = switch (expand) {
@@ -300,13 +331,15 @@ class _PeekCardViewState<S extends Object> extends State<_PeekCardView<S>> {
             onPointerDown: _onDown,
             onPointerMove: _onMove,
             onPointerUp: _onUp,
-            onPointerCancel: (event) {
-              _$claims.release(event.pointer);
-              if (event.pointer == _$pointer) _$down = _$pointer = null;
-            },
-            child: PeekKeepsTap.scope(
-              claims: _$claims,
-              child: frame.content(context, view.source),
+            onPointerCancel: _onCancel,
+            // A passive card takes no press at all: the finger that holds
+            // it is still down, and its lift closes it.
+            child: AbsorbPointer(
+              absorbing: menu == null && !expanded,
+              child: PeekKeepsTap.scope(
+                claims: _$claims,
+                child: frame.content(context, view.source),
+              ),
             ),
           ),
         ),
@@ -340,9 +373,9 @@ class _PeekCardViewState<S extends Object> extends State<_PeekCardView<S>> {
                 LayoutId(
                   id: _Part.menu,
                   child: Transform.translate(
-                    offset: Offset(0, -70 * (1 - v)),
+                    offset: Offset(0, -70 * (1 - open)),
                     child: Transform.scale(
-                      scale: 0.95 + 0.05 * v,
+                      scale: 0.95 + 0.05 * open,
                       // Held, the rows take no taps: the finger is still
                       // down on the press that opened the peek.
                       child: IgnorePointer(
@@ -461,4 +494,73 @@ final class _ArrowPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_ArrowPainter oldDelegate) => oldDelegate.color != color;
+}
+
+/// A press on a card's content, in the gesture arena as the card: it takes
+/// the press as it lifts ([take]) or once held still for
+/// `PeekTiming.cardContentHold`, unless the content (a scroll) took it
+/// first.
+final class _ContentPress implements GestureArenaMember {
+  _ContentPress({
+    required this.pointer,
+    required this.at,
+    required this.expandsOnLift,
+  }) {
+    _$entry = GestureBinding.instance.gestureArena.add(pointer, this);
+    _$quick = Timer(PeekTiming.tapTimeout, () {});
+    _$hold = Timer(PeekTiming.cardContentHold, () {
+      if (!moved) _resolve(GestureDisposition.accepted);
+    });
+  }
+
+  final int pointer;
+  final Offset at;
+  final bool expandsOnLift;
+
+  /// Whether the press is still within the tap's timeout.
+  bool get quick => _$quick?.isActive ?? false;
+  Timer? _$quick;
+
+  /// Whether the press went past the tap's slop.
+  bool moved = false;
+
+  GestureArenaEntry? _$entry;
+  Timer? _$hold;
+  // Null while the arena has not decided.
+  bool? _$won;
+
+  /// Takes the press for the card as it lifts; true unless the content
+  /// took it first.
+  bool take() {
+    _resolve(GestureDisposition.accepted);
+    final won = _$won ?? false;
+    end();
+    return won;
+  }
+
+  /// Lets the press go: the card wants nothing more of it.
+  void end() {
+    _$quick?.cancel();
+    _$hold?.cancel();
+    _$hold = null;
+    if (_$won == null) _resolve(GestureDisposition.rejected);
+    _$entry = null;
+  }
+
+  void _resolve(GestureDisposition disposition) {
+    if (_$won != null) return;
+    _$entry?.resolve(disposition);
+  }
+
+  @override
+  void acceptGesture(int pointer) {
+    _$won = true;
+    _$hold?.cancel();
+  }
+
+  @override
+  void rejectGesture(int pointer) {
+    _$won = false;
+    _$hold?.cancel();
+  }
 }

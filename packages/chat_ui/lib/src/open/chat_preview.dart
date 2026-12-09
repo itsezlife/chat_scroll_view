@@ -10,12 +10,13 @@ import 'package:flutter/widgets.dart';
 /// chat with a [ChatPreviewScope]; the chat screen reads it there.
 ///
 /// Its [value] is whether the chat is in preview: true from the start,
-/// false once [expand]ed (for good). A chat screen in preview builds no
-/// composer and no bottom fade, shows the preview header, takes no message
+/// false once [expand]ed (for good), which the site does as the expand
+/// starts, so the screen becomes the full chat under the card's bounce. A
+/// chat screen in preview builds no composer and no bottom fade, shows the
+/// preview header (a press on it opens the chat fully), takes no message
 /// gesture (tap, long press, double tap, reply swipe, text selection),
-/// raises no keyboard, pushes nothing but its info ([openInfo]), and marks
-/// nothing read ([ChatReadGate]); its page-down, mention and reaction
-/// buttons stay.
+/// raises no keyboard, pushes nothing, and marks nothing read
+/// ([ChatReadGate]); its page-down, mention and reaction buttons stay.
 ///
 /// [ready] is the open's wait for the chat's first page: it completes when
 /// the chat says its first frame is ready (`HeldOpenScope.ready`, the same
@@ -23,17 +24,10 @@ import 'package:flutter/widgets.dart';
 /// so the card never opens empty and never waits long.
 final class ChatPreviewController extends ChangeNotifier
     implements ValueListenable<bool> {
-  /// A preview; [onOpenInfo] is the site's way to the chat's info (it
-  /// closes the preview first). The wait for [ready] starts now.
-  ChatPreviewController({
-    this.onOpenInfo,
-    this.readyTimeout = HeldOpenPolicy.timeout,
-  }) {
+  /// A preview. The wait for [ready] starts now.
+  ChatPreviewController({this.readyTimeout = HeldOpenPolicy.timeout}) {
     _$timeout = Timer(readyTimeout, _settleReady);
   }
-
-  /// Opens the chat's info from its preview header; null for none.
-  final VoidCallback? onOpenInfo;
 
   /// The longest the open waits for the chat's first frame.
   final Duration readyTimeout;
@@ -71,13 +65,6 @@ final class ChatPreviewController extends ChangeNotifier
     _$previewing = false;
     _settleReady();
     notifyListeners();
-  }
-
-  /// The preview header's avatar was tapped: the chat's info, if the site
-  /// gives one.
-  void openInfo() {
-    if (_$disposed || !_$previewing) return;
-    onOpenInfo?.call();
   }
 
   @override
