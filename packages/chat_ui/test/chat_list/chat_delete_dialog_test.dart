@@ -219,4 +219,33 @@ void main() {
     await tester.pumpAndSettle();
     expect(picked, ChatMute.forever);
   });
+  testWidgets('mute choices: a pull down closes the sheet, picking nothing', (
+    tester,
+  ) async {
+    var answered = false;
+    ChatMute? picked;
+    await tester.pumpWidget(
+      host(
+        Builder(
+          builder: (context) => TextButton(
+            onPressed: () async {
+              picked = await ChatMuteChoices.show(context);
+              answered = true;
+            },
+            child: const Text('mute'),
+          ),
+        ),
+      ),
+    );
+    for (final from in ['Mute for 8 hours', 'Notifications']) {
+      answered = false;
+      await tester.tap(find.text('mute'));
+      await tester.pumpAndSettle();
+      await tester.drag(find.text(from), const Offset(0, 200));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChatMuteChoices), findsNothing, reason: from);
+      expect(answered, isTrue);
+      expect(picked, isNull);
+    }
+  });
 }
