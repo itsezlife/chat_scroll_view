@@ -365,6 +365,61 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     photos: (n) =>
         '$n ${RussianPlural.wordOf(n, 'фотография', 'фотографии', 'фотографий')}',
     media: (n) => '$n медиа',
+    actions: ChatListActionStrings(
+      markAsRead: 'Пометить как прочитанное',
+      markAsUnread: 'Пометить как непрочитанное',
+      pin: 'Закрепить',
+      unpin: 'Открепить',
+      mute: 'Выключить уведомления',
+      unmute: 'Включить уведомления',
+      archive: 'Архивировать',
+      unarchive: 'Вернуть из архива',
+      delete: 'Удалить',
+      cancel: 'Отмена',
+      clearSelection: 'Снять выделение',
+      deleteChatTitle: 'Удалить чат',
+      deleteChatQuestion: (name) => 'Вы точно хотите удалить чат с **$name**?',
+      deleteSavedQuestion: 'Вы точно хотите удалить **Избранное**?',
+      alsoDeleteFor: (name) => 'Также удалить для $name',
+      deleteChatButton: 'Удалить чат',
+      leaveGroupTitle: 'Покинуть группу',
+      deleteAndLeaveGroupQuestion: (title) =>
+          'Вы точно хотите удалить группу **$title** и покинуть её?',
+      leaveChannelTitle: 'Покинуть канал',
+      leaveChannelQuestion: (title) => 'Вы точно хотите покинуть **$title**?',
+      leaveChannelButton: 'Покинуть канал',
+      deleteChatsTitle: (count) =>
+          'Удалить $count ${RussianPlural.wordOf(count, 'чат', 'чата', 'чатов')}',
+      deleteChatsQuestion: 'Вы точно хотите удалить выбранные чаты?',
+      deleteForBothSides: 'Удалить у всех, где возможно',
+      chatDeleted: 'Чат удалён',
+      chatsDeleted: 'Чаты удалены.',
+      leftGroup: 'Вы покинули группу.',
+      leftChannel: 'Вы покинули канал.',
+      undo: 'Отменить',
+      notificationsMuted: 'Уведомления выключены',
+      notificationsMutedFor: (duration) => 'Уведомления выключены на $duration',
+      notificationsUnmuted: 'Уведомления включены',
+      archived: (count) => count == 1
+          ? 'Чат перенесён в архив.'
+          : '$count ${RussianPlural.wordOf(count, 'чат', 'чата', 'чатов')} в архиве.',
+      unarchived: (count) => count == 1
+          ? 'Чат возвращён из архива.'
+          : '$count ${RussianPlural.wordOf(count, 'чат', 'чата', 'чатов')} возвращено из архива.',
+      pinLimitReached: 'Больше нельзя закрепить чаты наверху списка.',
+      notifications: 'Уведомления',
+      muteForHours: (hours, {asDuration = false}) {
+        final duration =
+            '$hours ${RussianPlural.wordOf(hours, 'час', 'часа', 'часов')}';
+        return asDuration ? duration : 'Выключить на $duration';
+      },
+      muteForDays: (days, {asDuration = false}) {
+        final duration =
+            '$days ${RussianPlural.wordOf(days, 'день', 'дня', 'дней')}';
+        return asDuration ? duration : 'Выключить на $duration';
+      },
+      muteForever: 'Выключить',
+    ),
   ),
   semantics: SemanticsStrings(
     panelOpened: 'Панель открыта',
