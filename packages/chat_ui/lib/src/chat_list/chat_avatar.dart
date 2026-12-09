@@ -18,6 +18,11 @@ typedef ChatAvatarBuilder =
 ///
 /// The initials are the title's first character and the first character of
 /// its last word, when it has more than one word.
+///
+/// The user's own saved chat ([saved]) shows a bookmark
+/// (`ChromeIconId.saved`) [savedIconSize] across on the tokens' saved
+/// gradient (`savedAvatarTop` to `savedAvatarBottom`), never initials: in
+/// a row, in a chat's header and in its preview alike.
 class ChatAvatar extends StatelessWidget {
   /// The placeholder of [chat] titled [title], [size] across.
   const ChatAvatar({
@@ -25,8 +30,23 @@ class ChatAvatar extends StatelessWidget {
     required this.title,
     this.size = 52,
     this.textSize = 18,
+    this.saved = false,
+    this.savedIconSize = rowSavedIconSize,
     super.key,
   });
+
+  /// The bookmark of the saved chat in a list row: 28.
+  static const double rowSavedIconSize = 28;
+
+  /// The bookmark of the saved chat in a chat's header: 22.4 (the row's
+  /// at 0.8).
+  static const double headerSavedIconSize = 22.4;
+
+  /// Whether the chat is the user's own saved chat.
+  final bool saved;
+
+  /// The bookmark's size when [saved].
+  final double savedIconSize;
 
   /// The chat's id: it picks the gradient.
   final String chat;
@@ -62,7 +82,9 @@ class ChatAvatar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final tokens = ChromeThemeScope.chatListOf(context);
-    final (top, bottom) = tokens.avatarOf(stableHash(chat));
+    final (top, bottom) = saved
+        ? (tokens.savedAvatarTop, tokens.savedAvatarBottom)
+        : tokens.avatarOf(stableHash(chat));
     return SizedBox.square(
       dimension: size,
       child: DecoratedBox(
@@ -75,17 +97,23 @@ class ChatAvatar extends StatelessWidget {
           ),
         ),
         child: Center(
-          child: Text(
-            initialsOf(title),
-            maxLines: 1,
-            textScaler: TextScaler.noScaling,
-            style: ChromeTypography.of(context).copyWith(
-              fontSize: textSize,
-              fontWeight: FontWeight.w500,
-              color: tokens.onAvatar,
-              height: 1,
-            ),
-          ),
+          child: saved
+              ? ChromeIcon(
+                  ChromeIconId.saved,
+                  size: savedIconSize,
+                  color: tokens.onAvatar,
+                )
+              : Text(
+                  initialsOf(title),
+                  maxLines: 1,
+                  textScaler: TextScaler.noScaling,
+                  style: ChromeTypography.of(context).copyWith(
+                    fontSize: textSize,
+                    fontWeight: FontWeight.w500,
+                    color: tokens.onAvatar,
+                    height: 1,
+                  ),
+                ),
         ),
       ),
     );

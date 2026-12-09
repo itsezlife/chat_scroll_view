@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatAvatar;
 import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:content_model/content_model.dart' show ChatSummary;
 import 'package:flutter/material.dart';
@@ -43,13 +44,23 @@ class ChatListTile extends StatelessWidget {
     final unread = summary?.unreadCount ?? 0;
     return ListTile(
       onTap: onTap,
-      leading: CircleAvatar(
-        backgroundColor: entry.color,
-        child: Text(
-          entry.title.characters.first,
-          style: const TextStyle(color: Colors.white),
-        ),
-      ),
+      leading: entry.kind == ChatKind.savedMessages
+          // The saved chat's bookmark, as the synced list draws it, at
+          // this tile's size.
+          ? ChatAvatar(
+              chat: entry.id,
+              title: entry.title,
+              size: 40,
+              saved: true,
+              savedIconSize: ChatAvatar.rowSavedIconSize * 40 / 52,
+            )
+          : CircleAvatar(
+              backgroundColor: entry.color,
+              child: Text(
+                entry.title.characters.first,
+                style: const TextStyle(color: Colors.white),
+              ),
+            ),
       title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: Column(

@@ -66,7 +66,26 @@ final class _Harness {
     source: 'chat',
     policy: policy,
     frame: PeekCardFrame<String>(
-      content: (context, source) => Center(child: Text('Card $source')),
+      content: (context, source) => Stack(
+        children: [
+          Center(child: Text('Card $source')),
+          // A control of the content that keeps its taps: the page-down.
+          Positioned(
+            right: 8,
+            bottom: 8,
+            child: PeekKeepsTap(
+              child: GestureDetector(
+                onTap: () => log.add('control'),
+                child: const SizedBox(
+                  width: 40,
+                  height: 40,
+                  child: Text('Control'),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
       menu: menu
           ? (source) => [
               for (var i = 0; i < rows; i++)
@@ -242,6 +261,22 @@ void main() {
     expect(h.log, contains('expand chat'));
     expect(session.isPreviewing.value, isFalse);
     expect(find.text('Card chat'), findsNothing);
+    expect(h.controller.isOpen.value, isFalse, reason: 'none is up');
+  });
+
+  testWidgets('a peek cancelled at once leaves the controller with none up', (
+    tester,
+  ) async {
+    final h = _Harness(tester);
+    await h.pump();
+    final session = await h.open();
+    session.cancel();
+    await tester.pump();
+    expect(h.controller.isOpen.value, isFalse);
+    final next = h.show();
+    expect(next, isNotNull, reason: 'a next peek opens');
+    next?.cancel();
+    await tester.pump();
   });
 
   testWidgets('a long press on the card is no tap: it does not expand', (
@@ -260,6 +295,51 @@ void main() {
     await press.up();
     await tester.pump();
     expect(session.phase.value, const PeekPhase.pinned(menu: true));
+  });
+
+  testWidgets('a control that keeps its taps does not expand the card; '
+      'a tap beside it still does', (tester) async {
+    final h = _Harness(tester);
+    await h.pump();
+    final session = await h.open();
+    session.end();
+    await tester.pump();
+
+    h.log.clear();
+    for (var i = 0; i < 3; i++) {
+      await tester.tap(find.text('Control'));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(h.log, ['control', 'control', 'control']);
+    expect(session.phase.value, const PeekPhase.pinned(menu: true));
+
+    await tester.tap(find.text('Card chat'));
+    await tester.pump();
+    expect(session.phase.value, const PeekPhase.expanding());
+  });
+
+  testWidgets('outside a peek a control that keeps its taps is just itself', (
+    tester,
+  ) async {
+    var taps = 0;
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: PeekKeepsTap(
+            child: GestureDetector(
+              onTap: () => taps++,
+              child: const ColoredBox(
+                color: Color(0xFF000000),
+                child: SizedBox(width: 40, height: 40),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.tapAt(const Offset(400, 300));
+    expect(taps, 1);
   });
 
   testWidgets('back steps a page of the menu back, then closes the peek', (

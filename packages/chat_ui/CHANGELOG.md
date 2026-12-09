@@ -2,6 +2,22 @@
 
 ## [Unreleased]
 
+- `ChatListPreview` (with `ChatPreviewMenu` `$Android` / `$IOS`,
+  `ChatPreviewAction`, `ChatPreviewHit`): the chat preview from the chat
+  list on the peek core. `ChatListView` takes `preview` and
+  `actionPolicy`; a long press on a row's leading 60 (mirrored right to
+  left) shows the chat in a card unless chats are selected or an open
+  runs, and elsewhere selects as before. The row's long press is now the
+  card's hold (400 ms, was Flutter's 500 ms) and is the view's, outside the
+  cell, so a host's `cellBuilder` row keeps it. A menu row closes the card
+  and then calls `onAction` with the list's context (a pin 100 ms later);
+  opening fully moves the same screen under a global key into the route
+  `onExpand` pushes, through `ChatListController.openWith`.
+- `ChatAvatar.saved` (with `savedIconSize`): the user's own saved chat
+  shows a bookmark on the chat list tokens' saved gradient; a row of the
+  saved chat (`ChatListRowCell.saved`, from the view's `actionPolicy`)
+  shows it in place of the host's picture.
+
 - `ChatPreviewScope` / `ChatPreviewController`: a chat shown as a preview
   (a card over the chat list). The screen reads `previewingOf` (false
   outside one) and builds no composer, no bottom fade, a header without

@@ -6,6 +6,7 @@ import 'package:chrome_foundation/src/menu/chrome_menu_entry.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_style.dart';
 import 'package:chrome_foundation/src/menu/classic_menu_look.dart';
 import 'package:chrome_foundation/src/motion/peek_timing.dart';
+import 'package:chrome_foundation/src/peek/peek_keeps_tap.dart';
 import 'package:chrome_foundation/src/peek/peek_session.dart';
 import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
 import 'package:flutter/widgets.dart';
@@ -114,7 +115,8 @@ final class PeekCardLayout {
 /// A tap on the content (a press that moved less than [tapSlop] and was
 /// held no longer than `PeekTiming.tapTimeout`) is a tap on the content
 /// for the policy (it expands a chat preview); the content gets the press
-/// as well.
+/// as well. A press on a control the content wraps in a [PeekKeepsTap] (a
+/// chat's page-down button) is the control's alone: it never expands.
 final class PeekCardFrame<S extends Object> extends PeekFrame<S> {
   /// A card of [content], with [menu]'s rows under it when it gives any.
   const PeekCardFrame({
@@ -198,6 +200,8 @@ class _PeekCardView<S extends Object> extends StatefulWidget {
 
 class _PeekCardViewState<S extends Object> extends State<_PeekCardView<S>> {
   ChromeMenuBodyController? _$menu;
+  final PeekTapClaims _$claims = PeekTapClaims();
+  int? _$pointer;
   Offset? _$down;
   Timer? _$tapWindow;
 
@@ -230,6 +234,10 @@ class _PeekCardViewState<S extends Object> extends State<_PeekCardView<S>> {
   // A press on the content is a tap while it stays within the slop and is
   // lifted before the tap timeout runs out.
   void _onDown(PointerDownEvent event) {
+    // A control's own press (claimed by a PeekKeepsTap under the card,
+    // which hears it first) is no tap on the content.
+    if (_$claims.isClaimed(event.pointer)) return;
+    _$pointer = event.pointer;
     _$down = event.position;
     _$tapWindow?.cancel();
     _$tapWindow = Timer(PeekTiming.tapTimeout, () => _$down = null);
@@ -237,15 +245,18 @@ class _PeekCardViewState<S extends Object> extends State<_PeekCardView<S>> {
 
   void _onMove(PointerMoveEvent event) {
     final down = _$down;
-    if (down == null) return;
+    if (down == null || event.pointer != _$pointer) return;
     if ((event.position - down).distance > PeekCardFrame.tapSlop) {
       _$down = null;
     }
   }
 
   void _onUp(PointerUpEvent event) {
+    _$claims.release(event.pointer);
+    if (event.pointer != _$pointer) return;
     final down = _$down;
     _$down = null;
+    _$pointer = null;
     _$tapWindow?.cancel();
     if (down == null) return;
     if ((event.position - down).distance > PeekCardFrame.tapSlop) return;
@@ -289,7 +300,14 @@ class _PeekCardViewState<S extends Object> extends State<_PeekCardView<S>> {
             onPointerDown: _onDown,
             onPointerMove: _onMove,
             onPointerUp: _onUp,
-            child: frame.content(context, view.source),
+            onPointerCancel: (event) {
+              _$claims.release(event.pointer);
+              if (event.pointer == _$pointer) _$down = _$pointer = null;
+            },
+            child: PeekKeepsTap.scope(
+              claims: _$claims,
+              child: frame.content(context, view.source),
+            ),
           ),
         ),
       ),

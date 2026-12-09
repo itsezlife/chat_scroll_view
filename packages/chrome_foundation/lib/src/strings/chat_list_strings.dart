@@ -186,6 +186,8 @@ final class ChatListActionStrings {
     required this.archived,
     required this.unarchived,
     required this.pinLimitReached,
+    required this.pinned,
+    required this.unpinned,
     required this.notifications,
     required this.muteForHours,
     required this.muteForDays,
@@ -301,6 +303,12 @@ final class ChatListActionStrings {
 
   /// "Sorry, you can't pin any more chats to the top."
   final String pinLimitReached;
+
+  /// The notice after pinning [count] chats ("Chat pinned").
+  final String Function(int count) pinned;
+
+  /// The notice after unpinning [count] chats ("Chat unpinned").
+  final String Function(int count) unpinned;
 
   /// The mute choices' title ("Notifications").
   final String notifications;

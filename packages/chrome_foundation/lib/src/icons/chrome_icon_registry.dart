@@ -73,6 +73,18 @@ final class ChromeIconRegistry {
     ChromeIconId.saveAs: ChromeIconPainter.font(LucideIcons.save),
     ChromeIconId.folder: ChromeIconPainter.font(LucideIcons.folderOpen),
     ChromeIconId.image: ChromeIconPainter.font(LucideIcons.image),
+    ChromeIconId.unpin: ChromeIconPainter.font(LucideIcons.pinOff),
+    ChromeIconId.mute: ChromeIconPainter.font(LucideIcons.bellOff),
+    ChromeIconId.unmute: ChromeIconPainter.font(LucideIcons.bell),
+    ChromeIconId.archive: ChromeIconPainter.font(LucideIcons.archive),
+    ChromeIconId.unarchive: ChromeIconPainter.font(LucideIcons.archiveRestore),
+    ChromeIconId.markRead: ChromeIconPainter.font(
+      LucideIcons.messageSquareCheck,
+    ),
+    ChromeIconId.markUnread: ChromeIconPainter.font(
+      LucideIcons.messageSquareDot,
+    ),
+    ChromeIconId.saved: ChromeIconPainter.font(LucideIcons.bookmark),
   });
 
   final Map<ChromeIconId, ChromeIconPainter> _painters;

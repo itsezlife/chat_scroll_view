@@ -1,19 +1,23 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
         ChatDeliveryMark,
+        ChatListActionPolicy,
         ChatListController,
         ChatListDataSource,
         ChatListMotion,
         ChatListPaging,
         ChatListPaging$Failed,
-        ChatListRow;
+        ChatListRow,
+        ChatListTapOutcome;
 import 'package:chat_ui/src/chat_list/chat_avatar.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
 import 'package:chat_ui/src/chat_list/chat_list_date.dart';
+import 'package:chat_ui/src/chat_list/chat_list_preview.dart';
 import 'package:chat_ui/src/chat_list/chat_list_row_cell.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
 import 'package:flutter/widgets.dart';
 import 'package:mpx_core/mpx_core.dart' show PlaybackClock, PlaybackPauseLayer;
 
@@ -44,7 +48,16 @@ typedef ChatDeliveryOf = ChatDeliveryMark? Function(ChatSummary summary);
 ///
 /// A tap is the controller's ([ChatListController.activate]: opens, one at
 /// a time, or toggles while selecting), a long press selects
-/// ([ChatListController.hold]). The view keeps the controller's offset as
+/// ([ChatListController.hold]). With a [preview], a long press on a row's
+/// avatar ([ChatPreviewHit]) shows the chat in a card instead, while
+/// nothing is selected and no open runs; the finger's moves and lift go to
+/// the card (a pull, the pin), and its expand opens the chat under the
+/// controller's guard ([ChatListController.openWith]). A long press is the
+/// card's hold (`PeekTiming.cardHold`) whether it previews or selects.
+///
+/// [actionPolicy] names the user's saved chat (its avatar is the bookmark;
+/// its preview offers no mute) and the folders' pin limits (the preview
+/// offers no pin past it). The view keeps the controller's offset as
 /// the user scrolls and carries out its jumps and scrolls to the top, and
 /// reports whether the list moves. While it moves, what plays in the rows
 /// (inline emoji, thumbs) pauses: the view holds the
@@ -69,8 +82,17 @@ class ChatListView extends StatefulWidget {
     this.loadAhead = 10,
     this.padding = EdgeInsets.zero,
     this.archiveRow = true,
+    this.preview,
+    this.actionPolicy = const ChatListActionPolicy(),
     super.key,
   });
+
+  /// The chat preview a long press on a row's avatar shows; null for none.
+  final ChatListPreview? preview;
+
+  /// The account's rules for the rows' actions: the saved chat, the pin
+  /// limits.
+  final ChatListActionPolicy actionPolicy;
 
   /// The chats.
   final ChatListDataSource dataSource;
@@ -299,6 +321,47 @@ class _ChatListViewState extends State<ChatListView>
     });
   }
 
+  // A long press on [chat]'s row, [width] wide: its preview when it is on
+  // the avatar and a preview may open, else it selects the chat.
+  PeekSession<ChatSummary>? _hold(
+    BuildContext context,
+    ChatSummary chat,
+    LongPressStartDetails details,
+    double width,
+  ) {
+    final preview = widget.preview;
+    final onAvatar = ChatPreviewHit.inAvatarZone(
+      details.localPosition,
+      width,
+      direction: Directionality.of(context),
+    );
+    if (preview == null ||
+        !onAvatar ||
+        _controller.selecting ||
+        _controller.opening) {
+      _controller.hold(chat);
+      return null;
+    }
+    final pinned = _data
+        .chatsIn(chat.folder)
+        .where((other) => other.pinnedRank != null)
+        .length;
+    // The view's own context, not the row's: the menu's work runs after
+    // the card leaves, and the row may have moved by then.
+    return preview.show(
+      this.context,
+      chat: chat,
+      actions: preview.menu.actionsOf(
+        chat,
+        pinned: pinned,
+        policy: widget.actionPolicy,
+      ),
+      origin: details.globalPosition,
+      guard: (open) =>
+          _controller.openWith(chat, open) == ChatListTapOutcome.opened,
+    );
+  }
+
   Widget _rowOf(
     BuildContext context,
     Object item,
@@ -321,13 +384,16 @@ class _ChatListViewState extends State<ChatListView>
           dateText: widget.dateText,
           avatarBuilder: widget.avatarBuilder,
           selected: _controller.selected.contains(chat.chat),
+          saved: widget.actionPolicy.isSaved(chat),
           onTap: onTap,
-          onLongPress: () => _controller.hold(chat),
         );
-        return switch (widget.cellBuilder) {
-          final build? => build(context, row, onTap, cell),
-          null => cell,
-        };
+        return _ChatListRowHold(
+          onHold: (details, width) => _hold(context, chat, details, width),
+          child: switch (widget.cellBuilder) {
+            final build? => build(context, row, onTap, cell),
+            null => cell,
+          },
+        );
       case final List<ChatSummary> archived:
         return ChatListArchiveCell(
           chats: archived,
@@ -493,4 +559,61 @@ class _RetryRow extends StatelessWidget {
       ),
     );
   }
+}
+
+/// A row's long press, in full: its start (with where on the row) goes to
+/// [onHold], which may open a peek; the finger's moves and lift go to that
+/// peek. Outside the row's cell, so a host's own cell keeps it.
+class _ChatListRowHold extends StatefulWidget {
+  const _ChatListRowHold({required this.onHold, required this.child});
+
+  final PeekSession<Object>? Function(
+    LongPressStartDetails details,
+    double width,
+  )
+  onHold;
+  final Widget child;
+
+  @override
+  State<_ChatListRowHold> createState() => _ChatListRowHoldState();
+}
+
+class _ChatListRowHoldState extends State<_ChatListRowHold> {
+  PeekSession<Object>? _$peek;
+
+  @override
+  void dispose() {
+    // The row went with the finger still down: the peek takes the lift.
+    _$peek?.end();
+    _$peek = null;
+    super.dispose();
+  }
+
+  void _onStart(LongPressStartDetails details) {
+    final width = context.size?.width ?? 0;
+    _$peek = widget.onHold(details, width);
+  }
+
+  void _onMove(LongPressMoveUpdateDetails details) =>
+      _$peek?.update(details.globalPosition);
+
+  void _onEnd(LongPressEndDetails details) {
+    _$peek?.end();
+    _$peek = null;
+  }
+
+  @override
+  Widget build(BuildContext context) => RawGestureDetector(
+    gestures: {
+      LongPressGestureRecognizer:
+          GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+            () => LongPressGestureRecognizer(duration: PeekTiming.cardHold),
+            (recognizer) => recognizer
+              ..onLongPressStart = _onStart
+              ..onLongPressMoveUpdate = _onMove
+              ..onLongPressEnd = _onEnd,
+          ),
+    },
+    child: widget.child,
+  );
 }

@@ -1,5 +1,10 @@
 ## Unreleased
 
+### Chat preview
+- **ADDED**: `ChatListController.openWith(chat, open)`: opens a chat another
+  way (a chat preview opening fully) under the same one-open guard and open
+  listeners as a tap.
+
 ### Chat list commands
 - **ADDED**: `ChatListCommands`, the host's seam for what the user does to
   whole chats (ADR 055, "Commands"): `markRead`, `markUnread`, `setPinned`

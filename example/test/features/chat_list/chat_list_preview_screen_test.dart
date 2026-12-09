@@ -1,0 +1,281 @@
+/// The chat preview from the app's chat list: a long press on a row's
+/// avatar shows the real chat screen in a card (no composer), its menu
+/// under it; a row closes the card and does its command with its notice on
+/// the list; a tap on the card opens the same chat screen fully, its state
+/// kept (the reparent), with the composer back; the saved chat's avatar.
+///
+/// **Seam:** the app's own initialization with account sync on, the chat
+/// list screen it opens on, and the demo server's update log behind it.
+library;
+
+import 'package:chat_composer/chat_composer.dart' show ComposerView;
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/scroll_to_bottom_button.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatAvatar;
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/testing.dart' show expectChromeText;
+import 'package:content_model/content_model.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/fake_soft_keyboard.dart';
+import '../../support/test_dependencies.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late Dependencies dependencies;
+
+  Future<void> pumpList(WidgetTester tester) async {
+    tester.view
+      ..physicalSize = const Size(400, 860)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final keyboard = FakeSoftKeyboard();
+    addTearDown(keyboard.dispose);
+    dependencies = (await tester.runAsync(
+      () => createTestDependencies(accountSync: true),
+    ))!;
+    addTearDown(dependencies.dispose);
+    await tester.pumpWidget(
+      dependencies.inject(
+        ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+      ),
+    );
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 600)),
+    );
+    await _settle(tester);
+  }
+
+  Finder row(String id) => find.byKey(ValueKey<Object>(CachedChatId(id)));
+
+  ChatListActionStrings stringsOf(WidgetTester tester) =>
+      ChromeStringsScope.chatListOf(
+        tester.element(find.byType(ChatListScreen)),
+      ).actions;
+
+  // Holds a press on [id]'s avatar until its card is up, then lifts: the
+  // card stays with its menu.
+  Future<void> preview(WidgetTester tester, String id) async {
+    final rect = tester.getRect(row(id));
+    final gesture = await tester.startGesture(
+      Offset(rect.left + 30, rect.center.dy),
+    );
+    await tester.pump(PeekTiming.cardHold);
+    await tester.pump(const Duration(milliseconds: 1));
+    // The chat's first page (or the 200 ms wait), then the open.
+    await tester.runAsync(
+      () => Future<void>.delayed(const Duration(milliseconds: 200)),
+    );
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+    await gesture.up();
+    // The open runs to its end (the card waited for the chat's first
+    // frames); then the card is pinned and takes taps.
+    for (var i = 0; i < 6; i++) {
+      await tester.pump(const Duration(milliseconds: 60));
+    }
+  }
+
+  testWidgets('a long press on the avatar shows the chat read only in a '
+      'card, the page-down keeping its taps, the menu under it', (
+    tester,
+  ) async {
+    await pumpList(tester);
+    await preview(tester, 'ada');
+
+    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(find.byType(ChatScrollView), findsOneWidget);
+    expect(find.byType(ComposerView), findsNothing);
+    expect(find.byKey(ChatHeader.backKey), findsNothing);
+    final strings = stringsOf(tester);
+    expect(find.text(strings.pin), findsOneWidget);
+    expect(find.text(strings.delete), findsOneWidget);
+    expect(
+      find.ancestor(
+        of: find.byType(ChatScrollToBottomButton),
+        matching: find.byType(PeekKeepsTap),
+      ),
+      findsOneWidget,
+    );
+    expectChromeText(tester);
+    expect(dependencies.previews.isOpen.value, isTrue);
+
+    // Back closes the card, not the list.
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    expect(find.byType(WidgetChatScreen), findsNothing);
+    expect(find.byType(ChatListScreen), findsOneWidget);
+  });
+
+  testWidgets('a row closes the card, then does its command with its notice '
+      'on the list', (tester) async {
+    await pumpList(tester);
+    await preview(tester, 'ada');
+    final strings = stringsOf(tester);
+
+    await tester.tap(find.text(strings.mute));
+    await _settle(tester);
+    expect(find.byType(WidgetChatScreen), findsNothing);
+    expect(find.text(strings.notificationsMuted), findsOneWidget);
+    for (var i = 0; i < 6; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 300)),
+      );
+      await tester.pump();
+    }
+    expect(dependencies.accountSync!.log!.isMuted('ada'), isTrue);
+    await _settle(tester);
+  });
+
+  testWidgets('delete asks the question of its kind of chat on the list', (
+    tester,
+  ) async {
+    await pumpList(tester);
+    await preview(tester, 'ada');
+    final strings = stringsOf(tester);
+
+    await tester.tap(find.text(strings.delete));
+    await _settle(tester);
+    expect(find.byType(WidgetChatScreen), findsNothing);
+    expect(find.byType(ChromeAlert), findsOneWidget);
+    expect(find.text(strings.deleteChatTitle), findsWidgets);
+    expectChromeText(tester);
+  });
+
+  testWidgets('a tap on the card opens the same chat screen fully: its state '
+      'kept, the composer back, in a chat route over the list', (tester) async {
+    await pumpList(tester);
+    await preview(tester, 'ada');
+    final state = tester.state(find.byType(WidgetChatScreen));
+
+    // A tap on the card, away from its controls.
+    final card = tester.getRect(find.byType(ChatScrollView));
+    await tester.tapAt(card.center);
+    await tester.pump();
+
+    // The only motion is the expand: the frame fills the window at once,
+    // then bounces 1 → 1.05 → 1 over 200 ms, ease-in-out.
+    double bounce() => tester
+        .widgetList<Transform>(
+          find.ancestor(
+            of: find.byType(WidgetChatScreen),
+            matching: find.byType(Transform),
+          ),
+        )
+        .map((t) => t.transform.getMaxScaleOnAxis())
+        .fold(1, (a, b) => a * b);
+    await tester.pump(const Duration(milliseconds: 1));
+    // The frame snapped to the window (the bounce has barely begun).
+    final full = tester.getRect(find.byType(WidgetChatScreen));
+    expect(full.width, closeTo(400, 0.5));
+    expect(full.height, closeTo(860, 0.5));
+    await tester.pump(const Duration(milliseconds: 49));
+    // A quarter in: easeInOut(0.25) = 0.15625, the bounce's up stroke.
+    expect(
+      bounce(),
+      closeTo(1 + 0.05 * 2 * Curves.easeInOut.transform(0.25), 0.002),
+    );
+    await tester.pump(const Duration(milliseconds: 50));
+    expect(bounce(), closeTo(1.05, 0.002), reason: 'the top, at 100 ms');
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pump(const Duration(milliseconds: 16));
+    await tester.pump();
+    // Handed over to the chat's route, already open: no route transition.
+    final pushed = ModalRoute.of(
+      tester.element(find.byType(WidgetChatScreen)),
+    )!;
+    expect(pushed.animation!.status, AnimationStatus.completed);
+    expect(bounce(), 1);
+    final listRoute = ModalRoute.of(
+      tester.element(find.byType(ChatListScreen)),
+    )!;
+    expect(
+      listRoute.secondaryAnimation!.isAnimating,
+      isFalse,
+      reason: 'the list under it does not slide either',
+    );
+    await _settle(tester);
+
+    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    expect(
+      tester.state(find.byType(WidgetChatScreen)),
+      same(state),
+      reason: 'the same screen, moved, not a second one',
+    );
+    expect(find.byType(ComposerView), findsOneWidget);
+    expect(find.byKey(ChatHeader.backKey), findsOneWidget);
+    final route = ModalRoute.of(tester.element(find.byType(WidgetChatScreen)));
+    expect(route, isA<ChatPageRoute<void>>());
+    expect((route! as ChatPageRoute<void>).expanded, isTrue);
+    expect(route.isCurrent, isTrue);
+    expect(dependencies.previews.isOpen.value, isFalse);
+
+    // Back returns to the list.
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    expect(find.byType(WidgetChatScreen), findsNothing);
+    expect(find.byType(ChatListScreen), findsOneWidget);
+  });
+
+  testWidgets('the saved chat shows the bookmark on its gradient, in its row '
+      'and its header', (tester) async {
+    await pumpList(tester);
+    final saved = find.descendant(
+      of: row('saved'),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is ChromeIcon && widget.id == ChromeIconId.saved,
+      ),
+    );
+    expect(saved, findsOneWidget);
+    expect(
+      find.descendant(
+        of: row('ada'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is ChatAvatar && widget.saved,
+        ),
+      ),
+      findsNothing,
+    );
+
+    await tester.tap(row('saved'));
+    for (var i = 0; i < 4; i++) {
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 200)),
+      );
+      await _settle(tester);
+    }
+    expect(find.byType(WidgetChatScreen), findsOneWidget);
+    final header = find.descendant(
+      of: find.byType(ChatHeader),
+      matching: find.byWidgetPredicate(
+        (widget) => widget is ChatAvatar && widget.saved,
+      ),
+    );
+    expect(header, findsOneWidget);
+    expect(
+      tester.widget<ChatAvatar>(header).savedIconSize,
+      ChatAvatar.headerSavedIconSize,
+    );
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+    await tester.pump(const Duration(seconds: 2));
+  });
+}
+
+// A few frames: the list's moves and the surfaces' opens run to their end.
+// Not pumpAndSettle: the connection's status line animates while the
+// account updates.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 8; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}

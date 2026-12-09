@@ -6,6 +6,16 @@ import 'package:chrome_foundation/src/icons/chrome_stroke_glyph.dart';
 /// Icons of [Lucide](https://lucide.dev) 1.88.0 as
 /// stroke glyphs on its 24 grid.
 abstract final class LucideGlyphs {
+  /// Lucide `archive`.
+  static const ChromeStrokeGlyph archive = ChromeStrokeGlyph.pathData(
+    'M3 3L21 3C21.552 3 22 3.448 22 4L22 7C22 7.552 21.552 8 21 8L3 8C2.448 8 2 7.552 2 7L2 4C2 3.448 2.448 3 3 3ZM4 8L4 19C4 20.105 4.895 21 6 21L18 21C19.105 21 20 20.105 20 19L20 8M10 12L14 12',
+  );
+
+  /// Lucide `archive-restore`.
+  static const ChromeStrokeGlyph archiveRestore = ChromeStrokeGlyph.pathData(
+    'M12 13L12 21M20 8L20 19C20 20.105 19.105 21 18 21L16 21M4 8L4 19C4 20.105 4.895 21 6 21L8 21M9 16L12 13L15 16M3 3L21 3C21.552 3 22 3.448 22 4L22 7C22 7.552 21.552 8 21 8L3 8C2.448 8 2 7.552 2 7L2 4C2 3.448 2.448 3 3 3Z',
+  );
+
   /// Lucide `arrow-down-to-line`.
   static const ChromeStrokeGlyph arrowDownToLine = ChromeStrokeGlyph.pathData(
     'M12 17L12 3M6 11L12 17L18 11M19 21L5 21',
@@ -19,6 +29,21 @@ abstract final class LucideGlyphs {
   /// Lucide `arrow-up-to-line`.
   static const ChromeStrokeGlyph arrowUpToLine = ChromeStrokeGlyph.pathData(
     'M5 3L19 3M18 13L12 7L6 13M12 7L12 21',
+  );
+
+  /// Lucide `bell`.
+  static const ChromeStrokeGlyph bell = ChromeStrokeGlyph.pathData(
+    'M10.268 21C10.625 21.619 11.286 22 12 22C12.714 22 13.375 21.619 13.732 21M3.262 15.326C2.995 15.619 2.926 16.041 3.086 16.403C3.245 16.766 3.604 17 4 17L20 17C20.396 17 20.755 16.767 20.915 16.405C21.075 16.042 21.006 15.62 20.74 15.327C19.41 13.956 18 12.499 18 8C18 4.686 15.314 2 12 2C8.686 2 6 4.686 6 8C6 12.499 4.589 13.956 3.262 15.326',
+  );
+
+  /// Lucide `bell-off`.
+  static const ChromeStrokeGlyph bellOff = ChromeStrokeGlyph.pathData(
+    'M10.268 21C10.625 21.619 11.286 22 12 22C12.714 22 13.375 21.619 13.732 21M17 17L4 17C3.604 17 3.245 16.767 3.085 16.405C2.925 16.042 2.994 15.62 3.26 15.327C4.59 13.956 6 12.499 6 8C6 7.41 6.087 6.823 6.258 6.258M2 2L22 22M8.668 3.01C10.509 1.781 12.877 1.665 14.829 2.709C16.781 3.753 18 5.786 18 8C18 10.687 18.77 12.653 19.707 14.05',
+  );
+
+  /// Lucide `bookmark`.
+  static const ChromeStrokeGlyph bookmark = ChromeStrokeGlyph.pathData(
+    'M17 3C18.105 3 19 3.895 19 5L19 20C19 20.356 18.81 20.686 18.502 20.865C18.194 21.043 17.813 21.045 17.504 20.868L12.992 18.29C12.377 17.939 11.623 17.939 11.008 18.29L6.496 20.868C6.187 21.045 5.806 21.043 5.498 20.865C5.19 20.686 5 20.356 5 20L5 5C5 3.895 5.895 3 7 3Z',
   );
 
   /// Lucide `check`.
@@ -121,6 +146,17 @@ abstract final class LucideGlyphs {
     'M15 3L21 3L21 9M21 3L14 10M3 21L10 14M9 21L3 21L3 15',
   );
 
+  /// Lucide `message-square-check`.
+  static const ChromeStrokeGlyph
+  messageSquareCheck = ChromeStrokeGlyph.pathData(
+    'M22 17C22 18.105 21.105 19 20 19L6.828 19C6.298 19 5.789 19.211 5.414 19.586L3.212 21.788C3.013 22.002 2.702 22.07 2.432 21.958C2.162 21.846 1.99 21.578 2 21.286L2 5C2 3.895 2.895 3 4 3L20 3C21.105 3 22 3.895 22 5ZM9 11L11 13L15 9',
+  );
+
+  /// Lucide `message-square-dot`.
+  static const ChromeStrokeGlyph messageSquareDot = ChromeStrokeGlyph.pathData(
+    'M12.7 3L4 3C2.895 3 2 3.895 2 5L2 21.286C2 21.573 2.173 21.832 2.438 21.942C2.704 22.052 3.009 21.991 3.212 21.788L5.414 19.586C5.789 19.211 6.298 19 6.828 19L20 19C21.105 19 22 18.105 22 17L22 12.3M22 6C22 7.657 20.657 9 19 9C17.343 9 16 7.657 16 6C16 4.343 17.343 3 19 3C20.657 3 22 4.343 22 6Z',
+  );
+
   /// Lucide `mic`.
   static const ChromeStrokeGlyph mic = ChromeStrokeGlyph.pathData(
     'M12 19L12 22M19 10L19 12C19 15.866 15.866 19 12 19C8.134 19 5 15.866 5 12L5 10M12 2L12 2C13.657 2 15 3.343 15 5L15 12C15 13.657 13.657 15 12 15L12 15C10.343 15 9 13.657 9 12L9 5C9 3.343 10.343 2 12 2Z',
@@ -149,6 +185,11 @@ abstract final class LucideGlyphs {
   /// Lucide `pin`.
   static const ChromeStrokeGlyph pin = ChromeStrokeGlyph.pathData(
     'M12 17L12 22M9 10.76C9 11.519 8.57 12.212 7.89 12.55L6.11 13.45C5.43 13.788 5 14.481 5 15.24L5 16C5 16.552 5.448 17 6 17L18 17C18.552 17 19 16.552 19 16L19 15.24C19 14.481 18.57 13.788 17.89 13.45L16.11 12.55C15.43 12.212 15 11.519 15 10.76L15 7C15 6.448 15.448 6 16 6C17.105 6 18 5.105 18 4C18 2.895 17.105 2 16 2L8 2C6.895 2 6 2.895 6 4C6 5.105 6.895 6 8 6C8.552 6 9 6.448 9 7Z',
+  );
+
+  /// Lucide `pin-off`.
+  static const ChromeStrokeGlyph pinOff = ChromeStrokeGlyph.pathData(
+    'M12 17L12 22M15 9.34L15 7C15 6.448 15.448 6 16 6C17.105 6 18 5.105 18 4C18 2.895 17.105 2 16 2L7.89 2M2 2L22 22M9 9L9 10.76C9 11.519 8.57 12.212 7.89 12.55L6.11 13.45C5.43 13.788 5 14.481 5 15.24L5 16C5 16.552 5.448 17 6 17L17 17',
   );
 
   /// Lucide `play`.

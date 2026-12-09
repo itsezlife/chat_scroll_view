@@ -165,17 +165,63 @@ its stack in a preview (an empty positioned box where the composer and the
 fade go), so the expand rebuilds them in place without losing the rest;
 its rows ignore pointers (the viewport still scrolls, and a tap reaches
 the card), its viewport takes no tap or long press, and message selection
-is off. Open: the page-down button's press also reaches the card's
-tap-to-expand; keeping it needs a way for content to claim a press in the
-core (a `PeekKeepsTap` around a control, which the card's listener
-consults before counting a tap), not built here.
+is off. A control claims its press with `PeekKeepsTap` (P6): it records
+the pointer as the press goes down (pointer events reach the deepest
+listener first), and the card frame counts no tap toward expanding for a
+claimed pointer; the example wraps the chat's page-down, and the preview
+header's title when the site opens the chat's info.
+
+### The chat list's site (P6, P8)
+
+`ChatListPreview` (in `chat_ui`) is the chat list's site, handed to
+`ChatListView.preview`. The row's long press (the card's hold, 400 ms) is
+the view's, outside the cell: on the leading 60 of the row (`ChatPreviewHit`,
+the trailing 60 right to left), with nothing selected and no open running,
+it opens the peek and forwards the finger's moves and lift; elsewhere it
+selects. The window's shape picks the policy as the reference does: taller
+than wide, `chatPreview` with the menu; wider, `chatPreviewPassive` (no
+menu, the arrow, the pull of 60 that expands, the lift that closes). The
+passive pull follows the finger linearly, clamped at 60, with no rubber
+band (`movePreviewFragment` sets the translation straight from the move),
+and the expand is felt (a selection click, the reference's `KEYBOARD_TAP`).
+
+The menu's rows are `ChatPreviewMenu` presets over `ChatListActions`:
+`$Android` read or unread, pin or unpin (no pin once the folder is at its
+pin limit, as the reference's `hasPinAction`), mute or unmute (none for
+the saved chat), delete in the destructive colour; `$IOS` adds archive
+after read (D4), in the same Android look (D6). A row closes the card,
+then hands `ChatPreviewAction` to the host's `onAction` with the list's
+context: the host applies it through `ChatListCommands` and shows its
+notice on the list (the pin with `pinned` / `unpinned`, the limit's
+refusal, mute forever with its notice, delete through the delete question
+then its Undo). The pin runs 100 ms after the close starts, so the row is
+seen moving once the card has left. A burst of taps on the rows acts once:
+the closing peek refuses every trigger.
 
 ### Expand (P7)
 
-D2: spike reparenting the same keyed screen into a zero-transition route
-first; fall back to handing over to a new screen at the preview's anchor.
-The list stays below; the open guard treats the expand as the one open in
-flight.
+D2, decided by the spike: **reparent**. The site builds the chat's screen
+once, under a global key, inside a private stateful host that owns the
+`ChatPreviewController` and puts the `ChatPreviewScope` above it, and the
+card's content is that same widget. When the expand's bounce is over, the
+site calls the host's `onExpand(chat, screen)` (through
+`ChatListController.openWith`, the list's one-open guard), which pushes a
+route whose page is `screen` with no push transition (the example's
+`ChatPageRoute.expanded`: zero forward, the usual 220 ms back); in the same
+frame the peek removes its entry. The global key moves the element, so the
+screen's state, its data source, anchor, loaded rows and controllers
+survive (Flutter retakes a keyed element from its old parent when the new
+one inflates it in the same frame); only inherited dependencies change
+(the route, its `PopScope`, the claims scope), and the screen hears them
+as usual. The preview ends there (`ChatPreviewController.expand`): the
+composer is built, the header gets its back, and the read gate opens
+because the chat's route is now current. The only motion the user sees is
+the card's: the frame snaps to the window and bounces 1 → 1.05 → 1 over
+200 ms ease-in-out; neither the chat's route nor the list under it plays a
+transition. Back from the opened chat is an ordinary chat page's.
+
+The hand-over (a new screen at the preview's anchor) is not built: the
+reparent keeps everything with no second load and no jump.
 
 ## Why
 
@@ -214,8 +260,10 @@ flight.
 - The card's scrim fades over 190 ms both ways (the reference fades its
   blur on the raw progress, which runs 150 ms going); one spec per preset.
 - Tap-to-expand counts a press within 6 and lifted within 100 ms; the
-  content gets the press as well. A site that must keep a control's tap
-  from expanding (page-down) handles that in P4.
+  content gets the press as well, except a press a `PeekKeepsTap` claims.
+- A screen a site previews must not depend on anything only the peek's
+  overlay provides, so that it can move into a route on an expand: the
+  site's own scopes go inside the keyed subtree.
 
 ## Related
 

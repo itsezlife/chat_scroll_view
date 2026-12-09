@@ -7,6 +7,20 @@ import 'package:flutter/widgets.dart';
 /// glyphs of its icon font, which this package bundles
 /// (subset to these icons).
 abstract final class LucideIcons {
+  /// Lucide `archive`.
+  static const IconData archive = IconData(
+    0xe041,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `archive-restore`.
+  static const IconData archiveRestore = IconData(
+    0xe2cd,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `arrow-down-to-line`.
   static const IconData arrowDownToLine = IconData(
     0xe455,
@@ -24,6 +38,27 @@ abstract final class LucideIcons {
   /// Lucide `arrow-up-to-line`.
   static const IconData arrowUpToLine = IconData(
     0xe45b,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `bell`.
+  static const IconData bell = IconData(
+    0xe059,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `bell-off`.
+  static const IconData bellOff = IconData(
+    0xe05a,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `bookmark`.
+  static const IconData bookmark = IconData(
+    0xe060,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );
@@ -168,6 +203,20 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `message-square-check`.
+  static const IconData messageSquareCheck = IconData(
+    0xe6bb,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `message-square-dot`.
+  static const IconData messageSquareDot = IconData(
+    0xe56e,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `mic`.
   static const IconData mic = IconData(
     0xe118,
@@ -206,6 +255,13 @@ abstract final class LucideIcons {
   /// Lucide `pin`.
   static const IconData pin = IconData(
     0xe259,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `pin-off`.
+  static const IconData pinOff = IconData(
+    0xe2b6,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );

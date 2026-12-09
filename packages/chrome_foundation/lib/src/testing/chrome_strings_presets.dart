@@ -425,6 +425,9 @@ abstract final class ChromeStringsPresets {
         unarchived: (count) =>
             count == 1 ? 'Chat unarchived.' : '$count chats unarchived.',
         pinLimitReached: "Sorry, you can't pin any more chats to the top.",
+        pinned: (count) => count == 1 ? 'Chat pinned' : '$count chats pinned',
+        unpinned: (count) =>
+            count == 1 ? 'Chat unpinned' : '$count chats unpinned',
         notifications: 'Notifications',
         muteForHours: (hours, {asDuration = false}) {
           final duration = hours == 1 ? '1 hour' : '$hours hours';
@@ -857,6 +860,12 @@ abstract final class ChromeStringsPresets {
             ? 'Чат возвращён из архива.'
             : '$count ${_ru(count, 'чат', 'чата', 'чатов')} возвращено из архива.',
         pinLimitReached: 'Больше нельзя закрепить чаты наверху списка.',
+        pinned: (count) => count == 1
+            ? 'Чат закреплён'
+            : '$count ${_ru(count, 'чат', 'чата', 'чатов')} закреплено',
+        unpinned: (count) => count == 1
+            ? 'Чат откреплён'
+            : '$count ${_ru(count, 'чат', 'чата', 'чатов')} откреплено',
         notifications: 'Уведомления',
         muteForHours: (hours, {asDuration = false}) {
           final duration = '$hours ${_ru(hours, 'час', 'часа', 'часов')}';

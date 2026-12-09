@@ -195,6 +195,9 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             removeSettledListener:
                 _dependencies.outbox.removeActionSettledListener,
           ),
+          // One peek at a time across the app, under its one blur
+          // setting: the panel's content preview and the chat preview.
+          peeks: _dependencies.previews,
           connection: _dependencies.connection.status,
           settings: () => SettingsPage.route(
             largeEmoji: _dependencies.largeEmoji,

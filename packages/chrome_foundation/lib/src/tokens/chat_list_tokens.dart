@@ -37,6 +37,8 @@ final class ChatListTokens {
     required List<Color> avatarBottoms,
     required this.onAvatar,
     required this.archiveAvatar,
+    this.savedAvatarTop = defaultSavedAvatarTop,
+    this.savedAvatarBottom = defaultSavedAvatarBottom,
   }) : avatarTops = List.unmodifiable(avatarTops),
        avatarBottoms = List.unmodifiable(avatarBottoms) {
     if (avatarTops.isEmpty || avatarTops.length != avatarBottoms.length) {
@@ -197,6 +199,20 @@ final class ChatListTokens {
   /// The archive row's avatar fill.
   final Color archiveAvatar;
 
+  /// The top of the user's own saved chat's avatar gradient, under its
+  /// bookmark in [onAvatar].
+  final Color savedAvatarTop;
+
+  /// The bottom of the saved chat's avatar gradient.
+  final Color savedAvatarBottom;
+
+  /// The saved chat's gradient on every palette by default: light blue at
+  /// the top.
+  static const Color defaultSavedAvatarTop = Color(0xFF69BDF9);
+
+  /// The saved chat's gradient at the bottom by default: a deeper blue.
+  static const Color defaultSavedAvatarBottom = Color(0xFF409FE1);
+
   /// The placeholder gradient of a chat whose id hashes to [hash]: top and
   /// bottom.
   (Color, Color) avatarOf(int hash) {
@@ -229,6 +245,8 @@ final class ChatListTokens {
     List<Color>? avatarBottoms,
     Color? onAvatar,
     Color? archiveAvatar,
+    Color? savedAvatarTop,
+    Color? savedAvatarBottom,
   }) => ChatListTokens(
     background: background ?? this.background,
     title: title ?? this.title,
@@ -253,6 +271,8 @@ final class ChatListTokens {
     avatarBottoms: avatarBottoms ?? this.avatarBottoms,
     onAvatar: onAvatar ?? this.onAvatar,
     archiveAvatar: archiveAvatar ?? this.archiveAvatar,
+    savedAvatarTop: savedAvatarTop ?? this.savedAvatarTop,
+    savedAvatarBottom: savedAvatarBottom ?? this.savedAvatarBottom,
   );
 
   /// Interpolates every field between [a] and [b]; the avatar gradients
@@ -288,6 +308,8 @@ final class ChatListTokens {
       avatarBottoms: list(a.avatarBottoms, b.avatarBottoms),
       onAvatar: c(a.onAvatar, b.onAvatar),
       archiveAvatar: c(a.archiveAvatar, b.archiveAvatar),
+      savedAvatarTop: c(a.savedAvatarTop, b.savedAvatarTop),
+      savedAvatarBottom: c(a.savedAvatarBottom, b.savedAvatarBottom),
     );
   }
 
@@ -315,6 +337,8 @@ final class ChatListTokens {
     ...avatarBottoms,
     onAvatar,
     archiveAvatar,
+    savedAvatarTop,
+    savedAvatarBottom,
   ];
 
   @override
