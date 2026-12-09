@@ -1,5 +1,28 @@
 ## Unreleased
 
+### Chat list commands
+- **ADDED**: `ChatListCommands`, the host's seam for what the user does to
+  whole chats (ADR 055, "Commands"): `markRead`, `markUnread`, `setPinned`
+  (refused past the folder's pin limit as
+  `ChatListCommandResult.pinLimit`), `setMuted` (a `ChatMute`),
+  `setArchived`, `deleteChat` (a `ChatListDeletion` the caller commits after
+  its Undo or undoes) and `clearUnreadMark` (a chat opened). Called with
+  `ChatListController.selected` or one chat.
+- **ADDED**: `OptimisticChatListCommands`, the commands over a host's
+  writer: the account's rules (`ChatListActionPolicy`: the saved chat, 5
+  pinned chats in the main list, 100 in the archive), the change shown at
+  once, one `ChatListWrite` per chat for the host's way to the server.
+- **ADDED**: `ChatListLocalChanges`, the optimistic patch of the list: the
+  user's changes shown over the server's summaries until the server's
+  answer settles them; `SyncChatListDataSource(list, local:)` shows them.
+  Without `local` the data source is as before.
+- **ADDED**: `ChatListActions.of(chats)`: which form of each action the
+  selection (or a chat preview's menu) offers (read or unread, pin or
+  unpin, mute or unmute, archive or unarchive or none).
+- **ADDED**: `package:chat_scroll_view/testing.dart` with
+  `FakeChatListCommands` and `ChatListCommandsContract`; the package now
+  depends on `flutter_test` for that library alone.
+
 ### Chat list engine
 - **ADDED**: the chat list's data and controller, shaped as the chat's
   (ADR 055): `ChatListDataSource` (the chats in order, folder views, the

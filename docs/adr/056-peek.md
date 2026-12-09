@@ -156,6 +156,20 @@ refuses pushes except the header avatar, and its read gate becomes one
 "being read" listenable (lifecycle × route × preview), never
 `ModalRoute.isCurrent` alone.
 
+As built (2026-12-09): `ChatPreviewController` is the preview's value
+(`true` until `expand`, for good), its `ready` (the chat's
+`HeldOpenScope.ready`, which a preview hears too, or 200 ms) and its
+`openInfo` (the site's way to the chat's info); `ChatReadGate` is the
+gate, with its table test. The example's chat screen keeps every slot of
+its stack in a preview (an empty positioned box where the composer and the
+fade go), so the expand rebuilds them in place without losing the rest;
+its rows ignore pointers (the viewport still scrolls, and a tap reaches
+the card), its viewport takes no tap or long press, and message selection
+is off. Open: the page-down button's press also reaches the card's
+tap-to-expand; keeping it needs a way for content to claim a press in the
+core (a `PeekKeepsTap` around a control, which the card's listener
+consults before counting a tap), not built here.
+
 ### Expand (P7)
 
 D2: spike reparenting the same keyed screen into a zero-transition route

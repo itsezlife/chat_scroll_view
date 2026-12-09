@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `ChatSummary.copyWith`: the summary with some fields changed (a nullable
+  one set through a function, so it can be set to null). `ChatListPatch`
+  uses it.
+- `ChatMute` (off, until a date, for a duration, `forever` as the largest
+  32-bit Unix second) and `ChatDeletion` (`forMe`, `forEveryone`, `leave`):
+  the values the chat list's commands carry, shared by the action log and
+  the chat list's seam.
+
 - **BREAKING**: `ChatTopMessage.preview` and the `preview` of
   `SyncUpdate.newMessage` / `editMessage` are a `MessagePreview` (what a
   row shows of a message: its kind, an album's count, its words as one line
