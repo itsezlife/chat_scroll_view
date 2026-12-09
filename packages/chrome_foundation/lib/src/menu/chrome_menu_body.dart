@@ -274,13 +274,7 @@ class _ChromeMenuBodyState extends State<ChromeMenuBody>
     Widget card = DecoratedBox(
       decoration: BoxDecoration(
         borderRadius: radius,
-        boxShadow: [
-          BoxShadow(
-            color: palette.shadow.withValues(alpha: 0.18),
-            blurRadius: 12,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        boxShadow: look.shadowsOf(palette),
       ),
       child: ClipRRect(
         borderRadius: radius,

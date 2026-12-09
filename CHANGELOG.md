@@ -1,6 +1,10 @@
 ## Unreleased
 
 ### Chat preview
+- **CHANGED**: `ChatListController.hold` flips its chat while selection is
+  on (a long press unselects a selected chat, as a tap does) and answers
+  whether it changed the selection, so the view plays the long press's
+  feedback; it only ever added before.
 - **ADDED**: `ChatListController.openWith(chat, open)`: opens a chat another
   way (a chat preview opening fully) under the same one-open guard and open
   listeners as a tap.

@@ -83,17 +83,6 @@ void main() {
       await tester.pump(const Duration(milliseconds: 1));
       expect(preview.isReady, isTrue);
     });
-
-    test('the info opens only while in preview', () {
-      var infos = 0;
-      final preview = ChatPreviewController(onOpenInfo: () => infos++)
-        ..openInfo();
-      addTearDown(preview.dispose);
-      preview
-        ..expand()
-        ..openInfo();
-      expect(infos, 1);
-    });
   });
 
   group('ChatReadGate', () {

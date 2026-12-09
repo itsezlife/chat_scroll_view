@@ -348,6 +348,7 @@ import 'widgets/chat_list_held_open_test.dart' as chat_list_held_open_test;
 import 'widgets/chat_media_viewer_test.dart' as chat_media_viewer_test;
 import 'widgets/chat_open_at_last_read_test.dart'
     as chat_open_at_last_read_test;
+import 'widgets/chat_preview_expand_test.dart' as chat_preview_expand_test;
 import 'widgets/chat_preview_screen_test.dart' as chat_preview_screen_test;
 import 'widgets/chat_scroll_to_bottom_button_test.dart'
     as chat_scroll_to_bottom_button_test;
@@ -403,6 +404,7 @@ import 'widgets/widget_chat_screen_source_test.dart'
 void main() {
   group('widgets/chat_header_test.dart', chat_header_test.main);
   group('widgets/chat_list_held_open_test.dart', chat_list_held_open_test.main);
+  group('widgets/chat_preview_expand_test.dart', chat_preview_expand_test.main);
   group('widgets/chat_preview_screen_test.dart', chat_preview_screen_test.main);
   group(
     'features/chat_list/chat_list_commands_screen_test.dart',

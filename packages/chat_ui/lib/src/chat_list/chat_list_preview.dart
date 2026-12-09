@@ -178,9 +178,11 @@ final class ChatPreviewMenu {
 /// The card shows [chat]'s screen under a [ChatPreviewScope], under one
 /// global key: the expand moves that same screen, its state, its source and
 /// what it loaded, into the route [onExpand] pushes (the key reparents it
-/// in the frame the card goes), and the preview ends there
-/// ([ChatPreviewController.expand]): the composer comes back and the read
-/// gate opens with the route current.
+/// in the frame the card goes). The preview ends as the expand starts
+/// ([ChatPreviewController.expand]): the screen turns into the full chat
+/// (its composer, its header) while the card fills the window and
+/// bounces, and the read gate opens with the route current. A press on the
+/// preview's header opens the chat fully, as a tap on the card does.
 ///
 /// Made by the host, which hands it to `ChatListView.preview`.
 final class ChatListPreview {
@@ -189,7 +191,6 @@ final class ChatListPreview {
     required this.chat,
     required this.onAction,
     required this.onExpand,
-    this.onOpenInfo,
     this.menu = ChatPreviewMenu.$Android,
     this.peeks,
     this.scrim = ChromeScrimPreset.peekCard,
@@ -212,10 +213,6 @@ final class ChatListPreview {
   /// transition (the card already fills the window). A future keeps other
   /// opens off until it completes.
   final FutureOr<void> Function(ChatSummary chat, Widget screen) onExpand;
-
-  /// Opens the chat's info from the preview's header (the card closes
-  /// first); null for none.
-  final void Function(ChatSummary chat)? onOpenInfo;
 
   /// The menu's rows.
   final ChatPreviewMenu menu;
@@ -255,20 +252,13 @@ final class ChatListPreview {
     final screen = _PreviewedChat(
       key: key,
       onReady: () => session?.ready(),
-      onOpenInfo: switch (onOpenInfo) {
-        final open? => () {
-          session?.close();
-          open(chat);
-        },
-        null => null,
-      },
       child: this.chat(context, chat),
     );
     final entries = passive
         ? const <ChromeMenuEntry>[]
         : [for (final action in actions) _entryOf(strings, chat, action, act)];
     // The screen's ready reads the session once it is up.
-    return session = PeekSession.show<ChatSummary>(
+    session = PeekSession.show<ChatSummary>(
       context,
       source: chat,
       policy: passive ? PeekPolicy.chatPreviewPassive : PeekPolicy.chatPreview,
@@ -289,6 +279,24 @@ final class ChatListPreview {
         key.currentState?.expand();
       },
     );
+    // The screen becomes the full chat as the expand starts, in the frame
+    // the card snaps to the window: it keeps its rows where they were while
+    // its composer and header come in.
+    if (session case final session?) {
+      void onPhase() {
+        switch (session.phase.value) {
+          case PeekPhase$Expanding():
+            key.currentState?.expand();
+          case PeekPhase$Idle():
+            session.phase.removeListener(onPhase);
+          case _:
+            break;
+        }
+      }
+
+      session.phase.addListener(onPhase);
+    }
+    return session;
   }
 
   ChromeMenuEntry _entryOf(
@@ -352,15 +360,9 @@ final class ChatListPreview {
 /// controller, so the controller goes where the screen goes (into the full
 /// route on an expand) and is disposed with it.
 class _PreviewedChat extends StatefulWidget {
-  const _PreviewedChat({
-    required this.onReady,
-    required this.onOpenInfo,
-    required this.child,
-    super.key,
-  });
+  const _PreviewedChat({required this.onReady, required this.child, super.key});
 
   final VoidCallback onReady;
-  final VoidCallback? onOpenInfo;
   final Widget child;
 
   @override
@@ -368,9 +370,7 @@ class _PreviewedChat extends StatefulWidget {
 }
 
 class _PreviewedChatState extends State<_PreviewedChat> {
-  late final ChatPreviewController _preview = ChatPreviewController(
-    onOpenInfo: widget.onOpenInfo,
-  );
+  late final ChatPreviewController _preview = ChatPreviewController();
 
   @override
   void initState() {

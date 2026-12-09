@@ -51,6 +51,7 @@ final class ClassicMenuLook extends ChromeMenuLook {
     this.dim = 0,
     this.palette,
     this.pinsOnLift = false,
+    this.shadows,
   });
 
   /// Over the control, its top end corner on the control's, turned up when
@@ -86,6 +87,21 @@ final class ClassicMenuLook extends ChromeMenuLook {
   /// press ends, on a row (chosen) or past the rows (closed).
   @override
   final bool pinsOnLift;
+
+  /// The card's shadow; null is the popup's soft one ([shadowsOf]).
+  final List<BoxShadow>? shadows;
+
+  /// The card's shadow over [palette]: [shadows], or the palette's shadow
+  /// colour at 18 % blurred by 12, 2 down.
+  List<BoxShadow> shadowsOf(ChromePalette palette) =>
+      shadows ??
+      [
+        BoxShadow(
+          color: palette.shadow.withValues(alpha: 0.18),
+          blurRadius: 12,
+          offset: const Offset(0, 2),
+        ),
+      ];
 
   /// The motion this look plays on the running platform.
   AppearMotion get motionNow =>
@@ -217,13 +233,7 @@ class _ClassicMenuViewState extends State<_ClassicMenuView>
                 origin: origin,
                 borderRadius: radius,
                 revealColor: palette.surface,
-                shadows: [
-                  BoxShadow(
-                    color: palette.shadow.withValues(alpha: 0.18),
-                    blurRadius: 12,
-                    offset: const Offset(0, 2),
-                  ),
-                ],
+                shadows: look.shadowsOf(palette),
                 child: child!,
               ),
             ),

@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chrome_foundation/src/backdrop/chrome_scrim.dart';
 import 'package:chrome_foundation/src/backdrop/chrome_scrim_preset.dart';
 import 'package:chrome_foundation/src/menu/overlay_back_button_listener.dart';
+import 'package:chrome_foundation/src/motion/chrome_haptics.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/motion/peek_timing.dart';
 import 'package:chrome_foundation/src/peek/peek_policy.dart';
@@ -335,6 +336,8 @@ final class PeekSession<S extends Object> {
         dimOpacity: preset.dimOpacity,
         dimFade: preset.dimFade,
         stillFade: preset.stillFade,
+        dimFadeOut: preset.dimFadeOut,
+        stillFadeOut: preset.stillFadeOut,
         closeOn: preset.closeOn,
         closesOnEscape: preset.closesOnEscape,
         closesOnBack: preset.closesOnBack,
@@ -463,7 +466,7 @@ final class PeekSession<S extends Object> {
       case PeekEffect$None() || PeekEffect$Refuse() || PeekEffect$StartHold():
         break;
       case PeekEffect$Show():
-        if (policy.haptics && !withMenu) unawaited(HapticFeedback.vibrate());
+        if (policy.haptics && !withMenu) unawaited(ChromeHaptics.longPress());
         if (step.phase case PeekPhase$Opening(ready: false)) {
           _$readyTimer = Timer(
             policy.waitsForReady ?? Duration.zero,

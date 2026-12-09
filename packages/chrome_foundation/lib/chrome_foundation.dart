@@ -69,6 +69,7 @@ export 'src/motion/chrome_appear.dart';
 export 'src/motion/chrome_card_overlay_timing.dart';
 export 'src/motion/chrome_countdown_timing.dart';
 export 'src/motion/chrome_glyph_timing.dart';
+export 'src/motion/chrome_haptics.dart';
 export 'src/motion/chrome_hint_timing.dart';
 export 'src/motion/chrome_ink.dart';
 export 'src/motion/chrome_ink_scale.dart';

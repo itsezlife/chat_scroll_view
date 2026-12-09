@@ -7,6 +7,7 @@ import 'package:chrome_foundation/src/menu/chrome_menu_gesture.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_look.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_pages.dart';
 import 'package:chrome_foundation/src/menu/overlay_back_button_listener.dart';
+import 'package:chrome_foundation/src/motion/chrome_haptics.dart';
 import 'package:chrome_foundation/src/motion/chrome_menu_timing.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/sheet/chrome_sheet_route.dart'
@@ -56,7 +57,7 @@ abstract final class ChromeMenu {
     String? dismissLabel,
   }) {
     final handle = ChromeMenuHandle._();
-    if (byHold) unawaited(_longPressFeedback());
+    if (byHold) unawaited(ChromeHaptics.longPress());
     // A menu closes the keyboard and gives none back (dart-flutter §10.2):
     // nothing keeps a focused field to restore on the menu's pop.
     FocusManager.instance.primaryFocus?.unfocus();
@@ -86,13 +87,6 @@ abstract final class ChromeMenu {
     );
     return handle;
   }
-
-  static Future<void> _longPressFeedback() => switch (defaultTargetPlatform) {
-    TargetPlatform.android ||
-    TargetPlatform.fuchsia => HapticFeedback.vibrate(),
-    TargetPlatform.iOS => HapticFeedback.mediumImpact(),
-    _ => Future<void>.value(),
-  };
 }
 
 /// An open chrome menu: drives the press that opened it, closes it, and says

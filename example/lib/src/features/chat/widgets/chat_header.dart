@@ -93,21 +93,22 @@ class ChatHeader extends StatefulWidget {
     this.underStatusBar = true,
     this.saved = false,
     super.key,
-  });
+  }) : preview = false;
 
   /// The header of a chat shown as a preview: no back, the avatar and the
   /// title from the start edge, no search and no more options, not under
-  /// the status bar (the card sits below it); a tap on the avatar and the
-  /// title is [onTitleTap] (the chat's info).
+  /// the status bar (the card sits below it); a press on the avatar and
+  /// the title opens the chat fully as it lifts (`PeekExpandsOnLift`).
   const ChatHeader.preview({
     required this.title,
     required this.status,
     required this.avatarColor,
     this.subtitle,
-    this.onTitleTap,
     this.saved = false,
     super.key,
-  }) : onBack = null,
+  }) : preview = true,
+       onTitleTap = null,
+       onBack = null,
        backInChat = false,
        onSearch = null,
        searchOpen = false,
@@ -208,6 +209,9 @@ class ChatHeader extends StatefulWidget {
 
   /// Whether the bar sits under the status bar (its top inset added).
   final bool underStatusBar;
+
+  /// Whether it is a preview's header ([ChatHeader.preview]).
+  final bool preview;
 
   /// The mode of a header with these values: the selection over the search
   /// over the chat.
@@ -422,10 +426,10 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                   titleShown,
                 ),
                 alignment: AlignmentDirectional.centerStart,
-                // In a preview the title's tap is its own (the chat's
-                // info), not the card's tap that opens the chat fully.
-                child: PeekKeepsTap(
-                  enabled: widget.onTitleTap != null,
+                // In a preview a press on the title opens the chat fully
+                // as it lifts, held or moved, and is not the title's.
+                child: PeekExpandsOnLift(
+                  enabled: widget.preview,
                   child: GestureDetector(
                     key: ChatHeader.titleKey,
                     behavior: HitTestBehavior.opaque,

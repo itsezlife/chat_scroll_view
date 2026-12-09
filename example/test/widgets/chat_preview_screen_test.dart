@@ -1,6 +1,7 @@
 /// The chat screen shown as a preview (`ChatPreviewScope`): no composer, no
-/// bottom fade, the preview header (no back, no search, no more options; the
-/// title opens the info), the page-down kept, nothing read; and all of it
+/// bottom fade, the preview header (no back, no search, no more options; a
+/// press on the title expands the card, so the title takes no tap), the
+/// fade under the header, the page-down kept, nothing read; and all of it
 /// back when the preview expands.
 ///
 /// **Seam:** the real chat screen on a generated source, under the app's
@@ -16,11 +17,14 @@ import 'package:chat_scroll_view_example/src/feature/initialization/dependencies
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_top_fade.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_chat_theme.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/scroll_to_bottom_button.dart';
 import 'package:chat_ui/chat_ui.dart'
     show ChatPreviewController, ChatPreviewScope;
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show PeekExpandsOnLift;
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -33,15 +37,13 @@ void main() {
   late Dependencies dependencies;
   late FakeSoftKeyboard keyboard;
   late ChatPreviewController preview;
-  var infos = 0;
 
   Future<void> pumpPreview(WidgetTester tester) async {
     keyboard = FakeSoftKeyboard();
     addTearDown(keyboard.dispose);
     dependencies = (await tester.runAsync(createTestDependencies))!;
     addTearDown(dependencies.dispose);
-    infos = 0;
-    preview = ChatPreviewController(onOpenInfo: () => infos++);
+    preview = ChatPreviewController();
     addTearDown(preview.dispose);
     final source = GeneratedChatDataSource(messageCount: 120);
     await tester.pumpWidget(
@@ -94,9 +96,15 @@ void main() {
     final title = tester.widget<GestureDetector>(
       find.byKey(ChatHeader.titleKey),
     );
-    expect(title.onTap, isNotNull);
-    await tester.tap(find.byKey(ChatHeader.titleKey));
-    expect(infos, 1);
+    expect(title.onTap, isNull, reason: 'the card expands on it');
+    expect(
+      find.ancestor(
+        of: find.byKey(ChatHeader.titleKey),
+        matching: find.byType(PeekExpandsOnLift),
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(ChatTopFade.fadeKey), findsOneWidget);
     // The title starts at the bar's edge: no back before it.
     expect(
       tester.getRect(find.byKey(ChatHeader.titleKey)).left,
@@ -117,7 +125,6 @@ void main() {
     expect(find.byKey(ChatHeader.searchKey), findsOneWidget);
     expect(find.byKey(ChatHeader.menuKey), findsOneWidget);
     expect(pageDown(tester).reading!.value, isTrue);
-    await tester.tap(find.byKey(ChatHeader.titleKey));
-    expect(infos, 0, reason: 'the info hook is the preview\'s alone');
+    expect(find.byKey(ChatTopFade.fadeKey), findsOneWidget);
   });
 }

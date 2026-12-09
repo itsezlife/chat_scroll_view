@@ -64,6 +64,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_messages_copy_format.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_pack_targets.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_texture_warmer.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/document_embed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/link_activation.dart';
@@ -85,6 +86,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_draft_pr
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_search_field.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_selection_actions.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_top_fade.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/date_separator.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_backend_error.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
@@ -233,7 +235,8 @@ class WidgetChatScreen extends StatefulWidget {
   State<WidgetChatScreen> createState() => _WidgetChatScreenState();
 }
 
-class _WidgetChatScreenState extends State<WidgetChatScreen> {
+class _WidgetChatScreenState extends State<WidgetChatScreen>
+    with SingleTickerProviderStateMixin {
   ChatDataSource? _dataSource;
   late final ChatScrollController _controller;
 
@@ -368,6 +371,22 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// listenable the message rows follow, so they take no gesture until the
   /// preview expands.
   final ValueNotifier<bool> _previewing = ValueNotifier<bool>(false);
+
+  /// The preview above the chat, heard directly: it ends as its card's
+  /// expand starts, outside a build, so the rows are held in the frame the
+  /// card snaps to the window.
+  ChatPreviewController? _preview;
+
+  /// The floor under the bottom inset coming back to 0 once the chat that
+  /// was a preview has become the full chat ([PreviewExpandHold]).
+  AnimationController? _expandSettle;
+
+  /// The settle after the expand: the rows come down to the composer over
+  /// 250 ms ease-out-quint, once the card's bounce is over.
+  static const MotionSpec _expandSettleMotion = MotionSpec(
+    Duration(milliseconds: 250),
+    Curves.easeOutQuint,
+  );
 
   /// The server's unread count of this chat, for the page-down counter
   /// (account sync's; null for a chat not on it).
@@ -697,6 +716,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // its header is not under the status bar and the viewport keeps no
     // room for a composer.
     final preview = ChatPreviewScope.maybeOf(context);
+    if (!identical(preview, _preview)) {
+      _preview?.removeListener(_onPreviewChanged);
+      _preview = preview?..addListener(_onPreviewChanged);
+    }
     final previewing = preview?.value ?? false;
     final safe = MediaQuery.viewPaddingOf(context);
     input
@@ -718,6 +741,58 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _selection.selectionAllowed = previewing ? _noSelection : null;
       if (previewing) _selection.clear();
     }
+  }
+
+  // The preview ended: the expand starts. The card snaps to the window in
+  // the next frame, and the composer and the header come in with it; the
+  // rows stay where they were on the screen, then come down to the
+  // composer.
+  void _onPreviewChanged() {
+    final preview = _preview;
+    if (!mounted || preview == null || preview.value) return;
+    if (!_previewing.value) return;
+    final object = _history.currentContext?.findRenderObject();
+    if (object case final RenderBox box when box.attached && box.hasSize) {
+      final hold = PreviewExpandHold.of(
+        card: MatrixUtils.transformRect(
+          box.getTransformTo(null),
+          Offset.zero & box.size,
+        ),
+        window: MediaQuery.sizeOf(context),
+        bottomPadding: _input.insets.bottomPadding.value,
+        atTail: _controller.isAtTail.value,
+      );
+      _holdExpand(hold);
+    }
+  }
+
+  void _holdExpand(PreviewExpandHold hold) {
+    final insets = _input.insets..setBottomFloor(hold.floor);
+    if (hold.scroll != 0) _controller.scrollBy(hold.scroll);
+    final speed = ChromeMotionScope.of(context).speed;
+    final wait = speed.scale(PeekMotion.card.expand?.duration ?? Duration.zero);
+    final settle = _expandSettleMotion.withSpeed(speed);
+    final total = wait + settle.duration;
+    final controller = _expandSettle ??= AnimationController(vsync: this);
+    if (total == Duration.zero) {
+      insets.setBottomFloor(0);
+      return;
+    }
+    final curve = Interval(
+      wait.inMicroseconds / total.inMicroseconds,
+      1,
+      curve: settle.curve,
+    );
+    void follow() => insets.setBottomFloor(
+      hold.floor * (1 - curve.transform(controller.value)),
+    );
+    controller
+      ..duration = total
+      ..addListener(follow);
+    controller.forward(from: 0).whenCompleteOrCancel(() {
+      controller.removeListener(follow);
+      if (mounted) insets.setBottomFloor(0);
+    });
   }
 
   static ChatSelectionAllowed _noSelection(int messageId) =>
@@ -1137,6 +1212,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _readGate
       ..removeListener(_onReadGateChanged)
       ..dispose();
+    _preview?.removeListener(_onPreviewChanged);
+    _expandSettle?.dispose();
     _previewing.dispose();
     _serverUnread?.dispose();
     _historyStale?.removeListener(_onHistoryStale);
@@ -2381,7 +2458,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           const _EmptySlot()
         else
           ValueListenableBuilder<double>(
-            valueListenable: insets.bottomPadding,
+            valueListenable: insets.chromeBottom,
             builder: (context, zoneHeight, _) {
               if (zoneHeight <= 0) return const SizedBox.shrink();
               return Positioned(
@@ -2422,6 +2499,18 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               searchPanel: const ChatSearchPanel(),
             ),
           ),
+        // Soft fade over the chat under the header, in a preview too: the
+        // header's band and one more, ramping out over its last 48.
+        ValueListenableBuilder<double>(
+          valueListenable: insets.topPadding,
+          builder: (context, top, _) => Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: top + 1,
+            child: ChatTopFade(zoneHeight: top + 1),
+          ),
+        ),
         // The chat's header: back, the chat with its subtitle (the
         // connection's status while the app is not online), search and the
         // more-options menu; the search field while searching, the count
@@ -2443,13 +2532,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                       status: widget.dependencies.connection.status,
                       avatarColor: widget.avatarColor,
                       saved: widget.kind == ChatKind.savedMessages,
-                      // Only a site that opens the info takes the title's
-                      // tap; else the tap opens the chat fully.
-                      onTitleTap: switch (ChatPreviewScope.maybeOf(context)) {
-                        final preview? when preview.onOpenInfo != null =>
-                          preview.openInfo,
-                        _ => null,
-                      },
                     )
                   : ChatHeader(
                       title: widget.title,

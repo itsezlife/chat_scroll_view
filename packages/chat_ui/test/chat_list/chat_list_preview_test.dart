@@ -474,6 +474,82 @@ void main() {
       expect(find.byType(_Screen), findsNothing);
       expect(site.expanded, isEmpty);
     });
+
+    testWidgets('the screen turns full as the expand starts, under the '
+        'bounce', (tester) async {
+      await pump(tester);
+      final gesture = await hold(tester, avatarOf(tester, 1));
+      await gesture.up();
+      await tester.pump();
+      await tester.tap(find.text('Screen of Chat 1: 0'));
+      await tester.pump();
+      expect(site.expanded, isEmpty, reason: 'still bouncing in the card');
+      expect(find.text('full'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 250));
+      await tester.pump();
+      expect(site.expanded, [chatId(1)]);
+      expect(find.text('full'), findsOneWidget);
+    });
+
+    group('felt', () {
+      late List<String> feel;
+
+      void listen(WidgetTester tester) {
+        feel = [];
+        tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          (call) async {
+            if (call.method.startsWith('HapticFeedback.')) {
+              feel.add(call.method);
+            }
+            return null;
+          },
+        );
+        addTearDown(
+          () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+            SystemChannels.platform,
+            null,
+          ),
+        );
+      }
+
+      testWidgets('a long press that selects is felt once; a tap that '
+          'toggles is not; a long press while selecting toggles, felt', (
+        tester,
+      ) async {
+        final rig = await pump(tester);
+        listen(tester);
+        final row = tester.getRect(find.byKey(ValueKey<Object>(chatId(1))));
+        final first = await hold(tester, Offset(row.left + 100, row.center.dy));
+        await first.up();
+        await tester.pump();
+        expect(rig.controller.selected, {chatId(1)});
+        expect(feel, ['HapticFeedback.vibrate']);
+
+        await tester.tap(find.byKey(ValueKey<Object>(chatId(2))));
+        await tester.pump();
+        expect(rig.controller.selected, {chatId(1), chatId(2)});
+        expect(feel, hasLength(1), reason: 'a tap is not felt');
+
+        final again = await hold(tester, Offset(row.left + 100, row.center.dy));
+        await again.up();
+        await tester.pump();
+        expect(rig.controller.selected, {chatId(2)});
+        expect(feel, ['HapticFeedback.vibrate', 'HapticFeedback.vibrate']);
+      });
+
+      testWidgets('a long press that previews is felt once, by the card', (
+        tester,
+      ) async {
+        final rig = await pump(tester);
+        listen(tester);
+        final gesture = await hold(tester, avatarOf(tester, 1));
+        await gesture.up();
+        await tester.pump();
+        expect(rig.controller.selecting, isFalse);
+        expect(feel, ['HapticFeedback.vibrate']);
+      });
+    });
   });
 
   group('the saved chat', () {

@@ -530,21 +530,27 @@ class ChromeScrim extends StatefulWidget {
 
 class _ChromeScrimState extends State<ChromeScrim>
     with TickerProviderStateMixin {
+  // Each clock runs its fade in forward and its fade out in reverse: the
+  // out spec's curve is read on the clock running back (a reverse curve).
   late final AnimationController _dim = AnimationController(
     vsync: this,
     duration: _preset.dimFade.duration,
+    reverseDuration: _preset.dimFadeOut.duration,
   );
   late final AnimationController _still = AnimationController(
     vsync: this,
     duration: _preset.stillFade.duration,
+    reverseDuration: _preset.stillFadeOut.duration,
   );
   late final CurvedAnimation _dimEased = CurvedAnimation(
     parent: _dim,
     curve: _preset.dimFade.curve,
+    reverseCurve: _preset.dimFadeOut.curve,
   );
   late final CurvedAnimation _stillEased = CurvedAnimation(
     parent: _still,
     curve: _preset.stillFade.curve,
+    reverseCurve: _preset.stillFadeOut.curve,
   );
   // The pointer that went down on the scrim, for a close on lift.
   int? _pressed;
@@ -703,7 +709,10 @@ class _ChromeScrimState extends State<ChromeScrim>
         AnimatedBuilder(
           animation: _dimEased,
           builder: (context, _) => ColoredBox(
-            color: dim.withAlpha((strength * _dimEased.value).round()),
+            // An overshooting fade holds the dim at full past 1.
+            color: dim.withAlpha(
+              (strength * _dimEased.value.clamp(0.0, 1.0)).round(),
+            ),
           ),
         ),
         Listener(
