@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- `ChatMuteChoices` is a `ChromeSheet`: a pull down from its title or its
+  choices closes it (answering null), as a tap on the dim does. Before, a
+  pull did nothing.
 - `ChatListPreview` (with `ChatPreviewMenu` `$Android` / `$IOS`,
   `ChatPreviewAction`, `ChatPreviewHit`): the chat preview from the chat
   list on the peek core. `ChatListView` takes `preview` and

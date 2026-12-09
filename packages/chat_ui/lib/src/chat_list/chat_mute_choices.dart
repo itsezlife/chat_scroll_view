@@ -3,8 +3,10 @@ import 'package:content_model/content_model.dart' show ChatMute;
 import 'package:flutter/widgets.dart';
 
 /// The notifications' choices for one chat, as a sheet from the bottom
-/// ([ChromeSheetRoute]): a title, then an hour, eight hours, two days, and
-/// for good. [show] answers the mute, or null when dismissed.
+/// ([ChromeSheetRoute] over a [ChromeSheet]): a title, then an hour, eight
+/// hours, two days, and for good. A pull down from the title or the choices
+/// closes it, as a tap on the dim does. [show] answers the mute, or null
+/// when dismissed.
 class ChatMuteChoices extends StatelessWidget {
   /// The choices; [onPick] gets the index of the one tapped ([durations],
   /// then for good).
@@ -80,54 +82,42 @@ class ChatMuteChoices extends StatelessWidget {
       for (final duration in durations) wordsOf(strings, duration),
       strings.muteForever,
     ];
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
-        ),
-        child: Padding(
-          padding: EdgeInsets.only(
-            top: 8,
-            bottom: MediaQuery.paddingOf(context).bottom + 8,
+    return ChromeSheet(
+      padding: const EdgeInsets.only(bottom: 8),
+      header: Padding(
+        padding: const EdgeInsets.fromLTRB(21, 20, 21, 8),
+        child: Semantics(
+          header: true,
+          child: Text(
+            strings.notifications,
+            style: base.copyWith(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: palette.onSurface,
+            ),
           ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Padding(
-                padding: const EdgeInsets.fromLTRB(21, 12, 21, 8),
-                child: Semantics(
-                  header: true,
-                  child: Text(
-                    strings.notifications,
-                    style: base.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: palette.onSurface,
-                    ),
-                  ),
+        ),
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          for (final (index, label) in labels.indexed)
+            Semantics(
+              button: true,
+              child: ChromeInk(
+                key: choiceKey(index),
+                color: palette.onSurface.withAlpha(0x14),
+                onTap: () => onPick(index),
+                child: Container(
+                  height: 48,
+                  alignment: AlignmentDirectional.centerStart,
+                  padding: const EdgeInsets.symmetric(horizontal: 21),
+                  child: Text(label, style: style),
                 ),
               ),
-              for (final (index, label) in labels.indexed)
-                Semantics(
-                  button: true,
-                  child: ChromeInk(
-                    key: choiceKey(index),
-                    color: palette.onSurface.withAlpha(0x14),
-                    onTap: () => onPick(index),
-                    child: Container(
-                      height: 48,
-                      alignment: AlignmentDirectional.centerStart,
-                      padding: const EdgeInsets.symmetric(horizontal: 21),
-                      child: Text(label, style: style),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-        ),
+            ),
+        ],
       ),
     );
   }

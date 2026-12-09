@@ -1,28 +1,38 @@
 import 'dart:math' as math;
 
-import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/src/sheet/chrome_sheet_pull.dart';
+import 'package:chrome_foundation/src/sheet/chrome_sheet_route.dart';
 import 'package:flutter/widgets.dart';
 
-/// Hands a bottom sheet's scrolling content and its header band to the
-/// sheet's drag owner ([ChromeSheetDrag]), so a pull down closes the sheet
-/// from either: past the content's top the drag moves the sheet, and a push
-/// back up gives the pull back before the content scrolls again.
-///
-/// [builder] builds the scrollable with the physics it is given; a header
-/// band above it is wrapped in [SheetDragArea]. Where no drag moves the
-/// sheet the physics scroll as usual.
-class SheetContentPull extends StatefulWidget {
-  /// Pull physics for the scrollable [builder] builds.
-  const SheetContentPull({required this.builder, super.key});
+/// Builds a sheet's scrollable with the [ScrollPhysics] that feed the
+/// sheet's pull.
+typedef ChromeSheetScrollableBuilder =
+    Widget Function(BuildContext context, ScrollPhysics physics);
 
-  /// Builds the content's scrollable with [ScrollPhysics] that feed the pull.
-  final Widget Function(BuildContext context, ScrollPhysics physics) builder;
+/// Hands a bottom sheet's scrolling content to the sheet's drag owner
+/// ([ChromeSheetDrag]), so a pull down from the content closes the sheet:
+/// past the content's top the drag moves the sheet, and a push back up gives
+/// the pull back before the content scrolls again. A release that leaves the
+/// sheet pulled is the sheet's (it springs back or closes), not a fling of
+/// the content.
+///
+/// [builder] builds the scrollable with the physics it is given; without
+/// them a sheet with its own scrollable never moves under a pull from its
+/// body. `ChromeSheet` wires this for its body already; a site with a
+/// scrollable of its own (a lazy list) uses it directly. Where no drag moves
+/// the sheet (an opted-out route) the physics scroll as usual.
+class ChromeSheetContentPull extends StatefulWidget {
+  /// Pull physics for the scrollable [builder] builds.
+  const ChromeSheetContentPull({required this.builder, super.key});
+
+  /// Builds the content's scrollable with physics that feed the pull.
+  final ChromeSheetScrollableBuilder builder;
 
   @override
-  State<SheetContentPull> createState() => _SheetContentPullState();
+  State<ChromeSheetContentPull> createState() => _ChromeSheetContentPullState();
 }
 
-class _SheetContentPullState extends State<SheetContentPull> {
+class _ChromeSheetContentPullState extends State<ChromeSheetContentPull> {
   final _pull = _Pull();
 
   @override
@@ -37,11 +47,12 @@ class _SheetContentPullState extends State<SheetContentPull> {
 }
 
 /// A band that pulls its bottom sheet (a grab handle, a title): a vertical
-/// drag on it moves the sheet and its release closes the sheet or springs
-/// it back, by the sheet's rule.
-class SheetDragArea extends StatelessWidget {
+/// drag on it moves the sheet, and its release closes the sheet or springs
+/// it back, by the sheet's rule. `ChromeSheet` puts its handle and header in
+/// one; [child] alone where no drag moves the sheet.
+class ChromeSheetDragArea extends StatelessWidget {
   /// A pulling band around [child].
-  const SheetDragArea({required this.child, super.key});
+  const ChromeSheetDragArea({required this.child, super.key});
 
   /// The band.
   final Widget child;
@@ -75,7 +86,10 @@ final class _Pull {
 
 /// The content's scroll physics: a drag down at the content's top pulls the
 /// sheet, a drag up first gives that pull back, and the release of a pull is
-/// the sheet's (it springs back or closes), not a fling of the content.
+/// the sheet's, not a fling of the content.
+///
+/// Always scrollable: content shorter than the sheet still takes the drag,
+/// or a short sheet's body would never pull it.
 class _PullPhysics extends ScrollPhysics {
   const _PullPhysics(this.pull, {super.parent});
 

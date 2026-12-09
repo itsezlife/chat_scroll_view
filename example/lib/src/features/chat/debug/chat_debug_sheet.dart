@@ -1,6 +1,5 @@
 import 'dart:async';
 
-import 'package:chat_scroll_view_example/src/common/widgets/sheet_content_pull.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -80,11 +79,6 @@ class ChatDebugSheet extends StatelessWidget {
         close: Duration(milliseconds: 220),
       ),
       barrierColor: const Color(0x66000000),
-      drag: const ChromeSheetDragSpec(
-        dismissDistance: 96,
-        dismissVelocity: 700,
-        springBack: Duration(milliseconds: 220),
-      ),
       builder: (context) => ChatDebugSheet(tools: tools),
     );
     if (chosen != null) unawaited(chosen.open());
@@ -94,83 +88,38 @@ class ChatDebugSheet extends StatelessWidget {
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
     final base = ChromeTypography.of(context);
-    return Align(
-      alignment: Alignment.bottomCenter,
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 560),
-        child: DecoratedBox(
-          decoration: BoxDecoration(
-            color: palette.surface,
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(16)),
-          ),
-          child: SafeArea(
-            top: false,
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                SheetDragArea(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      const _GrabHandle(),
-                      Padding(
-                        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
-                        child: Text(
-                          title,
-                          style: base.copyWith(
-                            fontSize: 20,
-                            fontWeight: FontWeight.w600,
-                            color: palette.onSurface,
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                Flexible(
-                  child: SheetContentPull(
-                    builder: (context, physics) => ListView(
-                      physics: physics,
-                      shrinkWrap: true,
-                      padding: const EdgeInsets.only(bottom: 8),
-                      children: [
-                        for (final tool in tools)
-                          _ToolRow(
-                            key: toolKey(tool.id),
-                            tool: tool,
-                            onTap: () => Navigator.of(context).pop(tool),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-              ],
-            ),
+    return ChromeSheet.builder(
+      grabHandle: true,
+      radius: 16,
+      maxWidth: 560,
+      header: Padding(
+        padding: const EdgeInsets.fromLTRB(20, 8, 20, 8),
+        child: Text(
+          title,
+          style: base.copyWith(
+            fontSize: 20,
+            fontWeight: FontWeight.w600,
+            color: palette.onSurface,
           ),
         ),
       ),
+      builder: (context, physics) => ListView(
+        physics: physics,
+        shrinkWrap: true,
+        padding: EdgeInsets.only(
+          bottom: MediaQuery.paddingOf(context).bottom + 8,
+        ),
+        children: [
+          for (final tool in tools)
+            _ToolRow(
+              key: toolKey(tool.id),
+              tool: tool,
+              onTap: () => Navigator.of(context).pop(tool),
+            ),
+        ],
+      ),
     );
   }
-}
-
-class _GrabHandle extends StatelessWidget {
-  const _GrabHandle();
-
-  @override
-  Widget build(BuildContext context) => Center(
-    child: Container(
-      margin: const EdgeInsets.only(top: 8),
-      width: 36,
-      height: 4,
-      decoration: BoxDecoration(
-        color: ChromeThemeScope.paletteOf(
-          context,
-        ).onSurfaceMuted.withValues(alpha: 0.4),
-        borderRadius: const BorderRadius.all(Radius.circular(2)),
-      ),
-    ),
-  );
 }
 
 class _ToolRow extends StatelessWidget {

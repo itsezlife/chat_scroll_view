@@ -186,4 +186,10 @@ void main() {
 
     expect(tester.getCenter(find.byKey(sheet)).dy, (800 - keyboard) / 2);
   });
+  test('the bottom sheet closes by the chrome sheet\'s standard pull', () {
+    const standard = ChromeSheetDragSpec.standard;
+    expect(standard.dismissDistance, PackSheet.dismissDistance);
+    expect(standard.dismissVelocity, PackSheet.dismissVelocity);
+    expect(standard.springBack, PackSheet.closeDuration);
+  });
 }

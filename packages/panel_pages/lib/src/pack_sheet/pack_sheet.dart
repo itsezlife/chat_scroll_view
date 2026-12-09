@@ -225,11 +225,8 @@ final class _BottomSheetRoute extends ChromeSheetRoute<void> {
           close: PackSheet.closeDuration,
         ),
         barrierColor: PackSheet.touchBarrier,
-        drag: const ChromeSheetDragSpec(
-          dismissDistance: PackSheet.dismissDistance,
-          dismissVelocity: PackSheet.dismissVelocity,
-          springBack: PackSheet.closeDuration,
-        ),
+        // The pull closes it by the standard rule, the one
+        // [PackSheet.dismissDistance] and [PackSheet.dismissVelocity] spell.
         layer: switch (layer) {
           final layer? => (context, child) => layer(context, bottomBar, child),
           null => null,

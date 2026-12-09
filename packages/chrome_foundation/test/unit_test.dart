@@ -84,6 +84,7 @@ import 'sheet/chrome_sheet_close_input_test.dart'
     as chrome_sheet_close_input_test;
 import 'sheet/chrome_sheet_drag_test.dart' as chrome_sheet_drag_test;
 import 'sheet/chrome_sheet_pull_test.dart' as chrome_sheet_pull_test;
+import 'sheet/chrome_sheet_test.dart' as chrome_sheet_test;
 import 'strings/chrome_strings_presets_test.dart'
     as chrome_strings_presets_test;
 import 'strings/chrome_strings_scope_test.dart' as chrome_strings_scope_test;
@@ -210,6 +211,7 @@ void main() {
   );
   group('sheet/chrome_sheet_drag_test.dart', chrome_sheet_drag_test.main);
   group('sheet/chrome_sheet_pull_test.dart', chrome_sheet_pull_test.main);
+  group('sheet/chrome_sheet_test.dart', chrome_sheet_test.main);
   group('surface/chrome_surface_test.dart', chrome_surface_test.main);
   group('text/chrome_rolling_text_test.dart', chrome_rolling_text_test.main);
   group(

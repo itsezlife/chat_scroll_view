@@ -9,6 +9,7 @@ library;
 
 import 'package:attach_model/testing.dart';
 import 'package:attach_sheet/attach_sheet.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,5 +46,16 @@ void main() {
       findsOneWidget,
     );
     expectChromeText(tester, within: find.byType(AttachSheet));
+  });
+  testWidgets('the route adds no pull of its own: the sheet moves itself', (
+    tester,
+  ) async {
+    await PagesRig.open(
+      tester,
+      policy: const AttachSheetPolicy.android(),
+      pages: [_textPage('gallery')],
+    );
+    expect(find.byType(AttachSheet), findsOneWidget);
+    expect(find.byType(ChromeSheetDrag), findsNothing);
   });
 }

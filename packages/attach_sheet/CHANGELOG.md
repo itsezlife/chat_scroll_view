@@ -6,6 +6,9 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- The attach sheet's route opts out of the chrome sheet's default pull
+  (`draggable: false`): the sheet's own drag moves it, and no second owner
+  translates it under the same finger.
 - The Gallery page's album switcher opens its list in the sheet's classic
   chrome menu (`AttachMenu.presentAlbums`, through the library picker's
   `albumMenu` seam): dropped from the switcher at its start, a row per album

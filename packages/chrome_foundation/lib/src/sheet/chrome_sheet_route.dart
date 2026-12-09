@@ -141,9 +141,15 @@ class ChromeTextRoot extends StatelessWidget {
 ///
 /// Its page is a [ChromeSheetRoot] (the chrome text style, room for the
 /// keyboard) around what [builder] builds; it opens and closes by its
-/// [opening]; with a [drag] spec the content's drags pull it down through
-/// [ChromeSheetDrag] and close it by that rule. It takes no focus, so a
-/// raised keyboard stays up.
+/// [opening]. It takes no focus, so a raised keyboard stays up.
+///
+/// **A pull down closes it, by default.** The page sits in a
+/// [ChromeSheetDrag] closing by [drag] ([ChromeSheetDragSpec.standard]
+/// unless given); content built with `ChromeSheet` (or fed through
+/// `ChromeSheetContentPull` and `ChromeSheetDragArea`) pulls it from its
+/// body and its header with no more code. Only a sheet that must not close
+/// by a pull, or that moves itself (an open and close run by its content),
+/// turns it off, explicitly, with `draggable: false`.
 ///
 /// A sheet that needs more of its route (a notifier the route owns) extends
 /// it.
@@ -154,7 +160,8 @@ base class ChromeSheetRoute<T> extends PopupRoute<T> {
     required this.opening,
     this.barrierColor,
     this.barrierDismissible = true,
-    this.drag,
+    this.drag = ChromeSheetDragSpec.standard,
+    this.draggable = true,
     this.avoidsKeyboard = true,
     this.layer,
     this.speed,
@@ -163,6 +170,8 @@ base class ChromeSheetRoute<T> extends PopupRoute<T> {
 
   /// Pushes a sheet over [context]'s navigator at the motion speed of the
   /// nearest `ChromeMotionScope`; completes when the sheet has gone.
+  ///
+  /// A pull down closes it by [drag] unless [draggable] is false.
   ///
   /// The keyboard goes down as it opens and stays down when it closes
   /// ([SurfaceKeyboard.closeForOpen]). A sheet that takes the keyboard over
@@ -173,7 +182,8 @@ base class ChromeSheetRoute<T> extends PopupRoute<T> {
     required ChromeSheetOpening opening,
     Color? barrierColor,
     bool barrierDismissible = true,
-    ChromeSheetDragSpec? drag,
+    ChromeSheetDragSpec drag = ChromeSheetDragSpec.standard,
+    bool draggable = true,
     bool avoidsKeyboard = true,
     ChromeSheetLayerBuilder? layer,
     RouteSettings? settings,
@@ -186,6 +196,7 @@ base class ChromeSheetRoute<T> extends PopupRoute<T> {
         barrierColor: barrierColor,
         barrierDismissible: barrierDismissible,
         drag: drag,
+        draggable: draggable,
         avoidsKeyboard: avoidsKeyboard,
         layer: layer,
         speed: ChromeMotionScope.maybeOf(context)?.speed,
@@ -200,9 +211,15 @@ base class ChromeSheetRoute<T> extends PopupRoute<T> {
   /// How it opens and closes.
   final ChromeSheetOpening opening;
 
-  /// How a pull down closes it; null when no drag moves it (or the content
-  /// moves itself).
-  final ChromeSheetDragSpec? drag;
+  /// How a pull down closes it: [ChromeSheetDragSpec.standard] unless the
+  /// sheet has a rule of its own.
+  final ChromeSheetDragSpec drag;
+
+  /// Whether a pull moves and closes the sheet: true for every sheet but
+  /// the rare one no pull may close, or one whose content moves it itself.
+  /// False leaves no [ChromeSheetDrag] above the content, so its pull
+  /// physics scroll as usual and its drag band takes nothing.
+  final bool draggable;
 
   /// Whether the page lays out above a raised keyboard.
   final bool avoidsKeyboard;
@@ -243,8 +260,7 @@ base class ChromeSheetRoute<T> extends PopupRoute<T> {
     Animation<double> secondaryAnimation,
   ) {
     Widget sheet = Builder(builder: builder);
-    if (drag case final spec?)
-      sheet = ChromeSheetDrag(spec: spec, child: sheet);
+    if (draggable) sheet = ChromeSheetDrag(spec: drag, child: sheet);
     return ChromeSheetRoot(
       avoidsKeyboard: avoidsKeyboard,
       child: switch (opening) {
