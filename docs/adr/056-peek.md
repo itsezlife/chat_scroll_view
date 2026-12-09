@@ -1,0 +1,210 @@
+# ADR 056: Peek
+
+A press held on a source (a chat-list row's avatar, a sticker cell) shows
+that source large over the window on a scrim, perhaps with a menu, until it
+closes, a row is chosen or it **expands** into the screen it previews. This
+is a **peek**: one headless core (a pure gesture policy and its runtime
+session) under a swappable **frame** (the card or a site's own) and that
+frame's **motion preset**. It lives in `chrome_foundation`, next to the
+scrim and the chrome menu family.
+
+**Status**: Accepted (2026-12-09, chat-preview P0; decisions D1–D10 in the
+spec)  
+**Date**: 2026-12-09  
+**Relates to**: [ADR 020](020-package-topology.md) (amended: the peek core
+in `chrome_foundation`, the chat preview in `chat_ui`),
+[ADR 044](044-content-library-packs-and-preview.md) (amended: the content
+preview is the content site of the core), [ADR 054](054-chrome-menu-family.md)
+(the menu rows, now also embeddable), [ADR 053](053-account-sync.md) (read
+marks, chat-level actions), [ADR 027](027-foundation-theme-glass-motion.md)
+(motion, scrim)
+
+Notes: the research, the reuse survey, the TRACE metric table and the
+decisions are `.scratch/chat-preview/spec.md`.
+
+## Context
+
+The reference client has one gesture family over several sites: the chat
+preview from the dialogs list, search, topics and the pinned list
+(`ActionBarLayout.presentFragmentAsPreview[WithMenu]`, `movePreviewFragment`,
+`finishPreviewFragment`), the calendar day, similar channels, the avatar
+previewer (`AvatarPreviewer`, which copies the card's numbers), and the
+content viewer (`ContentPreviewViewer`) for stickers, GIFs and emoji. Two
+implementations, two motion and layout presets (the card: 190 ms overshoot
+1.02 up, 150 ms ease-out-quint down, scale 0.7 → 1 / 1 → 0.9; the content:
+120 ms linear), one shape: hold → peek → slide / pull / lift → pin / expand
+/ close.
+
+Here the content preview (`ContentPreviewSession`, ADR 044), the draft
+options overlay and the message menu were three preview-plus-menu
+composites over one scrim; the chat preview is the fourth. That is the
+threshold for a shared core (think foundation §7).
+
+## Decided
+
+### Layers
+
+```
+behaviour (pure)   PeekPolicy.step(phase, trigger, hasMenu) → (phase, effect)
+runtime            PeekSession: root-overlay entry, scrim, clocks, timers, haptics, back, metrics
+look + motion      PeekFrame (PeekCardFrame; a site's own), PeekMotion presets, PeekCardLayout
+menu               ChromeMenuBody: the menu family's rows inside the peek's overlay
+content            the site's builder (a chat screen, a sticker view)
+site               hit rule, rows, actions, expand (chat_ui; panel_pages)
+```
+
+### The policy
+
+`PeekPolicy` is a value with open fields (hold, slop, `onLift` close / pin /
+pinIfMenu, `pull` none / pin / expand with threshold, limit and rubber band,
+slides between sources, the menu's own delay, a tap on the content expands,
+closes on a metrics change, waits for the content, guards the open, replaces
+a peek that is up, closes the keyboard, haptics). Presets:
+`chatPreview` (portrait, with its menu), `chatPreviewPassive` (no menu: pull
+60 expands, lift closes), `sticker` / `customEmoji`, `gif`,
+`contentPointer`.
+
+Phases are a sealed family carrying only what is true in each: `idle`,
+`pressing`, `opening(ready, held)`, `peeking(menu, pull, up)`,
+`pinned(menu)`, `expanding`, `closing`. Triggers and effects are sealed
+too. The whole table is in `PeekPolicy`'s doc and is the one table test
+(`peek_policy_test.dart`).
+
+Guards (porting rule 14), each from the reference:
+
+| Guard | Reference | Here |
+| --- | --- | --- |
+| Touches refused while the open runs | `ActionBarLayout.java:437-440` | `guardsOpening`: press, back, outside, moves refused; the overlay absorbs input |
+| Back refused while opening | `ActionBarLayout.java:1786` | same |
+| Close ignored while already closing | `ActionBarLayout.java:2656-2659` | `closing` refuses every trigger |
+| Rotation closes | `ActionBarLayout.java:323-325` | `closesOnMetrics` |
+| One preview at a time | the layout holds one preview fragment | `PeekController`: a card refuses a second (a burst yields one), a content peek replaces the one up |
+| Open waits for the first page, else 200 ms | `needDelayOpenAnimation`, `ActionBarLayout.java:2384-2396` | `waitsForReady` + `PeekSession.ready()` |
+
+### The runtime
+
+`PeekSession.show` (a static on the session, like `ChromeMenu.show`) takes
+the source, policy, frame, an optional `sourceAt` for sliding, the
+controller, a scrim preset, `stillWithMenu`, `withMenu`, a per-source menu
+delay and the site's hooks (`onClosing` for its holds, `onExpand`, the
+scrim's phases). It owns: the root-overlay entry under the opener's chrome
+scopes (`ChromeOverlayScopes`, moved here from `panel_pages`) and a
+`ChromeTextRoot`; the keyboard closed on open and never restored (think
+§10.2) unless the policy says the peek stands over a keyboard-replacing
+panel; back (a `PopEntry` on the opener's page and the root back
+dispatcher, a page of the menu first) unless the scrim preset takes it; one
+`AnimationController` for the open and close, one for the expand, one for a
+pull's settle. It mounts no feedback host: a chosen row closes the peek
+first, and its work reports on the surface below, deliberately (think §10.3,
+last row; the reference's undo view on the list).
+
+`isPreviewing` is true until an expand is over: the content reads it (a
+chat sends no read marks while it is true; P4).
+
+### Frames and motion
+
+`PeekFrame` is abstract, like `ChromeMenuLook`. `PeekCardFrame` ships: the
+chat card, margins 8, top at the inset (+24 with no menu), corners 29 / 12
+(29 all round with no menu; 24 / 12 for another screen), Material elevation
+4 in `0xB0000000`; the menu at the start edge under it (rows 48, at least
+160 wide, corners 12); one progress drives alpha, the container's scale
+about the window's centre (0.7 → 1 past the overshoot, 1 → 0.9 going), the
+card's rise (40) and the menu's drop (−70, 0.95 → 1); expanding, the card
+fills the window and bounces 1 → 1.05 → 1 over 200 ms ease-in-out (the
+reference's cubic (0.42, 0, 0.58, 1) is `Curves.easeInOut` exactly). The
+geometry is pure (`PeekCardLayout.place`); the menu's 38 above the bottom
+inset and its 10 below the card are traced with no navigation-bar inset
+(the spec's TRACE row).
+
+The content frame stays in `panel_pages`: its geometry
+(`ContentPreviewLayout`) belongs to its kinds (sticker, GIF, emoji), so the
+spec's `PeekFrame.content` is the content site's own frame over the core,
+not a `chrome_foundation` preset. `PeekMotion.content` / `contentPointer`
+are its motion. The desktop popup preset (D7) is P9.
+
+The scrim gains `ChromeScrimPreset.peekCard`: a 1/9 still blurred by
+`max(9, max(w, h) / 180)` under a wash of the window's background at
+100 / 255 (`ChromeScrimStill.washOpacity`), under `0x2E000000`, both fading
+linearly over 190 ms (the raw progress, not the overshoot), closing on
+release, taking no back. D8: `PeekController.blursBackground` is the one
+setting every peek reads.
+
+### The menu inside a peek
+
+`ChromeMenuBody` / `ChromeMenuBodyController` (P2): the menu family's rows,
+pages and gesture without its own overlay entry, outside layer, back
+listener or close animation. The owner places it, slides a held press over
+it (`track`, `release`, `cancel`), steps pages back (`back`), and is told
+`onClose` (nothing chosen) or `onChoose(work)` (it closes first, then runs
+the work, after a delay when a row reorders what is under it: the pin row,
+100 ms). The overlay menu and the body share the pages and rows
+(`ChromeMenuPager`, `ChromeMenuPageRows`, not exported).
+
+D1: the portrait gesture is the reference's: the lift pins the preview with
+its menu, a tap on the card expands, there is no hold-and-slide onto the
+rows (the reference's `processMenuButtonsTouch` is commented out). The menu
+stands with the card from its open, so the card is laid out around it; the
+rows take taps once pinned.
+
+### The chat in preview (P4, contract)
+
+`ChatPreviewScope` (in `chat_ui`) exposes the session's `isPreviewing`.
+A screen previewed builds no composer and no bottom fade (D10), keeps the
+page-down, mention and reaction buttons (D9), shows a preview header, turns
+message taps, long presses, menus, reply swipe and text selection off,
+refuses pushes except the header avatar, and its read gate becomes one
+"being read" listenable (lifecycle × route × preview), never
+`ModalRoute.isCurrent` alone.
+
+### Expand (P7)
+
+D2: spike reparenting the same keyed screen into a zero-transition route
+first; fall back to handing over to a new screen at the preview's anchor.
+The list stays below; the open guard treats the expand as the one open in
+flight.
+
+## Why
+
+- One gesture family, one table: the content preview's rules, the chat
+  preview's and every later site's (pinned list, message avatar, calendar
+  day, similar channels, the draft options overlay) read the same step, and
+  a guard is fixed once.
+- The frame is the only thing a site changes: a host never copies the
+  session to change the card's corners.
+- The content preview moved onto the core with every existing test and
+  golden unchanged, which proves the core on a shipped site.
+
+## Rejected
+
+- **A route for the peek.** A pushed route cancels the held press (the
+  menus found this first, ADR 054); the peek is an overlay entry.
+- **A bool soup for the phase** (`_up`, `_closing`, `_menu != null`): the
+  content preview had it; the sealed phase makes impossible combinations
+  unrepresentable.
+- **`PeekFrame.content` in `chrome_foundation`.** It would drag the content
+  kinds into the leaf.
+- **A second overlay entry for the menu.** Its outside layer would fight
+  the scrim's, and its back would race the peek's; the body is embedded.
+- **Hold-and-slide into the chat preview's menu.** The reference has it
+  commented out (D1).
+
+## Consequences
+
+- `ContentPreviewController` extends `PeekController` (its `library`
+  stays); `ContentPreviewSession` keeps its API and implements
+  `CatalogLongPressSession` by forwarding to its peek.
+- `ChromeOverlayScopes` is a `chrome_foundation` type (it was private to
+  `panel_pages`).
+- A content peek's durations now follow the motion speed (they did not);
+  at normal speed nothing changes.
+- The card's scrim fades over 190 ms both ways (the reference fades its
+  blur on the raw progress, which runs 150 ms going); one spec per preset.
+- Tap-to-expand counts a press within 6 and lifted within 100 ms; the
+  content gets the press as well. A site that must keep a control's tap
+  from expanding (page-down) handles that in P4.
+
+## Related
+
+- [ADR 054](054-chrome-menu-family.md), [ADR 044](044-content-library-packs-and-preview.md),
+  [ADR 020](020-package-topology.md)
+- Spec and tickets: `.scratch/chat-preview/spec.md` (P0–P9)

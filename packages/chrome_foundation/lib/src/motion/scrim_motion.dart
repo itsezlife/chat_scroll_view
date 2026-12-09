@@ -49,4 +49,11 @@ abstract final class ScrimMotion {
     Duration(milliseconds: 150),
     Curves.linear,
   );
+
+  /// A card peek's still and dim: they follow the peek's raw progress over
+  /// its open, 190 ms linear (and its close at the same pace).
+  static const MotionSpec peekCard = MotionSpec(
+    Duration(milliseconds: 190),
+    Curves.linear,
+  );
 }

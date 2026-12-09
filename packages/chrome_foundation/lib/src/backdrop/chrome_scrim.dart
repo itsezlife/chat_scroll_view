@@ -648,6 +648,23 @@ class _ChromeScrimState extends State<ChromeScrim>
     }
   }
 
+  // The still under the preset's wash of [background], which fades with it.
+  Widget _washed(Widget still, Color background) {
+    final wash = _preset.still?.washOpacity ?? 0;
+    if (wash <= 0) return still;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        still,
+        ColoredBox(
+          color: background.withValues(
+            alpha: background.a * wash * _stillEased.value,
+          ),
+        ),
+      ],
+    );
+  }
+
   void _onUp(PointerUpEvent event) {
     if (_pressed != event.pointer) return;
     _pressed = null;
@@ -662,7 +679,8 @@ class _ChromeScrimState extends State<ChromeScrim>
   Widget build(BuildContext context) {
     final controller = _controller;
     if (controller.isDone) return const SizedBox.shrink();
-    final dim = _preset.dimFor(ChromeThemeScope.paletteOf(context).brightness);
+    final palette = ChromeThemeScope.paletteOf(context);
+    final dim = _preset.dimFor(palette.brightness);
     final strength = dim.a * 255 * _preset.dimOpacity;
     Widget scrim = Stack(
       fit: StackFit.expand,
@@ -677,7 +695,10 @@ class _ChromeScrimState extends State<ChromeScrim>
                 _still.isDismissed &&
                     !(controller.isStillShown && !controller.isClosing)
                 ? const SizedBox.expand()
-                : BackdropSnapshotView(snapshot: still, opacity: _stillEased),
+                : _washed(
+                    BackdropSnapshotView(snapshot: still, opacity: _stillEased),
+                    palette.surface,
+                  ),
           ),
         AnimatedBuilder(
           animation: _dimEased,

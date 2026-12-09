@@ -76,6 +76,7 @@ final class ChromeScrimStill {
     this.blurWindowDivisor,
     this.toneDark,
     this.toneLight,
+    this.washOpacity = 0,
   });
 
   /// The glass source of the Android overlay: a second still that glass
@@ -107,6 +108,10 @@ final class ChromeScrimStill {
   /// The tone over a light theme; null leaves the still's colours.
   final ChromeScrimTone? toneLight;
 
+  /// How much of the window's background (the palette's surface) is laid
+  /// over the still, from 0 (none) to 1; it fades with the still.
+  final double washOpacity;
+
   /// The blur radius for a window of [devicePixels].
   int radiusFor(Size devicePixels) => switch (blurWindowDivisor) {
     final divisor? => math.max(
@@ -129,7 +134,8 @@ final class ChromeScrimStill {
       other.blurRadius == blurRadius &&
       other.blurWindowDivisor == blurWindowDivisor &&
       other.toneDark == toneDark &&
-      other.toneLight == toneLight;
+      other.toneLight == toneLight &&
+      other.washOpacity == washOpacity;
 
   @override
   int get hashCode => Object.hash(
@@ -138,6 +144,7 @@ final class ChromeScrimStill {
     blurWindowDivisor,
     toneDark,
     toneLight,
+    washOpacity,
   );
 }
 
@@ -236,6 +243,27 @@ final class ChromeScrimPreset {
     dimOpacity: 180 / 255,
     dimFade: ScrimMotion.contentPreview,
     closeOn: ChromeScrimCloseOn.down,
+  );
+
+  /// A card peek's: a 1/9 still blurred by `max(9, max(w, h) / 180)` under
+  /// a wash of the window's background at 100 / 255, under 18 % black; the
+  /// still and the dim each fade over the card's open, linearly (they follow
+  /// the raw progress, not its overshoot), and a press outside closes it on
+  /// release. The peek takes back itself (it refuses it while it opens), so
+  /// the scrim takes none.
+  static const ChromeScrimPreset peekCard = ChromeScrimPreset(
+    name: 'peekCard',
+    still: ChromeScrimStill(
+      downscale: 9,
+      blurRadius: 9,
+      blurWindowDivisor: 180,
+      washOpacity: 100 / 255,
+    ),
+    dimDark: Color(0x2E000000),
+    dimLight: Color(0x2E000000),
+    dimFade: ScrimMotion.peekCard,
+    closeOn: ChromeScrimCloseOn.up,
+    closesOnBack: false,
   );
 
   /// A stable name for logs: the owner reports it with the scrim's phases.
