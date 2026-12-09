@@ -7,6 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 
 /// The delete's question per kind of chat (`ChatDeletePrompt`' table), the
 /// dialog's answers, and the mute's choices.
+const _confirm = ValueKey('chrome-alert-confirm');
+
 void main() {
   ChatSummary chat(String id, {ChatKind kind = ChatKind.direct}) =>
       ChatSummary(chat: CachedChatId(id), title: id, kind: kind);
@@ -132,15 +134,12 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Also delete for Ada'), findsOneWidget);
-        expectChromeText(tester, within: find.byType(ChatDeleteDialog));
-        await tester.tap(find.byKey(ChatDeleteDialog.checkboxKey));
+        expectChromeText(tester, within: find.byType(ChromeAlert));
+        await tester.tap(find.byKey(ChromeAlert.checkKey));
         await tester.pump();
         // A burst of taps answers once.
-        await tester.tap(find.byKey(ChatDeleteDialog.confirmKey));
-        await tester.tap(
-          find.byKey(ChatDeleteDialog.confirmKey),
-          warnIfMissed: false,
-        );
+        await tester.tap(find.byKey(_confirm));
+        await tester.tap(find.byKey(_confirm), warnIfMissed: false);
       },
     );
     expect(answer, {ada: ChatDeletion.forEveryone});
@@ -153,7 +152,7 @@ void main() {
       answer: () async {
         expect(find.text('Leave Channel'), findsOneWidget);
         expect(find.text('Leave channel'), findsOneWidget);
-        expect(find.byKey(ChatDeleteDialog.checkboxKey), findsNothing);
+        expect(find.byKey(ChromeAlert.checkKey), findsNothing);
         await tester.tap(find.text('Cancel'));
       },
     );
@@ -166,7 +165,7 @@ void main() {
       ChatDeletePrompt.of([team]),
       answer: () async {
         expect(find.text('Leave Group'), findsOneWidget);
-        await tester.tap(find.byKey(ChatDeleteDialog.confirmKey));
+        await tester.tap(find.byKey(_confirm));
       },
     );
     expect(answer, {team: ChatDeletion.leave});
@@ -178,7 +177,7 @@ void main() {
       ChatDeletePrompt.of([ada, saved, team], isSaved: isSaved),
       answer: () async {
         expect(find.text('Delete 3 chats'), findsOneWidget);
-        await tester.tap(find.byKey(ChatDeleteDialog.confirmKey));
+        await tester.tap(find.byKey(_confirm));
       },
     );
     expect(answer, {
@@ -206,6 +205,7 @@ void main() {
     );
     await tester.tap(find.text('mute'));
     await tester.pumpAndSettle();
+    expect(find.text('Notifications'), findsOneWidget);
     expect(find.text('Mute for 1 hour'), findsOneWidget);
     expect(find.text('Mute for 2 days'), findsOneWidget);
     expectChromeText(tester, within: find.byType(ChatMuteChoices));

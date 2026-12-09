@@ -15,6 +15,7 @@ import 'backdrop/chrome_scrim_golden_test.dart' as chrome_scrim_golden_test;
 import 'backdrop/chrome_scrim_preset_test.dart' as chrome_scrim_preset_test;
 import 'backdrop/chrome_scrim_test.dart' as chrome_scrim_test;
 import 'backdrop/stack_blur_test.dart' as stack_blur_test;
+import 'box/chrome_alert_test.dart' as chrome_alert_test;
 import 'box/chrome_box_layer_test.dart' as chrome_box_layer_test;
 import 'box/chrome_tooltip_test.dart' as chrome_tooltip_test;
 import 'button/chrome_buttons_test.dart' as chrome_buttons_test;
@@ -113,6 +114,7 @@ void main() {
   );
   group('backdrop/chrome_scrim_test.dart', chrome_scrim_test.main);
   group('backdrop/stack_blur_test.dart', stack_blur_test.main);
+  group('box/chrome_alert_test.dart', chrome_alert_test.main);
   group('box/chrome_box_layer_test.dart', chrome_box_layer_test.main);
   group('box/chrome_tooltip_test.dart', chrome_tooltip_test.main);
   group('button/chrome_buttons_test.dart', chrome_buttons_test.main);
