@@ -1,7 +1,9 @@
 /// The real chat screen in a chat preview's card and through its expand:
-/// the chat relayouts as the full chat in the frame the card snaps, its rows
-/// keeping their distance to the bottom of the band over the composer (at
-/// the tail and scrolled away), and nothing moves after the bounce; a press
+/// in the card the chat keeps no room for a composer (its rows reach the
+/// card's bottom edge); the expand relayouts it as the full chat in the
+/// frame the card snaps, the composer's room reserved in that frame and its
+/// rows moved up over it, keeping their distance to the band's bottom edge
+/// (at the tail and scrolled away), and nothing moves after; a press
 /// held in the card does nothing (no message menu, no selection, no
 /// expand); a tap on a row expands and follows no link.
 ///
@@ -197,20 +199,37 @@ void main() {
       }
       final row = lastVisibleRow(tester);
       final card = tester.getRect(find.byType(ChatScrollView));
-      // From the row to the band's edge over the (hidden) composer.
-      final gap = card.bottom - bottomPadding(tester) - bottomOf(tester, row);
+      // No composer room in the card: the band's edge is the card's.
+      expect(find.byType(ComposerView), findsNothing);
+      expect(bottomPadding(tester), 0, reason: 'no composer room in a card');
+      final gap = card.bottom - bottomOf(tester, row);
+      if (!scrolled) {
+        expect(
+          gap,
+          moreOrLessEquals(0, epsilon: 0.5),
+          reason: 'the newest row at the card\'s bottom edge',
+        );
+      }
       expect(find.byKey(ChatHeader.backKey), findsNothing);
 
       await tester.tapAt(card.center);
+      // The frame the card snaps to the window: the composer is laid out
+      // in its room, the back is there, and the rows have moved over it.
       await tester.pump();
-      await tester.pump(const Duration(milliseconds: 1));
       expect(find.byType(ComposerView), findsOneWidget, reason: 'full now');
       expect(find.byKey(ChatHeader.backKey), findsOneWidget);
+      final composer = tester.getRect(find.byType(ComposerView));
+      expect(composer.height, greaterThan(0));
+      expect(
+        bottomPadding(tester),
+        moreOrLessEquals(860 - composer.top, epsilon: 0.5),
+        reason: 'the composer\'s true room, not a seed',
+      );
       final snapped = unbounced(tester, bottomOf(tester, row));
       expect(
         860 - bottomPadding(tester) - snapped,
         moreOrLessEquals(gap, epsilon: 0.5),
-        reason: 'as far from the band\'s edge as in the card',
+        reason: 'as far from the band\'s edge as from the card\'s',
       );
       for (var t = 0; t < 16; t++) {
         await tester.pump(const Duration(milliseconds: 16));

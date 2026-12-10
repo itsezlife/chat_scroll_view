@@ -150,8 +150,9 @@ rows take taps once pinned.
 ### The chat in preview (P4, contract)
 
 `ChatPreviewScope` (in `chat_ui`) exposes the session's `isPreviewing`.
-A screen previewed builds no composer and no bottom fade (D10), yet keeps
-the composer's room under its rows (amended 2026-12-10, second pass), keeps the
+A screen previewed shows no composer and no bottom fade (D10) and keeps
+no room for the composer under its rows (amended 2026-12-10, third pass:
+the composer is laid out offstage, its room not reserved), keeps the
 page-down, mention and reaction buttons (D9), shows a preview header, turns
 message taps, long presses, menus, reply swipe and text selection off,
 refuses pushes (a press on its header expands it; amended 2026-12-10),
@@ -309,6 +310,20 @@ the reference:
 | The expand | `expandPreviewFragment`: margins to 0 and `MATCH_PARENT` at once, `setInPreviewMode(false)` in the same call, the 1 → 1.05 → 1 bounce over 200 ms; the list relayouts at the full height, its paddings set straight (`ChatListViewPaddingsAnimator.setPaddings`, no animation), its rows laid out from the bottom (`ActionBarLayout.java:2607-2650`) | the card snaps, the screen is the full chat in that frame; at the tail the rows go with the band's edge, off it the box's growth is scrolled back (`PreviewExpandShift`): no hold, no settle. `PreviewExpandHold` and `setBottomFloor` are gone |
 | The composer | `chatActivityEnterView.setVisibility(VISIBLE)` in `setInPreviewMode(false)` (`ChatActivity.java:30558-30580`) | built in the expand's frame, in its room |
 | The back | `actionBar.setBackButtonDrawable(new BackDrawable(false))` in `setInPreviewMode(false)`, at the expand's start; the fragment is in the stack at once (`presentFragmentInternalRemoveOld`) | the header shows its back from the expand's start (`backInChat` true for a chat that was a preview); a back before the route is pushed (the bounce) does nothing |
+
+## Amendment (2026-12-10, third pass): no composer room in the card
+
+The second pass kept the composer's room under the rows in the card, so
+the expand would move no row. On a device that room read as a large empty
+band under the last message, at the card's bottom edge, which the
+reference does not show. Traced again:
+
+| Item | Reference | Here |
+| --- | --- | --- |
+| The list's room in a preview | `inputFieldHeight = 0` in preview: the composer is `INVISIBLE` and its height is not reserved, so the list fills the card to its bottom edge and its rows sit there | `ChatViewportInsets.setComposerShown(false)` publishes a bottom inset of 0: no composer extent, no safe band (the card ends above the window's bottom), no occupancy. The composer is built offstage (not painted, no focus, no tickers), so its extent is known before the expand |
+| The expand | `expandPreviewFragment`: in one step at its start the fragment view's margins go to 0 (the card snaps to the window) and `setInPreviewMode(false)` makes the composer `VISIBLE` with its height reserved; the list, laid out from its bottom, relayouts and its rows move up by the composer's height in that same frame; then the 200 ms 1 → 1.05 → 1 bounce (`CubicBezier(0.42, 0, 0.58, 1)`); nothing settles after | the card snaps and `setComposerShown(true)` reserves the composer's true room (its measured extent, not the seed) in that frame; at the tail the rows go up with the band's edge, off it the box's growth is scrolled back (`PreviewExpandShift`) and the inset's growth moves the rows with the band; no row moves after that frame |
+
+The back from the expand's start and the rest of the second pass stand.
 
 ## Related
 

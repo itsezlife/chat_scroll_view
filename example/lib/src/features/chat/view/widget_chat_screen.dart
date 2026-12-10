@@ -725,13 +725,15 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }
 
   // The preview ended: the expand starts. The card snaps to the window in
-  // the next frame, and the composer and the back come in with it, in the
-  // same frame, under the card's bounce: the chat relayouts as the full
-  // chat at once and nothing settles after. Its rows stay against the
-  // bottom of the band over the composer, as a list laid out from its
-  // bottom does when its box grows: at the tail the viewport keeps them
-  // there itself; off it, the box's growth is scrolled back so that they
-  // keep their distance to the band's edge ([PreviewExpandShift]).
+  // the next frame, and the composer (laid out offstage until now, so its
+  // extent is known) and the back come in with it, in the same frame, under
+  // the card's bounce: the composer's room is reserved in that frame and
+  // the chat relayouts as the full chat at once; nothing settles after.
+  // Its rows keep their distance to the band's bottom edge, which moves up
+  // from the card's edge to the composer's top, as a list laid out from its
+  // bottom does when its box grows and its bottom padding with it: at the
+  // tail the viewport keeps them there itself; off it, the box's growth is
+  // scrolled back ([PreviewExpandShift]).
   void _onPreviewChanged() {
     final preview = _preview;
     if (!mounted || preview == null || preview.value) return;
@@ -2432,27 +2434,37 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         // The occupancy holds the live soft keyboard or the panel, whichever
         // is taller, bottom safe area included; the composer's own pad is
         // the part of the band the occupancy has not covered.
-        if (previewing)
-          const _EmptySlot()
-        else
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 0,
-            child: ChatBottomChrome(
-              input: input,
-              selection: _selection,
-              islandKey: _composerGlassKey,
-              anchorSpace: _presentationSpace,
-              bulletins: _bulletins,
-              onAttachPressed: () => unawaited(_attach.open(context)),
-              onVoicePressed: () => _showNotice('Voice is not in the demo'),
-              searching: search.select(
-                (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
+        // In a preview the composer is laid out offstage (not painted, no
+        // input, no focus, no tickers) and the viewport keeps no room for
+        // it: its extent is known, so the expand reserves its true room in
+        // the frame the card snaps, and no row moves a frame later.
+        Positioned(
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: Offstage(
+            offstage: previewing,
+            child: TickerMode(
+              enabled: !previewing,
+              child: ExcludeFocus(
+                excluding: previewing,
+                child: ChatBottomChrome(
+                  input: input,
+                  selection: _selection,
+                  islandKey: _composerGlassKey,
+                  anchorSpace: _presentationSpace,
+                  bulletins: _bulletins,
+                  onAttachPressed: () => unawaited(_attach.open(context)),
+                  onVoicePressed: () => _showNotice('Voice is not in the demo'),
+                  searching: search.select(
+                    (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
+                  ),
+                  searchPanel: const ChatSearchPanel(),
+                ),
               ),
-              searchPanel: const ChatSearchPanel(),
             ),
           ),
+        ),
         // Soft fade over the chat under the header, in a preview too: the
         // header's band and one more, ramping out over its last 48.
         ValueListenableBuilder<double>(
