@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- `ChatIdentityScope`: the host says once which chat is the user's saved
+  chat and how chat pictures are drawn, above its navigator. `ChatAvatar`
+  asks it when `saved` is not given and draws the scope's picture
+  (`avatarVersion`) over the placeholder (`picture: false` for the
+  placeholder alone), so the row, the header, the preview and a question
+  about a chat draw the same avatar. `ChatAvatar.saved` is now nullable
+  (null asks the scope). The delete question shows the saved chat's
+  bookmark (`alertSavedIconSize`, the row's at 0.6), not its initials. A
+  row given its own `avatarBuilder` does not draw the scope's under it.
 - A press on a previewed chat's header opens the chat fully, as a tap on
   the card does (no info hook: `onOpenInfo` / `openInfo` are gone). The
   preview ends as the expand starts (`ChatPreviewController.expand` is called when
