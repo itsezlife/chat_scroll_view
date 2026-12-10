@@ -67,8 +67,9 @@ class _GlyphPainter extends CustomPainter {
 ///
 /// The badge is a pill of the icon's colour with the speed in the bar's
 /// dark ink, cut out of the glyph by a hairline ring so it reads apart from
-/// it. A new speed rolls in character by character from the end
-/// ([ChromeRollingText]'s roll), the pill's width following the words; the
+/// it. A new speed rolls in ([ChromeRollingSplit.characters] under
+/// [ChromeRollingMotion.quick], a newer speed ending the playing roll),
+/// the pill's width following the words; the
 /// badge fades in as a speed other than normal comes and out as normal
 /// speed comes back.
 class ChatViewerSettingsIcon extends StatefulWidget {
@@ -108,6 +109,8 @@ class _ChatViewerSettingsIconState extends State<ChatViewerSettingsIcon>
   late final ChromeTextRoll _$roll = ChromeTextRoll(
     vsync: this,
     text: ChatViewerSettingsIcon.badgeOf(widget.speed),
+    motion: ChromeRollingMotion.quick,
+    restart: true,
   );
   ChromeRollingLine? _$line;
   Object? _$lineOf;
@@ -128,8 +131,8 @@ class _ChatViewerSettingsIconState extends State<ChatViewerSettingsIcon>
     super.dispose();
   }
 
-  ChromeRollingLine _lineFor(TextStyle style, TextDirection direction) {
-    final of = (_$roll.from, _$roll.to, style, direction);
+  ChromeRollingLine _lineFor(TextStyle style) {
+    final of = (_$roll.from, _$roll.to, style);
     if (_$line case final line? when _$lineOf == of) return line;
     _$line?.dispose();
     _$lineOf = of;
@@ -137,7 +140,7 @@ class _ChatViewerSettingsIconState extends State<ChatViewerSettingsIcon>
       from: _$roll.from,
       to: _$roll.to,
       style: style,
-      direction: direction,
+      split: ChromeRollingSplit.characters,
     );
   }
 
@@ -158,8 +161,9 @@ class _ChatViewerSettingsIconState extends State<ChatViewerSettingsIcon>
         listenable: _$roll,
         builder: (context, child) => CustomPaint(
           foregroundPainter: _BadgePainter(
-            line: _lineFor(style, direction),
+            line: _lineFor(style),
             t: _$roll.value,
+            progress: _$roll.progress,
             fill: color,
             rtl: direction == TextDirection.rtl,
           ),
@@ -175,12 +179,14 @@ class _BadgePainter extends CustomPainter {
   const _BadgePainter({
     required this.line,
     required this.t,
+    required this.progress,
     required this.fill,
     required this.rtl,
   });
 
   final ChromeRollingLine line;
   final double t;
+  final double progress;
   final Color fill;
   final bool rtl;
 
@@ -231,11 +237,13 @@ class _BadgePainter extends CustomPainter {
     line.paint(
       canvas,
       Offset(
-        pill.right - ChatViewerSettingsIcon.badgePadding / 2 - words,
-        pill.center.dy - line.height / 2,
-      ),
-      t,
-      alignEnd: true,
+            pill.right - ChatViewerSettingsIcon.badgePadding / 2 - words,
+            pill.center.dy - line.height / 2,
+          ) &
+          line.sizeAt(t),
+      progress,
+      motion: ChromeRollingMotion.quick,
+      align: ChromeRollingAlign.right,
     );
     canvas.restore();
   }
@@ -244,6 +252,7 @@ class _BadgePainter extends CustomPainter {
   bool shouldRepaint(_BadgePainter oldDelegate) =>
       !identical(oldDelegate.line, line) ||
       oldDelegate.t != t ||
+      oldDelegate.progress != progress ||
       oldDelegate.fill != fill ||
       oldDelegate.rtl != rtl;
 }

@@ -70,10 +70,14 @@ abstract final class ChatHeaderMotion {
   /// The title's size at the end of its fade.
   static const double titleFadeScale = 0.95;
 
-  /// The count's words rolling: a changed word slides down 0.3 of the font
-  /// size as it fades out, the new one slides down from as far above as it
-  /// fades in. 320 ms, ease out quint.
+  /// The count's words rolling: a changed run of words slides down 0.3 of
+  /// the font size as it fades out, the new one slides down from as far
+  /// above as it fades in, all parts together. 320 ms, ease out quint.
   static const ChromeRollingMotion countRoll = ChromeRollingMotion.standard;
+
+  /// The width the count's words are laid out at; past the room the header
+  /// gives them they fade out.
+  static const double countLayoutWidth = 300;
 
   /// The search field's clear button coming or going: it fades and grows,
   /// turning from 45 degrees. 180 ms, decelerating.
@@ -90,10 +94,12 @@ abstract final class ChatHeaderMotion {
   );
 
   /// The search panel's line ("3 of 12") rolling as its words change: 0.25
-  /// of the font size, 280 ms, ease out quint.
+  /// of the font size, 280 ms, ease out quint, the parts rolling in a wave
+  /// one font size wide from the line's start.
   static const ChromeRollingMotion searchCountRoll = ChromeRollingMotion(
     MotionSpec(Duration(milliseconds: 280), Curves.easeOutQuint),
     distance: 0.25,
+    wave: 1,
   );
 }
 
