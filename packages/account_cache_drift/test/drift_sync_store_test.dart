@@ -124,7 +124,7 @@ void main() {
       database.customStatement(
         'INSERT INTO chat_summaries VALUES '
         "('c', 't', 'group', NULL, 'not json', 0, 0, 0, 0, 0, 0, NULL, 0, "
-        'NULL, 0)',
+        'NULL, 0, NULL)',
       ),
       throwsA(isA<SqliteException>()),
     );
@@ -134,7 +134,7 @@ void main() {
     await database.customStatement(
       'INSERT INTO chat_summaries VALUES '
       "('c', 't', 'group', NULL, '{\"v\": 2}', 0, 0, 0, 0, 0, 0, NULL, 0, "
-      'NULL, 0)',
+      'NULL, 0, NULL)',
     );
 
     await expectLater(store.readChats(), throwsFormatException);

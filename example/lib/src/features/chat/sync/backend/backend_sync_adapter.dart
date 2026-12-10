@@ -147,6 +147,10 @@ final class BackendSyncAdapter {
       2 => ChatKind.channel,
       final kind => throw FormatException('A chat of kind $kind'),
     },
+    peer: switch ((dto.kind, dto.peerId)) {
+      (0, final id?) => UserId(id),
+      _ => null,
+    },
     avatarVersion: switch (dto.avatarUrl) {
       final url? => _fnv1a(url),
       null => null,

@@ -103,6 +103,8 @@ abstract final class SyncStoreContract {
             chat: a,
             title: 'Ünï "quoted"\n\u{1F44D}',
             kind: ChatKind.channel,
+            // Not what a channel carries; here only to round-trip it.
+            peer: const UserId(77),
             avatarVersion: 42,
             topMessage: ChatTopMessage(
               id: 9,

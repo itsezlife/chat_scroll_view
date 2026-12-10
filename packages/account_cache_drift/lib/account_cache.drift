@@ -132,5 +132,10 @@ CREATE TABLE IF NOT EXISTS chat_summaries (
     -- The unsent draft, JSON in the summary codec's format; null without one.
     draft TEXT CHECK (draft IS NULL OR json_valid(draft)),
     -- Whether the user muted the chat.
-    muted BOOLEAN NOT NULL CHECK (muted IN (0, 1))
+    muted BOOLEAN NOT NULL CHECK (muted IN (0, 1)),
+    -- The other user of a direct chat (whose status the row shows); null
+    -- for a group, a channel, the saved chat, and a row stored before the
+    -- column was added (the next page of the list fills it). Last: a host's
+    -- step adds it to a table an older version made, at its end.
+    peer_user_id INTEGER
 ) STRICT AS ChatSummaryRow;

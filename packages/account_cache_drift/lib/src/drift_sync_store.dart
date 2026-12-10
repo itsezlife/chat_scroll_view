@@ -127,6 +127,7 @@ final class DriftSyncStore implements SyncStore {
           null => null,
         }),
         muted: summary.muted,
+        peerUserId: Value(summary.peer),
       );
 
   /// A stored row back as its summary. Throws a [FormatException] when a
@@ -154,6 +155,10 @@ final class DriftSyncStore implements SyncStore {
       null => null,
     },
     muted: row.muted,
+    peer: switch (row.peerUserId) {
+      final id? => UserId(id),
+      null => null,
+    },
   );
 
   // Spelled out rather than `ChatKind.name`: the column's values and its

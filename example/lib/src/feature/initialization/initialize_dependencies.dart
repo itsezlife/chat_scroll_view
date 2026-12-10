@@ -953,6 +953,11 @@ Future<AccountSync> _demoSync(
           ChatKind.group => summary.ChatKind.group,
           ChatKind.channel => summary.ChatKind.channel,
         },
+        // The demo's peers are users of their own, one per direct chat.
+        peer: switch (entry.kind) {
+          ChatKind.privateChat => UserId(DemoSyncChat.firstPeer + index),
+          _ => null,
+        },
         shippedCount: shipped.shippedCount,
         newest: shipped.shippedNewest,
         // The entries' own order, newest first.
