@@ -52,7 +52,7 @@ final class OwnPresence {
   /// The last status the server confirmed: null before the first answer.
   bool? _$confirmed;
 
-  /// When the last online was confirmed.
+  /// When the last online was confirmed; null once an offline was.
   DateTime? _$confirmedAt;
 
   /// The online, heartbeat, retry or offline wait: one at a time.
@@ -75,9 +75,9 @@ final class OwnPresence {
     _$shown = true;
     _$idle = false;
     _restartIdle();
-    if (_$confirmed == true && _$confirmedAt != null) {
+    if (_$confirmedAt case final confirmedAt?) {
       // The offline never went out: the heartbeat goes on where it was.
-      final since = _now().difference(_$confirmedAt!);
+      final since = _now().difference(confirmedAt);
       final left = policy.heartbeat - since;
       _schedule(left.isNegative ? Duration.zero : left, _sendOnline);
       return;
