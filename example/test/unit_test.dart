@@ -284,6 +284,8 @@ import 'features/chat/utils/message_menu_policy_test.dart'
 import 'features/chat/video_sticker_pack_test.dart' as video_sticker_pack_test;
 import 'features/chat/wallpaper/downloaded_pattern_test.dart'
     as downloaded_pattern_test;
+import 'features/chat/widgets/link_url_dialog_test.dart'
+    as widgets_link_url_dialog_test;
 import 'features/chat_list/chat_list_commands_screen_test.dart'
     as chat_list_commands_screen_test;
 import 'features/chat_list/chat_list_preview_screen_test.dart'
@@ -1096,6 +1098,10 @@ void main() {
   group('widgets/message_menu_media_test.dart', message_menu_media_test.main);
   group('widgets/message_menu_test.dart', message_menu_test.main);
   group('widgets/message_row_frame_test.dart', message_row_frame_test.main);
+  group(
+    'features/chat/widgets/link_url_dialog_test.dart',
+    widgets_link_url_dialog_test.main,
+  );
   group('widgets/notes_dialog_test.dart', notes_dialog_test.main);
   group(
     'widgets/panel_keeps_composer_focus_test.dart',

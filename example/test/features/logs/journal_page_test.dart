@@ -363,8 +363,13 @@ void main() {
 
       await tester.tap(find.text('media.shown').first);
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsOneWidget);
-      expectChromeText(tester, within: find.byType(AlertDialog));
+      expect(find.byType(ChromeAlert), findsOneWidget);
+      expectChromeText(tester, within: find.byType(ChromeAlert));
+      expect(find.byType(AlertDialog), findsNothing);
+
+      await tester.tap(find.text('Close'));
+      await tester.pumpAndSettle();
+      expect(find.byType(ChromeAlert), findsNothing);
     });
 
     testWidgets('a burst of taps on export shares one file', (tester) async {

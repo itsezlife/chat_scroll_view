@@ -11,6 +11,8 @@ import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/notes_dialog.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
@@ -49,6 +51,9 @@ void main() {
     );
     unawaited(showNotesDialog(context, clipboard: dependencies.clipboard));
     await tester.pumpAndSettle();
+    expect(find.byType(ChromeBox), findsOneWidget);
+    expect(find.byType(Dialog), findsNothing);
+    expectChromeText(tester, within: find.byType(ChromeBox));
     final notes = tester.widget<ComposerView>(find.byType(ComposerView));
     notes.controller.requestFocus();
     await tester.pump();

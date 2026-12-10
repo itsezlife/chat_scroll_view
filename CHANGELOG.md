@@ -1,5 +1,11 @@
 ## Unreleased
 
+### Message selection
+- **FIXED**: a second finger that lands during a press on the chat no
+  longer takes it over. The first pointer keeps the press until it lifts:
+  its tap, long-press and span act on the message it went down on, and the
+  other finger starts no gesture of its own.
+
 ### Chat list polish
 - **ADDED**: `ChatListLocalChange.readUpTo(upTo, read: ids)`: a read made
   inside the chat shows in the list at once. The count drops by the read

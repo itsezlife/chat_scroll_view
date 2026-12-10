@@ -24,8 +24,9 @@ Future<String?> showLinkUrlDialog(
 }) async {
   final clipboard = await _readClipboard(clipboardText);
   if (!context.mounted) return null;
-  return showDialog<String>(
-    context: context,
+  return ChromeAlert.open<String>(
+    context,
+    barrierLabel: ChromeStringsScope.of(context).panel.cancelAction,
     builder: (context) =>
         _LinkUrlDialog(currentUrl: currentUrl, clipboard: clipboard),
   );
@@ -120,27 +121,45 @@ class _LinkUrlDialogState extends State<_LinkUrlDialog>
   @override
   Widget build(BuildContext context) {
     final strings = ChromeStringsScope.of(context);
-    final theme = Theme.of(context);
+    final palette = ChromeThemeScope.paletteOf(context);
     final editing = widget.currentUrl != null;
-    return AlertDialog(
-      title: Text(
-        editing
-            ? strings.formatting.editLinkAction
-            : strings.formatting.createLinkAction,
-      ),
+    return ChromeAlert(
+      title: editing
+          ? strings.formatting.editLinkAction
+          : strings.formatting.createLinkAction,
+      confirm: 'OK',
+      cancel: strings.panel.cancelAction,
+      destructive: false,
+      onAnswer: (confirmed) {
+        if (confirmed) {
+          _submit();
+        } else {
+          Navigator.of(context).pop();
+        }
+      },
       content: SizedBox(
         height: _fieldHeight,
         child: Stack(
           alignment: AlignmentDirectional.centerEnd,
           children: [
-            TextField(
-              controller: _url,
-              autofocus: true,
-              keyboardType: TextInputType.url,
-              textInputAction: TextInputAction.done,
-              style: const TextStyle(fontSize: _fieldText),
-              decoration: const InputDecoration(labelText: 'URL'),
-              onSubmitted: (_) => _submit(),
+            // The field's ink and selection handles need a material.
+            Material(
+              type: MaterialType.transparency,
+              child: TextField(
+                controller: _url,
+                autofocus: true,
+                keyboardType: TextInputType.url,
+                textInputAction: TextInputAction.done,
+                style: ChromeTypography.of(context).copyWith(
+                  fontSize: _fieldText,
+                  color: palette.onSurface,
+                  // The field asks for a baseline of a style that does not
+                  // inherit.
+                  textBaseline: TextBaseline.alphabetic,
+                ),
+                decoration: const InputDecoration(labelText: 'URL'),
+                onSubmitted: (_) => _submit(),
+              ),
             ),
             Positioned.directional(
               textDirection: Directionality.of(context),
@@ -148,20 +167,13 @@ class _LinkUrlDialogState extends State<_LinkUrlDialog>
               bottom: _chipBottom,
               child: _PasteChip(
                 progress: _chip,
-                color: theme.colorScheme.primary,
+                color: palette.accent,
                 onTap: _paste,
               ),
             ),
           ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(),
-          child: Text(strings.panel.cancelAction),
-        ),
-        TextButton(onPressed: _submit, child: const Text('OK')),
-      ],
     );
   }
 
@@ -216,7 +228,7 @@ class _PasteChip extends StatelessWidget {
                 widthFactor: 1,
                 child: Text(
                   'Paste',
-                  style: TextStyle(
+                  style: ChromeTypography.of(context).copyWith(
                     color: color,
                     fontSize: 12,
                     fontWeight: FontWeight.bold,

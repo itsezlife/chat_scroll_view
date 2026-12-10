@@ -44,6 +44,10 @@ import 'package:flutter/services.dart';
 /// menu through the policy's menu entry (the idle message tap where a primary
 /// tap opens the menu, the secondary message tap elsewhere). A long press on a
 /// part is the message's.
+///
+/// One press at a time: the first pointer down owns the press until it lifts
+/// or is cancelled. Another finger that lands meanwhile changes nothing the
+/// press went down on and starts no tap, long-press or span of its own.
 class ChatSelectionPointer {
   /// Creates recognizers owned by [debugOwner] (the viewport render object).
   ChatSelectionPointer({required this.debugOwner});
@@ -129,6 +133,20 @@ class ChatSelectionPointer {
   LongPressGestureRecognizer? _longPress;
   PanGestureRecognizer? _pan;
   TapGestureRecognizer? _tap;
+
+  /// The pointer that owns the press, from its down until it lifts or is
+  /// cancelled. One press at a time: another finger that lands meanwhile
+  /// neither overwrites what the press went down on nor starts a gesture of
+  /// its own.
+  int? _pressPointer;
+
+  /// The tap and long-press recognizers the press was routed to. Another
+  /// finger joins them, and only them, as a passenger: they follow their
+  /// primary pointer alone, which stays the press's, and the finger's own
+  /// arena stays contested, so the list's drag cannot win it alone and take
+  /// the press's arena with it. The pan is left out: a drag follows every
+  /// pointer it tracks.
+  final List<PrimaryPointerGestureRecognizer> _pressRecognizers = [];
   int? _pointerDownId;
   Offset? _pointerDownLocal;
 
@@ -182,6 +200,14 @@ class ChatSelectionPointer {
         _onSecondaryMessageTap == null) {
       return;
     }
+    if (_pressPointer != null) {
+      for (final recognizer in _pressRecognizers) {
+        recognizer.addPointer(event);
+      }
+      return;
+    }
+    _pressPointer = event.pointer;
+    GestureBinding.instance.pointerRouter.addRoute(event.pointer, _trackPress);
     _pointerDownId = messageIdAt?.call(event.localPosition);
     _pointerDownLocal = event.localPosition;
     _pointerDownBarred = barred;
@@ -201,7 +227,7 @@ class ChatSelectionPointer {
       if (onBackgroundTap != null ||
           (selection?.isTextSelectionActive ?? false)) {
         _ensureRecognizers();
-        _tap?.addPointer(event);
+        _route(_tap, event);
       }
       return;
     }
@@ -210,7 +236,7 @@ class ChatSelectionPointer {
       // Only the tap recognizer: a secondary click still opens the menu and a
       // tap still dismisses text selection; nothing else (pan, long-press,
       // text arming) may start from chrome the host barred.
-      _tap?.addPointer(event);
+      _route(_tap, event);
       return;
     }
     if (selection != null) {
@@ -225,7 +251,7 @@ class ChatSelectionPointer {
         // owns the touch long-press outright.
         if (policy.allowsMessageSelection &&
             !sel.shouldRouteLongPressToText(id, event.position)) {
-          _longPress?.addPointer(event);
+          _route(_longPress, event);
         }
       } else {
         final sel = selection!;
@@ -237,7 +263,7 @@ class ChatSelectionPointer {
           // pan so drag-out can promote to message selection when the
           // pointer is outside the text body.
           if (!landsOnText) {
-            _pan?.addPointer(event);
+            _route(_pan, event);
           }
         } else if (landsOnText &&
             !sel.isSelectionMode &&
@@ -246,15 +272,40 @@ class ChatSelectionPointer {
           // line gutter arms text; outside the body → message pan.
           sel.armTextSelection(id);
         } else {
-          _pan?.addPointer(event);
+          _route(_pan, event);
         }
       }
     }
-    _tap?.addPointer(event);
+    _route(_tap, event);
+  }
+
+  void _route(GestureRecognizer? recognizer, PointerDownEvent event) {
+    if (recognizer == null) return;
+    recognizer.addPointer(event);
+    if (recognizer case final PrimaryPointerGestureRecognizer primary) {
+      _pressRecognizers.add(primary);
+    }
+  }
+
+  void _trackPress(PointerEvent event) {
+    switch (event) {
+      case PointerUpEvent() || PointerCancelEvent():
+        _releasePress();
+      default:
+    }
+  }
+
+  void _releasePress() {
+    final pointer = _pressPointer;
+    if (pointer == null) return;
+    _pressPointer = null;
+    _pressRecognizers.clear();
+    GestureBinding.instance.pointerRouter.removeRoute(pointer, _trackPress);
   }
 
   /// Drops recognizers. Safe to call twice.
   void dispose() {
+    _releasePress();
     onSpanSessionChanged = null;
     onIdleMessageTap = null;
     onBackgroundTap = null;
