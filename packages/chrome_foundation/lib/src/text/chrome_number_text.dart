@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
+import 'package:chrome_foundation/src/motion/chrome_text_roll_timing.dart';
 import 'package:flutter/widgets.dart';
 
 /// One character of a [ChromeNumberRoll] as it is drawn at a progress: its
@@ -73,8 +74,9 @@ final class ChromeNumberRoll {
   static const double prefixSlide = 4;
 
   /// How long a roll takes: 150 ms, 180 ms with the prefix.
-  static Duration durationOf({required bool prefix}) =>
-      Duration(milliseconds: prefix ? 180 : 150);
+  static Duration durationOf({required bool prefix}) => prefix
+      ? ChromeTextRollTiming.numberPrefixed
+      : ChromeTextRollTiming.number;
 
   /// The easing of a roll's time: accelerating, then decelerating
   /// (`0.5 - cos(πt) / 2`).

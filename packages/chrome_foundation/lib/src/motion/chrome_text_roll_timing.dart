@@ -16,4 +16,10 @@ abstract final class ChromeTextRollTiming {
     Duration(milliseconds: 165),
     Curves.easeOutQuint,
   );
+
+  /// A number rolling digit by digit (`ChromeNumberText`): 150 ms.
+  static const Duration number = Duration(milliseconds: 150);
+
+  /// A "#N" number rolling digit by digit: 180 ms.
+  static const Duration numberPrefixed = Duration(milliseconds: 180);
 }
