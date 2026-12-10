@@ -310,7 +310,6 @@ class _ChatListScreenState extends State<ChatListScreen> {
     }
   }
 
-<<<<<<< HEAD
   /// The chats whose message on its way shows as their top message.
   final Set<String> _outgoing = {};
 
@@ -334,11 +333,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
       ..addAll(tops.keys);
   }
 
-  /// The account's rules: the saved chat is the demo's entry of that kind.
-=======
   /// The account's rules: the saved chat is the one the app names
   /// ([ChatIdentityScope], from [isSavedChat]).
->>>>>>> feat/sync
   late final ChatListActionPolicy _policy = ChatListActionPolicy(
     isSaved: (summary) => ChatIdentityScope.isSavedIn(context, summary.chat),
   );

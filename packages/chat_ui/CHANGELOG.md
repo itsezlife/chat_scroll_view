@@ -2,7 +2,6 @@
 
 ## [Unreleased]
 
-<<<<<<< HEAD
 - **BREAKING**: `ChatListMark` and `ChatListMarkKind` are gone. A row's
   marks (muted, pin, clock, check, two checks, archive) are stock chrome
   icons (`ChromeIconId.muted`, `pin`, `sending`, `sent`, `read`,
@@ -20,7 +19,6 @@
   row takes a press while the rows slide; a back with chats selected ends
   the selection.
 
-=======
 - `ChatIdentityScope`: the host says once which chat is the user's saved
   chat and how chat pictures are drawn, above its navigator. `ChatAvatar`
   asks it when `saved` is not given and draws the scope's picture
@@ -30,7 +28,6 @@
   (null asks the scope). The delete question shows the saved chat's
   bookmark (`alertSavedIconSize`, the row's at 0.6), not its initials. A
   row given its own `avatarBuilder` does not draw the scope's under it.
->>>>>>> feat/sync
 - A press on a previewed chat's header opens the chat fully, as a tap on
   the card does (no info hook: `onOpenInfo` / `openInfo` are gone). The
   preview ends as the expand starts (`ChatPreviewController.expand` is called when
