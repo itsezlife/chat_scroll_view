@@ -13,8 +13,9 @@ import 'package:flutter/material.dart';
 Future<void> showNotesDialog(
   BuildContext context, {
   required RichClipboard clipboard,
-}) => showDialog<void>(
-  context: context,
+}) => ChromeAlert.open<void>(
+  context,
+  barrierLabel: ChromeStringsScope.of(context).panel.cancelAction,
   builder: (context) => _NotesDialog(clipboard: clipboard),
 );
 
@@ -50,42 +51,57 @@ class _NotesDialogState extends State<_NotesDialog> {
   @override
   Widget build(BuildContext context) {
     final strings = ChromeStringsScope.of(context);
-    return Dialog(
-      insetPadding: const EdgeInsets.all(16),
-      child: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 420, maxHeight: 360),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 20, 24, 0),
-              child: Text('Notes', style: TextStyle(fontSize: 20)),
-            ),
-            const Padding(
-              padding: EdgeInsets.fromLTRB(24, 8, 24, 0),
-              child: Text(
-                'Lists are on here: start a line with "- " or "1. ".',
-              ),
-            ),
-            const Spacer(),
-            ComposerView(
-              controller: _composer,
-              safeAreaBottom: 0,
-              spec: ComposerSpec(
-                formatting: ComposerFormattingOption.all,
-                linkPrompt: ChatInputSet.linkPromptOver(widget.clipboard),
-                backPriority: ChatInputSet.claimBack,
-                actions: [
-                  ActionDescriptor(
-                    id: 'close',
-                    icon: ChromeIconId.close,
-                    semanticLabel: strings.panel.cancelAction,
-                    onTap: () => Navigator.of(context).pop(),
+    final palette = ChromeThemeScope.paletteOf(context);
+    final text = ChromeTypography.of(
+      context,
+    ).copyWith(color: palette.onSurface);
+    return Padding(
+      padding: const EdgeInsets.all(16),
+      child: ChromeBox(
+        maxWidth: 420,
+        maxHeight: 360,
+        child: Material(
+          type: MaterialType.transparency,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
+                child: Text(
+                  'Notes',
+                  style: text.copyWith(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                   ),
-                ],
+                ),
               ),
-            ),
-          ],
+              Padding(
+                padding: const EdgeInsets.fromLTRB(24, 8, 24, 0),
+                child: Text(
+                  'Lists are on here: start a line with "- " or "1. ".',
+                  style: text.copyWith(fontSize: 16),
+                ),
+              ),
+              const Spacer(),
+              ComposerView(
+                controller: _composer,
+                safeAreaBottom: 0,
+                spec: ComposerSpec(
+                  formatting: ComposerFormattingOption.all,
+                  linkPrompt: ChatInputSet.linkPromptOver(widget.clipboard),
+                  backPriority: ChatInputSet.claimBack,
+                  actions: [
+                    ActionDescriptor(
+                      id: 'close',
+                      icon: ChromeIconId.close,
+                      semanticLabel: strings.panel.cancelAction,
+                      onTap: () => Navigator.of(context).pop(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );

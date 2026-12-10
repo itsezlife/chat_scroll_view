@@ -39,7 +39,12 @@ void main() {
     await open(tester);
 
     expect(find.text(DemoTransferStrings.sourceLostTitle), findsOneWidget);
-    expectChromeText(tester, within: find.byType(AlertDialog));
+    expect(find.byType(AlertDialog), findsNothing);
+    expect(
+      tester.widget<Text>(find.text(DemoTransferStrings.pickFile)).style!.color,
+      const ChromePalette.dark().accent,
+    );
+    expectChromeText(tester, within: find.byType(ChromeAlert));
   });
 
   testWidgets('the picked file is the new source', (tester) async {
@@ -52,7 +57,7 @@ void main() {
     ]);
     await open(tester);
 
-    await tester.tap(find.byKey(SourceLostPrompt.pickKey));
+    await tester.tap(find.byKey(const ValueKey('chrome-alert-confirm')));
     await tester.pumpAndSettle();
     final source = await asked;
 
@@ -71,7 +76,7 @@ void main() {
 
     await tester.tap(find.text('retry'));
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(SourceLostPrompt.pickKey));
+    await tester.tap(find.byKey(const ValueKey('chrome-alert-confirm')));
     await tester.pumpAndSettle();
     expect(await asked, isNull);
   });
