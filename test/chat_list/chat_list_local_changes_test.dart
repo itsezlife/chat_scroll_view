@@ -146,6 +146,13 @@ void main() {
       expect(local.isEmpty, isTrue);
     });
 
+    test('not settled yet, gone once the server\'s mark reaches it', () {
+      final local = ChatListLocalChanges()
+        ..put(a, const ChatListLocalChange.readUpTo(14, read: {13, 14}));
+      local.apply([server(unread: 6, mark: 14)]);
+      expect(local.isEmpty, isTrue);
+    });
+
     test('the same read again changes nothing and notifies no one', () {
       final local = ChatListLocalChanges()
         ..put(a, const ChatListLocalChange.readUpTo(14, read: {14}));

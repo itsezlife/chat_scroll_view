@@ -100,7 +100,8 @@ final class ChatListLocalChange$Read extends ChatListLocalChange {
 /// | else | its count less the [read] ids past its read mark, never below 0; no more mentions than that |
 ///
 /// Either way the mark is raised to [upTo] and a manual unread mark is
-/// cleared. Put over another read up to, the two add up (the higher mark,
+/// cleared. It goes once the server's mark reaches [upTo], settled or not
+/// (a read mark only rises). Put over another read up to, the two add up (the higher mark,
 /// both sets of ids); put over a whole read, the whole read stays.
 final class ChatListLocalChange$ReadUpTo extends ChatListLocalChange {
   /// See [ChatListLocalChange.readUpTo].
@@ -447,6 +448,12 @@ final class ChatListLocalChanges extends ChangeNotifier {
     final byChat = {for (final summary in server) summary.chat: summary};
     _$server = byChat;
     _$entries.removeWhere((key, entry) {
+      // A read mark only rises: once the server's reaches a read up to,
+      // nothing can take it back, settled or not.
+      if (entry.change case final ChatListLocalChange$ReadUpTo read
+          when read.agrees(byChat[key.$1])) {
+        return true;
+      }
       final settled = entry.settledOver;
       if (settled == null) return false;
       final now = byChat[key.$1];

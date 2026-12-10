@@ -195,6 +195,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         DemoStart.chat => _chat(context),
         DemoStart.chatList => ChatListScreen(
           chatList: _dependencies.accountSync?.chatList,
+          localChanges: _dependencies.accountSync?.localChanges,
           unsentStatusOf: _dependencies.outbox.unsentStatusOf,
           unsentTops: () => _dependencies.outbox.unsentTops,
           unsentWasSent: _dependencies.outbox.lastUnsentWasSent,
