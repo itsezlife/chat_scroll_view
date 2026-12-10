@@ -8,7 +8,7 @@
 - The pinned chat's date pill shows the filled `ChromeIconId.pinned` mark
   (14 square, 4 in from the pill's start) instead of the outlined pin.
 - While the list is selecting, each pinned row shows its reorder handle
-  (`ChromeIconId.reorder`, 23 square, 14 from the end edge, over a 24 wide
+  (`ChromeIconId.reorder`, 23 square, 14 from the end edge, over a
   band of the row's background 24 tall that fades in over 24 before the
   handle and runs to the end edge) in place of its badges: the handle fades
   in over 170 ms as the badges fade out, and back as the selection ends
