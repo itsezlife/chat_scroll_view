@@ -477,6 +477,10 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
       text: text,
       motion: ChatHeaderMotion.countRoll,
       split: ChromeRollingSplit.words,
+      // Laid out at a fixed width and faded where the room ends, so a long
+      // count fades out rather than showing an ellipsis at the edge.
+      layoutWidth: ChatHeaderMotion.countLayoutWidth,
+      fadeOverflow: true,
       style: ChromeTypography.of(context).copyWith(
         fontSize: 18,
         fontWeight: FontWeight.w600,
