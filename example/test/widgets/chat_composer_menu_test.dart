@@ -10,6 +10,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding, ChatPreImeBackClaim;
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
@@ -103,7 +104,7 @@ void main() {
       await _tapPageItem(tester, _strings.createLinkAction);
 
       final field = find.descendant(
-        of: find.byType(AlertDialog),
+        of: find.byType(ChromeAlert),
         matching: find.byType(TextField),
       );
       expect(

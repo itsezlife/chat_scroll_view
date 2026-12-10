@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 
+import 'package:chrome_foundation/src/box/chrome_box.dart';
 import 'package:chrome_foundation/src/box/chrome_box_layer.dart';
 import 'package:chrome_foundation/src/motion/chrome_ink.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion.dart';
@@ -32,17 +33,22 @@ typedef ChromeAlertAnswer = ({bool confirmed, bool checked});
 /// | --- | --- |
 /// | [leading] | a [leadingSize] square 22 from the start, the title then 13 after it |
 /// | [messageSpan] | the message as rich text (a name bold), in place of [message] |
+/// | [content] | any widget under the message, 24 from the sides, 20 above the actions; taller than the room left, it scrolls between the title and the actions |
 /// | [check] | a check row under the message, 48 tall: an 18 square 25 from the start, its label (16) after it; a tap anywhere on the row toggles it |
+///
+/// Without a [confirm] the alert has the one action, [cancel]: a progress
+/// that can be stopped, a notice.
 class ChromeAlert extends StatelessWidget {
   /// An alert asking [title].
   const ChromeAlert({
     required this.title,
-    required this.confirm,
     required this.cancel,
     required this.onAnswer,
+    this.confirm,
     this.message,
     this.messageSpan,
     this.leading,
+    this.content,
     this.check,
     this.destructive = true,
     super.key,
@@ -106,6 +112,28 @@ class ChromeAlert extends StatelessWidget {
   /// Key of the check row.
   static const ValueKey<String> checkKey = ValueKey('chrome-alert-check');
 
+  /// Pushes a box layer over [context]'s navigator whose box is the alert
+  /// [builder] builds, on the alert's barrier and fade, under a chrome text
+  /// root; completes with what the box is popped with, once it has gone.
+  ///
+  /// For an alert whose answer is more than yes or no (a field's text), or
+  /// that is not dismissed by a tap outside ([barrierDismissible]).
+  static Future<T?> open<T>(
+    BuildContext context, {
+    required WidgetBuilder builder,
+    String? barrierLabel,
+    bool barrierDismissible = true,
+  }) => ChromeBoxLayer.open<T>(
+    context,
+    barrierColor: barrier,
+    barrierLabel: barrierLabel,
+    barrierDismissible: barrierDismissible,
+    transitionDuration: ChromeMotionScope.of(
+      context,
+    ).specOf(MotionRole.popupShow).duration,
+    builder: (context) => ChromeTextRoot(child: Builder(builder: builder)),
+  );
+
   /// Shows an alert over [context]'s navigator and completes with the
   /// answer: true when confirmed, false when cancelled, null when dismissed
   /// (a tap outside, back).
@@ -118,24 +146,18 @@ class ChromeAlert extends StatelessWidget {
     InlineSpan? messageSpan,
     Widget? leading,
     bool destructive = true,
-  }) => ChromeBoxLayer.open<bool>(
+  }) => open<bool>(
     context,
-    barrierColor: barrier,
     barrierLabel: cancel,
-    transitionDuration: ChromeMotionScope.of(
-      context,
-    ).specOf(MotionRole.popupShow).duration,
-    builder: (context) => ChromeTextRoot(
-      child: ChromeAlert(
-        title: title,
-        message: message,
-        messageSpan: messageSpan,
-        leading: leading,
-        confirm: confirm,
-        cancel: cancel,
-        destructive: destructive,
-        onAnswer: (answer) => Navigator.of(context).pop(answer),
-      ),
+    builder: (context) => ChromeAlert(
+      title: title,
+      message: message,
+      messageSpan: messageSpan,
+      leading: leading,
+      confirm: confirm,
+      cancel: cancel,
+      destructive: destructive,
+      onAnswer: (answer) => Navigator.of(context).pop(answer),
     ),
   );
 
@@ -208,8 +230,12 @@ class ChromeAlert extends StatelessWidget {
   /// A check row under the message; null for none.
   final ChromeAlertCheck? check;
 
-  /// The confirming action's words.
-  final String confirm;
+  /// Any widget under the message; null for none. It scrolls when the
+  /// room is short.
+  final Widget? content;
+
+  /// The confirming action's words; null for an alert with [cancel] alone.
+  final String? confirm;
 
   /// The dismissing action's words.
   final String cancel;
@@ -226,7 +252,8 @@ class ChromeAlert extends StatelessWidget {
     final palette = ChromeThemeScope.paletteOf(context);
     final face = ChromeTypography.of(context);
     final width = math.min(maxWidth, MediaQuery.sizeOf(context).width - 48);
-    final hasMessage = message != null || messageSpan != null;
+    final hasMessage =
+        message != null || messageSpan != null || content != null;
     final messageStyle = face.copyWith(color: palette.onSurface, fontSize: 16);
     final labelStyle = face.copyWith(fontSize: 16, fontWeight: FontWeight.w700);
     Widget action(String label, Color color, {required bool answer}) =>
@@ -268,92 +295,99 @@ class ChromeAlert extends StatelessWidget {
         ),
       ),
     );
-    return SizedBox(
+    return ChromeBox(
       key: const ValueKey('chrome-alert'),
       width: width,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: palette.surface,
-          borderRadius: BorderRadius.circular(12),
-          boxShadow: [BoxShadow(color: palette.shadow, blurRadius: 24)],
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: EdgeInsetsDirectional.fromSTEB(
-                leading == null ? 24 : 22,
-                19,
-                24,
-                hasMessage ? 10 : 20,
-              ),
-              child: switch (leading) {
-                final leading? => Row(
-                  children: [
-                    SizedBox.square(dimension: leadingSize, child: leading),
-                    const SizedBox(width: 13),
-                    Expanded(child: titleText),
-                  ],
-                ),
-                null => titleText,
-              },
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: EdgeInsetsDirectional.fromSTEB(
+              leading == null ? 24 : 22,
+              19,
+              24,
+              hasMessage ? 10 : 20,
             ),
-            if (messageSpan case final span?)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-                child: Text.rich(span, style: messageStyle),
-              )
-            else if (message case final message?)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
-                child: Text(message, style: messageStyle),
+            child: switch (leading) {
+              final leading? => Row(
+                children: [
+                  SizedBox.square(dimension: leadingSize, child: leading),
+                  const SizedBox(width: 13),
+                  Expanded(child: titleText),
+                ],
               ),
-            if (check case final check?)
-              _CheckRow(check: check, style: messageStyle),
+              null => titleText,
+            },
+          ),
+          if (messageSpan case final span?)
             Padding(
-              padding: const EdgeInsets.all(8),
-              child: LayoutBuilder(
-                builder: (context, constraints) {
-                  final cancelAction = action(
-                    cancel,
-                    palette.accent,
-                    answer: false,
-                  );
-                  final confirmAction = action(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+              child: Text.rich(span, style: messageStyle),
+            )
+          else if (message case final message?)
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+              child: Text(message, style: messageStyle),
+            ),
+          if (content case final content?)
+            Flexible(
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.fromLTRB(24, 0, 24, 20),
+                child: content,
+              ),
+            ),
+          if (check case final check?)
+            _CheckRow(check: check, style: messageStyle),
+          Padding(
+            padding: const EdgeInsets.all(8),
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                final cancelAction = action(
+                  cancel,
+                  palette.accent,
+                  answer: false,
+                );
+                final confirmAction = switch (confirm) {
+                  final confirm? => action(
                     confirm,
                     destructive ? palette.destructive : palette.accent,
                     answer: true,
-                  );
-                  final stacked = stacksActions(
-                    [confirm, cancel],
-                    style: labelStyle,
-                    textScaler: MediaQuery.textScalerOf(context),
-                    available: constraints.maxWidth,
-                  );
-                  if (stacked) {
-                    return Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
+                  ),
+                  null => null,
+                };
+                final stacked = stacksActions(
+                  [?confirm, cancel],
+                  style: labelStyle,
+                  textScaler: MediaQuery.textScalerOf(context),
+                  available: constraints.maxWidth,
+                );
+                if (stacked) {
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      if (confirmAction != null) ...[
                         confirmAction,
                         const SizedBox(height: stackedGap),
-                        cancelAction,
                       ],
-                    );
-                  }
-                  return Row(
-                    mainAxisAlignment: MainAxisAlignment.end,
-                    children: [
                       cancelAction,
+                    ],
+                  );
+                }
+                return Row(
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    cancelAction,
+                    if (confirmAction != null) ...[
                       const SizedBox(width: actionGap),
                       confirmAction,
                     ],
-                  );
-                },
-              ),
+                  ],
+                );
+              },
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
