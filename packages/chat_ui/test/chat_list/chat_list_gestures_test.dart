@@ -129,17 +129,25 @@ void main() {
           findsOneWidget,
         );
       }
-      // The handle stands on a 24 tall band of the row's background that
-      // fades in over 24 before it and runs to the end edge.
-      final band = find
-          .ancestor(of: handles.first, matching: find.byType(DecoratedBox))
-          .first;
+      // The handle stands 14 from the end edge; the preview under it fades
+      // out through its own alpha (no band of the row's colour over it, so
+      // the press feedback shows through).
       final row = find.byKey(ValueKey<Object>(chatId(1)));
-      expect(tester.getSize(band).height, 24);
-      expect(tester.getTopRight(band).dx, tester.getTopRight(row).dx);
       expect(
-        tester.getTopLeft(handles.first).dx - tester.getTopLeft(band).dx,
-        24,
+        tester.getTopRight(row).dx - tester.getTopRight(handles.first).dx,
+        14,
+      );
+      expect(
+        find.descendant(of: row, matching: find.byType(ShaderMask)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: find.byKey(ValueKey<Object>(chatId(4))),
+          matching: find.byType(ShaderMask),
+        ),
+        findsNothing,
+        reason: 'an unpinned row has no handle and no fade',
       );
       controller.clearSelection();
       await tester.pumpAndSettle();

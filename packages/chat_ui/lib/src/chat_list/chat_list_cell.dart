@@ -313,32 +313,40 @@ class _ChatListCellState extends State<ChatListCell>
                     // width (where it is cut) gives way to them. Centred
                     // in one row, a badge taller than the line pushed the
                     // line down as a chat was marked unread.
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Expanded(child: widget.preview),
-                        if (badgeRow.isNotEmpty) ...[
-                          // The preview stops 7.33 before the first badge.
-                          const SizedBox(width: 7.333),
-                          Transform.translate(
-                            // The badges' top, centred on what the text
-                            // scale grew the line by.
-                            offset: Offset(
-                              0,
-                              style.badgeTop -
-                                  style.previewTop +
-                                  growth.preview / 2,
-                            ),
-                            child: _FadingOut(
-                              progress: reorder,
-                              child: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: badgeRow,
+                    child: _FadingUnderHandle(
+                      progress: reorder,
+                      enabled: widget.pinned && style.badges,
+                      // From this line's end to the row's end edge.
+                      endInset: badgeRow.isEmpty
+                          ? style.previewEndInset
+                          : style.badgeEndInset,
+                      child: Row(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Expanded(child: widget.preview),
+                          if (badgeRow.isNotEmpty) ...[
+                            // The preview stops 7.33 before the first badge.
+                            const SizedBox(width: 7.333),
+                            Transform.translate(
+                              // The badges' top, centred on what the text
+                              // scale grew the line by.
+                              offset: Offset(
+                                0,
+                                style.badgeTop -
+                                    style.previewTop +
+                                    growth.preview / 2,
+                              ),
+                              child: _FadingOut(
+                                progress: reorder,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: badgeRow,
+                                ),
                               ),
                             ),
-                          ),
+                          ],
                         ],
-                      ],
+                      ),
                     ),
                   ),
                   if (widget.pinned && style.badges)
@@ -354,7 +362,6 @@ class _ChatListCellState extends State<ChatListCell>
                       child: _ReorderHandle(
                         progress: reorder,
                         color: tokens.pinnedIcon,
-                        background: tokens.background,
                       ),
                     ),
                   if (style.separator)
@@ -427,61 +434,90 @@ class _FadingOut extends StatelessWidget {
       FadeTransition(opacity: ReverseAnimation(progress), child: child);
 }
 
-// The reorder handle at the end of the preview line: its 23 square in the
-// pinned mark's colour, 14 from the end edge, over a 24 tall band of the
-// row's background that fades in over 24 before the handle and runs to the
-// end edge, so the preview under it fades out rather than being cut.
-class _ReorderHandle extends StatelessWidget {
-  const _ReorderHandle({
+// The preview line under the reorder handle: from 24 before the handle to
+// the row's end edge its ink fades out as the handle fades in, so the text
+// runs out under the handle. A fade of the text itself, not a band of the
+// row's colour over it, so the row's press feedback shows through.
+class _FadingUnderHandle extends StatelessWidget {
+  const _FadingUnderHandle({
     required this.progress,
-    required this.color,
-    required this.background,
+    required this.enabled,
+    required this.endInset,
+    required this.child,
   });
 
   final Animation<double> progress;
-  final Color color;
-  final Color background;
+  final bool enabled;
 
-  static const double _fade = 24;
-  static const double _end = 14;
-  static const double _band = 24;
+  // How far the line's end stands from the row's end edge.
+  final double endInset;
+  final Widget child;
 
   @override
   Widget build(BuildContext context) {
+    if (!enabled) return child;
     final rtl = Directionality.of(context) == TextDirection.rtl;
-    const width = _fade + ChatListMarks.reorder + _end;
-    return IgnorePointer(
-      child: AnimatedBuilder(
-        animation: progress,
-        builder: (context, child) => progress.value == 0
-            ? const SizedBox.shrink()
-            : FadeTransition(opacity: progress, child: child),
-        child: SizedBox(
-          width: width,
-          height: _band,
-          child: DecoratedBox(
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
-                end: rtl ? Alignment.centerLeft : Alignment.centerRight,
-                colors: [background.withAlpha(0), background],
-                stops: const [0, _fade / width],
-              ),
-            ),
-            child: Align(
-              alignment: AlignmentDirectional.topStart,
-              child: Padding(
-                padding: const EdgeInsetsDirectional.only(start: _fade),
-                child: ChromeIcon(
-                  ChromeIconId.reorder,
-                  size: ChatListMarks.reorder,
-                  color: color,
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
+    return AnimatedBuilder(
+      animation: progress,
+      child: child,
+      builder: (context, child) {
+        final t = progress.value;
+        if (t == 0) return child!;
+        return ShaderMask(
+          blendMode: BlendMode.dstIn,
+          shaderCallback: (bounds) {
+            // The fade's start and end, from the line's end edge.
+            final fadeStart =
+                _ReorderHandle.width - endInset; // 24 before the handle
+            final fadeEnd = fadeStart - _ReorderHandle.fade;
+            double at(double fromEnd) => rtl ? fromEnd : bounds.width - fromEnd;
+            const kept = Color(0xFFFFFFFF);
+            final faded = kept.withValues(alpha: 1 - t);
+            return LinearGradient(
+              // Kept towards the line's start, faded towards its end.
+              colors: rtl ? [faded, kept] : [kept, faded],
+            ).createShader(
+              Rect.fromPoints(Offset(at(fadeStart), 0), Offset(at(fadeEnd), 0)),
+            );
+          },
+          child: child,
+        );
+      },
     );
   }
+}
+
+// The reorder handle at the end of the preview line: its 23 square in the
+// pinned mark's colour, 14 from the end edge. The preview under it fades out
+// ([_FadingUnderHandle]) over the 24 before it.
+class _ReorderHandle extends StatelessWidget {
+  const _ReorderHandle({required this.progress, required this.color});
+
+  final Animation<double> progress;
+  final Color color;
+
+  // The fade before the handle, and the handle's end inset.
+  static const double fade = 24;
+  static const double _end = 14;
+
+  // From the fade's start to the row's end edge.
+  static const double width = fade + ChatListMarks.reorder + _end;
+
+  @override
+  Widget build(BuildContext context) => IgnorePointer(
+    child: AnimatedBuilder(
+      animation: progress,
+      builder: (context, child) => progress.value == 0
+          ? const SizedBox.shrink()
+          : FadeTransition(opacity: progress, child: child),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(end: _end),
+        child: ChromeIcon(
+          ChromeIconId.reorder,
+          size: ChatListMarks.reorder,
+          color: color,
+        ),
+      ),
+    ),
+  );
 }
