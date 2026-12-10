@@ -7,6 +7,12 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `chat_summaries.peer_user_id` (nullable, the table's last column):
+  `ChatSummary.peer` stored and read back. A host whose database already
+  has the table adds the column in its next version's step, inside
+  `AccountCacheMigration.step`; a row stored before it reads a null peer.
+  A host that has no step for it rebuilds the cache group.
+
 - A stored top message is version 3: each thumb carries its descriptor
   (`ContentDescriptorCodec`'s form), so the chat list draws it from the
   device's copy before its chat opens. Versions 2 (thumbs by key alone) and

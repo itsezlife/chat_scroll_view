@@ -345,7 +345,7 @@ A chat with its own cursor, for a chat too big to write into every member's **up
 _Avoid_: Channel, per-chat log for every chat
 
 **Chat summary**:
-What the chat list holds of one chat: title, kind, top message, unread, mention and reaction counts (the server's, never computed on the device), read inbox and outbox marks, marked unread, pinned rank, folder, draft, muted.
+What the chat list holds of one chat: title, kind, top message, unread, mention and reaction counts (the server's, never computed on the device), read inbox and outbox marks, marked unread, pinned rank, folder, draft, muted, and a direct chat's **peer** (the other user, whose **user status** its row shows).
 _Avoid_: Dialog, chat list entry, conversation row
 
 **Chat order**:
@@ -355,3 +355,39 @@ _Avoid_: Sort index, last activity sort
 **Account cache**:
 The device's disposable copy of the account: the message cache, the **chat summaries** and the **sync state**, dropped together (a failed migration step, a user's clear, a reset), so a cursor never outlives the rows it vouches for. The outbox's journals are never in it.
 _Avoid_: Database, offline storage, message cache (that is one part of it)
+
+### Presence
+
+Decisions: [ADR 057](../adr/057-presence.md).
+
+**Presence**:
+**Chat activities** and **user statuses** together: the ephemeral side of the account, never stored and never in the **update log**. One model per account keeps their lives, expiry and timers; a status the device may have missed is asked again on every show and resubscribe.
+_Avoid_: Online state, realtime state, typing store
+
+**Send action**:
+What a chat member is doing toward a message right now (typing, recording, uploading a photo, choosing a sticker), of a closed set of kinds. It lives a few seconds on the receiver unless refreshed, and ends early by a cancel or by a message from that member arriving.
+_Avoid_: Typing event (typing is one kind), chat action, input activity
+
+**Chat activity**:
+The **send actions** alive in one chat, in the order first heard: what its header and its chat list row show in place of the status line or the preview.
+_Avoid_: Typers, printing users
+
+**User status**:
+Whether a user is online (until a server time), when they were last seen, or, for a user who hides it, a coarse bucket (recently, within a week, within a month, long ago). Online ends at its `until` on the device too, so a client killed while online never reads online for long.
+_Avoid_: Presence (that is both signals), last seen (that is one form)
+
+**Status line**:
+A **user status** as one line at a moment: online, last seen today at, yesterday at, on a date at, or a bucket; with the moment it next reads otherwise (an online's end, midnight). No minute phrases.
+_Avoid_: Subtitle (that is the header's slot), last seen text
+
+**Inferred online**:
+A user who hides their status read as online for a short while after their message or **send action**: they are evidently there.
+_Avoid_: Fake online, optimistic online
+
+**Own presence**:
+The device's heartbeat: its own status (online while shown, again every heartbeat; offline once after it hides) and its own **send actions**, each sent at most once per window per chat and kind.
+_Avoid_: Keep-alive, ping (those are the transport's)
+
+**Peer**:
+The other user of a direct chat, carried by its **chat summary**; null for a group, a channel and the saved chat.
+_Avoid_: Partner, recipient, interlocutor
