@@ -150,7 +150,8 @@ rows take taps once pinned.
 ### The chat in preview (P4, contract)
 
 `ChatPreviewScope` (in `chat_ui`) exposes the session's `isPreviewing`.
-A screen previewed builds no composer and no bottom fade (D10), keeps the
+A screen previewed builds no composer and no bottom fade (D10), yet keeps
+the composer's room under its rows (amended 2026-12-10, second pass), keeps the
 page-down, mention and reaction buttons (D9), shows a preview header, turns
 message taps, long presses, menus, reply swipe and text selection off,
 refuses pushes (a press on its header expands it; amended 2026-12-10),
@@ -294,6 +295,20 @@ action mode plays none; a long press in action mode toggles
 (`showOrUpdateActionMode`). Here `ChromeHaptics.longPress` is the one
 long-press feedback (menus, the peek, the list), and
 `ChatListController.hold` toggles while selecting.
+
+## Amendment (2026-12-10, second pass): the expand as the reference's
+
+The settle above (the rows held at the card's edge, then let down over
+250 ms after the bounce) read as a jump to the composer, and the back
+arrow came only when the route was pushed, after the bounce. Traced from
+the reference:
+
+| Item | Reference | Here |
+| --- | --- | --- |
+| The list's room in a preview | the composer is `INVISIBLE`, still laid out; `calculateInputIslandHeight` counts its island in preview too, so `checkUi_chatListViewPaddings` keeps `16 + island + bottom inset` under the rows (`ChatActivity.java:47083-47113`, `:12527-12550`) | `ChatViewportInsets.setComposerShown(false)` keeps the composer's extent (the seed before it has one) and the safe band; no occupancy |
+| The expand | `expandPreviewFragment`: margins to 0 and `MATCH_PARENT` at once, `setInPreviewMode(false)` in the same call, the 1 → 1.05 → 1 bounce over 200 ms; the list relayouts at the full height, its paddings set straight (`ChatListViewPaddingsAnimator.setPaddings`, no animation), its rows laid out from the bottom (`ActionBarLayout.java:2607-2650`) | the card snaps, the screen is the full chat in that frame; at the tail the rows go with the band's edge, off it the box's growth is scrolled back (`PreviewExpandShift`): no hold, no settle. `PreviewExpandHold` and `setBottomFloor` are gone |
+| The composer | `chatActivityEnterView.setVisibility(VISIBLE)` in `setInPreviewMode(false)` (`ChatActivity.java:30558-30580`) | built in the expand's frame, in its room |
+| The back | `actionBar.setBackButtonDrawable(new BackDrawable(false))` in `setInPreviewMode(false)`, at the expand's start; the fragment is in the stack at once (`presentFragmentInternalRemoveOld`) | the header shows its back from the expand's start (`backInChat` true for a chat that was a preview); a back before the route is pushed (the bounce) does nothing |
 
 ## Related
 

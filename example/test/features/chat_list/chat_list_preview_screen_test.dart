@@ -8,6 +8,8 @@
 /// list screen it opens on, and the demo server's update log behind it.
 library;
 
+import 'dart:math' as math;
+
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
@@ -16,13 +18,16 @@ import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.
 import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_top_fade.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/message_row_frame.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatAvatar;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart' show expectChromeText;
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_soft_keyboard.dart';
@@ -34,6 +39,9 @@ void main() {
   late Dependencies dependencies;
 
   Future<void> pumpList(WidgetTester tester) async {
+    // The bundle keeps what it read as futures of the test that read them
+    // first, which never complete in another test's clock: read afresh.
+    rootBundle.clear();
     tester.view
       ..physicalSize = const Size(400, 860)
       ..devicePixelRatio = 1;
@@ -227,6 +235,64 @@ void main() {
     expect(find.byType(ChatListScreen), findsOneWidget);
   });
 
+  testWidgets('the expand: the rows go down with the card\'s edge in the '
+      'frame it snaps, the back and the composer come with them, and '
+      'nothing moves after the bounce', (tester) async {
+    await pumpList(tester);
+    await preview(tester, 'ada');
+
+    // The newest row's bottom: the lowest message on the screen.
+    double newestBottom() => tester
+        .widgetList(find.byType(MessageRowFrame))
+        .map((w) => tester.getRect(find.byWidget(w)).bottom)
+        .reduce(math.max);
+    // The chat's rows in the card (its history read off the test's clock).
+    for (var i = 0; i < 20; i++) {
+      if (find.byType(MessageRowFrame).evaluate().isNotEmpty) break;
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 100)),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+    await tester.pump(const Duration(milliseconds: 100));
+    final card = tester.getRect(find.byType(ChatScrollView));
+    final gapInCard = card.bottom - newestBottom();
+    ValueListenable<double> bottomPadding() => tester
+        .widget<ChatScrollView>(find.byType(ChatScrollView))
+        .bottomPadding!;
+    final previewBottom = bottomPadding().value;
+    expect(find.byKey(ChatHeader.backKey), findsNothing);
+
+    await tester.tapAt(card.center);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 1));
+    // The frame the card snaps to the window: the back and the composer
+    // are there, the rows already over the composer, as far from the
+    // band's edge as they were from the card's.
+    expect(find.byKey(ChatHeader.backKey), findsOneWidget);
+    expect(find.byType(ComposerView), findsOneWidget);
+    final snapped = newestBottom();
+    expect(
+      860 - snapped,
+      moreOrLessEquals(
+        gapInCard - previewBottom + bottomPadding().value,
+        epsilon: 1,
+      ),
+    );
+
+    // Through the bounce (200 ms) and long after it: the rows stay put
+    // (measured with the bounce back at 1).
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    await tester.pump();
+    expect(newestBottom(), moreOrLessEquals(snapped, epsilon: 0.5));
+    await _settle(tester);
+    expect(newestBottom(), moreOrLessEquals(snapped, epsilon: 0.5));
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+  });
+
   testWidgets('a press on the card\'s header opens the chat fully', (
     tester,
   ) async {
@@ -302,44 +368,81 @@ void main() {
     }
   });
 
-  testWidgets('the saved chat shows the bookmark on its gradient, in its row '
-      'and its header', (tester) async {
+  testWidgets('one avatar everywhere: the saved chat\'s bookmark in its '
+      'row, its preview\'s header, the delete question and its header; '
+      'another chat\'s initials on its gradient in its row and its header', (
+    tester,
+  ) async {
     await pumpList(tester);
-    final saved = find.descendant(
-      of: row('saved'),
+    // The bookmark glyph inside a chat avatar under [of].
+    Finder bookmarkIn(Finder of) => find.descendant(
+      of: find.descendant(of: of, matching: find.byType(ChatAvatar)),
       matching: find.byWidgetPredicate(
         (widget) => widget is ChromeIcon && widget.id == ChromeIconId.saved,
       ),
     );
-    expect(saved, findsOneWidget);
+    ChromeIcon bookmark(Finder of) => tester.widget<ChromeIcon>(bookmarkIn(of));
+
+    expect(bookmarkIn(row('saved')), findsOneWidget);
+    expect(bookmarkIn(row('ada')), findsNothing);
+
+    // The preview's header: the bookmark at the header's size.
+    await preview(tester, 'saved');
+    expect(bookmarkIn(find.byType(ChatHeader)), findsOneWidget);
+    expect(
+      bookmark(find.byType(ChatHeader)).size,
+      ChatAvatar.headerSavedIconSize,
+    );
+    // The delete from the preview's menu: the question's avatar too.
+    await tester.tap(find.text(stringsOf(tester).delete));
+    await _settle(tester);
+    expect(find.byType(ChromeAlert), findsOneWidget);
+    expect(bookmarkIn(find.byType(ChromeAlert)), findsOneWidget);
+    expect(
+      bookmark(find.byType(ChromeAlert)).size,
+      ChatAvatar.alertSavedIconSize,
+    );
+    await tester.tap(find.byKey(const ValueKey('chrome-alert-cancel')));
+    await _settle(tester);
+
+    Future<void> open(String id) async {
+      await tester.tap(row(id));
+      for (var i = 0; i < 4; i++) {
+        await tester.runAsync(
+          () => Future<void>.delayed(const Duration(milliseconds: 200)),
+        );
+        await _settle(tester);
+      }
+      expect(find.byType(WidgetChatScreen), findsOneWidget);
+    }
+
+    await open('saved');
+    expect(bookmarkIn(find.byType(ChatHeader)), findsOneWidget);
+    expect(
+      bookmark(find.byType(ChatHeader)).size,
+      ChatAvatar.headerSavedIconSize,
+    );
+    await tester.binding.handlePopRoute();
+    await _settle(tester);
+
+    // Another chat: the header's avatar is its row's, at 42.
+    final rowAvatar = tester.widget<ChatAvatar>(
+      find.descendant(of: row('ada'), matching: find.byType(ChatAvatar)),
+    );
+    await open('ada');
+    final headerAvatar = find.descendant(
+      of: find.byType(ChatHeader),
+      matching: find.byType(ChatAvatar),
+    );
+    expect(bookmarkIn(find.byType(ChatHeader)), findsNothing);
+    expect(tester.widget<ChatAvatar>(headerAvatar).chat, rowAvatar.chat);
+    expect(tester.getSize(headerAvatar), const Size.square(42));
     expect(
       find.descendant(
-        of: row('ada'),
-        matching: find.byWidgetPredicate(
-          (widget) => widget is ChatAvatar && widget.saved,
-        ),
+        of: headerAvatar,
+        matching: find.text(ChatAvatar.initialsOf(rowAvatar.title)),
       ),
-      findsNothing,
-    );
-
-    await tester.tap(row('saved'));
-    for (var i = 0; i < 4; i++) {
-      await tester.runAsync(
-        () => Future<void>.delayed(const Duration(milliseconds: 200)),
-      );
-      await _settle(tester);
-    }
-    expect(find.byType(WidgetChatScreen), findsOneWidget);
-    final header = find.descendant(
-      of: find.byType(ChatHeader),
-      matching: find.byWidgetPredicate(
-        (widget) => widget is ChatAvatar && widget.saved,
-      ),
-    );
-    expect(header, findsOneWidget);
-    expect(
-      tester.widget<ChatAvatar>(header).savedIconSize,
-      ChatAvatar.headerSavedIconSize,
+      findsOneWidget,
     );
     await tester.binding.handlePopRoute();
     await _settle(tester);

@@ -1,9 +1,11 @@
+import 'package:chat_ui/src/chat_list/chat_identity_scope.dart';
 import 'package:chat_ui/src/chat_list/chat_list_marks.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:flutter/widgets.dart';
 
 /// A chat's picture, built by the host over the placeholder: [placeholder]
-/// is the [ChatAvatar] the list would show. [avatarVersion] changes whenever
+/// is the [ChatAvatar] drawn without a picture. [avatarVersion] changes whenever
 /// the picture does; null when the chat has none.
 typedef ChatAvatarBuilder =
     Widget Function(
@@ -13,25 +15,32 @@ typedef ChatAvatarBuilder =
       Widget placeholder,
     );
 
-/// The placeholder picture of a chat: its initials on a top-to-bottom
-/// gradient, the pair its id picks from the chat list tokens.
+/// A chat's picture, the one every surface that shows a chat draws: its
+/// list row, its header, its preview, a question about it, a picker.
 ///
-/// The initials are the title's first character and the first character of
-/// its last word, when it has more than one word.
+/// The placeholder is the chat's initials on a top-to-bottom gradient, the
+/// pair its id picks from the chat list tokens. The initials are the
+/// title's first character and the first character of its last word, when
+/// it has more than one word. The host's picture ([ChatIdentityScope]'s
+/// `avatarBuilder`, with [avatarVersion]) is drawn over the placeholder.
 ///
-/// The user's own saved chat ([saved]) shows a bookmark
-/// (`ChromeIconId.saved`) [savedIconSize] across on the tokens' saved
-/// gradient (`savedAvatarTop` to `savedAvatarBottom`), never initials: in
-/// a row, in a chat's header and in its preview alike.
+/// The user's own saved chat shows a bookmark (`ChromeIconId.saved`)
+/// [savedIconSize] across on the tokens' saved gradient
+/// (`savedAvatarTop` to `savedAvatarBottom`), never initials or a picture.
+/// Which chat that is comes from [saved] when given, else from the
+/// [ChatIdentityScope] above: a surface names the chat, never decides on
+/// its own whether it is the saved one.
 class ChatAvatar extends StatelessWidget {
-  /// The placeholder of [chat] titled [title], [size] across.
+  /// The picture of [chat] titled [title], [size] across.
   const ChatAvatar({
     required this.chat,
     required this.title,
     this.size = 52,
     this.textSize = 18,
-    this.saved = false,
+    this.saved,
     this.savedIconSize = rowSavedIconSize,
+    this.avatarVersion,
+    this.picture = true,
     super.key,
   });
 
@@ -42,10 +51,15 @@ class ChatAvatar extends StatelessWidget {
   /// at 0.8).
   static const double headerSavedIconSize = 22.4;
 
-  /// Whether the chat is the user's own saved chat.
-  final bool saved;
+  /// The bookmark of the saved chat in an alert's 30 square: 16.8 (the
+  /// row's at 0.6).
+  static const double alertSavedIconSize = 16.8;
 
-  /// The bookmark's size when [saved].
+  /// Whether the chat is the user's own saved chat; null asks the
+  /// [ChatIdentityScope] above (none: not saved).
+  final bool? saved;
+
+  /// The bookmark's size when the chat is the saved one.
   final double savedIconSize;
 
   /// The chat's id: it picks the gradient.
@@ -59,6 +73,14 @@ class ChatAvatar extends StatelessWidget {
 
   /// The initials' font size.
   final double textSize;
+
+  /// Changes whenever the chat's picture changes; null when it has none.
+  final int? avatarVersion;
+
+  /// Whether the host's picture ([ChatIdentityScope.avatarBuilder]) is
+  /// drawn over the placeholder. False for the placeholder alone: what a
+  /// [ChatAvatarBuilder] is handed, so a picture is never drawn twice.
+  final bool picture;
 
   /// The initials of [title]: up to two characters.
   static String initialsOf(String title) {
@@ -81,6 +103,25 @@ class ChatAvatar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final scope = ChatIdentityScope.maybeOf(context);
+    final saved = this.saved ?? scope?.isSaved(CachedChatId(chat)) ?? false;
+    if (picture && !saved) {
+      if (scope?.avatarBuilder case final build?) {
+        return build(
+          context,
+          chat,
+          avatarVersion,
+          ChatAvatar(
+            chat: chat,
+            title: title,
+            size: size,
+            textSize: textSize,
+            saved: false,
+            picture: false,
+          ),
+        );
+      }
+    }
     final tokens = ChromeThemeScope.chatListOf(context);
     final (top, bottom) = saved
         ? (tokens.savedAvatarTop, tokens.savedAvatarBottom)

@@ -75,7 +75,7 @@ void main() {
                     title: title,
                     subtitle: subtitle,
                     status: status,
-                    avatarColor: const Color(0xFF5E9E8A),
+                    chat: 'chat',
                     onBack: onBack,
                     backInChat: backInChat,
                     onSearch: onSearch,
@@ -580,7 +580,7 @@ void main() {
     ChatHeader header({int count = 0, bool search = false}) => ChatHeader(
       title: '',
       status: ValueNotifier(ConnectionStatus.online),
-      avatarColor: const Color(0xFF000000),
+      chat: 'chat',
       selectionCount: count,
       searchOpen: search,
     );

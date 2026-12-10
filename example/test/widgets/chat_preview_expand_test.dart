@@ -1,7 +1,8 @@
 /// The real chat screen in a chat preview's card and through its expand:
-/// the rows stay where they were on the screen until the card's bounce is
-/// over (at the tail and scrolled away), then come down to the composer; a
-/// press held in the card does nothing (no message menu, no selection, no
+/// the chat relayouts as the full chat in the frame the card snaps, its rows
+/// keeping their distance to the bottom of the band over the composer (at
+/// the tail and scrolled away), and nothing moves after the bounce; a press
+/// held in the card does nothing (no message menu, no selection, no
 /// expand); a tap on a row expands and follows no link.
 ///
 /// **Seam:** `ChatListPreview.show` from a page of the app's chrome, its
@@ -134,8 +135,6 @@ void main() {
     return rows.first;
   }
 
-  double topOf(WidgetTester tester, int id) => tester.getRect(bubble(id)).top;
-
   // The bounce's scale now (1 outside it), about the window's centre.
   double bounce(WidgetTester tester) => tester
       .widgetList<Transform>(
@@ -151,32 +150,73 @@ void main() {
   double unbounced(WidgetTester tester, double y) =>
       430 + (y - 430) / bounce(tester);
 
+  // The message lowest on the screen above the history's bottom: its id.
+  int lastVisibleRow(WidgetTester tester) {
+    final history = tester.getRect(find.byType(ChatScrollView));
+    final rows =
+        tester
+            .widgetList<DemoMessageBubble>(find.byType(DemoMessageBubble))
+            .map((bubble) => bubble.message.id)
+            .where((id) => tester.getRect(bubble(id)).top < history.bottom)
+            .toList()
+          ..sort(
+            (a, b) => tester
+                .getRect(bubble(b))
+                .bottom
+                .compareTo(tester.getRect(bubble(a)).bottom),
+          );
+    return rows.first;
+  }
+
+  double bottomOf(WidgetTester tester, int id) =>
+      tester.getRect(bubble(id)).bottom;
+
+  // The bottom inset the chat's viewport reserves now.
+  double bottomPadding(WidgetTester tester) => tester
+      .widget<ChatScrollView>(find.byType(ChatScrollView))
+      .bottomPadding!
+      .value;
+
   for (final (name, scrolled) in [('at the tail', false), ('scrolled', true)]) {
-    testWidgets('$name, the expand keeps the first visible row where it was '
-        '(within 0.5) through the bounce, then it settles', (tester) async {
+    testWidgets('$name, the expand moves the rows with the band\'s bottom '
+        'edge in the frame the card snaps, the back with them, and nothing '
+        'moves after (within 0.5)', (tester) async {
       await pumpList(tester);
       await preview(tester);
       if (scrolled) {
+        // Well away from the tail: a row a little off it is brought back
+        // to the tail as the chat moves into its route, by the viewport.
         await tester.drag(
           find.byType(ChatScrollView),
-          const Offset(0, 300),
+          const Offset(0, 900),
           warnIfMissed: false,
         );
         for (var i = 0; i < 20; i++) {
           await tester.pump(const Duration(milliseconds: 50));
         }
       }
-      final row = firstVisibleRow(tester);
-      final before = topOf(tester, row);
+      final row = lastVisibleRow(tester);
+      final card = tester.getRect(find.byType(ChatScrollView));
+      // From the row to the band's edge over the (hidden) composer.
+      final gap = card.bottom - bottomPadding(tester) - bottomOf(tester, row);
+      expect(find.byKey(ChatHeader.backKey), findsNothing);
 
-      await tester.tapAt(tester.getRect(find.byType(ChatScrollView)).center);
+      await tester.tapAt(card.center);
       await tester.pump();
+      await tester.pump(const Duration(milliseconds: 1));
       expect(find.byType(ComposerView), findsOneWidget, reason: 'full now');
-      for (var t = 0; t < 12; t++) {
+      expect(find.byKey(ChatHeader.backKey), findsOneWidget);
+      final snapped = unbounced(tester, bottomOf(tester, row));
+      expect(
+        860 - bottomPadding(tester) - snapped,
+        moreOrLessEquals(gap, epsilon: 0.5),
+        reason: 'as far from the band\'s edge as in the card',
+      );
+      for (var t = 0; t < 16; t++) {
         await tester.pump(const Duration(milliseconds: 16));
         expect(
-          unbounced(tester, topOf(tester, row)),
-          moreOrLessEquals(before, epsilon: 0.5),
+          unbounced(tester, bottomOf(tester, row)),
+          moreOrLessEquals(snapped, epsilon: 0.5),
           reason: 'frame $t of the expand',
         );
       }
@@ -184,16 +224,16 @@ void main() {
         await tester.pump(const Duration(milliseconds: 50));
       }
       expect(bounce(tester), 1);
+      expect(
+        bottomOf(tester, row),
+        moreOrLessEquals(snapped, epsilon: 0.5),
+        reason: 'no settle after the bounce',
+      );
       final route = ModalRoute.of(
         tester.element(find.byType(WidgetChatScreen)),
       );
       expect(route, isA<ChatPageRoute<void>>());
       expect(route!.isCurrent, isTrue);
-      if (!scrolled) {
-        // Settled: the newest row sits on the composer, not where the
-        // card's bottom was.
-        expect(topOf(tester, row), greaterThan(before));
-      }
       Navigator.of(tester.element(find.byType(WidgetChatScreen))).pop();
       for (var i = 0; i < 8; i++) {
         await tester.pump(const Duration(milliseconds: 50));
