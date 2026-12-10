@@ -27,6 +27,9 @@ class ChatListTile extends StatelessWidget {
   /// Opens the chat.
   final VoidCallback onTap;
 
+  /// The avatar's diameter: the list tile's leading size.
+  static const double avatarSize = 40;
+
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
@@ -44,23 +47,16 @@ class ChatListTile extends StatelessWidget {
     final unread = summary?.unreadCount ?? 0;
     return ListTile(
       onTap: onTap,
-      leading: entry.kind == ChatKind.savedMessages
-          // The saved chat's bookmark, as the synced list draws it, at
-          // this tile's size.
-          ? ChatAvatar(
-              chat: entry.id,
-              title: entry.title,
-              size: 40,
-              saved: true,
-              savedIconSize: ChatAvatar.rowSavedIconSize * 40 / 52,
-            )
-          : CircleAvatar(
-              backgroundColor: entry.color,
-              child: Text(
-                entry.title.characters.first,
-                style: const TextStyle(color: Colors.white),
-              ),
-            ),
+      // The chat's avatar as every surface draws it: the saved chat's
+      // bookmark by the app's one answer, at this tile's size.
+      leading: ChatAvatar(
+        chat: entry.id,
+        title: entry.title,
+        size: avatarSize,
+        // The list row's 52 avatar scaled to this one.
+        textSize: 18 * avatarSize / 52,
+        savedIconSize: ChatAvatar.rowSavedIconSize * avatarSize / 52,
+      ),
       title: Text(entry.title, maxLines: 1, overflow: TextOverflow.ellipsis),
       subtitle: Text(preview, maxLines: 1, overflow: TextOverflow.ellipsis),
       trailing: Column(
@@ -98,35 +94,23 @@ final class ChatListEntry {
     required this.title,
     required this.preview,
     required this.time,
-    required this.color,
     this.kind = ChatKind.standard,
     DemoChatRights? rights,
   }) : _rights = rights;
 
   /// The entry of a chat the server listed that the demo has none of (a
-  /// backend's chat): its id, title and kind from [summary], an avatar fill
-  /// picked by its id.
+  /// backend's chat): its id, title and kind from [summary].
   factory ChatListEntry.ofSummary(ChatSummary summary) => ChatListEntry(
     id: summary.chat.value,
     title: summary.title,
     preview: '',
     time: '',
-    color: _fills[summary.chat.value.hashCode % _fills.length],
     kind: switch (summary.kind) {
       model.ChatKind.direct => ChatKind.privateChat,
       model.ChatKind.group => ChatKind.group,
       model.ChatKind.channel => ChatKind.channel,
     },
   );
-
-  static const List<Color> _fills = [
-    Color(0xFF5E9E8A),
-    Color(0xFF8A6AA6),
-    Color(0xFF5A8FD6),
-    Color(0xFFA66A6A),
-    Color(0xFF6A9EA6),
-    Color(0xFFA6866A),
-  ];
 
   /// The chat's id, on its diagnostics events.
   final String id;
@@ -139,9 +123,6 @@ final class ChatListEntry {
 
   /// When the last message was sent, as the list shows it.
   final String time;
-
-  /// The avatar's fill.
-  final Color color;
 
   /// The class of the conversation the row opens.
   final ChatKind kind;

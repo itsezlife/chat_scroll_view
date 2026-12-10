@@ -171,6 +171,36 @@ void main() {
     expect(answer, {team: ChatDeletion.leave});
   });
 
+  testWidgets('the saved chat: its avatar is the bookmark, not initials', (
+    tester,
+  ) async {
+    final answer = await ask(
+      tester,
+      ChatDeletePrompt.of([saved], isSaved: isSaved),
+      answer: () async {
+        final avatar = find.descendant(
+          of: find.byType(ChromeAlert),
+          matching: find.byType(ChatAvatar),
+        );
+        expect(
+          find.descendant(of: avatar, matching: find.byType(ChromeIcon)),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<ChromeIcon>(
+                find.descendant(of: avatar, matching: find.byType(ChromeIcon)),
+              )
+              .size,
+          ChatAvatar.alertSavedIconSize,
+        );
+        expect(find.text(ChatAvatar.initialsOf('Saved')), findsNothing);
+        await tester.tap(find.byKey(_confirm));
+      },
+    );
+    expect(answer, {saved: ChatDeletion.forMe});
+  });
+
   testWidgets('several: each chat as its kind', (tester) async {
     final answer = await ask(
       tester,

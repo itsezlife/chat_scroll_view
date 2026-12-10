@@ -26,7 +26,7 @@ Widget selectionHeader(ChatSelectionActions actions) => ChromeThemeScope(
               builder: (context, selected, _) => ChatHeader(
                 title: 'Chat',
                 status: _online,
-                avatarColor: const Color(0xFF5E9E8A),
+                chat: 'chat',
                 onBack: () async {
                   actions.selection.clear();
                   return false;
