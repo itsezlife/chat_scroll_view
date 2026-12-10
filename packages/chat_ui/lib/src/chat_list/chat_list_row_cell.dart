@@ -8,6 +8,7 @@ import 'package:chat_ui/src/chat_list/chat_list_date.dart';
 import 'package:chat_ui/src/chat_list/chat_list_marks.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview_line.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview_text.dart';
+import 'package:chat_ui/src/presence/chat_activity_text.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
@@ -24,6 +25,12 @@ typedef ChatListDateText =
 
 /// The [ChatListCell] of one chat, from its [row]: the default look
 /// and words.
+///
+/// Presence is read beside the row, not from it (it changes every few
+/// seconds; the row does not): [activity] shows a send action in the
+/// preview's place, in the activity colour, and is what assistive
+/// technology reads instead of the preview; [online] shows the online dot
+/// and adds the spoken "online" after the title.
 class ChatListRowCell extends StatelessWidget {
   /// The cell of [row], dated at [now].
   const ChatListRowCell({
@@ -38,8 +45,17 @@ class ChatListRowCell extends StatelessWidget {
     this.selected = false,
     this.reordering = false,
     this.saved = false,
+    this.activity,
+    this.online,
     super.key,
   });
+
+  /// The send action shown in the preview's place; null for none.
+  final ChatActivityLabel? activity;
+
+  /// Whether the chat's user is online; null for a chat that never shows
+  /// the dot.
+  final bool? online;
 
   /// Whether the chat is the user's own saved chat: its avatar is the
   /// bookmark on the saved gradient, never the host's picture.
@@ -81,6 +97,10 @@ class ChatListRowCell extends StatelessWidget {
     final strings = ChromeStringsScope.chatListOf(context);
     final tokens = ChromeThemeScope.chatListOf(context);
     final summary = row.summary;
+    final previewStyle = style.previewStyle(
+      ChromeTypography.of(context),
+      tokens.preview,
+    );
     final line = ChatListPreviewLine.of(row, strings);
     final use24h = MediaQuery.alwaysUse24HourFormatOf(context);
     final date = switch (row.date) {
@@ -122,10 +142,18 @@ class ChatListRowCell extends StatelessWidget {
       ),
       title: summary.title,
       muted: row.muted,
-      preview: ChatListPreviewText(
-        line: line,
-        style: style.previewStyle(ChromeTypography.of(context), tokens.preview),
-      ),
+      preview: ChatListPreviewText(line: line, style: previewStyle),
+      activity: switch (activity) {
+        final label? => ChatActivityText(
+          label: label,
+          color: tokens.activity,
+          style: previewStyle,
+          placement: ChatActivityPlacement.row,
+        ),
+        null => null,
+      },
+      message: summary.topMessage?.id,
+      online: online,
       date: date,
       pinned: row.pinned,
       reordering: reordering,
@@ -135,9 +163,10 @@ class ChatListRowCell extends StatelessWidget {
       onLongPress: onLongPress,
       semanticLabel: [
         summary.title,
+        if (online ?? false) ChromeStringsScope.presenceOf(context).onlineLabel,
         if (row.muted) strings.muted,
         if (row.pinned && style.pinnedMark) strings.pinned,
-        line.plainText(),
+        activity?.text ?? line.plainText(),
         ?date,
         if (style.deliveryMarks)
           ?switch (row.delivery) {

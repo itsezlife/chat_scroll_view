@@ -20,6 +20,23 @@ void main() {
     expect(tokens.draft, dark.destructive);
   });
 
+  test('presence: the action blue and the green dot in a background ring', () {
+    final day = ChatListTokens.android;
+    expect(day.activity, const Color(0xFF298ACF));
+    expect(day.onlineDot, const Color(0xFF4BCB1C));
+    expect(day.onlineRing, day.background);
+
+    const dark = ChromePalette.dark();
+    final night = ChatListTokens.fromPalette(dark);
+    expect(night.activity, dark.accent);
+    expect(night.onlineDot, const Color(0xFF4BCB1C));
+    expect(night.onlineRing, dark.surface);
+
+    final ringed = day.copyWith(onlineRing: const Color(0xFF010203));
+    expect(ringed.onlineRing, const Color(0xFF010203));
+    expect(ringed, isNot(day));
+  });
+
   test('an id picks the same gradient pair every time', () {
     final tokens = ChatListTokens.android;
     expect(tokens.avatarOf(0), (

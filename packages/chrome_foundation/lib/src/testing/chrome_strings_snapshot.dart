@@ -20,6 +20,7 @@ abstract final class ChromeStringsSnapshot {
     final bulletin = strings.bulletin;
     final attach = strings.attach;
     final media = strings.media;
+    final presence = strings.presence;
     return {
       for (final id in _knownPageIds) 'panel.tabLabel[$id]': panel.tabLabel(id),
       for (final id in _knownCategoryIds)
@@ -326,6 +327,49 @@ abstract final class ChromeStringsSnapshot {
       'media.fileDownload': media.fileDownload,
       'media.fileOpenWith': media.fileOpenWith,
       'media.fileCancel': media.fileCancel,
+      for (final (key, words) in [
+        ('typing', presence.typing),
+        ('recordingVoice', presence.recordingVoice),
+        ('recordingRound', presence.recordingRound),
+        ('uploadingPhoto', presence.uploadingPhoto),
+        ('uploadingVideo', presence.uploadingVideo),
+        ('uploadingFile', presence.uploadingFile),
+        ('uploadingAudio', presence.uploadingAudio),
+        ('uploadingRound', presence.uploadingRound),
+        ('choosingSticker', presence.choosingSticker),
+        ('choosingLocation', presence.choosingLocation),
+        ('choosingContact', presence.choosingContact),
+      ]) ...{
+        'presence.$key[]': words(null),
+        'presence.$key[name]': words('name'),
+      },
+      'presence.twoTyping[a,b]': presence.twoTyping('a', 'b'),
+      for (final n in _pluralSamples)
+        'presence.manyTyping[a,b,$n]': presence.manyTyping('a', 'b', n),
+      'presence.online': presence.online,
+      'presence.lastSeenAt[time]': presence.lastSeenAt('14:05'),
+      'presence.lastSeenYesterdayAt[time]': presence.lastSeenYesterdayAt(
+        '14:05',
+      ),
+      'presence.lastSeenDateAt[date,time]': presence.lastSeenDateAt(
+        '05.03',
+        '14:05',
+      ),
+      'presence.lastSeenRecently': presence.lastSeenRecently,
+      'presence.lastSeenWithinWeek': presence.lastSeenWithinWeek,
+      'presence.lastSeenWithinMonth': presence.lastSeenWithinMonth,
+      'presence.lastSeenLongAgo': presence.lastSeenLongAgo,
+      for (final n in _pluralSamples)
+        'presence.members[$n]': presence.members(n),
+      for (final n in _pluralSamples)
+        'presence.membersOnline[$n,2]': presence.membersOnline(n, 2),
+      'presence.onlineLabel': presence.onlineLabel,
+      'presence.lastSeenPrivacyTitle': presence.lastSeenPrivacyTitle,
+      'presence.lastSeenPrivacyQuestion': presence.lastSeenPrivacyQuestion,
+      'presence.lastSeenEverybody': presence.lastSeenEverybody,
+      'presence.lastSeenMyContacts': presence.lastSeenMyContacts,
+      'presence.lastSeenNobody': presence.lastSeenNobody,
+      'presence.lastSeenPrivacyInfo': presence.lastSeenPrivacyInfo,
       'semantics.panelOpened': semantics.panelOpened,
       'semantics.panelClosed': semantics.panelClosed,
       'semantics.pageSelected[label]': semantics.pageSelected('label'),

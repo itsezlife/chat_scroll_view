@@ -6,6 +6,25 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (presence)
+
+- `PresenceStrings` (`ChromeStrings.presence`,
+  `ChromeStringsScope.presenceOf`): every send action's words alone and
+  with the actor's name (`SendActionWords`), two and many typers, online,
+  the last seen ladder (at, yesterday at, date at; recently, within a
+  week, within a month, a long time ago), member and online counts, the
+  spoken "Online", and the "last seen" privacy setting's words. English
+  and Russian presets; the snapshot lists them.
+- **BREAKING**: `ChromeStrings` takes `presence`; a host that builds its
+  own strings adds the group.
+- `ChatListTokens.activity` (#298ACF by day, the accent otherwise),
+  `onlineDot` (#4BCB1C on every palette) and `onlineRing` (the row's
+  background unless given).
+- `ChromePresenceTiming` (a status line's swap with its width easing,
+  its slide and fade; a row's preview and send action trading places and
+  the wait for the message that ended one; the online dot) and
+  `ChromeSendActionTiming` (each send action mark's loop).
+
 ### Added (boxes with content)
 
 - `ChromeBox`: the box's face (palette surface, 12 round, shadow) for any

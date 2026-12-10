@@ -2,6 +2,36 @@
 
 ## [Unreleased]
 
+- Presence on screen, on plain inputs (words, a mark, a flag):
+  - `SendActionIndicator`: the looping mark before a send action's words,
+    one per `SendActionAnimation` (typing dots, recording arcs, upload
+    chevrons, the round video dot, sticker eyes), each shape one path of
+    its own; `SendActionPainter` paints any moment of a loop.
+  - `ChatActivityText` (`ChatActivityLabel`): the mark and the words, in a
+    header (mark centred, 4 before the words) or a row (18 slot at the
+    line's top, 3 before the words).
+  - `ChatStatusSubtitle` (`ChatSubtitle`): a chat header's subtitle, the
+    connection status over a send action or a user's status; only the
+    connection status is a live region.
+  - `StatusLineSwitcher` and `StatusLineMotion`: how a header's status
+    line changes. `android` (the default) swaps the words at once and
+    eases the line's width over 380 ms (ease out quint); `ios` slides 4
+    and fades over 200 ms; `crossfade` is the former look.
+  - `ChatListPreviewSwap`, used by `ChatListCell.activity`: the preview
+    gives way to a send action (fade and 14 shift, 200 ms linear; up and
+    from below when typing starts, back down when it ends alone, pushed
+    up when a new top message ends it, waiting 100 ms for that message).
+  - `ChatListOnlineDot`, used by `ChatListCell.online`: a dot of 5 in a
+    ring of 7 cut out of the avatar, 6 in from its end and 8 up from its
+    bottom, scaling over 150 ms.
+  - `ChatListRowCell.activity` and `online`: the row reads the send action
+    in place of the preview, and "Online" after the title.
+- **BREAKING**: `ConnectionStatusLine` changes by a `StatusLineMotion`
+  (`motion`), the same as a chat's subtitle; its default no longer
+  cross-fades but swaps at once with the line's width easing. Pass
+  `StatusLineMotion.crossfade` for the former look.
+  `ConnectionStatusLine.switchDuration` is gone (`ChromePresenceTiming`).
+
 - A dropped pinned row glides from where the finger left it into its
   slot over 250 ms (`ChatListView.dropSettle`, `dropSettleCurve`: slow at
   both ends) instead of snapping; no row lifts until it is home.
