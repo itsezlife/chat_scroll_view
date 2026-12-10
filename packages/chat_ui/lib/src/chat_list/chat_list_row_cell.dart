@@ -36,6 +36,7 @@ class ChatListRowCell extends StatelessWidget {
     this.onTap,
     this.onLongPress,
     this.selected = false,
+    this.reordering = false,
     this.saved = false,
     super.key,
   });
@@ -70,6 +71,10 @@ class ChatListRowCell extends StatelessWidget {
 
   /// Whether the chat is selected: the check over the avatar.
   final bool selected;
+
+  /// Whether the list is selecting, so a pinned chat shows its reorder
+  /// handle.
+  final bool reordering;
 
   @override
   Widget build(BuildContext context) {
@@ -123,6 +128,7 @@ class ChatListRowCell extends StatelessWidget {
       ),
       date: date,
       pinned: row.pinned,
+      reordering: reordering,
       delivery: row.delivery,
       badges: badges,
       onTap: onTap,

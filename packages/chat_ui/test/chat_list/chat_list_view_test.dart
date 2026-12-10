@@ -175,9 +175,9 @@ void main() {
 
     testWidgets('a pinned chat marks its date with the pin', (tester) async {
       await pumpList(tester, cached: [chat(1, pinned: 0), chat(2, ago: 2)]);
-      expect(mark(ChromeIconId.pin), findsOneWidget);
+      expect(mark(ChromeIconId.pinned), findsOneWidget);
       expect(
-        find.descendant(of: rowOf(1), matching: mark(ChromeIconId.pin)),
+        find.descendant(of: rowOf(1), matching: mark(ChromeIconId.pinned)),
         findsOneWidget,
       );
     });

@@ -66,6 +66,7 @@ class ChatListCell extends StatefulWidget {
     this.muted = false,
     this.date,
     this.pinned = false,
+    this.reordering = false,
     this.delivery = ChatDeliveryMark.none,
     this.badges = ChatListBadges.none,
     this.onTap,
@@ -99,6 +100,14 @@ class ChatListCell extends StatefulWidget {
   /// Whether the pin marks the date.
   final bool pinned;
 
+  /// Whether the row shows its reorder handle in place of its badges: a
+  /// pinned chat while the list is selecting. The handle fades in over
+  /// [reorderFade] as the badges fade out, and back.
+  final bool reordering;
+
+  /// How long the reorder handle takes to fade in or out: 170 ms.
+  static const Duration reorderFade = Duration(milliseconds: 170);
+
   /// The mark before the date.
   final ChatDeliveryMark delivery;
 
@@ -118,10 +127,38 @@ class ChatListCell extends StatefulWidget {
   State<ChatListCell> createState() => _ChatListCellState();
 }
 
-class _ChatListCellState extends State<ChatListCell> {
+class _ChatListCellState extends State<ChatListCell>
+    with SingleTickerProviderStateMixin {
+  // The reorder handle's progress: 0 with the badges, 1 with the handle,
+  // linear both ways.
+  late final AnimationController _reorder = AnimationController(
+    vsync: this,
+    duration: ChatListCell.reorderFade,
+    value: _reordering ? 1 : 0,
+  );
+
+  bool get _reordering => widget.reordering && widget.pinned;
+
+  @override
+  void didUpdateWidget(ChatListCell oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (_reordering) {
+      _reorder.forward();
+    } else {
+      _reorder.reverse();
+    }
+  }
+
+  @override
+  void dispose() {
+    _reorder.dispose();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     final style = widget.style;
+    final reorder = _reorder;
     final tokens = ChromeThemeScope.chatListOf(context);
     final base = ChromeTypography.of(context);
     final scaler = MediaQuery.textScalerOf(context);
@@ -292,15 +329,33 @@ class _ChatListCellState extends State<ChatListCell> {
                                   style.previewTop +
                                   growth.preview / 2,
                             ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: badgeRow,
+                            child: _FadingOut(
+                              progress: reorder,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: badgeRow,
+                              ),
                             ),
                           ),
                         ],
                       ],
                     ),
                   ),
+                  if (widget.pinned && style.badges)
+                    PositionedDirectional(
+                      // The handle's square 14 from the end edge.
+                      end: 14,
+                      top:
+                          style.badgeTop +
+                          1 +
+                          growth.title +
+                          growth.preview / 2,
+                      child: _ReorderHandle(
+                        progress: reorder,
+                        color: tokens.pinnedIcon,
+                        background: tokens.background,
+                      ),
+                    ),
                   if (style.separator)
                     PositionedDirectional(
                       start: style.separatorStart,
@@ -344,12 +399,11 @@ class _PinnedPill extends StatelessWidget {
       clipBehavior: Clip.none,
       alignment: AlignmentDirectional.centerStart,
       children: [
-        // The pin's 14 square 4 in from the pill's start, its glyph's box
-        // one wider each side.
+        // The pin's 14 square 4 in from the pill's start.
         PositionedDirectional(
-          start: -17,
+          start: -16,
           child: ChromeIcon(
-            ChromeIconId.pin,
+            ChromeIconId.pinned,
             size: ChatListMarks.pin,
             color: icon,
           ),
@@ -358,4 +412,72 @@ class _PinnedPill extends StatelessWidget {
       ],
     ),
   );
+}
+
+// The badges, fading out as the reorder handle fades in.
+class _FadingOut extends StatelessWidget {
+  const _FadingOut({required this.progress, required this.child});
+
+  final Animation<double> progress;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) =>
+      FadeTransition(opacity: ReverseAnimation(progress), child: child);
+}
+
+// The reorder handle at the end of the preview line: its 23 square in the
+// pinned mark's colour over a 24 wide fade from clear to the row's
+// background, which hides what of the preview runs under it.
+class _ReorderHandle extends StatelessWidget {
+  const _ReorderHandle({
+    required this.progress,
+    required this.color,
+    required this.background,
+  });
+
+  final Animation<double> progress;
+  final Color color;
+  final Color background;
+
+  @override
+  Widget build(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    return IgnorePointer(
+      child: AnimatedBuilder(
+        animation: progress,
+        builder: (context, child) => progress.value == 0
+            ? const SizedBox.shrink()
+            : FadeTransition(opacity: progress, child: child),
+        child: SizedBox(
+          width: 24 + ChatListMarks.reorder,
+          height: ChatListMarks.reorder,
+          child: Row(
+            children: [
+              SizedBox(
+                width: 24,
+                child: DecoratedBox(
+                  decoration: BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
+                      end: rtl ? Alignment.centerLeft : Alignment.centerRight,
+                      colors: [background.withAlpha(0), background],
+                    ),
+                  ),
+                ),
+              ),
+              ColoredBox(
+                color: background,
+                child: ChromeIcon(
+                  ChromeIconId.reorder,
+                  size: ChatListMarks.reorder,
+                  color: color,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

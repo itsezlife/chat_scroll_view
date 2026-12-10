@@ -1,5 +1,6 @@
 import 'package:chrome_foundation/src/icons/chrome_icon_id.dart';
 import 'package:chrome_foundation/src/icons/chrome_icon_painter.dart';
+import 'package:chrome_foundation/src/icons/chrome_mark_glyphs.dart';
 import 'package:chrome_foundation/src/icons/lucide/lucide_icons.dart';
 import 'package:flutter/foundation.dart';
 
@@ -24,7 +25,9 @@ final class ChromeIconRegistry {
   /// which this package bundles. Being font glyphs, any two of them morph
   /// into each other (the emoji and keyboard toggle among them) as filled
   /// outlines: a contour without a partner shrinks to a point within the
-  /// morph, so nothing of the old icon outlives it.
+  /// morph, so nothing of the old icon outlives it. Two marks Lucide has
+  /// no filled glyph for, the pinned mark and the reorder handle, are
+  /// filled outlines of their own ([ChromeIconId.markIds]).
   static const ChromeIconRegistry stock = ChromeIconRegistry({
     ChromeIconId.emoji: ChromeIconPainter.font(LucideIcons.smile),
     ChromeIconId.keyboard: ChromeIconPainter.font(LucideIcons.keyboard),
@@ -89,6 +92,9 @@ final class ChromeIconRegistry {
     ChromeIconId.sent: ChromeIconPainter.font(LucideIcons.check),
     ChromeIconId.read: ChromeIconPainter.font(LucideIcons.checkCheck),
     ChromeIconId.muted: ChromeIconPainter.font(LucideIcons.volumeX),
+    // Filled marks Lucide has no glyph for; they cross-fade, never morph.
+    ChromeIconId.pinned: ChromeIconPainter.paint(ChromePinnedGlyph.paint),
+    ChromeIconId.reorder: ChromeIconPainter.paint(ChromeReorderGlyph.paint),
   });
 
   final Map<ChromeIconId, ChromeIconPainter> _painters;
