@@ -1,78 +1,31 @@
-import 'dart:math' as math;
-import 'dart:ui' show lerpDouble;
-
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_speed.dart';
-import 'package:chrome_foundation/src/motion/chrome_text_roll_timing.dart';
-import 'package:chrome_foundation/src/motion/motion_spec.dart';
+import 'package:chrome_foundation/src/text/chrome_rolling_line.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
-
-/// The parts a **rolling text** rolls by: each character, or each word.
-enum ChromeRollingSplit {
-  /// Character by character: "1.5x" to "2.5x" rolls the "1" alone.
-  characters,
-
-  /// Word by word: "3 messages" to "4 messages" rolls the number alone.
-  words,
-}
-
-/// How a **rolling text** moves: the roll's duration and curve, and how far
-/// a part that comes or goes travels, as a fraction of the font size.
-@immutable
-final class ChromeRollingMotion {
-  /// A roll over [spec] moving parts [distance] font sizes.
-  const ChromeRollingMotion(this.spec, {this.distance = 0.3});
-
-  /// The roll a changing label plays: 320 ms ease out quint, parts moving
-  /// 0.3 of the font size.
-  static const ChromeRollingMotion standard = ChromeRollingMotion(
-    ChromeTextRollTiming.standard,
-  );
-
-  /// The quicker roll of a value that changes as a control moves (a speed
-  /// slider's): 165 ms ease out quint, 0.3 of the font size.
-  static const ChromeRollingMotion quick = ChromeRollingMotion(
-    ChromeTextRollTiming.quick,
-  );
-
-  /// The roll's duration and curve.
-  final MotionSpec spec;
-
-  /// How far a part that comes or goes moves, in font sizes.
-  final double distance;
-
-  @override
-  bool operator ==(Object other) =>
-      other is ChromeRollingMotion &&
-      other.spec == spec &&
-      other.distance == distance;
-
-  @override
-  int get hashCode => Object.hash(spec, distance);
-}
 
 /// The clock of a **rolling text**: the text it rolls from, the text it
 /// rolls to, and how far the roll is.
 ///
 /// [go] starts a roll from the text shown. A text asked for while a roll
-/// plays waits for it to end, then rolls from where it ended; a later one
-/// replaces a waiting one, so a value that changes every frame (a slider's)
-/// rolls through the values it settles on rather than restarting each
-/// frame. The roll always moves down: a part that goes drops and fades, a
-/// part that comes drops in from above.
+/// plays waits for it to end, then rolls from there; a later one replaces
+/// a waiting one, and the text the roll is going to changes nothing. With
+/// [restart] a new text instead ends the playing roll at once and rolls
+/// from its end (a value that changes as a control moves).
 ///
 /// A [ChromeRollingText] keeps one; a painter that draws a rolling value
 /// among other things keeps its own and paints a [ChromeRollingLine] at
-/// [value].
+/// [progress].
 final class ChromeTextRoll extends ChangeNotifier {
   /// A roll showing [text], playing [motion] on [vsync]'s ticks.
   ChromeTextRoll({
     required TickerProvider vsync,
     required String text,
     this.motion = ChromeRollingMotion.standard,
+    this.restart = false,
   }) : _from = text,
        _to = text {
-    _$clock = AnimationController(vsync: vsync)
+    _$clock = AnimationController(vsync: vsync, value: 1)
       ..addListener(notifyListeners)
       ..addStatusListener(_onStatus);
   }
@@ -80,10 +33,14 @@ final class ChromeTextRoll extends ChangeNotifier {
   /// How the roll moves.
   ChromeRollingMotion motion;
 
+  /// Whether a new text ends the playing roll rather than waiting for it.
+  bool restart;
+
   late final AnimationController _$clock;
   String _from;
   String _to;
-  String? _$waiting;
+  bool _moveDown = true;
+  (String, bool)? _$waiting;
   ChromeMotionSpeed _speed = ChromeMotionSpeed.normal;
 
   /// The text the roll leaves.
@@ -92,28 +49,53 @@ final class ChromeTextRoll extends ChangeNotifier {
   /// The text the roll reaches; the text shown once it has.
   String get to => _to;
 
+  /// Which way the parts travel ([ChromeRollingLine.paint]).
+  bool get moveDown => _moveDown;
+
   /// Whether a roll plays.
   bool get isRolling => _$clock.isAnimating;
 
-  /// How far the roll is, eased: 0 shows [from], 1 shows [to].
-  double get value =>
-      _$clock.isAnimating ? motion.spec.curve.transform(_$clock.value) : 1;
+  /// How far the roll is, linearly: 0 shows [from], 1 shows [to].
+  double get progress => _$clock.value;
 
-  /// Rolls to [text] at [speed] (the motion scope's): now, or once the roll
-  /// playing ends. Nothing when it is the text shown and none waits.
-  void go(String text, {ChromeMotionSpeed speed = ChromeMotionSpeed.normal}) {
+  /// How far the roll is, eased by the motion's curve: what the line's
+  /// width follows.
+  double get value => progress >= 1 ? 1 : motion.spec.curve.transform(progress);
+
+  /// Shows [text]: rolling to it at [speed] (the motion scope's), its parts
+  /// travelling down or, against [moveDown], up; or at once when not
+  /// [animated], dropping any roll and any waiting text.
+  void go(
+    String text, {
+    ChromeMotionSpeed speed = ChromeMotionSpeed.normal,
+    bool animated = true,
+    bool moveDown = true,
+  }) {
     _speed = speed;
-    if (_$clock.isAnimating) {
-      _$waiting = text == _to ? null : text;
+    if (!animated) {
+      _$waiting = null;
+      _$clock.stop();
+      _from = _to = text;
+      _$clock.value = 1;
+      notifyListeners();
       return;
     }
-    _start(text);
+    if (text == _to) return;
+    if (_$clock.isAnimating) {
+      if (!restart) {
+        _$waiting = (text, moveDown);
+        return;
+      }
+      _$clock.stop();
+    }
+    _start(text, moveDown);
   }
 
-  void _start(String text) {
+  void _start(String text, bool moveDown) {
     if (text == _to) return;
     _from = _to;
     _to = text;
+    _moveDown = moveDown;
     final duration = _speed.scale(motion.spec.duration);
     if (duration == Duration.zero) {
       _$clock.value = 1;
@@ -127,9 +109,10 @@ final class ChromeTextRoll extends ChangeNotifier {
 
   void _onStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed) return;
-    final waiting = _$waiting;
-    _$waiting = null;
-    if (waiting != null) _start(waiting);
+    if (_$waiting case (final text, final moveDown)) {
+      _$waiting = null;
+      _start(text, moveDown);
+    }
   }
 
   @override
@@ -139,194 +122,34 @@ final class ChromeTextRoll extends ChangeNotifier {
   }
 }
 
-/// The two texts of one roll laid out part by part: what a
-/// [ChromeRollingText] paints, and what a painter that draws a rolling value
-/// among other things paints itself.
+/// One line of text whose changed parts roll as it changes.
 ///
-/// The parts are matched from the end: the part at the same place from the
-/// end of both texts that is the same stays, sliding to its new place; the
-/// others roll (the old one drops and fades, the new one drops in and fades
-/// in). The line is as wide as the text, its width moving with the roll.
+/// [split] decides which parts stay and which roll
+/// ([ChromeRollingSplit.words] for a count, "4 messages" to "3 messages"
+/// rolling the number alone; [ChromeRollingSplit.characters] for a number
+/// or a value). A kept part slides to its new place; a part that goes
+/// moves down by [motion]'s distance as it fades out, the new one coming
+/// down from as far above as it fades in. A change that lands while a roll
+/// plays waits for it ([ChromeTextRoll]), or ends it under [restart].
 ///
-/// Each part is measured and painted by one text painter, so the line never
-/// shifts between the two. [dispose] releases them.
-final class ChromeRollingLine {
-  /// The roll from [from] to [to] in [style], split by [split].
-  ChromeRollingLine({
-    required String from,
-    required String to,
-    required TextStyle style,
-    required TextDirection direction,
-    this.split = ChromeRollingSplit.characters,
-    TextScaler scaler = TextScaler.noScaling,
-  }) : _fontSize = style.fontSize ?? 14 {
-    TextPainter layout(String text) => TextPainter(
-      text: TextSpan(text: text, style: style),
-      textDirection: direction,
-      textScaler: scaler,
-      maxLines: 1,
-    )..layout();
-    final space = layout(' ');
-    _gap = split == ChromeRollingSplit.words ? space.width : 0;
-    height = space.height;
-    space.dispose();
-    final oldParts = _partsOf(from);
-    final newParts = _partsOf(to);
-    old = [for (final part in oldParts) layout(part)];
-    now = [for (final part in newParts) layout(part)];
-    for (final painter in [...old, ...now]) {
-      height = math.max(height, painter.height);
-    }
-    stays = [
-      for (var i = 0; i < now.length; i++)
-        switch (old.length - now.length + i) {
-          final j when j >= 0 && oldParts[j] == newParts[i] => j,
-          _ => -1,
-        },
-    ];
-    _oldX = _offsets(old);
-    _nowX = _offsets(now);
-  }
-
-  /// How the texts are split.
-  final ChromeRollingSplit split;
-
-  /// The old text's parts, laid out.
-  late final List<TextPainter> old;
-
-  /// The new text's parts, laid out.
-  late final List<TextPainter> now;
-
-  /// For each new part, the old part that stays as it (its index in
-  /// [old]), or -1 for a part that rolls in.
-  late final List<int> stays;
-
-  /// The line's height: its tallest part.
-  late double height;
-
-  final double _fontSize;
-  double _gap = 0;
-  late final List<double> _oldX;
-  late final List<double> _nowX;
-
-  List<String> _partsOf(String text) => switch (split) {
-    _ when text.isEmpty => const [],
-    ChromeRollingSplit.characters => text.characters.toList(),
-    ChromeRollingSplit.words => text.split(' '),
-  };
-
-  List<double> _offsets(List<TextPainter> parts) {
-    final offsets = <double>[];
-    var x = 0.0;
-    for (final part in parts) {
-      offsets.add(x);
-      x += part.width + _gap;
-    }
-    return offsets;
-  }
-
-  double _widthOf(List<TextPainter> parts, List<double> offsets) =>
-      parts.isEmpty ? 0 : offsets.last + parts.last.width;
-
-  /// The old text's width.
-  double get fromWidth => _widthOf(old, _oldX);
-
-  /// The new text's width.
-  double get toWidth => _widthOf(now, _nowX);
-
-  /// The line's size at [t] (0 the old text, 1 the new).
-  Size sizeAt(double t) => Size(lerpDouble(fromWidth, toWidth, t)!, height);
-
-  /// Paints the line at [t] with its top start corner at [origin]; a part
-  /// that comes or goes moves [distance] font sizes. With [alignEnd] the
-  /// line stays on its end edge at [origin] plus its width at [t] (a value
-  /// at a row's end), otherwise on its start.
-  ///
-  /// Parts are laid out left to right; under a right-to-left direction
-  /// the host passes the line's left edge, as for any text it paints.
-  void paint(
-    Canvas canvas,
-    Offset origin,
-    double t, {
-    double distance = 0.3,
-    bool alignEnd = false,
-  }) {
-    final move = distance * _fontSize;
-    final width = sizeAt(t).width;
-    // Each text sits on its own edge: at the start both start at 0; at the
-    // end each ends where the line ends.
-    final oldShift = alignEnd ? width - fromWidth : 0.0;
-    final nowShift = alignEnd ? width - toWidth : 0.0;
-    double top(TextPainter part) => (height - part.height) / 2;
-    final stayed = {for (final j in stays) j};
-    for (var j = 0; j < old.length; j++) {
-      if (stayed.contains(j) || t >= 1) continue;
-      _faded(
-        canvas,
-        old[j],
-        origin + Offset(_oldX[j] + oldShift, top(old[j]) + move * t),
-        1 - t,
-      );
-    }
-    for (var i = 0; i < now.length; i++) {
-      final j = stays[i];
-      if (j >= 0) {
-        final x = lerpDouble(_oldX[j] + oldShift, _nowX[i] + nowShift, t)!;
-        now[i].paint(canvas, origin + Offset(x, top(now[i])));
-        continue;
-      }
-      _faded(
-        canvas,
-        now[i],
-        origin + Offset(_nowX[i] + nowShift, top(now[i]) - move * (1 - t)),
-        t,
-      );
-    }
-  }
-
-  static void _faded(Canvas canvas, TextPainter part, Offset at, double alpha) {
-    if (alpha <= 0) return;
-    if (alpha >= 1) {
-      part.paint(canvas, at);
-      return;
-    }
-    canvas.saveLayer(
-      (at & part.size).inflate(2),
-      Paint()..color = Color.fromRGBO(0, 0, 0, alpha),
-    );
-    part.paint(canvas, at);
-    canvas.restore();
-  }
-
-  /// Releases the text painters.
-  void dispose() {
-    for (final painter in [...old, ...now]) {
-      painter.dispose();
-    }
-  }
-}
-
-/// One line of text whose changed parts roll as it changes: the parts the
-/// old and the new text share at the same place from their end stay
-/// (sliding to their new place), the others slide down as they fade out,
-/// the new ones coming down from above as they fade in. Split by
-/// [ChromeRollingSplit.words], "3 messages" to "4 messages" rolls the number
-/// alone and "1 message" to "2 messages" both words; split by characters,
-/// "1.5x" to "2.5x" rolls the first digit alone.
-///
-/// The roll always moves down, by [motion]'s distance, over its spec (its
-/// duration scaled by the motion scope's speed). A change that lands while
-/// a roll plays waits for it ([ChromeTextRoll]). The box is as wide as the
-/// line, its width moving with the roll; [alignEnd] keeps the parts on the
-/// box's end edge as it does (a value at the end of a row).
+/// The box is as wide as the line (its width moving with the roll) up to
+/// the room it is given, and as tall as the text; [align] places the parts
+/// in it. A part that would pass [layoutWidth] (the room, by default) is
+/// cut with an ellipsis; with [fadeOverflow] what passes the room's end,
+/// less [fadeInset], fades out over its last 16 pixels instead of showing.
 class ChromeRollingText extends StatefulWidget {
   /// [text] in [style].
   const ChromeRollingText({
     required this.text,
     required this.style,
     this.motion = ChromeRollingMotion.standard,
-    this.split = ChromeRollingSplit.characters,
-    this.alignEnd = false,
+    this.split = ChromeRollingSplit.plain,
+    this.align = ChromeRollingAlign.natural,
+    this.animate = true,
+    this.restart = false,
+    this.layoutWidth,
+    this.fadeOverflow = false,
+    this.fadeInset = 0,
     super.key,
   });
 
@@ -339,11 +162,27 @@ class ChromeRollingText extends StatefulWidget {
   /// How it rolls.
   final ChromeRollingMotion motion;
 
-  /// The parts it rolls by.
+  /// Which parts stay and which roll.
   final ChromeRollingSplit split;
 
-  /// Whether the parts keep to the box's end edge as its width moves.
-  final bool alignEnd;
+  /// Where the parts sit in the box.
+  final ChromeRollingAlign align;
+
+  /// Whether a change rolls; otherwise the new text shows at once.
+  final bool animate;
+
+  /// Whether a change ends a playing roll rather than waiting for it.
+  final bool restart;
+
+  /// The width a part is cut at, less the parts before it; the room the
+  /// box is given when null.
+  final double? layoutWidth;
+
+  /// Whether what passes the room's end fades out rather than showing.
+  final bool fadeOverflow;
+
+  /// How far before the room's end the fade ends.
+  final double fadeInset;
 
   @override
   State<ChromeRollingText> createState() => _ChromeRollingTextState();
@@ -355,104 +194,248 @@ class _ChromeRollingTextState extends State<ChromeRollingText>
     vsync: this,
     text: widget.text,
     motion: widget.motion,
+    restart: widget.restart,
   );
-
-  // The laid-out parts of the roll, kept while what they were laid out from
-  // holds: a frame of the roll repaints them, never lays them out again.
-  ChromeRollingLine? _$line;
-  Object? _$lineOf;
 
   @override
   void didUpdateWidget(ChromeRollingText oldWidget) {
     super.didUpdateWidget(oldWidget);
     _$roll
       ..motion = widget.motion
-      ..go(widget.text, speed: ChromeMotionScope.of(context).speed);
+      ..restart = widget.restart
+      ..go(
+        widget.text,
+        speed: ChromeMotionScope.of(context).speed,
+        animated: widget.animate,
+      );
+  }
+
+  @override
+  void dispose() {
+    _$roll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: widget.text,
+    excludeSemantics: true,
+    child: _RollingLineBox(
+      roll: _$roll,
+      style: widget.style,
+      scaler: MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling,
+      split: widget.split,
+      align: widget.align,
+      layoutWidth: widget.layoutWidth,
+      fadeOverflow: widget.fadeOverflow,
+      fadeInset: widget.fadeInset,
+    ),
+  );
+}
+
+class _RollingLineBox extends LeafRenderObjectWidget {
+  const _RollingLineBox({
+    required this.roll,
+    required this.style,
+    required this.scaler,
+    required this.split,
+    required this.align,
+    required this.layoutWidth,
+    required this.fadeOverflow,
+    required this.fadeInset,
+  });
+
+  final ChromeTextRoll roll;
+  final TextStyle style;
+  final TextScaler scaler;
+  final ChromeRollingSplit split;
+  final ChromeRollingAlign align;
+  final double? layoutWidth;
+  final bool fadeOverflow;
+  final double fadeInset;
+
+  @override
+  _RenderRollingLine createRenderObject(BuildContext context) =>
+      _RenderRollingLine(
+        roll: roll,
+        style: style,
+        scaler: scaler,
+        split: split,
+        align: align,
+        layoutWidth: layoutWidth,
+        fadeOverflow: fadeOverflow,
+        fadeInset: fadeInset,
+      );
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderRollingLine renderObject,
+  ) => renderObject
+    ..roll = roll
+    ..style = style
+    ..scaler = scaler
+    ..split = split
+    ..align = align
+    ..layoutWidth = layoutWidth
+    ..fadeOverflow = fadeOverflow
+    ..fadeInset = fadeInset;
+}
+
+/// Lays the roll's line out in the room it is given (its parts are cut at
+/// that width) and paints it: the line is laid out again only when its
+/// texts, style or room change, a frame of the roll only resizing and
+/// repainting it.
+class _RenderRollingLine extends RenderBox {
+  _RenderRollingLine({
+    required ChromeTextRoll roll,
+    required TextStyle style,
+    required TextScaler scaler,
+    required ChromeRollingSplit split,
+    required ChromeRollingAlign align,
+    required double? layoutWidth,
+    required bool fadeOverflow,
+    required double fadeInset,
+  }) : _roll = roll,
+       _style = style,
+       _scaler = scaler,
+       _split = split,
+       _align = align,
+       _layoutWidth = layoutWidth,
+       _fadeOverflow = fadeOverflow,
+       _fadeInset = fadeInset;
+
+  ChromeTextRoll _roll;
+  set roll(ChromeTextRoll value) {
+    if (identical(value, _roll)) return;
+    if (attached) _roll.removeListener(markNeedsLayout);
+    _roll = value;
+    if (attached) _roll.addListener(markNeedsLayout);
+    markNeedsLayout();
+  }
+
+  TextStyle _style;
+  set style(TextStyle value) {
+    if (value == _style) return;
+    _style = value;
+    markNeedsLayout();
+  }
+
+  TextScaler _scaler;
+  set scaler(TextScaler value) {
+    if (value == _scaler) return;
+    _scaler = value;
+    markNeedsLayout();
+  }
+
+  ChromeRollingSplit _split;
+  set split(ChromeRollingSplit value) {
+    if (value == _split) return;
+    _split = value;
+    markNeedsLayout();
+  }
+
+  ChromeRollingAlign _align;
+  set align(ChromeRollingAlign value) {
+    if (value == _align) return;
+    _align = value;
+    markNeedsPaint();
+  }
+
+  double? _layoutWidth;
+  set layoutWidth(double? value) {
+    if (value == _layoutWidth) return;
+    _layoutWidth = value;
+    markNeedsLayout();
+  }
+
+  bool _fadeOverflow;
+  set fadeOverflow(bool value) {
+    if (value == _fadeOverflow) return;
+    _fadeOverflow = value;
+    markNeedsPaint();
+  }
+
+  double _fadeInset;
+  set fadeInset(double value) {
+    if (value == _fadeInset) return;
+    _fadeInset = value;
+    markNeedsPaint();
+  }
+
+  ChromeRollingLine? _$line;
+  Object? _$lineOf;
+  double _room = double.infinity;
+
+  @override
+  void attach(PipelineOwner owner) {
+    super.attach(owner);
+    _roll.addListener(markNeedsLayout);
+  }
+
+  @override
+  void detach() {
+    _roll.removeListener(markNeedsLayout);
+    super.detach();
   }
 
   @override
   void dispose() {
     _$line?.dispose();
-    _$roll.dispose();
     super.dispose();
   }
 
-  ChromeRollingLine _lineFor(TextScaler scaler, TextDirection direction) {
-    final of = (
-      _$roll.from,
-      _$roll.to,
-      widget.style,
-      widget.split,
-      scaler,
-      direction,
-    );
+  ChromeRollingLine _lineFor(double width) {
+    final of = (_roll.from, _roll.to, _style, _scaler, _split, width);
     if (_$line case final line? when _$lineOf == of) return line;
     _$line?.dispose();
     _$lineOf = of;
     return _$line = ChromeRollingLine(
-      from: _$roll.from,
-      to: _$roll.to,
-      style: widget.style,
-      direction: direction,
-      split: widget.split,
-      scaler: scaler,
+      from: _roll.from,
+      to: _roll.to,
+      style: _style,
+      split: _split,
+      scaler: _scaler,
+      maxWidth: width,
     );
   }
 
   @override
-  Widget build(BuildContext context) {
-    final scaler =
-        MediaQuery.maybeTextScalerOf(context) ?? TextScaler.noScaling;
-    final direction = Directionality.of(context);
-    return Semantics(
-      label: widget.text,
-      excludeSemantics: true,
-      child: ListenableBuilder(
-        listenable: _$roll,
-        builder: (context, _) {
-          final t = _$roll.value;
-          final line = _lineFor(scaler, direction);
-          return CustomPaint(
-            size: line.sizeAt(t),
-            painter: _RollPainter(
-              line: line,
-              t: t,
-              distance: widget.motion.distance,
-              alignEnd: widget.alignEnd,
-            ),
-          );
-        },
-      ),
+  void performLayout() {
+    _room = constraints.maxWidth;
+    final line = _lineFor(_layoutWidth ?? _room);
+    size = constraints.constrain(line.sizeAt(_roll.value));
+  }
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) {
+    final line = ChromeRollingLine(
+      from: _roll.from,
+      to: _roll.to,
+      style: _style,
+      split: _split,
+      scaler: _scaler,
+      maxWidth: _layoutWidth ?? constraints.maxWidth,
+    );
+    final size = constraints.constrain(line.sizeAt(_roll.value));
+    line.dispose();
+    return size;
+  }
+
+  @override
+  void paint(PaintingContext context, Offset offset) {
+    final line = _$line;
+    if (line == null) return;
+    line.paint(
+      context.canvas,
+      offset & size,
+      _roll.progress,
+      motion: _roll.motion,
+      align: _align,
+      moveDown: _roll.moveDown,
+      fadeRight: _fadeOverflow && _room.isFinite
+          ? offset.dx + _room - _fadeInset
+          : null,
     );
   }
-}
-
-class _RollPainter extends CustomPainter {
-  _RollPainter({
-    required this.line,
-    required this.t,
-    required this.distance,
-    required this.alignEnd,
-  });
-
-  final ChromeRollingLine line;
-  final double t;
-  final double distance;
-  final bool alignEnd;
-
-  @override
-  void paint(Canvas canvas, Size size) => line.paint(
-    canvas,
-    Offset.zero,
-    t,
-    distance: distance,
-    alignEnd: alignEnd,
-  );
-
-  @override
-  bool shouldRepaint(_RollPainter oldDelegate) =>
-      !identical(oldDelegate.line, line) ||
-      oldDelegate.t != t ||
-      oldDelegate.distance != distance ||
-      oldDelegate.alignEnd != alignEnd;
 }

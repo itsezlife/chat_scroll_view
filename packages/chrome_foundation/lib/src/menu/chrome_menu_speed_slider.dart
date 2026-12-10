@@ -5,6 +5,7 @@ import 'package:chrome_foundation/src/menu/chrome_menu_pages.dart';
 import 'package:chrome_foundation/src/motion/chrome_menu_timing.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_speed.dart';
+import 'package:chrome_foundation/src/text/chrome_rolling_line.dart';
 import 'package:chrome_foundation/src/text/chrome_rolling_text.dart';
 import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
 import 'package:chrome_foundation/src/theme/chrome_typography.dart';
@@ -70,8 +71,9 @@ abstract final class ChromeMenuSpeed {
 /// does not jump to the finger) and snaps to a stop near it; a quick tap
 /// sets the speed under the finger, snapping more loosely. A speed given
 /// from outside slides to its place. The speed's words roll as they change
-/// ([ChromeRollingMotion.quick], character by character from the end: "1.5x"
-/// to "2.5x" rolls the first digit). The row keeps the menu open.
+/// ([ChromeRollingMotion.quick], [ChromeRollingSplit.characters]: "1.5x"
+/// to "2.5x" rolls the first digit; a new speed ends the playing roll).
+/// The row keeps the menu open.
 class ChromeMenuSpeedSlider extends StatefulWidget {
   /// A slider at [speed] named [label].
   const ChromeMenuSpeedSlider({
@@ -122,6 +124,7 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
     vsync: this,
     text: ChromeMenuSpeed.format(ChromeMenuSpeed.speedOf(_$value.value)),
     motion: ChromeRollingMotion.quick,
+    restart: true,
   );
   ChromeMotionSpeed _speed = ChromeMotionSpeed.normal;
   double _dragFrom = 0;
@@ -186,7 +189,7 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
       from: _$words.from,
       to: _$words.to,
       style: style.copyWith(color: color),
-      direction: direction,
+      split: ChromeRollingSplit.characters,
       scaler: scaler,
     );
   }
@@ -265,6 +268,7 @@ class _ChromeMenuSpeedSliderState extends State<ChromeMenuSpeedSlider>
                   scaler,
                 ),
                 roll: _$words.value,
+                progress: _$words.progress,
               ),
             );
           },
@@ -288,6 +292,7 @@ class _SpeedPainter extends CustomPainter {
     required this.words,
     required this.wordsOnFill,
     required this.roll,
+    required this.progress,
   });
 
   final double value;
@@ -304,8 +309,11 @@ class _SpeedPainter extends CustomPainter {
   final ChromeRollingLine words;
   final ChromeRollingLine wordsOnFill;
 
-  /// How far the words' roll is.
+  /// How far the words' roll is, eased.
   final double roll;
+
+  /// How far the words' roll is, linearly.
+  final double progress;
 
   @override
   void paint(Canvas canvas, Size size) {
@@ -359,12 +367,29 @@ class _SpeedPainter extends CustomPainter {
     final left = rtl
         ? ChromeMenuSpeedSlider.textInset
         : size.width - ChromeMenuSpeedSlider.textInset - width;
-    final at = Offset(left, (size.height - this.words.height) / 2);
-    this.words.paint(canvas, at, roll, alignEnd: true);
+    final bounds =
+        Offset(left, (size.height - this.words.height) / 2) &
+        this.words.sizeAt(roll);
+    // On the row's end: the right, or the left under a right-to-left
+    // direction.
+    final align = rtl ? ChromeRollingAlign.left : ChromeRollingAlign.right;
+    this.words.paint(
+      canvas,
+      bounds,
+      progress,
+      motion: ChromeRollingMotion.quick,
+      align: align,
+    );
     canvas
       ..save()
       ..clipRect(fill);
-    wordsOnFill.paint(canvas, at, roll, alignEnd: true);
+    wordsOnFill.paint(
+      canvas,
+      bounds,
+      progress,
+      motion: ChromeRollingMotion.quick,
+      align: align,
+    );
     canvas.restore();
   }
 
@@ -372,6 +397,7 @@ class _SpeedPainter extends CustomPainter {
   bool shouldRepaint(_SpeedPainter oldDelegate) =>
       oldDelegate.value != value ||
       oldDelegate.roll != roll ||
+      oldDelegate.progress != progress ||
       !identical(oldDelegate.words, words) ||
       oldDelegate.label != label ||
       oldDelegate.textColor != textColor ||

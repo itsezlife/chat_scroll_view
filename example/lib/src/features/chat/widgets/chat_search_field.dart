@@ -227,6 +227,10 @@ class ChatSearchPanel extends StatelessWidget {
                   text: line,
                   motion: ChatHeaderMotion.searchCountRoll,
                   split: ChromeRollingSplit.words,
+                  align: ChromeRollingAlign.left,
+                  // Under a right-to-left direction the line changes
+                  // without rolling.
+                  animate: Directionality.of(context) != TextDirection.rtl,
                   style: ChromeTypography.of(context).copyWith(
                     fontSize: 15,
                     fontWeight: FontWeight.w600,

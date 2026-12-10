@@ -6,6 +6,35 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (rolling text)
+
+- `ChromeRollingSplit` is now a set of rules rather than an enum: words or
+  characters, places kept (from the end), by letter, common start and end,
+  or the whole text. A run of changed units rolls as one part, so
+  "5 messages" to "4 messages" rolls "4 " alone and "1 message" to
+  "2 messages" rolls the whole text. Presets: `plain` (the new default of
+  `ChromeRollingText`), `characters` (places from the end), `words`.
+  Existing `ChromeRollingSplit.words` / `.characters` call sites compile
+  unchanged; one that relied on the old default now gets `plain`.
+- A part that goes stays where it was and a part that comes sits at its
+  final place; only kept parts slide. Words keep their trailing space in
+  their width instead of a gap.
+- `ChromeRollingMotion` gains `wave` (parts start one after another from
+  the leading edge; `quick` rolls in a one-font-size wave) and `scale`.
+- `ChromeRollingLine.paint` takes bounds, the roll's linear progress, the
+  motion, a `ChromeRollingAlign` (natural, left, right, center), the way
+  the parts travel and an optional fade edge, replacing the origin,
+  `distance` and `alignEnd`. A text with a Hebrew or Arabic letter places
+  its parts from the right. Its `direction` argument is gone; `maxWidth`
+  cuts a part with an ellipsis.
+- `ChromeTextRoll`: `progress` (linear) beside `value` (eased), `moveDown`,
+  `go(animated:, moveDown:)`, and `restart` (a new text ends the playing
+  roll instead of waiting); asking for the text the roll goes to keeps a
+  waiting text.
+- `ChromeRollingText`: `align`, `animate`, `restart`, `layoutWidth` and
+  `fadeOverflow` / `fadeInset` (cut at the room's end with a 16 px fade)
+  replace `alignEnd`.
+
 ### Fixed (the alert's actions)
 
 - `ChromeAlert`'s two actions stay in one row unless their words do not
