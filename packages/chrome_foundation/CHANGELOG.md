@@ -321,8 +321,9 @@ package is pre-1.0.
 
 - The stock chrome icons are glyphs of the Lucide 1.88.0 icon font, which
   the package now bundles (`fonts/lucide.ttf`, about 10 KB: the release's
-  font subset to the stock icons, with its side bearings and line gap set
-  so a glyph sits centred in its box), where they were Lucide stroke
+  font subset to the stock icons, its side bearings and line gap set to
+  what the outlines are; glyphs sit centred either way), where they were
+  Lucide stroke
   glyphs. They look the same. `AnimatedChromeIcon` morphs one stock icon
   into another through morphnext again, as it did with the Material glyphs:
   a contour without a partner shrinks to a point within the morph. The

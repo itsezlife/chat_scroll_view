@@ -40,9 +40,9 @@ subsetter.populate(unicodes=[codepoints[name] for name in names])
 subsetter.subset(font)
 # The release's horizontal metrics give every glyph a left side bearing of 0
 # while its outline starts where the SVG's does (a circle of the 24 grid at
-# 1, 42 units in). A renderer that places the outline by the side bearing
-# draws such a glyph shifted left by that much, off the centre of its box.
-# The side bearing is the outline's left edge, as TrueType defines it.
+# 1, 42 units in). Flutter draws the outline where it is, whatever the side
+# bearing says (measured on Android and macOS: no glyph moves), so this only
+# makes the table say what TrueType defines: the outline's left edge.
 glyf = font['glyf']
 hmtx = font['hmtx']
 for name in font.getGlyphOrder():
@@ -51,8 +51,9 @@ for name in font.getGlyphOrder():
     advance, _ = hmtx[name]
     hmtx[name] = (advance, getattr(glyph, 'xMin', 0))
 # The line is the em box, as an icon's is: the release adds a line gap of
-# 90 units (and a Windows ascent past the em to match), which text layout
-# spreads around the glyph and so moves it off the centre of its box.
+# 90 units (and a Windows ascent past the em to match). An icon's box keeps
+# its glyph centred either way (measured), so this too only tidies the
+# metrics.
 os2 = font['OS/2']
 os2.sTypoLineGap = 0
 os2.usWinAscent = font['hhea'].ascent
