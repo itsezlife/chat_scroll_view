@@ -185,6 +185,41 @@ Pending commands outlive a restart in the action log and are sent then;
 the list shows them again only once the server has them (the local changes
 are not rebuilt from the journal).
 
+### Pinned chats moved by hand, the back, a message on its way (amended 2026-12-10)
+
+Traced from the reference's dialog list: a pinned chat moves only while
+chats are selected, by a long press on it (the same long press that
+selects: tap timeout and long press, 500 ms, `PeekTiming.rowHold`, also the
+preview's hold); its row follows the finger opaque and raised, the others
+slide 180 ms decelerating, and the folder's order is sent with `force`.
+Here the lift is the controller's (`lift`, `moveLifted`, `drop`,
+`cancelLift`, a typed reorder channel) so a host's skin keeps it; a drop
+hands the order to the host (`onReorderPinned`), whose
+`ChatListCommands.reorderPinned` shows it at once
+(`ChatListLocalChanges.putPinnedOrder`) and puts one `pinnedOrder` action
+per folder in the action log (record version 4), which reaches the demo log
+or the backend's `reorder_pinned_chats(p_folder, p_chat_ids)` (a move never
+pins or unpins; the other folder's ranks stay). The reference sends the
+order once, as its selection ends; here each drop writes, and the log's
+latest-wins keeps one call per folder in flight.
+
+A back with chats selected ends the selection (`ChatListController.back`,
+the view's `PopScope`); the header's close is the same back.
+
+The reference puts a message the user sends into the dialog as its top
+message at once (a negative id, the clock) and swaps the server's id in
+when it lands. Here the host puts the newest message on its way on the
+local changes (`putOutgoing`); sent, it stays until the server's summary
+shows the user's message as new (or changes), so the row never flicks back
+to the older one; cancelled, it goes at once.
+
+One row is pressed at a time (a second finger on another row presses
+nothing) and no row takes a press while the rows slide, as the reference's
+list ignores touches while its item animator runs. The reference has no
+time-window debounce of taps; the open guard (one open at a time) stays
+the tap guard. Deliberate deviation: the reference cancels both presses
+when a second finger lands; here the first press goes on.
+
 ## Consequences
 
 - `chat_ui` no longer depends on `control` for the chat list (the media

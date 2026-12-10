@@ -85,6 +85,10 @@ final class ChromeIconRegistry {
       LucideIcons.messageSquareDot,
     ),
     ChromeIconId.saved: ChromeIconPainter.font(LucideIcons.bookmark),
+    ChromeIconId.sending: ChromeIconPainter.font(LucideIcons.clock),
+    ChromeIconId.sent: ChromeIconPainter.font(LucideIcons.check),
+    ChromeIconId.read: ChromeIconPainter.font(LucideIcons.checkCheck),
+    ChromeIconId.muted: ChromeIconPainter.font(LucideIcons.volumeX),
   });
 
   final Map<ChromeIconId, ChromeIconPainter> _painters;

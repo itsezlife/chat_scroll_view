@@ -167,6 +167,19 @@ extension type const ChromeIconId._(String value) {
   /// The user's own saved messages: a bookmark.
   static const ChromeIconId saved = ChromeIconId('saved');
 
+  /// A message still on its way: a clock.
+  static const ChromeIconId sending = ChromeIconId('sending');
+
+  /// A message the server has: one check.
+  static const ChromeIconId sent = ChromeIconId('sent');
+
+  /// A message the others read: two checks.
+  static const ChromeIconId read = ChromeIconId('read');
+
+  /// A chat whose notifications are off, as a mark beside its title: a
+  /// speaker crossed out.
+  static const ChromeIconId muted = ChromeIconId('muted');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -221,5 +234,9 @@ extension type const ChromeIconId._(String value) {
     markRead,
     markUnread,
     saved,
+    sending,
+    sent,
+    read,
+    muted,
   ];
 }

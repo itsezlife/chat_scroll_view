@@ -1,6 +1,6 @@
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:content_model/content_model.dart' show CachedChatId;
+import 'package:content_model/content_model.dart' show CachedChatId, ChatFolder;
 
 /// The chat list's commands over the outbox's action log: each
 /// [ChatListWrite] a command makes is put in the log as its chat-level
@@ -15,6 +15,11 @@ import 'package:content_model/content_model.dart' show CachedChatId;
 /// | mute | mute | mute |
 /// | archived | archive | folder |
 /// | delete | delete chat | presence |
+///
+/// A folder's pinned order is the folder's, not a chat's: it goes in the
+/// log under the folder's own id ([pinnedOrderChatOf]), one order per
+/// folder with the latest winning, and its end settles the folder's
+/// pinned order on the local changes.
 final class ChatListActionLog {
   /// The commands' way into [actions]; [follow] hears their ends through
   /// [addSettledListener].
@@ -38,6 +43,18 @@ final class ChatListActionLog {
   /// Puts [write] of [chat] in the log.
   void write(CachedChatId chat, ChatListWrite write) =>
       actions.put(ChatId(chat.value), actionOf(write));
+
+  /// Puts [folder]'s pinned [order] in the log.
+  void writePinnedOrder(ChatFolder folder, List<CachedChatId> order) =>
+      actions.put(
+        pinnedOrderChatOf(folder),
+        ChatAction.pinnedOrder(folder, [for (final chat in order) chat.value]),
+      );
+
+  /// The id a folder's pinned order is logged under: no chat's id (those
+  /// are numbers), and without `:`.
+  static ChatId pinnedOrderChatOf(ChatFolder folder) =>
+      ChatId('pinned-order-${folder.value}');
 
   /// The action a [write] is.
   static ChatAction actionOf(ChatListWrite write) => switch (write) {
@@ -69,16 +86,17 @@ final class ChatListActionLog {
   void Function() follow(ChatListLocalChanges local) {
     void onSettled(ActionSettlement settlement) {
       final pending = settlement.pending;
+      final applied = switch (settlement) {
+        ActionSettlement$Applied() => true,
+        ActionSettlement$Rejected() || ActionSettlement$Dropped() => false,
+      };
+      if (pending.action case ChatAction$PinnedOrder(:final folder)) {
+        local.settlePinnedOrder(folder, applied: applied);
+        return;
+      }
       final slot = slotOf(pending.action);
       if (slot == null) return;
-      local.settle(
-        CachedChatId('${pending.chatId}'),
-        slot,
-        applied: switch (settlement) {
-          ActionSettlement$Applied() => true,
-          ActionSettlement$Rejected() || ActionSettlement$Dropped() => false,
-        },
-      );
+      local.settle(CachedChatId('${pending.chatId}'), slot, applied: applied);
     }
 
     addSettledListener(onSettled);

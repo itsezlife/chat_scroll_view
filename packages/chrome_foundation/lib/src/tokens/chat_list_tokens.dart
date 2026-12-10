@@ -39,6 +39,8 @@ final class ChatListTokens {
     required this.archiveAvatar,
     this.savedAvatarTop = defaultSavedAvatarTop,
     this.savedAvatarBottom = defaultSavedAvatarBottom,
+    this.selectedCheck = defaultSelectedCheck,
+    this.onSelectedCheck = const Color(0xFFFFFFFF),
   }) : avatarTops = List.unmodifiable(avatarTops),
        avatarBottoms = List.unmodifiable(avatarBottoms) {
     if (avatarTops.isEmpty || avatarTops.length != avatarBottoms.length) {
@@ -79,6 +81,8 @@ final class ChatListTokens {
           avatarBottoms: _avatarBottoms,
           onAvatar: const Color(0xFFFFFFFF),
           archiveAvatar: palette.iconIdle,
+          selectedCheck: palette.accent,
+          onSelectedCheck: palette.onAccent,
         );
 
   /// The day colours of the Android chat list.
@@ -203,6 +207,15 @@ final class ChatListTokens {
   /// bookmark in [onAvatar].
   final Color savedAvatarTop;
 
+  /// The fill of a selected row's check over its avatar.
+  final Color selectedCheck;
+
+  /// The tick in [selectedCheck].
+  final Color onSelectedCheck;
+
+  /// The selected check's fill by default: green.
+  static const Color defaultSelectedCheck = Color(0xFF5EC245);
+
   /// The bottom of the saved chat's avatar gradient.
   final Color savedAvatarBottom;
 
@@ -247,6 +260,8 @@ final class ChatListTokens {
     Color? archiveAvatar,
     Color? savedAvatarTop,
     Color? savedAvatarBottom,
+    Color? selectedCheck,
+    Color? onSelectedCheck,
   }) => ChatListTokens(
     background: background ?? this.background,
     title: title ?? this.title,
@@ -273,6 +288,8 @@ final class ChatListTokens {
     archiveAvatar: archiveAvatar ?? this.archiveAvatar,
     savedAvatarTop: savedAvatarTop ?? this.savedAvatarTop,
     savedAvatarBottom: savedAvatarBottom ?? this.savedAvatarBottom,
+    selectedCheck: selectedCheck ?? this.selectedCheck,
+    onSelectedCheck: onSelectedCheck ?? this.onSelectedCheck,
   );
 
   /// Interpolates every field between [a] and [b]; the avatar gradients
@@ -310,6 +327,8 @@ final class ChatListTokens {
       archiveAvatar: c(a.archiveAvatar, b.archiveAvatar),
       savedAvatarTop: c(a.savedAvatarTop, b.savedAvatarTop),
       savedAvatarBottom: c(a.savedAvatarBottom, b.savedAvatarBottom),
+      selectedCheck: c(a.selectedCheck, b.selectedCheck),
+      onSelectedCheck: c(a.onSelectedCheck, b.onSelectedCheck),
     );
   }
 
@@ -339,6 +358,8 @@ final class ChatListTokens {
     archiveAvatar,
     savedAvatarTop,
     savedAvatarBottom,
+    selectedCheck,
+    onSelectedCheck,
   ];
 
   @override

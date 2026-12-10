@@ -3,7 +3,61 @@ import 'dart:async';
 import 'package:chat_scroll_view/src/chat_list/chat_list_open_guard.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatFolder, ChatSummary;
-import 'package:flutter/foundation.dart' show ValueChanged, VoidCallback;
+import 'package:flutter/foundation.dart'
+    show ValueChanged, VoidCallback, immutable, listEquals;
+
+/// A pinned chat lifted to move among its folder's pinned chats
+/// ([ChatListController.lift]): the [chat] and the pinned chats' [order] as
+/// they stand now, the lifted one in its new place.
+@immutable
+final class ChatListReorder {
+  /// [chat] lifted, the pinned chats in [order], which began as [initial].
+  ChatListReorder({
+    required this.chat,
+    required List<CachedChatId> order,
+    required List<CachedChatId> initial,
+  }) : order = List.unmodifiable(order),
+       initial = List.unmodifiable(initial);
+
+  /// The lifted chat.
+  final CachedChatId chat;
+
+  /// The folder's pinned chats in their order now.
+  final List<CachedChatId> order;
+
+  /// Their order when the chat was lifted.
+  final List<CachedChatId> initial;
+
+  /// Where the lifted chat is in [order].
+  int get index => order.indexOf(chat);
+
+  /// Whether the order differs from [initial].
+  bool get moved => !listEquals(order, initial);
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatListReorder &&
+      other.chat == chat &&
+      listEquals(other.order, order) &&
+      listEquals(other.initial, initial);
+
+  @override
+  int get hashCode =>
+      Object.hash(chat, Object.hashAll(order), Object.hashAll(initial));
+
+  @override
+  String toString() => 'ChatListReorder($chat at $index)';
+}
+
+/// What a back does to a chat list ([ChatListController.backStep]).
+enum ChatListBackStep {
+  /// Ends the selection (a lifted chat is dropped where it is first); the
+  /// page stays.
+  endSelection,
+
+  /// Nothing of the list's: the back goes on to the page.
+  leave,
+}
 
 /// What [ChatListController.activate] did with a row's tap.
 enum ChatListTapOutcome {
@@ -42,6 +96,31 @@ enum ChatListTapOutcome {
 /// chat, [clearSelection] ends it. Selection ends by
 /// itself when its last chat is unselected.
 ///
+/// ## Moving pinned chats
+///
+/// While selection is on, a long press on a pinned chat [lift]s it instead
+/// of flipping it; the view [moveLifted]s it as the finger goes, within
+/// its folder's pinned chats, and [drop]s it when the finger lifts: an
+/// order that changed goes to [onReorderPinned] (the host's
+/// `ChatListCommands.reorderPinned`). [cancelLift] puts it back. One chat
+/// is lifted at a time; a lift while one is lifted, while nothing is
+/// selected, while an open runs, or of a chat not pinned is refused.
+///
+/// | Trigger | Lifted | Selection |
+/// | --- | --- | --- |
+/// | [lift], selecting, a pinned chat | the chat, its folder's pinned order | kept |
+/// | [moveLifted] | moved within the pinned chats (clamped) | kept |
+/// | [drop] | none; [onReorderPinned] hears a changed order | kept |
+/// | [cancelLift] | none; the order as it was | kept |
+/// | [clearSelection], [back] | dropped where it is first | ended |
+///
+/// ## Back
+///
+/// [backStep] is what a back does: with selection on it ends the
+/// selection, else it is the page's. [back] carries it out; a host's page
+/// asks it before it pops (the system's back and the selection's close
+/// alike).
+///
 /// ## Scrolling
 ///
 /// [offset] is where the list is scrolled, kept by the view through
@@ -65,6 +144,7 @@ enum ChatListTapOutcome {
 /// | [addJumpListener] | the offset | [jumpTo] to another offset |
 /// | [addScrollToTopListener] | nothing | [scrollToTop] away from the top |
 /// | [addScrollingListener] | whether the list moves | [reportScrolling] changed it |
+/// | [addReorderListener] | the lifted chat and the order, or null | [lift], [moveLifted] to another place, [drop], [cancelLift] |
 ///
 /// A call that changes nothing (the folder shown, a jump to [offset], an
 /// empty selection cleared) notifies no one. After [dispose] every call is
@@ -75,10 +155,15 @@ final class ChatListController {
   ChatListController({
     this.onOpen,
     this.onOpenArchive,
+    this.onReorderPinned,
     ChatFolder folder = ChatFolder.main,
     double initialOffset = 0,
   }) : _$folder = folder,
        _$offset = initialOffset;
+
+  /// Takes a dropped chat's new pinned order (the whole folder's pinned
+  /// chats); null for a list whose pinned chats do not move.
+  final void Function(List<CachedChatId> order)? onReorderPinned;
 
   /// Opens a chat; a future keeps other opens off until it completes. Null
   /// opens nothing (the open listeners still hear the tap).
@@ -93,6 +178,8 @@ final class ChatListController {
   double _$offset;
   bool _$scrolling = false;
   bool _$disposed = false;
+  ChatListReorder? _$reorder;
+  final List<ValueChanged<ChatListReorder?>> _$reorderListeners = [];
 
   final List<ValueChanged<ChatSummary>> _$openListeners = [];
   final List<ValueChanged<ChatFolder>> _$folderListeners = [];
@@ -196,10 +283,102 @@ final class ChatListController {
     if (kept.length != _$selected.length) _select(kept);
   }
 
-  /// Ends selection.
+  /// Ends selection; a lifted chat is dropped where it is first.
   void clearSelection() {
     if (_$disposed || _$selected.isEmpty) return;
+    drop();
     _select(const {});
+  }
+
+  // --- Moving pinned chats --------------------------------------------------
+
+  /// The lifted chat and the pinned order, or null.
+  ChatListReorder? get reorder => _$reorder;
+
+  /// A long press on [chat] while selecting: lifts it among [pinned], its
+  /// folder's pinned chats in order, when it is one of them. False when
+  /// refused (see the class docs); the view plays the lift's feedback on
+  /// true.
+  bool lift(CachedChatId chat, List<CachedChatId> pinned) {
+    if (_$disposed ||
+        !selecting ||
+        _$reorder != null ||
+        opening ||
+        !pinned.contains(chat)) {
+      return false;
+    }
+    _setReorder(ChatListReorder(chat: chat, order: pinned, initial: pinned));
+    return true;
+  }
+
+  /// Moves the lifted chat to [index] among the pinned chats, clamped to
+  /// them; a place it holds already changes nothing.
+  void moveLifted(int index) {
+    final reorder = _$reorder;
+    if (_$disposed || reorder == null) return;
+    final to = index.clamp(0, reorder.order.length - 1);
+    if (to == reorder.index) return;
+    final order = [...reorder.order]
+      ..remove(reorder.chat)
+      ..insert(to, reorder.chat);
+    _setReorder(
+      ChatListReorder(
+        chat: reorder.chat,
+        order: order,
+        initial: reorder.initial,
+      ),
+    );
+  }
+
+  /// Drops the lifted chat where it is: a changed order goes to
+  /// [onReorderPinned] and is answered; null when nothing was lifted or
+  /// nothing moved.
+  List<CachedChatId>? drop() {
+    final reorder = _$reorder;
+    if (_$disposed || reorder == null) return null;
+    // The order goes to the host before the lift ends, so the list shows
+    // it from the host's change on and never the old order in between.
+    if (reorder.moved) onReorderPinned?.call(reorder.order);
+    _setReorder(null);
+    return reorder.moved ? reorder.order : null;
+  }
+
+  /// Puts the lifted chat back: the order as it was when lifted.
+  void cancelLift() {
+    if (_$disposed || _$reorder == null) return;
+    _setReorder(null);
+  }
+
+  void _setReorder(ChatListReorder? next) {
+    _$reorder = next;
+    _notify(_$reorderListeners, next);
+  }
+
+  /// Hears each change of [reorder].
+  void addReorderListener(ValueChanged<ChatListReorder?> listener) =>
+      _add(_$reorderListeners, listener);
+
+  /// Stops [listener] hearing [reorder].
+  void removeReorderListener(ValueChanged<ChatListReorder?> listener) =>
+      _$reorderListeners.remove(listener);
+
+  // --- Back -----------------------------------------------------------------
+
+  /// What a back does now.
+  ChatListBackStep get backStep =>
+      selecting ? ChatListBackStep.endSelection : ChatListBackStep.leave;
+
+  /// Takes a back: carries out [backStep] and answers whether the list
+  /// took it (false: the page's to handle).
+  bool back() {
+    if (_$disposed) return false;
+    switch (backStep) {
+      case ChatListBackStep.endSelection:
+        clearSelection();
+        return true;
+      case ChatListBackStep.leave:
+        return false;
+    }
   }
 
   void _select(Set<CachedChatId> next) {
@@ -318,5 +497,7 @@ final class ChatListController {
     _$jumpListeners.clear();
     _$topListeners.clear();
     _$scrollingListeners.clear();
+    _$reorderListeners.clear();
+    _$reorder = null;
   }
 }

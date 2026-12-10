@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the chat list's marks and hold)
+
+- Stock icon ids `sending` (Lucide `clock`), `sent` (`check`, the
+  confirm's glyph), `read` (`check-check`) and `muted` (`volume-x`); the
+  font is subset again with them (`tool/lucide`).
+- `PeekTiming.rowHold`: 500 ms, a list row's long press.
+- `ChatListTokens.selectedCheck` and `onSelectedCheck`, with defaults.
+
 ### Changed (the card peek, after a device pass)
 
 - A card peek's content takes no tap and no long press: the card joins

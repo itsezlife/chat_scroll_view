@@ -51,6 +51,11 @@ abstract final class LucideGlyphs {
     'M20 6L9 17L4 12',
   );
 
+  /// Lucide `check-check`.
+  static const ChromeStrokeGlyph checkCheck = ChromeStrokeGlyph.pathData(
+    'M18 6L7 17L2 12M22 10L14.5 17.5L13 16',
+  );
+
   /// Lucide `circle`.
   static const ChromeStrokeGlyph circle = ChromeStrokeGlyph.pathData(
     'M22 12C22 17.523 17.523 22 12 22C6.477 22 2 17.523 2 12C2 6.477 6.477 2 12 2C17.523 2 22 6.477 22 12Z',
@@ -64,6 +69,11 @@ abstract final class LucideGlyphs {
   /// Lucide `circle-x`.
   static const ChromeStrokeGlyph circleX = ChromeStrokeGlyph.pathData(
     'M22 12C22 17.523 17.523 22 12 22C6.477 22 2 17.523 2 12C2 6.477 6.477 2 12 2C17.523 2 22 6.477 22 12ZM15 9L9 15M9 9L15 15',
+  );
+
+  /// Lucide `clock`.
+  static const ChromeStrokeGlyph clock = ChromeStrokeGlyph.pathData(
+    'M22 12C22 17.523 17.523 22 12 22C6.477 22 2 17.523 2 12C2 6.477 6.477 2 12 2C17.523 2 22 6.477 22 12ZM12 6L12 12L16 14',
   );
 
   /// Lucide `code`.
@@ -265,6 +275,11 @@ abstract final class LucideGlyphs {
   /// Lucide `trash-2`.
   static const ChromeStrokeGlyph trash2 = ChromeStrokeGlyph.pathData(
     'M10 11L10 17M14 11L14 17M19 6L19 20C19 21.105 18.105 22 17 22L7 22C5.895 22 5 21.105 5 20L5 6M3 6L21 6M8 6L8 4C8 2.895 8.895 2 10 2L14 2C15.105 2 16 2.895 16 4L16 6',
+  );
+
+  /// Lucide `volume-x`.
+  static const ChromeStrokeGlyph volumeX = ChromeStrokeGlyph.pathData(
+    'M11 4.702C11.005 4.415 10.833 4.154 10.568 4.044C10.302 3.934 9.997 3.998 9.797 4.204L6.413 7.587C6.149 7.852 5.79 8.001 5.416 8L3 8C2.448 8 2 8.448 2 9L2 15C2 15.552 2.448 16 3 16L5.416 16C5.79 15.999 6.149 16.148 6.413 16.413L9.796 19.797C9.996 20.004 10.302 20.068 10.568 19.958C10.834 19.848 11.005 19.586 11 19.298ZM16.5 14.5L21.5 9.5M16.5 9.5L21.5 14.5',
   );
 
   /// Lucide `x`.

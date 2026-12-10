@@ -28,6 +28,8 @@ import 'chat_list/chat_list_local_changes_test.dart'
     as chat_list_chat_list_local_changes_test;
 import 'chat_list/chat_list_motion_test.dart'
     as chat_list_chat_list_motion_test;
+import 'chat_list/chat_list_reorder_test.dart'
+    as chat_list_chat_list_reorder_test;
 import 'chat_list/chat_list_row_test.dart' as chat_list_chat_list_row_test;
 import 'chat_message_menu_placement_test.dart'
     as chat_message_menu_placement_test;
@@ -235,6 +237,10 @@ void main() {
   group(
     'chat_list/chat_list_motion_test.dart',
     chat_list_chat_list_motion_test.main,
+  );
+  group(
+    'chat_list/chat_list_reorder_test.dart',
+    chat_list_chat_list_reorder_test.main,
   );
   group('chat_list/chat_list_row_test.dart', chat_list_chat_list_row_test.main);
   group('chat_chrome_delegate_test.dart', chat_chrome_delegate_test.main);

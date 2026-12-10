@@ -3,6 +3,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_ui/src/chat_list/chat_avatar.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
+import 'package:chat_ui/src/chat_list/chat_list_check.dart';
 import 'package:chat_ui/src/chat_list/chat_list_date.dart';
 import 'package:chat_ui/src/chat_list/chat_list_marks.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview_line.dart';
@@ -207,7 +208,11 @@ class ChatListArchiveCell extends StatelessWidget {
           color: tokens.archiveAvatar,
         ),
         child: Center(
-          child: ChatListMark(ChatListMarkKind.archive, color: tokens.onAvatar),
+          child: ChromeIcon(
+            ChromeIconId.archive,
+            size: ChatListMarks.archive,
+            color: tokens.onAvatar,
+          ),
         ),
       ),
       title: strings.archivedChats,

@@ -1,5 +1,23 @@
 ## Unreleased
 
+### Chat list polish
+- **ADDED**: pinned chats moved by hand. `ChatListController.lift` (a long
+  press on a pinned chat while selecting), `moveLifted`, `drop`,
+  `cancelLift`, `reorder` and `addReorderListener` (`ChatListReorder`);
+  a drop hands the folder's new pinned order to `onReorderPinned` before
+  the lift ends. Ending the selection drops a lifted chat where it is.
+- **ADDED**: `ChatListCommands.reorderPinned(chats)`. Implementers must add
+  it. `OptimisticChatListCommands` now takes a required `writePinnedOrder`
+  (the folder and its order): code that built it without one no longer
+  compiles. `ChatListLocalChanges.putPinnedOrder` / `settlePinnedOrder`
+  show the order until the server agrees (or refuses).
+- **ADDED**: `ChatListLocalChanges.putOutgoing`, `settleOutgoing` and
+  `withdrawOutgoing`: a chat's newest message on its way is its row's top
+  message (dating the chat) while the server's is not newer; once sent it
+  stays until the server's copy shows, so the row never flicks back.
+- **ADDED**: `ChatListController.backStep` / `back()` (`ChatListBackStep`):
+  a back with chats selected ends the selection.
+
 ### Chat preview
 - **CHANGED**: `ChatListController.hold` flips its chat while selection is
   on (a long press unselects a selected chat, as a tap does) and answers

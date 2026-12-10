@@ -58,6 +58,23 @@ abstract final class ChatMessagePreview {
     );
   }
 
+  /// The preview of a message on its way, from its outgoing [payload]: its
+  /// body and the media its items say it holds.
+  static MessagePreview ofOutgoing(
+    DemoOutgoingPayload payload, {
+    DescribeContent describe = BundledPacks.describe,
+  }) => MessagePreview.of(
+    ChatBodyMarkdown.decode(payload.body),
+    media: [
+      for (final (index, item) in payload.items.indexed)
+        item.toMediaItem(
+          id: MediaItemId('outgoing-$index'),
+          localKey: DemoOutbox.localKeyOf(item.mediaKey),
+        ),
+    ],
+    describe: describe,
+  );
+
   /// The preview of a markdown body alone (a backend message: text only).
   static MessagePreview ofBody(
     String body, {

@@ -38,7 +38,13 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:collection/collection.dart';
 import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:content_model/content_model.dart'
-    show CachedChatId, ChatList, ChatMute, ChatSummary, ConnectionStatus;
+    show
+        CachedChatId,
+        ChatList,
+        ChatMute,
+        ChatSummary,
+        ChatTopMessage,
+        ConnectionStatus;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, ValueListenable, defaultTargetPlatform;
 import 'package:flutter/material.dart';
@@ -95,6 +101,8 @@ class ChatListScreen extends StatefulWidget {
     this.settings,
     this.chatList,
     this.unsentStatusOf,
+    this.unsentTops,
+    this.unsentWasSent,
     this.unsentChanges,
     this.actionLog,
     this.peeks,
@@ -109,6 +117,11 @@ class ChatListScreen extends StatefulWidget {
   /// shows no command on the selection.
   final ChatListActionLog? actionLog;
 
+  /// Key of the selection's count.
+  static const ValueKey<String> selectedCountKey = ValueKey<String>(
+    'chat-list-selected-count',
+  );
+
   /// Key of the selection's action [id] (`pin`, `mute`, `delete`, `more`).
   static ValueKey<String> actionKey(String id) =>
       ValueKey<String>('chat-list-action-$id');
@@ -121,7 +134,16 @@ class ChatListScreen extends StatefulWidget {
   /// id), for the mark of the chat's own top message; null for none.
   final OutgoingStatus? Function(String chatId)? unsentStatusOf;
 
-  /// Notifies when [unsentStatusOf] may answer otherwise.
+  /// The newest message of each chat still on its way or failed (by chat
+  /// id), shown as the chat's top message until the server has it; null
+  /// for none.
+  final Map<String, ChatTopMessage> Function()? unsentTops;
+
+  /// Whether the last message of a chat (by its id) that stopped being
+  /// unsent was sent (false: cancelled).
+  final bool Function(String chatId)? unsentWasSent;
+
+  /// Notifies when [unsentStatusOf] or [unsentTops] may answer otherwise.
   final Listenable? unsentChanges;
 
   /// Key of the settings button, for a test to tap.
@@ -257,12 +279,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
           _commands?.clearUnreadMark(summary.chat);
           return _open(_entryOf(summary));
         },
+        onReorderPinned: (order) => _commands?.reorderPinned(order),
       )..addSelectionListener(_onSelection);
       if (widget.actionLog case final log?) {
         _commands = OptimisticChatListCommands(
           data: data,
           local: _local,
           write: log.write,
+          writePinnedOrder: log.writePinnedOrder,
           policy: _policy,
         );
         _stopSettling = log.follow(_local);
@@ -282,7 +306,32 @@ class _ChatListScreenState extends State<ChatListScreen> {
         },
       );
       unawaited(data.load());
+      widget.unsentChanges?.addListener(_syncOutgoing);
+      _syncOutgoing();
     }
+  }
+
+  /// The chats whose message on its way shows as their top message.
+  final Set<String> _outgoing = {};
+
+  // Each chat's newest message on its way shown in its row's top message's
+  // place; one that left is settled (sent: until the server's copy shows)
+  // or withdrawn (cancelled: at once).
+  void _syncOutgoing() {
+    final tops = widget.unsentTops?.call() ?? const {};
+    for (final MapEntry(key: chat, value: top) in tops.entries) {
+      _local.putOutgoing(CachedChatId(chat), top);
+    }
+    for (final chat in _outgoing.difference(tops.keys.toSet())) {
+      if (widget.unsentWasSent?.call(chat) ?? false) {
+        _local.settleOutgoing(CachedChatId(chat));
+      } else {
+        _local.withdrawOutgoing(CachedChatId(chat));
+      }
+    }
+    _outgoing
+      ..clear()
+      ..addAll(tops.keys);
   }
 
   /// The account's rules: the saved chat is the demo's entry of that kind.
@@ -294,6 +343,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   @override
   void dispose() {
+    widget.unsentChanges?.removeListener(_syncOutgoing);
     _stopSettling?.call();
     _ownPeeks?.dispose();
     _controller?.dispose();
@@ -412,11 +462,20 @@ class _ChatListScreenState extends State<ChatListScreen> {
         leading: GlassHeaderButton(
           label: strings.clearSelection,
           icon: const ChromeIcon(ChromeIconId.close),
-          onPressed: controller.clearSelection,
+          // The same as the system's back: the list's back ends the
+          // selection.
+          onPressed: controller.back,
         ),
         title: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          child: Text('${selected.length}', style: titleStyle),
+          // The count rolls as it changes; it shows still as the selection
+          // starts (this bar is built anew then).
+          child: ChromeRollingText(
+            key: ChatListScreen.selectedCountKey,
+            text: '${selected.length}',
+            split: ChromeRollingSplit.words,
+            style: titleStyle,
+          ),
         ),
         actions: [
           if (commands != null) ...[

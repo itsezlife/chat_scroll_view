@@ -4,8 +4,8 @@ import 'package:content_model/content_model.dart' show ChatMute;
 
 /// The server side of the chat list's commands in the action log: where
 /// the outbox's action sender takes a chat-level action (a mark unread, a
-/// mute, a pin, an archive, a deleted chat, and, where the writer reads
-/// them, a read mark) of a chat no open source sends for.
+/// mute, a pin, an archive, a deleted chat, a folder's pinned order, and,
+/// where the writer reads them, a read mark) of a chat no open source sends for.
 abstract interface class ChatStateWriter {
   /// Applies [action] of [chatId] on the server; null when this writer does
   /// not take the action's kind (the sender's own path does).
@@ -40,7 +40,8 @@ final class DemoLogChatStateWriter implements ChatStateWriter {
         ChatAction$Mute() ||
         ChatAction$PinChat() ||
         ChatAction$Archive() ||
-        ChatAction$DeleteChat() => _apply(chatId, action),
+        ChatAction$DeleteChat() ||
+        ChatAction$PinnedOrder() => _apply(chatId, action),
         _ => null,
       };
 
@@ -59,6 +60,8 @@ final class DemoLogChatStateWriter implements ChatStateWriter {
         log.setArchived(chatId, archived: archived);
       case ChatAction$DeleteChat(:final how):
         log.deleteChat(chatId, how);
+      case ChatAction$PinnedOrder(:final folder, :final chats):
+        log.setPinnedOrder(folder, chats);
       case _:
         return const ChatActionAnswer.rejected('demo.unsupported');
     }

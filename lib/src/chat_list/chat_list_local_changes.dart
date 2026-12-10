@@ -1,6 +1,6 @@
 import 'package:content_model/content_model.dart'
-    show CachedChatId, ChatFolder, ChatSummary;
-import 'package:flutter/foundation.dart' show ChangeNotifier;
+    show CachedChatId, ChatFolder, ChatSummary, ChatTopMessage;
+import 'package:flutter/foundation.dart' show ChangeNotifier, listEquals;
 import 'package:meta/meta.dart';
 
 /// Which part of a chat's summary a [ChatListLocalChange] sets: one change
@@ -214,14 +214,33 @@ final class ChatListLocalChange$Removed extends ChatListLocalChange {
 /// | [withdraw] | gone at once (an undo before anything was sent) |
 ///
 /// A pinned chat goes on top of the server's pinned ones, the newest pin
-/// first. Notifies its listeners on every change of what [apply] answers.
+/// first.
+///
+/// Two more changes belong to no chat's slot:
+///
+/// | Change | Shown | Gone |
+/// | --- | --- | --- |
+/// | a folder's pinned order ([putPinnedOrder]) | the folder's pinned chats in that order, a chat pinned since and not in it above them; the ranks they held dealt out again, so other folders keep theirs | [settlePinnedOrder]: refused, at once; applied, when the server's order agrees, else when it next changes; a newer order replaces it |
+/// | a message on its way ([putOutgoing]) | as the chat's top message while it is not older than the server's, so the chat is dated by it | [settleOutgoing] (sent): when the server's top message is the user's and as new, or the server's summary next changes, so the server's copy takes its place with no flicker back; [withdrawOutgoing] (cancelled): at once |
+///
+/// Notifies its listeners on every change of what [apply] answers.
 final class ChatListLocalChanges extends ChangeNotifier {
   final Map<(CachedChatId, ChatListLocalSlot), _Entry> _$entries = {};
+  final Map<ChatFolder, _OrderEntry> _$orders = {};
+  final Map<CachedChatId, _OutgoingEntry> _$outgoing = {};
   Map<CachedChatId, ChatSummary> _$server = const {};
   int _$sequence = 0;
 
   /// Whether no change is pending.
-  bool get isEmpty => _$entries.isEmpty;
+  bool get isEmpty =>
+      _$entries.isEmpty && _$orders.isEmpty && _$outgoing.isEmpty;
+
+  /// The pending pinned order of [folder], or null.
+  List<CachedChatId>? pinnedOrderOf(ChatFolder folder) =>
+      _$orders[folder]?.order;
+
+  /// The message on its way shown as [chat]'s top message, or null.
+  ChatTopMessage? outgoingOf(CachedChatId chat) => _$outgoing[chat]?.top;
 
   /// The pending change of [chat] in [slot], or null.
   ChatListLocalChange? changeOf(CachedChatId chat, ChatListLocalSlot slot) =>
@@ -256,6 +275,64 @@ final class ChatListLocalChanges extends ChangeNotifier {
     if (_$entries.remove((chat, slot)) != null) notifyListeners();
   }
 
+  // --- Pinned order ----------------------------------------------------------
+
+  /// Shows [folder]'s pinned chats in [order] from now on, in place of an
+  /// order put before.
+  void putPinnedOrder(ChatFolder folder, List<CachedChatId> order) {
+    _$orders[folder] = _OrderEntry(List<CachedChatId>.unmodifiable(order));
+    notifyListeners();
+  }
+
+  /// The server answered [folder]'s pinned order: [applied], or refused (or
+  /// dropped). See the class table.
+  void settlePinnedOrder(ChatFolder folder, {required bool applied}) {
+    final entry = _$orders[folder];
+    if (entry == null) return;
+    final server = _pinnedIn(_$server.values, folder);
+    if (!applied || entry.agrees(server)) {
+      _$orders.remove(folder);
+      notifyListeners();
+      return;
+    }
+    entry.settledOver = server;
+  }
+
+  // --- Messages on their way -------------------------------------------------
+
+  /// Shows [top], the newest message of [chat] on its way (or failed), as
+  /// the chat's top message while the server's is not newer.
+  void putOutgoing(CachedChatId chat, ChatTopMessage top) {
+    if (_$outgoing[chat] case _OutgoingEntry(
+      top: final shown,
+      settledOver: null,
+    ) when shown == top) {
+      return;
+    }
+    _$outgoing[chat] = _OutgoingEntry(top);
+    notifyListeners();
+  }
+
+  /// [chat]'s message on its way was sent: it stays shown until the
+  /// server's summary shows it (see the class table).
+  void settleOutgoing(CachedChatId chat) {
+    final entry = _$outgoing[chat];
+    if (entry == null || entry.settledOver != null) return;
+    final server = _$server[chat];
+    if (entry.agrees(server)) {
+      _$outgoing.remove(chat);
+      notifyListeners();
+      return;
+    }
+    entry.settledOver = server ?? _absent;
+  }
+
+  /// [chat]'s message on its way is gone (cancelled): the server's top
+  /// message shows again at once.
+  void withdrawOutgoing(CachedChatId chat) {
+    if (_$outgoing.remove(chat) != null) notifyListeners();
+  }
+
   /// [server]'s chats with the pending changes over them, in the server's
   /// order before the caller sorts them. Remembers [server] for [settle],
   /// and lets go of the settled changes the server's summaries moved past.
@@ -287,11 +364,76 @@ final class ChatListLocalChanges extends ChangeNotifier {
     final rankOf = {
       for (final (index, (chat, _)) in pins.indexed) chat: topRank - 1 - index,
     };
-    return [for (final summary in byChat.values) ?_changed(summary, rankOf)];
+    _$orders.removeWhere((folder, entry) {
+      final settled = entry.settledOver;
+      if (settled == null) return false;
+      final now = _pinnedIn(byChat.values, folder);
+      return entry.agrees(now) || !listEquals(settled, now);
+    });
+    _$outgoing.removeWhere((chat, entry) {
+      final settled = entry.settledOver;
+      if (settled == null) return false;
+      final now = byChat[chat];
+      return entry.agrees(now) || settled != (now ?? _absent);
+    });
+    return _ordered([
+      for (final summary in byChat.values) ?_changed(summary, rankOf),
+    ]);
   }
+
+  // [chats] with each folder's pending pinned order over their ranks: the
+  // folder's pinned chats outside the order first (pinned since, here or on
+  // another device), as they were, then the order's, in its order. The
+  // ranks the folder's pinned chats held are dealt out again in that
+  // sequence, so the other folders' ranks stay where they are.
+  List<ChatSummary> _ordered(List<ChatSummary> chats) {
+    if (_$orders.isEmpty) return chats;
+    final rankOf = <CachedChatId, int>{};
+    for (final MapEntry(key: folder, value: entry) in _$orders.entries) {
+      final pinned = _pinnedSummariesIn(chats, folder);
+      final listed = {...entry.order};
+      final present = {for (final chat in pinned) chat.chat};
+      final sequence = [
+        for (final chat in pinned)
+          if (!listed.contains(chat.chat)) chat.chat,
+        for (final chat in entry.order)
+          if (present.contains(chat)) chat,
+      ];
+      for (final (index, chat) in sequence.indexed) {
+        rankOf[chat] = pinned[index].pinnedRank!;
+      }
+    }
+    return [
+      for (final chat in chats)
+        switch (rankOf[chat.chat]) {
+          final rank? when rank != chat.pinnedRank => chat.copyWith(
+            pinnedRank: () => rank,
+          ),
+          _ => chat,
+        },
+    ];
+  }
+
+  static List<ChatSummary> _pinnedSummariesIn(
+    Iterable<ChatSummary> chats,
+    ChatFolder folder,
+  ) => [
+    for (final chat in chats)
+      if (chat.folder == folder && chat.pinnedRank != null) chat,
+  ]..sort((a, b) => a.pinnedRank!.compareTo(b.pinnedRank!));
+
+  // The pinned chats of [folder] in [chats], by rank.
+  static List<CachedChatId> _pinnedIn(
+    Iterable<ChatSummary> chats,
+    ChatFolder folder,
+  ) => [for (final chat in _pinnedSummariesIn(chats, folder)) chat.chat];
 
   ChatSummary? _changed(ChatSummary summary, Map<CachedChatId, int> rankOf) {
     var result = summary;
+    if (_$outgoing[summary.chat] case final entry?
+        when entry.showsOver(summary.topMessage)) {
+      result = result.copyWith(topMessage: () => entry.top);
+    }
     for (final slot in ChatListLocalSlot.values) {
       final change = _$entries[(summary.chat, slot)]?.change;
       switch (change) {
@@ -341,4 +483,51 @@ final class _Entry {
   /// The server's summary when the change was applied, or null while it
   /// is not settled.
   ChatSummary? settledOver;
+}
+
+final class _OrderEntry {
+  _OrderEntry(this.order);
+
+  final List<CachedChatId> order;
+
+  /// The server's pinned chats of the folder when the order was applied,
+  /// or null while it is not settled.
+  List<CachedChatId>? settledOver;
+
+  /// Whether the server's pinned chats [server] (by rank) stand in this
+  /// order, as far as both name the same chats.
+  bool agrees(List<CachedChatId> server) {
+    final listed = {...order};
+    final named = [
+      for (final chat in server)
+        if (listed.contains(chat)) chat,
+    ];
+    final kept = {...named};
+    return listEquals(named, [
+      for (final chat in order)
+        if (kept.contains(chat)) chat,
+    ]);
+  }
+}
+
+final class _OutgoingEntry {
+  _OutgoingEntry(this.top);
+
+  final ChatTopMessage top;
+
+  /// The server's summary when the message was sent, or null while it is
+  /// on its way.
+  ChatSummary? settledOver;
+
+  /// Whether it shows over the server's top message [server]: a message
+  /// that came after it is the chat's newest.
+  bool showsOver(ChatTopMessage? server) =>
+      server == null || !server.date.isAfter(top.date);
+
+  /// Whether [summary] shows the sent message: its top message is the
+  /// user's and at least as new.
+  bool agrees(ChatSummary? summary) => switch (summary?.topMessage) {
+    final server? => server.outgoing && !server.date.isBefore(top.date),
+    null => false,
+  };
 }

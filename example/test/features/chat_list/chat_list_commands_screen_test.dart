@@ -10,14 +10,16 @@ library;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalSlot, ChatListWrite;
+import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
-    show ChromeAlert, ChromeStringsScope;
+    show ChromeAlert, ChromeIcon, ChromeIconId, ChromeStringsScope, PeekTiming;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter_md/flutter_md.dart' show MarkdownWidget;
 import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/fake_soft_keyboard.dart';
@@ -66,6 +68,16 @@ void main() {
         expect(ChatListActionLog.slotOf(action), slot);
       });
     }
+
+    test('a folder\'s pinned order is logged under the folder, not a chat', () {
+      final main = ChatListActionLog.pinnedOrderChatOf(ChatFolder.main);
+      final archive = ChatListActionLog.pinnedOrderChatOf(ChatFolder.archive);
+      expect(main, isNot(archive));
+      expect('$main', isNot(contains(':')));
+      expect(int.tryParse('$main'), isNull, reason: 'no chat id');
+      final action = ChatAction.pinnedOrder(ChatFolder.main, const ['2', '1']);
+      expect(ChatListActionLog.slotOf(action), isNull);
+    });
 
     test('a message\'s action settles nothing', () {
       expect(
@@ -182,6 +194,133 @@ void main() {
       expect(log.isMuted(ids.last), isTrue);
       await _settle(tester);
     });
+
+    // The back policy's rows for the chat list: with chats selected a back
+    // (the system's, or the header's close) ends the selection and the
+    // page stays.
+    for (final (name, back) in <(String, Future<void> Function(WidgetTester))>[
+      ('the system back', (tester) => tester.binding.handlePopRoute()),
+      (
+        'the header\'s close',
+        (tester) => tester.tap(
+          find.bySemanticsLabel(
+            ChromeStringsScope.chatListOf(
+              tester.element(find.byType(ChatListScreen)),
+            ).actions.clearSelection,
+          ),
+        ),
+      ),
+    ]) {
+      testWidgets('$name with chats selected ends the selection', (
+        tester,
+      ) async {
+        await pumpList(tester);
+        await select(tester, [ChatListScreen.demoEntries[1].id]);
+        expect(find.byKey(ChatListScreen.selectedCountKey), findsOneWidget);
+        await back(tester);
+        await _settle(tester);
+        expect(find.byKey(ChatListScreen.selectedCountKey), findsNothing);
+        expect(find.byType(ChatListScreen), findsOneWidget);
+      });
+    }
+
+    testWidgets('a pinned chat dragged while selecting: shown at once, the '
+        'server takes the order', (tester) async {
+      await pumpList(tester);
+      final log = dependencies.accountSync!.log!;
+      final first = ChatListScreen.demoEntries[3].id;
+      final second = ChatListScreen.demoEntries[4].id;
+      log
+        ..setPinned(first, pinned: true)
+        ..setPinned(second, pinned: true);
+      await letServerAnswer(tester);
+      await _settle(tester);
+      expect(log.pinned.take(2), [second, first]);
+
+      await select(tester, [ChatListScreen.demoEntries[6].id]);
+      final extent = tester.getSize(row(second)).height;
+      final gesture = await tester.startGesture(tester.getCenter(row(second)));
+      await tester.pump(PeekTiming.rowHold);
+      await tester.pump();
+      for (var i = 0; i < 3; i++) {
+        await gesture.moveBy(Offset(0, extent / 2));
+        await tester.pump();
+      }
+      await gesture.up();
+      await _settle(tester);
+      expect(
+        tester.getTopLeft(row(first)).dy,
+        lessThan(tester.getTopLeft(row(second)).dy),
+        reason: 'shown at once',
+      );
+      await letServerAnswer(tester);
+      expect(log.pinned.take(2), [first, second]);
+      await _settle(tester);
+    });
+
+    testWidgets('a message on its way is the row\'s top message, with the '
+        'clock, until the server\'s copy takes its place', (tester) async {
+      await pumpList(tester);
+      final chat = ChatListScreen.demoEntries[1].id;
+      final tops = ValueNotifier<Map<String, ChatTopMessage>>({});
+      addTearDown(tops.dispose);
+      final sent = <String>{};
+      await tester.pumpWidget(
+        dependencies.inject(
+          MaterialApp(
+            builder: (context, child) =>
+                AppChrome(dependencies: dependencies, child: child!),
+            home: ChatListScreen(
+              chat: (_, _) => const SizedBox(),
+              chatList: dependencies.accountSync!.chatList,
+              unsentStatusOf: (id) => tops.value.containsKey(id)
+                  ? const OutgoingStatus.publishing()
+                  : null,
+              unsentTops: () => tops.value,
+              unsentWasSent: sent.contains,
+              unsentChanges: tops,
+            ),
+          ),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 600)),
+      );
+      await _settle(tester);
+      tops.value = {
+        chat: ChatTopMessage(
+          id: 1 << 40,
+          sender: 'Me',
+          date: DateTime.now().toUtc(),
+          preview: MessagePreview.text('on its way'),
+          outgoing: true,
+        ),
+      };
+      await _settle(tester);
+      expect(
+        find.descendant(of: row(chat), matching: _preview('on its way')),
+        findsWidgets,
+      );
+      expect(
+        find.descendant(
+          of: row(chat),
+          matching: find.byWidgetPredicate(
+            (widget) =>
+                widget is ChromeIcon && widget.id == ChromeIconId.sending,
+          ),
+        ),
+        findsOneWidget,
+      );
+      // Sent: the row keeps the message until the server's copy lands, so
+      // it never flicks back to the older one.
+      sent.add(chat);
+      tops.value = {};
+      await _settle(tester);
+      expect(
+        find.descendant(of: row(chat), matching: _preview('on its way')),
+        findsWidgets,
+      );
+    });
   });
 }
 
@@ -193,3 +332,9 @@ Future<void> _settle(WidgetTester tester) async {
     await tester.pump(const Duration(milliseconds: 100));
   }
 }
+
+// The preview line whose words are [text]: the markdown the row hands its
+// engine.
+Finder _preview(String text) => find.byWidgetPredicate(
+  (widget) => widget is MarkdownWidget && widget.markdown.markdown == text,
+);

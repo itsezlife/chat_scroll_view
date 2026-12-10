@@ -1,7 +1,9 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:chat_outbox/chat_outbox.dart';
-import 'package:content_model/content_model.dart' show ChatDeletion, ChatMute;
+import 'package:content_model/content_model.dart'
+    show ChatDeletion, ChatFolder, ChatMute;
 import 'package:flutter_test/flutter_test.dart';
 
 /// The action log's one policy, as a table: each kind's rule, and what a
@@ -75,6 +77,11 @@ void main() {
         onRejected: ActionRejection.drop,
       ),
       PendingActionKind.deleteChat: const ChatActionRule(
+        target: ActionTargetForm.chat,
+        coalescing: ActionCoalescing.latestWins,
+        onRejected: ActionRejection.drop,
+      ),
+      PendingActionKind.pinnedOrder: const ChatActionRule(
         target: ActionTargetForm.chat,
         coalescing: ActionCoalescing.latestWins,
         onRejected: ActionRejection.drop,
@@ -208,6 +215,7 @@ void main() {
         PendingActionKind.pinChat,
         PendingActionKind.archive,
         PendingActionKind.deleteChat,
+        PendingActionKind.pinnedOrder,
       ]) {
         expect(
           () => state(kind, chat, 1),
@@ -254,6 +262,8 @@ void main() {
         const ChatAction.archive(archived: true),
         const ChatAction.archive(archived: false),
         for (final how in ChatDeletion.values) ChatAction.deleteChat(how),
+        ChatAction.pinnedOrder(ChatFolder.main, const ['3', '1', '2']),
+        ChatAction.pinnedOrder(ChatFolder.archive, const []),
       ];
       for (final action in actions) {
         expect(action.target, chat, reason: '$action');
@@ -276,6 +286,12 @@ void main() {
         (PendingActionKind.archive, [0, 1]),
         (PendingActionKind.mute, [0]),
         (PendingActionKind.deleteChat, [9]),
+        (PendingActionKind.pinnedOrder, [0]),
+        (PendingActionKind.pinnedOrder, utf8.encode('{"folder": 0}')),
+        (
+          PendingActionKind.pinnedOrder,
+          utf8.encode('{"folder":0,"chats":[1]}'),
+        ),
       ]) {
         expect(
           () => ChatAction.decode(kind, 'chat', Uint8List.fromList(bytes)),

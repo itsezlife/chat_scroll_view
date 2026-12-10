@@ -70,6 +70,13 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `check-check`.
+  static const IconData checkCheck = IconData(
+    0xe38e,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `circle`.
   static const IconData circle = IconData(
     0xe076,
@@ -87,6 +94,13 @@ abstract final class LucideIcons {
   /// Lucide `circle-x`.
   static const IconData circleX = IconData(
     0xe084,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `clock`.
+  static const IconData clock = IconData(
+    0xe087,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );
@@ -367,6 +381,13 @@ abstract final class LucideIcons {
   /// Lucide `trash-2`.
   static const IconData trash2 = IconData(
     0xe18e,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `volume-x`.
+  static const IconData volumeX = IconData(
+    0xe1ac,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );

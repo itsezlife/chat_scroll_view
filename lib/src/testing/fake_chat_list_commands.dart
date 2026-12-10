@@ -3,7 +3,7 @@ import 'package:chat_scroll_view/src/chat_list/chat_list_commands.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_list_data_source.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_list_local_changes.dart';
 import 'package:content_model/content_model.dart'
-    show CachedChatId, ChatSummary;
+    show CachedChatId, ChatFolder, ChatSummary;
 
 /// [ChatListCommands] with no server: the commands of
 /// [OptimisticChatListCommands] over an in-memory list ([data]), every
@@ -18,10 +18,12 @@ final class FakeChatListCommands extends OptimisticChatListCommands {
     final local = ChatListLocalChanges();
     final data = FakeChatListData(chats, local: local);
     final writes = <(CachedChatId, ChatListWrite)>[];
+    final orders = <(ChatFolder, List<CachedChatId>)>[];
     return FakeChatListCommands._(
       data: data,
       local: local,
       writes: writes,
+      orders: orders,
       policy: policy,
     );
   }
@@ -30,11 +32,18 @@ final class FakeChatListCommands extends OptimisticChatListCommands {
     required FakeChatListData super.data,
     required super.local,
     required this.writes,
+    required this.orders,
     required super.policy,
-  }) : super(write: (chat, write) => writes.add((chat, write)));
+  }) : super(
+         write: (chat, write) => writes.add((chat, write)),
+         writePinnedOrder: (folder, order) => orders.add((folder, order)),
+       );
 
   /// What the commands told the server, in order.
   final List<(CachedChatId, ChatListWrite)> writes;
+
+  /// The pinned orders the commands told the server, in order.
+  final List<(ChatFolder, List<CachedChatId>)> orders;
 
   /// The list as shown.
   FakeChatListData get fakeData => data as FakeChatListData;
@@ -45,6 +54,10 @@ final class FakeChatListCommands extends OptimisticChatListCommands {
   /// The server answered [chat]'s [write]: [applied] or refused.
   void settle(CachedChatId chat, ChatListWrite write, {bool applied = true}) =>
       local.settle(chat, write.slot, applied: applied);
+
+  /// The server answered [folder]'s pinned order: [applied] or refused.
+  void settleOrder(ChatFolder folder, {bool applied = true}) =>
+      local.settlePinnedOrder(folder, applied: applied);
 }
 
 /// An in-memory [ChatListDataSource]: the server's chats ([server]) with

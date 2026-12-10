@@ -13,6 +13,13 @@ abstract final class PeekTiming {
   /// press (400 ms on Android), the chrome menus' hold.
   static const Duration cardHold = ChromeMenuTiming.hold;
 
+  /// A press held on a list's row before its long press fires, whether it
+  /// selects the row, lifts it to move or opens its card peek: 500 ms. A
+  /// list reads a long press as the platform's tap timeout (100 ms) and
+  /// its long press (400 ms) one after the other, so a row's hold is
+  /// longer than a lone control's ([cardHold]).
+  static const Duration rowHold = Duration(milliseconds: 500);
+
   /// A finger held on a cell before its content peek opens: 200 ms.
   static const Duration contentHold = Duration(milliseconds: 200);
 

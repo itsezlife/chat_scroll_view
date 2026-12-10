@@ -61,6 +61,7 @@ final class DemoSyncChat {
 /// | the user read the chat (a read mark of theirs) | `readInbox`, with what is still unread |
 /// | the user's draft changed ([putDraft]) | `draft` |
 /// | the user pinned or unpinned a chat ([setPinned]) | `pinnedOrder` |
+/// | the user moved a pinned chat ([setPinnedOrder]) | `pinnedOrder` |
 /// | the user muted or unmuted a chat ([setMuted]) | `chatSummary` |
 /// | the user marked a chat unread or took the mark off ([setMarkedUnread]) | `chatSummary` |
 /// | the user archived a chat or brought it back ([setArchived]) | `chatSummary` |
@@ -343,6 +344,9 @@ final class DemoUpdateLog implements SyncSource {
   /// Whether [chatId] is pinned.
   bool isPinned(String chatId) => _$pinned.contains(chatId);
 
+  /// The pinned chats in order, every folder's.
+  List<String> get pinned => List.unmodifiable(_$pinned);
+
   /// Pins [chatId] on top of the pinned chats, or unpins it: a pinned order
   /// update.
   void setPinned(String chatId, {required bool pinned}) {
@@ -352,6 +356,44 @@ final class DemoUpdateLog implements SyncSource {
     } else {
       _$pinned.remove(chatId);
     }
+    _persist();
+    _append(
+      SyncUpdate.pinnedOrder([for (final id in _$pinned) CachedChatId(id)]),
+    );
+  }
+
+  /// Puts [folder]'s pinned chats in the order of [chats], as far as they
+  /// are pinned there: the pinned chats of the folder it does not name keep
+  /// their places first, the named ones follow in its order, and the other
+  /// folders' pinned chats keep their ranks. A pinned order update when it
+  /// changed anything.
+  void setPinnedOrder(ChatFolder folder, List<String> chats) {
+    if (_$disposed) return;
+    bool inFolder(String id) =>
+        (_$archived.contains(id) ? ChatFolder.archive : ChatFolder.main) ==
+        folder;
+    final slots = [
+      for (final (index, id) in _$pinned.indexed)
+        if (inFolder(id)) index,
+    ];
+    final ours = {for (final slot in slots) _$pinned[slot]};
+    final named = [
+      for (final id in chats)
+        if (ours.contains(id)) id,
+    ];
+    final listed = {...named};
+    final sequence = [
+      for (final slot in slots)
+        if (!listed.contains(_$pinned[slot])) _$pinned[slot],
+      ...named,
+    ];
+    var changed = false;
+    for (final (index, slot) in slots.indexed) {
+      if (_$pinned[slot] == sequence[index]) continue;
+      _$pinned[slot] = sequence[index];
+      changed = true;
+    }
+    if (!changed) return;
     _persist();
     _append(
       SyncUpdate.pinnedOrder([for (final id in _$pinned) CachedChatId(id)]),

@@ -3,6 +3,7 @@ import 'package:chat_scroll_view/src/chat_list/chat_list_data_source.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_list_local_changes.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatDeletion, ChatFolder, ChatMute, ChatSummary;
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
 
 /// What a [ChatListCommands] call did.
@@ -111,6 +112,7 @@ final class ChatListDeletion {
 /// | [setMuted] | muted, or not | — |
 /// | [setArchived] | in the archive, or back in the main list | — |
 /// | [deleteChat] | gone from the list; [ChatListDeletion.undo] brings it back | — |
+/// | [reorderPinned] | the folder's pinned chats in the order given | — |
 abstract interface class ChatListCommands {
   /// Marks [chats] read.
   ChatListCommandResult markRead(Iterable<CachedChatId> chats);
@@ -140,6 +142,10 @@ abstract interface class ChatListCommands {
   /// Takes [chat]'s manual unread mark off, without reading anything: the
   /// chat was opened.
   void clearUnreadMark(CachedChatId chat);
+
+  /// Puts the pinned chats of [chats]' folder in the order of [chats] (a
+  /// pinned chat moved by hand).
+  ChatListCommandResult reorderPinned(List<CachedChatId> chats);
 }
 
 /// One change of a chat the server is told of by an
@@ -327,14 +333,27 @@ final class ChatListWrite$Delete extends ChatListWrite {
 /// | [setArchived] | [ChatListWrite.archived] (never for the saved chat) |
 /// | [deleteChat] | [ChatListWrite.delete] on commit; nothing on undo |
 /// | [clearUnreadMark] | [ChatListWrite.unreadMark] off when it is marked |
+///
+/// [reorderPinned] is the folder's, not a chat's: it puts the order on
+/// [local] (`ChatListLocalChanges.putPinnedOrder`) and hands it to
+/// [writePinnedOrder]; an order the list shows already, or one naming a
+/// chat that is not pinned in the folder, writes nothing.
 class OptimisticChatListCommands implements ChatListCommands {
-  /// Commands over [data] and [local], writing through [write].
+  /// Commands over [data] and [local], writing through [write] and
+  /// [writePinnedOrder].
   OptimisticChatListCommands({
     required this.data,
     required this.local,
     required this.write,
+    required this.writePinnedOrder,
     this.policy = const ChatListActionPolicy(),
   });
+
+  /// The host's way to the server for a folder's pinned order: the folder
+  /// and its pinned chats in order. The host settles it on [local]
+  /// (`ChatListLocalChanges.settlePinnedOrder`) when its server answers.
+  final void Function(ChatFolder folder, List<CachedChatId> order)
+  writePinnedOrder;
 
   /// The list as shown.
   final ChatListDataSource data;
@@ -442,6 +461,31 @@ class OptimisticChatListCommands implements ChatListCommands {
       local.put(summary.chat, ChatListLocalChange.folder(folder));
       write(summary.chat, ChatListWrite.archived(archived: archived));
     }
+    return const ChatListCommandResult.done();
+  }
+
+  @override
+  ChatListCommandResult reorderPinned(List<CachedChatId> chats) {
+    final first = chats.isEmpty ? null : data.chatOf(chats.first);
+    if (first == null) return const ChatListCommandResult.done();
+    final pinned = [
+      for (final chat in data.chatsIn(first.folder))
+        if (chat.pinnedRank != null) chat.chat,
+    ];
+    final order = [
+      ...{...chats},
+    ];
+    final known = {...pinned};
+    if (order.any((chat) => !known.contains(chat))) {
+      return const ChatListCommandResult.done();
+    }
+    final shown = [
+      for (final chat in pinned)
+        if (order.contains(chat)) chat,
+    ];
+    if (listEquals(shown, order)) return const ChatListCommandResult.done();
+    local.putPinnedOrder(first.folder, order);
+    writePinnedOrder(first.folder, order);
     return const ChatListCommandResult.done();
   }
 

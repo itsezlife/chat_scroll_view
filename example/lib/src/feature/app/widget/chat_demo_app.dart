@@ -186,6 +186,8 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         DemoStart.chatList => ChatListScreen(
           chatList: _dependencies.accountSync?.chatList,
           unsentStatusOf: _dependencies.outbox.unsentStatusOf,
+          unsentTops: () => _dependencies.outbox.unsentTops,
+          unsentWasSent: _dependencies.outbox.lastUnsentWasSent,
           unsentChanges: _dependencies.outbox.unsentChanges,
           // The chat list's commands go through the outbox's action log
           // to the account's server (the demo log, or the backend's RPCs).

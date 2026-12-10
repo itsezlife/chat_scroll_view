@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+- **BREAKING**: `ChatListMark` and `ChatListMarkKind` are gone. A row's
+  marks (muted, pin, clock, check, two checks, archive) are stock chrome
+  icons (`ChromeIconId.muted`, `pin`, `sending`, `sent`, `read`,
+  `archive`) at `ChatListMarks`' sizes: one glyph of one fill each, so no
+  two strokes overlap into a darker spot where the colour is translucent.
+- `ChatListSelectedCheck` moved to its own file and animates both ways over
+  200 ms (ease-out 0, 0, 0.58, 1): the circle fills from the rim inward,
+  then the tick grows as one stroke (`tickAt`); unselected, it runs back.
+  The check sits 6 in from the avatar's end and 7 up from its bottom, in
+  the new `ChatListTokens.selectedCheck` / `onSelectedCheck`.
+- `ChatListView`: a row's long press takes `PeekTiming.rowHold` (500 ms)
+  for selection, the preview and the lift alike; while selecting, a pinned
+  row lifts and moves among the pinned chats (raised, opaque, the list
+  scrolling at its edges, felt once); one row is pressed at a time, and no
+  row takes a press while the rows slide; a back with chats selected ends
+  the selection.
+
 - A press on a previewed chat's header opens the chat fully, as a tap on
   the card does (no info hook: `onOpenInfo` / `openInfo` are gone). The
   preview ends as the expand starts (`ChatPreviewController.expand` is called when

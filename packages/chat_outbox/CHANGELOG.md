@@ -6,6 +6,14 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a folder's pinned order)
+
+- `PendingActionKind.pinnedOrder` and `ChatAction.pinnedOrder(folder,
+  chats)`: chat-level (put under the host's id for the folder), latest
+  wins, dropped when refused; payload UTF-8 JSON `{"folder", "chats"}`. A
+  record of it is version 4 (`PendingActionRecordCodec.pinnedOrderVersion`);
+  a build that reads up to version 3 refuses it by its version.
+
 ### Added (the chat list's commands in the action log)
 
 - `PendingActionKind.markUnread` and `deleteChat`, chat-level, latest wins,

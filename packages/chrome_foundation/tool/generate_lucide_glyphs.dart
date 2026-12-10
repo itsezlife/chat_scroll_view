@@ -37,9 +37,11 @@ const List<String> icons = [
   'bell-off',
   'bookmark',
   'check',
+  'check-check',
   'circle',
   'circle-check',
   'circle-x',
+  'clock',
   'code',
   'copy',
   'delete',
@@ -80,6 +82,7 @@ const List<String> icons = [
   'sticker',
   'text-cursor',
   'trash-2',
+  'volume-x',
   'x',
 ];
 

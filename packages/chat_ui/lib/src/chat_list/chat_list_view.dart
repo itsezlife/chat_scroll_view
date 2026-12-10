@@ -9,6 +9,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListMotion,
         ChatListPaging,
         ChatListPaging$Failed,
+        ChatListReorder,
         ChatListRow,
         ChatListTapOutcome;
 import 'package:chat_ui/src/chat_list/chat_avatar.dart';
@@ -22,6 +23,8 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
+import 'package:flutter/rendering.dart';
+import 'package:flutter/scheduler.dart' show Ticker;
 import 'package:flutter/widgets.dart';
 import 'package:mpx_core/mpx_core.dart' show PlaybackClock, PlaybackPauseLayer;
 
@@ -57,8 +60,26 @@ typedef ChatDeliveryOf = ChatDeliveryMark? Function(ChatSummary summary);
 /// avatar ([ChatPreviewHit]) shows the chat in a card instead, while
 /// nothing is selected and no open runs; the finger's moves and lift go to
 /// the card (a pull, the pin), and its expand opens the chat under the
-/// controller's guard ([ChatListController.openWith]). A long press is the
-/// card's hold (`PeekTiming.cardHold`) whether it previews or selects.
+/// controller's guard ([ChatListController.openWith]). A long press is a
+/// list row's hold (`PeekTiming.rowHold`, 500 ms: the platform's tap
+/// timeout and long press in a row) whether it previews, selects or lifts.
+///
+/// While chats are selected, a long press on a pinned chat lifts it
+/// ([ChatListController.lift], felt once): the row follows the finger over
+/// the list, opaque and raised, the other pinned chats slide out of its
+/// way ([ChatListMotion]) as it passes their middles, the list scrolls by
+/// itself while the row is held at its top or bottom edge, and the lift
+/// ends where the finger lifts ([ChatListController.drop]: the host's
+/// `onReorderPinned` takes the new order). Only pinned chats lift, and
+/// only among their folder's pinned chats.
+///
+/// One row is pressed at a time: a finger that comes down while another
+/// is on a row presses nothing (no tap, no long press, no preview), and
+/// no row takes a press while the rows slide to a new order.
+///
+/// A back ([ChatListController.back]) with chats selected ends the
+/// selection (each check runs its way out) and the page stays; with none
+/// it is the page's.
 ///
 /// [actionPolicy] names the user's saved chat (its avatar is the bookmark;
 /// its preview offers no mute) and the folders' pin limits (the preview
@@ -161,7 +182,7 @@ final class _ArchiveRowKey {
 }
 
 class _ChatListViewState extends State<ChatListView>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   late final AnimationController _progress = AnimationController(
     vsync: this,
     duration: ChatListMotion.duration,
@@ -176,6 +197,16 @@ class _ChatListViewState extends State<ChatListView>
   bool _pausing = false;
   ChatListMediaWarmup? _warmup;
   (ContentAssetScope, double, int)? _warmupOf;
+
+  // One row pressed at a time, and none while the rows slide.
+  late final _RowPointerGate _gate = _RowPointerGate(
+    busy: () => _motion.moving,
+  );
+
+  // The lifted row, while a pinned chat moves.
+  _Lift? _lift;
+  final GlobalKey _listKey = GlobalKey();
+  late final Ticker _edgeScroll = createTicker(_onEdgeTick);
 
   ChatListDataSource get _data => widget.dataSource;
   ChatListController get _controller => widget.controller;
@@ -201,7 +232,8 @@ class _ChatListViewState extends State<ChatListView>
       ..addFolderListener(_onFolder)
       ..addSelectionListener(_onSelection)
       ..addJumpListener(_onJump)
-      ..addScrollToTopListener(_onTop);
+      ..addScrollToTopListener(_onTop)
+      ..addReorderListener(_onReorder);
   }
 
   void _unfollow(ChatListDataSource data, ChatListController controller) {
@@ -212,7 +244,8 @@ class _ChatListViewState extends State<ChatListView>
       ..removeFolderListener(_onFolder)
       ..removeSelectionListener(_onSelection)
       ..removeJumpListener(_onJump)
-      ..removeScrollToTopListener(_onTop);
+      ..removeScrollToTopListener(_onTop)
+      ..removeReorderListener(_onReorder);
   }
 
   @override
@@ -273,6 +306,8 @@ class _ChatListViewState extends State<ChatListView>
 
   @override
   void dispose() {
+    _edgeScroll.dispose();
+    _controller.cancelLift();
     _warmup?.dispose();
     _setPausing(paused: false);
     _controller.reportScrolling(scrolling: false);
@@ -293,15 +328,49 @@ class _ChatListViewState extends State<ChatListView>
     _folder = _controller.folder;
     final chats = _data.chatsIn(_folder);
     final archive = _showsArchive;
-    _keys = [if (archive) _archiveKey, for (final chat in chats) chat.chat];
+    _keys = [if (archive) _archiveKey, ..._orderOf(chats)];
     _items = {
       if (archive) _archiveKey: _data.chatsIn(ChatFolder.archive),
       for (final chat in chats) chat.chat: chat,
     };
   }
 
+  // The ids of [chats] in order, the pinned ones as a lift has them: the
+  // pinned chats it does not name first (pinned meanwhile), then its order.
+  List<CachedChatId> _orderOf(List<ChatSummary> chats) {
+    final reorder = _controller.reorder;
+    final ids = [for (final chat in chats) chat.chat];
+    if (reorder == null) return ids;
+    final pinned = [
+      for (final chat in chats)
+        if (chat.pinnedRank != null) chat.chat,
+    ];
+    final present = {...pinned};
+    final named = {...reorder.order};
+    return [
+      for (final chat in pinned)
+        if (!named.contains(chat)) chat,
+      for (final chat in reorder.order)
+        if (present.contains(chat)) chat,
+      for (final chat in chats)
+        if (chat.pinnedRank == null) chat.chat,
+    ];
+  }
+
+  // The folder's pinned chats in order.
+  List<CachedChatId> get _pinned => [
+    for (final chat in _data.chatsIn(_folder))
+      if (chat.pinnedRank != null) chat.chat,
+  ];
+
   void _onChats(List<ChatSummary> chats) {
     _controller.retainSelected({for (final chat in chats) chat.chat});
+    // The lifted chat left the folder's pinned chats (unpinned, moved,
+    // deleted elsewhere): it goes back with the rest.
+    if (_controller.reorder case final reorder?
+        when !_pinned.contains(reorder.chat)) {
+      _controller.cancelLift();
+    }
     final oldItems = _items;
     final t = ChatListMotion.curve.transform(_progress.value);
     _take();
@@ -323,6 +392,119 @@ class _ChatListViewState extends State<ChatListView>
   void _onPaging(ChatListPaging _) => setState(() {});
 
   void _onSelection(Set<CachedChatId> _) => setState(() {});
+
+  // The order moved under a lifted chat (or the lift ended): the rows slide
+  // to it as they slide to any new order.
+  void _onReorder(ChatListReorder? reorder) {
+    if (reorder == null) {
+      _lift = null;
+      _edgeScroll.stop();
+    }
+    final oldItems = _items;
+    final t = ChatListMotion.curve.transform(_progress.value);
+    _take();
+    if (_motion.change(_keys, t, itemOf: (key) => oldItems[key]!)) {
+      _progress.forward(from: 0);
+    }
+    setState(() {});
+  }
+
+  // --- Lift ---------------------------------------------------------------
+
+  // A long press on pinned [chat]'s row while selecting, at [global], the
+  // row's top at [rowTop] (global): lifts it, felt once.
+  _RowHoldSession? _startLift(ChatSummary chat, Offset global, double rowTop) {
+    final list = _listKey.currentContext?.findRenderObject();
+    if (list is! RenderBox || !list.hasSize) return null;
+    if (!_controller.lift(chat.chat, _pinned)) return null;
+    unawaited(ChromeHaptics.longPress());
+    final top = list.globalToLocal(Offset(0, rowTop)).dy;
+    setState(() {
+      _lift = _Lift(
+        chat: chat,
+        fingerStart: global.dy,
+        topStart: top,
+        top: top,
+      );
+    });
+    return _LiftSession(this);
+  }
+
+  void _moveLift(Offset global) {
+    final lift = _lift;
+    if (lift == null) return;
+    setState(() => lift.top = lift.topStart + global.dy - lift.fingerStart);
+    _placeLift();
+    _syncEdgeScroll();
+  }
+
+  void _endLift() {
+    _edgeScroll.stop();
+    _controller.drop();
+  }
+
+  // The lifted row's place among the pinned chats: the slot its middle is
+  // over, counted from the first pinned row.
+  void _placeLift() {
+    final lift = _lift;
+    if (lift == null || !_scroll.hasClients) return;
+    final extent = _extent;
+    final middle = _scroll.offset + lift.top + extent / 2 - widget.padding.top;
+    final slot = (middle / extent).floor();
+    final first = _keys.indexWhere((key) => key is CachedChatId);
+    if (first < 0) return;
+    _controller.moveLifted(slot - first);
+  }
+
+  double get _extent => widget.style.extentWith(
+    widget.style.growthFor(
+      MediaQuery.textScalerOf(context),
+      ChromeTypography.of(context),
+    ),
+  );
+
+  // How far into the list's top or bottom edge the lifted row is: the list
+  // scrolls while it is there, faster the deeper it goes.
+  static const double _edge = 48;
+  static const double _edgeSpeed = 12;
+
+  double _edgeDepth() {
+    final lift = _lift;
+    final list = _listKey.currentContext?.findRenderObject();
+    if (lift == null || list is! RenderBox || !list.hasSize) return 0;
+    final top = widget.padding.top + _edge;
+    final bottom = list.size.height - widget.padding.bottom - _edge;
+    if (lift.top < top) return (lift.top - top) / _edge;
+    if (lift.top + _extent > bottom) {
+      return (lift.top + _extent - bottom) / _edge;
+    }
+    return 0;
+  }
+
+  void _syncEdgeScroll() {
+    final deep = _edgeDepth() != 0;
+    if (deep && !_edgeScroll.isActive) {
+      unawaited(_edgeScroll.start());
+    } else if (!deep && _edgeScroll.isActive) {
+      _edgeScroll.stop();
+    }
+  }
+
+  void _onEdgeTick(Duration _) {
+    final depth = _edgeDepth().clamp(-1.0, 1.0);
+    if (depth == 0 || !_scroll.hasClients) {
+      _edgeScroll.stop();
+      return;
+    }
+    final position = _scroll.position;
+    final to = (position.pixels + depth * depth.abs() * _edgeSpeed).clamp(
+      position.minScrollExtent,
+      position.maxScrollExtent,
+    );
+    if (to == position.pixels) return;
+    _scroll.jumpTo(to);
+    _placeLift();
+  }
 
   void _onJump(double pixels) {
     if (_scroll.hasClients) _scroll.jumpTo(pixels);
@@ -375,12 +557,17 @@ class _ChatListViewState extends State<ChatListView>
 
   // A long press on [chat]'s row, [width] wide: its preview when it is on
   // the avatar and a preview may open, else it selects the chat.
-  PeekSession<ChatSummary>? _hold(
+  _RowHoldSession? _hold(
     BuildContext context,
     ChatSummary chat,
     LongPressStartDetails details,
     double width,
+    double rowTop,
   ) {
+    // While selecting, a pinned chat lifts to move; any other flips.
+    if (_controller.selecting && chat.pinnedRank != null) {
+      return _startLift(chat, details.globalPosition, rowTop);
+    }
     final preview = widget.preview;
     final onAvatar = ChatPreviewHit.inAvatarZone(
       details.localPosition,
@@ -403,7 +590,7 @@ class _ChatListViewState extends State<ChatListView>
         .length;
     // The view's own context, not the row's: the menu's work runs after
     // the card leaves, and the row may have moved by then.
-    return preview.show(
+    final peek = preview.show(
       this.context,
       chat: chat,
       actions: preview.menu.actionsOf(
@@ -415,6 +602,10 @@ class _ChatListViewState extends State<ChatListView>
       guard: (open) =>
           _controller.openWith(chat, open) == ChatListTapOutcome.opened,
     );
+    return switch (peek) {
+      final peek? => _PeekHold(peek),
+      null => null,
+    };
   }
 
   Widget _rowOf(
@@ -443,20 +634,25 @@ class _ChatListViewState extends State<ChatListView>
           onTap: onTap,
         );
         return _ChatListRowHold(
-          onHold: (details, width) => _hold(context, chat, details, width),
+          gate: _gate,
+          onHold: (details, width, top) =>
+              _hold(context, chat, details, width, top),
           child: switch (widget.cellBuilder) {
             final build? => build(context, row, onTap, cell),
             null => cell,
           },
         );
       case final List<ChatSummary> archived:
-        return ChatListArchiveCell(
-          chats: archived,
-          now: now,
-          style: widget.style,
-          growth: growth,
-          dateText: widget.dateText,
-          onTap: _controller.openArchive,
+        return _RowPointerGateScope(
+          gate: _gate,
+          child: ChatListArchiveCell(
+            chats: archived,
+            now: now,
+            style: widget.style,
+            growth: growth,
+            dateText: widget.dateText,
+            onTap: _controller.openArchive,
+          ),
         );
       default:
         throw StateError('A chat list row of ${item.runtimeType}');
@@ -481,7 +677,9 @@ class _ChatListViewState extends State<ChatListView>
         return ColoredBox(color: tokens.background, child: empty(context));
       }
     }
-    return ColoredBox(
+    final lift = _lift;
+    final list = ColoredBox(
+      key: _listKey,
       color: tokens.background,
       child: NotificationListener<ScrollNotification>(
         onNotification: _onScrollNotification,
@@ -534,7 +732,11 @@ class _ChatListViewState extends State<ChatListView>
                                     _motion.offsetOf(key, t) * extent,
                                   ),
                                   child: Opacity(
-                                    opacity: _motion.opacityOf(key, t),
+                                    // The lifted chat's slot stays empty:
+                                    // its row is over the list.
+                                    opacity: lift?.chat.chat == key
+                                        ? 0
+                                        : _motion.opacityOf(key, t),
                                     child: _rowOf(
                                       context,
                                       _items[key]!,
@@ -566,7 +768,40 @@ class _ChatListViewState extends State<ChatListView>
         ),
       ),
     );
+    return PopScope<Object?>(
+      canPop: !_controller.selecting,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _controller.back();
+      },
+      child: Stack(
+        children: [
+          Positioned.fill(child: list),
+          if (lift != null)
+            Positioned(
+              left: 0,
+              right: 0,
+              top: lift.top,
+              height: extent,
+              child: IgnorePointer(
+                child: PhysicalModel(
+                  color: tokens.background,
+                  elevation: _liftElevation,
+                  child: _rowOf(
+                    context,
+                    _data.chatOf(lift.chat.chat) ?? lift.chat,
+                    now,
+                    growth,
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
   }
+
+  // The lifted row stands one point over the list, opaque.
+  static const double _liftElevation = 1;
 
   int? _indexOf(Object key) {
     final index = _keys.indexOf(key);
@@ -616,15 +851,139 @@ class _RetryRow extends StatelessWidget {
   }
 }
 
-/// A row's long press, in full: its start (with where on the row) goes to
-/// [onHold], which may open a peek; the finger's moves and lift go to that
-/// peek. Outside the row's cell, so a host's own cell keeps it.
-class _ChatListRowHold extends StatefulWidget {
-  const _ChatListRowHold({required this.onHold, required this.child});
+/// What a row's long press runs until the finger lifts: a peek, or a lifted
+/// chat.
+abstract interface class _RowHoldSession {
+  void update(Offset global);
+  void end();
+}
 
-  final PeekSession<Object>? Function(
+final class _PeekHold implements _RowHoldSession {
+  _PeekHold(this.peek);
+
+  final PeekSession<Object> peek;
+
+  @override
+  void update(Offset global) => peek.update(global);
+
+  @override
+  void end() => peek.end();
+}
+
+final class _LiftSession implements _RowHoldSession {
+  _LiftSession(this.view);
+
+  final _ChatListViewState view;
+
+  @override
+  void update(Offset global) {
+    if (view.mounted) view._moveLift(global);
+  }
+
+  @override
+  void end() {
+    if (view.mounted) view._endLift();
+  }
+}
+
+/// The lifted row: its chat, and where it is drawn over the list.
+final class _Lift {
+  _Lift({
+    required this.chat,
+    required this.fingerStart,
+    required this.topStart,
+    required this.top,
+  });
+
+  final ChatSummary chat;
+  final double fingerStart;
+  final double topStart;
+  double top;
+}
+
+/// One press on the list's rows at a time: the first finger down on a row
+/// owns the rows until it lifts, and a finger that comes down meanwhile on
+/// any row hits nothing there (no tap, no long press). While [busy] (the
+/// rows sliding to a new order) no row takes a press at all.
+final class _RowPointerGate {
+  _RowPointerGate({required this.busy});
+
+  final bool Function() busy;
+  int? _$owner;
+
+  bool admits() => _$owner == null && !busy();
+
+  void down(int pointer) => _$owner ??= pointer;
+
+  void up(int pointer) {
+    if (_$owner == pointer) _$owner = null;
+  }
+}
+
+/// A row under the [gate]: it is hit only while the gate admits a press,
+/// and tells the gate of the presses it takes.
+class _RowPointerGateScope extends SingleChildRenderObjectWidget {
+  const _RowPointerGateScope({required this.gate, required super.child});
+
+  final _RowPointerGate gate;
+
+  @override
+  _RenderRowPointerGate createRenderObject(BuildContext context) =>
+      _RenderRowPointerGate(gate);
+
+  @override
+  void updateRenderObject(
+    BuildContext context,
+    _RenderRowPointerGate renderObject,
+  ) => renderObject.gate = gate;
+}
+
+final class _RenderRowPointerGate extends RenderProxyBox {
+  _RenderRowPointerGate(this.gate);
+
+  _RowPointerGate gate;
+
+  // Hit testing comes before each down is handed out, so a second finger
+  // is turned away here, before any recognizer of the row sees it. The
+  // first finger's later events follow its own hit path.
+  @override
+  bool hitTest(BoxHitTestResult result, {required Offset position}) {
+    if (!gate.admits()) return false;
+    return super.hitTest(result, position: position);
+  }
+
+  @override
+  bool hitTestSelf(Offset position) => true;
+
+  @override
+  void handleEvent(PointerEvent event, BoxHitTestEntry entry) {
+    switch (event) {
+      case PointerDownEvent(:final pointer):
+        gate.down(pointer);
+      case PointerUpEvent(:final pointer) || PointerCancelEvent(:final pointer):
+        gate.up(pointer);
+      default:
+        break;
+    }
+  }
+}
+
+/// A row's long press, in full: its start (with where on the row and the
+/// row's top) goes to [onHold], which may open a peek or lift the chat;
+/// the finger's moves and lift go to that session. Outside the row's cell,
+/// so a host's own cell keeps it. Under the list's pointer [gate].
+class _ChatListRowHold extends StatefulWidget {
+  const _ChatListRowHold({
+    required this.gate,
+    required this.onHold,
+    required this.child,
+  });
+
+  final _RowPointerGate gate;
+  final _RowHoldSession? Function(
     LongPressStartDetails details,
     double width,
+    double rowTop,
   )
   onHold;
   final Widget child;
@@ -634,7 +993,7 @@ class _ChatListRowHold extends StatefulWidget {
 }
 
 class _ChatListRowHoldState extends State<_ChatListRowHold> {
-  PeekSession<Object>? _$peek;
+  _RowHoldSession? _$peek;
 
   @override
   void dispose() {
@@ -645,8 +1004,10 @@ class _ChatListRowHoldState extends State<_ChatListRowHold> {
   }
 
   void _onStart(LongPressStartDetails details) {
-    final width = context.size?.width ?? 0;
-    _$peek = widget.onHold(details, width);
+    final box = context.findRenderObject();
+    if (box is! RenderBox || !box.hasSize) return;
+    final top = box.localToGlobal(Offset.zero).dy;
+    _$peek = widget.onHold(details, box.size.width, top);
   }
 
   void _onMove(LongPressMoveUpdateDetails details) =>
@@ -658,17 +1019,20 @@ class _ChatListRowHoldState extends State<_ChatListRowHold> {
   }
 
   @override
-  Widget build(BuildContext context) => RawGestureDetector(
-    gestures: {
-      LongPressGestureRecognizer:
-          GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
-            () => LongPressGestureRecognizer(duration: PeekTiming.cardHold),
-            (recognizer) => recognizer
-              ..onLongPressStart = _onStart
-              ..onLongPressMoveUpdate = _onMove
-              ..onLongPressEnd = _onEnd,
-          ),
-    },
-    child: widget.child,
+  Widget build(BuildContext context) => _RowPointerGateScope(
+    gate: widget.gate,
+    child: RawGestureDetector(
+      gestures: {
+        LongPressGestureRecognizer:
+            GestureRecognizerFactoryWithHandlers<LongPressGestureRecognizer>(
+              () => LongPressGestureRecognizer(duration: PeekTiming.rowHold),
+              (recognizer) => recognizer
+                ..onLongPressStart = _onStart
+                ..onLongPressMoveUpdate = _onMove
+                ..onLongPressEnd = _onEnd,
+            ),
+      },
+      child: widget.child,
+    ),
   );
 }
