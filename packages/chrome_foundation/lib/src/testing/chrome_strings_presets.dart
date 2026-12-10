@@ -10,6 +10,7 @@ import 'package:chrome_foundation/src/strings/formatting_strings.dart';
 import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
+import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 
 /// English and Russian [ChromeStrings] for tests and demos.
@@ -439,6 +440,49 @@ abstract final class ChromeStringsPresets {
         },
         muteForever: 'Disable',
       ),
+    ),
+    presence: PresenceStrings(
+      typing: _isActing('typing'),
+      recordingVoice: _isActing('recording a voice message'),
+      recordingRound: _isActing('recording a video message'),
+      uploadingPhoto: _isActing('sending a photo', group: 'sending photo'),
+      uploadingVideo: _isActing('sending a video', group: 'sending video'),
+      uploadingFile: _isActing('sending a file', group: 'sending file'),
+      uploadingAudio: _isActing('sending audio'),
+      uploadingRound: _isActing('sending a video', group: 'sending video'),
+      choosingSticker: _isActing('choosing a sticker'),
+      choosingLocation: _isActing(
+        'selecting a location to share',
+        group: 'selecting location to share',
+      ),
+      choosingContact: _isActing(
+        'selecting a contact to share',
+        group: 'selecting contact to share',
+      ),
+      twoTyping: (first, second) => '$first, $second are typing',
+      manyTyping: (first, second, more) =>
+          '$first, $second and $more more are typing',
+      online: 'online',
+      lastSeenAt: (time) => 'last seen at $time',
+      lastSeenYesterdayAt: (time) => 'last seen yesterday at $time',
+      lastSeenDateAt: (date, time) => 'last seen $date at $time',
+      lastSeenRecently: 'last seen recently',
+      lastSeenWithinWeek: 'last seen within a week',
+      lastSeenWithinMonth: 'last seen within a month',
+      lastSeenLongAgo: 'last seen a long time ago',
+      members: _englishMembers,
+      membersOnline: (count, online) =>
+          '${_englishMembers(count)}, $online online',
+      onlineLabel: 'Online',
+      lastSeenPrivacyTitle: 'Last Seen & Online',
+      lastSeenPrivacyQuestion: 'Who can see your Last Seen time?',
+      lastSeenEverybody: 'Everybody',
+      lastSeenMyContacts: 'My Contacts',
+      lastSeenNobody: 'Nobody',
+      lastSeenPrivacyInfo:
+          "You won't see Last Seen and Online statuses for people with whom "
+          "you don't share yours. Approximate last seen will be shown "
+          'instead (recently, within a week, within a month).',
     ),
     semantics: SemanticsStrings(
       panelOpened: 'Panel opened',
@@ -878,6 +922,43 @@ abstract final class ChromeStringsPresets {
         muteForever: 'Выключить',
       ),
     ),
+    presence: PresenceStrings(
+      typing: _acting('печатает'),
+      recordingVoice: _acting('записывает голосовое сообщение'),
+      recordingRound: _acting('записывает видеосообщение'),
+      uploadingPhoto: _acting('отправляет фото'),
+      uploadingVideo: _acting('отправляет видео'),
+      uploadingFile: _acting('отправляет файл'),
+      uploadingAudio: _acting('отправляет аудио'),
+      uploadingRound: _acting('отправляет видеосообщение'),
+      choosingSticker: _acting('выбирает стикер'),
+      choosingLocation: _acting('выбирает место'),
+      choosingContact: _acting('выбирает контакт'),
+      twoTyping: (first, second) => '$first, $second печатают',
+      manyTyping: (first, second, more) =>
+          '$first, $second и ещё $more печатают',
+      online: 'в сети',
+      lastSeenAt: (time) => 'был(а) в $time',
+      lastSeenYesterdayAt: (time) => 'был(а) вчера в $time',
+      lastSeenDateAt: (date, time) => 'был(а) $date в $time',
+      lastSeenRecently: 'был(а) недавно',
+      lastSeenWithinWeek: 'был(а) на этой неделе',
+      lastSeenWithinMonth: 'был(а) в этом месяце',
+      lastSeenLongAgo: 'был(а) давно',
+      members: _russianMembers,
+      membersOnline: (count, online) =>
+          '${_russianMembers(count)}, $online в сети',
+      onlineLabel: 'В сети',
+      lastSeenPrivacyTitle: 'Последняя активность',
+      lastSeenPrivacyQuestion: 'Кто видит время моего последнего входа?',
+      lastSeenEverybody: 'Все',
+      lastSeenMyContacts: 'Мои контакты',
+      lastSeenNobody: 'Никто',
+      lastSeenPrivacyInfo:
+          'Вы не будете видеть время последнего входа и статус «в сети» тех, '
+          'с кем не делитесь своим. Вместо этого будет показано примерное '
+          'время (недавно, на этой неделе, в этом месяце).',
+    ),
     semantics: SemanticsStrings(
       panelOpened: 'Панель открыта',
       panelClosed: 'Панель закрыта',
@@ -997,6 +1078,27 @@ const List<String> _russianShortMonths = [
   'нояб.',
   'дек.',
 ];
+
+// A send action's words: alone in a direct chat, after the actor's name in a
+// group ("Anna is typing"), there in [group]'s wording when it differs
+// ("sending a photo", "Anna is sending photo").
+SendActionWords _isActing(String words, {String? group}) =>
+    (name) => switch (name) {
+      final name? => '$name is ${group ?? words}',
+      null => words,
+    };
+
+// The same, the name right before the words ("Анна печатает").
+SendActionWords _acting(String words) =>
+    (name) => switch (name) {
+      final name? => '$name $words',
+      null => words,
+    };
+
+String _englishMembers(int count) => count == 1 ? '1 member' : '$count members';
+
+String _russianMembers(int count) =>
+    _ru(count, '$count участник', '$count участника', '$count участников');
 
 String _twoDigits(int n) => n.toString().padLeft(2, '0');
 

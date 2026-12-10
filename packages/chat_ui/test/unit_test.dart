@@ -18,6 +18,8 @@ import 'chat_list/chat_list_gestures_test.dart'
     as chat_list_chat_list_gestures_test;
 import 'chat_list/chat_list_media_warmup_test.dart'
     as chat_list_chat_list_media_warmup_test;
+import 'chat_list/chat_list_presence_test.dart'
+    as chat_list_chat_list_presence_test;
 import 'chat_list/chat_list_preview_line_test.dart'
     as chat_list_chat_list_preview_line_test;
 import 'chat_list/chat_list_preview_test.dart'
@@ -46,6 +48,11 @@ import 'media_viewer/scanning_chat_media_history_test.dart'
 import 'open/chat_preview_test.dart' as open_chat_preview_test;
 import 'open/held_open_policy_test.dart' as open_held_open_policy_test;
 import 'open/held_open_test.dart' as open_held_open_test;
+import 'presence/chat_status_subtitle_test.dart'
+    as presence_chat_status_subtitle_test;
+import 'presence/presence_golden_test.dart' as presence_presence_golden_test;
+import 'presence/send_action_indicator_test.dart'
+    as presence_send_action_indicator_test;
 
 void main() {
   group('chat_list_chat_avatar_test', chat_list_chat_avatar_test.main);
@@ -77,6 +84,10 @@ void main() {
   group(
     'chat_list_chat_list_preview_text_test',
     chat_list_chat_list_preview_text_test.main,
+  );
+  group(
+    'chat_list_chat_list_presence_test',
+    chat_list_chat_list_presence_test.main,
   );
   group('chat_list_chat_list_view_test', chat_list_chat_list_view_test.main);
   group(
@@ -118,4 +129,13 @@ void main() {
   group('open_held_open_policy_test', open_held_open_policy_test.main);
   group('open_chat_preview_test', open_chat_preview_test.main);
   group('open_held_open_test', open_held_open_test.main);
+  group(
+    'presence_chat_status_subtitle_test',
+    presence_chat_status_subtitle_test.main,
+  );
+  group('presence_presence_golden_test', presence_presence_golden_test.main);
+  group(
+    'presence_send_action_indicator_test',
+    presence_send_action_indicator_test.main,
+  );
 }

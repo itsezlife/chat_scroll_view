@@ -9,6 +9,7 @@ import 'package:chrome_foundation/src/strings/formatting_strings.dart';
 import 'package:chrome_foundation/src/strings/media_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
+import 'package:chrome_foundation/src/strings/presence_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 import 'package:flutter/widgets.dart';
 
@@ -92,6 +93,10 @@ class ChromeStringsScope extends InheritedWidget {
   /// The chat list strings at [context]; see [of].
   static ChatListStrings chatListOf(BuildContext context) =>
       of(context).chatList;
+
+  /// The presence strings at [context]; see [of].
+  static PresenceStrings presenceOf(BuildContext context) =>
+      of(context).presence;
 
   /// The semantics strings at [context]; see [of].
   static SemanticsStrings semanticsOf(BuildContext context) =>

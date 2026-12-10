@@ -1,6 +1,8 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDeliveryMark;
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
 import 'package:chat_ui/src/chat_list/chat_list_marks.dart';
+import 'package:chat_ui/src/chat_list/chat_list_online_dot.dart';
+import 'package:chat_ui/src/chat_list/chat_list_preview_swap.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -48,6 +50,10 @@ final class ChatListBadges {
 /// mark), the date (with the pinned mark), the delivery mark, the preview
 /// and the badges, laid out by [style] in the chat list tokens' colours.
 ///
+/// Presence shows when told: a send action ([activity]) takes the
+/// preview's place, swapped in and out by [ChatListPreviewSwap]; the online
+/// dot ([online]) sits on the avatar ([ChatListOnlineDot]).
+///
 /// The row is opaque in the list's background and shows the pressed
 /// overlay while held. Assistive technology reads it as one button labelled
 /// [semanticLabel].
@@ -69,6 +75,9 @@ class ChatListCell extends StatefulWidget {
     this.reordering = false,
     this.delivery = ChatDeliveryMark.none,
     this.badges = ChatListBadges.none,
+    this.activity,
+    this.message,
+    this.online,
     this.onTap,
     this.onLongPress,
     super.key,
@@ -113,6 +122,18 @@ class ChatListCell extends StatefulWidget {
 
   /// The badges at the end of the preview line.
   final ChatListBadges badges;
+
+  /// A send action shown in the preview's place (a `ChatActivityText`);
+  /// null for none.
+  final Widget? activity;
+
+  /// The top message's identity, which tells the preview swap that a new
+  /// message ended a send action.
+  final Object? message;
+
+  /// Whether the online dot shows on the avatar; null for a row that never
+  /// shows one.
+  final bool? online;
 
   /// What a tap does; null for a row that does not open.
   final VoidCallback? onTap;
@@ -259,7 +280,13 @@ class _ChatListCellState extends State<ChatListCell>
                     top: (extent - 1 - style.avatarSize) / 2,
                     width: style.avatarSize,
                     height: style.avatarSize,
-                    child: widget.avatar,
+                    child: switch (widget.online) {
+                      final online? => ChatListOnlineDot(
+                        online: online,
+                        child: widget.avatar,
+                      ),
+                      null => widget.avatar,
+                    },
                   ),
                   PositionedDirectional(
                     start: style.textStart,
@@ -323,7 +350,13 @@ class _ChatListCellState extends State<ChatListCell>
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(child: widget.preview),
+                          Expanded(
+                            child: ChatListPreviewSwap(
+                              preview: widget.preview,
+                              activity: widget.activity,
+                              message: widget.message,
+                            ),
+                          ),
                           if (badgeRow.isNotEmpty) ...[
                             // The preview stops 7.33 before the first badge.
                             const SizedBox(width: 7.333),

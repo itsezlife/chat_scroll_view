@@ -4,7 +4,8 @@ import 'package:chrome_foundation/src/palette/chrome_palette.dart';
 import 'package:meta/meta.dart';
 
 /// Colours of the **chat list**: its rows (title, preview, date, delivery
-/// marks), their badges and the avatar placeholders.
+/// marks), their badges, the avatar placeholders, and presence (a send
+/// action's words and indicator, the online dot).
 ///
 /// The row's geometry and typography belong to the chat list's cell style,
 /// not to this group.
@@ -41,7 +42,11 @@ final class ChatListTokens {
     this.savedAvatarBottom = defaultSavedAvatarBottom,
     this.selectedCheck = defaultSelectedCheck,
     this.onSelectedCheck = const Color(0xFFFFFFFF),
-  }) : avatarTops = List.unmodifiable(avatarTops),
+    this.activity = defaultActivity,
+    this.onlineDot = defaultOnlineDot,
+    Color? onlineRing,
+  }) : onlineRing = onlineRing ?? background,
+       avatarTops = List.unmodifiable(avatarTops),
        avatarBottoms = List.unmodifiable(avatarBottoms) {
     if (avatarTops.isEmpty || avatarTops.length != avatarBottoms.length) {
       throw ArgumentError.value(
@@ -83,6 +88,7 @@ final class ChatListTokens {
           archiveAvatar: palette.iconIdle,
           selectedCheck: palette.accent,
           onSelectedCheck: palette.onAccent,
+          activity: palette.accent,
         );
 
   /// The day colours of the Android chat list.
@@ -213,6 +219,23 @@ final class ChatListTokens {
   /// The tick in [selectedCheck].
   final Color onSelectedCheck;
 
+  /// A send action in place of the preview, its indicator and words, and
+  /// the header's subtitle while the peer is online or acting.
+  final Color activity;
+
+  /// The online dot on a direct chat's avatar.
+  final Color onlineDot;
+
+  /// The ring around [onlineDot], cut out of the avatar: the row's
+  /// [background] unless given.
+  final Color onlineRing;
+
+  /// The activity colour by default: the day blue of a row's action line.
+  static const Color defaultActivity = Color(0xFF298ACF);
+
+  /// The online dot by default: green, on every palette.
+  static const Color defaultOnlineDot = Color(0xFF4BCB1C);
+
   /// The selected check's fill by default: green.
   static const Color defaultSelectedCheck = Color(0xFF5EC245);
 
@@ -262,6 +285,9 @@ final class ChatListTokens {
     Color? savedAvatarBottom,
     Color? selectedCheck,
     Color? onSelectedCheck,
+    Color? activity,
+    Color? onlineDot,
+    Color? onlineRing,
   }) => ChatListTokens(
     background: background ?? this.background,
     title: title ?? this.title,
@@ -290,6 +316,9 @@ final class ChatListTokens {
     savedAvatarBottom: savedAvatarBottom ?? this.savedAvatarBottom,
     selectedCheck: selectedCheck ?? this.selectedCheck,
     onSelectedCheck: onSelectedCheck ?? this.onSelectedCheck,
+    activity: activity ?? this.activity,
+    onlineDot: onlineDot ?? this.onlineDot,
+    onlineRing: onlineRing ?? this.onlineRing,
   );
 
   /// Interpolates every field between [a] and [b]; the avatar gradients
@@ -329,6 +358,9 @@ final class ChatListTokens {
       savedAvatarBottom: c(a.savedAvatarBottom, b.savedAvatarBottom),
       selectedCheck: c(a.selectedCheck, b.selectedCheck),
       onSelectedCheck: c(a.onSelectedCheck, b.onSelectedCheck),
+      activity: c(a.activity, b.activity),
+      onlineDot: c(a.onlineDot, b.onlineDot),
+      onlineRing: c(a.onlineRing, b.onlineRing),
     );
   }
 
@@ -360,6 +392,9 @@ final class ChatListTokens {
     savedAvatarBottom,
     selectedCheck,
     onSelectedCheck,
+    activity,
+    onlineDot,
+    onlineRing,
   ];
 
   @override
