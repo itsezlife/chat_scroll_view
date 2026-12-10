@@ -129,6 +129,18 @@ void main() {
           findsOneWidget,
         );
       }
+      // The handle stands on a 24 tall band of the row's background that
+      // fades in over 24 before it and runs to the end edge.
+      final band = find
+          .ancestor(of: handles.first, matching: find.byType(DecoratedBox))
+          .first;
+      final row = find.byKey(ValueKey<Object>(chatId(1)));
+      expect(tester.getSize(band).height, 24);
+      expect(tester.getTopRight(band).dx, tester.getTopRight(row).dx);
+      expect(
+        tester.getTopLeft(handles.first).dx - tester.getTopLeft(band).dx,
+        24,
+      );
       controller.clearSelection();
       await tester.pumpAndSettle();
       expect(handles, findsNothing);

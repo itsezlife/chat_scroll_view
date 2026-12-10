@@ -343,8 +343,9 @@ class _ChatListCellState extends State<ChatListCell>
                   ),
                   if (widget.pinned && style.badges)
                     PositionedDirectional(
-                      // The handle's square 14 from the end edge.
-                      end: 14,
+                      // The fade runs to the end edge; the handle's square
+                      // stands 14 from it.
+                      end: 0,
                       top:
                           style.badgeTop +
                           1 +
@@ -427,8 +428,9 @@ class _FadingOut extends StatelessWidget {
 }
 
 // The reorder handle at the end of the preview line: its 23 square in the
-// pinned mark's colour over a 24 wide fade from clear to the row's
-// background, which hides what of the preview runs under it.
+// pinned mark's colour, 14 from the end edge, over a 24 tall band of the
+// row's background that fades in over 24 before the handle and runs to the
+// end edge, so the preview under it fades out rather than being cut.
 class _ReorderHandle extends StatelessWidget {
   const _ReorderHandle({
     required this.progress,
@@ -440,9 +442,14 @@ class _ReorderHandle extends StatelessWidget {
   final Color color;
   final Color background;
 
+  static const double _fade = 24;
+  static const double _end = 14;
+  static const double _band = 24;
+
   @override
   Widget build(BuildContext context) {
     final rtl = Directionality.of(context) == TextDirection.rtl;
+    const width = _fade + ChatListMarks.reorder + _end;
     return IgnorePointer(
       child: AnimatedBuilder(
         animation: progress,
@@ -450,31 +457,28 @@ class _ReorderHandle extends StatelessWidget {
             ? const SizedBox.shrink()
             : FadeTransition(opacity: progress, child: child),
         child: SizedBox(
-          width: 24 + ChatListMarks.reorder,
-          height: ChatListMarks.reorder,
-          child: Row(
-            children: [
-              SizedBox(
-                width: 24,
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
-                      end: rtl ? Alignment.centerLeft : Alignment.centerRight,
-                      colors: [background.withAlpha(0), background],
-                    ),
-                  ),
-                ),
+          width: width,
+          height: _band,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: rtl ? Alignment.centerRight : Alignment.centerLeft,
+                end: rtl ? Alignment.centerLeft : Alignment.centerRight,
+                colors: [background.withAlpha(0), background],
+                stops: const [0, _fade / width],
               ),
-              ColoredBox(
-                color: background,
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.topStart,
+              child: Padding(
+                padding: const EdgeInsetsDirectional.only(start: _fade),
                 child: ChromeIcon(
                   ChromeIconId.reorder,
                   size: ChatListMarks.reorder,
                   color: color,
                 ),
               ),
-            ],
+            ),
           ),
         ),
       ),
