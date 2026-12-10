@@ -220,6 +220,30 @@ time-window debounce of taps; the open guard (one open at a time) stays
 the tap guard. Deliberate deviation: the reference cancels both presses
 when a second finger lands; here the first press goes on.
 
+### A read inside the chat, in the list at once (amended 2026-12-10)
+
+On a device the list's count dropped seconds after a chat was read and
+closed: the read mark waited out the action log's hold (3 s), the server's
+round trip and the update log's push before `ChatSummary.unreadCount`
+moved. The reference drops the dialog's count on the UI thread right after
+the read, before any request (`MessagesController.markDialogAsRead`,
+`MessagesController.java:14727-14738`: 0 when the read reaches the top
+message, else the count less the messages read, capped by
+`top_message - maxId`; the manual unread mark cleared), and sends the read
+5 s later (`:14838-14861`), at once on pause (`ChatActivity.onPause`,
+`ChatActivity.java:30860-30868`).
+
+Here the chat puts `ChatListLocalChange.readUpTo(upTo, read: ids)` on the
+account's `ChatListLocalChanges` (the list's and the open chats' one
+object) with each read mark it sends. The list shows the server's count
+less the read incoming ids past the server's mark (0 at or past the top
+message); a later read up to adds to the earlier (`over`), a whole read
+from the list stays over it. It goes when the server's mark reaches
+`upTo`, settled or not (a read mark only rises), or as a settled change
+when the server's summary next moves; an older read mark's answer does not
+settle a newer read (the example's action log checks the mark). The chat
+flushes its held read mark when the app hides.
+
 ## Consequences
 
 - `chat_ui` no longer depends on `control` for the chat list (the media

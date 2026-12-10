@@ -15,6 +15,7 @@ import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
@@ -263,9 +264,13 @@ void main() {
     ValueListenable<double> bottomPadding() => tester
         .widget<ChatScrollView>(find.byType(ChatScrollView))
         .bottomPadding!;
-    // The rows reach the card's bottom edge: no room kept for a composer.
-    expect(bottomPadding().value, 0);
-    expect(gapInCard, moreOrLessEquals(0, epsilon: 0.5));
+    // No room kept for a composer: the newest row sits the preview's gap
+    // over the card's bottom edge.
+    expect(bottomPadding().value, ChatViewportInsets.previewGap);
+    expect(
+      gapInCard,
+      moreOrLessEquals(ChatViewportInsets.previewGap, epsilon: 0.5),
+    );
     expect(find.byKey(ChatHeader.backKey), findsNothing);
 
     await tester.tapAt(card.center);
@@ -279,7 +284,10 @@ void main() {
     final snapped = newestBottom();
     expect(
       860 - snapped,
-      moreOrLessEquals(gapInCard + bottomPadding().value, epsilon: 1),
+      moreOrLessEquals(
+        gapInCard - ChatViewportInsets.previewGap + bottomPadding().value,
+        epsilon: 1,
+      ),
     );
     await tester.pump(const Duration(milliseconds: 1));
     expect(newestBottom(), moreOrLessEquals(snapped, epsilon: 0.5));

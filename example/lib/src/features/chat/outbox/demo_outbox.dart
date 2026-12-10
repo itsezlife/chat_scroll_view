@@ -583,6 +583,18 @@ final class DemoOutboxChat {
   /// The server id of the message at local id [id].
   int serverIdOf(int id) => _$serverIds[id] ?? id;
 
+  /// The local id a read mark at the server's [serverId] names: the row of
+  /// that message, else the newest row of a stored message before it, else
+  /// [serverId] itself (the shipped history sits at the server's ids).
+  int rowOfReadMark(int serverId) {
+    if (_$localIds[serverId] case final row?) return row;
+    int? row;
+    for (final MapEntry(key: server, value: local) in _$localIds.entries) {
+      if (server <= serverId && (row == null || local > row)) row = local;
+    }
+    return row ?? serverId;
+  }
+
   /// The chat's id strategy, made for the outbox on the chat's first send
   /// (the source is attached by then): the demo's own ids, or the backend's
   /// for a chat bound to it, whose rows sit at the ids the backend gives

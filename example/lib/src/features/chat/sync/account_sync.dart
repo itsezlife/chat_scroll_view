@@ -1,6 +1,12 @@
 import 'dart:async';
 
 import 'package:chat_outbox/chat_outbox.dart' show ChatOutbox, OutgoingReceipts;
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show
+        ChatListLocalChange$Read,
+        ChatListLocalChange$ReadUpTo,
+        ChatListLocalChanges,
+        ChatListLocalSlot;
 import 'package:chat_scroll_view_example/src/common/utils/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/demo_update_log.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
@@ -11,8 +17,10 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 
 /// The account kept current by account sync: the [engine] over a server's
 /// update log ([SyncSource]: the demo server's [log], or the backend's) and
-/// the app database's account cache, the headless [chatList], and the
-/// outbox's [receipts] (echoes, the second check).
+/// the app database's account cache, the headless [chatList], the user's
+/// changes to it the server has not confirmed ([localChanges]: the chat
+/// list's and an open chat's reads), and the outbox's [receipts] (echoes,
+/// the second check).
 ///
 /// The host's inputs to the engine are fed here: the app's visibility
 /// (`AppLifecycleListener`) is the engine's foreground; the live feed's
@@ -76,6 +84,12 @@ final class AccountSync {
   /// The chat list, headless.
   late final ChatList chatList;
 
+  /// The user's changes to the chat list the server has not confirmed,
+  /// shown over [chatList] at once: the list's commands put theirs, and an
+  /// open chat puts each read it makes, so the list's count drops as the
+  /// chat reads, before the read mark reaches the server.
+  final ChatListLocalChanges localChanges = ChatListLocalChanges();
+
   /// The server's receipts of the user's messages.
   late final OutgoingReceipts receipts;
 
@@ -111,6 +125,31 @@ final class AccountSync {
           _ => null,
         },
       );
+
+  /// The read mark of [chatId] as far as this device knows (a server
+  /// message id): the server's, or a read made here it has not confirmed
+  /// yet ([localChanges]); null while the list has no summary of it.
+  int? readMarkOf(String chatId) {
+    final summary = [
+      for (final summary in summaries.value)
+        if (summary.chat.value == chatId) summary,
+    ].firstOrNull;
+    if (summary == null) return null;
+    return switch (localChanges.changeOf(
+      summary.chat,
+      ChatListLocalSlot.read,
+    )) {
+      ChatListLocalChange$ReadUpTo(:final upTo)
+          when upTo > summary.readInboxMaxId =>
+        upTo,
+      // Read from the list: up to its top message.
+      ChatListLocalChange$Read() => switch (summary.topMessage?.id) {
+        final top? when top > summary.readInboxMaxId => top,
+        _ => summary.readInboxMaxId,
+      },
+      _ => summary.readInboxMaxId,
+    };
+  }
 
   /// Whether [sendWhileAway] can act: the source is the demo server's log.
   bool get canSendWhileAway => log != null;
@@ -177,6 +216,7 @@ final class AccountSync {
     _$stopReceipts();
     receipts.dispose();
     chatList.dispose();
+    localChanges.dispose();
     engine.dispose();
   }
 }

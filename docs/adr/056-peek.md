@@ -325,6 +325,29 @@ reference does not show. Traced again:
 
 The back from the expand's start and the rest of the second pass stand.
 
+## Amendment (2026-12-10, fourth pass): the list's own gap under the rows
+
+The third pass put the newest row on the card's bottom edge. On a device
+it read as too tight. Traced once more, the list's bottom padding is
+`checkUi_chatListViewPaddings` (`ChatActivity.java:12527-12545`):
+`blurredViewBottomOffset + dp(9 + 7) + inputIslandHeightCurrent +
+bottom tabs + the bottom inset`. The blur offset cancels (the list is
+measured taller by it, `:19143-19149`); in preview the island is 0 (the
+enter view `INVISIBLE` hides the input container, `:7896-7899`, `:8101`,
+so `calculateInputIslandHeight` multiplies by a visibility of 0,
+`:47089-47112`); the preview's container passes consumed insets to the
+fragment (`ActionBarLayout.java:2136`, `:3688-3693`), so the inset is 0.
+What stays is `dp(16)`.
+
+| Item | Reference | Here |
+| --- | --- | --- |
+| Under the newest row in a preview | 16 dp of list padding, no island, no inset | `ChatViewportInsets.previewGap` (16): the bottom inset while the composer is not shown; the expand still reserves the composer's room in the snap's frame, the rows keeping their distance to the band's edge |
+
+The chat in preview reads nothing; expanded, it reads the rows on screen
+as an open does (the passes made in the card wrote nothing and are not
+counted), and a scroll the reader could not see (the card's, the expand's
+shift) is not reading.
+
 ## Related
 
 - [ADR 054](054-chrome-menu-family.md), [ADR 044](044-content-library-packs-and-preview.md),

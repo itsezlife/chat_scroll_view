@@ -106,9 +106,15 @@ class ChatListScreen extends StatefulWidget {
     this.unsentWasSent,
     this.unsentChanges,
     this.actionLog,
+    this.localChanges,
     this.peeks,
     super.key,
   });
+
+  /// The user's changes to [chatList] the server has not confirmed, shared
+  /// with the chats it opens (each puts the reads it makes); null keeps
+  /// the list's own.
+  final ChatListLocalChanges? localChanges;
 
   /// The app's peeks (one at a time, the one blur setting); null gives the
   /// list its own.
@@ -250,8 +256,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
   SyncChatListDataSource? _data;
   ChatListController? _controller;
 
-  /// The user's changes shown before the server has them.
-  final ChatListLocalChanges _local = ChatListLocalChanges();
+  /// The user's changes shown before the server has them: the account's
+  /// (an open chat's reads among them), else the list's own.
+  late final ChatListLocalChanges _local =
+      widget.localChanges ?? (_ownLocal = ChatListLocalChanges());
+  ChatListLocalChanges? _ownLocal;
 
   /// The commands on whole chats; null without an action log.
   ChatListCommands? _commands;
@@ -348,7 +357,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     _ownPeeks?.dispose();
     _controller?.dispose();
     _data?.dispose();
-    _local.dispose();
+    _ownLocal?.dispose();
     _opens.dispose();
     super.dispose();
   }

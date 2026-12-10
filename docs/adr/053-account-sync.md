@@ -476,3 +476,22 @@ reconnect backoff, the web's check period up to 15 s).
 The rejected "watchdog timer in the engine" stands: the engine still does not
 poll. The probe belongs to the link, runs only while the link is down and the
 device has a network, and stops at the first answer.
+
+## Amendment (2026-12-10): a chat reads what was on screen
+
+On a device a chat on account sync was read whole as it opened, its new
+messages below the fold too. The chat opened with no read mark (only the
+backend's chat asked its server for one), so the page-down seeded its
+baseline with the newest message, and the screen sent that baseline as the
+read mark. The reference reads only rows on screen: in
+`ChatActivity.updateMessagesVisiblePart` the max id among unread incoming
+rows inside the list's clip (`ChatActivity.java:16609-16656`,
+`:16681`, `:16872-16892`), only `!firstLoading && !paused &&
+!inPreviewMode` (`:17218`).
+
+| Item | Before | Now |
+| --- | --- | --- |
+| The mark a chat opens at | the backend's call only | the account's (`ChatSummary.readInboxMaxId`, with a read of this device not confirmed yet over it), mapped to the chat's rows; the backend's call first for its chat |
+| The baseline the chat opens with | sent as a read mark | never sent: only a move past it (rows seen) is a read |
+| A chat whose mark is unknown | read whole | reads nothing it has not shown |
+| The read gate opening (expand, the app shown) | reads up to the baseline | reads the rows on screen as an open does |

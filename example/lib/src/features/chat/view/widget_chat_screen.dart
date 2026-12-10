@@ -103,6 +103,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
     show
         AppliedEdit,
+        CachedChatId,
         ChatCorrelation,
         ChatDiagnostics,
         ChatEventCategory,
@@ -569,6 +570,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         _readGate.appShown = false;
         _readingPosition?.flush();
         _inputSet?.flushDraft();
+        // A read mark still held in the action log's delay goes now, as
+        // the app may not come back.
+        if (_dataSource is BackendChatDataSource || _onAccountSync) {
+          _outboxChat?.flushActions();
+        }
       },
       // What shows now is seen: the gate opens and the read mark catches
       // up with it.
@@ -730,7 +736,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   // the card's bounce: the composer's room is reserved in that frame and
   // the chat relayouts as the full chat at once; nothing settles after.
   // Its rows keep their distance to the band's bottom edge, which moves up
-  // from the card's edge to the composer's top, as a list laid out from its
+  // from the preview's gap over the card's edge to the composer's top
+  // (`ChatViewportInsets.previewGap`), as a list laid out from its
   // bottom does when its box grows and its bottom padding with it: at the
   // tail the viewport keeps them there itself; off it, the box's growth is
   // scrolled back ([PreviewExpandShift]).
@@ -1281,19 +1288,28 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         unawaited(_input.bindDrafts(widget.dependencies.drafts, key));
       }
 
-      // Only the server-backed source persists read state; the bundled
-      // sources open without a stored last-read.
-      // A read mark of this device the server has not confirmed yet
-      // counts over the server's.
+      // The chat opens at the read mark: the server's (the backend's own
+      // call, or the account's chat list), with a read mark of this device
+      // the server has not confirmed yet over it. A chat with no known mark
+      // (the bundled sources off account sync, a thread the account's list
+      // does not have) opens without one and reads nothing it has not
+      // shown.
+      final account = switch (widget.dependencies.accountSync) {
+        final sync? when _onAccountSync => sync.readMarkOf(widget.chatId),
+        _ => null,
+      };
       final lastRead = switch (backend) {
-        final BackendChatDataSource source => switch ((
-          await _readMarkOf(source),
+        final BackendChatDataSource source => _later(
+          _later(await _readMarkOf(source), account),
+          outboxChat.pendingReadMark,
+        ),
+        _ when _onAccountSync => switch (_later(
+          account,
           outboxChat.pendingReadMark,
         )) {
-          (final server?, final pending?) => math.max(server, pending),
-          (final server, final pending) => server ?? pending,
+          final mark? => outboxChat.rowOfReadMark(mark),
+          null => null,
         },
-        CommentsDataSource() => null,
         _ => null,
       };
       final centerBands = widget.dependencies.centerBands;
@@ -1388,10 +1404,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _search?.dispose();
       _search = ChatSearchController(dataSource: backend);
       final newest = backend.newestKnownId;
+      // The baseline the chat opens with is where its reads start from,
+      // not a read itself.
+      _readSent = null;
       _pillLastSeenBaseline.value =
           lastRead != null && newest != null && lastRead < newest
           ? lastRead
           : null;
+      _readSent = _pillLastSeenBaseline.value;
       _unreadBoundary?.dispose();
       final boundary = _unreadBoundary = UnreadBoundaryController(
         dataSource: backend,
@@ -1511,26 +1531,84 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     }
   }
 
+  static int? _later(int? a, int? b) => switch ((a, b)) {
+    (final a?, final b?) => math.max(a, b),
+    (final a, final b) => a ?? b,
+  };
+
+  /// The most rows one read counts off the chat list's unread count.
+  static const int _readCountSpan = 4096;
+
+  /// The row up to which the chat has sent its read mark, or the baseline
+  /// it opened with (the read mark it opened at, or what the page-down
+  /// seeded as seen when none was known): only a move past it is a read.
+  int? _readSent;
+
   // The server-backed chat keeps the read mark: each move goes to the
   // action log, which holds a burst for a moment, sends the highest, and
   // keeps it across a lost connection or a restart.
   //
   // A chat on account sync puts its read mark at the server's id of the
-  // newest message read. Read marks move only while the chat can be seen:
-  // the app shown, the chat's page on top, not a preview ([ChatReadGate]).
+  // newest message read, and the chat list shows the read at once (the
+  // account's local changes), before the server has it. Read marks move
+  // only while the chat can be seen: the app shown, the chat's page on top,
+  // not a preview ([ChatReadGate]), and only up to rows the reader has seen
+  // (the page-down's baseline follows the rows on screen). The baseline
+  // the chat opens with is not a read: an unknown read mark is seeded with
+  // the newest message as seen for the page-down's count, and sending it
+  // would read the whole chat at its open.
   void _onPillBaselineChanged() {
     if (!mounted) return;
     final baseline = _pillLastSeenBaseline.value;
-    if (baseline == null || _dataSource?.newestKnownId == null) return;
-    if (!_readGate.value) return;
-    switch ((_dataSource, _outboxChat)) {
-      case (BackendChatDataSource(), final chat?):
-        chat.markRead(baseline);
-      case (_, final chat?) when _onAccountSync:
-        chat.markRead(chat.serverReadMarkAt(baseline));
-      case _:
-        break;
+    if (baseline == null) {
+      _readSent = null;
+      return;
     }
+    final sent = _readSent;
+    if (sent == null) {
+      _readSent = baseline;
+      return;
+    }
+    if (baseline <= sent || _dataSource?.newestKnownId == null) return;
+    if (!_readGate.value) return;
+    final (upTo, read) = switch ((_dataSource, _outboxChat)) {
+      (BackendChatDataSource(), _?) => (
+        baseline,
+        _readIncoming(sent, baseline, serverIdOf: (id) => id),
+      ),
+      (_, final chat?) when _onAccountSync => (
+        chat.serverReadMarkAt(baseline),
+        _readIncoming(sent, baseline, serverIdOf: chat.serverIdOf),
+      ),
+      _ => (null, const <int>{}),
+    };
+    if (upTo == null) return;
+    _readSent = baseline;
+    _outboxChat?.markRead(upTo);
+    widget.dependencies.accountSync?.localChanges.put(
+      CachedChatId(widget.chatId),
+      ChatListLocalChange.readUpTo(upTo, read: read),
+    );
+  }
+
+  // The server ids of the incoming messages among the rows after [from] up
+  // to [to] the chat holds: what a read from [from] to [to] took off the
+  // chat's unread count.
+  Set<int> _readIncoming(
+    int from,
+    int to, {
+    required int Function(int id) serverIdOf,
+  }) {
+    final source = _dataSource;
+    if (source == null) return const {};
+    // A read that jumps far (to the tail of a long backlog) counts the
+    // rows it can hold; the server's count corrects the rest.
+    return {
+      for (var id = math.max(from + 1, to - _readCountSpan); id <= to; id++)
+        if (source.getMessage(id) case final message?
+            when !_isSelfMessage(message))
+          serverIdOf(id),
+    };
   }
 
   // Account sync could not list what changed in the chat: the boundary
@@ -2436,7 +2514,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         // the part of the band the occupancy has not covered.
         // In a preview the composer is laid out offstage (not painted, no
         // input, no focus, no tickers) and the viewport keeps no room for
-        // it: its extent is known, so the expand reserves its true room in
+        // it (only the preview's gap): its extent is known, so the expand
+        // reserves its true room in
         // the frame the card snaps, and no row moves a frame later.
         Positioned(
           left: 0,

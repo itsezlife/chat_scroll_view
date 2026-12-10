@@ -1,6 +1,7 @@
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatFolder, ChatSummary, ChatTopMessage;
-import 'package:flutter/foundation.dart' show ChangeNotifier, listEquals;
+import 'package:flutter/foundation.dart'
+    show ChangeNotifier, listEquals, setEquals;
 import 'package:meta/meta.dart';
 
 /// Which part of a chat's summary a [ChatListLocalChange] sets: one change
@@ -31,6 +32,12 @@ sealed class ChatListLocalChange {
   /// Read: nothing unread, no mention, not marked unread.
   const factory ChatListLocalChange.read() = ChatListLocalChange$Read;
 
+  /// Read up to [upTo], the message id the chat's read mark names, from
+  /// inside the chat: [read] are the incoming messages read on the way
+  /// (their ids), so the count drops by those the server still counts.
+  const factory ChatListLocalChange.readUpTo(int upTo, {Set<int> read}) =
+      ChatListLocalChange$ReadUpTo;
+
   /// Marked unread by hand.
   const factory ChatListLocalChange.markedUnread() =
       ChatListLocalChange$MarkedUnread;
@@ -55,6 +62,11 @@ sealed class ChatListLocalChange {
 
   /// Whether [summary] (the server's; null for none) shows it already.
   bool agrees(ChatSummary? summary);
+
+  /// The change [ChatListLocalChanges.put] keeps when this one comes over
+  /// [previous], the change of the same chat and slot before it; null
+  /// keeps this one alone (it replaces [previous]).
+  ChatListLocalChange? over(ChatListLocalChange previous) => null;
 }
 
 /// See [ChatListLocalChange.read].
@@ -77,6 +89,89 @@ final class ChatListLocalChange$Read extends ChatListLocalChange {
 
   @override
   String toString() => 'ChatListLocalChange.read';
+}
+
+/// See [ChatListLocalChange.readUpTo].
+///
+/// | The server's summary | Shown |
+/// | --- | --- |
+/// | its read mark at or past [upTo] | the server's (the change agrees) |
+/// | its top message at or below [upTo] | nothing unread, no mention |
+/// | else | its count less the [read] ids past its read mark, never below 0; no more mentions than that |
+///
+/// Either way the mark is raised to [upTo] and a manual unread mark is
+/// cleared. It goes once the server's mark reaches [upTo], settled or not
+/// (a read mark only rises). Put over another read up to, the two add up (the higher mark,
+/// both sets of ids); put over a whole read, the whole read stays.
+final class ChatListLocalChange$ReadUpTo extends ChatListLocalChange {
+  /// See [ChatListLocalChange.readUpTo].
+  const ChatListLocalChange$ReadUpTo(this.upTo, {this.read = const {}})
+    : super._();
+
+  /// The id the read mark names.
+  final int upTo;
+
+  /// The incoming messages read (their ids).
+  final Set<int> read;
+
+  @override
+  ChatListLocalSlot get slot => ChatListLocalSlot.read;
+
+  @override
+  bool agrees(ChatSummary? summary) =>
+      summary != null && summary.readInboxMaxId >= upTo;
+
+  @override
+  ChatListLocalChange? over(ChatListLocalChange previous) => switch (previous) {
+    ChatListLocalChange$Read() => previous,
+    ChatListLocalChange$ReadUpTo(upTo: final before, read: final earlier) =>
+      ChatListLocalChange$ReadUpTo(
+        upTo > before ? upTo : before,
+        read: {...earlier, ...read},
+      ),
+    _ => null,
+  };
+
+  /// [summary] as this read shows it: its counts and marks the server's,
+  /// [top] the server's top message (by default [summary]'s; a message on
+  /// its way shown over it is not the server's).
+  ChatSummary applyTo(ChatSummary summary, {ChatTopMessage? top}) {
+    if (agrees(summary)) return summary;
+    final unread = switch (top ?? summary.topMessage) {
+      final top? when top.id <= upTo => 0,
+      _ => () {
+        final mark = summary.readInboxMaxId;
+        final seen = read.where((id) => id > mark).length;
+        return summary.unreadCount > seen ? summary.unreadCount - seen : 0;
+      }(),
+    };
+    return summary.copyWith(
+      unreadCount: unread,
+      unreadMentions: summary.unreadMentions < unread
+          ? summary.unreadMentions
+          : unread,
+      unreadReactions: unread == 0 ? 0 : null,
+      markedUnread: false,
+      readInboxMaxId: upTo,
+    );
+  }
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatListLocalChange$ReadUpTo &&
+      other.upTo == upTo &&
+      setEquals(other.read, read);
+
+  @override
+  int get hashCode => Object.hash(
+    ChatListLocalChange$ReadUpTo,
+    upTo,
+    Object.hashAllUnordered(read),
+  );
+
+  @override
+  String toString() =>
+      'ChatListLocalChange.readUpTo($upTo, ${read.length} read)';
 }
 
 /// See [ChatListLocalChange.markedUnread].
@@ -207,7 +302,7 @@ final class ChatListLocalChange$Removed extends ChatListLocalChange {
 ///
 /// | Trigger | Change |
 /// | --- | --- |
-/// | [put] | shown over the server's summary from now on; a change of the same chat and [ChatListLocalSlot] before it is replaced |
+/// | [put] | shown over the server's summary from now on; a change of the same chat and [ChatListLocalSlot] before it is replaced (a read up to adds to an earlier read up to, see [ChatListLocalChange.over]) |
 /// | [settle], applied, the server's summary agrees already | gone: the server's summary shows it |
 /// | [settle], applied, not yet | kept until the server's summary of the chat next changes (the log bringing the change, or a newer one from elsewhere) |
 /// | [settle], not applied (refused, dropped) | gone: the server's summary shows again |
@@ -246,9 +341,22 @@ final class ChatListLocalChanges extends ChangeNotifier {
   ChatListLocalChange? changeOf(CachedChatId chat, ChatListLocalSlot slot) =>
       _$entries[(chat, slot)]?.change;
 
-  /// Shows [change] of [chat] from now on.
+  /// Shows [change] of [chat] from now on, in place of the change of the
+  /// same slot before it, or added to it ([ChatListLocalChange.over]: a
+  /// read up to a newer message over a read up to an older one).
   void put(CachedChatId chat, ChatListLocalChange change) {
-    _$entries[(chat, change.slot)] = _Entry(change, _$sequence++);
+    final key = (chat, change.slot);
+    final shown = switch (_$entries[key]) {
+      final entry? => change.over(entry.change) ?? change,
+      null => change,
+    };
+    if (_$entries[key] case _Entry(
+      change: final before,
+      settledOver: null,
+    ) when before == shown) {
+      return;
+    }
+    _$entries[key] = _Entry(shown, _$sequence++);
     notifyListeners();
   }
 
@@ -340,6 +448,12 @@ final class ChatListLocalChanges extends ChangeNotifier {
     final byChat = {for (final summary in server) summary.chat: summary};
     _$server = byChat;
     _$entries.removeWhere((key, entry) {
+      // A read mark only rises: once the server's reaches a read up to,
+      // nothing can take it back, settled or not.
+      if (entry.change case final ChatListLocalChange$ReadUpTo read
+          when read.agrees(byChat[key.$1])) {
+        return true;
+      }
       final settled = entry.settledOver;
       if (settled == null) return false;
       final now = byChat[key.$1];
@@ -452,6 +566,9 @@ final class ChatListLocalChanges extends ChangeNotifier {
                 ? top
                 : result.readInboxMaxId,
           );
+        case ChatListLocalChange$ReadUpTo():
+          // The server's top message, not one on its way shown over it.
+          result = change.applyTo(result, top: summary.topMessage);
         case ChatListLocalChange$MarkedUnread():
           result = result.copyWith(markedUnread: true);
         case ChatListLocalChange$Pinned(:final pinned):

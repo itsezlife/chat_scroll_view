@@ -286,7 +286,9 @@ class _ChatScrollToBottomButtonState extends State<ChatScrollToBottomButton> {
   }
 
   // Back in view: what shows now is seen. At the tail that is the newest
-  // message; elsewhere the rows on screen, as a scroll would read them.
+  // message; elsewhere the rows on screen, as a scroll would read them, or,
+  // before any scroll (a preview expanded, a chat opened while hidden), as
+  // the open reads them: its pass ran while nothing could be read.
   void _onReadingChanged() {
     if (!mounted || !_isReading) return;
     if (_stableAtTail) {
@@ -295,7 +297,15 @@ class _ChatScrollToBottomButtonState extends State<ChatScrollToBottomButton> {
       }
       return;
     }
-    _onVisibleRangeChanged();
+    if (_scrollReadingEnabled) {
+      _onVisibleRangeChanged();
+      return;
+    }
+    if (widget.controller.visibleRange.value == null) return;
+    // The passes made while hidden wrote nothing: they count for nothing.
+    _resetProgressiveReadTracking();
+    _pendingInitialViewportReadSync = true;
+    _completeInitialViewportReadSync();
   }
 
   int? get _baseline =>
@@ -339,7 +349,10 @@ class _ChatScrollToBottomButtonState extends State<ChatScrollToBottomButton> {
       case ChatUserDragStart():
         // Drag cancels an in-flight animateTo — do not latch stable-at-tail on
         // the subsequent ChatAnimateEnd unless layout later reports tail.
-        _scrollReadingEnabled = true;
+        // A scroll the reader cannot see (a preview's, the app hidden) is
+        // no reading: the rows it passes are read as the open reads them
+        // once the chat is seen.
+        if (_isReading) _scrollReadingEnabled = true;
         _pendingInitialViewportReadSync = false;
         if (_pendingTapDismiss) {
           _pendingTapDismiss = false;
@@ -352,7 +365,7 @@ class _ChatScrollToBottomButtonState extends State<ChatScrollToBottomButton> {
       case ChatUserDragEnd():
       case ChatFlingStart():
       case ChatProgrammaticScroll():
-        _scrollReadingEnabled = true;
+        if (_isReading) _scrollReadingEnabled = true;
         _pendingInitialViewportReadSync = false;
         _tailArrivalIntent = true;
         _syncReadProgressFromViewport();

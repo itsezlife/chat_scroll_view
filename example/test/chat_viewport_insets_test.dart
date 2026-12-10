@@ -31,16 +31,21 @@ void main() {
   });
 
   group('bottom', () {
-    test('without a composer (a preview) it keeps no room at all: no '
-        'composer, no safe band, no occupancy; showing the composer brings '
-        'its whole room back at once', () {
+    test('without a composer (a preview) it keeps only the preview\'s gap: '
+        'no composer, no safe band, no occupancy; showing the composer '
+        'brings its whole room back at once', () {
       extent.value = 64;
       insets
         ..setSafeBottom(20)
         ..setComposerShown(shown: false);
-      expect(insets.bottomPadding.value, 0);
+      expect(insets.bottomPadding.value, ChatViewportInsets.previewGap);
+      expect(ChatViewportInsets.previewGap, 16);
       occupancy.value = const PanelOccupancy(bottom: 300);
-      expect(insets.bottomPadding.value, 0, reason: 'no keyboard in a preview');
+      expect(
+        insets.bottomPadding.value,
+        ChatViewportInsets.previewGap,
+        reason: 'no keyboard in a preview',
+      );
       occupancy.value = PanelOccupancy.zero;
       insets.setComposerShown(shown: true);
       expect(insets.bottomPadding.value, 84);
