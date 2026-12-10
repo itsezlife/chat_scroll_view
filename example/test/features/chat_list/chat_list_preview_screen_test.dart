@@ -1,5 +1,6 @@
 /// The chat preview from the app's chat list: a long press on a row's
-/// avatar shows the real chat screen in a card (no composer), its menu
+/// avatar shows the real chat screen in a card (no composer, no room kept
+/// for one), its menu
 /// under it; a row closes the card and does its command with its notice on
 /// the list; a tap on the card opens the same chat screen fully, its state
 /// kept (the reparent), with the composer back; the saved chat's avatar.
@@ -235,9 +236,11 @@ void main() {
     expect(find.byType(ChatListScreen), findsOneWidget);
   });
 
-  testWidgets('the expand: the rows go down with the card\'s edge in the '
-      'frame it snaps, the back and the composer come with them, and '
-      'nothing moves after the bounce', (tester) async {
+  testWidgets('the card keeps no composer room; the expand: the composer\'s '
+      'room and the back come in the frame the card snaps, the rows move '
+      'over it in that frame, and nothing moves after the bounce', (
+    tester,
+  ) async {
     await pumpList(tester);
     await preview(tester, 'ada');
 
@@ -260,25 +263,26 @@ void main() {
     ValueListenable<double> bottomPadding() => tester
         .widget<ChatScrollView>(find.byType(ChatScrollView))
         .bottomPadding!;
-    final previewBottom = bottomPadding().value;
+    // The rows reach the card's bottom edge: no room kept for a composer.
+    expect(bottomPadding().value, 0);
+    expect(gapInCard, moreOrLessEquals(0, epsilon: 0.5));
     expect(find.byKey(ChatHeader.backKey), findsNothing);
 
     await tester.tapAt(card.center);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 1));
     // The frame the card snaps to the window: the back and the composer
-    // are there, the rows already over the composer, as far from the
-    // band's edge as they were from the card's.
+    // are there, the composer's room reserved, the rows already over it,
+    // as far from the band's edge as they were from the card's.
     expect(find.byKey(ChatHeader.backKey), findsOneWidget);
     expect(find.byType(ComposerView), findsOneWidget);
+    expect(bottomPadding().value, greaterThan(0));
     final snapped = newestBottom();
     expect(
       860 - snapped,
-      moreOrLessEquals(
-        gapInCard - previewBottom + bottomPadding().value,
-        epsilon: 1,
-      ),
+      moreOrLessEquals(gapInCard + bottomPadding().value, epsilon: 1),
     );
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(newestBottom(), moreOrLessEquals(snapped, epsilon: 0.5));
 
     // Through the bounce (200 ms) and long after it: the rows stay put
     // (measured with the bounce back at 1).

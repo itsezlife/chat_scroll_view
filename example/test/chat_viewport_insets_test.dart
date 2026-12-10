@@ -31,27 +31,19 @@ void main() {
   });
 
   group('bottom', () {
-    test('without a composer (a preview) it keeps the room of the composer and '
-        'the safe band, no occupancy: showing the composer moves nothing', () {
+    test('without a composer (a preview) it keeps no room at all: no '
+        'composer, no safe band, no occupancy; showing the composer brings '
+        'its whole room back at once', () {
       extent.value = 64;
       insets
         ..setSafeBottom(20)
         ..setComposerShown(shown: false);
-      expect(insets.bottomPadding.value, 84);
+      expect(insets.bottomPadding.value, 0);
       occupancy.value = const PanelOccupancy(bottom: 300);
-      expect(
-        insets.bottomPadding.value,
-        84,
-        reason: 'no keyboard in a preview',
-      );
+      expect(insets.bottomPadding.value, 0, reason: 'no keyboard in a preview');
       occupancy.value = PanelOccupancy.zero;
       insets.setComposerShown(shown: true);
       expect(insets.bottomPadding.value, 84);
-    });
-
-    test('a preview before the composer ever published: the seed', () {
-      insets.setComposerShown(shown: false);
-      expect(insets.bottomPadding.value, ChatViewportInsets.composerSeed);
     });
 
     test('the scroll of the expand off the tail is the growth of the box', () {
