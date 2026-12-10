@@ -451,12 +451,14 @@ void main() {
       await runLong(tester);
 
       expect(find.text(strings.progressMessage), findsOneWidget);
-      expect(find.byType(LinearProgressIndicator), findsOneWidget);
-      expectChromeText(tester, within: find.byType(AlertDialog));
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.text('0%'), findsNothing);
+      expect(find.textContaining('%'), findsOneWidget);
+      expectChromeText(tester, within: find.byType(ChromeAlert));
 
       await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ChromeAlert), findsNothing);
     });
 
     testWidgets('a burst of taps on cancel cancels once and leaves the chat', (
@@ -475,7 +477,7 @@ void main() {
       final results = await ended(tester, job);
 
       expect(results.single, const SaveResult.cancelled());
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ChromeAlert), findsNothing);
       expect(find.text('chat'), findsOneWidget);
       expect(diagnostics.whereOp(ChatSaveOp.feedbackCancelled), hasLength(1));
       expect(shownMessage(), isNull);
@@ -488,7 +490,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(await ended(tester, job), [const SaveResult.cancelled()]);
-      expect(find.byType(AlertDialog), findsNothing);
+      expect(find.byType(ChromeAlert), findsNothing);
       expect(find.text('chat'), findsOneWidget);
     });
   });

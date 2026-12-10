@@ -6,6 +6,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (boxes with content)
+
+- `ChromeBox`: the box's face (palette surface, 12 round, shadow) for any
+  box on a `ChromeBoxLayer`.
+- `ChromeAlert.content` (any widget under the message, scrolling when the
+  room is short), an optional `confirm` (an alert with one action), and
+  `ChromeAlert.open` (an alert box with its own result and an optional
+  fixed barrier).
+- `ChromeBoxLayer` keeps its box above the keyboard.
+
 ### Added (the chat list's marks and hold)
 
 - Stock icon ids `pinned` (a filled, tilted pin: a mark beside small

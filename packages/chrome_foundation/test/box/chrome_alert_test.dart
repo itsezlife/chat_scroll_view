@@ -145,6 +145,66 @@ void main() {
     expect(await answer, (confirmed: false, checked: true));
   });
 
+  testWidgets('open: a content slot, a cancel alone, a barrier that stays, '
+      'a result of its own', (tester) async {
+    await pumpHost(tester);
+    final answer = ChromeAlert.open<String>(
+      host,
+      barrierDismissible: false,
+      builder: (context) => ChromeAlert(
+        title: 'Saving',
+        message: 'Wait',
+        content: const Text('40%'),
+        cancel: 'Stop',
+        onAnswer: (_) => Navigator.of(context).pop('stopped'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expectChromeText(tester, within: find.byType(ChromeAlert));
+    expect(find.text('40%'), findsOneWidget);
+    expect(find.byKey(const ValueKey('chrome-alert-confirm')), findsNothing);
+
+    await tester.tapAt(const Offset(2, 2));
+    await tester.pumpAndSettle();
+    expect(find.byType(ChromeAlert), findsOneWidget);
+
+    await tester.tap(find.text('Stop'));
+    await tester.pumpAndSettle();
+    expect(await answer, 'stopped');
+  });
+
+  testWidgets('content taller than the room scrolls between title and '
+      'actions', (tester) async {
+    await pumpHost(tester);
+    ChromeAlert.show(
+      host,
+      title: 'T',
+      confirm: 'OK',
+      cancel: 'Cancel',
+    ).ignore();
+    await tester.pumpAndSettle();
+    Navigator.of(host).pop();
+    await tester.pumpAndSettle();
+    ChromeAlert.open<void>(
+      host,
+      builder: (context) => ChromeAlert(
+        title: 'Details',
+        confirm: 'Copy',
+        cancel: 'Close',
+        onAnswer: (_) {},
+        content: const SizedBox(height: 3000, child: Text('long')),
+      ),
+    ).ignore();
+    await tester.pumpAndSettle();
+    expect(tester.takeException(), isNull);
+    expect(
+      tester.getRect(find.byType(ChromeAlert)).height,
+      lessThanOrEqualTo(tester.view.physicalSize.height),
+    );
+    expect(find.text('Copy'), findsOneWidget);
+    expect(find.byType(SingleChildScrollView), findsOneWidget);
+  });
+
   testWidgets('actions too wide for one row stack, each across the alert, '
       'the confirming one on top', (tester) async {
     await pumpHost(tester);

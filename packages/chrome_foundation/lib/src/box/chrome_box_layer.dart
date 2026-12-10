@@ -248,22 +248,27 @@ final class ChromeBoxLayer extends PopupRoute<Object?> {
     // it is up shows over it, not on the screen under its barrier.
     child: ValueListenableBuilder(
       valueListenable: _boxes,
-      builder: (context, boxes, _) => Center(
-        child: Stack(
-          alignment: Alignment.center,
-          children: [
-            for (final (index, box) in boxes.indexed)
-              Visibility(
-                key: ObjectKey(box),
-                visible: index == boxes.length - 1,
-                maintainState: true,
-                child: _BoxScope(
-                  layer: this,
-                  box: box,
-                  child: Builder(builder: box.builder),
+      // A box with a field stays above the keyboard.
+      builder: (context, boxes, _) => AnimatedPadding(
+        duration: transitionDuration,
+        padding: MediaQuery.viewInsetsOf(context),
+        child: Center(
+          child: Stack(
+            alignment: Alignment.center,
+            children: [
+              for (final (index, box) in boxes.indexed)
+                Visibility(
+                  key: ObjectKey(box),
+                  visible: index == boxes.length - 1,
+                  maintainState: true,
+                  child: _BoxScope(
+                    layer: this,
+                    box: box,
+                    child: Builder(builder: box.builder),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     ),

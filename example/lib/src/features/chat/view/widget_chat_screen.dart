@@ -1965,7 +1965,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _ => (panel.clearRecentsTitle, panel.clearRecentsMessage),
     };
     // Under a pointer the question is a box on a layer of its own, as a pack
-    // removal's is; on touch the platform's dialog.
+    // removal's is; on touch the chrome alert.
     if (AppPlatformPolicy.current().asksInBoxes) {
       return ChatConfirmBox.open(
         context,
@@ -1977,22 +1977,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         ),
       );
     }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: Text(title),
-        content: Text(message),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(panel.cancelAction),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: Text(panel.clearAction),
-          ),
-        ],
-      ),
+    final confirmed = await ChromeAlert.show(
+      context,
+      title: title,
+      message: message,
+      confirm: panel.clearAction,
+      cancel: panel.cancelAction,
     );
     return confirmed ?? false;
   }
