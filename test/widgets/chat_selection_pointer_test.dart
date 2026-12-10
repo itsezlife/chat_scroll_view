@@ -380,4 +380,109 @@ void main() {
       },
     );
   });
+
+  group('a second finger during a press', () {
+    const count = 32;
+    const first = count - 1;
+    const second = count - 3;
+
+    Future<ChatSelectionController> pumpChat(WidgetTester tester) async {
+      final controller = ChatScrollController()..jumpTo(first);
+      final selection = ChatSelectionController();
+      addTearDown(controller.dispose);
+      addTearDown(selection.dispose);
+      await tester.pumpWidget(
+        _harness(
+          dataSource: _LoadedSource([for (var i = 0; i < count; i++) _msg(i)]),
+          controller: controller,
+          selection: selection,
+        ),
+      );
+      await tester.pump();
+      return selection;
+    }
+
+    testWidgets('the first finger keeps its long-press', (tester) async {
+      final selection = await pumpChat(tester);
+
+      final a = await tester.startGesture(
+        tester.getCenter(find.text('msg-$first')),
+      );
+      await tester.pump(const Duration(milliseconds: 100));
+      final b = await tester.startGesture(
+        tester.getCenter(find.text('msg-$second')),
+        pointer: 7,
+      );
+      await tester.pump(kLongPressTimeout);
+      await tester.pump(kLongPressTimeout);
+      await a.up();
+      await b.up();
+      await tester.pumpAndSettle();
+
+      expect(selection.selectedIds, {first});
+    });
+
+    testWidgets('the first finger keeps its tap in selection mode', (
+      tester,
+    ) async {
+      final selection = await pumpChat(tester);
+      selection.startSelection(count - 2);
+      await tester.pump();
+
+      final a = await tester.startGesture(
+        tester.getCenter(find.text('msg-$first')),
+      );
+      final b = await tester.startGesture(
+        tester.getCenter(find.text('msg-$second')),
+        pointer: 7,
+      );
+      await a.up();
+      await b.up();
+      await tester.pumpAndSettle();
+
+      expect(selection.selectedIds, {count - 2, first});
+    });
+
+    testWidgets('the second finger starts no selection of its own', (
+      tester,
+    ) async {
+      final selection = await pumpChat(tester);
+
+      final a = await tester.startGesture(
+        tester.getCenter(find.text('msg-$first')),
+      );
+      final b = await tester.startGesture(
+        tester.getCenter(find.text('msg-$second')),
+        pointer: 7,
+      );
+      await tester.pump(const Duration(milliseconds: 50));
+      await a.up();
+      await tester.pump(kLongPressTimeout);
+      await tester.pump(kLongPressTimeout);
+      await b.up();
+      await tester.pumpAndSettle();
+
+      expect(selection.isSelectionMode, isFalse);
+      expect(selection.selectedIds, isEmpty);
+    });
+
+    testWidgets('a new press after both lift works as usual', (tester) async {
+      final selection = await pumpChat(tester);
+
+      final a = await tester.startGesture(
+        tester.getCenter(find.text('msg-$first')),
+      );
+      final b = await tester.startGesture(
+        tester.getCenter(find.text('msg-$second')),
+        pointer: 7,
+      );
+      await a.up();
+      await b.up();
+      await tester.pumpAndSettle();
+
+      await tester.longPress(find.text('msg-$second'));
+      await tester.pumpAndSettle();
+      expect(selection.selectedIds, {second});
+    });
+  });
 }

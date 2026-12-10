@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/demo_photos.dart
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart'
@@ -245,6 +246,23 @@ void main() {
   });
 
   group("the demo chat's open window", () {
+    testWidgets('a read left pending in fake time holds up no later read', (
+      tester,
+    ) async {
+      addTearDown(rootBundle.clear);
+      // Started in the widget test's fake async: the manifest is decoded on
+      // another isolate, and that answer is never delivered here.
+      unawaited(CommentsDataSource.readManifest());
+
+      final manifest = await tester.runAsync(
+        () => CommentsDataSource.readManifest().timeout(
+          const Duration(seconds: 5),
+        ),
+      );
+
+      expect(manifest?.totalMessages, greaterThan(0));
+    });
+
     test('is read at once, and the first fetch after it is answered '
         'without the simulated latency; a later one waits for it', () async {
       final source = await CommentsDataSource.load(
