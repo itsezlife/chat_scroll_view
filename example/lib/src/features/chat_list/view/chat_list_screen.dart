@@ -468,12 +468,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
         ),
         title: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
-          // The count rolls as it changes; it shows still as the selection
-          // starts (this bar is built anew then).
-          child: ChromeRollingText(
+          // The count rolls digit by digit as it changes, down as it grows
+          // and up as it shrinks; it shows still as the selection starts
+          // (this bar is built anew then).
+          child: ChromeNumberText(
             key: ChatListScreen.selectedCountKey,
-            text: '${selected.length}',
-            split: ChromeRollingSplit.words,
+            number: selected.length,
             style: titleStyle,
           ),
         ),
