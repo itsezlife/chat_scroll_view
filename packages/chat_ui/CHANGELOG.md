@@ -2,6 +2,16 @@
 
 ## [Unreleased]
 
+- A dropped pinned row glides from where the finger left it into its
+  slot over 250 ms (`ChatListView.dropSettle`, `dropSettleCurve`: slow at
+  both ends) instead of snapping; no row lifts until it is home.
+- The pinned chat's date pill shows the filled `ChromeIconId.pinned` mark
+  (14 square, 4 in from the pill's start) instead of the outlined pin.
+- While the list is selecting, each pinned row shows its reorder handle
+  (`ChromeIconId.reorder`, 23 square, 14 from the end edge, over a 24 wide
+  fade to the row's background) in place of its badges: the handle fades
+  in over 170 ms as the badges fade out, and back as the selection ends
+  (`ChatListCell.reordering`, `ChatListRowCell.reordering`).
 - **BREAKING**: `ChatListMark` and `ChatListMarkKind` are gone. A row's
   marks (muted, pin, clock, check, two checks, archive) are stock chrome
   icons (`ChromeIconId.muted`, `pin`, `sending`, `sent`, `read`,

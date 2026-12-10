@@ -4,17 +4,21 @@ import 'package:chrome_foundation/chrome_foundation.dart' show ChromeIconId;
 import 'package:flutter/widgets.dart';
 
 /// The drawn sizes of a chat list row's marks, each a stock chrome icon
-/// ([ChromeIconId.muted], [ChromeIconId.pin], [ChromeIconId.sending],
-/// [ChromeIconId.sent], [ChromeIconId.read], [ChromeIconId.archive]) whose
-/// box is the row's mark square plus the glyph's inset (a stock glyph
-/// draws within 20 of its 24 box): every mark is one glyph of one fill, so
-/// no two strokes of it overlap into a darker spot.
+/// ([ChromeIconId.muted], [ChromeIconId.pinned], [ChromeIconId.reorder],
+/// [ChromeIconId.sending], [ChromeIconId.sent], [ChromeIconId.read],
+/// [ChromeIconId.archive]). A font glyph's box is the row's mark square
+/// plus the glyph's inset (a font glyph draws within 20 of its 24 box); a
+/// filled mark (pinned, reorder) fills its box. Every mark is one glyph of
+/// one fill, so no two strokes of it overlap into a darker spot.
 abstract final class ChatListMarks {
   /// The muted speaker after the title: a 12 square, a 14 box.
   static const double muted = 14;
 
-  /// The pin in the date's pill: a 14 square, a 16 box.
-  static const double pin = 16;
+  /// The pinned mark in the date's pill: a filled 14 square, its own box.
+  static const double pin = 14;
+
+  /// The reorder handle of a pinned chat while selecting: a 23 square.
+  static const double reorder = 23;
 
   /// The clock of a message on its way: a 12 square, a 14 box.
   static const double clock = 14;

@@ -9,6 +9,7 @@ import 'package:panel_presentation/panel_presentation.dart';
 ///
 /// ```text
 /// bottomPadding = composer extent + max(safe bottom, occupancy.bottom)
+///                 (0 while the composer is not shown: a preview)
 /// inlineEnd     = presentation occupancy.inlineEnd   // applied in layout
 /// topPadding    = safe top + header bar
 /// ```
@@ -107,12 +108,13 @@ final class ChatViewportInsets {
     _publishTop();
   }
 
-  /// Whether the chat shows its composer. A chat in preview builds none,
-  /// yet the viewport keeps the composer's room (its extent, the
-  /// [composerSeed] before it has one, and the safe band), as a chat whose
-  /// composer is laid out but hidden: the expand then shows the composer
-  /// in that room and moves no row over it. No occupancy counts while it is
-  /// hidden (no keyboard or panel opens in a preview).
+  /// Whether the chat shows its composer. A chat in preview builds none and
+  /// keeps no room for it: no composer extent, no safe band (the card ends
+  /// above the window's bottom) and no occupancy (no keyboard or panel
+  /// opens in a preview), so its rows reach the card's bottom edge. Shown
+  /// again (the expand's start), the composer's room comes back at once,
+  /// in the frame the card snaps to the window, and the rows move up over
+  /// it in that frame.
   void setComposerShown({required bool shown}) {
     if (_composerShown == shown) return;
     _composerShown = shown;
@@ -139,22 +141,22 @@ final class ChatViewportInsets {
     final extent = _composerExtent.value;
     final occupancy = _occupancy.value;
     final composer = extent > 0 ? extent : composerSeed;
-    final chrome = _composerShown
+    _bottomPadding.value = _composerShown
         ? composer + math.max(_safeBottom, occupancy.bottom)
-        : composer + _safeBottom;
-    _bottomPadding.value = chrome;
+        : 0;
     _inlineEnd.value = occupancy.inlineEnd;
   }
 }
 
 /// How far a chat that was a preview scrolls, off its tail, as it becomes
 /// the full chat, so that its rows keep their distance to the bottom of
-/// the band over the composer.
+/// the band: the card's edge in the preview (no composer room there), the
+/// composer's top once expanded.
 ///
-/// The card the chat stood in snaps to the window, and the chat relayouts
-/// at once (a list laid out from its bottom, as the chat's messages are):
-/// its rows go with the box's bottom edge, under the card's bounce, and
-/// nothing settles after. The viewport keeps its rows against the band's
+/// The card the chat stood in snaps to the window, the composer's room is
+/// reserved in that frame, and the chat relayouts at once (a list laid out
+/// from its bottom, as the chat's messages are): its rows go up with the
+/// band's bottom edge, under the card's bounce, and nothing settles after. The viewport keeps its rows against the band's
 /// bottom edge at the tail itself; elsewhere it keeps them against its top
 /// and moves them with a change of the bottom inset, so the box's growth
 /// is scrolled back by hand: older content goes down by as much as the box

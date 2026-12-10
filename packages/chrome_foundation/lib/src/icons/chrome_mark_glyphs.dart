@@ -1,0 +1,101 @@
+import 'dart:math' as math;
+import 'dart:ui';
+
+/// The pinned mark: a filled pin tilted towards its head, drawn as one
+/// filled outline, so no part of it overlaps another into a darker spot.
+///
+/// A mark rather than an action: it sits at the size of a line of small
+/// text (a list row's date), where an outlined pin reads as thin lines. The
+/// action of pinning keeps the outlined `ChromeIconId.pin`.
+abstract final class ChromePinnedGlyph {
+  // The outline on a 42 grid, clockwise from the head's top corner, each
+  // corner with its rounding radius: the head, the body under it, the
+  // needle, the wing.
+  static const List<(Offset, double)> _corners = [
+    (Offset(27, 6.4), 2.6),
+    (Offset(35.8, 15.2), 2.6),
+    (Offset(29.6, 21.6), 1.2),
+    (Offset(26, 34.4), 1.6),
+    (Offset(19.5, 27.8), 1),
+    (Offset(7.8, 34.4), 1.4),
+    (Offset(14.2, 23.2), 1),
+    (Offset(7.2, 15.8), 1.8),
+    (Offset(20, 12.2), 1.2),
+  ];
+
+  static const double _grid = 42;
+
+  static Path? _outline;
+
+  /// The outline on the 42 grid, each corner rounded through a quadratic
+  /// curve from a point [radius] back along one edge to a point as far
+  /// along the next.
+  static Path _build() {
+    final path = Path();
+    for (var i = 0; i < _corners.length; i++) {
+      final (corner, radius) = _corners[i];
+      final previous = _corners[(i - 1) % _corners.length].$1;
+      final next = _corners[(i + 1) % _corners.length].$1;
+      final from = _towards(corner, previous, radius);
+      final to = _towards(corner, next, radius);
+      if (i == 0) {
+        path.moveTo(from.dx, from.dy);
+      } else {
+        path.lineTo(from.dx, from.dy);
+      }
+      path.quadraticBezierTo(corner.dx, corner.dy, to.dx, to.dy);
+    }
+    return path..close();
+  }
+
+  // The point [distance] from [a] towards [b], at most halfway.
+  static Offset _towards(Offset a, Offset b, double distance) {
+    final edge = b - a;
+    final length = edge.distance;
+    return a + edge * (math.min(distance, length / 2) / length);
+  }
+
+  /// Paints the mark in [color], filling `Offset.zero & size`'s square.
+  static void paint(Canvas canvas, Size size, Color color) {
+    final outline = _outline ??= _build();
+    final scale = size.shortestSide / _grid;
+    canvas
+      ..save()
+      ..translate(
+        (size.width - _grid * scale) / 2,
+        (size.height - _grid * scale) / 2,
+      )
+      ..scale(scale)
+      ..drawPath(outline, Paint()..color = color)
+      ..restore();
+  }
+}
+
+/// The reorder handle: two bars, one over the other, as one filled path of
+/// two shapes that never touch.
+///
+/// The bars are 16 of the box's 23 wide and 2 tall, 4 apart, centred.
+abstract final class ChromeReorderGlyph {
+  static const double _grid = 23;
+
+  static Path? _outline;
+
+  static Path _build() => Path()
+    ..addRect(const Rect.fromLTWH(3.5, 8, 16, 2))
+    ..addRect(const Rect.fromLTWH(3.5, 14, 16, 2));
+
+  /// Paints the handle in [color], filling `Offset.zero & size`'s square.
+  static void paint(Canvas canvas, Size size, Color color) {
+    final outline = _outline ??= _build();
+    final scale = size.shortestSide / _grid;
+    canvas
+      ..save()
+      ..translate(
+        (size.width - _grid * scale) / 2,
+        (size.height - _grid * scale) / 2,
+      )
+      ..scale(scale)
+      ..drawPath(outline, Paint()..color = color)
+      ..restore();
+  }
+}

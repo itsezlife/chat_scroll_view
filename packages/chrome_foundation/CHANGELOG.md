@@ -8,6 +8,11 @@ package is pre-1.0.
 
 ### Added (the chat list's marks and hold)
 
+- Stock icon ids `pinned` (a filled, tilted pin: a mark beside small
+  text, where an outlined pin reads as thin lines) and `reorder` (two
+  bars, a row's drag handle), each one filled path of its own
+  (`ChromePinnedGlyph`, `ChromeReorderGlyph`), listed in
+  `ChromeIconId.markIds`; they cross-fade into other icons, never morph.
 - Stock icon ids `sending` (Lucide `clock`), `sent` (`check`, the
   confirm's glyph), `read` (`check-check`) and `muted` (`volume-x`); the
   font is subset again with them (`tool/lucide`).

@@ -96,6 +96,44 @@ void main() {
   });
 
   group('moving pinned chats', () {
+    testWidgets('while selecting, each pinned row shows its handle, faded '
+        'in over 170 ms; the end of the selection fades it out', (
+      tester,
+    ) async {
+      final (_, controller, _) = await pump(tester);
+      final handles = find.byWidgetPredicate(
+        (widget) => widget is ChromeIcon && widget.id == ChromeIconId.reorder,
+      );
+      expect(handles, findsNothing);
+      await tester.longPress(find.text('Chat 4'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 85));
+      expect(handles, findsNWidgets(3));
+      double opacityOf(Finder handle) => tester
+          .widget<FadeTransition>(
+            find
+                .ancestor(of: handle, matching: find.byType(FadeTransition))
+                .first,
+          )
+          .opacity
+          .value;
+      expect(opacityOf(handles.first), moreOrLessEquals(0.5, epsilon: 0.1));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(opacityOf(handles.first), 1);
+      for (final n in [1, 2, 3]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey<Object>(chatId(n))),
+            matching: handles,
+          ),
+          findsOneWidget,
+        );
+      }
+      controller.clearSelection();
+      await tester.pumpAndSettle();
+      expect(handles, findsNothing);
+    });
+
     testWidgets('only a pinned row lifts, and only while selecting; felt '
         'once', (tester) async {
       final felt = feel(tester);
@@ -158,6 +196,44 @@ void main() {
       ]);
       expect(commands.orders, hasLength(1));
       expect(controller.selecting, isTrue, reason: 'the selection stays');
+    });
+
+    testWidgets('a dropped row glides into its slot over 250 ms, slow at '
+        'both ends', (tester) async {
+      final (_, controller, _) = await pump(tester);
+      await select(tester, 4);
+      final extent = extentOf(tester);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Chat 1')),
+      );
+      await tester.pump(PeekTiming.rowHold);
+      await tester.pump();
+      // Down a row and a half: its middle past the third slot's top, so it
+      // takes the third slot and is dropped half a row above it.
+      for (var i = 0; i < 3; i++) {
+        await gesture.moveBy(Offset(0, extent / 2));
+        await tester.pump();
+      }
+      final lifted = find.ancestor(
+        of: find.text('Chat 1'),
+        matching: find.byType(PhysicalModel),
+      );
+      final slotTop = tester
+          .getTopLeft(find.byKey(ValueKey<Object>(chatId(1))))
+          .dy;
+      final droppedTop = tester.getTopLeft(lifted).dy;
+      expect(droppedTop - slotTop, moreOrLessEquals(-extent / 2, epsilon: 1));
+      await gesture.up();
+      await tester.pump();
+      expect(controller.reorder, isNull);
+      await tester.pump(const Duration(milliseconds: 125));
+      // Halfway in time, halfway in place (the curve is symmetric).
+      expect(
+        tester.getTopLeft(lifted).dy - slotTop,
+        moreOrLessEquals(-extent / 4, epsilon: 1),
+      );
+      await tester.pump(const Duration(milliseconds: 130));
+      expect(lifted, findsNothing, reason: 'the slot shows the row again');
     });
 
     testWidgets('a cancelled lift restores the order; nothing is written', (
@@ -390,7 +466,7 @@ void main() {
     }
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is ChromeIcon && widget.id == ChromeIconId.pin,
+        (widget) => widget is ChromeIcon && widget.id == ChromeIconId.pinned,
       ),
       findsNWidgets(3),
     );

@@ -1,3 +1,5 @@
+import 'dart:ui';
+
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -21,10 +23,11 @@ void main() {
     test('the stock icons are font glyphs, so any two can morph', () {
       final glyphs = [
         for (final id in ChromeIconId.stockIds)
-          switch (registry.painterFor(id)) {
-            ChromeIconPainter$Font(:final icon, turn: 0, scale: 1) => icon,
-            _ => fail('${id.value} is not an upright, unscaled font glyph'),
-          },
+          if (!ChromeIconId.markIds.contains(id))
+            switch (registry.painterFor(id)) {
+              ChromeIconPainter$Font(:final icon, turn: 0, scale: 1) => icon,
+              _ => fail('${id.value} is not an upright, unscaled font glyph'),
+            },
       ];
       // One glyph per id, but for the sent mark, which is the confirm's
       // check by meaning.
@@ -36,6 +39,40 @@ void main() {
       expect(glyphs.map((g) => (g.fontFamily, g.fontPackage)).toSet(), {
         ('Lucide', 'chrome_foundation'),
       });
+    });
+  });
+
+  group('filled marks', () {
+    test('the marks paint one filled path each, within their box', () {
+      for (final id in ChromeIconId.markIds) {
+        final painter = ChromeIconRegistry.stock.painterFor(id);
+        if (painter case ChromeIconPainter$Paint(:final paint)) {
+          final recorder = PictureRecorder();
+          final canvas = _CountingCanvas(Canvas(recorder));
+          paint(canvas, const Size.square(14), const Color(0xFF000000));
+          recorder.endRecording().dispose();
+          expect(canvas.paths, hasLength(1), reason: id.value);
+          final bounds = canvas.paths.single;
+          expect(
+            const Rect.fromLTWH(
+                  0,
+                  0,
+                  14,
+                  14,
+                ).inflate(0.01).contains(bounds.topLeft) &&
+                const Rect.fromLTWH(
+                  0,
+                  0,
+                  14,
+                  14,
+                ).inflate(0.01).contains(bounds.bottomRight),
+            isTrue,
+            reason: '${id.value} at $bounds',
+          );
+        } else {
+          fail('${id.value} is not a painted mark');
+        }
+      }
     });
   });
 
@@ -97,4 +134,49 @@ void main() {
       expect(() => ChromeIconId(''), throwsAssertionError);
     });
   });
+}
+
+// Records each drawn path's bounds in canvas units, after the transform.
+final class _CountingCanvas implements Canvas {
+  _CountingCanvas(this._inner);
+
+  final Canvas _inner;
+  final List<Rect> paths = [];
+  Matrix4 _transform = Matrix4.identity();
+  final List<Matrix4> _saved = [];
+
+  @override
+  void save() {
+    _saved.add(_transform.clone());
+    _inner.save();
+  }
+
+  @override
+  void restore() {
+    _transform = _saved.removeLast();
+    _inner.restore();
+  }
+
+  @override
+  void translate(double dx, double dy) {
+    _transform = _transform.clone()..translateByDouble(dx, dy, 0, 1);
+    _inner.translate(dx, dy);
+  }
+
+  @override
+  void scale(double sx, [double? sy]) {
+    _transform = _transform.clone()..scaleByDouble(sx, sy ?? sx, 1, 1);
+    _inner.scale(sx, sy);
+  }
+
+  @override
+  void drawPath(Path path, Paint paint) {
+    expect(paint.style, PaintingStyle.fill);
+    paths.add(MatrixUtils.transformRect(_transform, path.getBounds()));
+    _inner.drawPath(path, paint);
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) =>
+      fail('a mark draws only paths: ${invocation.memberName}');
 }

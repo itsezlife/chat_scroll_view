@@ -170,6 +170,12 @@ class ChatListView extends StatefulWidget {
   /// chats and the controller opens it.
   final bool archiveRow;
 
+  /// How long a dropped pinned row takes to glide into its slot: 250 ms.
+  static const Duration dropSettle = Duration(milliseconds: 250);
+
+  /// The dropped row's glide: slow at both ends.
+  static const Curve dropSettleCurve = Curves.easeInOutSine;
+
   @override
   State<ChatListView> createState() => _ChatListViewState();
 }
@@ -207,6 +213,12 @@ class _ChatListViewState extends State<ChatListView>
   _Lift? _lift;
   final GlobalKey _listKey = GlobalKey();
   late final Ticker _edgeScroll = createTicker(_onEdgeTick);
+
+  // The dropped row's way back into its slot.
+  late final AnimationController _settle = AnimationController(
+    vsync: this,
+    duration: ChatListView.dropSettle,
+  )..addStatusListener(_onSettled);
 
   ChatListDataSource get _data => widget.dataSource;
   ChatListController get _controller => widget.controller;
@@ -307,6 +319,7 @@ class _ChatListViewState extends State<ChatListView>
   @override
   void dispose() {
     _edgeScroll.dispose();
+    _settle.dispose();
     _controller.cancelLift();
     _warmup?.dispose();
     _setPausing(paused: false);
@@ -397,8 +410,8 @@ class _ChatListViewState extends State<ChatListView>
   // to it as they slide to any new order.
   void _onReorder(ChatListReorder? reorder) {
     if (reorder == null) {
-      _lift = null;
       _edgeScroll.stop();
+      _settleLift();
     }
     final oldItems = _items;
     final t = ChatListMotion.curve.transform(_progress.value);
@@ -411,11 +424,44 @@ class _ChatListViewState extends State<ChatListView>
 
   // --- Lift ---------------------------------------------------------------
 
+  // The lift ended: the row glides from where the finger left it into its
+  // chat's slot, then the slot shows it. A chat no longer in the list ends
+  // the lift at once.
+  void _settleLift() {
+    final lift = _lift;
+    if (lift == null || lift.settling) return;
+    final index = _keys.indexOf(lift.chat.chat);
+    if (index < 0 || !_scroll.hasClients) {
+      _lift = null;
+      return;
+    }
+    lift
+      ..settleFrom = lift.top
+      ..settleTo = widget.padding.top + index * _extent - _scroll.offset;
+    _settle.forward(from: 0);
+  }
+
+  void _onSettled(AnimationStatus status) {
+    if (status != AnimationStatus.completed || !mounted) return;
+    setState(() => _lift = null);
+  }
+
+  // Where the lifted row is drawn, over the list's top.
+  double _liftTop(_Lift lift) => switch (lift) {
+    _Lift(settling: true, :final settleFrom, :final settleTo) =>
+      settleFrom! +
+          (settleTo! - settleFrom) *
+              ChatListView.dropSettleCurve.transform(_settle.value),
+    _ => lift.top,
+  };
+
   // A long press on pinned [chat]'s row while selecting, at [global], the
   // row's top at [rowTop] (global): lifts it, felt once.
   _RowHoldSession? _startLift(ChatSummary chat, Offset global, double rowTop) {
     final list = _listKey.currentContext?.findRenderObject();
     if (list is! RenderBox || !list.hasSize) return null;
+    // One lift at a time: a dropped row still gliding home is not lifted.
+    if (_lift != null) return null;
     if (!_controller.lift(chat.chat, _pinned)) return null;
     unawaited(ChromeHaptics.longPress());
     final top = list.globalToLocal(Offset(0, rowTop)).dy;
@@ -432,7 +478,7 @@ class _ChatListViewState extends State<ChatListView>
 
   void _moveLift(Offset global) {
     final lift = _lift;
-    if (lift == null) return;
+    if (lift == null || lift.settling) return;
     setState(() => lift.top = lift.topStart + global.dy - lift.fingerStart);
     _placeLift();
     _syncEdgeScroll();
@@ -630,6 +676,7 @@ class _ChatListViewState extends State<ChatListView>
           dateText: widget.dateText,
           avatarBuilder: widget.avatarBuilder,
           selected: _controller.selected.contains(chat.chat),
+          reordering: _controller.selecting,
           saved: widget.actionPolicy.isSaved(chat),
           onTap: onTap,
         );
@@ -777,11 +824,15 @@ class _ChatListViewState extends State<ChatListView>
         children: [
           Positioned.fill(child: list),
           if (lift != null)
-            Positioned(
-              left: 0,
-              right: 0,
-              top: lift.top,
-              height: extent,
+            AnimatedBuilder(
+              animation: _settle,
+              builder: (context, row) => Positioned(
+                left: 0,
+                right: 0,
+                top: _liftTop(lift),
+                height: extent,
+                child: row!,
+              ),
               child: IgnorePointer(
                 child: PhysicalModel(
                   color: tokens.background,
@@ -899,6 +950,12 @@ final class _Lift {
   final double fingerStart;
   final double topStart;
   double top;
+
+  // Set as the lift ends: from where the row was dropped to its slot.
+  double? settleFrom;
+  double? settleTo;
+
+  bool get settling => settleTo != null;
 }
 
 /// One press on the list's rows at a time: the first finger down on a row
