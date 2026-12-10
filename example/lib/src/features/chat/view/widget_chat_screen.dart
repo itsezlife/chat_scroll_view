@@ -171,13 +171,9 @@ class WidgetChatScreen extends StatefulWidget {
     this.title = 'Chat',
     this.chatId = 'chat',
     this.rights,
-    this.avatarColor = defaultAvatarColor,
     this.attachPicker,
     super.key,
   });
-
-  /// The avatar's fill when the opener names none.
-  static const Color defaultAvatarColor = Color(0xFF5A8FD6);
 
   /// How long the chat prepares its messages before a spinner shows: a
   /// chat read from the device (the bundled history, the message cache)
@@ -222,9 +218,6 @@ class WidgetChatScreen extends StatefulWidget {
   /// for the rights of its [kind] (`DemoChatRights.forKind`).
   final DemoChatRights? rights;
 
-  /// The fill of the chat's avatar in its header.
-  final Color avatarColor;
-
   /// The per-chat store key of the demo chat [chatId]: `comments` for the
   /// demo's lone chat (as before the list had chats of its own), else
   /// `comments.<chatId>`.
@@ -235,8 +228,7 @@ class WidgetChatScreen extends StatefulWidget {
   State<WidgetChatScreen> createState() => _WidgetChatScreenState();
 }
 
-class _WidgetChatScreenState extends State<WidgetChatScreen>
-    with SingleTickerProviderStateMixin {
+class _WidgetChatScreenState extends State<WidgetChatScreen> {
   ChatDataSource? _dataSource;
   late final ChatScrollController _controller;
 
@@ -376,17 +368,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen>
   /// expand starts, outside a build, so the rows are held in the frame the
   /// card snaps to the window.
   ChatPreviewController? _preview;
-
-  /// The floor under the bottom inset coming back to 0 once the chat that
-  /// was a preview has become the full chat ([PreviewExpandHold]).
-  AnimationController? _expandSettle;
-
-  /// The settle after the expand: the rows come down to the composer over
-  /// 250 ms ease-out-quint, once the card's bounce is over.
-  static const MotionSpec _expandSettleMotion = MotionSpec(
-    Duration(milliseconds: 250),
-    Curves.easeOutQuint,
-  );
 
   /// The server's unread count of this chat, for the page-down counter
   /// (account sync's; null for a chat not on it).
@@ -744,55 +725,29 @@ class _WidgetChatScreenState extends State<WidgetChatScreen>
   }
 
   // The preview ended: the expand starts. The card snaps to the window in
-  // the next frame, and the composer and the header come in with it; the
-  // rows stay where they were on the screen, then come down to the
-  // composer.
+  // the next frame, and the composer and the back come in with it, in the
+  // same frame, under the card's bounce: the chat relayouts as the full
+  // chat at once and nothing settles after. Its rows stay against the
+  // bottom of the band over the composer, as a list laid out from its
+  // bottom does when its box grows: at the tail the viewport keeps them
+  // there itself; off it, the box's growth is scrolled back so that they
+  // keep their distance to the band's edge ([PreviewExpandShift]).
   void _onPreviewChanged() {
     final preview = _preview;
     if (!mounted || preview == null || preview.value) return;
     if (!_previewing.value) return;
+    if (_controller.isAtTail.value) return;
     final object = _history.currentContext?.findRenderObject();
     if (object case final RenderBox box when box.attached && box.hasSize) {
-      final hold = PreviewExpandHold.of(
+      final shift = PreviewExpandShift.of(
         card: MatrixUtils.transformRect(
           box.getTransformTo(null),
           Offset.zero & box.size,
         ),
         window: MediaQuery.sizeOf(context),
-        bottomPadding: _input.insets.bottomPadding.value,
-        atTail: _controller.isAtTail.value,
       );
-      _holdExpand(hold);
+      if (shift != 0) _controller.scrollBy(shift);
     }
-  }
-
-  void _holdExpand(PreviewExpandHold hold) {
-    final insets = _input.insets..setBottomFloor(hold.floor);
-    if (hold.scroll != 0) _controller.scrollBy(hold.scroll);
-    final speed = ChromeMotionScope.of(context).speed;
-    final wait = speed.scale(PeekMotion.card.expand?.duration ?? Duration.zero);
-    final settle = _expandSettleMotion.withSpeed(speed);
-    final total = wait + settle.duration;
-    final controller = _expandSettle ??= AnimationController(vsync: this);
-    if (total == Duration.zero) {
-      insets.setBottomFloor(0);
-      return;
-    }
-    final curve = Interval(
-      wait.inMicroseconds / total.inMicroseconds,
-      1,
-      curve: settle.curve,
-    );
-    void follow() => insets.setBottomFloor(
-      hold.floor * (1 - curve.transform(controller.value)),
-    );
-    controller
-      ..duration = total
-      ..addListener(follow);
-    controller.forward(from: 0).whenCompleteOrCancel(() {
-      controller.removeListener(follow);
-      if (mounted) insets.setBottomFloor(0);
-    });
   }
 
   static ChatSelectionAllowed _noSelection(int messageId) =>
@@ -1213,7 +1168,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen>
       ..removeListener(_onReadGateChanged)
       ..dispose();
     _preview?.removeListener(_onPreviewChanged);
-    _expandSettle?.dispose();
     _previewing.dispose();
     _serverUnread?.dispose();
     _historyStale?.removeListener(_onHistoryStale);
@@ -2458,7 +2412,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen>
           const _EmptySlot()
         else
           ValueListenableBuilder<double>(
-            valueListenable: insets.chromeBottom,
+            valueListenable: insets.bottomPadding,
             builder: (context, zoneHeight, _) {
               if (zoneHeight <= 0) return const SizedBox.shrink();
               return Positioned(
@@ -2530,19 +2484,22 @@ class _WidgetChatScreenState extends State<WidgetChatScreen>
                       title: widget.title,
                       subtitle: _headerSubtitle,
                       status: widget.dependencies.connection.status,
-                      avatarColor: widget.avatarColor,
-                      saved: widget.kind == ChatKind.savedMessages,
+                      chat: widget.chatId,
                     )
                   : ChatHeader(
                       title: widget.title,
                       subtitle: _headerSubtitle,
                       status: widget.dependencies.connection.status,
-                      avatarColor: widget.avatarColor,
-                      saved: widget.kind == ChatKind.savedMessages,
+                      chat: widget.chatId,
                       onBack: _headerBack,
+                      // A chat that was a preview is pushed over the list
+                      // once the card's bounce is over, but it is the
+                      // full chat from the expand's start: its back shows
+                      // with the composer, not with the route.
                       backInChat:
-                          ModalRoute.of(context)?.impliesAppBarDismissal ??
-                          false,
+                          _preview != null ||
+                          (ModalRoute.of(context)?.impliesAppBarDismissal ??
+                              false),
                       onSearch: search.open,
                       searchOpen: searchOpen,
                       searchField: const ChatSearchField(),
@@ -2599,6 +2556,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen>
       case ChatBackStep.leave:
         // `pop`, not `maybePop`: the chat's pop scope vetoes every pop to
         // close its own layers first, so `maybePop` would land here again.
+        // Out of any route: a chat that was a preview, its card still
+        // bouncing, not pushed yet. The navigator's top is another page.
+        if (ModalRoute.of(context) == null) return false;
         final navigator = Navigator.of(context);
         if (!navigator.canPop()) return false;
         navigator.pop();

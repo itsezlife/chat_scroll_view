@@ -27,6 +27,7 @@ import 'package:chat_ui/chat_ui.dart'
     show
         ChatDeleteDialog,
         ChatDeletePrompt,
+        ChatIdentityScope,
         ChatListPreview,
         ChatListView,
         ChatPreviewAction,
@@ -169,6 +170,12 @@ class ChatListScreen extends StatefulWidget {
   static ValueKey<String> tileKey(int index) =>
       ValueKey<String>('chat-list-tile-$index');
 
+  /// Whether [chat] is the user's own saved chat: the demo's entry of that
+  /// kind. The app tells every surface once ([ChatIdentityScope]).
+  static bool isSavedChat(CachedChatId chat) => demoEntries.any(
+    (entry) => entry.kind == ChatKind.savedMessages && entry.id == chat.value,
+  );
+
   /// The rows the demo shows.
   static const List<ChatListEntry> demoEntries = [
     ChatListEntry(
@@ -176,14 +183,12 @@ class ChatListScreen extends StatefulWidget {
       title: 'Design review',
       preview: 'The wallpaper moves on send now',
       time: '14:02',
-      color: Color(0xFF5E9E8A),
     ),
     ChatListEntry(
       id: 'ada',
       title: 'Ada',
       preview: 'Sent a sticker',
       time: '13:47',
-      color: Color(0xFF8A6AA6),
       kind: ChatKind.privateChat,
     ),
     ChatListEntry(
@@ -191,7 +196,6 @@ class ChatListScreen extends StatefulWidget {
       title: 'Saved Messages',
       preview: 'Notes to self',
       time: '13:31',
-      color: Color(0xFF5A8FD6),
       kind: ChatKind.savedMessages,
     ),
     ChatListEntry(
@@ -199,7 +203,6 @@ class ChatListScreen extends StatefulWidget {
       title: 'Moderated group',
       preview: 'Photos and stickers are off for you',
       time: '13:20',
-      color: Color(0xFFA66A6A),
       rights: DemoChatRights.banned,
     ),
     ChatListEntry(
@@ -207,7 +210,6 @@ class ChatListScreen extends StatefulWidget {
       title: 'Slow lane',
       preview: 'One message every 30 seconds',
       time: '12:41',
-      color: Color(0xFF6A9EA6),
       rights: DemoChatRights.slowMode,
     ),
     ChatListEntry(
@@ -215,7 +217,6 @@ class ChatListScreen extends StatefulWidget {
       title: 'Release train',
       preview: 'Profile build is up on the device',
       time: '12:10',
-      color: Color(0xFFA6866A),
       kind: ChatKind.channel,
     ),
     ChatListEntry(
@@ -223,7 +224,6 @@ class ChatListScreen extends StatefulWidget {
       title: 'Grace',
       preview: 'See you tomorrow',
       time: 'Yesterday',
-      color: Color(0xFF6A8AA6),
       kind: ChatKind.privateChat,
     ),
     ChatListEntry(
@@ -231,7 +231,6 @@ class ChatListScreen extends StatefulWidget {
       title: 'Perf notes',
       preview: 'p99 raster under budget on open',
       time: 'Mon',
-      color: Color(0xFF6AA67A),
       kind: ChatKind.channel,
     ),
   ];
@@ -311,6 +310,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     }
   }
 
+<<<<<<< HEAD
   /// The chats whose message on its way shows as their top message.
   final Set<String> _outgoing = {};
 
@@ -335,8 +335,12 @@ class _ChatListScreenState extends State<ChatListScreen> {
   }
 
   /// The account's rules: the saved chat is the demo's entry of that kind.
+=======
+  /// The account's rules: the saved chat is the one the app names
+  /// ([ChatIdentityScope], from [isSavedChat]).
+>>>>>>> feat/sync
   late final ChatListActionPolicy _policy = ChatListActionPolicy(
-    isSaved: (summary) => _entryOf(summary).kind == ChatKind.savedMessages,
+    isSaved: (summary) => ChatIdentityScope.isSavedIn(context, summary.chat),
   );
 
   void _onSelection(Set<CachedChatId> _) => setState(() {});

@@ -19,9 +19,12 @@ typedef ChromeAlertAnswer = ({bool confirmed, bool checked});
 ///
 /// Laid out as a messenger's alert: 24 from the sides, the title (20 bold)
 /// 19 from the top, the message (16) 20 above the actions, the actions
-/// (16 bold, 40 tall, 12 inside) in a row 8 from the edges, stacked at the
-/// end when they do not fit one row; as wide as the screen less 48, at most
-/// [maxWidth].
+/// (16 bold, 40 tall, 12 inside, 8 apart) in a row at the end, 8 from the
+/// edges; as wide as the screen less 48, at most [maxWidth].
+///
+/// The actions stack only when their words do not fit the row
+/// ([stacksActions]): then each takes the alert's width, its words centred,
+/// the confirming one on top, 6 apart.
 ///
 /// Optional slots, for an alert about one thing (a chat, a user):
 ///
@@ -53,6 +56,52 @@ class ChromeAlert extends StatelessWidget {
 
   /// The side of [leading]'s square.
   static const double leadingSize = 30;
+
+  /// An action's height.
+  static const double actionHeight = 40;
+
+  /// The least an action is wide.
+  static const double actionMinWidth = 64;
+
+  /// Inside an action, either side of its words.
+  static const double actionPadding = 12;
+
+  /// Between two actions in a row.
+  static const double actionGap = 8;
+
+  /// Between two stacked actions.
+  static const double stackedGap = 6;
+
+  /// Whether actions with [labels] in [style] stack, one under the other,
+  /// in a row [available] wide: when their words, [actionPadding] either
+  /// side of each and [actionGap] between them are wider than the row.
+  /// The words are measured as drawn ([textScaler]); the minimum width
+  /// does not count.
+  ///
+  /// Only the words decide: two short actions keep one row at any width a
+  /// phone has. Letting each action's box decide (an overflow bar) stacked
+  /// them whenever a box grew to the row's width, which a box that centres
+  /// its words does under loose constraints.
+  static bool stacksActions(
+    List<String> labels, {
+    required TextStyle style,
+    required double available,
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    var width = 0.0;
+    for (final label in labels) {
+      if (width > 0) width += actionGap;
+      final painter = TextPainter(
+        text: TextSpan(text: label, style: style),
+        textDirection: TextDirection.ltr,
+        textScaler: textScaler,
+        maxLines: 1,
+      )..layout();
+      width += painter.width + actionPadding * 2;
+      painter.dispose();
+    }
+    return width > available;
+  }
 
   /// Key of the check row.
   static const ValueKey<String> checkKey = ValueKey('chrome-alert-check');
@@ -179,6 +228,7 @@ class ChromeAlert extends StatelessWidget {
     final width = math.min(maxWidth, MediaQuery.sizeOf(context).width - 48);
     final hasMessage = message != null || messageSpan != null;
     final messageStyle = face.copyWith(color: palette.onSurface, fontSize: 16);
+    final labelStyle = face.copyWith(fontSize: 16, fontWeight: FontWeight.w700);
     Widget action(String label, Color color, {required bool answer}) =>
         Semantics(
           button: true,
@@ -187,16 +237,21 @@ class ChromeAlert extends StatelessWidget {
             color: color.withAlpha(0x24),
             borderRadius: BorderRadius.circular(6),
             onTap: () => onAnswer(answer),
-            child: Container(
-              height: 40,
-              alignment: Alignment.center,
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              child: Text(
-                label,
-                style: face.copyWith(
-                  color: color,
-                  fontSize: 16,
-                  fontWeight: FontWeight.w700,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(
+                minWidth: actionMinWidth,
+                minHeight: actionHeight,
+                maxHeight: actionHeight,
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: actionPadding),
+                child: Center(
+                  widthFactor: 1,
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    style: labelStyle.copyWith(color: color),
+                  ),
                 ),
               ),
             ),
@@ -258,20 +313,43 @@ class ChromeAlert extends StatelessWidget {
               _CheckRow(check: check, style: messageStyle),
             Padding(
               padding: const EdgeInsets.all(8),
-              // Too wide for one row (long words, large text), the actions
-              // stack at the end, the confirming one on top.
-              child: OverflowBar(
-                alignment: MainAxisAlignment.end,
-                overflowAlignment: OverflowBarAlignment.end,
-                overflowDirection: VerticalDirection.up,
-                children: [
-                  action(cancel, palette.accent, answer: false),
-                  action(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final cancelAction = action(
+                    cancel,
+                    palette.accent,
+                    answer: false,
+                  );
+                  final confirmAction = action(
                     confirm,
                     destructive ? palette.destructive : palette.accent,
                     answer: true,
-                  ),
-                ],
+                  );
+                  final stacked = stacksActions(
+                    [confirm, cancel],
+                    style: labelStyle,
+                    textScaler: MediaQuery.textScalerOf(context),
+                    available: constraints.maxWidth,
+                  );
+                  if (stacked) {
+                    return Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        confirmAction,
+                        const SizedBox(height: stackedGap),
+                        cancelAction,
+                      ],
+                    );
+                  }
+                  return Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      cancelAction,
+                      const SizedBox(width: actionGap),
+                      confirmAction,
+                    ],
+                  );
+                },
               ),
             ),
           ],

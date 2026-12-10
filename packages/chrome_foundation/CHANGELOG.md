@@ -14,6 +14,17 @@ package is pre-1.0.
 - `PeekTiming.rowHold`: 500 ms, a list row's long press.
 - `ChatListTokens.selectedCheck` and `onSelectedCheck`, with defaults.
 
+### Fixed (the alert's actions)
+
+- `ChromeAlert`'s two actions stay in one row unless their words do not
+  fit it (`ChromeAlert.stacksActions`: the words, 12 either side of each
+  and 8 between, wider than the row). Before, each action's box centred
+  its words and grew to the row's width under an overflow bar, so any pair
+  stacked: a delete question showed "Delete chat" over "Cancel" on every
+  phone. Stacked actions now take the alert's width, words centred, the
+  confirming one on top, 6 apart. New constants: `actionHeight`,
+  `actionMinWidth`, `actionPadding`, `actionGap`, `stackedGap`.
+
 ### Changed (the card peek, after a device pass)
 
 - A card peek's content takes no tap and no long press: the card joins

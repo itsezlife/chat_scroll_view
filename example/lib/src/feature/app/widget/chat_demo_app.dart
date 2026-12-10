@@ -32,6 +32,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/unread_separa
 import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show BackdropSnapshotSource, GlassSource, SurfaceKeyboardObserver;
 import 'package:content_model/content_model.dart' show CachedChatId;
@@ -172,7 +173,16 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       final backed = ViewerBackdropScope(
         child: MouseBackButton(child: BackdropSnapshotSource(child: app)),
       );
-      return DemoConfig.scrollLab ? ScrollLabOverlay(child: backed) : backed;
+      // Which chat is the user's saved one, told once above the navigator:
+      // every chat's avatar (its row, its header, its preview, a question
+      // about it) and the list's actions read it from here.
+      final identified = ChatIdentityScope(
+        isSaved: ChatListScreen.isSavedChat,
+        child: backed,
+      );
+      return DemoConfig.scrollLab
+          ? ScrollLabOverlay(child: identified)
+          : identified;
     },
     navigatorObservers: [_overlays, _keyboard],
     debugShowCheckedModeBanner: false,
@@ -216,7 +226,6 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             title: entry.title,
             chatId: entry.id,
             rights: entry.rights,
-            avatarColor: entry.color,
           ),
         ),
       },
@@ -235,7 +244,6 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     String title = 'Chat',
     String? chatId,
     DemoChatRights? rights,
-    Color? avatarColor,
   }) => ViewerBackdropZoom(
     child: WidgetChatScreen(
       dependencies: _dependencies,
@@ -252,7 +260,6 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       title: title,
       chatId: chatId ?? _startChatId,
       rights: rights,
-      avatarColor: avatarColor ?? WidgetChatScreen.defaultAvatarColor,
       attachPicker: widget.attachPicker,
     ),
   );

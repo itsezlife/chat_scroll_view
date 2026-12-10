@@ -88,6 +88,10 @@ class ChatListRowCell extends StatelessWidget {
       size: style.avatarSize,
       textSize: style.avatarTextSize,
       saved: saved,
+      avatarVersion: summary.avatarVersion,
+      // The row's own builder, when given, draws the picture instead of
+      // the scope's.
+      picture: avatarBuilder == null,
     );
     final badges = ChatListBadges(
       unread: row.unreadCount,

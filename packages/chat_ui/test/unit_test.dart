@@ -8,6 +8,7 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'chat_list/chat_avatar_test.dart' as chat_list_chat_avatar_test;
 import 'chat_list/chat_delete_dialog_test.dart'
     as chat_list_chat_delete_dialog_test;
 import 'chat_list/chat_list_cell_layout_test.dart'
@@ -47,6 +48,7 @@ import 'open/held_open_policy_test.dart' as open_held_open_policy_test;
 import 'open/held_open_test.dart' as open_held_open_test;
 
 void main() {
+  group('chat_list_chat_avatar_test', chat_list_chat_avatar_test.main);
   group(
     'chat_list_chat_delete_dialog_test',
     chat_list_chat_delete_dialog_test.main,

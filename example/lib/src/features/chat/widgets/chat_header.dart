@@ -77,7 +77,8 @@ class ChatHeader extends StatefulWidget {
   const ChatHeader({
     required this.title,
     required this.status,
-    required this.avatarColor,
+    required this.chat,
+    this.avatarVersion,
     this.subtitle,
     this.onBack,
     this.backInChat = true,
@@ -91,7 +92,6 @@ class ChatHeader extends StatefulWidget {
     this.selectionCapHits,
     this.onTitleTap,
     this.underStatusBar = true,
-    this.saved = false,
     super.key,
   }) : preview = false;
 
@@ -102,9 +102,9 @@ class ChatHeader extends StatefulWidget {
   const ChatHeader.preview({
     required this.title,
     required this.status,
-    required this.avatarColor,
+    required this.chat,
+    this.avatarVersion,
     this.subtitle,
-    this.saved = false,
     super.key,
   }) : preview = true,
        onTitleTap = null,
@@ -165,12 +165,14 @@ class ChatHeader extends StatefulWidget {
   /// The connection status shown (after the platform's grace).
   final ValueListenable<ConnectionStatus> status;
 
-  /// The fill of the avatar behind the title's first letter.
-  final Color avatarColor;
+  /// The chat's id: its avatar is the one its list row shows
+  /// (`ChatAvatar`): its initials on the gradient its id picks, the host's
+  /// picture over them, the bookmark when the host says it is the saved
+  /// chat (`ChatIdentityScope`).
+  final String chat;
 
-  /// Whether the chat is the user's own saved chat: its avatar is the
-  /// bookmark on the saved gradient (the chat list's), not a letter.
-  final bool saved;
+  /// Changes whenever the chat's picture changes; null when it has none.
+  final int? avatarVersion;
 
   /// The header's back, in every mode; completes with whether it left the
   /// page. No back button when null.
@@ -438,8 +440,8 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                       title: widget.title,
                       subtitle: widget.subtitle,
                       status: widget.status,
-                      avatarColor: widget.avatarColor,
-                      saved: widget.saved,
+                      chat: widget.chat,
+                      avatarVersion: widget.avatarVersion,
                     ),
                   ),
                 ),
@@ -844,8 +846,8 @@ class _ChatTitle extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.status,
-    required this.avatarColor,
-    required this.saved,
+    required this.chat,
+    required this.avatarVersion,
   });
 
   /// The avatar's diameter, 2 in from the pill's edge.
@@ -863,8 +865,8 @@ class _ChatTitle extends StatelessWidget {
   final String title;
   final String? subtitle;
   final ValueListenable<ConnectionStatus> status;
-  final Color avatarColor;
-  final bool saved;
+  final String chat;
+  final int? avatarVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -875,38 +877,19 @@ class _ChatTitle extends StatelessWidget {
       color: palette.onSurfaceMuted,
       height: 1.2,
     );
-    final initial = title.characters.firstOrNull ?? '';
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 2, end: endInset),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           ExcludeSemantics(
-            child: saved
-                ? ChatAvatar(
-                    chat: title,
-                    title: title,
-                    size: avatarSize,
-                    saved: true,
-                    savedIconSize: ChatAvatar.headerSavedIconSize,
-                  )
-                : Container(
-                    width: avatarSize,
-                    height: avatarSize,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: avatarColor,
-                      shape: BoxShape.circle,
-                    ),
-                    child: Text(
-                      initial,
-                      style: base.copyWith(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w600,
-                        color: const Color(0xFFFFFFFF),
-                      ),
-                    ),
-                  ),
+            child: ChatAvatar(
+              chat: chat,
+              title: title,
+              size: avatarSize,
+              savedIconSize: ChatAvatar.headerSavedIconSize,
+              avatarVersion: avatarVersion,
+            ),
           ),
           const SizedBox(width: titleGap),
           Flexible(

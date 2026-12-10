@@ -22,6 +22,11 @@
 /// markdown engine the message bodies use: prefix, thumbs, rich text, spoiler
 /// dust, inline emoji, one line), in the look `ChatListCellStyle` presets.
 ///
+/// A chat's picture is one widget wherever a chat shows (`ChatAvatar`): the
+/// row, the header, the preview, a question about it. Which chat is the
+/// user's saved one, and how pictures are drawn, the host says once
+/// (`ChatIdentityScope`).
+///
 /// A page pushed at a tap prepares itself while its open transition waits
 /// for its first frame, or a short timeout (`HeldOpen`, `HeldOpenRoute`).
 ///
@@ -40,6 +45,7 @@ library;
 
 export 'src/chat_list/chat_avatar.dart';
 export 'src/chat_list/chat_delete_dialog.dart';
+export 'src/chat_list/chat_identity_scope.dart';
 export 'src/chat_list/chat_list_cell.dart';
 export 'src/chat_list/chat_list_cell_style.dart';
 export 'src/chat_list/chat_list_check.dart';

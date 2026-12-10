@@ -136,6 +136,11 @@ abstract final class ChatDeleteDialog {
             title: name,
             size: ChromeAlert.leadingSize,
             textSize: 13,
+            // The prompt's form came from the host's saved check: the
+            // saved chat's bookmark, as in its row.
+            saved: prompt.form == ChatDeleteForm.saved,
+            savedIconSize: ChatAvatar.alertSavedIconSize,
+            avatarVersion: first.avatarVersion,
           );
     final messageSpan = TextSpan(children: boldMarked(question));
     final bool confirmed;
