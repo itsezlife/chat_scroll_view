@@ -96,6 +96,44 @@ void main() {
   });
 
   group('moving pinned chats', () {
+    testWidgets('while selecting, each pinned row shows its handle, faded '
+        'in over 170 ms; the end of the selection fades it out', (
+      tester,
+    ) async {
+      final (_, controller, _) = await pump(tester);
+      final handles = find.byWidgetPredicate(
+        (widget) => widget is ChromeIcon && widget.id == ChromeIconId.reorder,
+      );
+      expect(handles, findsNothing);
+      await tester.longPress(find.text('Chat 4'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 85));
+      expect(handles, findsNWidgets(3));
+      double opacityOf(Finder handle) => tester
+          .widget<FadeTransition>(
+            find
+                .ancestor(of: handle, matching: find.byType(FadeTransition))
+                .first,
+          )
+          .opacity
+          .value;
+      expect(opacityOf(handles.first), moreOrLessEquals(0.5, epsilon: 0.1));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(opacityOf(handles.first), 1);
+      for (final n in [1, 2, 3]) {
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey<Object>(chatId(n))),
+            matching: handles,
+          ),
+          findsOneWidget,
+        );
+      }
+      controller.clearSelection();
+      await tester.pumpAndSettle();
+      expect(handles, findsNothing);
+    });
+
     testWidgets('only a pinned row lifts, and only while selecting; felt '
         'once', (tester) async {
       final felt = feel(tester);
@@ -338,7 +376,7 @@ void main() {
     }
     expect(
       find.byWidgetPredicate(
-        (widget) => widget is ChromeIcon && widget.id == ChromeIconId.pin,
+        (widget) => widget is ChromeIcon && widget.id == ChromeIconId.pinned,
       ),
       findsNWidgets(3),
     );

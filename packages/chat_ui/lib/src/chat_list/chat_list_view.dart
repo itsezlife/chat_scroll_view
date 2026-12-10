@@ -630,6 +630,7 @@ class _ChatListViewState extends State<ChatListView>
           dateText: widget.dateText,
           avatarBuilder: widget.avatarBuilder,
           selected: _controller.selected.contains(chat.chat),
+          reordering: _controller.selecting,
           saved: widget.actionPolicy.isSaved(chat),
           onTap: onTap,
         );

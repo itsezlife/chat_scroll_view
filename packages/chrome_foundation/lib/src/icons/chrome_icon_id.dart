@@ -180,6 +180,13 @@ extension type const ChromeIconId._(String value) {
   /// speaker crossed out.
   static const ChromeIconId muted = ChromeIconId('muted');
 
+  /// A pinned item, as a mark beside small text (a chat's date in its
+  /// list): a filled, tilted pin. The action of pinning is [pin].
+  static const ChromeIconId pinned = ChromeIconId('pinned');
+
+  /// A row that can be dragged to a new place: two bars.
+  static const ChromeIconId reorder = ChromeIconId('reorder');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -238,5 +245,11 @@ extension type const ChromeIconId._(String value) {
     sent,
     read,
     muted,
+    pinned,
+    reorder,
   ];
+
+  /// The stock ids painted as filled outlines rather than font glyphs:
+  /// they cross-fade into another icon, never morph.
+  static const List<ChromeIconId> markIds = [pinned, reorder];
 }
