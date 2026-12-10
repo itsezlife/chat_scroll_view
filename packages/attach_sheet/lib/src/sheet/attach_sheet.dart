@@ -1681,11 +1681,16 @@ void _closeRoute(BuildContext context, AttachOutcome outcome) {
 /// at once, and the sheet places itself around the keyboard. The route's
 /// root gives every page, the panel and the boxes over them the chrome text
 /// style. A viewer opened over it zooms it ([ViewerBackdropZoom]).
+///
+/// The route's pull is off: the attach sheet's own drag moves it (to its
+/// rest, its top, or closed by its own rule), so a second owner translating
+/// the page under the same finger would move it twice.
 ChromeSheetRoute<AttachOutcome> _attachSheetRoute({
   required WidgetBuilder builder,
 }) => ChromeSheetRoute<AttachOutcome>(
   builder: (context) => ViewerBackdropZoom(child: builder(context)),
   opening: const ChromeSheetOpening.byContent(),
+  draggable: false,
   barrierDismissible: false,
   avoidsKeyboard: false,
   settings: const RouteSettings(name: AttachSheet.routeName),

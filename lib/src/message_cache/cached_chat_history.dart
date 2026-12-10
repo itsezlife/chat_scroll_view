@@ -200,19 +200,14 @@ mixin CachedChatHistory on ChatDataSource {
     if (_$cache == null || isDisposed) return;
     switch (outcome) {
       case CatchUpOutcome$Applied(:final upserted, :final deleted):
-        if ((newestKnownId, reachedNewest) case (final newest?, true)) {
-          final newer = upserted.where((id) => id > newest);
-          if (newer.isNotEmpty) {
-            seedBoundaries(newestKnownId: newer.reduce(math.max));
-          }
-        }
-        for (final id in upserted.union(deleted)) {
-          // Only a row the window holds is refetched; the cache holds the
-          // server's version already, so that refetch needs no refresh.
-          if (getMessage(id) == null) continue;
-          _$caughtUp.add(id);
-          invalidateRange(id, id);
-        }
+        _applyChanged(
+          upserted: upserted,
+          deleted: deleted,
+          newest: switch (upserted) {
+            final ids when ids.isEmpty => null,
+            final ids => ids.reduce(math.max),
+          },
+        );
       case CatchUpOutcome$TooFar():
         invalidate();
       case CatchUpOutcome$UpToDate() ||
@@ -233,10 +228,82 @@ mixin CachedChatHistory on ChatDataSource {
 
   void Function()? _$unfollowCatchUp;
 
+  /// Brings what the chat shows up to date with one committed write of
+  /// account sync ([SyncEngine.followChat]): the live form of
+  /// [applyCatchUp]. The engine wrote the rows to the cache before the chat
+  /// hears of them, so nothing here asks the server.
+  ///
+  /// | [changes] | The loaded window |
+  /// | --- | --- |
+  /// | [SyncChatChanges.newestId] past the newest known, the chat's end known | the newest known id moves to it: the viewport follows at the tail and keeps its anchor otherwise, so a reader scrolled up does not jump |
+  /// | [SyncChatChanges.upserted], [SyncChatChanges.deleted] | each loaded row among them is refetched, from the cache and with no refresh; a deleted one goes absent |
+  /// | [SyncChatChanges.tooLong] | every loaded chunk is refetched ([ChatDataSource.invalidate]): served from the cache, rows kept, refreshed from the server as it is shown |
+  /// | read marks only, [SyncChatChanges.removed] | untouched: the read marks are the unread boundary's and the outbox's, and a chat the user left is the host's to close |
+  ///
+  /// A loaded row the outbox still holds (provisional, or held) is not
+  /// refetched: the outbox confirms its echo and moves the row itself
+  /// ([ChatDataSource.rebaseTail]).
+  ///
+  /// No-op without a cache, for another chat's changes, or once disposed.
+  void applyUpdates(SyncChatChanges changes) {
+    final cache = _$cache;
+    if (cache == null || isDisposed || changes.chat != cache.chat) return;
+    if (changes.tooLong) {
+      invalidate();
+      return;
+    }
+    _applyChanged(
+      upserted: changes.upserted,
+      deleted: changes.deleted,
+      newest: changes.newestId,
+    );
+  }
+
+  /// Hears each committed change of this chat from [engine]
+  /// ([applyUpdates]) until [dispose]; a second call replaces the first.
+  /// Called after [useMessageCache]; no-op without a cache.
+  void followSync(SyncEngine engine) {
+    final cache = _$cache;
+    if (cache == null) return;
+    _$unfollowSync?.call();
+    _$unfollowSync = engine.followChat(cache.chat, applyUpdates);
+  }
+
+  void Function()? _$unfollowSync;
+
+  // The rows [upserted] and [deleted] changed in the cache already; the
+  // newest that arrived is [newest]. Moves the chat's end to [newest] when
+  // the end is known (an end not known is reached by fetching, which
+  // finds the new rows anyway), and refetches each loaded row they touch.
+  void _applyChanged({
+    required Set<int> upserted,
+    required Set<int> deleted,
+    required int? newest,
+  }) {
+    if ((newestKnownId, reachedNewest, newest) case (
+      final known?,
+      true,
+      final arrived?,
+    ) when arrived > known) {
+      seedBoundaries(newestKnownId: arrived);
+    }
+    for (final id in upserted.union(deleted)) {
+      // Only a row the window holds is refetched; the cache holds the
+      // server's version already, so that refetch needs no refresh.
+      final message = getMessage(id);
+      if (message == null) continue;
+      if (identityOf?.call(message) != null || isHeld(id)) continue;
+      _$caughtUp.add(id);
+      invalidateRange(id, id);
+    }
+  }
+
   @override
   void dispose() {
     _$unfollowCatchUp?.call();
     _$unfollowCatchUp = null;
+    _$unfollowSync?.call();
+    _$unfollowSync = null;
     if (_$cache != null) {
       removeMutationListener(_onMutation);
       removeBoundaryListener(_onBoundaries);

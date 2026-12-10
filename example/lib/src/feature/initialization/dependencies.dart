@@ -21,6 +21,8 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.da
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -62,6 +64,11 @@ class Dependencies {
 
   /// Step timings of the initialization run that filled this container.
   late final InitializationMetrics initializationMetrics;
+
+  /// The work the run started behind the first frame, by name, each
+  /// settled once it ended (a failure is journaled, never thrown here):
+  /// what a surface or a check waits on when it needs that work done.
+  late final Map<String, Future<void>> startedWork;
 
   // --- Lifetime ---
 
@@ -124,10 +131,16 @@ class Dependencies {
   /// [database] (for this launch only where that is in memory).
   late final MessageCache messageCache;
 
-  /// Brings [messageCache] up to date with the server after each reconnect
-  /// (the backend's chats); null without a backend. An open
-  /// backend chat follows it.
-  late final MessageCatchUp? messageCatchUp;
+  /// The backend's account sync source (`CHAT_SOURCE=backend` with account
+  /// sync on): its session is the user the backend's chats send and read
+  /// as. Null otherwise.
+  late final BackendSyncSource? backendSync;
+
+  /// The account kept current by account sync: the chat list, the engine
+  /// every chat follows, the outbox's receipts and, over the demo server,
+  /// the debug "send while away"; null where the environment turned it
+  /// off.
+  late final AccountSync? accountSync;
 
   /// Whether an emoji-only message is shown large and without a bubble.
   late final LargeEmojiSetting largeEmoji;

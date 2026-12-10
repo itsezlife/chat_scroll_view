@@ -114,6 +114,9 @@ final class ChatActionRule {
 /// | archive | chat | latest wins | none | no | drop |
 /// | pin chat | chat | latest wins | none | no | drop |
 /// | draft | chat | latest wins | [draftDelay] | no | drop |
+/// | mark unread | chat | latest wins | none | no | drop |
+/// | delete chat | chat | latest wins | none | no | drop |
+/// | pinned order | chat (the folder's id) | latest wins | none | no | drop |
 ///
 /// A new action beside the newest pending one of its kind and target
 /// ([put]): none → queued; one queued → it takes its place (replaced);
@@ -163,7 +166,10 @@ final class ChatActionPolicy {
     PendingActionKind.clearHistory ||
     PendingActionKind.mute ||
     PendingActionKind.archive ||
-    PendingActionKind.pinChat => const ChatActionRule(
+    PendingActionKind.pinChat ||
+    PendingActionKind.markUnread ||
+    PendingActionKind.deleteChat ||
+    PendingActionKind.pinnedOrder => const ChatActionRule(
       target: ActionTargetForm.chat,
       coalescing: ActionCoalescing.latestWins,
       onRejected: ActionRejection.drop,

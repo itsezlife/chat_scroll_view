@@ -1,0 +1,136 @@
+-- The account cache's tables: the device's copy of the account, the chats'
+-- messages, the chat list and the place in the account's update log.
+--
+-- A host's database takes them by including this file
+-- (`@DriftDatabase(include: {'package:account_cache_drift/account_cache.drift'})`)
+-- and hands itself to `DriftSyncStore` (or to `DriftMessageCache` alone).
+-- Every table is disposable and they go together: they hold only what the
+-- server has, so a migration of these tables that is missing or fails drops
+-- all of them and the account fills them again (`AccountCacheMigration`).
+-- The sync state is dropped with the rows it vouches for, never left behind.
+--
+-- Times are microseconds since the epoch: a message's `updated_at` is
+-- compared exactly, and drift's own date columns keep whole seconds.
+--
+-- The tables carry no `meta_updated_at` trigger: `updated_at` is the
+-- server's change time of the message, written as received, and nothing
+-- reads when a row was last written on the device.
+
+-- ---------------------------------------------------------------------------
+-- The message cache (`DriftMessageCache`)
+-- ---------------------------------------------------------------------------
+
+-- The cached messages, one row per chat and message id. Tombstones stay as
+-- rows with `deleted` set.
+CREATE TABLE IF NOT EXISTS cached_messages (
+    -- The host's chat key.
+    chat_id TEXT NOT NULL CHECK (chat_id <> ''),
+    -- The message id in its chat.
+    id INTEGER NOT NULL,
+    -- The message's sender.
+    sender TEXT NOT NULL,
+    -- When the message was made.
+    created_at INTEGER NOT NULL,
+    -- When the message last changed on the server.
+    updated_at INTEGER NOT NULL,
+    -- Whether the message is a tombstone.
+    deleted BOOLEAN NOT NULL DEFAULT FALSE CHECK (deleted IN (0, 1)),
+    -- The host's encoding of the rest of the message.
+    body TEXT NOT NULL,
+    PRIMARY KEY (chat_id, id)
+) STRICT AS MessageRow;
+
+-- A catch-up by change time, and the trim's least recently changed chat.
+CREATE INDEX IF NOT EXISTS cached_messages_updated
+    ON cached_messages (chat_id, updated_at);
+
+-- The complete spans of each chat: disjoint, never adjacent (a write merges
+-- the spans it touches into one row).
+CREATE TABLE IF NOT EXISTS complete_spans (
+    -- The host's chat key.
+    chat_id TEXT NOT NULL CHECK (chat_id <> ''),
+    -- The first id of the span.
+    from_id INTEGER NOT NULL,
+    -- The last id of the span.
+    to_id INTEGER NOT NULL CHECK (to_id >= from_id),
+    PRIMARY KEY (chat_id, from_id)
+) STRICT AS SpanRow;
+
+-- The known span of each chat, kept for a launch without a connection.
+CREATE TABLE IF NOT EXISTS chat_bounds (
+    -- The host's chat key.
+    chat_id TEXT NOT NULL PRIMARY KEY CHECK (chat_id <> ''),
+    -- The oldest id known.
+    oldest_id INTEGER,
+    -- The newest id known.
+    newest_id INTEGER,
+    -- Whether the oldest end of the chat was reached.
+    reached_oldest BOOLEAN NOT NULL CHECK (reached_oldest IN (0, 1)),
+    -- Whether the newest end of the chat was reached.
+    reached_newest BOOLEAN NOT NULL CHECK (reached_newest IN (0, 1))
+) STRICT AS BoundsRow;
+
+-- The catch-up cursor of each chat: the server's opaque mark of the last
+-- change the cache has of it. Beside `chat_bounds` rather than in it: the
+-- bounds are rewritten on every boundary change of an open chat, and a
+-- cursor is written only by a catch-up.
+CREATE TABLE IF NOT EXISTS catch_up_cursors (
+    -- The host's chat key.
+    chat_id TEXT NOT NULL PRIMARY KEY CHECK (chat_id <> ''),
+    -- The server's cursor, never read by the cache.
+    cursor TEXT NOT NULL
+) STRICT AS CursorRow;
+
+-- ---------------------------------------------------------------------------
+-- Account sync (`DriftSyncStore`)
+-- ---------------------------------------------------------------------------
+
+-- The device's place in the account's update log: one row at most, none
+-- before the first sync and after a reset. Written in the same transaction
+-- as the changes it vouches for. The generated table class is
+-- `SyncStateTable`, not drift's default `SyncState`: that name is the sync
+-- domain's (`content_model`), and a library importing both would have to
+-- hide one.
+CREATE TABLE IF NOT EXISTS sync_state (
+    -- Always 0: the table holds one row.
+    id INTEGER NOT NULL PRIMARY KEY CHECK (id = 0),
+    -- The cursor of the last change applied.
+    pts INTEGER NOT NULL CHECK (pts >= 0),
+    -- The server's time at that place.
+    server_date INTEGER NOT NULL
+) STRICT AS "SyncStateRow/SyncStateTable";
+
+-- The chat list: one summary per chat, as the server reports it. Read whole
+-- and ordered on the device by the summary's own order (pinned rank, then
+-- date, then chat id), so the table keeps no order column.
+CREATE TABLE IF NOT EXISTS chat_summaries (
+    -- The host's chat key.
+    chat_id TEXT NOT NULL PRIMARY KEY CHECK (chat_id <> ''),
+    -- The chat's title.
+    title TEXT NOT NULL,
+    -- What kind of chat it is.
+    kind TEXT NOT NULL CHECK (kind IN ('direct', 'group', 'channel')),
+    -- Changes whenever the chat's picture changes; null without one.
+    avatar_version INTEGER,
+    -- The newest message as the list shows it, JSON in the summary codec's
+    -- format; null when the chat has none.
+    top_message TEXT CHECK (top_message IS NULL OR json_valid(top_message)),
+    -- The server's counters.
+    unread_count INTEGER NOT NULL CHECK (unread_count >= 0),
+    unread_mentions INTEGER NOT NULL CHECK (unread_mentions >= 0),
+    unread_reactions INTEGER NOT NULL CHECK (unread_reactions >= 0),
+    -- The newest incoming message read, and the newest own message the
+    -- others read.
+    read_inbox_max_id INTEGER NOT NULL CHECK (read_inbox_max_id >= 0),
+    read_outbox_max_id INTEGER NOT NULL CHECK (read_outbox_max_id >= 0),
+    -- Whether the user marked the chat unread by hand.
+    marked_unread BOOLEAN NOT NULL CHECK (marked_unread IN (0, 1)),
+    -- The place among the pinned chats (0 on top); null when not pinned.
+    pinned_rank INTEGER CHECK (pinned_rank IS NULL OR pinned_rank >= 0),
+    -- The folder (0 the main list, 1 the archive, past it the user's own).
+    folder INTEGER NOT NULL,
+    -- The unsent draft, JSON in the summary codec's format; null without one.
+    draft TEXT CHECK (draft IS NULL OR json_valid(draft)),
+    -- Whether the user muted the chat.
+    muted BOOLEAN NOT NULL CHECK (muted IN (0, 1))
+) STRICT AS ChatSummaryRow;

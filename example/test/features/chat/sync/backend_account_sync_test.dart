@@ -1,0 +1,203 @@
+/// The backend's chats on account sync: the launch reads the user's chat
+/// list, a peer's post reaches its chat's summary with the server's unread
+/// count, a post the live feed lost is caught up after the feed's return,
+/// the app's return to the foreground asks what changed, and an open
+/// backend chat hears a read on another device. Plus the account cache's
+/// owner: a cache filled from another log is dropped.
+///
+/// **Seam:** `AccountSync` over `BackendSyncSource` (over the in-memory
+/// `FakeBackendServer`) and the fake account cache, with the demo outbox;
+/// the app's visibility through the test binding's lifecycle.
+library;
+
+import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/account_cache_owner.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_session.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../../support/fake_backend_server.dart';
+
+const _demo = CachedChatId('backend.1');
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  late FakeBackendServer server;
+  late BackendSyncSource source;
+  late FakeSyncStore store;
+  late DemoOutbox demo;
+  late AccountSync sync;
+
+  setUp(() async {
+    server = FakeBackendServer();
+    source = BackendSyncSource(
+      transport: server,
+      session: BackendSession(transport: server, store: FakeKeyValueStore()),
+    );
+    store = FakeSyncStore();
+    demo = DemoOutbox(transfers: FakeOutboxTransfers());
+    // A phone's policy that pauses at once in the background.
+    sync = AccountSync(
+      source: source,
+      store: store,
+      outbox: demo.outbox,
+      policy: const SyncPolicy(pauseAfter: Duration.zero),
+    )..start();
+    await _settle();
+  });
+
+  tearDown(() async {
+    sync.dispose();
+    source.dispose();
+    await demo.dispose();
+  });
+
+  ChatSummary? summaryOf(CachedChatId chat) =>
+      sync.chatList.value.where((summary) => summary.chat == chat).firstOrNull;
+
+  test('the launch signs in, joins, and lists the user\'s chats', () {
+    expect(server.me, 1);
+    expect(
+      {for (final summary in sync.chatList.value) summary.chat},
+      {
+        const CachedChatId('backend.1'),
+        const CachedChatId('backend.2'),
+        const CachedChatId('backend.3'),
+      },
+    );
+    expect(sync.engine.state?.pts, 0);
+    expect(sync.canSendWhileAway, isFalse);
+  });
+
+  test(
+    'a peer\'s post reaches the chat list with the server\'s count',
+    () async {
+      server
+        ..send(1, content: 'one')
+        ..send(1, content: 'two');
+      await _settle();
+
+      final demoChat = summaryOf(_demo)!;
+      expect(demoChat.topMessage?.preview.text.plain, 'two');
+      expect(demoChat.topMessage?.outgoing, isFalse);
+      expect(demoChat.unreadCount, 2);
+      expect(sync.chatList.value.first.chat, _demo);
+      expect(sync.engine.state?.pts, 2);
+    },
+  );
+
+  test('a post the live feed lost arrives after the feed comes back', () async {
+    server.dropFeed();
+    server.send(2, content: 'while away');
+    await _settle();
+    expect(summaryOf(const CachedChatId('backend.2'))?.topMessage, isNull);
+
+    server.restoreFeed();
+    await _settle();
+
+    expect(
+      summaryOf(
+        const CachedChatId('backend.2'),
+      )?.topMessage?.preview.text.plain,
+      'while away',
+    );
+  });
+
+  test('coming back to the foreground asks what changed', () async {
+    final binding = TestWidgetsFlutterBinding.instance;
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+    await _settle();
+    expect(sync.engine.value, isA<SyncPhase$Paused>());
+    server.dropFeed();
+    server.send(3, content: 'missed');
+    final asked = server.calls.length;
+
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+    binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+    await _settle();
+
+    expect(
+      server.calls.skip(asked).map((call) => call.$1),
+      contains('get_difference'),
+    );
+    expect(
+      summaryOf(
+        const CachedChatId('backend.3'),
+      )?.topMessage?.preview.text.plain,
+      'missed',
+    );
+  });
+
+  group('the account cache\'s owner', () {
+    test('a cache filled from another log is dropped first', () async {
+      final keys = FakeKeyValueStore();
+      final cache = FakeSyncStore();
+      await AccountCacheOwner.claim(keys, cache, AccountCacheOwner.demo);
+      await cache.apply(
+        SyncApplication(state: SyncState(pts: 4, date: DateTime.utc(2026))),
+      );
+
+      final dropped = await AccountCacheOwner.claim(
+        keys,
+        cache,
+        const AccountCacheOwner('backend:x', user: 1),
+      );
+
+      expect(dropped, isTrue);
+      expect(await cache.readState(), isNull);
+    });
+
+    test('the same log keeps it, the user learnt after the first launch '
+        'included; another user drops it', () async {
+      final keys = FakeKeyValueStore();
+      final cache = FakeSyncStore();
+      await AccountCacheOwner.claim(
+        keys,
+        cache,
+        const AccountCacheOwner('backend:x'),
+      );
+      await cache.apply(
+        SyncApplication(state: SyncState(pts: 4, date: DateTime.utc(2026))),
+      );
+
+      expect(
+        await AccountCacheOwner.claim(
+          keys,
+          cache,
+          const AccountCacheOwner('backend:x', user: 1),
+        ),
+        isFalse,
+      );
+      expect(
+        await AccountCacheOwner.claim(
+          keys,
+          cache,
+          const AccountCacheOwner('backend:x'),
+        ),
+        isFalse,
+      );
+      expect(await cache.readState(), isNotNull);
+      expect(
+        await AccountCacheOwner.claim(
+          keys,
+          cache,
+          const AccountCacheOwner('backend:x', user: 1000),
+        ),
+        isTrue,
+      );
+    });
+  });
+}
+
+Future<void> _settle() async {
+  for (var i = 0; i < 20; i++) {
+    await Future<void>.delayed(Duration.zero);
+  }
+}

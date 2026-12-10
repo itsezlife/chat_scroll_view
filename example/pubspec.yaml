@@ -11,6 +11,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  # The account cache's tables in the app database, and the stores over them.
+  account_cache_drift:
+    path: ../packages/account_cache_drift
   attach_model:
     path: ../packages/attach_model
   attach_sheet:
@@ -55,11 +58,9 @@ dependencies:
   kv_shared_preferences:
     path: ../packages/kv_shared_preferences
   # The app database (lib/src/common/database): the key-value table, the
-  # message cache's tables, and the executors it opens on each platform (the
-  # same drift the message cache pins).
+  # account cache's tables, and the executors it opens on each platform (the
+  # same drift the account cache pins).
   drift: 2.34.0
-  message_cache_drift:
-    path: ../packages/message_cache_drift
   # The chat's media messages and link preview cards: layout, cells, hits.
   message_media:
     path: ../packages/message_media
@@ -154,6 +155,8 @@ dependencies:
   # Loads the wallpaper pattern, compiled from SVG at build time.
   vector_graphics: ^1.1.19
   freezed_annotation: ^3.1.0
+  # The backend's account sync answers decoded into DTOs (json_serializable).
+  json_annotation: ^4.12.0
 
 dev_dependencies:
   # Golden baselines are the CI runner's: compared and regenerated there only.
@@ -178,6 +181,8 @@ dev_dependencies:
   swipe_pager:
     path: ../packages/swipe_pager
   freezed: ^3.2.5
+  # Generates the backend's account sync DTO decoders.
+  json_serializable: ^6.14.1
   # Compiles the wallpaper pattern SVG to vector graphics (asset transformer).
   vector_graphics_compiler: ^1.1.19
   build_runner: ^2.15.1

@@ -143,6 +143,50 @@ extension type const ChromeIconId._(String value) {
   /// An image, such as a row that copies one.
   static const ChromeIconId image = ChromeIconId('image');
 
+  /// Take a pin off, such as a chat's from the top of the list.
+  static const ChromeIconId unpin = ChromeIconId('unpin');
+
+  /// Mute, such as a chat's notifications.
+  static const ChromeIconId mute = ChromeIconId('mute');
+
+  /// Unmute, such as a chat's notifications.
+  static const ChromeIconId unmute = ChromeIconId('unmute');
+
+  /// Move to the archive.
+  static const ChromeIconId archive = ChromeIconId('archive');
+
+  /// Take out of the archive.
+  static const ChromeIconId unarchive = ChromeIconId('unarchive');
+
+  /// Mark as read, such as a chat.
+  static const ChromeIconId markRead = ChromeIconId('markRead');
+
+  /// Mark as unread, such as a chat.
+  static const ChromeIconId markUnread = ChromeIconId('markUnread');
+
+  /// The user's own saved messages: a bookmark.
+  static const ChromeIconId saved = ChromeIconId('saved');
+
+  /// A message still on its way: a clock.
+  static const ChromeIconId sending = ChromeIconId('sending');
+
+  /// A message the server has: one check.
+  static const ChromeIconId sent = ChromeIconId('sent');
+
+  /// A message the others read: two checks.
+  static const ChromeIconId read = ChromeIconId('read');
+
+  /// A chat whose notifications are off, as a mark beside its title: a
+  /// speaker crossed out.
+  static const ChromeIconId muted = ChromeIconId('muted');
+
+  /// A pinned item, as a mark beside small text (a chat's date in its
+  /// list): a filled, tilted pin. The action of pinning is [pin].
+  static const ChromeIconId pinned = ChromeIconId('pinned');
+
+  /// A row that can be dragged to a new place: two bars.
+  static const ChromeIconId reorder = ChromeIconId('reorder');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -189,5 +233,23 @@ extension type const ChromeIconId._(String value) {
     saveAs,
     folder,
     image,
+    unpin,
+    mute,
+    unmute,
+    archive,
+    unarchive,
+    markRead,
+    markUnread,
+    saved,
+    sending,
+    sent,
+    read,
+    muted,
+    pinned,
+    reorder,
   ];
+
+  /// The stock ids painted as filled outlines rather than font glyphs:
+  /// they cross-fade into another icon, never morph.
+  static const List<ChromeIconId> markIds = [pinned, reorder];
 }

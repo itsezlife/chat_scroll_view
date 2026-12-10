@@ -6,6 +6,208 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the chat list's marks and hold)
+
+- Stock icon ids `pinned` (a filled, tilted pin: a mark beside small
+  text, where an outlined pin reads as thin lines) and `reorder` (two
+  bars, a row's drag handle), each one filled path of its own
+  (`ChromePinnedGlyph`, `ChromeReorderGlyph`), listed in
+  `ChromeIconId.markIds`; they cross-fade into other icons, never morph.
+- Stock icon ids `sending` (Lucide `clock`), `sent` (`check`, the
+  confirm's glyph), `read` (`check-check`) and `muted` (`volume-x`); the
+  font is subset again with them (`tool/lucide`).
+- `PeekTiming.rowHold`: 500 ms, a list row's long press.
+- `ChatListTokens.selectedCheck` and `onSelectedCheck`, with defaults.
+- `ChromeNumberText` (with the headless `ChromeNumberRoll`): a number
+  that rolls digit by digit as it changes, matched from the start; a
+  digit that stays keeps still, a number that grows rolls down by its
+  line's height and one that shrinks rolls up, over 150 ms accelerating
+  then decelerating ("#N": the other way, by 4, over 180 ms). One text
+  pipeline measures and draws every digit. Beside `ChromeRollingText`,
+  whose rules (parts by word or letter, from the end, always downward)
+  are another reference's.
+
+### Changed (rolling text)
+
+- `ChromeRollingSplit` is now a set of rules rather than an enum: words or
+  characters, places kept (from the end), by letter, common start and end,
+  or the whole text. A run of changed units rolls as one part, so
+  "5 messages" to "4 messages" rolls "4 " alone and "1 message" to
+  "2 messages" rolls the whole text. Presets: `plain` (the new default of
+  `ChromeRollingText`), `characters` (places from the end), `words`.
+  Existing `ChromeRollingSplit.words` / `.characters` call sites compile
+  unchanged; one that relied on the old default now gets `plain`.
+- A part that goes stays where it was and a part that comes sits at its
+  final place; only kept parts slide. Words keep their trailing space in
+  their width instead of a gap.
+- `ChromeRollingMotion` gains `wave` (parts start one after another from
+  the leading edge; `quick` rolls in a one-font-size wave) and `scale`.
+- `ChromeRollingLine.paint` takes bounds, the roll's linear progress, the
+  motion, a `ChromeRollingAlign` (natural, left, right, center), the way
+  the parts travel and an optional fade edge, replacing the origin,
+  `distance` and `alignEnd`. A text with a Hebrew or Arabic letter places
+  its parts from the right. Its `direction` argument is gone; `maxWidth`
+  cuts a part with an ellipsis.
+- `ChromeTextRoll`: `progress` (linear) beside `value` (eased), `moveDown`,
+  `go(animated:, moveDown:)`, and `restart` (a new text ends the playing
+  roll instead of waiting); asking for the text the roll goes to keeps a
+  waiting text.
+- `ChromeRollingText`: `align`, `animate`, `restart`, `layoutWidth` and
+  `fadeOverflow` / `fadeInset` (cut at the room's end with a 16 px fade)
+  replace `alignEnd`.
+
+### Fixed (the alert's actions)
+
+- `ChromeAlert`'s two actions stay in one row unless their words do not
+  fit it (`ChromeAlert.stacksActions`: the words, 12 either side of each
+  and 8 between, wider than the row). Before, each action's box centred
+  its words and grew to the row's width under an overflow bar, so any pair
+  stacked: a delete question showed "Delete chat" over "Cancel" on every
+  phone. Stacked actions now take the alert's width, words centred, the
+  confirming one on top, 6 apart. New constants: `actionHeight`,
+  `actionMinWidth`, `actionPadding`, `actionGap`, `stackedGap`.
+
+### Changed (the card peek, after a device pass)
+
+- A card peek's content takes no tap and no long press: the card joins
+  the gesture arena for every press on it and takes a tap as it lifts
+  (which expands a chat preview) and a press held still for
+  `PeekTiming.cardContentHold` (400 ms), so a link, a message or a long
+  press under the card never fires; a scroll still reaches the content.
+  `PeekKeepsTap` controls keep their presses as before; the new
+  `PeekExpandsOnLift` makes a part's press expand the card as it lifts,
+  however long it was held or far it moved (a previewed chat's header).
+  A passive card's content takes no press. `PeekTapClaims.claimOf` /
+  `claimExpand` and `PeekPressClaim` carry the two kinds of claim.
+- The card's close no longer slides: the card's rise (40) and the menu's
+  drop (70, 0.95) play on the open only; going, both stay in place and
+  only fade and shrink to 0.9 with the container.
+- `ChromeScrimPreset` takes `dimFadeOut` and `stillFadeOut` (each the fade
+  in's spec unless set; a fade out's curve is read on the clock running
+  back). `peekCard` now fades its still 190 ms in / 150 ms out (linear)
+  and its dim on the card's eased value: in on the overshoot (held at full
+  past 1), out over 150 ms ease-out-quint. It was 190 ms linear both ways.
+- `ClassicMenuLook.shadows` (and `shadowsOf`): a look's own card shadow.
+  `PeekCardFrame.defaultMenuLook` uses `PeekCardFrame.menuShadow`, the
+  popup nine-patch's faint shadow (a 13 % hairline over a 3 / 5 deep tail),
+  in place of the soft 12-blur shadow that read as a halo on a dark scrim.
+- `ChromeHaptics.longPress()`: one long-press feedback (vibrate on
+  Android, a medium impact on iOS) for the chrome menus, the peek's open
+  and the chat list's selection.
+
+### Changed (pull-to-close is the sheet's default)
+
+- `ChromeSheetRoute` / `ChromeSheetRoute.show` close on a pull down by
+  default: `drag` defaults to `ChromeSheetDragSpec.standard` (0.8 cm at
+  160 dpi, about 50 px; a downward flick of 3500 physical px/s; spring back
+  in 250 ms times the pull's share) and is no longer nullable. A sheet that
+  must not close by a pull, or that moves itself, passes
+  `draggable: false`. Before, a sheet without a `drag` argument never
+  moved, and every new sheet forgot it. Existing code that passed no `drag`
+  now gets a `ChromeSheetDrag` above its content; code that passed
+  `drag: null` passes `draggable: false` instead.
+- `ChromeSheetPull.release`: an upward flick as fast as the dismiss
+  velocity springs the sheet back however far it was pulled.
+
+### Added
+
+- `ChromeSheet` (and `ChromeSheet.builder`): the standard bottom sheet
+  surface. Optional `ChromeSheetGrabHandle` and header in the drag band, a
+  body scrolled with the pull physics, a gap under the status bar, the
+  bottom safe area cleared; a site that uses it closes on a pull from its
+  body or header with no code of its own.
+- `ChromeSheetContentPull` (physics for a sheet's own scrollable: past its
+  top a drag pulls the sheet, a push back up gives the pull back first) and
+  `ChromeSheetDragArea` (a header band that pulls the sheet).
+- `ChromeSheetTiming.springBack`: the standard spring back (250 ms).
+
+### Added (chat preview from the list)
+
+- `PeekKeepsTap`: a control in a peek's content claims its presses, and
+  the card frame counts no tap toward expanding for them (a chat card's
+  page-down scrolls the chat; before, its press also opened the chat
+  fully). `PeekKeepsTap.scope` / `PeekTapClaims` for a site's own frame.
+- Chrome icons `unpin`, `mute`, `unmute`, `archive`, `unarchive`,
+  `markRead`, `markUnread`, `saved` (Lucide `pin-off`, `bell-off`, `bell`,
+  `archive`, `archive-restore`, `message-square-check`,
+  `message-square-dot`, `bookmark`, vendored and subset from the pinned
+  release). The glyph generator breaks a long name as `dart format` does.
+- `ChatListTokens.savedAvatarTop` / `savedAvatarBottom`: the saved chat's
+  avatar gradient (light blue to blue by default, on every palette).
+- `ChatListActionStrings.pinned` / `unpinned`: the notices after pinning
+  or unpinning chats (English and Russian presets).
+
+### Fixed
+
+- A peek that ended at once (an expand, a cancel) left its
+  `PeekController.isOpen` true, so a host's back thought a peek was up.
+
+### Added (chat list commands)
+
+- `ChromeAlert` takes optional slots, its API otherwise unchanged:
+  `leading` (a 30 square before the title, the title 13 after it, as an
+  alert about one chat or user), `messageSpan` (the message as rich text, a
+  name bold) and `check` (`ChromeAlertCheck`: a 48-tall check row under the
+  message, an 18 rounded square 25 from the start, the label at 16; a tap
+  on the row toggles it). `ChromeAlert.showChecked` shows one with a check
+  row and answers `ChromeAlertAnswer` (`confirmed`, `checked`), once for a
+  burst of taps. Existing `ChromeAlert.show` calls behave as before.
+- `ChromeAlert`'s two actions stack at the end, the confirming one on top,
+  when they do not fit one row (long words, large text) instead of
+  overflowing.
+- `ChatListStrings.actions` (`ChatListActionStrings`): the chat list's
+  actions on whole chats (mark read / unread, pin, mute, archive, delete),
+  the delete's question per kind of chat (title, question with the name
+  between `**`, "also delete for", the button), the notices after (deleted,
+  left, muted, archived, the pin limit, Undo) and the mute durations; the
+  presets carry English and Russian. `ChatListStrings` now requires
+  `actions`: a host that builds its own strings adds the group.
+
+### Added (peek)
+
+- The **peek** (ADR 056): a press held on a source shows it large over the
+  window, perhaps with a menu, until it closes, a row is chosen or it
+  expands. `PeekPolicy` is the pure gesture table (`step` from a sealed
+  `PeekPhase` and `PeekTrigger` to the next phase and a `PeekEffect`) with
+  presets for a chat preview (with its menu, and passive), stickers, custom
+  emoji, GIFs and a mouse. `PeekSession.show` runs it in the root overlay
+  under the opener's scopes and a text root, over a scrim, with its guards:
+  input and back refused while a card opens, one card at a time (a burst
+  opens one), a rotation closes it, a closing peek takes nothing. It closes
+  the keyboard (unless it stands over a keyboard-replacing panel) and gives
+  none back. `PeekController` is the host's handle (`isOpen`, `dismiss`,
+  `blursBackground`).
+- `PeekCardFrame` and `PeekCardLayout`: the card peek's look and geometry;
+  `PeekMotion` (card, content, mouse, the pull's settle) and `PeekTiming`.
+- `ChromeScrimPreset.peekCard` and `ChromeScrimStill.washOpacity`: a still
+  can be washed with the window's background, fading with it.
+- `ChromeMenuBody` / `ChromeMenuBodyController`: a chrome menu's rows, pages
+  and gesture embedded in a caller's own overlay. The overlay menu and the
+  body share their rows; `ChromeMenu.show` behaves as before.
+- `ChromeOverlayScopes` (moved from `panel_pages`, where it was private):
+  what an overlay surface takes from the page that opened it.
+
+- `ChatListStrings` names what a preview shows in place of words: `photo`,
+  `video`, `gif`, `sticker`, `file`, `voice`, `roundVideo`, `location`,
+  `contact`, `album`, `photos(count)`, `media(count)`; the presets carry
+  English and Russian. A host's own `ChatListStrings` must supply them.
+- `ChatListTokens.mediaText`: the colour of a preview's media name and of a
+  service line.
+
+### Added (chat list)
+
+- `ChatListTokens`: the chat list's colours (title, preview, sender
+  prefix, draft, dates, badges, marks, separator, the avatar placeholder
+  gradients), a token group of `ChromeThemeData` and `ChromeThemeScope`
+  (`chatListOf`, `ChromeThemeAspect.chatList`), the Android day colours
+  on the light palette and derived from the roles on the others.
+- `ChatListStrings`: the chat list's words (Draft, You, the archive's
+  title, a failed page and its retry, the date forms, what assistive
+  technology reads of a row), a group of `ChromeStrings`
+  (`ChromeStringsScope.chatListOf`), with English and Russian presets.
+  `ChromeStrings` now requires `chatList`: a host that builds its own
+  strings adds the group.
+
 ### Changed (held press on a menu)
 
 - A chrome menu opened by a held press no longer stays open on every look
@@ -119,8 +321,9 @@ package is pre-1.0.
 
 - The stock chrome icons are glyphs of the Lucide 1.88.0 icon font, which
   the package now bundles (`fonts/lucide.ttf`, about 10 KB: the release's
-  font subset to the stock icons, with its side bearings and line gap set
-  so a glyph sits centred in its box), where they were Lucide stroke
+  font subset to the stock icons, its side bearings and line gap set to
+  what the outlines are; glyphs sit centred either way), where they were
+  Lucide stroke
   glyphs. They look the same. `AnimatedChromeIcon` morphs one stock icon
   into another through morphnext again, as it did with the Material glyphs:
   a contour without a partner shrinks to a point within the morph. The

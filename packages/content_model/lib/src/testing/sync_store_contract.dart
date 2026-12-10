@@ -1,0 +1,248 @@
+import 'dart:async';
+import 'dart:typed_data';
+
+import 'package:content_model/content_model.dart';
+import 'package:test/test.dart';
+
+/// The behaviour every [SyncStore] must have, as a test suite to run
+/// against an implementation.
+abstract final class SyncStoreContract {
+  /// Runs the [SyncStore] contract against the stores [create] returns.
+  ///
+  /// [create] is called once per test and must return an empty store, so
+  /// tests do not leak into each other; [close], when given, releases it
+  /// after the test. Run it from the test file of every adapter.
+  static void run(
+    FutureOr<SyncStore> Function() create, {
+    FutureOr<void> Function(SyncStore store)? close,
+  }) {
+    group('SyncStore contract', () {
+      late SyncStore store;
+      const a = CachedChatId('chat.a');
+      const b = CachedChatId('chat.b');
+      const c = CachedChatId('chat.c');
+
+      setUp(() async => store = await create());
+      tearDown(() async => close?.call(store));
+
+      DateTime at(int minute) => DateTime.utc(2026, 12, 7, 10, minute);
+
+      SyncState state(int pts) => SyncState(pts: pts, date: at(pts));
+
+      CachedMessage message(int id) => CachedMessage(
+        id: id,
+        sender: 'user$id',
+        createdAt: at(id),
+        updatedAt: at(id),
+        body: 'body$id',
+      );
+
+      ChatSummary summary(CachedChatId chat, {int topAt = 0, int unread = 0}) =>
+          ChatSummary(
+            chat: chat,
+            title: 'title of $chat',
+            topMessage: ChatTopMessage(
+              id: topAt,
+              sender: 'u',
+              date: at(topAt),
+              preview: MessagePreview.text('preview'),
+              outgoing: false,
+            ),
+            unreadCount: unread,
+          );
+
+      Future<List<int>> messageIds(CachedChatId chat) async => [
+        for (final m in (await store.messages.read(chat, 0, 1000)).messages)
+          m.id,
+      ];
+
+      test('starts with no state and no chats', () async {
+        expect(await store.readState(), isNull);
+        expect(await store.readChats(), isEmpty);
+      });
+
+      test('keeps the state applied, the latest one winning', () async {
+        await store.apply(SyncApplication(state: state(3)));
+        await store.apply(SyncApplication(state: state(7)));
+
+        expect(await store.readState(), state(7));
+      });
+
+      test('reads the chats back in the chat list order', () async {
+        await store.apply(
+          SyncApplication(
+            state: state(1),
+            chats: [summary(a, topAt: 1), summary(b, topAt: 9)],
+          ),
+        );
+        await store.apply(
+          SyncApplication(state: state(2), chats: [summary(c, topAt: 5)]),
+        );
+
+        expect(
+          [for (final chat in await store.readChats()) chat.chat],
+          [b, c, a],
+        );
+      });
+
+      test('an upsert replaces the chat\'s summary', () async {
+        await store.apply(
+          SyncApplication(state: state(1), chats: [summary(a, unread: 4)]),
+        );
+        await store.apply(
+          SyncApplication(state: state(2), chats: [summary(a, unread: 1)]),
+        );
+
+        expect(await store.readChats(), [summary(a, unread: 1)]);
+      });
+
+      test(
+        'keeps every field of a summary exactly, dates as instants',
+        () async {
+          final full = ChatSummary(
+            chat: a,
+            title: 'Ünï "quoted"\n\u{1F44D}',
+            kind: ChatKind.channel,
+            avatarVersion: 42,
+            topMessage: ChatTopMessage(
+              id: 9,
+              sender: 'sender "x"',
+              date: DateTime.fromMicrosecondsSinceEpoch(1234567, isUtc: true),
+              // A photo album: every thumb with what it is, its small
+              // preview among it, so a row draws it before its chat opens.
+              preview: MessagePreview(
+                kind: MessagePreviewKind.photo,
+                count: 2,
+                text: MessagePreview.oneLine(
+                  const RichText.plain('line\nbreak'),
+                ),
+                thumbs: [
+                  MessagePreviewThumb.of(
+                    ContentDescriptor(
+                      key: const ContentKey.document('photo:1'),
+                      mediaForm: MediaForm.still,
+                      size: const ContentSize(1280, 853),
+                      preview: ContentPreview.raster(
+                        Uint8List.fromList(const [255, 216, 255, 224]),
+                      ),
+                    ),
+                    spoiler: true,
+                  ),
+                  const MessagePreviewThumb(ContentKey.document('photo:2')),
+                ],
+              ),
+              outgoing: true,
+            ),
+            unreadCount: 3,
+            unreadMentions: 2,
+            unreadReactions: 1,
+            readInboxMaxId: 6,
+            readOutboxMaxId: 8,
+            markedUnread: true,
+            pinnedRank: 0,
+            folder: ChatFolder.archive,
+            draft: ChatDraft(
+              text: RichText('bold draft', const [
+                Entity(0, 4, EntityKind.bold),
+              ]),
+              date: DateTime.fromMicrosecondsSinceEpoch(7654321),
+            ),
+            muted: true,
+          );
+          await store.apply(SyncApplication(state: state(1), chats: [full]));
+
+          final [read] = await store.readChats();
+
+          expect(read, full);
+          expect(read.order, full.order);
+        },
+      );
+
+      test('writes messages put and deleted to the message cache', () async {
+        await store.apply(
+          SyncApplication(
+            state: state(1),
+            puts: {
+              a: [message(1), message(2), message(3)],
+            },
+          ),
+        );
+        await store.apply(
+          SyncApplication(
+            state: state(2),
+            puts: {
+              a: [message(4)],
+            },
+            deletes: const {
+              a: {2},
+            },
+          ),
+        );
+
+        expect(await messageIds(a), [1, 3, 4]);
+      });
+
+      test('a removed chat loses its summary and its messages', () async {
+        await store.apply(
+          SyncApplication(
+            state: state(1),
+            puts: {
+              a: [message(1)],
+              b: [message(1)],
+            },
+            chats: [summary(a), summary(b)],
+          ),
+        );
+        await store.apply(
+          SyncApplication(state: state(2), removedChats: const {a}),
+        );
+
+        expect([for (final chat in await store.readChats()) chat.chat], [b]);
+        expect(await messageIds(a), isEmpty);
+        expect(await messageIds(b), [1]);
+        expect(await store.readState(), state(2));
+      });
+
+      test('removing a chat it does not hold changes nothing else', () async {
+        await store.apply(
+          SyncApplication(state: state(1), chats: [summary(b)]),
+        );
+        await store.apply(
+          SyncApplication(state: state(2), removedChats: const {a}),
+        );
+
+        expect(await store.readChats(), [summary(b)]);
+      });
+
+      test('reset drops the state, the chats and the messages', () async {
+        await store.apply(
+          SyncApplication(
+            state: state(1),
+            puts: {
+              a: [message(1)],
+            },
+            chats: [summary(a)],
+          ),
+        );
+
+        await store.reset();
+
+        expect(await store.readState(), isNull);
+        expect(await store.readChats(), isEmpty);
+        expect(await messageIds(a), isEmpty);
+        expect(await store.messages.readChats(), isEmpty);
+      });
+
+      test('works again after a reset', () async {
+        await store.apply(SyncApplication(state: state(5)));
+        await store.reset();
+        await store.apply(
+          SyncApplication(state: state(1), chats: [summary(a)]),
+        );
+
+        expect(await store.readState(), state(1));
+        expect(await store.readChats(), [summary(a)]);
+      });
+    });
+  }
+}

@@ -5,7 +5,7 @@ import 'package:chat_scroll_view_example/src/common/widgets/cap_hit_shake.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/selection_cap_haptic.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header_motion.dart';
-import 'package:chat_ui/chat_ui.dart' show ConnectionStatusLine;
+import 'package:chat_ui/chat_ui.dart' show ChatAvatar, ConnectionStatusLine;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -77,7 +77,8 @@ class ChatHeader extends StatefulWidget {
   const ChatHeader({
     required this.title,
     required this.status,
-    required this.avatarColor,
+    required this.chat,
+    this.avatarVersion,
     this.subtitle,
     this.onBack,
     this.backInChat = true,
@@ -89,8 +90,40 @@ class ChatHeader extends StatefulWidget {
     this.selectionCount = 0,
     this.selectionActions = const [],
     this.selectionCapHits,
+    this.onTitleTap,
+    this.underStatusBar = true,
     super.key,
-  });
+  }) : preview = false;
+
+  /// The header of a chat shown as a preview: no back, the avatar and the
+  /// title from the start edge, no search and no more options, not under
+  /// the status bar (the card sits below it); a press on the avatar and
+  /// the title opens the chat fully as it lifts (`PeekExpandsOnLift`).
+  const ChatHeader.preview({
+    required this.title,
+    required this.status,
+    required this.chat,
+    this.avatarVersion,
+    this.subtitle,
+    super.key,
+  }) : preview = true,
+       onTitleTap = null,
+       onBack = null,
+       backInChat = false,
+       onSearch = null,
+       searchOpen = false,
+       searchField = null,
+       menu = const [],
+       onMenuOpenChanged = null,
+       selectionCount = 0,
+       selectionActions = const [],
+       selectionCapHits = null,
+       underStatusBar = false;
+
+  /// Key of the avatar and the title, for a test to tap.
+  static const ValueKey<String> titleKey = ValueKey<String>(
+    'chat-header-title',
+  );
 
   /// Key of the back button, for a test to tap.
   static const ValueKey<String> backKey = ValueKey<String>('chat-header-back');
@@ -132,8 +165,14 @@ class ChatHeader extends StatefulWidget {
   /// The connection status shown (after the platform's grace).
   final ValueListenable<ConnectionStatus> status;
 
-  /// The fill of the avatar behind the title's first letter.
-  final Color avatarColor;
+  /// The chat's id: its avatar is the one its list row shows
+  /// (`ChatAvatar`): its initials on the gradient its id picks, the host's
+  /// picture over them, the bookmark when the host says it is the saved
+  /// chat (`ChatIdentityScope`).
+  final String chat;
+
+  /// Changes whenever the chat's picture changes; null when it has none.
+  final int? avatarVersion;
 
   /// The header's back, in every mode; completes with whether it left the
   /// page. No back button when null.
@@ -166,6 +205,15 @@ class ChatHeader extends StatefulWidget {
 
   /// Each tick is a selection that could not grow: the count shakes.
   final ValueListenable<int>? selectionCapHits;
+
+  /// A tap on the avatar and the title in the chat mode; none when null.
+  final VoidCallback? onTitleTap;
+
+  /// Whether the bar sits under the status bar (its top inset added).
+  final bool underStatusBar;
+
+  /// Whether it is a preview's header ([ChatHeader.preview]).
+  final bool preview;
 
   /// The mode of a header with these values: the selection over the search
   /// over the chat.
@@ -290,7 +338,9 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: EdgeInsets.only(top: MediaQuery.viewPaddingOf(context).top),
+    padding: EdgeInsets.only(
+      top: widget.underStatusBar ? MediaQuery.viewPaddingOf(context).top : 0,
+    ),
     child: MediaQuery.withClampedTextScaling(
       maxScaleFactor: GlassHeaderMetrics.maxTextScale,
       child: SizedBox(
@@ -378,11 +428,22 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                   titleShown,
                 ),
                 alignment: AlignmentDirectional.centerStart,
-                child: _ChatTitle(
-                  title: widget.title,
-                  subtitle: widget.subtitle,
-                  status: widget.status,
-                  avatarColor: widget.avatarColor,
+                // In a preview a press on the title opens the chat fully
+                // as it lifts, held or moved, and is not the title's.
+                child: PeekExpandsOnLift(
+                  enabled: widget.preview,
+                  child: GestureDetector(
+                    key: ChatHeader.titleKey,
+                    behavior: HitTestBehavior.opaque,
+                    onTap: widget.onTitleTap,
+                    child: _ChatTitle(
+                      title: widget.title,
+                      subtitle: widget.subtitle,
+                      status: widget.status,
+                      chat: widget.chat,
+                      avatarVersion: widget.avatarVersion,
+                    ),
+                  ),
                 ),
               ),
             ),
@@ -416,6 +477,10 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
       text: text,
       motion: ChatHeaderMotion.countRoll,
       split: ChromeRollingSplit.words,
+      // Laid out at a fixed width and faded where the room ends, so a long
+      // count fades out rather than showing an ellipsis at the edge.
+      layoutWidth: ChatHeaderMotion.countLayoutWidth,
+      fadeOverflow: true,
       style: ChromeTypography.of(context).copyWith(
         fontSize: 18,
         fontWeight: FontWeight.w600,
@@ -785,7 +850,8 @@ class _ChatTitle extends StatelessWidget {
     required this.title,
     required this.subtitle,
     required this.status,
-    required this.avatarColor,
+    required this.chat,
+    required this.avatarVersion,
   });
 
   /// The avatar's diameter, 2 in from the pill's edge.
@@ -803,7 +869,8 @@ class _ChatTitle extends StatelessWidget {
   final String title;
   final String? subtitle;
   final ValueListenable<ConnectionStatus> status;
-  final Color avatarColor;
+  final String chat;
+  final int? avatarVersion;
 
   @override
   Widget build(BuildContext context) {
@@ -814,29 +881,18 @@ class _ChatTitle extends StatelessWidget {
       color: palette.onSurfaceMuted,
       height: 1.2,
     );
-    final initial = title.characters.firstOrNull ?? '';
     return Padding(
       padding: const EdgeInsetsDirectional.only(start: 2, end: endInset),
       child: Row(
         mainAxisSize: MainAxisSize.min,
         children: [
           ExcludeSemantics(
-            child: Container(
-              width: avatarSize,
-              height: avatarSize,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: avatarColor,
-                shape: BoxShape.circle,
-              ),
-              child: Text(
-                initial,
-                style: base.copyWith(
-                  fontSize: 18,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFFFFFFFF),
-                ),
-              ),
+            child: ChatAvatar(
+              chat: chat,
+              title: title,
+              size: avatarSize,
+              savedIconSize: ChatAvatar.headerSavedIconSize,
+              avatarVersion: avatarVersion,
             ),
           ),
           const SizedBox(width: titleGap),

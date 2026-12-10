@@ -1,4 +1,5 @@
 import 'dart:math' as math;
+import 'dart:ui' show Rect, Size;
 
 import 'package:flutter/foundation.dart';
 import 'package:panel_presentation/panel_presentation.dart';
@@ -8,6 +9,7 @@ import 'package:panel_presentation/panel_presentation.dart';
 ///
 /// ```text
 /// bottomPadding = composer extent + max(safe bottom, occupancy.bottom)
+///                 (previewGap while the composer is not shown: a preview)
 /// inlineEnd     = presentation occupancy.inlineEnd   // applied in layout
 /// topPadding    = safe top + header bar
 /// ```
@@ -47,11 +49,17 @@ final class ChatViewportInsets {
   /// not zero.
   static const double composerSeed = 64;
 
+  /// What the viewport keeps under its newest row while the composer is not
+  /// shown (a preview): the list's own bottom padding, the gap a chat keeps
+  /// over its composer's island, with no island and no safe band under it.
+  static const double previewGap = 16;
+
   final ValueListenable<double> _composerExtent;
   final ValueListenable<PanelOccupancy> _occupancy;
   double _safeTop;
   double _safeBottom = 0;
   double _headerBar = 0;
+  bool _composerShown = true;
   var _disposed = false;
 
   final ValueNotifier<double> _topPadding;
@@ -105,6 +113,19 @@ final class ChatViewportInsets {
     _publishTop();
   }
 
+  /// Whether the chat shows its composer. A chat in preview builds none and
+  /// keeps no room for it: no composer extent, no safe band (the card ends
+  /// above the window's bottom) and no occupancy (no keyboard or panel
+  /// opens in a preview); only [previewGap] stays under its newest row. Shown
+  /// again (the expand's start), the composer's room comes back at once,
+  /// in the frame the card snaps to the window, and the rows move up over
+  /// it in that frame.
+  void setComposerShown({required bool shown}) {
+    if (_composerShown == shown) return;
+    _composerShown = shown;
+    _publishBottom();
+  }
+
   /// Stops following the composer and the presentation and releases every
   /// notifier this object owns; the two observables it was given stay theirs.
   void dispose() {
@@ -124,9 +145,31 @@ final class ChatViewportInsets {
   void _publishBottom() {
     final extent = _composerExtent.value;
     final occupancy = _occupancy.value;
-    _bottomPadding.value =
-        (extent > 0 ? extent : composerSeed) +
-        math.max(_safeBottom, occupancy.bottom);
+    final composer = extent > 0 ? extent : composerSeed;
+    _bottomPadding.value = _composerShown
+        ? composer + math.max(_safeBottom, occupancy.bottom)
+        : previewGap;
     _inlineEnd.value = occupancy.inlineEnd;
   }
+}
+
+/// How far a chat that was a preview scrolls, off its tail, as it becomes
+/// the full chat, so that its rows keep their distance to the bottom of
+/// the band: the card's edge in the preview (no composer room there), the
+/// composer's top once expanded.
+///
+/// The card the chat stood in snaps to the window, the composer's room is
+/// reserved in that frame, and the chat relayouts at once (a list laid out
+/// from its bottom, as the chat's messages are): its rows go up with the
+/// band's bottom edge, under the card's bounce, and nothing settles after. The viewport keeps its rows against the band's
+/// bottom edge at the tail itself; elsewhere it keeps them against its top
+/// and moves them with a change of the bottom inset, so the box's growth
+/// is scrolled back by hand: older content goes down by as much as the box
+/// grew. The bottom inset's change needs nothing: the viewport moves the
+/// rows with it, as a list laid out from its bottom does.
+abstract final class PreviewExpandShift {
+  /// What to scroll by (older content down) for a chat whose box stood at
+  /// [card] (global, as drawn) and now fills [window].
+  static double of({required Rect card, required Size window}) =>
+      math.max(0, window.height - card.height).toDouble();
 }

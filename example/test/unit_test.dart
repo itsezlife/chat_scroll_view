@@ -28,8 +28,6 @@ import 'app/system_reduced_motion_test.dart' as system_reduced_motion_test;
 import 'app/video_playback_pixel_test.dart' as video_playback_pixel_test;
 import 'app/video_playback_test.dart' as video_playback_test;
 import 'backend_chat_data_source_test.dart' as backend_chat_data_source_test;
-import 'backend_realtime_reconnect_test.dart'
-    as backend_realtime_reconnect_test;
 import 'chat_center_band_store_test.dart' as chat_center_band_store_test;
 import 'chat_perf/churn_test.dart' as chat_perf_churn_test;
 import 'chat_perf/corpus_test.dart' as chat_perf_corpus_test;
@@ -105,6 +103,8 @@ import 'features/chat/chat_data_source_bodies_test.dart'
 import 'features/chat/chat_draft_options_test.dart' as chat_draft_options_test;
 import 'features/chat/chat_draft_store_test.dart' as chat_draft_store_test;
 import 'features/chat/chat_header_screen_test.dart' as chat_header_screen_test;
+import 'features/chat/chat_message_preview_test.dart'
+    as chat_message_preview_test;
 import 'features/chat/chat_messages_copy_format_test.dart'
     as chat_messages_copy_format_test;
 import 'features/chat/chat_open_window_test.dart' as chat_open_window_test;
@@ -265,11 +265,31 @@ import 'features/chat/sticker_interaction_stub_test.dart'
     as sticker_interaction_stub_test;
 import 'features/chat/sticker_message_body_test.dart'
     as sticker_message_body_test;
+import 'features/chat/sync/backend_account_sync_test.dart'
+    as sync_backend_account_sync_test;
+import 'features/chat/sync/backend_sync_adapter_test.dart'
+    as sync_backend_sync_adapter_test;
+import 'features/chat/sync/backend_sync_source_test.dart'
+    as sync_backend_sync_source_test;
+import 'features/chat/sync/chat_list_sync_test.dart'
+    as sync_chat_list_sync_test;
+import 'features/chat/sync/demo_outbox_sync_test.dart'
+    as sync_demo_outbox_sync_test;
+import 'features/chat/sync/demo_update_log_test.dart'
+    as sync_demo_update_log_test;
+import 'features/chat/sync/observed_backend_transport_test.dart'
+    as sync_observed_backend_transport_test;
 import 'features/chat/utils/message_menu_policy_test.dart'
     as utils_message_menu_policy_test;
 import 'features/chat/video_sticker_pack_test.dart' as video_sticker_pack_test;
 import 'features/chat/wallpaper/downloaded_pattern_test.dart'
     as downloaded_pattern_test;
+import 'features/chat_list/chat_list_commands_screen_test.dart'
+    as chat_list_commands_screen_test;
+import 'features/chat_list/chat_list_preview_screen_test.dart'
+    as chat_list_preview_screen_test;
+import 'features/chat_list/chat_read_on_visible_test.dart'
+    as chat_read_on_visible_test;
 import 'features/logs/diagnostics_journal_test.dart'
     as diagnostics_journal_test;
 import 'features/logs/journal_page_test.dart' as journal_page_test;
@@ -330,6 +350,8 @@ import 'widgets/chat_list_held_open_test.dart' as chat_list_held_open_test;
 import 'widgets/chat_media_viewer_test.dart' as chat_media_viewer_test;
 import 'widgets/chat_open_at_last_read_test.dart'
     as chat_open_at_last_read_test;
+import 'widgets/chat_preview_expand_test.dart' as chat_preview_expand_test;
+import 'widgets/chat_preview_screen_test.dart' as chat_preview_screen_test;
 import 'widgets/chat_scroll_to_bottom_button_test.dart'
     as chat_scroll_to_bottom_button_test;
 import 'widgets/chat_selection_test.dart' as chat_selection_test;
@@ -384,6 +406,20 @@ import 'widgets/widget_chat_screen_source_test.dart'
 void main() {
   group('widgets/chat_header_test.dart', chat_header_test.main);
   group('widgets/chat_list_held_open_test.dart', chat_list_held_open_test.main);
+  group('widgets/chat_preview_expand_test.dart', chat_preview_expand_test.main);
+  group('widgets/chat_preview_screen_test.dart', chat_preview_screen_test.main);
+  group(
+    'features/chat_list/chat_list_commands_screen_test.dart',
+    chat_list_commands_screen_test.main,
+  );
+  group(
+    'features/chat_list/chat_list_preview_screen_test.dart',
+    chat_list_preview_screen_test.main,
+  );
+  group(
+    'features/chat_list/chat_read_on_visible_test.dart',
+    chat_read_on_visible_test.main,
+  );
   group('widgets/document_row_bubble_test.dart', document_row_bubble_test.main);
   group(
     'features/chat/reference_media_sizes_test.dart',
@@ -477,10 +513,6 @@ void main() {
   group(
     'backend_chat_data_source_test.dart',
     backend_chat_data_source_test.main,
-  );
-  group(
-    'backend_realtime_reconnect_test.dart',
-    backend_realtime_reconnect_test.main,
   );
   group('chat_center_band_store_test.dart', chat_center_band_store_test.main);
   group('chat_perf/churn_test.dart', chat_perf_churn_test.main);
@@ -676,6 +708,34 @@ void main() {
     save_chat_save_wiring_test.main,
   );
   group(
+    'features/chat/sync/backend_account_sync_test.dart',
+    sync_backend_account_sync_test.main,
+  );
+  group(
+    'features/chat/sync/backend_sync_adapter_test.dart',
+    sync_backend_sync_adapter_test.main,
+  );
+  group(
+    'features/chat/sync/backend_sync_source_test.dart',
+    sync_backend_sync_source_test.main,
+  );
+  group(
+    'features/chat/sync/chat_list_sync_test.dart',
+    sync_chat_list_sync_test.main,
+  );
+  group(
+    'features/chat/sync/demo_update_log_test.dart',
+    sync_demo_update_log_test.main,
+  );
+  group(
+    'features/chat/sync/demo_outbox_sync_test.dart',
+    sync_demo_outbox_sync_test.main,
+  );
+  group(
+    'features/chat/sync/observed_backend_transport_test.dart',
+    sync_observed_backend_transport_test.main,
+  );
+  group(
     'features/chat/files/chat_file_actions_test.dart',
     files_chat_file_actions_test.main,
   );
@@ -723,6 +783,10 @@ void main() {
   group(
     'features/chat/outbox/chat_outbox_screen_test.dart',
     outbox_chat_outbox_screen_test.main,
+  );
+  group(
+    'features/chat/chat_message_preview_test.dart',
+    chat_message_preview_test.main,
   );
   group(
     'features/chat/sticker_message_body_test.dart',

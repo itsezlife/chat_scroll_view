@@ -9,12 +9,14 @@ import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_message_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_message_preview.dart';
 import 'package:content_assets/content_assets.dart'
     show ContentKeyMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';
@@ -81,7 +83,7 @@ final class DemoOutbox {
     ValueListenable<NetworkClass>? network,
     ValueListenable<bool>? networkCut,
     this.editLatency = defaultEditLatency,
-    this.sender = 'Hixie',
+    this.sender = defaultSender,
     OutgoingClock? clock,
   }) : clock = clock ?? OutgoingClock(),
        server = server ?? DemoChatServer(),
@@ -105,8 +107,10 @@ final class DemoOutbox {
           chat(dropped.message.chatId)._onItemDropped(dropped),
       onStoredAfterCancel: (stored) =>
           chat(stored.message.chatId)._onStoredAfterCancel(stored),
-      onStatusChanged: (message) =>
-          chat(message.chatId)._onStatusChanged(message),
+      onStatusChanged: (message) {
+        _noteStatus(message);
+        chat(message.chatId)._onStatusChanged(message);
+      },
       localKeyOf: localKeyOf,
       undecodableRowOf: (message) =>
           chat(message.chatId)._undecodableRow(message),
@@ -123,8 +127,12 @@ final class DemoOutbox {
           chat('${settlement.pending.chatId}')._onEditSettled(settlement),
     )..registerSender(_EditSender(this));
     actions = outbox.actions(
-      onSettled: (settlement) =>
-          chat('${settlement.pending.chatId}')._onActionSettled(settlement),
+      onSettled: (settlement) {
+        chat('${settlement.pending.chatId}')._onActionSettled(settlement);
+        for (final listener in [..._$settledListeners]) {
+          listener(settlement);
+        }
+      },
     )..registerSender(_ActionSender(this));
   }
 
@@ -157,11 +165,38 @@ final class DemoOutbox {
   /// The server every chat sends to.
   final DemoChatServer server;
 
+  ChatStateWriter? _$chatState;
+  final List<void Function(ActionSettlement settlement)> _$settledListeners =
+      [];
+
+  /// Where the chat list's commands in the action log go: the account's
+  /// update log in process, or the backend's RPCs. Until then such an
+  /// action is refused (the demo has no server for it).
+  set chatStateWriter(ChatStateWriter writer) => _$chatState = writer;
+
+  /// Whether the server cannot be reached now (offline, or cut by the debug
+  /// panel).
+  bool get serverCut => _cut;
+
+  /// Hears how each pending action ended (the chat list's local changes
+  /// settle by it).
+  void addActionSettledListener(
+    void Function(ActionSettlement settlement) listener,
+  ) => _$settledListeners.add(listener);
+
+  /// Stops [listener] hearing the actions end.
+  void removeActionSettledListener(
+    void Function(ActionSettlement settlement) listener,
+  ) => _$settledListeners.remove(listener);
+
   /// The clock the outgoing rows are dated by; see [DemoOutbox.new].
   final OutgoingClock clock;
 
   /// The outgoing items' keys and where their pictures come from.
   final DemoOutgoingMedia media;
+
+  /// The demo's signed-in user: who [sender] is unless given.
+  static const String defaultSender = 'Hixie';
 
   /// The user the demo sends as.
   final String sender;
@@ -283,6 +318,14 @@ final class DemoOutbox {
     };
   }
 
+  /// Tells the app's pipeline and route again where the media of each of
+  /// [messages] comes from (a restart forgot them), before any chat shows
+  /// them: the chat list's thumbs of the newest messages fetch their
+  /// pictures from the same sources their chat's cells do, with no chat
+  /// opened first. An item the codec cannot read is skipped.
+  void knowServerMedia(Iterable<DemoServerMessage> messages) =>
+      messages.forEach(_mediaOfServer);
+
   // The media a stored message carries, each item known to the app's
   // pipeline and route again (a restart forgot them); an item the codec
   // cannot read is left out.
@@ -321,6 +364,99 @@ final class DemoOutbox {
     return item;
   }
 
+  // --- Chat list marks -------------------------------------------------------
+
+  /// The statuses of the messages on their way or failed, by chat, as the
+  /// outbox last reported them; sent and cancelled ones leave.
+  final Map<ChatId, Map<ClientMessageId, OutgoingStatus>> _$unsent = {};
+  final ValueNotifier<int> _$unsentRevision = ValueNotifier(0);
+
+  /// The messages on their way or failed, by chat, as last reported.
+  final Map<ChatId, Map<ClientMessageId, OutgoingMessage>> _$unsentMessages =
+      {};
+
+  /// Whether the last message of a chat to leave [_$unsent] was sent (not
+  /// cancelled).
+  final Map<ChatId, bool> _$lastLeftSent = {};
+
+  void _noteStatus(OutgoingMessage message) {
+    final chat = _$unsent.putIfAbsent(message.chatId, () => {});
+    final messages = _$unsentMessages.putIfAbsent(message.chatId, () => {});
+    switch (message.status) {
+      case OutgoingStatus$Sent() || OutgoingStatus$Cancelled():
+        messages.remove(message.clientMessageId);
+        if (chat.remove(message.clientMessageId) == null) return;
+        _$lastLeftSent[message.chatId] = switch (message.status) {
+          OutgoingStatus$Sent() => true,
+          _ => false,
+        };
+      case final status:
+        chat[message.clientMessageId] = status;
+        messages[message.clientMessageId] = message;
+    }
+    if (!_$disposed) _$unsentRevision.value++;
+  }
+
+  /// The newest message of each chat still on its way or failed, as the
+  /// chat list shows it in the chat's top message's place (by chat id).
+  Map<String, ChatTopMessage> get unsentTops => {
+    for (final MapEntry(key: chat, value: messages) in _$unsentMessages.entries)
+      if (messages.values.toList() case final list when list.isNotEmpty)
+        '$chat': ?_topOf(
+          list.reduce((a, b) => a.position >= b.position ? a : b),
+        ),
+  };
+
+  /// Whether the last message of [chatId] that stopped being unsent was
+  /// sent; false when it was cancelled (or none was).
+  bool lastUnsentWasSent(String chatId) =>
+      _$lastLeftSent[ChatId(chatId)] ?? false;
+
+  // [message] as a chat list row's top message: its words and media through
+  // the demo's one preview, dated when it was sent.
+  ChatTopMessage? _topOf(OutgoingMessage message) {
+    final DemoOutgoingPayload payload;
+    try {
+      payload = const DemoOutgoingPayloadCodec().decode(message.payload);
+    } on FormatException {
+      return null;
+    }
+    return ChatTopMessage(
+      id: message.position,
+      sender: payload.sender,
+      date: payload.sentAt ?? DateTime.now(),
+      preview: ChatMessagePreview.ofOutgoing(payload),
+      outgoing: true,
+    );
+  }
+
+  /// What the chat list marks [chatId]'s own top message with while the
+  /// outbox holds a message of it that is not sent: failed when one
+  /// failed, else on its way; null when none is held. Known from each
+  /// message's first status change this run.
+  OutgoingStatus? unsentStatusOf(String chatId) {
+    final statuses = _$unsent[ChatId(chatId)]?.values ?? const [];
+    return statuses.whereType<OutgoingStatus$Failed>().firstOrNull ??
+        statuses.firstOrNull;
+  }
+
+  /// Notifies when [unsentStatusOf] may answer otherwise.
+  Listenable get unsentChanges => _$unsentRevision;
+
+  /// The account sync the demo chats follow, once [followSync] set it.
+  SyncEngine? _$sync;
+  OutgoingReceipts? _$receipts;
+
+  /// Account sync drives the chats from here on: a demo chat bound after
+  /// this call follows [engine]'s committed changes of it (new messages,
+  /// deletes, reads elsewhere, a history too long) instead of the server's
+  /// deliveries, and every chat's marks, the backend's included, read
+  /// [receipts]' read point. Called once, before the first chat is bound.
+  void followSync(SyncEngine engine, OutgoingReceipts receipts) {
+    _$sync = engine;
+    _$receipts = receipts;
+  }
+
   /// Stops the outbox and the server, and frees the chats' message sources;
   /// the jobs run on in the engine.
   Future<void> dispose() async {
@@ -333,6 +469,7 @@ final class DemoOutbox {
     await edits.dispose();
     await outbox.dispose();
     server.dispose();
+    _$unsentRevision.dispose();
   }
 }
 
@@ -355,6 +492,26 @@ final class DemoOutboxChat {
 
   ChatDataSource? _$source;
   StreamSubscription<DemoServerMessage>? _$deliveries;
+
+  /// Stops following account sync, for a chat that follows it.
+  void Function()? _$stopSync;
+
+  /// The newest read mark this device put for the chat (a server id), so a
+  /// read update at or below it is this device's own coming back.
+  int _$ownReadMark = -1;
+
+  final ValueNotifier<int> _$readElsewhere = ValueNotifier(0);
+  final ValueNotifier<int> _$historyStale = ValueNotifier(0);
+
+  /// Notifies when the chat was read further on another device: the unread
+  /// boundary clears. Never for this device's own read marks.
+  Listenable get readElsewhere => _$readElsewhere;
+
+  /// Notifies when account sync could not list what changed in the chat
+  /// (its history too long): the messages the server stores are placed
+  /// again from it, and the screen puts the unread boundary back at the
+  /// read mark.
+  Listenable get historyStale => _$historyStale;
   listen.ValueListenable<ChatCapabilities>? _capabilities;
   CapabilityDenialText? _denialText;
   CapabilityDeniedHandler? _onDenied;
@@ -425,6 +582,18 @@ final class DemoOutboxChat {
 
   /// The server id of the message at local id [id].
   int serverIdOf(int id) => _$serverIds[id] ?? id;
+
+  /// The local id a read mark at the server's [serverId] names: the row of
+  /// that message, else the newest row of a stored message before it, else
+  /// [serverId] itself (the shipped history sits at the server's ids).
+  int rowOfReadMark(int serverId) {
+    if (_$localIds[serverId] case final row?) return row;
+    int? row;
+    for (final MapEntry(key: server, value: local) in _$localIds.entries) {
+      if (server <= serverId && (row == null || local > row)) row = local;
+    }
+    return row ?? serverId;
+  }
 
   /// The chat's id strategy, made for the outbox on the chat's first send
   /// (the source is attached by then): the demo's own ids, or the backend's
@@ -520,14 +689,15 @@ final class DemoOutboxChat {
         // the message cache keeps the server's version until it applies it.
         backend.showsUnconfirmed = (message) =>
             _owner.edits.isPending(chatId, _targetOf(message.id));
-        // The echo of a message still on its way is the outbox's to place.
-        backend.isPendingSend = (clientMessageId) =>
-            switch (_$statuses[clientMessageId]) {
-              null ||
-              OutgoingStatus$Sent() ||
-              OutgoingStatus$Cancelled() => false,
-              _ => true,
-            };
+        // The echo of a message still on its way is the outbox's to place:
+        // the history leaves a row the outbox holds (its identity) to it.
+        // The others' read point comes from account sync's receipts.
+        if (_owner._$receipts case final receipts?) {
+          _$deliveryChanges = Listenable.merge([
+            _$statusRevision,
+            receipts.readPointOf(chatId),
+          ]);
+        }
       }
       for (final message in await _outbox.pendingFor(chatId)) {
         _$statuses.putIfAbsent(message.clientMessageId, () => message.status);
@@ -547,11 +717,22 @@ final class DemoOutboxChat {
       if (source case final HistoryChangesSource shipped) {
         shipped.followHistoryChanges(server.historyChanges(chatId));
       }
-      _$deliveries = server.deliveries(chatId).listen(_onDelivery);
-      _$deliveryChanges = Listenable.merge([
-        _$statusRevision,
-        server.readUpTo(chatId),
-      ]);
+      if ((_owner._$sync, _owner._$receipts) case (
+        final engine?,
+        final receipts?,
+      )) {
+        _$stopSync = engine.followChat(CachedChatId('$chatId'), _onSync);
+        _$deliveryChanges = Listenable.merge([
+          _$statusRevision,
+          receipts.readPointOf(chatId),
+        ]);
+      } else {
+        _$deliveries = server.deliveries(chatId).listen(_onDelivery);
+        _$deliveryChanges = Listenable.merge([
+          _$statusRevision,
+          server.readUpTo(chatId),
+        ]);
+      }
     }
     final unplaced = await (_$history ??= _restoreHistory(source));
     for (final message in await _outbox.pendingFor(chatId)) {
@@ -997,8 +1178,21 @@ final class DemoOutboxChat {
   /// Puts the chat's read mark at [upTo], a server message id: the action
   /// log holds a burst for a moment and sends the highest, once the server
   /// can be reached, after a restart too.
-  void markRead(int upTo) =>
-      _owner.actions.put(chatId, ChatAction.readMark(upTo));
+  void markRead(int upTo) {
+    if (upTo > _$ownReadMark) _$ownReadMark = upTo;
+    _owner.actions.put(chatId, ChatAction.readMark(upTo));
+  }
+
+  /// The server id of the newest message at or below the row [id] that the
+  /// server stores: a row still sending or failed is skipped, as it is not
+  /// the server's yet. What a read mark at [id] names on the server.
+  int serverReadMarkAt(int id) {
+    var probe = id;
+    while (probe > 0 && (isSendingAt(probe) || isFailedAt(probe))) {
+      probe--;
+    }
+    return serverIdOf(probe);
+  }
 
   /// The highest read mark of the chat the server has not confirmed yet,
   /// or null: what the chat counts as read over the server's older mark.
@@ -1339,10 +1533,18 @@ final class DemoOutboxChat {
   DemoDelivery? deliveryOf(int id) {
     final status = _outboxStatusAt(id);
     if (status == null) return null;
-    // The backend tells no peer's read point to this client.
-    final isRead =
-        _$backend == null &&
-        (_owner.server.readUpTo(chatId).value ?? -1) >= serverIdOf(id);
+    // The others' read point: account sync's receipts for a chat on it
+    // (the backend's chat numbers its rows as the server does), else the
+    // in-process server's; the backend without account sync tells none.
+    final isRead = switch ((_owner._$receipts, _$backend)) {
+      (final receipts?, _?) => receipts.isRead(chatId, id),
+      (final receipts?, null) when _$stopSync != null => receipts.isRead(
+        chatId,
+        serverIdOf(id),
+      ),
+      (_, _?) => false,
+      _ => (_owner.server.readUpTo(chatId).value ?? -1) >= serverIdOf(id),
+    };
     return DemoDelivery.of(
       DeliveryMark.of(
         status,
@@ -1638,7 +1840,71 @@ final class DemoOutboxChat {
     _place(message);
   }
 
+  // --- Account sync ----------------------------------------------------------
+
+  // One committed write of the chat from account sync. The messages are
+  // read from the in-process server by id: the demo's rows are mapped from
+  // the server's (local ids), and the server is the one place that maps
+  // them, as the history restored on the first open is read from it too.
+  void _onSync(SyncChatChanges changes) {
+    final source = _$source;
+    if (source == null || source.isDisposed) return;
+    if (changes.tooLong) {
+      // The log could not list the chat's changes: every message the server
+      // stores and the chat has no row for is placed now.
+      for (final message in _owner.server.history('$chatId')) {
+        if (!_$localIds.containsKey(message.id)) _placeEcho(message);
+      }
+      _$historyStale.value++;
+    }
+    for (final id in changes.upserted.toList()..sort()) {
+      if (_$localIds.containsKey(id)) continue;
+      if (_owner.server.messageAt('$chatId', id) case final message?) {
+        _placeEcho(message);
+      }
+    }
+    final gone = [
+      for (final id in changes.deleted) ?_$localIds[id],
+    ].where((localId) => source.getMessage(localId) != null).toList();
+    if (gone.isNotEmpty) source.removeMessages(gone, reason: 'sync-delete');
+    if (changes.readInboxMaxId case final mark? when mark > _$ownReadMark) {
+      _$readElsewhere.value++;
+    }
+  }
+
+  // A stored message the chat has no row for: the user's own one is the
+  // outbox's when it holds it (sent, or still on its way), settles it when
+  // it had failed, and is placed as any other message when the outbox
+  // holds none (another device's send).
+  void _placeEcho(DemoServerMessage message) {
+    final clientMessageId = switch (message.clientMessageId) {
+      final id? => ClientMessageId(id),
+      null => null,
+    };
+    final match = switch ((clientMessageId, _owner._$receipts)) {
+      (final id?, final receipts?) => receipts.matchEcho(
+        chatId,
+        id,
+        serverId: message.id,
+      ),
+      _ => EchoMatch.none,
+    };
+    switch (match) {
+      case EchoMatch$Own():
+        return;
+      case EchoMatch$Settled(message: OutgoingMessage(:final clientMessageId)):
+        final row = _place(message);
+        _$sentClientIds[row.id] = clientMessageId;
+      case EchoMatch$None():
+        _place(message);
+    }
+  }
+
   void _dispose() {
+    _$stopSync?.call();
+    _$stopSync = null;
+    _$readElsewhere.dispose();
+    _$historyStale.dispose();
     _$statusRevision.dispose();
     if (_$followsEdits) _$source?.removeDataListener(_onData);
     unawaited(_$deliveries?.cancel());
@@ -1783,6 +2049,7 @@ final class _ServerSender
 /// | deletes the message, or no longer stores it | applied |
 /// | refuses the delete (a `rejectDelete` armed) | rejected: dropped silently |
 /// | a read mark | applied (the in-process server keeps no read mark of the user) |
+/// | a chat list command (mark unread, mute, pin, archive, delete chat, pinned order), or a read mark the writer takes | the chat state writer's answer (`DemoOutbox.chatStateWriter`) |
 /// | any other kind | rejected: the demo has no such action |
 final class _ActionSender implements ChatActionSender {
   _ActionSender(this._owner);
@@ -1795,8 +2062,16 @@ final class _ActionSender implements ChatActionSender {
   @override
   Future<ChatActionAnswer> send(ChatActionRequest request) async {
     final chatId = '${request.chatId}';
+    final action = request.action;
+    // A chat list command goes to the account's writer, bound source or
+    // not; a read mark too where the writer takes them (the backend's, for
+    // a chat no open source sends for).
     if (_owner._$chats[chatId]?._$backend case final backend?) {
-      return _onBackend(backend, request.action);
+      if (_isCommand(action)) return _toWriter(chatId, action);
+      return _onBackend(backend, action);
+    }
+    if (_owner._$chatState?.write(chatId, action) case final answer?) {
+      return answer;
     }
     if (_owner._cut) return const ChatActionAnswer.unreachable();
     await Future<void>.delayed(_owner.editLatency);
@@ -1816,12 +2091,33 @@ final class _ActionSender implements ChatActionSender {
         return server.applyDelete(chatId, id)
             ? const ChatActionAnswer.applied()
             : const ChatActionAnswer.rejected(_refusedCode);
-      case ChatAction$ReadMark():
+      case ChatAction$ReadMark(:final upTo):
+        server.markReadByUser(chatId, upTo);
         return const ChatActionAnswer.applied();
-      case ChatAction$State():
+      case ChatAction$State() ||
+          ChatAction$MarkUnread() ||
+          ChatAction$Mute() ||
+          ChatAction$PinChat() ||
+          ChatAction$Archive() ||
+          ChatAction$DeleteChat() ||
+          ChatAction$PinnedOrder():
         return const ChatActionAnswer.rejected(_unsupportedCode);
     }
   }
+
+  static bool _isCommand(ChatAction action) => switch (action) {
+    ChatAction$MarkUnread() ||
+    ChatAction$Mute() ||
+    ChatAction$PinChat() ||
+    ChatAction$Archive() ||
+    ChatAction$DeleteChat() ||
+    ChatAction$PinnedOrder() => true,
+    _ => false,
+  };
+
+  Future<ChatActionAnswer> _toWriter(String chatId, ChatAction action) =>
+      _owner._$chatState?.write(chatId, action) ??
+      Future.value(const ChatActionAnswer.rejected(_unsupportedCode));
 
   /// One attempt on the backend. A failure that may pass keeps the action
   /// pending.
@@ -1835,7 +2131,7 @@ final class _ActionSender implements ChatActionSender {
       ChatAction$Delete(message: EditTarget$Outgoing(:final clientMessageId)) =>
         await backend.deleteMessage(clientMessageId: '$clientMessageId'),
       ChatAction$ReadMark(:final upTo) => await backend.markRead(upTo),
-      ChatAction$State() => const BackendActionAnswer.refused(_unsupportedCode),
+      _ => const BackendActionAnswer.refused(_unsupportedCode),
     };
     return switch (answer) {
       BackendActionAnswer$Applied() => const ChatActionAnswer.applied(),

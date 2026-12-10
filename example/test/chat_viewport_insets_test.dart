@@ -4,6 +4,8 @@
 /// in layout, and the top as safe area plus header plus search.
 library;
 
+import 'dart:ui' show Rect, Size;
+
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_viewport_insets.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/foundation.dart';
@@ -29,6 +31,43 @@ void main() {
   });
 
   group('bottom', () {
+    test('without a composer (a preview) it keeps only the preview\'s gap: '
+        'no composer, no safe band, no occupancy; showing the composer '
+        'brings its whole room back at once', () {
+      extent.value = 64;
+      insets
+        ..setSafeBottom(20)
+        ..setComposerShown(shown: false);
+      expect(insets.bottomPadding.value, ChatViewportInsets.previewGap);
+      expect(ChatViewportInsets.previewGap, 16);
+      occupancy.value = const PanelOccupancy(bottom: 300);
+      expect(
+        insets.bottomPadding.value,
+        ChatViewportInsets.previewGap,
+        reason: 'no keyboard in a preview',
+      );
+      occupancy.value = PanelOccupancy.zero;
+      insets.setComposerShown(shown: true);
+      expect(insets.bottomPadding.value, 84);
+    });
+
+    test('the scroll of the expand off the tail is the growth of the box', () {
+      expect(
+        PreviewExpandShift.of(
+          card: const Rect.fromLTWH(16, 120, 368, 500),
+          window: const Size(400, 860),
+        ),
+        360,
+      );
+      expect(
+        PreviewExpandShift.of(
+          card: const Rect.fromLTWH(0, 0, 400, 860),
+          window: const Size(400, 860),
+        ),
+        0,
+      );
+    });
+
     test('is seeded before the composer has published its extent', () {
       expect(insets.bottomPadding.value, ChatViewportInsets.composerSeed);
     });

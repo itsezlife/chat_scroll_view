@@ -35,6 +35,8 @@ class ChatScrollToBottomButton extends StatefulWidget {
     this.bottomInset,
     this.isSelfMessage,
     this.lastSeenNewestId,
+    this.reading,
+    this.serverUnread,
     this.visibilityThreshold = 0.75,
     this.scrollAwayThreshold = 100,
     this.embedded = false,
@@ -63,6 +65,19 @@ class ChatScrollToBottomButton extends StatefulWidget {
   /// seeds from [ChatDataSource.newestKnownId] at mount. Writes back on tail
   /// arrival and while scrolling through unread.
   final ValueNotifier<int?>? lastSeenNewestId;
+
+  /// Whether the reader can see the chat (the app shown): while false the
+  /// baseline does not move past what the reader saw, so a message that
+  /// followed at the tail meanwhile still counts as unread, and its read
+  /// mark waits. When it turns true the rows shown now count as read.
+  /// Null: always reading.
+  final ValueListenable<bool>? reading;
+
+  /// The chat's unread count as the server counts it (null while unknown):
+  /// the badge shows it, never more than the messages past the baseline,
+  /// so a read the server has not heard yet still lowers the badge at
+  /// once. Null: the badge counts the messages past the baseline.
+  final ValueListenable<int?>? serverUnread;
 
   /// Minimum [ChatVisibleRange.lastRow.visibleFraction] before progressive
   /// scroll marks the last visible message as read. Defaults to `0.75`.
@@ -179,6 +194,7 @@ class _ChatScrollToBottomButtonState extends State<ChatScrollToBottomButton> {
     widget.controller.visibleRange.addListener(_onVisibleRangeChanged);
     widget.controller.addScrollListener(_onScrollEvent);
     widget.dataSource.addBoundaryListener(_onBoundaryChanged);
+    widget.reading?.addListener(_onReadingChanged);
     // Seed the "last seen" baseline unconditionally — `isAtTail` starts as
     // `false` and is only pushed `true` after the first layout, so gating
     // the snapshot on it leaves the baseline `null` for the entire session
@@ -222,6 +238,10 @@ class _ChatScrollToBottomButtonState extends State<ChatScrollToBottomButton> {
       _pendingInitialViewportReadSync = true;
       _resetStableAtTail();
     }
+    if (!identical(old.reading, widget.reading)) {
+      old.reading?.removeListener(_onReadingChanged);
+      widget.reading?.addListener(_onReadingChanged);
+    }
     if (!identical(old.dataSource, widget.dataSource)) {
       old.dataSource.removeBoundaryListener(_onBoundaryChanged);
       widget.dataSource.addBoundaryListener(_onBoundaryChanged);
@@ -261,15 +281,48 @@ class _ChatScrollToBottomButtonState extends State<ChatScrollToBottomButton> {
     widget.controller.visibleRange.removeListener(_onVisibleRangeChanged);
     widget.controller.removeScrollListener(_onScrollEvent);
     widget.dataSource.removeBoundaryListener(_onBoundaryChanged);
+    widget.reading?.removeListener(_onReadingChanged);
     super.dispose();
+  }
+
+  // Back in view: what shows now is seen. At the tail that is the newest
+  // message; elsewhere the rows on screen, as a scroll would read them, or,
+  // before any scroll (a preview expanded, a chat opened while hidden), as
+  // the open reads them: its pass ran while nothing could be read.
+  void _onReadingChanged() {
+    if (!mounted || !_isReading) return;
+    if (_stableAtTail) {
+      if (widget.dataSource.newestKnownId case final newest?) {
+        _advanceBaselineTo(newest, reason: 'reading_at_tail');
+      }
+      return;
+    }
+    if (_scrollReadingEnabled) {
+      _onVisibleRangeChanged();
+      return;
+    }
+    if (widget.controller.visibleRange.value == null) return;
+    // The passes made while hidden wrote nothing: they count for nothing.
+    _resetProgressiveReadTracking();
+    _pendingInitialViewportReadSync = true;
+    _completeInitialViewportReadSync();
   }
 
   int? get _baseline =>
       widget.lastSeenNewestId?.value ?? _internalLastSeenNewestId;
 
+  bool get _isReading => widget.reading?.value ?? true;
+
   void _writeBaseline(int? value, {required String reason}) {
     final before = _baseline;
     if (before == value) return;
+    // Hidden, the reader sees nothing: no message counts as read. An own
+    // message is the exception (the user wrote it).
+    final advances = switch ((before, value)) {
+      (final before?, final value?) => value > before,
+      _ => false,
+    };
+    if (!_isReading && advances && reason != 'boundary_self_newest') return;
     final external = widget.lastSeenNewestId;
     if (external != null) {
       external.value = value;
@@ -296,7 +349,10 @@ class _ChatScrollToBottomButtonState extends State<ChatScrollToBottomButton> {
       case ChatUserDragStart():
         // Drag cancels an in-flight animateTo — do not latch stable-at-tail on
         // the subsequent ChatAnimateEnd unless layout later reports tail.
-        _scrollReadingEnabled = true;
+        // A scroll the reader cannot see (a preview's, the app hidden) is
+        // no reading: the rows it passes are read as the open reads them
+        // once the chat is seen.
+        if (_isReading) _scrollReadingEnabled = true;
         _pendingInitialViewportReadSync = false;
         if (_pendingTapDismiss) {
           _pendingTapDismiss = false;
@@ -309,7 +365,7 @@ class _ChatScrollToBottomButtonState extends State<ChatScrollToBottomButton> {
       case ChatUserDragEnd():
       case ChatFlingStart():
       case ChatProgrammaticScroll():
-        _scrollReadingEnabled = true;
+        if (_isReading) _scrollReadingEnabled = true;
         _pendingInitialViewportReadSync = false;
         _tailArrivalIntent = true;
         _syncReadProgressFromViewport();
@@ -586,7 +642,14 @@ class _ChatScrollToBottomButtonState extends State<ChatScrollToBottomButton> {
     final lastSeen = _baseline;
     if (lastSeen == null) return 0;
     final diff = newest - lastSeen;
-    return diff > 0 ? diff : 0;
+    final past = diff > 0 ? diff : 0;
+    // Both are at least the true count: the ids past the baseline count own
+    // and deleted messages too, the server's count is as of the server's
+    // read mark, which may lag the baseline. The smaller is the closer.
+    return switch (widget.serverUnread?.value) {
+      final server? when server < past => server,
+      _ => past,
+    };
   }
 
   // The controller pushes `isAtTail` from inside `performLayout`, so the
@@ -690,6 +753,7 @@ class _ChatScrollToBottomButtonState extends State<ChatScrollToBottomButton> {
       widget.controller.isAtTail,
       widget.controller.visibleRange,
       ?widget.lastSeenNewestId,
+      ?widget.serverUnread,
     ];
 
     final inset = widget.bottomInset;

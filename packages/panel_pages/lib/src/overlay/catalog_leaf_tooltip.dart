@@ -4,7 +4,6 @@ import 'dart:math' as math;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 import 'package:panel_catalog/panel_catalog.dart';
-import 'package:panel_pages/src/overlay/chrome_overlay_scopes.dart';
 
 /// The tooltip of a mouse resting on a cell: one line of text by the cursor,
 /// in the nearest `Overlay`.

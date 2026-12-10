@@ -22,6 +22,8 @@ API.
 **Amended**: 2026-11-13 (media-pipeline ticket 08) — the media packages moved to mpx (github.com/itsezlife/mpx), consumed by git dependencies pinned to one commit: `catalog_assets`' core, `image_decoder` and `frame_texture` are `mpx_core`; `lottie_native` + `lottie_decoder` are `mpx_lottie`; `video_native` + `video_decoder` are `mpx_video_decoder`. What stayed in the chat is two packages: `glyph_atlas` (over `mpx_core`) and `content_assets` (content by `ContentKey` over `mpx_core`'s cache: the glyph route, embeds, chat presets, the `ContentKey` / `MediaKey` mapping). Rule 8 is retired here: native code and its rules are mpx's (mpx ADR 0001). Rows changed below  
 **Amended**: 2026-11-29 (feedback ticket M14) — rule 15 holds for every Flutter package, not only `chat_ui`; `chrome_foundation` holds the one adapter from a pure-Dart seam's `listen` signal to Flutter foundation, and is the only Flutter package that declares `listen` in `dependencies:`, the example host aside (see the amendment at the end)  
 **Amended**: 2026-12-01 (offline-first ticket O7) — a `message_cache_drift` package, the drift-backed `MessageCache` ([ADR 051](051-local-message-cache.md)); see the amendment at the end  
+**Amended**: 2026-12-07 (account-sync ticket S0) — `content_model` gains the sync domain, seams, engine and headless chat list; `message_cache_drift` is to be renamed `account_cache_drift` and holds the sync tables; the chat list skin lands in `chat_ui` ([ADR 053](053-account-sync.md)); see the amendment at the end  
+**Amended**: 2026-12-09 (chat-preview ticket P0) — `chrome_foundation` gains the peek core, `panel_pages`' content preview runs on it, `chat_ui` gains the chat preview ([ADR 056](056-peek.md)); see the amendment at the end  
 **Relates to**: [ADR 006](006-panel-catalog-viewport.md) (package list in its Decided table is replaced by this one), [ADR 007](007-keyboard-panel-controller.md), [ADR 012](012-cross-platform-selection-policies.md)
 
 ## Decided
@@ -159,7 +161,7 @@ with its own amendment here.
 
 | Package | Role | Depends on |
 | ------- | ---- | ---------- |
-| `chat_ui` | The chat's own UI over its packages, by mechanism (`src/media_viewer/` first): the chat's media lists (`ChatMediaHistory`, `ScanningChatMediaHistory` over a `ChatMessageArchive`), the gallery the viewer pages (`ChatMediaGallery`), its bridge to the chat's cells, its chrome and the one entry a cell calls (`ChatMediaViewer.open`); fakes in `testing.dart` | `chat_scroll_view` (root), `message_media`, `content_model`, `content_assets`, `chrome_foundation`, `mpx_ui`, `mpx_player`, `mpx_core` (git); `control`, `equatable`, `meta` |
+| `chat_ui` | The chat's own UI over its packages, by mechanism (`src/media_viewer/` first): the chat's media lists (`ChatMediaHistory`, `ScanningChatMediaHistory` over a `ChatMessageArchive`), the gallery the viewer pages (`ChatMediaGallery`), its bridge to the chat's cells, its chrome and the one entry a cell calls (`ChatMediaViewer.open`); fakes in `testing.dart` | `chat_scroll_view` (root), `message_media`, `content_model`, `content_assets`, `chrome_foundation`, `mpx_ui`, `mpx_player`, `mpx_core` (git); `flutter_md` (git tag, ADR 035; the chat list's preview line, ADR 055); `control`, `equatable`, `meta` |
 
 Rules added, held by convention (the dependency lint is not extended):
 
@@ -220,7 +222,7 @@ Rules added, held by convention (the dependency lint is not extended):
 
 | Package | Role | Depends on |
 | ------- | ---- | ---------- |
-| `message_cache_drift` | The drift-backed `MessageCache` ([ADR 051](051-local-message-cache.md)): messages, tombstones, complete spans and chat bounds in SQLite, stepwise migrations with schema snapshots, dropped and made anew when a migration cannot run. Pure Dart; the host opens the executor | `content_model`; `drift` |
+| `message_cache_drift` (renamed `account_cache_drift` by S4, 2026-12-07; see the account-sync amendment) | The drift-backed `MessageCache` ([ADR 051](051-local-message-cache.md)): messages, tombstones, complete spans and chat bounds in SQLite, stepwise migrations with schema snapshots, dropped and made anew when a migration cannot run. Pure Dart; the host opens the executor | `content_model`; `drift` |
 
 Held by convention (the dependency lint is not extended). Like
 `kv_shared_preferences` for `shared_preferences`, an adapter with a native
@@ -228,3 +230,35 @@ database dependency keeps its own boundary (rule 14), so no consumer of the
 seam inherits SQLite. Nothing in the workspace depends on it but the example.
 `content_model` gains the `MessageCache` seam and `chat_scroll_view` the
 `CachedChatHistory` mixin over it (moved from `chat_ui`, 2026-12-02); no other edge changes.
+
+## Amendment (2026-12-07, account-sync ticket S0): account sync
+
+[ADR 053](053-account-sync.md) places the account sync without a new
+package (decision D1).
+
+| Package | Change |
+| ------- | ------ |
+| `content_model` | Gains `src/sync/`: the sync domain (`SyncState`, `SyncUpdate`, `UpdateBatch`, `Difference`, `ChatSummary`, `ChatOrder`), the `SyncSource` and `SyncStore` seams with their fakes and contracts, then the `SyncEngine` (S3) and the headless `ChatList` (S5). Still a leaf: `meta` and `listen` only |
+| `message_cache_drift` → `account_cache_drift` | Renamed by ticket S4 (decision D6), which adds the `sync_state` and `chat_summaries` tables and the drift `SyncStore` beside `DriftMessageCache`. Every table in it is the one disposable **account cache**. Its dependencies do not change (`content_model`, `drift`); nothing in the workspace depends on it but the example |
+| `chat_ui` | Gains the chat list skin and its `ChatListController` (S7, decision D7) under rule 14 |
+
+No edge is added. S4 landed the rename (2026-12-07): the package is
+`packages/account_cache_drift`, its tables' file `account_cache.drift`,
+with `DriftSyncStore` beside `DriftMessageCache` and
+`AccountCacheMigration` / `AccountCacheDropped` in place of the
+`MessageCache*` names. The dependency lint names no package of it, so it
+needed no change.
+
+## Amendment (2026-12-09, chat-preview ticket P0): the peek
+
+[ADR 056](056-peek.md) places the peek without a new package (the UI
+packages converge).
+
+| Package | Change |
+| ------- | ------ |
+| `chrome_foundation` | Gains `src/peek/`: the pure `PeekPolicy` (phases, triggers, effects, presets), the `PeekSession` runtime and `PeekController`, `PeekFrame` and the `PeekCardFrame` with its `PeekCardLayout`; `PeekTiming` and `PeekMotion` in `src/motion/`; `ChromeScrimPreset.peekCard` and the still's wash; the embeddable menu body (`ChromeMenuBody`) in `src/menu/`; `ChromeOverlayScopes`, moved from `panel_pages`. Still a leaf |
+| `panel_pages` | `ContentPreviewSession` is the content site of the core (its frame, menu and items stay here); `ContentPreviewController` extends `PeekController` |
+| `chat_ui` | Gains the chat preview (P4, P6, P7): `ChatPreviewScope`, the chat list's avatar hit, menu rows and expand |
+
+No edge is added: `panel_pages` and `chat_ui` already depend on
+`chrome_foundation`.

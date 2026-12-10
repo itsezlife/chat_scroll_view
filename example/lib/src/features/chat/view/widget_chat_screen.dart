@@ -64,6 +64,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_messages_copy_format.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_pack_targets.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_texture_warmer.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/document_embed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/link_activation.dart';
@@ -85,6 +86,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_draft_pr
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_search_field.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_selection_actions.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_top_fade.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/date_separator.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_backend_error.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
@@ -101,10 +103,12 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
     show
         AppliedEdit,
+        CachedChatId,
         ChatCorrelation,
         ChatDiagnostics,
         ChatEventCategory,
         ChatEventLevel,
+        ChatSummary,
         ContentDescriptor,
         ContentKey,
         LibraryPackEdit,
@@ -168,13 +172,9 @@ class WidgetChatScreen extends StatefulWidget {
     this.title = 'Chat',
     this.chatId = 'chat',
     this.rights,
-    this.avatarColor = defaultAvatarColor,
     this.attachPicker,
     super.key,
   });
-
-  /// The avatar's fill when the opener names none.
-  static const Color defaultAvatarColor = Color(0xFF5A8FD6);
 
   /// How long the chat prepares its messages before a spinner shows: a
   /// chat read from the device (the bundled history, the message cache)
@@ -219,8 +219,11 @@ class WidgetChatScreen extends StatefulWidget {
   /// for the rights of its [kind] (`DemoChatRights.forKind`).
   final DemoChatRights? rights;
 
-  /// The fill of the chat's avatar in its header.
-  final Color avatarColor;
+  /// The per-chat store key of the demo chat [chatId]: `comments` for the
+  /// demo's lone chat (as before the list had chats of its own), else
+  /// `comments.<chatId>`.
+  static String demoChatKey(String chatId) =>
+      chatId == 'chat' ? 'comments' : 'comments.$chatId';
 
   @override
   State<WidgetChatScreen> createState() => _WidgetChatScreenState();
@@ -262,10 +265,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// into the chat, and the message source it keeps for the app's run.
   /// Null for a chat whose own backend sends.
   DemoOutboxChat? _outboxChat;
-
-  /// Closes the backend chat's link on the app's connection status; null
-  /// for any other chat.
-  VoidCallback? _closeConnectionLink;
 
   /// The transport the link previews are fetched through; closed with the
   /// screen.
@@ -351,6 +350,42 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   /// Writes this chat's reading position and draft when the app hides.
   late final AppLifecycleListener _lifecycle;
+
+  /// Whether the reader sees the chat ([ChatReadGate]): the app shown, the
+  /// chat's route current and the chat not in a preview. Read marks move,
+  /// and what scrolls by counts as seen, only while it is true: a message
+  /// that arrived at the tail while the app was hidden, or while the chat
+  /// was a preview over the chat list, is not read until the reader sees
+  /// it. The route alone said yes in a preview (the list's route is
+  /// current), so a chat built in a card would have marked itself read.
+  final ChatReadGate _readGate = ChatReadGate();
+
+  /// Whether the chat is shown as a preview ([ChatPreviewScope]); a stable
+  /// listenable the message rows follow, so they take no gesture until the
+  /// preview expands.
+  final ValueNotifier<bool> _previewing = ValueNotifier<bool>(false);
+
+  /// The preview above the chat, heard directly: it ends as its card's
+  /// expand starts, outside a build, so the rows are held in the frame the
+  /// card snaps to the window.
+  ChatPreviewController? _preview;
+
+  /// The server's unread count of this chat, for the page-down counter
+  /// (account sync's; null for a chat not on it).
+  MappedValueListenable<List<ChatSummary>, int?>? _serverUnread;
+
+  /// Whether this chat follows account sync: every chat while the app runs
+  /// it (the demo chats over the demo server's log, the backend's chat
+  /// over the backend's).
+  bool get _onAccountSync => widget.dependencies.accountSync != null;
+
+  /// Notifies when account sync could not list what changed in the chat;
+  /// null for a chat not on it.
+  Listenable? get _historyStale => switch ((_dataSource, _outboxChat)) {
+    (final BackendChatDataSource source, _) => source.historyStale,
+    (_, final chat?) when _onAccountSync => chat.historyStale,
+    _ => null,
+  };
 
   /// Page-down chrome show-intent — drives [ChatSideControlsBar] stack slot.
   ///
@@ -529,11 +564,21 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       canInteract: () => true,
     );
     _pillLastSeenBaseline.addListener(_onPillBaselineChanged);
+    _readGate.addListener(_onReadGateChanged);
     _lifecycle = AppLifecycleListener(
       onHide: () {
+        _readGate.appShown = false;
         _readingPosition?.flush();
         _inputSet?.flushDraft();
+        // A read mark still held in the action log's delay goes now, as
+        // the app may not come back.
+        if (_dataSource is BackendChatDataSource || _onAccountSync) {
+          _outboxChat?.flushActions();
+        }
       },
+      // What shows now is seen: the gate opens and the read mark catches
+      // up with it.
+      onShow: () => _readGate.appShown = true,
     );
     _init();
   }
@@ -654,15 +699,73 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           context,
         ).particles.tickAt(ChromeMotionScope.of(context).speed) !=
         null;
+    // A preview is a card below the status bar with nothing to type into:
+    // its header is not under the status bar and the viewport keeps no
+    // room for a composer.
+    final preview = ChatPreviewScope.maybeOf(context);
+    if (!identical(preview, _preview)) {
+      _preview?.removeListener(_onPreviewChanged);
+      _preview = preview?..addListener(_onPreviewChanged);
+    }
+    final previewing = preview?.value ?? false;
     final safe = MediaQuery.viewPaddingOf(context);
     input
       ..updateEnvironment(
         size: MediaQuery.sizeOf(context),
-        safeTop: safe.top,
+        safeTop: previewing ? 0 : safe.top,
         safeBottom: safe.bottom,
       )
       ..applyTheme(ChromeThemeScope.composerOf(context));
-    input.insets.setHeaderBar(GlassHeaderMetrics.barHeight);
+    input.insets
+      ..setHeaderBar(GlassHeaderMetrics.barHeight)
+      ..setComposerShown(shown: !previewing);
+    _readGate
+      ..previewing = preview
+      ..routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    if (_previewing.value != previewing) {
+      _previewing.value = previewing;
+      // No message selection in a preview: the span gesture finds no row.
+      _selection.selectionAllowed = previewing ? _noSelection : null;
+      if (previewing) _selection.clear();
+    }
+  }
+
+  // The preview ended: the expand starts. The card snaps to the window in
+  // the next frame, and the composer (laid out offstage until now, so its
+  // extent is known) and the back come in with it, in the same frame, under
+  // the card's bounce: the composer's room is reserved in that frame and
+  // the chat relayouts as the full chat at once; nothing settles after.
+  // Its rows keep their distance to the band's bottom edge, which moves up
+  // from the preview's gap over the card's edge to the composer's top
+  // (`ChatViewportInsets.previewGap`), as a list laid out from its
+  // bottom does when its box grows and its bottom padding with it: at the
+  // tail the viewport keeps them there itself; off it, the box's growth is
+  // scrolled back ([PreviewExpandShift]).
+  void _onPreviewChanged() {
+    final preview = _preview;
+    if (!mounted || preview == null || preview.value) return;
+    if (!_previewing.value) return;
+    if (_controller.isAtTail.value) return;
+    final object = _history.currentContext?.findRenderObject();
+    if (object case final RenderBox box when box.attached && box.hasSize) {
+      final shift = PreviewExpandShift.of(
+        card: MatrixUtils.transformRect(
+          box.getTransformTo(null),
+          Offset.zero & box.size,
+        ),
+        window: MediaQuery.sizeOf(context),
+      );
+      if (shift != 0) _controller.scrollBy(shift);
+    }
+  }
+
+  static ChatSelectionAllowed _noSelection(int messageId) =>
+      ChatSelectionAllowed.none;
+
+  // The gate opened (the app shown again, the route back on top, the
+  // preview expanded): what shows now is seen.
+  void _onReadGateChanged() {
+    if (_readGate.value) _onPillBaselineChanged();
   }
 
   void _onSelectionInteraction(ChatSelectionInteraction interaction) {
@@ -1066,8 +1169,17 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // was while it was attached.
     _readingPosition?.dispose();
     // A read mark still held in the action log's delay goes now.
-    if (_dataSource is BackendChatDataSource) _outboxChat?.flushActions();
+    if (_dataSource is BackendChatDataSource || _onAccountSync) {
+      _outboxChat?.flushActions();
+    }
     _pillLastSeenBaseline.dispose();
+    _readGate
+      ..removeListener(_onReadGateChanged)
+      ..dispose();
+    _preview?.removeListener(_onPreviewChanged);
+    _previewing.dispose();
+    _serverUnread?.dispose();
+    _historyStale?.removeListener(_onHistoryStale);
     _pageDownChromeVisible.dispose();
     _unreadBoundary?.dispose();
     _search?.dispose();
@@ -1096,10 +1208,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _http.close();
     _trace?.dispose();
     _inputSet?.dispose();
-    if (_dataSource case final BackendChatDataSource source) {
-      source.removeReconnectGapListener(_onReconnectGap);
-    }
-    _closeConnectionLink?.call();
     _outboxChat?.detach();
     _disposeOwnSource();
     _messageMenu = null;
@@ -1116,14 +1224,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     if (source == null || (_outboxChat?.holds(source) ?? false)) return;
     source.dispose();
   }
-
-  /// Makes the unread boundary pending where a realtime reconnect may have
-  /// missed messages.
-  void _onReconnectGap(RealtimeReconnectGap gap) =>
-      _unreadBoundary?.markReconnectGap(
-        newestBeforeDrop: gap.newestBeforeDrop,
-        readMark: gap.lastReadMessageId,
-      );
 
   Future<void> _init() async {
     final sinceOpen = Stopwatch()..start();
@@ -1188,19 +1288,28 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         unawaited(_input.bindDrafts(widget.dependencies.drafts, key));
       }
 
-      // Only the server-backed source persists read state; the bundled
-      // sources open without a stored last-read.
-      // A read mark of this device the server has not confirmed yet
-      // counts over the server's.
+      // The chat opens at the read mark: the server's (the backend's own
+      // call, or the account's chat list), with a read mark of this device
+      // the server has not confirmed yet over it. A chat with no known mark
+      // (the bundled sources off account sync, a thread the account's list
+      // does not have) opens without one and reads nothing it has not
+      // shown.
+      final account = switch (widget.dependencies.accountSync) {
+        final sync? when _onAccountSync => sync.readMarkOf(widget.chatId),
+        _ => null,
+      };
       final lastRead = switch (backend) {
-        final BackendChatDataSource source => switch ((
-          await _readMarkOf(source),
+        final BackendChatDataSource source => _later(
+          _later(await _readMarkOf(source), account),
+          outboxChat.pendingReadMark,
+        ),
+        _ when _onAccountSync => switch (_later(
+          account,
           outboxChat.pendingReadMark,
         )) {
-          (final server?, final pending?) => math.max(server, pending),
-          (final server, final pending) => server ?? pending,
+          final mark? => outboxChat.rowOfReadMark(mark),
+          null => null,
         },
-        CommentsDataSource() => null,
         _ => null,
       };
       final centerBands = widget.dependencies.centerBands;
@@ -1295,10 +1404,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _search?.dispose();
       _search = ChatSearchController(dataSource: backend);
       final newest = backend.newestKnownId;
+      // The baseline the chat opens with is where its reads start from,
+      // not a read itself.
+      _readSent = null;
       _pillLastSeenBaseline.value =
           lastRead != null && newest != null && lastRead < newest
           ? lastRead
           : null;
+      _readSent = _pillLastSeenBaseline.value;
       _unreadBoundary?.dispose();
       final boundary = _unreadBoundary = UnreadBoundaryController(
         dataSource: backend,
@@ -1310,18 +1423,17 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         },
         readElsewhere: switch (backend) {
           final BackendChatDataSource source => source.readElsewhere,
+          _ when _onAccountSync => outboxChat.readElsewhere,
           _ => null,
         },
       );
-      if (backend case final BackendChatDataSource source) {
-        source.addReconnectGapListener(_onReconnectGap);
-        // The app is connecting while the chat's live channel is down.
-        if (source.realtimeLive case final live?) {
-          _closeConnectionLink?.call();
-          _closeConnectionLink = widget.dependencies.connection.followLink(
-            live,
-          );
-        }
+      if (_onAccountSync) {
+        _historyStale
+          ?..removeListener(_onHistoryStale)
+          ..addListener(_onHistoryStale);
+        _serverUnread ??= widget.dependencies.accountSync?.unreadOf(
+          widget.chatId,
+        );
       }
       switch (openPosition) {
         case MessageOpenPosition(
@@ -1419,15 +1531,95 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     }
   }
 
+  static int? _later(int? a, int? b) => switch ((a, b)) {
+    (final a?, final b?) => math.max(a, b),
+    (final a, final b) => a ?? b,
+  };
+
+  /// The most rows one read counts off the chat list's unread count.
+  static const int _readCountSpan = 4096;
+
+  /// The row up to which the chat has sent its read mark, or the baseline
+  /// it opened with (the read mark it opened at, or what the page-down
+  /// seeded as seen when none was known): only a move past it is a read.
+  int? _readSent;
+
   // The server-backed chat keeps the read mark: each move goes to the
   // action log, which holds a burst for a moment, sends the highest, and
   // keeps it across a lost connection or a restart.
+  //
+  // A chat on account sync puts its read mark at the server's id of the
+  // newest message read, and the chat list shows the read at once (the
+  // account's local changes), before the server has it. Read marks move
+  // only while the chat can be seen: the app shown, the chat's page on top,
+  // not a preview ([ChatReadGate]), and only up to rows the reader has seen
+  // (the page-down's baseline follows the rows on screen). The baseline
+  // the chat opens with is not a read: an unknown read mark is seeded with
+  // the newest message as seen for the page-down's count, and sending it
+  // would read the whole chat at its open.
   void _onPillBaselineChanged() {
+    if (!mounted) return;
     final baseline = _pillLastSeenBaseline.value;
-    if (baseline == null || _dataSource?.newestKnownId == null) return;
-    if (_dataSource case BackendChatDataSource()) {
-      _outboxChat?.markRead(baseline);
+    if (baseline == null) {
+      _readSent = null;
+      return;
     }
+    final sent = _readSent;
+    if (sent == null) {
+      _readSent = baseline;
+      return;
+    }
+    if (baseline <= sent || _dataSource?.newestKnownId == null) return;
+    if (!_readGate.value) return;
+    final (upTo, read) = switch ((_dataSource, _outboxChat)) {
+      (BackendChatDataSource(), _?) => (
+        baseline,
+        _readIncoming(sent, baseline, serverIdOf: (id) => id),
+      ),
+      (_, final chat?) when _onAccountSync => (
+        chat.serverReadMarkAt(baseline),
+        _readIncoming(sent, baseline, serverIdOf: chat.serverIdOf),
+      ),
+      _ => (null, const <int>{}),
+    };
+    if (upTo == null) return;
+    _readSent = baseline;
+    _outboxChat?.markRead(upTo);
+    widget.dependencies.accountSync?.localChanges.put(
+      CachedChatId(widget.chatId),
+      ChatListLocalChange.readUpTo(upTo, read: read),
+    );
+  }
+
+  // The server ids of the incoming messages among the rows after [from] up
+  // to [to] the chat holds: what a read from [from] to [to] took off the
+  // chat's unread count.
+  Set<int> _readIncoming(
+    int from,
+    int to, {
+    required int Function(int id) serverIdOf,
+  }) {
+    final source = _dataSource;
+    if (source == null) return const {};
+    // A read that jumps far (to the tail of a long backlog) counts the
+    // rows it can hold; the server's count corrects the rest.
+    return {
+      for (var id = math.max(from + 1, to - _readCountSpan); id <= to; id++)
+        if (source.getMessage(id) case final message?
+            when !_isSelfMessage(message))
+          serverIdOf(id),
+    };
+  }
+
+  // Account sync could not list what changed in the chat: the boundary
+  // goes back to the first unread message after the read mark, found as
+  // its row loads.
+  void _onHistoryStale() {
+    final from = switch (_pillLastSeenBaseline.value) {
+      final mark? => mark + 1,
+      null => _dataSource?.newestKnownId,
+    };
+    if (from != null) _unreadBoundary?.setPendingBoundary(from);
   }
 
   /// Opens the Logs screen on the events of the message with [messageId],
@@ -1449,10 +1641,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   /// Key of [source]'s chat in the per-chat stores, the center-band and the
   /// draft store (a key-value name), or `null` for a chat whose history does
-  /// not survive a relaunch.
-  static String? _chatKey(ChatDataSource source) => switch (source) {
+  /// not survive a relaunch. Each demo chat of the list has its own
+  /// ([demoChatKey]): its draft is its own and its row shows it.
+  String? _chatKey(ChatDataSource source) => switch (source) {
     BackendChatDataSource(:final chatId) => 'backend.$chatId',
-    CommentsDataSource() => 'comments',
+    CommentsDataSource() => WidgetChatScreen.demoChatKey(widget.chatId),
     _ => null,
   };
 
@@ -1682,23 +1875,31 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// so the viewport's skip-rebuild cache stays warm across parent rebuilds.
   /// Sender-run chrome comes from viewport [MessageRunLayout], not ad-hoc
   /// neighbor walks here.
+  // In a preview a row takes no gesture (a tap, a long press, a double tap,
+  // a link, a media cell): the viewport under it still scrolls, and the tap
+  // goes to the preview's card.
   Widget _buildMessage(
     BuildContext context,
     int id,
     IChatMessage? message,
     ChatMessageStatus status,
     MessageRunLayout runLayout,
-  ) => buildDemoMessage(
-    context,
-    id,
-    message,
-    status,
-    runLayout,
-    selection: _selection,
-    host: _bodies,
-    outbox: _outboxChat,
-    onAvatarTap: _onAvatarTap,
-    onSenderTap: _onAvatarTap,
+  ) => ValueListenableBuilder<bool>(
+    valueListenable: _previewing,
+    builder: (context, previewing, row) =>
+        IgnorePointer(ignoring: previewing, child: row),
+    child: buildDemoMessage(
+      context,
+      id,
+      message,
+      status,
+      runLayout,
+      selection: _selection,
+      host: _bodies,
+      outbox: _outboxChat,
+      onAvatarTap: _onAvatarTap,
+      onSenderTap: _onAvatarTap,
+    ),
   );
 
   void _selectTextFromBar() {
@@ -1994,10 +2195,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
     return ControllerScope.value(
       search,
+      // In a preview the back is the preview's own: the chat claims none
+      // (it would see the list's route under the card).
       child: PopScope(
-        canPop: false,
+        canPop: _previewing.value,
         onPopInvokedWithResult: (didPop, result) {
-          if (didPop) return;
+          if (didPop || _previewing.value) return;
           _runBack(ChatBackTrigger.system);
         },
         // The user's message corners (the settings), as they move.
@@ -2055,7 +2258,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                         _ => false,
                       },
                       focusFallback: () =>
-                          _selection.isSelectionMode ||
+                          _previewing.value ||
+                              _selection.isSelectionMode ||
                               _selection.isTextSelectionActive
                           ? null
                           : _input.composer.focusNode,
@@ -2179,6 +2383,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   }) {
     final input = _input;
     final insets = input.insets;
+    final previewing = _previewing.value;
     return Stack(
       children: <Widget>[
         // Chat fills the screen; the composer is stacked over its bottom.
@@ -2216,9 +2421,15 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                                 dataSource: _dataSource!,
                                 controller: _controller,
                                 selectionController: _selection,
-                                onIdleMessageTap: _presentMessageMenu,
-                                onSecondaryMessageTap: _presentMessageMenu,
-                                onMessageLongPress: _takesMessageLongPress,
+                                onIdleMessageTap: previewing
+                                    ? null
+                                    : _presentMessageMenu,
+                                onSecondaryMessageTap: previewing
+                                    ? null
+                                    : _presentMessageMenu,
+                                onMessageLongPress: previewing
+                                    ? null
+                                    : _takesMessageLongPress,
                                 isSelfMessage: _isSelfMessage,
                                 bottomPadding: insets.bottomPadding,
                                 topPadding: insets.topPadding,
@@ -2263,6 +2474,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             dataSource: _dataSource!,
             isSelfMessage: _isSelfMessage,
             lastSeenNewestId: _pillLastSeenBaseline,
+            reading: _readGate,
+            serverUnread: _serverUnread,
             interceptTap: _pageDownToUnseenBoundary,
             onChromeVisibleChanged: (visible) =>
                 _pageDownChromeVisible.value = visible,
@@ -2270,44 +2483,77 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         ),
         // Soft fade over chat in the chrome zone. Under the composer so the
         // panel is not washed, and outside the glass source so the island
-        // frosts the chat and not this wash.
-        ValueListenableBuilder<double>(
-          valueListenable: insets.bottomPadding,
-          builder: (context, zoneHeight, _) {
-            if (zoneHeight <= 0) return const SizedBox.shrink();
-            return Positioned(
-              left: 0,
-              right: 0,
-              bottom: 0,
-              height: zoneHeight,
-              child: ComposerBottomFade(
-                zoneHeight: zoneHeight,
-                color: ChromeThemeScope.composerOf(context).contentFade,
-              ),
-            );
-          },
-        ),
+        // frosts the chat and not this wash. None in a preview: there is no
+        // composer to fade under. Each slot keeps its place in the stack
+        // (an empty positioned box in a preview: a box that is not
+        // positioned would size the stack to itself), so expanding keeps
+        // the others' state.
+        if (previewing)
+          const _EmptySlot()
+        else
+          ValueListenableBuilder<double>(
+            valueListenable: insets.bottomPadding,
+            builder: (context, zoneHeight, _) {
+              if (zoneHeight <= 0) return const SizedBox.shrink();
+              return Positioned(
+                left: 0,
+                right: 0,
+                bottom: 0,
+                height: zoneHeight,
+                child: ComposerBottomFade(
+                  zoneHeight: zoneHeight,
+                  color: ChromeThemeScope.composerOf(context).contentFade,
+                ),
+              );
+            },
+          ),
         // Bottom chrome. Insets math:
         //   bottomPadding = composer extent + presentation occupancy.bottom
         // The occupancy holds the live soft keyboard or the panel, whichever
         // is taller, bottom safe area included; the composer's own pad is
         // the part of the band the occupancy has not covered.
+        // In a preview the composer is laid out offstage (not painted, no
+        // input, no focus, no tickers) and the viewport keeps no room for
+        // it (only the preview's gap): its extent is known, so the expand
+        // reserves its true room in
+        // the frame the card snaps, and no row moves a frame later.
         Positioned(
           left: 0,
           right: 0,
           bottom: 0,
-          child: ChatBottomChrome(
-            input: input,
-            selection: _selection,
-            islandKey: _composerGlassKey,
-            anchorSpace: _presentationSpace,
-            bulletins: _bulletins,
-            onAttachPressed: () => unawaited(_attach.open(context)),
-            onVoicePressed: () => _showNotice('Voice is not in the demo'),
-            searching: search.select(
-              (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
+          child: Offstage(
+            offstage: previewing,
+            child: TickerMode(
+              enabled: !previewing,
+              child: ExcludeFocus(
+                excluding: previewing,
+                child: ChatBottomChrome(
+                  input: input,
+                  selection: _selection,
+                  islandKey: _composerGlassKey,
+                  anchorSpace: _presentationSpace,
+                  bulletins: _bulletins,
+                  onAttachPressed: () => unawaited(_attach.open(context)),
+                  onVoicePressed: () => _showNotice('Voice is not in the demo'),
+                  searching: search.select(
+                    (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
+                  ),
+                  searchPanel: const ChatSearchPanel(),
+                ),
+              ),
             ),
-            searchPanel: const ChatSearchPanel(),
+          ),
+        ),
+        // Soft fade over the chat under the header, in a preview too: the
+        // header's band and one more, ramping out over its last 48.
+        ValueListenableBuilder<double>(
+          valueListenable: insets.topPadding,
+          builder: (context, top, _) => Positioned(
+            left: 0,
+            right: 0,
+            top: 0,
+            height: top + 1,
+            child: ChatTopFade(zoneHeight: top + 1),
           ),
         ),
         // The chat's header: back, the chat with its subtitle (the
@@ -2324,23 +2570,36 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               valueListenable: search.select(
                 (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
               ),
-              builder: (context, searchOpen, _) => ChatHeader(
-                title: widget.title,
-                subtitle: _headerSubtitle,
-                status: widget.dependencies.connection.status,
-                avatarColor: widget.avatarColor,
-                onBack: _headerBack,
-                backInChat:
-                    ModalRoute.of(context)?.impliesAppBarDismissal ?? false,
-                onSearch: search.open,
-                searchOpen: searchOpen,
-                searchField: const ChatSearchField(),
-                menu: _headerMenu(),
-                onMenuOpenChanged: (open) => _optionsMenuOpen = open,
-                selectionCount: selected.count,
-                selectionActions: selected.actions,
-                selectionCapHits: _selection.capHits,
-              ),
+              builder: (context, searchOpen, _) => previewing
+                  ? ChatHeader.preview(
+                      title: widget.title,
+                      subtitle: _headerSubtitle,
+                      status: widget.dependencies.connection.status,
+                      chat: widget.chatId,
+                    )
+                  : ChatHeader(
+                      title: widget.title,
+                      subtitle: _headerSubtitle,
+                      status: widget.dependencies.connection.status,
+                      chat: widget.chatId,
+                      onBack: _headerBack,
+                      // A chat that was a preview is pushed over the list
+                      // once the card's bounce is over, but it is the
+                      // full chat from the expand's start: its back shows
+                      // with the composer, not with the route.
+                      backInChat:
+                          _preview != null ||
+                          (ModalRoute.of(context)?.impliesAppBarDismissal ??
+                              false),
+                      onSearch: search.open,
+                      searchOpen: searchOpen,
+                      searchField: const ChatSearchField(),
+                      menu: _headerMenu(),
+                      onMenuOpenChanged: (open) => _optionsMenuOpen = open,
+                      selectionCount: selected.count,
+                      selectionActions: selected.actions,
+                      selectionCapHits: _selection.capHits,
+                    ),
             ),
           ),
         ),
@@ -2388,6 +2647,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       case ChatBackStep.leave:
         // `pop`, not `maybePop`: the chat's pop scope vetoes every pop to
         // close its own layers first, so `maybePop` would land here again.
+        // Out of any route: a chat that was a preview, its card still
+        // bouncing, not pushed yet. The navigator's top is another page.
+        if (ModalRoute.of(context) == null) return false;
         final navigator = Navigator.of(context);
         if (!navigator.canPop()) return false;
         navigator.pop();
@@ -2479,6 +2741,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               actions: actions,
               journal: dependencies.journal,
               transport: dependencies.uploadTransport,
+              accountSync: dependencies.accountSync,
             ),
           ),
         ),
@@ -2598,7 +2861,9 @@ class _ChatSideControlsHost extends StatelessWidget {
           searchUpEnabled: slice.index > 0,
           searchDownEnabled:
               slice.hitCount > 0 && slice.index < slice.hitCount - 1,
-          pageDown: pageDown,
+          // In a preview the page-down keeps its taps: a press on it
+          // scrolls the chat, it does not open the chat fully.
+          pageDown: PeekKeepsTap(child: pageDown),
         ),
       ),
     );
@@ -2628,4 +2893,14 @@ class _CopySelectedAction extends Action<CopySelectionTextIntent> {
     onCopy();
     return null;
   }
+}
+
+/// A slot of the chat region's stack that shows nothing (a preview's
+/// composer and fade): positioned, so the stack keeps sizing to its box.
+class _EmptySlot extends StatelessWidget {
+  const _EmptySlot();
+
+  @override
+  Widget build(BuildContext context) =>
+      const Positioned(left: 0, top: 0, child: SizedBox.shrink());
 }

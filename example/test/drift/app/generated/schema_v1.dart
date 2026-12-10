@@ -4,7 +4,8 @@
 //
 import 'package:drift/drift.dart';
 
-class CachedMessages extends Table with TableInfo {
+class CachedMessages extends Table
+    with TableInfo<CachedMessages, CachedMessagesData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -84,8 +85,38 @@ class CachedMessages extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {chatId, id};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  CachedMessagesData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CachedMessagesData(
+      chatId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chat_id'],
+      )!,
+      id: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      sender: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}sender'],
+      )!,
+      createdAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}created_at'],
+      )!,
+      updatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}updated_at'],
+      )!,
+      deleted: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}deleted'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+    );
   }
 
   @override
@@ -101,7 +132,263 @@ class CachedMessages extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class CompleteSpans extends Table with TableInfo {
+class CachedMessagesData extends DataClass
+    implements Insertable<CachedMessagesData> {
+  final String chatId;
+  final int id;
+  final String sender;
+  final int createdAt;
+  final int updatedAt;
+  final int deleted;
+  final String body;
+  const CachedMessagesData({
+    required this.chatId,
+    required this.id,
+    required this.sender,
+    required this.createdAt,
+    required this.updatedAt,
+    required this.deleted,
+    required this.body,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['chat_id'] = Variable<String>(chatId);
+    map['id'] = Variable<int>(id);
+    map['sender'] = Variable<String>(sender);
+    map['created_at'] = Variable<int>(createdAt);
+    map['updated_at'] = Variable<int>(updatedAt);
+    map['deleted'] = Variable<int>(deleted);
+    map['body'] = Variable<String>(body);
+    return map;
+  }
+
+  CachedMessagesCompanion toCompanion(bool nullToAbsent) {
+    return CachedMessagesCompanion(
+      chatId: Value(chatId),
+      id: Value(id),
+      sender: Value(sender),
+      createdAt: Value(createdAt),
+      updatedAt: Value(updatedAt),
+      deleted: Value(deleted),
+      body: Value(body),
+    );
+  }
+
+  factory CachedMessagesData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CachedMessagesData(
+      chatId: serializer.fromJson<String>(json['chatId']),
+      id: serializer.fromJson<int>(json['id']),
+      sender: serializer.fromJson<String>(json['sender']),
+      createdAt: serializer.fromJson<int>(json['createdAt']),
+      updatedAt: serializer.fromJson<int>(json['updatedAt']),
+      deleted: serializer.fromJson<int>(json['deleted']),
+      body: serializer.fromJson<String>(json['body']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'chatId': serializer.toJson<String>(chatId),
+      'id': serializer.toJson<int>(id),
+      'sender': serializer.toJson<String>(sender),
+      'createdAt': serializer.toJson<int>(createdAt),
+      'updatedAt': serializer.toJson<int>(updatedAt),
+      'deleted': serializer.toJson<int>(deleted),
+      'body': serializer.toJson<String>(body),
+    };
+  }
+
+  CachedMessagesData copyWith({
+    String? chatId,
+    int? id,
+    String? sender,
+    int? createdAt,
+    int? updatedAt,
+    int? deleted,
+    String? body,
+  }) => CachedMessagesData(
+    chatId: chatId ?? this.chatId,
+    id: id ?? this.id,
+    sender: sender ?? this.sender,
+    createdAt: createdAt ?? this.createdAt,
+    updatedAt: updatedAt ?? this.updatedAt,
+    deleted: deleted ?? this.deleted,
+    body: body ?? this.body,
+  );
+  CachedMessagesData copyWithCompanion(CachedMessagesCompanion data) {
+    return CachedMessagesData(
+      chatId: data.chatId.present ? data.chatId.value : this.chatId,
+      id: data.id.present ? data.id.value : this.id,
+      sender: data.sender.present ? data.sender.value : this.sender,
+      createdAt: data.createdAt.present ? data.createdAt.value : this.createdAt,
+      updatedAt: data.updatedAt.present ? data.updatedAt.value : this.updatedAt,
+      deleted: data.deleted.present ? data.deleted.value : this.deleted,
+      body: data.body.present ? data.body.value : this.body,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CachedMessagesData(')
+          ..write('chatId: $chatId, ')
+          ..write('id: $id, ')
+          ..write('sender: $sender, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('body: $body')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(chatId, id, sender, createdAt, updatedAt, deleted, body);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CachedMessagesData &&
+          other.chatId == this.chatId &&
+          other.id == this.id &&
+          other.sender == this.sender &&
+          other.createdAt == this.createdAt &&
+          other.updatedAt == this.updatedAt &&
+          other.deleted == this.deleted &&
+          other.body == this.body);
+}
+
+class CachedMessagesCompanion extends UpdateCompanion<CachedMessagesData> {
+  final Value<String> chatId;
+  final Value<int> id;
+  final Value<String> sender;
+  final Value<int> createdAt;
+  final Value<int> updatedAt;
+  final Value<int> deleted;
+  final Value<String> body;
+  final Value<int> rowid;
+  const CachedMessagesCompanion({
+    this.chatId = const Value.absent(),
+    this.id = const Value.absent(),
+    this.sender = const Value.absent(),
+    this.createdAt = const Value.absent(),
+    this.updatedAt = const Value.absent(),
+    this.deleted = const Value.absent(),
+    this.body = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CachedMessagesCompanion.insert({
+    required String chatId,
+    required int id,
+    required String sender,
+    required int createdAt,
+    required int updatedAt,
+    this.deleted = const Value.absent(),
+    required String body,
+    this.rowid = const Value.absent(),
+  }) : chatId = Value(chatId),
+       id = Value(id),
+       sender = Value(sender),
+       createdAt = Value(createdAt),
+       updatedAt = Value(updatedAt),
+       body = Value(body);
+  static Insertable<CachedMessagesData> custom({
+    Expression<String>? chatId,
+    Expression<int>? id,
+    Expression<String>? sender,
+    Expression<int>? createdAt,
+    Expression<int>? updatedAt,
+    Expression<int>? deleted,
+    Expression<String>? body,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (chatId != null) 'chat_id': chatId,
+      if (id != null) 'id': id,
+      if (sender != null) 'sender': sender,
+      if (createdAt != null) 'created_at': createdAt,
+      if (updatedAt != null) 'updated_at': updatedAt,
+      if (deleted != null) 'deleted': deleted,
+      if (body != null) 'body': body,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CachedMessagesCompanion copyWith({
+    Value<String>? chatId,
+    Value<int>? id,
+    Value<String>? sender,
+    Value<int>? createdAt,
+    Value<int>? updatedAt,
+    Value<int>? deleted,
+    Value<String>? body,
+    Value<int>? rowid,
+  }) {
+    return CachedMessagesCompanion(
+      chatId: chatId ?? this.chatId,
+      id: id ?? this.id,
+      sender: sender ?? this.sender,
+      createdAt: createdAt ?? this.createdAt,
+      updatedAt: updatedAt ?? this.updatedAt,
+      deleted: deleted ?? this.deleted,
+      body: body ?? this.body,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (chatId.present) {
+      map['chat_id'] = Variable<String>(chatId.value);
+    }
+    if (id.present) {
+      map['id'] = Variable<int>(id.value);
+    }
+    if (sender.present) {
+      map['sender'] = Variable<String>(sender.value);
+    }
+    if (createdAt.present) {
+      map['created_at'] = Variable<int>(createdAt.value);
+    }
+    if (updatedAt.present) {
+      map['updated_at'] = Variable<int>(updatedAt.value);
+    }
+    if (deleted.present) {
+      map['deleted'] = Variable<int>(deleted.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CachedMessagesCompanion(')
+          ..write('chatId: $chatId, ')
+          ..write('id: $id, ')
+          ..write('sender: $sender, ')
+          ..write('createdAt: $createdAt, ')
+          ..write('updatedAt: $updatedAt, ')
+          ..write('deleted: $deleted, ')
+          ..write('body: $body, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class CompleteSpans extends Table
+    with TableInfo<CompleteSpans, CompleteSpansData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -140,8 +427,22 @@ class CompleteSpans extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {chatId, fromId};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  CompleteSpansData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CompleteSpansData(
+      chatId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chat_id'],
+      )!,
+      fromId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}from_id'],
+      )!,
+      toId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}to_id'],
+      )!,
+    );
   }
 
   @override
@@ -157,7 +458,167 @@ class CompleteSpans extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class ChatBounds extends Table with TableInfo {
+class CompleteSpansData extends DataClass
+    implements Insertable<CompleteSpansData> {
+  final String chatId;
+  final int fromId;
+  final int toId;
+  const CompleteSpansData({
+    required this.chatId,
+    required this.fromId,
+    required this.toId,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['chat_id'] = Variable<String>(chatId);
+    map['from_id'] = Variable<int>(fromId);
+    map['to_id'] = Variable<int>(toId);
+    return map;
+  }
+
+  CompleteSpansCompanion toCompanion(bool nullToAbsent) {
+    return CompleteSpansCompanion(
+      chatId: Value(chatId),
+      fromId: Value(fromId),
+      toId: Value(toId),
+    );
+  }
+
+  factory CompleteSpansData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CompleteSpansData(
+      chatId: serializer.fromJson<String>(json['chatId']),
+      fromId: serializer.fromJson<int>(json['fromId']),
+      toId: serializer.fromJson<int>(json['toId']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'chatId': serializer.toJson<String>(chatId),
+      'fromId': serializer.toJson<int>(fromId),
+      'toId': serializer.toJson<int>(toId),
+    };
+  }
+
+  CompleteSpansData copyWith({String? chatId, int? fromId, int? toId}) =>
+      CompleteSpansData(
+        chatId: chatId ?? this.chatId,
+        fromId: fromId ?? this.fromId,
+        toId: toId ?? this.toId,
+      );
+  CompleteSpansData copyWithCompanion(CompleteSpansCompanion data) {
+    return CompleteSpansData(
+      chatId: data.chatId.present ? data.chatId.value : this.chatId,
+      fromId: data.fromId.present ? data.fromId.value : this.fromId,
+      toId: data.toId.present ? data.toId.value : this.toId,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CompleteSpansData(')
+          ..write('chatId: $chatId, ')
+          ..write('fromId: $fromId, ')
+          ..write('toId: $toId')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(chatId, fromId, toId);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CompleteSpansData &&
+          other.chatId == this.chatId &&
+          other.fromId == this.fromId &&
+          other.toId == this.toId);
+}
+
+class CompleteSpansCompanion extends UpdateCompanion<CompleteSpansData> {
+  final Value<String> chatId;
+  final Value<int> fromId;
+  final Value<int> toId;
+  final Value<int> rowid;
+  const CompleteSpansCompanion({
+    this.chatId = const Value.absent(),
+    this.fromId = const Value.absent(),
+    this.toId = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CompleteSpansCompanion.insert({
+    required String chatId,
+    required int fromId,
+    required int toId,
+    this.rowid = const Value.absent(),
+  }) : chatId = Value(chatId),
+       fromId = Value(fromId),
+       toId = Value(toId);
+  static Insertable<CompleteSpansData> custom({
+    Expression<String>? chatId,
+    Expression<int>? fromId,
+    Expression<int>? toId,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (chatId != null) 'chat_id': chatId,
+      if (fromId != null) 'from_id': fromId,
+      if (toId != null) 'to_id': toId,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CompleteSpansCompanion copyWith({
+    Value<String>? chatId,
+    Value<int>? fromId,
+    Value<int>? toId,
+    Value<int>? rowid,
+  }) {
+    return CompleteSpansCompanion(
+      chatId: chatId ?? this.chatId,
+      fromId: fromId ?? this.fromId,
+      toId: toId ?? this.toId,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (chatId.present) {
+      map['chat_id'] = Variable<String>(chatId.value);
+    }
+    if (fromId.present) {
+      map['from_id'] = Variable<int>(fromId.value);
+    }
+    if (toId.present) {
+      map['to_id'] = Variable<int>(toId.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CompleteSpansCompanion(')
+          ..write('chatId: $chatId, ')
+          ..write('fromId: $fromId, ')
+          ..write('toId: $toId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class ChatBounds extends Table with TableInfo<ChatBounds, ChatBoundsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -218,8 +679,30 @@ class ChatBounds extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {chatId};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  ChatBoundsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return ChatBoundsData(
+      chatId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chat_id'],
+      )!,
+      oldestId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}oldest_id'],
+      ),
+      newestId: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}newest_id'],
+      ),
+      reachedOldest: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reached_oldest'],
+      )!,
+      reachedNewest: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}reached_newest'],
+      )!,
+    );
   }
 
   @override
@@ -233,7 +716,227 @@ class ChatBounds extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class CatchUpCursors extends Table with TableInfo {
+class ChatBoundsData extends DataClass implements Insertable<ChatBoundsData> {
+  final String chatId;
+  final int? oldestId;
+  final int? newestId;
+  final int reachedOldest;
+  final int reachedNewest;
+  const ChatBoundsData({
+    required this.chatId,
+    this.oldestId,
+    this.newestId,
+    required this.reachedOldest,
+    required this.reachedNewest,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['chat_id'] = Variable<String>(chatId);
+    if (!nullToAbsent || oldestId != null) {
+      map['oldest_id'] = Variable<int>(oldestId);
+    }
+    if (!nullToAbsent || newestId != null) {
+      map['newest_id'] = Variable<int>(newestId);
+    }
+    map['reached_oldest'] = Variable<int>(reachedOldest);
+    map['reached_newest'] = Variable<int>(reachedNewest);
+    return map;
+  }
+
+  ChatBoundsCompanion toCompanion(bool nullToAbsent) {
+    return ChatBoundsCompanion(
+      chatId: Value(chatId),
+      oldestId: oldestId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(oldestId),
+      newestId: newestId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(newestId),
+      reachedOldest: Value(reachedOldest),
+      reachedNewest: Value(reachedNewest),
+    );
+  }
+
+  factory ChatBoundsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return ChatBoundsData(
+      chatId: serializer.fromJson<String>(json['chatId']),
+      oldestId: serializer.fromJson<int?>(json['oldestId']),
+      newestId: serializer.fromJson<int?>(json['newestId']),
+      reachedOldest: serializer.fromJson<int>(json['reachedOldest']),
+      reachedNewest: serializer.fromJson<int>(json['reachedNewest']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'chatId': serializer.toJson<String>(chatId),
+      'oldestId': serializer.toJson<int?>(oldestId),
+      'newestId': serializer.toJson<int?>(newestId),
+      'reachedOldest': serializer.toJson<int>(reachedOldest),
+      'reachedNewest': serializer.toJson<int>(reachedNewest),
+    };
+  }
+
+  ChatBoundsData copyWith({
+    String? chatId,
+    Value<int?> oldestId = const Value.absent(),
+    Value<int?> newestId = const Value.absent(),
+    int? reachedOldest,
+    int? reachedNewest,
+  }) => ChatBoundsData(
+    chatId: chatId ?? this.chatId,
+    oldestId: oldestId.present ? oldestId.value : this.oldestId,
+    newestId: newestId.present ? newestId.value : this.newestId,
+    reachedOldest: reachedOldest ?? this.reachedOldest,
+    reachedNewest: reachedNewest ?? this.reachedNewest,
+  );
+  ChatBoundsData copyWithCompanion(ChatBoundsCompanion data) {
+    return ChatBoundsData(
+      chatId: data.chatId.present ? data.chatId.value : this.chatId,
+      oldestId: data.oldestId.present ? data.oldestId.value : this.oldestId,
+      newestId: data.newestId.present ? data.newestId.value : this.newestId,
+      reachedOldest: data.reachedOldest.present
+          ? data.reachedOldest.value
+          : this.reachedOldest,
+      reachedNewest: data.reachedNewest.present
+          ? data.reachedNewest.value
+          : this.reachedNewest,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatBoundsData(')
+          ..write('chatId: $chatId, ')
+          ..write('oldestId: $oldestId, ')
+          ..write('newestId: $newestId, ')
+          ..write('reachedOldest: $reachedOldest, ')
+          ..write('reachedNewest: $reachedNewest')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(chatId, oldestId, newestId, reachedOldest, reachedNewest);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is ChatBoundsData &&
+          other.chatId == this.chatId &&
+          other.oldestId == this.oldestId &&
+          other.newestId == this.newestId &&
+          other.reachedOldest == this.reachedOldest &&
+          other.reachedNewest == this.reachedNewest);
+}
+
+class ChatBoundsCompanion extends UpdateCompanion<ChatBoundsData> {
+  final Value<String> chatId;
+  final Value<int?> oldestId;
+  final Value<int?> newestId;
+  final Value<int> reachedOldest;
+  final Value<int> reachedNewest;
+  final Value<int> rowid;
+  const ChatBoundsCompanion({
+    this.chatId = const Value.absent(),
+    this.oldestId = const Value.absent(),
+    this.newestId = const Value.absent(),
+    this.reachedOldest = const Value.absent(),
+    this.reachedNewest = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  ChatBoundsCompanion.insert({
+    required String chatId,
+    this.oldestId = const Value.absent(),
+    this.newestId = const Value.absent(),
+    required int reachedOldest,
+    required int reachedNewest,
+    this.rowid = const Value.absent(),
+  }) : chatId = Value(chatId),
+       reachedOldest = Value(reachedOldest),
+       reachedNewest = Value(reachedNewest);
+  static Insertable<ChatBoundsData> custom({
+    Expression<String>? chatId,
+    Expression<int>? oldestId,
+    Expression<int>? newestId,
+    Expression<int>? reachedOldest,
+    Expression<int>? reachedNewest,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (chatId != null) 'chat_id': chatId,
+      if (oldestId != null) 'oldest_id': oldestId,
+      if (newestId != null) 'newest_id': newestId,
+      if (reachedOldest != null) 'reached_oldest': reachedOldest,
+      if (reachedNewest != null) 'reached_newest': reachedNewest,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  ChatBoundsCompanion copyWith({
+    Value<String>? chatId,
+    Value<int?>? oldestId,
+    Value<int?>? newestId,
+    Value<int>? reachedOldest,
+    Value<int>? reachedNewest,
+    Value<int>? rowid,
+  }) {
+    return ChatBoundsCompanion(
+      chatId: chatId ?? this.chatId,
+      oldestId: oldestId ?? this.oldestId,
+      newestId: newestId ?? this.newestId,
+      reachedOldest: reachedOldest ?? this.reachedOldest,
+      reachedNewest: reachedNewest ?? this.reachedNewest,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (chatId.present) {
+      map['chat_id'] = Variable<String>(chatId.value);
+    }
+    if (oldestId.present) {
+      map['oldest_id'] = Variable<int>(oldestId.value);
+    }
+    if (newestId.present) {
+      map['newest_id'] = Variable<int>(newestId.value);
+    }
+    if (reachedOldest.present) {
+      map['reached_oldest'] = Variable<int>(reachedOldest.value);
+    }
+    if (reachedNewest.present) {
+      map['reached_newest'] = Variable<int>(reachedNewest.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatBoundsCompanion(')
+          ..write('chatId: $chatId, ')
+          ..write('oldestId: $oldestId, ')
+          ..write('newestId: $newestId, ')
+          ..write('reachedOldest: $reachedOldest, ')
+          ..write('reachedNewest: $reachedNewest, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class CatchUpCursors extends Table
+    with TableInfo<CatchUpCursors, CatchUpCursorsData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -264,8 +967,18 @@ class CatchUpCursors extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {chatId};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  CatchUpCursorsData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return CatchUpCursorsData(
+      chatId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}chat_id'],
+      )!,
+      cursor: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cursor'],
+      )!,
+    );
   }
 
   @override
@@ -279,7 +992,142 @@ class CatchUpCursors extends Table with TableInfo {
   bool get dontWriteConstraints => true;
 }
 
-class Kv extends Table with TableInfo {
+class CatchUpCursorsData extends DataClass
+    implements Insertable<CatchUpCursorsData> {
+  final String chatId;
+  final String cursor;
+  const CatchUpCursorsData({required this.chatId, required this.cursor});
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['chat_id'] = Variable<String>(chatId);
+    map['cursor'] = Variable<String>(cursor);
+    return map;
+  }
+
+  CatchUpCursorsCompanion toCompanion(bool nullToAbsent) {
+    return CatchUpCursorsCompanion(
+      chatId: Value(chatId),
+      cursor: Value(cursor),
+    );
+  }
+
+  factory CatchUpCursorsData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return CatchUpCursorsData(
+      chatId: serializer.fromJson<String>(json['chatId']),
+      cursor: serializer.fromJson<String>(json['cursor']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'chatId': serializer.toJson<String>(chatId),
+      'cursor': serializer.toJson<String>(cursor),
+    };
+  }
+
+  CatchUpCursorsData copyWith({String? chatId, String? cursor}) =>
+      CatchUpCursorsData(
+        chatId: chatId ?? this.chatId,
+        cursor: cursor ?? this.cursor,
+      );
+  CatchUpCursorsData copyWithCompanion(CatchUpCursorsCompanion data) {
+    return CatchUpCursorsData(
+      chatId: data.chatId.present ? data.chatId.value : this.chatId,
+      cursor: data.cursor.present ? data.cursor.value : this.cursor,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CatchUpCursorsData(')
+          ..write('chatId: $chatId, ')
+          ..write('cursor: $cursor')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(chatId, cursor);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is CatchUpCursorsData &&
+          other.chatId == this.chatId &&
+          other.cursor == this.cursor);
+}
+
+class CatchUpCursorsCompanion extends UpdateCompanion<CatchUpCursorsData> {
+  final Value<String> chatId;
+  final Value<String> cursor;
+  final Value<int> rowid;
+  const CatchUpCursorsCompanion({
+    this.chatId = const Value.absent(),
+    this.cursor = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  CatchUpCursorsCompanion.insert({
+    required String chatId,
+    required String cursor,
+    this.rowid = const Value.absent(),
+  }) : chatId = Value(chatId),
+       cursor = Value(cursor);
+  static Insertable<CatchUpCursorsData> custom({
+    Expression<String>? chatId,
+    Expression<String>? cursor,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (chatId != null) 'chat_id': chatId,
+      if (cursor != null) 'cursor': cursor,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  CatchUpCursorsCompanion copyWith({
+    Value<String>? chatId,
+    Value<String>? cursor,
+    Value<int>? rowid,
+  }) {
+    return CatchUpCursorsCompanion(
+      chatId: chatId ?? this.chatId,
+      cursor: cursor ?? this.cursor,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (chatId.present) {
+      map['chat_id'] = Variable<String>(chatId.value);
+    }
+    if (cursor.present) {
+      map['cursor'] = Variable<String>(cursor.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('CatchUpCursorsCompanion(')
+          ..write('chatId: $chatId, ')
+          ..write('cursor: $cursor, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class Kv extends Table with TableInfo<Kv, KvData> {
   @override
   final GeneratedDatabase attachedDatabase;
   final String? _alias;
@@ -361,8 +1209,38 @@ class Kv extends Table with TableInfo {
   @override
   Set<GeneratedColumn> get $primaryKey => {k};
   @override
-  Never map(Map<String, dynamic> data, {String? tablePrefix}) {
-    throw UnsupportedError('TableInfo.map in schema verification code');
+  KvData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return KvData(
+      k: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}k'],
+      )!,
+      vstring: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}vstring'],
+      ),
+      vint: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}vint'],
+      ),
+      vdouble: attachedDatabase.typeMapping.read(
+        DriftSqlType.double,
+        data['${effectivePrefix}vdouble'],
+      ),
+      vbool: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}vbool'],
+      ),
+      metaCreatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}meta_created_at'],
+      )!,
+      metaUpdatedAt: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}meta_updated_at'],
+      )!,
+    );
   }
 
   @override
@@ -378,6 +1256,280 @@ class Kv extends Table with TableInfo {
   ];
   @override
   bool get dontWriteConstraints => true;
+}
+
+class KvData extends DataClass implements Insertable<KvData> {
+  final String k;
+  final String? vstring;
+  final int? vint;
+  final double? vdouble;
+  final int? vbool;
+  final int metaCreatedAt;
+  final int metaUpdatedAt;
+  const KvData({
+    required this.k,
+    this.vstring,
+    this.vint,
+    this.vdouble,
+    this.vbool,
+    required this.metaCreatedAt,
+    required this.metaUpdatedAt,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['k'] = Variable<String>(k);
+    if (!nullToAbsent || vstring != null) {
+      map['vstring'] = Variable<String>(vstring);
+    }
+    if (!nullToAbsent || vint != null) {
+      map['vint'] = Variable<int>(vint);
+    }
+    if (!nullToAbsent || vdouble != null) {
+      map['vdouble'] = Variable<double>(vdouble);
+    }
+    if (!nullToAbsent || vbool != null) {
+      map['vbool'] = Variable<int>(vbool);
+    }
+    map['meta_created_at'] = Variable<int>(metaCreatedAt);
+    map['meta_updated_at'] = Variable<int>(metaUpdatedAt);
+    return map;
+  }
+
+  KvCompanion toCompanion(bool nullToAbsent) {
+    return KvCompanion(
+      k: Value(k),
+      vstring: vstring == null && nullToAbsent
+          ? const Value.absent()
+          : Value(vstring),
+      vint: vint == null && nullToAbsent ? const Value.absent() : Value(vint),
+      vdouble: vdouble == null && nullToAbsent
+          ? const Value.absent()
+          : Value(vdouble),
+      vbool: vbool == null && nullToAbsent
+          ? const Value.absent()
+          : Value(vbool),
+      metaCreatedAt: Value(metaCreatedAt),
+      metaUpdatedAt: Value(metaUpdatedAt),
+    );
+  }
+
+  factory KvData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return KvData(
+      k: serializer.fromJson<String>(json['k']),
+      vstring: serializer.fromJson<String?>(json['vstring']),
+      vint: serializer.fromJson<int?>(json['vint']),
+      vdouble: serializer.fromJson<double?>(json['vdouble']),
+      vbool: serializer.fromJson<int?>(json['vbool']),
+      metaCreatedAt: serializer.fromJson<int>(json['metaCreatedAt']),
+      metaUpdatedAt: serializer.fromJson<int>(json['metaUpdatedAt']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'k': serializer.toJson<String>(k),
+      'vstring': serializer.toJson<String?>(vstring),
+      'vint': serializer.toJson<int?>(vint),
+      'vdouble': serializer.toJson<double?>(vdouble),
+      'vbool': serializer.toJson<int?>(vbool),
+      'metaCreatedAt': serializer.toJson<int>(metaCreatedAt),
+      'metaUpdatedAt': serializer.toJson<int>(metaUpdatedAt),
+    };
+  }
+
+  KvData copyWith({
+    String? k,
+    Value<String?> vstring = const Value.absent(),
+    Value<int?> vint = const Value.absent(),
+    Value<double?> vdouble = const Value.absent(),
+    Value<int?> vbool = const Value.absent(),
+    int? metaCreatedAt,
+    int? metaUpdatedAt,
+  }) => KvData(
+    k: k ?? this.k,
+    vstring: vstring.present ? vstring.value : this.vstring,
+    vint: vint.present ? vint.value : this.vint,
+    vdouble: vdouble.present ? vdouble.value : this.vdouble,
+    vbool: vbool.present ? vbool.value : this.vbool,
+    metaCreatedAt: metaCreatedAt ?? this.metaCreatedAt,
+    metaUpdatedAt: metaUpdatedAt ?? this.metaUpdatedAt,
+  );
+  KvData copyWithCompanion(KvCompanion data) {
+    return KvData(
+      k: data.k.present ? data.k.value : this.k,
+      vstring: data.vstring.present ? data.vstring.value : this.vstring,
+      vint: data.vint.present ? data.vint.value : this.vint,
+      vdouble: data.vdouble.present ? data.vdouble.value : this.vdouble,
+      vbool: data.vbool.present ? data.vbool.value : this.vbool,
+      metaCreatedAt: data.metaCreatedAt.present
+          ? data.metaCreatedAt.value
+          : this.metaCreatedAt,
+      metaUpdatedAt: data.metaUpdatedAt.present
+          ? data.metaUpdatedAt.value
+          : this.metaUpdatedAt,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KvData(')
+          ..write('k: $k, ')
+          ..write('vstring: $vstring, ')
+          ..write('vint: $vint, ')
+          ..write('vdouble: $vdouble, ')
+          ..write('vbool: $vbool, ')
+          ..write('metaCreatedAt: $metaCreatedAt, ')
+          ..write('metaUpdatedAt: $metaUpdatedAt')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    k,
+    vstring,
+    vint,
+    vdouble,
+    vbool,
+    metaCreatedAt,
+    metaUpdatedAt,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is KvData &&
+          other.k == this.k &&
+          other.vstring == this.vstring &&
+          other.vint == this.vint &&
+          other.vdouble == this.vdouble &&
+          other.vbool == this.vbool &&
+          other.metaCreatedAt == this.metaCreatedAt &&
+          other.metaUpdatedAt == this.metaUpdatedAt);
+}
+
+class KvCompanion extends UpdateCompanion<KvData> {
+  final Value<String> k;
+  final Value<String?> vstring;
+  final Value<int?> vint;
+  final Value<double?> vdouble;
+  final Value<int?> vbool;
+  final Value<int> metaCreatedAt;
+  final Value<int> metaUpdatedAt;
+  final Value<int> rowid;
+  const KvCompanion({
+    this.k = const Value.absent(),
+    this.vstring = const Value.absent(),
+    this.vint = const Value.absent(),
+    this.vdouble = const Value.absent(),
+    this.vbool = const Value.absent(),
+    this.metaCreatedAt = const Value.absent(),
+    this.metaUpdatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  KvCompanion.insert({
+    required String k,
+    this.vstring = const Value.absent(),
+    this.vint = const Value.absent(),
+    this.vdouble = const Value.absent(),
+    this.vbool = const Value.absent(),
+    this.metaCreatedAt = const Value.absent(),
+    this.metaUpdatedAt = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : k = Value(k);
+  static Insertable<KvData> custom({
+    Expression<String>? k,
+    Expression<String>? vstring,
+    Expression<int>? vint,
+    Expression<double>? vdouble,
+    Expression<int>? vbool,
+    Expression<int>? metaCreatedAt,
+    Expression<int>? metaUpdatedAt,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (k != null) 'k': k,
+      if (vstring != null) 'vstring': vstring,
+      if (vint != null) 'vint': vint,
+      if (vdouble != null) 'vdouble': vdouble,
+      if (vbool != null) 'vbool': vbool,
+      if (metaCreatedAt != null) 'meta_created_at': metaCreatedAt,
+      if (metaUpdatedAt != null) 'meta_updated_at': metaUpdatedAt,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  KvCompanion copyWith({
+    Value<String>? k,
+    Value<String?>? vstring,
+    Value<int?>? vint,
+    Value<double?>? vdouble,
+    Value<int?>? vbool,
+    Value<int>? metaCreatedAt,
+    Value<int>? metaUpdatedAt,
+    Value<int>? rowid,
+  }) {
+    return KvCompanion(
+      k: k ?? this.k,
+      vstring: vstring ?? this.vstring,
+      vint: vint ?? this.vint,
+      vdouble: vdouble ?? this.vdouble,
+      vbool: vbool ?? this.vbool,
+      metaCreatedAt: metaCreatedAt ?? this.metaCreatedAt,
+      metaUpdatedAt: metaUpdatedAt ?? this.metaUpdatedAt,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (k.present) {
+      map['k'] = Variable<String>(k.value);
+    }
+    if (vstring.present) {
+      map['vstring'] = Variable<String>(vstring.value);
+    }
+    if (vint.present) {
+      map['vint'] = Variable<int>(vint.value);
+    }
+    if (vdouble.present) {
+      map['vdouble'] = Variable<double>(vdouble.value);
+    }
+    if (vbool.present) {
+      map['vbool'] = Variable<int>(vbool.value);
+    }
+    if (metaCreatedAt.present) {
+      map['meta_created_at'] = Variable<int>(metaCreatedAt.value);
+    }
+    if (metaUpdatedAt.present) {
+      map['meta_updated_at'] = Variable<int>(metaUpdatedAt.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('KvCompanion(')
+          ..write('k: $k, ')
+          ..write('vstring: $vstring, ')
+          ..write('vint: $vint, ')
+          ..write('vdouble: $vdouble, ')
+          ..write('vbool: $vbool, ')
+          ..write('metaCreatedAt: $metaCreatedAt, ')
+          ..write('metaUpdatedAt: $metaUpdatedAt, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
 }
 
 class DatabaseAtV1 extends GeneratedDatabase {

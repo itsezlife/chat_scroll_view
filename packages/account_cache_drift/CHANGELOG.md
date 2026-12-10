@@ -1,0 +1,76 @@
+# Changelog
+
+All notable changes to `account_cache_drift` (named `message_cache_drift`
+before the account sync) are documented in this file. The
+format is loosely based on [Keep a Changelog](https://keepachangelog.com/); this
+package is pre-1.0.
+
+## [Unreleased]
+
+- A stored top message is version 3: each thumb carries its descriptor
+  (`ContentDescriptorCodec`'s form), so the chat list draws it from the
+  device's copy before its chat opens. Versions 2 (thumbs by key alone) and
+  1 still read; a descriptor that does not read, or names another key, is
+  dropped and the thumb kept.
+
+- A stored top message is version 2: its preview is the `MessagePreview`
+  object (kind, count, rich text, thumbs, file name, emoji). A version 1
+  row (a plain line) still reads, as words.
+
+### Changed
+
+- The generated table class of `sync_state` is `SyncStateTable` (the
+  accessor `syncStateTable`, the companion `SyncStateTableCompanion`), no
+  longer `SyncState`, which is the sync domain's name in `content_model`: a
+  library that imports both no longer hides one. The SQL table and the
+  schema are unchanged, so no migration step.
+- Renamed from `message_cache_drift`: it holds the chat list and the sync
+  state as well as the messages. Imports move to
+  `package:account_cache_drift/account_cache_drift.dart`, the tables'
+  file to `package:account_cache_drift/account_cache.drift` (a host's
+  `@DriftDatabase(include: ...)` changes with it), and
+  `MessageCacheMigration` / `MessageCacheDropped` to `AccountCacheMigration`
+  / `AccountCacheDropped`. The message tables are unchanged.
+- A failed or missing step now drops the whole account cache group, the two
+  sync tables with the message tables, so a stored cursor never outlives
+  the rows it vouches for.
+
+- The tables move into the host's own database. The package ships them as
+  SQL in `message_cache.drift` (`STRICT` tables, the same columns and index
+  as schema 3), and the host includes the file in its `@DriftDatabase`
+  (generated in drift_dev's modular mode). `DriftMessageCache` now takes
+  the host's `GeneratedDatabase` instead of a `QueryExecutor`, and has no
+  `close`: the host closes its database. Code that wrote
+  `DriftMessageCache(executor, onDropped: ...)` makes a database that
+  includes the file and passes it; `onDropped` moves to
+  `MessageCacheMigration`.
+- A failed migration drops only the cache's tables, through
+  `MessageCacheMigration` in the host's `onUpgrade`; a failure of the
+  host's own tables surfaces. The package's own `MessageCacheDatabase`,
+  its schema snapshots and its migration tests are gone: the host's
+  database carries the schema version.
+
+### Added
+
+- `sync_state` and `chat_summaries` in `account_cache.drift` (`STRICT`, with
+  CHECKs). A host's database gains them with a schema step of its own,
+  inside `AccountCacheMigration.step`.
+- `DriftSyncStore`, the drift-backed `SyncStore` of `content_model`: the
+  messages, the chat summaries and the state of one apply in one
+  transaction; the chat list read in its order; `reset` empties the group.
+  Its `messages` is the `DriftMessageCache` over the same database.
+- The chat summary's top message and draft are stored as versioned JSON
+  objects (`{"v": 1, ...}`), the draft's text in the rich-text wire.
+
+- `DriftMessageCache.trim(maxMessages:)`: clears whole chats, the least
+  recently changed first, until the cache fits.
+- Schema version 3: `catch_up_cursors`, each chat's catch-up cursor
+  (`readCursor` / `writeCursor`), and `readChats`. A version 2 database
+  moves up with its rows and no cursors; migration tests from every older
+  version.
+- `DriftMessageCache`, the drift-backed `MessageCache` of `content_model`:
+  messages with tombstones, complete spans and chat bounds in three SQLite
+  tables, every multi-row change in one transaction.
+- Schema version 2 (the `updated_at` index), with snapshots and migration
+  tests from version 1. A database no step leads from, or whose step fails,
+  is dropped and made anew (`MessageCacheDropped` is told).

@@ -2,6 +2,159 @@
 
 ## [Unreleased]
 
+- A dropped pinned row glides from where the finger left it into its
+  slot over 250 ms (`ChatListView.dropSettle`, `dropSettleCurve`: slow at
+  both ends) instead of snapping; no row lifts until it is home.
+- The pinned chat's date pill shows the filled `ChromeIconId.pinned` mark
+  (14 square, 4 in from the pill's start) instead of the outlined pin.
+- While the list is selecting, each pinned row shows its reorder handle
+  (`ChromeIconId.reorder`, 23 square, 14 from the end edge; the preview
+  under it fades out through its own alpha from 24 before the handle, so
+  the row's press feedback shows through) in place of its badges: the handle fades
+  in over 170 ms as the badges fade out, and back as the selection ends
+  (`ChatListCell.reordering`, `ChatListRowCell.reordering`).
+- **BREAKING**: `ChatListMark` and `ChatListMarkKind` are gone. A row's
+  marks (muted, pin, clock, check, two checks, archive) are stock chrome
+  icons (`ChromeIconId.muted`, `pin`, `sending`, `sent`, `read`,
+  `archive`) at `ChatListMarks`' sizes: one glyph of one fill each, so no
+  two strokes overlap into a darker spot where the colour is translucent.
+- `ChatListSelectedCheck` moved to its own file and animates both ways over
+  200 ms (ease-out 0, 0, 0.58, 1): the circle fills from the rim inward,
+  then the tick grows as one stroke (`tickAt`); unselected, it runs back.
+  The check sits 6 in from the avatar's end and 7 up from its bottom, in
+  the new `ChatListTokens.selectedCheck` / `onSelectedCheck`.
+- `ChatListView`: a row's long press takes `PeekTiming.rowHold` (500 ms)
+  for selection, the preview and the lift alike; while selecting, a pinned
+  row lifts and moves among the pinned chats (raised, opaque, the list
+  scrolling at its edges, felt once); one row is pressed at a time, and no
+  row takes a press while the rows slide; a back with chats selected ends
+  the selection.
+
+- `ChatIdentityScope`: the host says once which chat is the user's saved
+  chat and how chat pictures are drawn, above its navigator. `ChatAvatar`
+  asks it when `saved` is not given and draws the scope's picture
+  (`avatarVersion`) over the placeholder (`picture: false` for the
+  placeholder alone), so the row, the header, the preview and a question
+  about a chat draw the same avatar. `ChatAvatar.saved` is now nullable
+  (null asks the scope). The delete question shows the saved chat's
+  bookmark (`alertSavedIconSize`, the row's at 0.6), not its initials. A
+  row given its own `avatarBuilder` does not draw the scope's under it.
+- A press on a previewed chat's header opens the chat fully, as a tap on
+  the card does (no info hook: `onOpenInfo` / `openInfo` are gone). The
+  preview ends as the expand starts (`ChatPreviewController.expand` is called when
+  the card's bounce begins), so the screen becomes the full chat under the
+  bounce.
+- `ChatListView`: a long press that selects a chat, or flips one while
+  selecting, is felt once (`ChromeHaptics.longPress`); a tap is not, and a
+  long press that previews is felt by its card alone.
+
+- `ChatListPreviewLine`: a poll reads as its question after 📊, and a poll
+  and a song are in the media colour (what the media is, not words someone
+  wrote); an album of files reads as its first file's name.
+
+- `ChatListMediaWarmup`: warms the top messages' media of the list's first
+  chats ahead of their rows (each thumb's descriptor told to the pipeline,
+  its picture preloaded at the row thumb's size, at preload priority, once
+  per top message). `ChatListView` runs one for its folder's first
+  `warmMedia` chats (20; 0 for none). A row's thumb tells the scope its
+  descriptor before it attaches, so it draws without its chat opened.
+  `ChatListPreviewText.thumbPreset` is the thumb's preset.
+- A chat list row's preview no longer moves when a badge shows: it sits at
+  the line's top whatever the badges' height, and the badges keep their
+  own top. Before, a badge taller than the line (a chat marked unread at a
+  text scale of 1) pushed the line down by 1.3.
+
+- `ChatMuteChoices` is a `ChromeSheet`: a pull down from its title or its
+  choices closes it (answering null), as a tap on the dim does. Before, a
+  pull did nothing.
+- `ChatListPreview` (with `ChatPreviewMenu` `$Android` / `$IOS`,
+  `ChatPreviewAction`, `ChatPreviewHit`): the chat preview from the chat
+  list on the peek core. `ChatListView` takes `preview` and
+  `actionPolicy`; a long press on a row's leading 60 (mirrored right to
+  left) shows the chat in a card unless chats are selected or an open
+  runs, and elsewhere selects as before. The row's long press is now the
+  card's hold (400 ms, was Flutter's 500 ms) and is the view's, outside the
+  cell, so a host's `cellBuilder` row keeps it. A menu row closes the card
+  and then calls `onAction` with the list's context (a pin 100 ms later);
+  opening fully moves the same screen under a global key into the route
+  `onExpand` pushes, through `ChatListController.openWith`.
+- `ChatAvatar.saved` (with `savedIconSize`): the user's own saved chat
+  shows a bookmark on the chat list tokens' saved gradient; a row of the
+  saved chat (`ChatListRowCell.saved`, from the view's `actionPolicy`)
+  shows it in place of the host's picture.
+
+- `ChatPreviewScope` / `ChatPreviewController`: a chat shown as a preview
+  (a card over the chat list). The screen reads `previewingOf` (false
+  outside one) and builds no composer, no bottom fade, a header without
+  back or menu, takes no message gesture and marks nothing read; `expand`
+  ends the preview for good; `ready` completes at the chat's first frame
+  (`HeldOpenScope.ready`, now heard by a preview too) or after 200 ms.
+- `ChatReadGate`: whether the chat is being read, one listenable of the app
+  shown, the chat's route current and not in preview (a chat in a card over
+  the list sees the list's route, which is current).
+- `ChatDeletePrompt` / `ChatDeleteDialog`: the delete's question per kind of
+  chat (direct with "also delete for", saved, group: delete and leave,
+  channel: leave, several) on the chrome's alert, answering each chat's
+  `ChatDeletion`. `ChatMuteChoices`: the mute durations as a chrome sheet.
+
+- **BREAKING**: a row's preview is drawn by the markdown engine the message
+  bodies use (`ChatListPreviewText`, over `ChatListPreviewMarkdown`), not by
+  hand-made spans; `ChatListPreviewSpans` is gone and `ChatListCell.preview`
+  is a widget in its own style. A spoiler moves the same dust as in the
+  chat (paused while the list scrolls and under reduced motion) and is never
+  revealed by a tap, which opens the row; an inline emoji is the bodies'
+  embed; a line too long for the row is cut with an ellipsis. A hidden
+  thumb is blurred under the media spoiler's dust, without the play glyph.
+  `ChatListSelectedCheck` moved beside `ChatAvatar`. Depends on
+  `flutter_md`.
+- **BREAKING**: the chat list's `ChatListController` and `ChatListState`
+  (a `control` state controller) are gone. The chat list engine is the root
+  package's: `ChatListDataSource` / `SyncChatListDataSource`, a
+  `ChatListController` with typed listeners, `ChatListRow`, `ChatListMotion`
+  and `ChatListOpenGuard` (moved there). `ChatListView` takes `dataSource`
+  and `controller`; the opener and the archive opener are the controller's
+  (`onOpen`, `onOpenArchive`), and `scrollController` is gone (the
+  controller keeps the offset and carries jumps and scrolls to the top).
+- A row's preview is a `MessagePreview` put in words (`ChatListPreviewLine`)
+  and drawn (`ChatListPreviewSpans`): a caption in place of the media's
+  name, "3 photos" / "3 media", "🦆 Sticker", a file's name, the media name
+  and a service line in the media colour, up to three thumbs, inline styles,
+  masked spoilers and inline emoji. No more empty "Name: " before a message
+  without a sender, and none before a service line.
+- A long press selects a chat (`ChatListSelectedCheck` over its avatar); a
+  tap then toggles it instead of opening.
+- While the list scrolls, what plays in its rows pauses (the content
+  scope clock's `fastScroll` layer).
+
+- A chat list row presses with `ChromeInk` (the platform's ripple or
+  highlight in the `pressed` token, under the row's content) instead of a
+  flat fill while the finger is down.
+- `ChatListView.padding`: room kept around the rows inside the scroll view
+  (a host's glass header and the safe insets), which the rows scroll under.
+  Zero by default: existing hosts see no change.
+- The chat list's skin over `content_model`'s headless `ChatList`.
+  `ChatListController` shows one folder (`showFolder`), keeps the archive
+  apart for the main folder's archive row, reads the device's copy first
+  (`load`) and pages the server (`loadMore`, one page at a time, a failed
+  page asked again by the same call); its state is a sealed phase
+  (`ChatListState` idle / processing / failed over `ChatListStateEntity`).
+  `ChatListView` lists the rows, slides a row to its new place when the
+  order changes (180 ms, decelerating; a removed row stays under the rows
+  sliding over it), asks the next page as the end comes near, shows a
+  retry row after a failed page, and opens one chat per burst of taps
+  (`ChatListOpenGuard`: a pushed route's future keeps the rows guarded).
+  `ChatListRow` decides a row without a widget (draft or top message,
+  "You" or the sender's name in a group, the delivery mark, the badges);
+  `ChatListCell` draws it in `ChatListCellStyle`'s geometry (`$Android`,
+  `$AndroidSearch`) and the chrome's `ChatListTokens` colours, with the
+  placeholder `ChatAvatar` (initials on the gradient the chat's id picks),
+  the delivery marks, the unread, "@", dot and failed badges, the muted
+  mark and the pinned pill. `ChatListDateForm` dates a row: the time
+  today, the weekday this week, the day and month, the full date past a
+  year. A host replaces the row (`cellBuilder`), the picture
+  (`avatarBuilder`, keyed by `avatarVersion`), the delivery mark of a
+  send on its way (`deliveryOf`) and the date's words (`dateText`).
+
 - The viewer's top bar buttons (back, Forward, the settings, More) answer
   a press with the platform's feedback: `ChatViewerChrome.inkBarButton`, a
   `ChromeInk` in a circle of 20 (`barButtonInkRadius`) in white at a quarter

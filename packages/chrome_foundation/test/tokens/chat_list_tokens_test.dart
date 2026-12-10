@@ -1,0 +1,70 @@
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  test('the light palette takes the reference day colours', () {
+    final tokens = ChatListTokens.fromPalette(const ChromePalette.light());
+    expect(tokens, ChatListTokens.android);
+    expect(tokens.badge, const Color(0xFF229AF0));
+    expect(tokens.badgeMuted, const Color(0xFFBEC3C7));
+    expect(tokens.draft, const Color(0xFFDD4B39));
+  });
+
+  test('other palettes derive from their roles', () {
+    const dark = ChromePalette.dark();
+    final tokens = ChatListTokens.fromPalette(dark);
+    expect(tokens.background, dark.surface);
+    expect(tokens.title, dark.onSurface);
+    expect(tokens.badge, dark.accent);
+    expect(tokens.draft, dark.destructive);
+  });
+
+  test('an id picks the same gradient pair every time', () {
+    final tokens = ChatListTokens.android;
+    expect(tokens.avatarOf(0), (
+      const Color(0xFFFF845E),
+      const Color(0xFFD45246),
+    ));
+    expect(tokens.avatarOf(7), tokens.avatarOf(0));
+    expect(tokens.avatarOf(-3), tokens.avatarOf(3));
+  });
+
+  test('the gradients must pair up', () {
+    expect(
+      () => ChatListTokens.android.copyWith(avatarBottoms: const []),
+      throwsArgumentError,
+    );
+  });
+
+  test('copyWith replaces only the named fields; lerp meets both ends', () {
+    final base = ChatListTokens.android;
+    final next = base.copyWith(badge: const Color(0xFF010203));
+    expect(next.badge, const Color(0xFF010203));
+    expect(next.title, base.title);
+    expect(next, isNot(base));
+    expect(next.copyWith(badge: base.badge), base);
+
+    final dark = ChatListTokens.fromPalette(const ChromePalette.dark());
+    expect(ChatListTokens.lerp(base, dark, 0), base);
+    expect(ChatListTokens.lerp(base, dark, 1), dark);
+  });
+
+  testWidgets('the theme scope supplies the group from its palette', (
+    tester,
+  ) async {
+    late ChatListTokens seen;
+    await tester.pumpWidget(
+      ChromeThemeScope(
+        palette: const ChromePalette.light(),
+        child: Builder(
+          builder: (context) {
+            seen = ChromeThemeScope.chatListOf(context);
+            return const SizedBox();
+          },
+        ),
+      ),
+    );
+    expect(seen, ChatListTokens.android);
+  });
+}

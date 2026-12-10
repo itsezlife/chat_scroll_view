@@ -21,6 +21,7 @@ void main() {
         'spoilerOf': ChromeThemeScope.spoilerOf,
         'bulletinOf': ChromeThemeScope.bulletinOf,
         'attachOf': ChromeThemeScope.attachOf,
+        'chatListOf': ChromeThemeScope.chatListOf,
       };
       for (final entry in lookups.entries) {
         late BuildContext context;

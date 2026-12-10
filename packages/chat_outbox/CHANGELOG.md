@@ -6,6 +6,46 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a folder's pinned order)
+
+- `PendingActionKind.pinnedOrder` and `ChatAction.pinnedOrder(folder,
+  chats)`: chat-level (put under the host's id for the folder), latest
+  wins, dropped when refused; payload UTF-8 JSON `{"folder", "chats"}`. A
+  record of it is version 4 (`PendingActionRecordCodec.pinnedOrderVersion`);
+  a build that reads up to version 3 refuses it by its version.
+
+### Added (the chat list's commands in the action log)
+
+- `PendingActionKind.markUnread` and `deleteChat`, chat-level, latest wins,
+  dropped when refused. A record of them is version 3
+  (`PendingActionRecordCodec.chatListVersion`); every kind is written at the
+  version that added it (`PendingActionKind.since`), so a build that knew
+  version 2 refuses them by their version. Version 2 records read as before.
+- Typed forms for the chat list's commands: `ChatAction.markUnread`,
+  `ChatAction.mute` (a `ChatMute`, 8 bytes of Unix seconds, 0 unmuted),
+  `ChatAction.pinChat`, `ChatAction.archive` (one flag byte each) and
+  `ChatAction.deleteChat` (a `ChatDeletion`). **Breaking**: `mute`,
+  `archive` and `pinChat` are no longer `ChatAction.state` kinds (no host
+  wrote them); `ChatAction.state` of them throws.
+- A `deleteChat` put drops the chat's other chat-level actions that have no
+  call out (`ActionSettlement.dropped`); its messages' actions stay.
+
+### Added (account sync receipts)
+
+- `OutgoingReceipts`, over a `ChatOutbox`: the server's receipts of the
+  user's messages from account sync. `matchEcho(chatId, id, serverId:)`
+  answers an `EchoMatch`: `none` (the outbox holds no such message: show
+  the server's as any other), `own` (sent, or still on its way: its row is
+  the echo, no twin), `settled` (it had failed though the server stored
+  it: settled as sent, the host shows the server's row in its place). A
+  message on its way is never settled by its echo, so the echo and the
+  send's answer racing do not swap the row the user watches.
+  `readPointOf(chatId)` / `isRead(chatId, serverId)` / `moveReadPoint`
+  are the others' read mark per chat (the second check of
+  `DeliveryMark.of`), moving only up. `follow(engine)` feeds both from a
+  `SyncEngine`: its echoes, its read outbox updates and the summaries it
+  stores.
+
 ### Changed (a cancel while the sender call is out)
 
 - A cancel (or a delete, or the system's cancel of all) of a message

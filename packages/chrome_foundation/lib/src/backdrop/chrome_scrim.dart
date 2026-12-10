@@ -530,21 +530,27 @@ class ChromeScrim extends StatefulWidget {
 
 class _ChromeScrimState extends State<ChromeScrim>
     with TickerProviderStateMixin {
+  // Each clock runs its fade in forward and its fade out in reverse: the
+  // out spec's curve is read on the clock running back (a reverse curve).
   late final AnimationController _dim = AnimationController(
     vsync: this,
     duration: _preset.dimFade.duration,
+    reverseDuration: _preset.dimFadeOut.duration,
   );
   late final AnimationController _still = AnimationController(
     vsync: this,
     duration: _preset.stillFade.duration,
+    reverseDuration: _preset.stillFadeOut.duration,
   );
   late final CurvedAnimation _dimEased = CurvedAnimation(
     parent: _dim,
     curve: _preset.dimFade.curve,
+    reverseCurve: _preset.dimFadeOut.curve,
   );
   late final CurvedAnimation _stillEased = CurvedAnimation(
     parent: _still,
     curve: _preset.stillFade.curve,
+    reverseCurve: _preset.stillFadeOut.curve,
   );
   // The pointer that went down on the scrim, for a close on lift.
   int? _pressed;
@@ -648,6 +654,23 @@ class _ChromeScrimState extends State<ChromeScrim>
     }
   }
 
+  // The still under the preset's wash of [background], which fades with it.
+  Widget _washed(Widget still, Color background) {
+    final wash = _preset.still?.washOpacity ?? 0;
+    if (wash <= 0) return still;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        still,
+        ColoredBox(
+          color: background.withValues(
+            alpha: background.a * wash * _stillEased.value,
+          ),
+        ),
+      ],
+    );
+  }
+
   void _onUp(PointerUpEvent event) {
     if (_pressed != event.pointer) return;
     _pressed = null;
@@ -662,7 +685,8 @@ class _ChromeScrimState extends State<ChromeScrim>
   Widget build(BuildContext context) {
     final controller = _controller;
     if (controller.isDone) return const SizedBox.shrink();
-    final dim = _preset.dimFor(ChromeThemeScope.paletteOf(context).brightness);
+    final palette = ChromeThemeScope.paletteOf(context);
+    final dim = _preset.dimFor(palette.brightness);
     final strength = dim.a * 255 * _preset.dimOpacity;
     Widget scrim = Stack(
       fit: StackFit.expand,
@@ -677,12 +701,18 @@ class _ChromeScrimState extends State<ChromeScrim>
                 _still.isDismissed &&
                     !(controller.isStillShown && !controller.isClosing)
                 ? const SizedBox.expand()
-                : BackdropSnapshotView(snapshot: still, opacity: _stillEased),
+                : _washed(
+                    BackdropSnapshotView(snapshot: still, opacity: _stillEased),
+                    palette.surface,
+                  ),
           ),
         AnimatedBuilder(
           animation: _dimEased,
           builder: (context, _) => ColoredBox(
-            color: dim.withAlpha((strength * _dimEased.value).round()),
+            // An overshooting fade holds the dim at full past 1.
+            color: dim.withAlpha(
+              (strength * _dimEased.value.clamp(0.0, 1.0)).round(),
+            ),
           ),
         ),
         Listener(

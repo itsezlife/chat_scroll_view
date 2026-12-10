@@ -12,6 +12,7 @@ import 'collection/collection_id_test.dart' as collection_id_test;
 import 'collection/collection_test.dart' as collection_test;
 import 'connection/connection_grace_test.dart' as connection_grace_test;
 import 'connection/connection_monitor_test.dart' as connection_monitor_test;
+import 'connection/transport_link_test.dart' as transport_link_test;
 import 'data/message_catch_up_test.dart' as message_catch_up_test;
 import 'data/seams_test.dart' as seams_test;
 import 'diagnostics/chat_diagnostics_test.dart' as chat_diagnostics_test;
@@ -52,6 +53,13 @@ import 'store/key_value_recents_store_test.dart'
     as key_value_recents_store_test;
 import 'store/loaded_stores_only_test.dart' as loaded_stores_only_test;
 import 'store/stored_content_library_test.dart' as stored_content_library_test;
+import 'sync/chat_list_patch_test.dart' as chat_list_patch_test;
+import 'sync/chat_list_test.dart' as chat_list_test;
+import 'sync/chat_summary_test.dart' as chat_summary_test;
+import 'sync/message_preview_test.dart' as message_preview_test;
+import 'sync/sync_application_test.dart' as sync_application_test;
+import 'sync/sync_engine_test.dart' as sync_engine_test;
+import 'sync/update_batch_test.dart' as update_batch_test;
 import 'testing/fake_collection_source_test.dart'
     as fake_collection_source_test;
 import 'testing/fake_content_library_test.dart' as fake_content_library_test;
@@ -68,6 +76,8 @@ import 'testing/fake_preference_store_test.dart' as fake_preference_store_test;
 import 'testing/fake_recents_store_test.dart' as fake_recents_store_test;
 import 'testing/fake_rich_clipboard_test.dart' as fake_rich_clipboard_test;
 import 'testing/fake_search_source_test.dart' as fake_search_source_test;
+import 'testing/fake_sync_source_test.dart' as fake_sync_source_test;
+import 'testing/fake_sync_store_test.dart' as fake_sync_store_test;
 import 'testing/recording_diagnostics_test.dart' as recording_diagnostics_test;
 
 void main() {
@@ -78,6 +88,7 @@ void main() {
     'connection/connection_monitor_test.dart',
     connection_monitor_test.main,
   );
+  group('connection/transport_link_test.dart', transport_link_test.main);
   group('data/message_catch_up_test.dart', message_catch_up_test.main);
   group('data/seams_test.dart', seams_test.main);
   group('diagnostics/chat_diagnostics_test.dart', chat_diagnostics_test.main);
@@ -140,6 +151,13 @@ void main() {
     'store/stored_content_library_test.dart',
     stored_content_library_test.main,
   );
+  group('sync/chat_list_patch_test.dart', chat_list_patch_test.main);
+  group('sync/chat_list_test.dart', chat_list_test.main);
+  group('sync/chat_summary_test.dart', chat_summary_test.main);
+  group('sync/message_preview_test.dart', message_preview_test.main);
+  group('sync/sync_application_test.dart', sync_application_test.main);
+  group('sync/sync_engine_test.dart', sync_engine_test.main);
+  group('sync/update_batch_test.dart', update_batch_test.main);
   group(
     'testing/fake_collection_source_test.dart',
     fake_collection_source_test.main,
@@ -175,6 +193,8 @@ void main() {
   group('testing/fake_recents_store_test.dart', fake_recents_store_test.main);
   group('testing/fake_rich_clipboard_test.dart', fake_rich_clipboard_test.main);
   group('testing/fake_search_source_test.dart', fake_search_source_test.main);
+  group('testing/fake_sync_source_test.dart', fake_sync_source_test.main);
+  group('testing/fake_sync_store_test.dart', fake_sync_store_test.main);
   group(
     'testing/recording_diagnostics_test.dart',
     recording_diagnostics_test.main,

@@ -8,6 +8,23 @@ library;
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'chat_list/chat_avatar_test.dart' as chat_list_chat_avatar_test;
+import 'chat_list/chat_delete_dialog_test.dart'
+    as chat_list_chat_delete_dialog_test;
+import 'chat_list/chat_list_cell_layout_test.dart'
+    as chat_list_chat_list_cell_layout_test;
+import 'chat_list/chat_list_date_test.dart' as chat_list_chat_list_date_test;
+import 'chat_list/chat_list_gestures_test.dart'
+    as chat_list_chat_list_gestures_test;
+import 'chat_list/chat_list_media_warmup_test.dart'
+    as chat_list_chat_list_media_warmup_test;
+import 'chat_list/chat_list_preview_line_test.dart'
+    as chat_list_chat_list_preview_line_test;
+import 'chat_list/chat_list_preview_test.dart'
+    as chat_list_chat_list_preview_test;
+import 'chat_list/chat_list_preview_text_test.dart'
+    as chat_list_chat_list_preview_text_test;
+import 'chat_list/chat_list_view_test.dart' as chat_list_chat_list_view_test;
 import 'connection/connection_status_line_test.dart'
     as connection_connection_status_line_test;
 import 'media_viewer/chat_media_gallery_test.dart'
@@ -26,10 +43,42 @@ import 'media_viewer/chat_viewer_menu_test.dart'
     as media_viewer_chat_viewer_menu_test;
 import 'media_viewer/scanning_chat_media_history_test.dart'
     as media_viewer_scanning_chat_media_history_test;
+import 'open/chat_preview_test.dart' as open_chat_preview_test;
 import 'open/held_open_policy_test.dart' as open_held_open_policy_test;
 import 'open/held_open_test.dart' as open_held_open_test;
 
 void main() {
+  group('chat_list_chat_avatar_test', chat_list_chat_avatar_test.main);
+  group(
+    'chat_list_chat_delete_dialog_test',
+    chat_list_chat_delete_dialog_test.main,
+  );
+  group(
+    'chat_list_chat_list_cell_layout_test',
+    chat_list_chat_list_cell_layout_test.main,
+  );
+  group('chat_list_chat_list_date_test', chat_list_chat_list_date_test.main);
+  group(
+    'chat_list_chat_list_gestures_test',
+    chat_list_chat_list_gestures_test.main,
+  );
+  group(
+    'chat_list_chat_list_media_warmup_test',
+    chat_list_chat_list_media_warmup_test.main,
+  );
+  group(
+    'chat_list_chat_list_preview_test',
+    chat_list_chat_list_preview_test.main,
+  );
+  group(
+    'chat_list_chat_list_preview_line_test',
+    chat_list_chat_list_preview_line_test.main,
+  );
+  group(
+    'chat_list_chat_list_preview_text_test',
+    chat_list_chat_list_preview_text_test.main,
+  );
+  group('chat_list_chat_list_view_test', chat_list_chat_list_view_test.main);
   group(
     'connection_connection_status_line_test',
     connection_connection_status_line_test.main,
@@ -67,5 +116,6 @@ void main() {
     media_viewer_scanning_chat_media_history_test.main,
   );
   group('open_held_open_policy_test', open_held_open_policy_test.main);
+  group('open_chat_preview_test', open_chat_preview_test.main);
   group('open_held_open_test', open_held_open_test.main);
 }

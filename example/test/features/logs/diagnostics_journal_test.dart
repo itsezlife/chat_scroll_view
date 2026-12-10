@@ -5,6 +5,7 @@
 /// over the same store.
 library;
 
+import 'dart:async';
 import 'dart:io';
 
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
@@ -346,6 +347,87 @@ void main() {
       expect(JournalRecord.tryParse(kept.last)?.fields['n'], 39);
       expect(JournalRecord.tryParse(kept.first)?.fields['n'], greaterThan(10));
     });
+  });
+
+  group('a store still opening', () {
+    test('records at once: the lines wait, in order, and go to the store '
+        'when it lands', () async {
+      final opened = Completer<JournalStore>();
+      final memory = MemoryJournalStore();
+      final journal = DiagnosticsJournal(
+        store: PendingJournalStore(
+          opened.future,
+          onFallback: (_, _) => fail('the store opened'),
+        ),
+      );
+      addTearDown(journal.dispose);
+      journal
+        ..addChatEvent(_event(0))
+        ..addChatEvent(_event(1, level: ChatEventLevel.warning));
+      expect(_ns(journal), [0, 1], reason: 'recorded before the store');
+      expect(memory.lines, isEmpty);
+
+      opened.complete(memory);
+      await pumpEventQueue();
+      expect(
+        [
+          for (final line in memory.lines)
+            JournalRecord.tryParse(line)?.fields['n'],
+        ],
+        [0, 1],
+      );
+      journal.addChatEvent(_event(2, level: ChatEventLevel.warning));
+      expect(memory.lines, hasLength(3), reason: 'straight to the store now');
+    });
+
+    test(
+      'one that fails to open leaves the journal in memory, told why',
+      () async {
+        Object? why;
+        final store = PendingJournalStore(
+          Future.error(const FileSystemException('read-only')),
+          onFallback: (error, _) => why = error,
+        );
+        final journal = DiagnosticsJournal(store: store);
+        addTearDown(journal.dispose);
+        journal.addChatEvent(_event(0, level: ChatEventLevel.warning));
+
+        expect(await store.ready, isA<MemoryJournalStore>());
+        expect(why, isA<FileSystemException>());
+        await journal.restore();
+        expect(_ns(journal), [0]);
+        expect(journal.isPersistent, isFalse);
+      },
+    );
+
+    test("reads back the previous run's lines, not the ones that waited for "
+        'it', () async {
+      final memory = MemoryJournalStore()..append(['previous']);
+      final opened = Completer<JournalStore>();
+      final store = PendingJournalStore(
+        opened.future,
+        onFallback: (_, _) => fail('the store opened'),
+      )..append(['this run']);
+      opened.complete(memory);
+      expect(await store.read(), ['previous']);
+      expect(memory.lines, ['previous', 'this run']);
+    });
+
+    test(
+      'close writes what waits and closes the store once it lands',
+      () async {
+        final opened = Completer<JournalStore>();
+        final memory = MemoryJournalStore();
+        final store = PendingJournalStore(
+          opened.future,
+          onFallback: (_, _) => fail('the store opened'),
+        )..append(['a', 'b']);
+        final closed = store.close();
+        opened.complete(memory);
+        await closed;
+        expect(memory.lines, ['a', 'b']);
+      },
+    );
   });
 }
 

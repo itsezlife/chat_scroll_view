@@ -52,6 +52,7 @@ import 'outbox/chat_outbox_sender_test.dart' as outbox_chat_outbox_sender_test;
 import 'outbox/chat_outbox_status_changes_test.dart'
     as outbox_chat_outbox_status_changes_test;
 import 'outbox/chat_outbox_test.dart' as outbox_chat_outbox_test;
+import 'outbox/outgoing_receipts_test.dart' as outbox_outgoing_receipts_test;
 import 'send/outgoing_clock_test.dart' as send_outgoing_clock_test;
 import 'testing/fake_outgoing_id_strategy_test.dart'
     as testing_fake_outgoing_id_strategy_test;
@@ -151,6 +152,10 @@ void main() {
     outbox_chat_outbox_status_changes_test.main,
   );
   group('outbox/chat_outbox_test.dart', outbox_chat_outbox_test.main);
+  group(
+    'outbox/outgoing_receipts_test.dart',
+    outbox_outgoing_receipts_test.main,
+  );
   group('send/outgoing_clock_test.dart', send_outgoing_clock_test.main);
   group(
     'testing/fake_outgoing_id_strategy_test.dart',

@@ -5,6 +5,7 @@ import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_transport.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx/mpx.dart';
@@ -51,8 +52,10 @@ void main() {
   });
 
   Future<DemoOutboxChat> bind() async {
-    final source = BackendChatDataSource.forTest(invoke: server.invoke)
-      ..seedBoundaries(newestKnownId: newest, reachedNewest: true);
+    final source = BackendChatDataSource.forTest(
+      invoke: server.invoke,
+      transport: server,
+    )..seedBoundaries(newestKnownId: newest, reachedNewest: true);
     final bound = demo.chat(chat);
     await bound.attach(source);
     return bound;
@@ -174,8 +177,9 @@ void main() {
 }
 
 /// The `send_message` function: it stores each message once per client
-/// message id and is out of reach while [reachable] is false.
-final class _Backend {
+/// message id and is out of reach while [reachable] is false. The read
+/// marks go through the RPC `read_history`, as the signed-in user.
+final class _Backend implements BackendTransport {
   _Backend({required int nextId}) : _nextId = nextId;
 
   int _nextId;
@@ -187,13 +191,17 @@ final class _Backend {
   /// Each delete_message request, in order.
   final List<Map<String, dynamic>> deletes = [];
 
-  /// Each read mark update_read_state stored, in order.
+  /// Each read mark read_history stored, in order.
   final List<int> readMarks = [];
 
   /// The stored bodies, by client message id, in the order stored.
   final Map<String, String> stored = {};
   final Map<String, int> _ids = {};
 
+  @override
+  Future<bool> probe() async => reachable;
+
+  @override
   Future<Map<String, dynamic>> invoke(
     String name,
     Map<String, dynamic> body,
@@ -206,9 +214,6 @@ final class _Backend {
       case 'delete_message':
         deletes.add(body);
         return {'deleted': true};
-      case 'update_read_state':
-        readMarks.add(body['last_read_message_id'] as int);
-        return {'last_read_message_id': body['last_read_message_id']};
     }
     expect(name, 'send_message');
     if (refuseNext case final slug?) {
@@ -244,4 +249,28 @@ final class _Backend {
       },
     };
   }
+
+  @override
+  bool get signedIn => true;
+
+  @override
+  Future<void> signInAnonymously() async {}
+
+  @override
+  Future<Object?> rpc(String function, Map<String, Object?> params) async {
+    calls++;
+    if (!reachable) throw const BackendUnreachable('no route');
+    expect(function, 'read_history');
+    readMarks.add(params['p_max_id']! as int);
+    return const <String, Object?>{};
+  }
+
+  @override
+  void Function() followInserts({
+    required String table,
+    required String column,
+    required Object value,
+    required void Function(Map<String, dynamic> row) onInsert,
+    required void Function({required bool up}) onLink,
+  }) => fail('unexpected follow of $table');
 }

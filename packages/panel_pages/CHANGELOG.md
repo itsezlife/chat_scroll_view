@@ -6,6 +6,16 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (content preview on the peek core)
+
+- `ContentPreviewSession` runs on `chrome_foundation`'s peek
+  (`PeekSession`, `PeekPolicy.sticker` / `gif` / `contentPointer`); its
+  look, menu, constants and `CatalogLongPressSession` forwarding are as
+  before. `ContentPreviewController` extends `PeekController`: hosts keep
+  `library`, `blursBackground`, `isOpen` and `dismiss`. The open, close and
+  a GIF's settle now follow the motion speed; at normal speed nothing
+  changes.
+
 - No blurred preview under a sticker or an emoji: the content preview of a
   sticker or an emoji, the pack sheet's emoji and the strip's still pack
   covers rise over nothing or their outline. A GIF's preview still stands

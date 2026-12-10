@@ -224,8 +224,8 @@ tape.
 ## App database
 
 One SQLite database (`lib/src/common/database/`): the app's key-value
-values and the message cache's tables, which `message_cache_drift` ships as
-`message_cache.drift`. It is a file in the platform's application support
+values and the account cache's tables (messages, chat list, sync state),
+which `account_cache_drift` ships as `account_cache.drift`. It is a file in the platform's application support
 folder (not the cache folder: it holds the app's own values too), the
 browser's storage on the web (through the files in `web/vendor/drift/`),
 and in memory with `DISK_CACHE=false` and under tests. A schema change:
@@ -238,7 +238,7 @@ dart run drift_dev make-migrations
 
 which writes the snapshot under `drift_schemas/app/`, the step helpers and
 the migration test helpers under `test/drift/app/`; write the step (the
-message cache's part inside `MessageCacheMigration.step`).
+account cache's part inside `AccountCacheMigration.step`).
 
 ## Local sticker corpus (not in the repository)
 
@@ -304,6 +304,60 @@ reads `outbox.debugSnapshot(chatId)` and the transfer engine's snapshot every
 interruption, and the in-process transport's latency and failure switches. A
 row in the tail opens the journal filtered to its message. Each action writes
 a `debugAction` event before it acts, so the record survives a kill.
+
+## Account sync on the demo chats
+
+The demo chats follow account sync (`SyncEngine`, ADR 053) with no hosted
+backend: every change the in-process server makes (a message stored, edited,
+deleted, read by a peer or by the user) is written to an update log
+(`DemoUpdateLog`, under `lib/src/features/chat/sync/`), which the engine
+follows over the app database's account cache. The chat list rows show each
+chat's newest message and the server's unread count; an open chat takes new
+messages, deletes, reads from elsewhere and the second check from the
+engine; the page-down counter shows the server's unread count. The app's
+visibility is the engine's foreground, and the server's link coming back is
+the live feed's resubscribe; while the engine catches up the header reads
+Updating.
+
+The outbox debug panel's "Account sync" section shows the cursor and the
+engine's phase, and arms "Peer posts 5 while away": at the app's next trip
+to the background the live feed is lost and a peer posts into the chats one
+after another; back in the app, the list and the open chat catch up from
+the log. With the network cut in the same panel the peer posts at once.
+
+"Silence the server" in the same panel keeps the device's network and stops
+the demo server answering, as a network that is up but carries nothing: the
+header reads Connecting (never Waiting for network), the server's link is
+probed after 1 s, doubling to 16 s, and the first probe after the switch is
+turned off finds it again. The network cut, by contrast, reads as no
+network.
+
+The chat list is `chat_ui`'s skin (`ChatListView` over a
+`ChatListController`) over the engine's chat list: the rows move as the
+order changes, and the mark of the user's own top message is the outbox's
+clock or failed mark while it holds an unsent message of the chat, else one
+check or two by the others' read mark. With account sync off (the tests'
+default) the list shows the demo entries as they are.
+
+## Account sync on the backend
+
+With `CHAT_SOURCE=backend` the engine follows the backend's update log
+instead (`BackendSyncSource`, under `lib/src/features/chat/sync/backend/`):
+the account sync Edge Functions (`get_state`, `get_difference`,
+`load_dialogs`, `get_peer_dialogs`) and the Realtime inserts of
+`public.user_updates` for the signed-in user. The first launch signs in
+anonymously and calls `join_demo` as the demo's user 1 (a new guest user
+when another device holds it); the user id is kept, so later launches need
+no request to know it. The chat list is the backend's chats; a row opens
+that chat (`backend.<id>`), which sends, edits and deletes through the older
+chat functions as that same user and moves its read mark with the RPC
+`read_history`. The feed's link is the connection status's; after it comes
+back, on the return to the foreground, and at launch (5000 updates at most
+on Wi-Fi, 1000 otherwise, else the chat list's first page is reloaded) the
+engine asks `get_difference`. When the log answers too long, each cached
+chat catches up on its own (`changes_since`). The account cache remembers
+whose log filled it: switching between the demo chats and the backend, or
+to another backend user, drops it once.
 
 Uploads go to an in-process transport by default. To send them over the
 network to the development upload server, run `dart run tool/upload_server.dart` in

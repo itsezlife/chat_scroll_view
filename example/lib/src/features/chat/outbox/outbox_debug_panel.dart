@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_server_sc
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_transfers.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/features/logs/view/journal_page.dart';
@@ -17,7 +18,8 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// open chat (`debugSnapshot(chatId)`) beside what the transfer engine
 /// holds (`debugSnapshot()`), both read again every [refresh], with their
 /// counters, and the actions a device check needs: kill the process in
-/// 3 s, cut the engine's network, act out a system interruption, arm the
+/// 3 s, cut the engine's network, silence the demo server while the
+/// device keeps its network, act out a system interruption, arm the
 /// fake server's scripts and switch the in-process transport.
 ///
 /// Shows no user content: the snapshots carry none (ids, states, counts),
@@ -31,9 +33,20 @@ class OutboxDebugPanel extends StatefulWidget {
     required this.actions,
     required this.journal,
     this.transport,
+    this.accountSync,
     this.refresh = defaultRefresh,
     super.key,
   });
+
+  /// The demo account's sync, for its state and the "send while away"
+  /// check; null where the app runs without it.
+  final AccountSync? accountSync;
+
+  /// How many messages the peer posts while the app is away.
+  static const int awayPosts = 5;
+
+  /// Key of the "send while away" button.
+  static const ValueKey<String> awayKey = ValueKey('outbox-debug-away');
 
   /// The outbox and its fake server.
   final DemoOutbox outbox;
@@ -62,6 +75,9 @@ class OutboxDebugPanel extends StatefulWidget {
 
   /// Key of the network cut switch.
   static const ValueKey<String> cutKey = ValueKey('outbox-debug-cut');
+
+  /// Key of the switch that silences the demo server.
+  static const ValueKey<String> silentKey = ValueKey('outbox-debug-silent');
 
   /// Key of the system interruption button.
   static const ValueKey<String> interruptKey = ValueKey(
@@ -98,6 +114,7 @@ class OutboxDebugPanel extends StatefulWidget {
     required OutboxDebugActions actions,
     required DiagnosticsJournal journal,
     DemoUploadTransport? transport,
+    AccountSync? accountSync,
   }) => MaterialPageRoute<void>(
     settings: const RouteSettings(name: 'outbox/debug'),
     builder: (_) => ChromeTextRoot(
@@ -107,6 +124,7 @@ class OutboxDebugPanel extends StatefulWidget {
         actions: actions,
         journal: journal,
         transport: transport,
+        accountSync: accountSync,
       ),
     ),
   );
@@ -279,6 +297,60 @@ class _OutboxDebugPanelState extends State<OutboxDebugPanel> {
                   : null,
             ),
           ),
+          if (actions.serverSilent case final silent?)
+            ValueListenableBuilder<bool>(
+              valueListenable: silent,
+              builder: (context, isSilent, _) => SwitchListTile(
+                key: OutboxDebugPanel.silentKey,
+                contentPadding: EdgeInsets.zero,
+                title: Text('Silence the server', style: base),
+                subtitle: Text(
+                  'The device keeps its network; the server answers nothing',
+                  style: small,
+                ),
+                value: isSilent,
+                onChanged: (silent) =>
+                    actions.silenceServer(chatId, silent: silent),
+              ),
+            ),
+
+          // --- Account sync --------------------------------------------------
+          if (widget.accountSync case final sync?) ...[
+            section('Account sync'),
+            rows({
+              'Cursor': '${sync.engine.state?.pts ?? '-'}',
+              'Phase': '${sync.engine.value}',
+              'Chats': '${sync.chatList.value.length}',
+            }),
+            if (sync.canSendWhileAway) ...[
+              Padding(
+                padding: const EdgeInsets.only(top: 4),
+                child: OutlinedButton(
+                  key: OutboxDebugPanel.awayKey,
+                  // One arm at a time: a second tap while one waits for the
+                  // app to leave changes nothing.
+                  onPressed: sync.awayArmed
+                      ? null
+                      : () => setState(
+                          () => sync.sendWhileAway(OutboxDebugPanel.awayPosts),
+                        ),
+                  child: Text(
+                    sync.awayArmed
+                        ? 'Armed: leave the app, then come back'
+                        : 'Peer posts ${OutboxDebugPanel.awayPosts} while away',
+                    style: base,
+                  ),
+                ),
+              ),
+              Text(
+                'At the next background the live feed is lost and a peer '
+                'posts into the chats; back in the app the list and the open '
+                'chat catch up from the update log. With the network cut the '
+                'peer posts at once.',
+                style: small,
+              ),
+            ],
+          ],
 
           // --- Transport -----------------------------------------------------
           section('Upload transport'),

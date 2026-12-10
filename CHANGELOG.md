@@ -1,11 +1,89 @@
 ## Unreleased
 
+### Chat list polish
+- **ADDED**: `ChatListLocalChange.readUpTo(upTo, read: ids)`: a read made
+  inside the chat shows in the list at once. The count drops by the read
+  incoming ids the server still counts (to 0 once the read reaches the top
+  message), the manual unread mark goes, and it stays until the server's
+  read mark reaches `upTo`. A later read up to adds to the one before it
+  (`ChatListLocalChange.over`); a whole read stays over it. A
+  `ChatListLocalChanges.put` that changes nothing no longer notifies.
+- **ADDED**: pinned chats moved by hand. `ChatListController.lift` (a long
+  press on a pinned chat while selecting), `moveLifted`, `drop`,
+  `cancelLift`, `reorder` and `addReorderListener` (`ChatListReorder`);
+  a drop hands the folder's new pinned order to `onReorderPinned` before
+  the lift ends. Ending the selection drops a lifted chat where it is.
+- **ADDED**: `ChatListCommands.reorderPinned(chats)`. Implementers must add
+  it. `OptimisticChatListCommands` now takes a required `writePinnedOrder`
+  (the folder and its order): code that built it without one no longer
+  compiles. `ChatListLocalChanges.putPinnedOrder` / `settlePinnedOrder`
+  show the order until the server agrees (or refuses).
+- **ADDED**: `ChatListLocalChanges.putOutgoing`, `settleOutgoing` and
+  `withdrawOutgoing`: a chat's newest message on its way is its row's top
+  message (dating the chat) while the server's is not newer; once sent it
+  stays until the server's copy shows, so the row never flicks back.
+- **ADDED**: `ChatListController.backStep` / `back()` (`ChatListBackStep`):
+  a back with chats selected ends the selection.
+
+### Chat preview
+- **CHANGED**: `ChatListController.hold` flips its chat while selection is
+  on (a long press unselects a selected chat, as a tap does) and answers
+  whether it changed the selection, so the view plays the long press's
+  feedback; it only ever added before.
+- **ADDED**: `ChatListController.openWith(chat, open)`: opens a chat another
+  way (a chat preview opening fully) under the same one-open guard and open
+  listeners as a tap.
+
+### Chat list commands
+- **ADDED**: `ChatListCommands`, the host's seam for what the user does to
+  whole chats (ADR 055, "Commands"): `markRead`, `markUnread`, `setPinned`
+  (refused past the folder's pin limit as
+  `ChatListCommandResult.pinLimit`), `setMuted` (a `ChatMute`),
+  `setArchived`, `deleteChat` (a `ChatListDeletion` the caller commits after
+  its Undo or undoes) and `clearUnreadMark` (a chat opened). Called with
+  `ChatListController.selected` or one chat.
+- **ADDED**: `OptimisticChatListCommands`, the commands over a host's
+  writer: the account's rules (`ChatListActionPolicy`: the saved chat, 5
+  pinned chats in the main list, 100 in the archive), the change shown at
+  once, one `ChatListWrite` per chat for the host's way to the server.
+- **ADDED**: `ChatListLocalChanges`, the optimistic patch of the list: the
+  user's changes shown over the server's summaries until the server's
+  answer settles them; `SyncChatListDataSource(list, local:)` shows them.
+  Without `local` the data source is as before.
+- **ADDED**: `ChatListActions.of(chats)`: which form of each action the
+  selection (or a chat preview's menu) offers (read or unread, pin or
+  unpin, mute or unmute, archive or unarchive or none).
+- **ADDED**: `package:chat_scroll_view/testing.dart` with
+  `FakeChatListCommands` and `ChatListCommandsContract`; the package now
+  depends on `flutter_test` for that library alone.
+
+### Chat list engine
+- **ADDED**: the chat list's data and controller, shaped as the chat's
+  (ADR 055): `ChatListDataSource` (the chats in order, folder views, the
+  fetch contract `readCached` / `readPage`, `load` and `loadMore` with a
+  sealed `ChatListPaging`, typed chats and paging listeners) and
+  `SyncChatListDataSource` over `content_model`'s `ChatList`;
+  `ChatListController` (typed listeners for open, folder, selection, jump,
+  scroll to top and scrolling; `activate` and `hold` for a row's tap and
+  long press; the silent `correctOffset`). `ChatListRow`, `ChatListMotion`
+  and `ChatListOpenGuard` moved here from `chat_ui`; `ChatListRow.preview`
+  is a `MessagePreview`, and a group's prefix is left out for a service line
+  or a sender with no name.
+
 ### Sticker messages
 - **CHANGED**: a sticker message (`ChatEmojiBody` with a sticker) shows no
   raster preview: it rises over its outline or nothing, never over a
   blurred square of itself.
 
 ### Cache-first history
+- **ADDED**: `CachedChatHistory.applyUpdates(SyncChatChanges)` and
+  `followSync(SyncEngine)`: the open chat on account sync. A new message
+  past the chat's known end moves it there (no jump for a reader scrolled
+  up: the viewport keeps its anchor), an edited or deleted loaded row is
+  refetched from the cache with no refresh, too long refetches every loaded
+  chunk with its rows kept; read marks and a chat left change nothing here.
+  A row the outbox still holds is not refetched. `applyCatchUp` shares the
+  same rule for its applied outcome, unchanged in effect.
 - **ADDED**: `CachedChatHistory.applyCatchUp` and `followCatchUp`: a catch-up of the
   chat (`MessageCatchUp` in `content_model`) brings the loaded window up to
   date. Applied changes refetch only the loaded chunks holding a changed
@@ -222,6 +300,17 @@
   block at a time across as many short slices as a long body takes.
 
 ### Example
+- **CHANGED**: with `CHAT_SOURCE=backend` the backend's chats follow
+  account sync: the engine over the backend's update log
+  (`BackendSyncSource`: the account sync Edge Functions and the Realtime
+  inserts of `user_updates`, as the anonymously signed-in user joined as
+  the demo's user 1), the chat list is the backend's chats, and the open
+  backend chat follows the engine instead of its own Realtime channel; its
+  reconnect re-read (`RealtimeReconnectGap`) and the init step "Catch up
+  the message cache" are gone (the per-chat catch-up runs only when the log
+  answers too long). Read marks go through `read_history`. The chat list is
+  `chat_ui`'s `ChatListView` for the demo chats and the backend alike, with
+  the outbox's clock and failed marks.
 - **ADDED**: `tool/scroll_lab/`, the device scripts behind the scroll lab:
   record the user's gestures as a tape, replay it under a trace, run one A/B
   arm with the battery temperature per run, trace a cold open or a jump, and

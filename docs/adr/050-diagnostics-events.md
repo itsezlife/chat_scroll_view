@@ -229,3 +229,18 @@ pixels only. `occupancyHold` stays under `overlay`.
 | `kindChosen` | debug | `kind` (`keyboardReplacement`, `anchoredPopup`, `docked`), `chosenBy` (`policy`, `host`), `windowClass`, `windowWidthPx`, `windowHeightPx` | none |
 | `slotHeight` | debug | `heightPx` (content, without the safe area), `safePx`, `source` (`stored`, `keyboard`, `fallback`), `refusedPx` (a stored height passed over), `windowHeightPx` | none |
 | `keyboardRefused` | warning, once per distinct reading | `heightPx`, `ceilingPx`, `windowHeightPx` | none |
+
+## Amendment (2026-12-09): the `startup` category
+
+The host's start no longer waits for work the first frame does not need
+(see [ADR 053](053-account-sync.md), amendment of the same date, for the
+connection side). Such work (the message cache's shrink and vacuum, the
+journal's store, the panel's collections, warm-ups) runs behind the first
+frame; when it fails the app runs on without it, and the failure must still
+be kept. The example emits it under a new category with its closed enum
+`InitializationOp`. No content: the work's name is a fixed string of the
+host's start.
+
+| Operation | Level | Fields | Correlation |
+| --------- | ----- | ------ | ----------- |
+| `startedWorkFailed` | warning | `work` (the started work's fixed name), the error and its stack | none |

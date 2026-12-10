@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/app/video_playback.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -7,9 +9,15 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_serv
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_sent_files.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_transfers.dart';
+import 'package:content_model/content_model.dart'
+    as chat
+    show ChatDiagnostics, ChatEventCategory, ChatEventLevel, DiagnosticOp;
+import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
+    show EmojiCatalogStructure;
 import 'package:emoji_data/emoji_data.dart' show EmojiCatalogLoader;
 import 'package:flutter/foundation.dart' show ValueNotifier;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
+import 'package:l/l.dart';
 import 'package:mpx/mpx.dart' show IDeviceSignals;
 import 'package:mpx_core/mpx_core.dart';
 
@@ -21,14 +29,78 @@ import 'package:mpx_core/mpx_core.dart';
 /// become what `Dependencies.dispose` frees, on a failure the run unwinds
 /// them before it rethrows.
 final class InitializationContext {
-  /// An empty scratch pad over [environment].
-  InitializationContext(this.environment);
+  /// An empty scratch pad over [environment]; [beforeStarted] runs before
+  /// each work [start] begins (a test delays or fails it there).
+  InitializationContext(this.environment, {this.beforeStarted});
 
   /// What the run takes from outside the app.
   final InitializationEnvironment environment;
 
   /// Everything the steps made, in the order they made it.
   final TeardownStack teardowns = TeardownStack();
+
+  /// Awaited before each started work runs, with its name; null outside a
+  /// test.
+  final Future<void> Function(String work)? beforeStarted;
+
+  /// The work [start] began, by name, each settled when it ended (never
+  /// with an error): its readiness.
+  final Map<String, Future<void>> started = {};
+
+  // --- Work behind the first frame ------------------------------------------
+
+  /// Starts [work], named [what], without the run waiting for it: the first
+  /// frame does not need it.
+  ///
+  /// The work still owns its failure: it is logged and reported to the
+  /// diagnostics journal (`startedWorkFailed`, category `startup`) and the
+  /// app runs on. The returned future (also in [started]) settles when the
+  /// work ended and never fails; a step that needs the work's result is
+  /// handed that, not the work awaited in place.
+  ///
+  /// [afterFirstFrame] waits for the first frame before the work begins:
+  /// work that runs on this isolate (parsing, building) or queues ahead of
+  /// the first screen's reads would otherwise run in the run's own awaits
+  /// and still delay the frame. It does not begin when the run failed or the
+  /// app was disposed meanwhile.
+  ///
+  /// [closeWaits] holds the closes registered before it (the app database's
+  /// among them) until the work settled, for work that writes into them;
+  /// other work is let go on close, as a timer would be.
+  Future<void> start(
+    String what,
+    Future<void> Function() work, {
+    bool afterFirstFrame = false,
+    bool closeWaits = false,
+  }) {
+    final settled =
+        Future.sync(() async {
+          if (afterFirstFrame) {
+            if (environment.firstFrame case final firstFrame?) {
+              await firstFrame();
+            }
+            if (teardowns.isClosed) return;
+          }
+          if (beforeStarted case final hook?) await hook(what);
+          await work();
+        }).then<void>(
+          (_) {},
+          onError: (Object error, StackTrace stackTrace) {
+            l.w('The started work "$what" failed: $error', stackTrace);
+            chat.ChatDiagnostics.current.emit(
+              chat.ChatEventLevel.warning,
+              chat.ChatEventCategory.startup,
+              InitializationOp.startedWorkFailed,
+              fields: () => {'work': what},
+              error: error,
+              stackTrace: stackTrace,
+            );
+          },
+        );
+    started[what] = settled;
+    if (closeWaits) teardowns.addAsync(what, () => settled);
+    return settled;
+  }
 
   /// The bytes store of fetched media; the pipeline, the engine, the
   /// captures and the wallpaper's downloaded artwork read it.
@@ -89,4 +161,20 @@ final class InitializationContext {
 
   /// Reads the emoji catalogue's structure, keywords and shortcodes.
   late final EmojiCatalogLoader emojiLoader;
+
+  /// The catalogue's structure, read since the run's start; the catalogue
+  /// step awaits it.
+  late final Future<EmojiCatalogStructure> emojiStructure;
+
+  /// The debug panel's switch for a demo server that answers nothing while
+  /// the device keeps its network; the connection reads it, the lab tools
+  /// flip it.
+  late final ValueNotifier<bool> serverSilent;
+}
+
+/// What the start reports of the work it did not wait for.
+enum InitializationOp implements chat.DiagnosticOp {
+  /// Work started behind the first frame failed; the app runs on without
+  /// it. `work` names it.
+  startedWorkFailed,
 }

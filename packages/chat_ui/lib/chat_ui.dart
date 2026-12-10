@@ -13,10 +13,52 @@
 /// A chat's source serves its history from the device's message cache first
 /// and refreshes it from the server behind (`CachedChatHistory`).
 ///
+/// The chat list's skin over the root package's chat list engine
+/// (`ChatListDataSource`, `ChatListController`, the widget-free
+/// `ChatListRow`): the list (`ChatListView`, rows moving as the order
+/// changes, playback paused while it scrolls), the row (`ChatListCell`,
+/// filled from a chat by `ChatListRowCell`), the preview line in words
+/// (`ChatListPreviewLine`, drawn by `ChatListPreviewText` through the
+/// markdown engine the message bodies use: prefix, thumbs, rich text, spoiler
+/// dust, inline emoji, one line), in the look `ChatListCellStyle` presets.
+///
+/// A chat's picture is one widget wherever a chat shows (`ChatAvatar`): the
+/// row, the header, the preview, a question about it. Which chat is the
+/// user's saved one, and how pictures are drawn, the host says once
+/// (`ChatIdentityScope`).
+///
 /// A page pushed at a tap prepares itself while its open transition waits
 /// for its first frame, or a short timeout (`HeldOpen`, `HeldOpenRoute`).
+///
+/// A chat shown as a preview (`ChatPreviewScope`, `ChatPreviewController`)
+/// builds no composer, takes no message gesture and marks nothing read
+/// (`ChatReadGate`: the app shown, the route current, not in preview).
+///
+/// A long press on a row's avatar shows the chat in a card over the list
+/// (`ChatListPreview`, on the peek core), its menu of the chat's actions
+/// under it; opening it fully keeps the same screen.
+///
+/// The chat list's actions on whole chats ask before a delete
+/// (`ChatDeleteDialog`, per kind of chat) and offer the mute durations
+/// (`ChatMuteChoices`).
 library;
 
+export 'src/chat_list/chat_avatar.dart';
+export 'src/chat_list/chat_delete_dialog.dart';
+export 'src/chat_list/chat_identity_scope.dart';
+export 'src/chat_list/chat_list_cell.dart';
+export 'src/chat_list/chat_list_cell_style.dart';
+export 'src/chat_list/chat_list_check.dart';
+export 'src/chat_list/chat_list_date.dart';
+export 'src/chat_list/chat_list_marks.dart';
+export 'src/chat_list/chat_list_media_warmup.dart';
+export 'src/chat_list/chat_list_preview.dart';
+export 'src/chat_list/chat_list_preview_line.dart';
+export 'src/chat_list/chat_list_preview_markdown.dart';
+export 'src/chat_list/chat_list_preview_text.dart';
+export 'src/chat_list/chat_list_row_cell.dart';
+export 'src/chat_list/chat_list_view.dart';
+export 'src/chat_list/chat_mute_choices.dart';
 export 'src/connection/connection_status_line.dart';
 export 'src/media_viewer/chat_media_gallery.dart';
 export 'src/media_viewer/chat_media_gallery_state.dart';
@@ -29,5 +71,7 @@ export 'src/media_viewer/chat_viewer_chrome.dart';
 export 'src/media_viewer/chat_viewer_icons.dart';
 export 'src/media_viewer/chat_viewer_menu.dart';
 export 'src/media_viewer/scanning_chat_media_history.dart';
+export 'src/open/chat_preview.dart';
+export 'src/open/chat_read_gate.dart';
 export 'src/open/held_open.dart';
 export 'src/open/held_open_policy.dart';

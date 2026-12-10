@@ -8,11 +8,17 @@ import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_open_window.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_transport.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/supabase_backend_transport.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:content_model/content_model.dart'
-    show CachedChatId, MessageCache, MessageCatchUp;
-import 'package:flutter/foundation.dart'
-    show Listenable, ValueChanged, ValueListenable, ValueNotifier, VoidCallback;
+    show
+        CachedChatId,
+        MessageCache,
+        MessageCatchUp,
+        SyncChatChanges,
+        SyncEngine;
+import 'package:flutter/foundation.dart' show Listenable, VoidCallback;
 import 'package:meta/meta.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -23,45 +29,20 @@ typedef EdgeFunctionInvoker =
       Map<String, dynamic> body,
     );
 
-/// A realtime reconnect after which the chat has messages newer than
-/// [newestBeforeDrop], the newest id known when the feed dropped — `null`
-/// when the chat was empty then, so every message may have been missed.
-/// [lastReadMessageId] is the stored read mark re-read with the newest id,
-/// or `null` when there is none.
-typedef RealtimeReconnectGap = ({
-  int? newestBeforeDrop,
-  int? lastReadMessageId,
-});
-
-/// Supabase-backed [ChatDataSource] for the demo (Edge Functions + Realtime).
+/// Supabase-backed [ChatDataSource] for the demo (Edge Functions, kept
+/// current by account sync).
 ///
-/// ## Realtime
+/// ## Account sync
 ///
-/// While subscribed, one channel for [chatId] delivers message inserts and
-/// read-state changes of [userId] in that chat. Message inserts upsert the
-/// row and advance [newestKnownId]. A read-state change whose `write_tag`
-/// is not [writeTag] — another client's write, or an untagged server move of
-/// the cursor — notifies [readElsewhere]; an echo of this client's own
-/// [markRead] is dropped. [dispose] removes the channel and
-/// silences [readElsewhere] and the reconnect gap listeners.
-///
-/// ## Reconnect gap
-///
-/// Inserts that land while the channel is down are never delivered. When a
-/// channel that was subscribed reports an error, a close, or a timeout, the
-/// source keeps [newestKnownId] as the newest id before the drop. On the
-/// next subscribe it re-reads the chat's newest message id and the stored
-/// read mark. If the newest id moved past the one before the drop, it seeds
-/// the new [newestKnownId] — the missed rows then load like any unloaded
-/// tail — and reports a [RealtimeReconnectGap] to every listener added with
-/// [addReconnectGapListener]. A chat that was empty at the drop and has
-/// messages now is reseeded like a fresh connect: the newest id is known,
-/// [reachedOldest] is `false`, and older pages load from the tail.
-///
-/// Re-reads run one at a time. After a drop during a re-read, the next gap
-/// starts at the newest id that re-read saw, so no missed span is reported
-/// twice. A reconnect with nothing new, the first subscribe (even after
-/// failed attempts), and a failed re-read (logged) report nothing.
+/// The chat has no live channel of its own: account sync ([connect]'s
+/// `sync`, the engine over the user's update log) writes every change of
+/// it to the message cache and tells the chat ([CachedChatHistory
+/// .followSync]): a new message moves [newestKnownId], an edit or a delete
+/// refetches its row from the cache, and a history too long to list
+/// refetches every loaded span and notifies [historyStale]. A read mark of
+/// the user's above the highest this source sent ([markRead]) is a read on
+/// another device and notifies [readElsewhere]; one at or below it is this
+/// device's own coming back. [dispose] stops following and silences both.
 ///
 /// ## The device's copy
 ///
@@ -71,10 +52,10 @@ typedef RealtimeReconnectGap = ({
 /// The rows the chat opens at are read from it ([openWindow]). A connect
 /// that cannot reach the server, or whose `load_chat` has not answered
 /// within the open's deadline, opens the chat from the cache's last known
-/// span instead of failing or waiting ([openedFromCache]); the newest id is
-/// then read again (the late `load_chat`'s answer, and the first subscribe,
-/// as after a drop): the missed tail loads, and every loaded span is
-/// refreshed.
+/// span instead of failing or waiting ([openedFromCache]); the late
+/// `load_chat`'s answer, when it comes, seeds the newest id, and every
+/// loaded span is refreshed. What came while away arrives through account
+/// sync.
 class BackendChatDataSource extends ChatDataSource
     with CachedChatHistory
     implements ChatOpenWindowSource {
@@ -82,41 +63,45 @@ class BackendChatDataSource extends ChatDataSource
   ///
   /// [writeTag] defaults to a fresh random tag, so each instance counts as
   /// its own client.
+  ///
+  /// [transport] makes the calls as the signed-in user ([markRead]'s
+  /// `read_history`); a Supabase transport over [client] unless given.
   BackendChatDataSource({
     required SupabaseClient client,
     this.chatId = DemoConfig.demoChatId,
     this.userId = 1,
     this.requestTimeout = const Duration(seconds: 10),
     EdgeFunctionInvoker? invokeOverride,
-    bool subscribeRealtime = true,
+    BackendTransport? transport,
     String? writeTag,
   }) : _client = client,
        _invokeOverride = invokeOverride,
-       writeTag = writeTag ?? _newWriteTag() {
-    if (subscribeRealtime && invokeOverride == null) {
-      _subscribeRealtime();
-    }
-  }
+       _transport = transport ?? SupabaseBackendTransport.demo(client),
+       writeTag = writeTag ?? _newWriteTag();
 
   /// Creates a new [BackendChatDataSource] instance for testing.
   @visibleForTesting
   factory BackendChatDataSource.forTest({
     required EdgeFunctionInvoker invoke,
     int chatId = 1,
+    BackendTransport? transport,
     String? writeTag,
   }) => BackendChatDataSource(
     client: _placeholderClient,
     chatId: chatId,
     invokeOverride: invoke,
-    subscribeRealtime: false,
+    transport: transport,
     writeTag: writeTag,
   );
 
   /// Connect via `load_chat` and seed newest boundary from `last_message.id`.
   ///
   /// With a [cache] the history is served from it first (see the class
-  /// overview), and each [catchUp] of this chat after a reconnect brings
-  /// the loaded window up to date (`CachedChatHistory.applyCatchUp`). A
+  /// overview), and [sync] keeps it current (the class overview's account
+  /// sync); [userId] is the user the chat sends and reads as. Each run of
+  /// [catchUp] (the engine's chat-box tier, after the log answered too
+  /// long) brings the loaded window up to date as it lands
+  /// (`CachedChatHistory.applyCatchUp`). A
   /// `load_chat` the server cannot answer (no connection, a timeout, a
   /// transient error), or has not answered within [openDeadline], opens the
   /// chat from the cache's last known span when it has one. Any other
@@ -125,13 +110,18 @@ class BackendChatDataSource extends ChatDataSource
   static Future<BackendChatDataSource> connect({
     required SupabaseClient client,
     int? chatId,
+    int userId = 1,
     MessageCache? cache,
+    SyncEngine? sync,
     MessageCatchUp? catchUp,
+    BackendTransport? transport,
     Duration openDeadline = ChatOpenWindow.deadline,
   }) => BackendChatDataSource(
     client: client,
     chatId: chatId ?? DemoConfig.demoChatId,
-  )._connect(cache, catchUp, openDeadline);
+    userId: userId,
+    transport: transport,
+  )._connect(cache, sync, catchUp, openDeadline);
 
   /// Connects to the test backend and seeds boundaries.
   @visibleForTesting
@@ -139,12 +129,15 @@ class BackendChatDataSource extends ChatDataSource
     EdgeFunctionInvoker invoke, {
     int chatId = 1,
     MessageCache? cache,
+    SyncEngine? sync,
     MessageCatchUp? catchUp,
+    BackendTransport? transport,
     Duration openDeadline = ChatOpenWindow.deadline,
   }) => BackendChatDataSource.forTest(
     invoke: invoke,
     chatId: chatId,
-  )._connect(cache, catchUp, openDeadline);
+    transport: transport,
+  )._connect(cache, sync, catchUp, openDeadline);
 
   /// The key of this chat in the message cache, the same as its key in the
   /// app's other per-chat stores.
@@ -172,6 +165,7 @@ class BackendChatDataSource extends ChatDataSource
 
   Future<BackendChatDataSource> _connect(
     MessageCache? cache,
+    SyncEngine? sync,
     MessageCatchUp? catchUp,
     Duration openDeadline,
   ) async {
@@ -181,8 +175,10 @@ class BackendChatDataSource extends ChatDataSource
         chat: cacheId,
         codec: const ChatMessageCacheCodec(),
       );
+      if (sync != null) followSync(sync);
       if (catchUp != null) followCatchUp(catchUp);
     }
+    if (sync != null) _$unfollowChat = sync.followChat(cacheId, _onSync);
     final newest = _loadNewestMessageId();
     try {
       // A chat read before does not wait on the server past the open's
@@ -196,11 +192,7 @@ class BackendChatDataSource extends ChatDataSource
           name: 'backend_chat',
         );
         _openFromCache();
-        final opened = newestKnownId;
-        final resync = _resyncs.then(
-          (_) => _resyncAfterReconnect(opened, asked: newest),
-        );
-        _resyncs = resync.catchError((Object _) {});
+        unawaited(_seedLate(newest));
         return this;
       }
       _seedNewest(await newest);
@@ -225,10 +217,6 @@ class BackendChatDataSource extends ChatDataSource
     }
     return this;
   }
-
-  /// Whether the next resync also refreshes every loaded span: the chat
-  /// opened from the cache, so what it shows may be older than the server.
-  bool _refreshAfterResync = false;
 
   /// The rows the chat opens at, from the device's copy ([cachedMessages]);
   /// none without a cache.
@@ -260,41 +248,33 @@ class BackendChatDataSource extends ChatDataSource
   /// The invoke override.
   final EdgeFunctionInvoker? _invokeOverride;
 
-  RealtimeChannel? _channel;
+  /// What [markRead] sends as the user: `read_history`.
+  final BackendTransport _transport;
 
-  /// Notifies once per realtime read-state change of [userId] in [chatId]
-  /// that this client did not write — including one whose read id equals
-  /// the current one. Never notifies without a realtime subscription, and
-  /// never after [dispose].
+  /// Notifies once per read mark of the user's in this chat, from account
+  /// sync, above the highest this source sent: a read on another device.
+  /// Never without account sync, and never after [dispose].
   Listenable get readElsewhere => _readElsewhere;
-  final _readElsewhere = _ReadElsewhereSignal();
+  final _readElsewhere = _ChatSignal();
 
-  final _reconnectGapListeners = <ValueChanged<RealtimeReconnectGap>>[];
+  /// Notifies when account sync could not list what changed in the chat
+  /// (its history too long): every loaded span is fetched again, and the
+  /// screen puts the unread boundary back at the read mark.
+  Listenable get historyStale => _historyStale;
+  final _historyStale = _ChatSignal();
 
-  /// Whether the live channel is subscribed: `false` before the first
-  /// subscribe and after a drop, `true` again once a resubscribe lands. Null
-  /// without a realtime subscription. The chat's connection link reads it.
-  ValueListenable<bool>? get realtimeLive =>
-      _channel == null ? null : _$realtimeLive;
-  final ValueNotifier<bool> _$realtimeLive = ValueNotifier(false);
+  /// The highest read mark this source sent.
+  int _$ownReadMark = -1;
 
-  bool get _realtimeLive => _$realtimeLive.value;
-  set _realtimeLive(bool live) => _$realtimeLive.value = live;
+  void Function()? _$unfollowChat;
 
-  /// The drop of the live channel not yet consumed by a resubscribe, with
-  /// [newestKnownId] at that moment (`null` for an empty chat); `null` when
-  /// there is none.
-  ({int? newestKnownId})? _drop;
-
-  /// The last queued resync; each resync starts after the previous one
-  /// settles, even when a gap listener of the previous one threw.
-  Future<void> _resyncs = Future<void>.value();
-
-  /// The newest id the last re-read that found a gap saw. A drop during a
-  /// re-read records a [newestKnownId] from before that re-read's seed; the
-  /// next resync reports from this id instead, so no missed span is
-  /// reported twice.
-  int? _rereadNewestId;
+  void _onSync(SyncChatChanges changes) {
+    if (isDisposed) return;
+    if (changes.tooLong) _historyStale.notify();
+    if (changes.readInboxMaxId case final mark? when mark > _$ownReadMark) {
+      _readElsewhere.notify();
+    }
+  }
 
   static String _newWriteTag() {
     final random = math.Random.secure();
@@ -304,14 +284,8 @@ class BackendChatDataSource extends ChatDataSource
     ].join();
   }
 
-  /// The chat opened from the cache's known span: the first subscribe
-  /// reads the newest id again, as after a drop, and refreshes every span
-  /// the chat shows.
-  void _openFromCache() {
-    _$openedFromCache = true;
-    _drop = (newestKnownId: newestKnownId);
-    _refreshAfterResync = true;
-  }
+  /// The chat opened from the cache's known span.
+  void _openFromCache() => _$openedFromCache = true;
 
   /// Whether [future] completes, with a value or an error, within
   /// [deadline].
@@ -361,90 +335,18 @@ class BackendChatDataSource extends ChatDataSource
     };
   }
 
-  void _subscribeRealtime() {
-    _channel = _client
-        .channel('demo-chat-$chatId')
-        .onPostgresChanges(
-          event: PostgresChangeEvent.insert,
-          schema: 'public',
-          table: 'messages',
-          filter: _chatFilter,
-          callback: (payload) {
-            _applyRealtimeInsert(payload.newRecord);
-          },
-        )
-        .onPostgresChanges(
-          event: PostgresChangeEvent.all,
-          schema: 'public',
-          table: 'chat_read_state',
-          filter: _chatFilter,
-          callback: (payload) => _applyRealtimeReadState(payload.newRecord),
-        )
-        .subscribe((status, error) {
-          if (error != null) {
-            dev.log(
-              'Realtime channel $status',
-              name: 'backend_chat',
-              error: error,
-            );
-          }
-          unawaited(_onRealtimeStatus(status));
-        });
-  }
-
-  /// Tracks drops and resubscribes of the live channel — see the class
-  /// overview. Completes when a resubscribe's re-read has been applied.
-  Future<void> _onRealtimeStatus(RealtimeSubscribeStatus status) async {
-    if (isDisposed) return;
-    switch (status) {
-      case RealtimeSubscribeStatus.subscribed:
-        _realtimeLive = true;
-        final drop = _drop;
-        _drop = null;
-        if (drop case (:final newestKnownId)) {
-          final resync = _resyncs.then(
-            (_) => _resyncAfterReconnect(newestKnownId),
-          );
-          _resyncs = resync.catchError((Object _) {});
-          await resync;
-        }
-      case RealtimeSubscribeStatus.channelError ||
-          RealtimeSubscribeStatus.closed ||
-          RealtimeSubscribeStatus.timedOut:
-        if (!_realtimeLive) return;
-        _realtimeLive = false;
-        _drop = (newestKnownId: newestKnownId);
-    }
-  }
-
-  /// Re-reads the newest message id and the stored read mark after a
-  /// resubscribe. When the newest id moved past [recordedBeforeDrop] — or
-  /// past [_rereadNewestId] when that is later — seeds it and then reports
-  /// the gap from there, so listeners see the new
-  /// [ChatDataSource.newestKnownId]. With neither (the chat was empty), any
-  /// newest id counts and reseeds the chat like a fresh connect. A failed
-  /// re-read is logged and reports nothing. Callers queue it on [_resyncs].
-  ///
-  /// [asked] is a `load_chat` already asked (the connect's, for a chat
-  /// opened from the cache before it answered); it is asked again without.
-  Future<void> _resyncAfterReconnect(
-    int? recordedBeforeDrop, {
-    Future<int?>? asked,
-  }) async {
-    if (isDisposed) return;
-    final newestBeforeDrop = switch ((recordedBeforeDrop, _rereadNewestId)) {
-      (final recorded?, final reread?) => math.max(recorded, reread),
-      (final recorded, final reread) => recorded ?? reread,
-    };
-    final (int?, int?) reread;
+  /// The connect's `load_chat`, answered after the chat opened from the
+  /// cache: its newest id is seeded when it is past the known one, and
+  /// every span the chat shows is fetched again, so each is answered from
+  /// the cache and refreshed from the server. A failure is logged: account
+  /// sync brings what came meanwhile.
+  Future<void> _seedLate(Future<int?> newest) async {
+    final int? id;
     try {
-      reread = await (
-        asked ?? _loadNewestMessageId(),
-        getLastReadMessageId(),
-      ).wait;
+      id = await newest;
     } on Object catch (error, stackTrace) {
       dev.log(
-        'Re-read after realtime reconnect failed; the gap is not reported',
+        'load_chat failed after the chat opened from the cache',
         name: 'backend_chat',
         error: error,
         stackTrace: stackTrace,
@@ -452,100 +354,10 @@ class BackendChatDataSource extends ChatDataSource
       return;
     }
     if (isDisposed) return;
-    if (_refreshAfterResync) {
-      _refreshAfterResync = false;
-      // Every span the chat shows came from the cache: fetch them again,
-      // so each is answered from it and refreshed from the server.
-      invalidate();
-    }
-    final (newest, lastRead) = reread;
-    switch ((newest, newestBeforeDrop)) {
-      case (null, _):
-        return;
-      case (final newest?, final before?) when newest <= before:
-        return;
-      case (final newest?, _):
-        _rereadNewestId = newest;
-        seedBoundaries(
-          newestKnownId: math.max(newest, newestKnownId ?? newest),
-          reachedOldest: newestBeforeDrop == null ? false : null,
-          reachedNewest: true,
-        );
-    }
-    final gap = (
-      newestBeforeDrop: newestBeforeDrop,
-      lastReadMessageId: lastRead,
-    );
-    for (final listener in List.of(_reconnectGapListeners, growable: false)) {
-      listener(gap);
-    }
-  }
-
-  /// Subscribes [listener] to reconnect gaps — see the class overview.
-  /// Adding the same listener twice is a no-op; no-op after [dispose].
-  void addReconnectGapListener(ValueChanged<RealtimeReconnectGap> listener) {
-    if (isDisposed || _reconnectGapListeners.contains(listener)) return;
-    _reconnectGapListeners.add(listener);
-  }
-
-  /// Unsubscribes [listener] from reconnect gaps. Safe after [dispose] and
-  /// from inside a dispatch: a dispatch in flight still reaches every
-  /// listener subscribed when it began.
-  void removeReconnectGapListener(
-    ValueChanged<RealtimeReconnectGap> listener,
-  ) => _reconnectGapListeners.remove(listener);
-
-  /// Test hook for a realtime channel status without a live channel;
-  /// completes once a resubscribe's re-read has been applied.
-  @visibleForTesting
-  Future<void> applyRealtimeStatusForTest(RealtimeSubscribeStatus status) =>
-      _onRealtimeStatus(status);
-
-  /// Realtime filters take one column; the user is matched in
-  /// [_applyRealtimeReadState].
-  PostgresChangeFilter get _chatFilter => PostgresChangeFilter(
-    type: PostgresChangeFilterType.eq,
-    column: 'chat_id',
-    value: chatId,
-  );
-
-  /// A DELETE carries an empty new record, which matches no chat and is
-  /// dropped.
-  void _applyRealtimeReadState(Map<String, Object?> record) {
-    if (record['chat_id'] != chatId || record['user_id'] != userId) return;
-    if (record['write_tag'] == writeTag) return;
-    _readElsewhere.notify();
-  }
-
-  /// Test hook for a Realtime `chat_read_state` INSERT or UPDATE without a
-  /// live channel.
-  @visibleForTesting
-  void applyRealtimeReadStateForTest(Map<String, Object?> record) {
-    _applyRealtimeReadState(record);
-  }
-
-  /// Shared by Realtime subscription and tests (US5).
-  void _applyRealtimeInsert(Map<String, Object?> record) {
-    if (record.isEmpty) return;
-    if (record['client_message_id'] case final String clientMessageId
-        when isPendingSend?.call(clientMessageId) ?? false) {
-      return;
-    }
-    final message = messageFromProtocolJson(Map<String, dynamic>.from(record));
-    upsertMessage(message);
-    rememberMessages([message]);
-    final id = message.id;
-    final newest = newestKnownId;
-    if (newest == null || id > newest) {
+    invalidate();
+    if (id != null && id > (newestKnownId ?? 0)) {
       seedBoundaries(newestKnownId: id, reachedNewest: true);
     }
-    notifyDataChanged();
-  }
-
-  /// Test hook for Realtime INSERT without a live channel.
-  @visibleForTesting
-  void applyRealtimeInsertForTest(Map<String, Object?> record) {
-    _applyRealtimeInsert(record);
   }
 
   @override
@@ -679,17 +491,25 @@ class BackendChatDataSource extends ChatDataSource
     'client_message_id': ?clientMessageId,
   });
 
-  /// Moves the user's read mark to [messageId] (`update_read_state`),
-  /// tagged with [writeTag] so its realtime echo never reaches
-  /// [readElsewhere]: the action log's sender for a read mark. Answers as
-  /// [deleteMessage] does.
-  Future<BackendActionAnswer> markRead(int messageId) =>
-      _actionOf('update_read_state', <String, dynamic>{
-        'chat_id': chatId,
-        'user_id': userId,
-        'last_read_message_id': messageId,
-        'write_tag': writeTag,
+  /// Moves the user's read mark to [messageId] (the RPC `read_history`,
+  /// as the signed-in user), tagged with [writeTag]: the action log's
+  /// sender for a read mark. Its return through account sync is not a read
+  /// elsewhere ([readElsewhere]). Answers as [deleteMessage] does.
+  Future<BackendActionAnswer> markRead(int messageId) async {
+    _$ownReadMark = math.max(_$ownReadMark, messageId);
+    try {
+      await _transport.rpc('read_history', {
+        'p_chat_id': chatId,
+        'p_max_id': messageId,
+        'p_write_tag': writeTag,
       });
+      return const BackendActionAnswer.applied();
+    } on BackendUnreachable {
+      return const BackendActionAnswer.unreachable();
+    } on BackendRefused catch (refusal) {
+      return BackendActionAnswer.refused(refusal.slug);
+    }
+  }
 
   // One call of [function] that answers a stored message, read as an
   // outbox answer: never throws for what the server said.
@@ -752,11 +572,6 @@ class BackendChatDataSource extends ChatDataSource
     }
     return answered(body);
   }
-
-  /// Whether the user's own message [clientMessageId] is still on its way
-  /// in this client: its realtime echo is not inserted, since the outbox's
-  /// row becomes the message once its send is answered. Null for none.
-  bool Function(String clientMessageId)? isPendingSend;
 
   /// Fetches persisted last-read message id from Postgres (`get_read_state`).
   Future<int?> getLastReadMessageId() async {
@@ -934,22 +749,18 @@ class BackendChatDataSource extends ChatDataSource
 
   @override
   void dispose() {
-    final channel = _channel;
-    if (channel != null) {
-      _client.removeChannel(channel);
-      _channel = null;
-    }
+    _$unfollowChat?.call();
+    _$unfollowChat = null;
     _readElsewhere.dispose();
-    // A second dispose finds it disposed already.
-    if (!isDisposed) _$realtimeLive.dispose();
-    _reconnectGapListeners.clear();
+    _historyStale.dispose();
     super.dispose();
   }
 }
 
-/// Event-only [Listenable] behind [BackendChatDataSource.readElsewhere]:
-/// dedup on add, snapshot dispatch, silent after [dispose].
-final class _ReadElsewhereSignal implements Listenable {
+/// Event-only [Listenable] behind [BackendChatDataSource.readElsewhere] and
+/// [BackendChatDataSource.historyStale]: dedup on add, snapshot dispatch,
+/// silent after [dispose].
+final class _ChatSignal implements Listenable {
   final _listeners = <VoidCallback>[];
   bool _disposed = false;
 

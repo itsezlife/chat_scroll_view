@@ -28,13 +28,20 @@ const String lucideVersion = '1.88.0';
 
 /// The vendored icons, by Lucide name. Order is the output's order.
 const List<String> icons = [
+  'archive',
+  'archive-restore',
   'arrow-down-to-line',
   'arrow-left',
   'arrow-up-to-line',
+  'bell',
+  'bell-off',
+  'bookmark',
   'check',
+  'check-check',
   'circle',
   'circle-check',
   'circle-x',
+  'clock',
   'code',
   'copy',
   'delete',
@@ -51,12 +58,15 @@ const List<String> icons = [
   'list-checks',
   'lock',
   'maximize-2',
+  'message-square-check',
+  'message-square-dot',
   'mic',
   'minimize-2',
   'paperclip',
   'pause',
   'pencil',
   'pin',
+  'pin-off',
   'play',
   'refresh-cw',
   'reply',
@@ -72,6 +82,7 @@ const List<String> icons = [
   'sticker',
   'text-cursor',
   'trash-2',
+  'volume-x',
   'x',
 ];
 
@@ -143,11 +154,18 @@ String generate(Directory svgs) {
     ..writeln('abstract final class LucideGlyphs {');
   for (final name in icons) {
     final svg = File('${svgs.path}/$name.svg').readAsStringSync();
+    final head =
+        '  static const ChromeStrokeGlyph ${_camel(name)} = '
+        'ChromeStrokeGlyph.pathData(';
     buffer
       ..writeln('  /// Lucide `$name`.')
+      // A name too long for one line breaks where `dart format` breaks it,
+      // so the output stays formatted.
       ..writeln(
-        '  static const ChromeStrokeGlyph ${_camel(name)} = '
-        'ChromeStrokeGlyph.pathData(',
+        head.length <= 80
+            ? head
+            : '  static const ChromeStrokeGlyph\n'
+                  '  ${_camel(name)} = ChromeStrokeGlyph.pathData(',
       )
       ..writeln("    '${svgToPathData(svg)}',")
       ..writeln('  );')

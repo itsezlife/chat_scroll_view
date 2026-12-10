@@ -1,5 +1,6 @@
 import 'package:chrome_foundation/src/strings/attach_strings.dart';
 import 'package:chrome_foundation/src/strings/bulletin_strings.dart';
+import 'package:chrome_foundation/src/strings/chat_list_strings.dart';
 import 'package:chrome_foundation/src/strings/chrome_strings.dart';
 import 'package:chrome_foundation/src/strings/composer_strings.dart';
 import 'package:chrome_foundation/src/strings/connection_strings.dart';
@@ -339,6 +340,106 @@ abstract final class ChromeStringsPresets {
       connecting: 'Connecting…',
       updating: 'Updating…',
     ),
+    chatList: ChatListStrings(
+      draft: 'Draft',
+      you: 'You',
+      archivedChats: 'Archived Chats',
+      loadMoreFailed: "Couldn't load chats",
+      retry: 'Retry',
+      time: _clockTime,
+      weekday: (date) => const [
+        'Mon',
+        'Tue',
+        'Wed',
+        'Thu',
+        'Fri',
+        'Sat',
+        'Sun',
+      ][date.weekday - 1],
+      dayMonth: (date) =>
+          '${_englishShortMonths[date.month - 1]} ${_twoDigits(date.day)}',
+      fullDate: _numericDate,
+      unread: (count) =>
+          count == 1 ? '1 unread message' : '$count unread messages',
+      mentioned: 'Mentioned',
+      markedUnread: 'Marked as unread',
+      pinned: 'Pinned',
+      muted: 'Muted',
+      sending: 'Sending',
+      sent: 'Sent',
+      read: 'Read',
+      failed: 'Not sent',
+      photo: 'Photo',
+      video: 'Video',
+      gif: 'GIF',
+      sticker: 'Sticker',
+      file: 'File',
+      voice: 'Voice message',
+      roundVideo: 'Video message',
+      location: 'Location',
+      contact: 'Contact',
+      album: 'Album',
+      photos: (count) => count == 1 ? '1 photo' : '$count photos',
+      media: (count) => '$count media',
+      actions: ChatListActionStrings(
+        markAsRead: 'Mark as read',
+        markAsUnread: 'Mark as unread',
+        pin: 'Pin',
+        unpin: 'Unpin',
+        mute: 'Mute',
+        unmute: 'Unmute',
+        archive: 'Archive',
+        unarchive: 'Unarchive',
+        delete: 'Delete',
+        cancel: 'Cancel',
+        clearSelection: 'Clear selection',
+        deleteChatTitle: 'Delete Chat',
+        deleteChatQuestion: (name) =>
+            'Are you sure you want to delete the chat with **$name**?',
+        deleteSavedQuestion:
+            'Are you sure you want to delete **Saved Messages**?',
+        alsoDeleteFor: (name) => 'Also delete for $name',
+        deleteChatButton: 'Delete Chat',
+        leaveGroupTitle: 'Leave Group',
+        deleteAndLeaveGroupQuestion: (title) =>
+            'Are you sure you want to delete and leave the group **$title**?',
+        leaveChannelTitle: 'Leave Channel',
+        leaveChannelQuestion: (title) =>
+            'Are you sure you want to leave **$title**?',
+        leaveChannelButton: 'Leave channel',
+        deleteChatsTitle: (count) =>
+            'Delete ${count == 1 ? '1 chat' : '$count chats'}',
+        deleteChatsQuestion: 'Are you sure you want to delete selected chats?',
+        deleteForBothSides: 'Delete for both sides where possible',
+        chatDeleted: 'Chat deleted',
+        chatsDeleted: 'Chats deleted.',
+        leftGroup: 'You left the group.',
+        leftChannel: 'You left the channel.',
+        undo: 'Undo',
+        notificationsMuted: 'Notifications muted',
+        notificationsMutedFor: (duration) =>
+            'Notifications muted for $duration',
+        notificationsUnmuted: 'Notifications unmuted',
+        archived: (count) =>
+            count == 1 ? 'Chat archived.' : '$count chats archived.',
+        unarchived: (count) =>
+            count == 1 ? 'Chat unarchived.' : '$count chats unarchived.',
+        pinLimitReached: "Sorry, you can't pin any more chats to the top.",
+        pinned: (count) => count == 1 ? 'Chat pinned' : '$count chats pinned',
+        unpinned: (count) =>
+            count == 1 ? 'Chat unpinned' : '$count chats unpinned',
+        notifications: 'Notifications',
+        muteForHours: (hours, {asDuration = false}) {
+          final duration = hours == 1 ? '1 hour' : '$hours hours';
+          return asDuration ? duration : 'Mute for $duration';
+        },
+        muteForDays: (days, {asDuration = false}) {
+          final duration = days == 1 ? '1 day' : '$days days';
+          return asDuration ? duration : 'Mute for $duration';
+        },
+        muteForever: 'Disable',
+      ),
+    ),
     semantics: SemanticsStrings(
       panelOpened: 'Panel opened',
       panelClosed: 'Panel closed',
@@ -676,6 +777,107 @@ abstract final class ChromeStringsPresets {
       connecting: 'Соединение…',
       updating: 'Обновление…',
     ),
+    chatList: ChatListStrings(
+      draft: 'Черновик',
+      you: 'Вы',
+      archivedChats: 'Архив',
+      loadMoreFailed: 'Не удалось загрузить чаты',
+      retry: 'Повторить',
+      time: _clockTime,
+      weekday: (date) =>
+          const ['пн', 'вт', 'ср', 'чт', 'пт', 'сб', 'вс'][date.weekday - 1],
+      dayMonth: (date) =>
+          '${_twoDigits(date.day)} ${_russianShortMonths[date.month - 1]}',
+      fullDate: _numericDate,
+      unread: (count) => _ru(
+        count,
+        '$count непрочитанное сообщение',
+        '$count непрочитанных сообщения',
+        '$count непрочитанных сообщений',
+      ),
+      mentioned: 'Упоминание',
+      markedUnread: 'Отмечен непрочитанным',
+      pinned: 'Закреплён',
+      muted: 'Без звука',
+      sending: 'Отправляется',
+      sent: 'Отправлено',
+      read: 'Прочитано',
+      failed: 'Не отправлено',
+      photo: 'Фотография',
+      video: 'Видео',
+      gif: 'GIF',
+      sticker: 'Стикер',
+      file: 'Файл',
+      voice: 'Голосовое сообщение',
+      roundVideo: 'Видеосообщение',
+      location: 'Геопозиция',
+      contact: 'Контакт',
+      album: 'Альбом',
+      photos: (count) =>
+          '$count ${_ru(count, 'фотография', 'фотографии', 'фотографий')}',
+      media: (count) => '$count медиа',
+      actions: ChatListActionStrings(
+        markAsRead: 'Пометить как прочитанное',
+        markAsUnread: 'Пометить как непрочитанное',
+        pin: 'Закрепить',
+        unpin: 'Открепить',
+        mute: 'Выключить уведомления',
+        unmute: 'Включить уведомления',
+        archive: 'Архивировать',
+        unarchive: 'Вернуть из архива',
+        delete: 'Удалить',
+        cancel: 'Отмена',
+        clearSelection: 'Снять выделение',
+        deleteChatTitle: 'Удалить чат',
+        deleteChatQuestion: (name) =>
+            'Вы точно хотите удалить чат с **$name**?',
+        deleteSavedQuestion: 'Вы точно хотите удалить **Избранное**?',
+        alsoDeleteFor: (name) => 'Также удалить для $name',
+        deleteChatButton: 'Удалить чат',
+        leaveGroupTitle: 'Покинуть группу',
+        deleteAndLeaveGroupQuestion: (title) =>
+            'Вы точно хотите удалить группу **$title** и покинуть её?',
+        leaveChannelTitle: 'Покинуть канал',
+        leaveChannelQuestion: (title) => 'Вы точно хотите покинуть **$title**?',
+        leaveChannelButton: 'Покинуть канал',
+        deleteChatsTitle: (count) =>
+            'Удалить $count ${_ru(count, 'чат', 'чата', 'чатов')}',
+        deleteChatsQuestion: 'Вы точно хотите удалить выбранные чаты?',
+        deleteForBothSides: 'Удалить у всех, где возможно',
+        chatDeleted: 'Чат удалён',
+        chatsDeleted: 'Чаты удалены.',
+        leftGroup: 'Вы покинули группу.',
+        leftChannel: 'Вы покинули канал.',
+        undo: 'Отменить',
+        notificationsMuted: 'Уведомления выключены',
+        notificationsMutedFor: (duration) =>
+            'Уведомления выключены на $duration',
+        notificationsUnmuted: 'Уведомления включены',
+        archived: (count) => count == 1
+            ? 'Чат перенесён в архив.'
+            : '$count ${_ru(count, 'чат', 'чата', 'чатов')} в архиве.',
+        unarchived: (count) => count == 1
+            ? 'Чат возвращён из архива.'
+            : '$count ${_ru(count, 'чат', 'чата', 'чатов')} возвращено из архива.',
+        pinLimitReached: 'Больше нельзя закрепить чаты наверху списка.',
+        pinned: (count) => count == 1
+            ? 'Чат закреплён'
+            : '$count ${_ru(count, 'чат', 'чата', 'чатов')} закреплено',
+        unpinned: (count) => count == 1
+            ? 'Чат откреплён'
+            : '$count ${_ru(count, 'чат', 'чата', 'чатов')} откреплено',
+        notifications: 'Уведомления',
+        muteForHours: (hours, {asDuration = false}) {
+          final duration = '$hours ${_ru(hours, 'час', 'часа', 'часов')}';
+          return asDuration ? duration : 'Выключить на $duration';
+        },
+        muteForDays: (days, {asDuration = false}) {
+          final duration = '$days ${_ru(days, 'день', 'дня', 'дней')}';
+          return asDuration ? duration : 'Выключить на $duration';
+        },
+        muteForever: 'Выключить',
+      ),
+    ),
     semantics: SemanticsStrings(
       panelOpened: 'Панель открыта',
       panelClosed: 'Панель закрыта',
@@ -765,3 +967,48 @@ const _russianMonths = [
   'Ноябрь',
   'Декабрь',
 ];
+
+const List<String> _englishShortMonths = [
+  'Jan',
+  'Feb',
+  'Mar',
+  'Apr',
+  'May',
+  'Jun',
+  'Jul',
+  'Aug',
+  'Sep',
+  'Oct',
+  'Nov',
+  'Dec',
+];
+
+const List<String> _russianShortMonths = [
+  'янв.',
+  'февр.',
+  'мар.',
+  'апр.',
+  'мая',
+  'июн.',
+  'июл.',
+  'авг.',
+  'сент.',
+  'окт.',
+  'нояб.',
+  'дек.',
+];
+
+String _twoDigits(int n) => n.toString().padLeft(2, '0');
+
+// 24-hour "HH:mm", or 12-hour "h:mm AM": the clock words stay English in
+// both presets.
+String _clockTime(DateTime date, {required bool use24h}) {
+  final minutes = _twoDigits(date.minute);
+  if (use24h) return '${_twoDigits(date.hour)}:$minutes';
+  final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+  return '$hour:$minutes ${date.hour < 12 ? 'AM' : 'PM'}';
+}
+
+String _numericDate(DateTime date) =>
+    '${_twoDigits(date.day)}.${_twoDigits(date.month)}.'
+    '${_twoDigits(date.year % 100)}';

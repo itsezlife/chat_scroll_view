@@ -1,9 +1,12 @@
 import 'package:chat_scroll_view_example/src/common/database/database.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
+import 'package:drift/native.dart';
 import 'package:drift_dev/api/migrations_native.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'generated/schema.dart';
+import 'generated/schema_v1.dart' as v1;
+import 'generated/schema_v2.dart' as v2;
 
 void main() {
   late SchemaVerifier verifier;
@@ -15,8 +18,7 @@ void main() {
   tearDownAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = false);
 
   test('the database made anew is the snapshot of its version', () async {
-    final schema = await verifier.schemaAt(1);
-    final database = Database.connect(schema.newConnection());
+    final database = Database.connect(NativeDatabase.memory());
     addTearDown(database.close);
 
     await verifier.migrateAndValidate(database, database.schemaVersion);
@@ -34,6 +36,55 @@ void main() {
         });
       }
     }
+  });
+
+  test('1 to 2 keeps the message cache and the app\'s values, and adds '
+      'the sync tables empty', () async {
+    final dropped = <Object?>[];
+    const message = (chat: 'c', id: 1, sender: 's', at: 5, body: 'b');
+    await verifier.testWithDataIntegrity(
+      oldVersion: 1,
+      newVersion: 2,
+      createOld: v1.DatabaseAtV1.new,
+      createNew: v2.DatabaseAtV2.new,
+      openTestedDatabase: (executor) => Database.connect(
+        executor,
+        onAccountCacheDropped: (_, _, error, _) => dropped.add(error),
+      ),
+      createItems: (batch, old) {
+        batch
+          ..insert(
+            old.cachedMessages,
+            v1.CachedMessagesCompanion.insert(
+              chatId: message.chat,
+              id: message.id,
+              sender: message.sender,
+              createdAt: message.at,
+              updatedAt: message.at,
+              body: message.body,
+            ),
+          )
+          ..insert(old.kv, v1.KvCompanion.insert(k: 'k'));
+      },
+      validateItems: (database) async {
+        expect(await database.select(database.cachedMessages).get(), [
+          const v2.CachedMessagesData(
+            chatId: 'c',
+            id: 1,
+            sender: 's',
+            createdAt: 5,
+            updatedAt: 5,
+            deleted: 0,
+            body: 'b',
+          ),
+        ]);
+        expect(await database.select(database.kv).get(), hasLength(1));
+        expect(await database.select(database.syncState).get(), isEmpty);
+        expect(await database.select(database.chatSummaries).get(), isEmpty);
+      },
+    );
+
+    expect(dropped, isEmpty);
   });
 
   test('the latest snapshot is this build\'s version', () {

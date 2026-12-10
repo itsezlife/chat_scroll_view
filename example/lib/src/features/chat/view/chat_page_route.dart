@@ -19,7 +19,16 @@ import 'package:flutter/cupertino.dart';
 class ChatPageRoute<T> extends PageRoute<T>
     with CupertinoRouteTransitionMixin<T>, HeldOpenRoute<T> {
   /// Pushes [builder]'s chat.
-  ChatPageRoute({required this.builder, super.settings});
+  ChatPageRoute({required this.builder, super.settings}) : expanded = false;
+
+  /// The page of a chat preview opened fully: the card already fills the
+  /// window, so it comes in with no transition (and still slides out on
+  /// back).
+  ChatPageRoute.expanded({required this.builder, super.settings})
+    : expanded = true;
+
+  /// Whether the page came from a preview, with no push transition.
+  final bool expanded;
 
   /// Builds the chat.
   final WidgetBuilder builder;
@@ -43,7 +52,7 @@ class ChatPageRoute<T> extends PageRoute<T>
   bool get maintainState => true;
 
   @override
-  Duration get transitionDuration => duration;
+  Duration get transitionDuration => expanded ? Duration.zero : duration;
 
   @override
   Duration get reverseTransitionDuration => duration;

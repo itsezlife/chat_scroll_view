@@ -1,5 +1,8 @@
 import 'dart:async';
+import 'dart:collection' show UnmodifiableMapView;
 
+import 'package:account_cache_drift/account_cache_drift.dart'
+    show DriftMessageCache, DriftSyncStore;
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/app/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/app/system_reduced_motion.dart';
@@ -9,6 +12,7 @@ import 'package:chat_scroll_view_example/src/common/database/platform/database.d
 import 'package:chat_scroll_view_example/src/common/emoji_glyph_probe.dart';
 import 'package:chat_scroll_view_example/src/common/frame_rate_boost.dart';
 import 'package:chat_scroll_view_example/src/common/lab_media_trace.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/pointer_tape.dart';
 import 'package:chat_scroll_view_example/src/common/pre_ime_back.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
@@ -28,16 +32,39 @@ import 'package:chat_scroll_view_example/src/feature/packs/data/packs_setup.dart
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_message_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/chat_draft_store.dart'
+    as draft_store
+    show ChatDraft;
+import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_chat_history.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/account_cache_owner.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_chat_state_writer.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_session.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/observed_backend_transport.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/supabase_backend_transport.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/demo_update_log.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/journal_store.dart';
 import 'package:content_assets/content_assets.dart';
-import 'package:content_model/content_model.dart';
+import 'package:content_model/content_model.dart'
+    as summary
+    show ChatDraft, ChatKind;
+import 'package:content_model/content_model.dart' hide ChatDraft, ChatKind;
 import 'package:control/control.dart';
+import 'package:emoji_catalog_pack/emoji_catalog_pack.dart'
+    show EmojiCatalogPackAssets, EmojiCatalogStructure;
 import 'package:emoji_data/emoji_data.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
@@ -47,8 +74,6 @@ import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:http_bytes_cache/http_bytes_cache.dart' show BytesDiagnostics;
 import 'package:kv_shared_preferences/kv_shared_preferences.dart';
 import 'package:l/l.dart';
-import 'package:message_cache_drift/message_cache_drift.dart'
-    show DriftMessageCache;
 import 'package:mpx/mpx.dart';
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart';
@@ -66,15 +91,25 @@ import 'package:supabase_flutter/supabase_flutter.dart';
 /// every close has settled. On success the teardowns are what
 /// [Dependencies.dispose] frees.
 ///
+/// Every await of a step delays the first frame, so a step awaits only what
+/// the first frame needs; the rest is started behind it
+/// ([InitializationContext.start]) and its readiness kept in
+/// [Dependencies.startedWork].
+///
 /// [beforeStep] is called with each step's name before it runs; a test
-/// throws from it to fail the run at that step.
+/// throws from it to fail the run at that step. [beforeStarted] is awaited
+/// before each started work runs; a test holds or fails the work there.
 Future<Dependencies> $initializeDependencies({
   InitializationEnvironment environment = const InitializationEnvironment(),
   void Function(int progress, String message)? onProgress,
   @visibleForTesting void Function(String step)? beforeStep,
+  @visibleForTesting Future<void> Function(String work)? beforeStarted,
 }) async {
   final dependencies = Dependencies();
-  final context = InitializationContext(environment);
+  final context = InitializationContext(
+    environment,
+    beforeStarted: beforeStarted,
+  );
   final steps = <String, _InitializationStep>{
     if (environment.ownsProcess) ..._processSteps,
     ..._dependencySteps,
@@ -124,6 +159,7 @@ Future<Dependencies> $initializeDependencies({
   );
   dependencies
     ..teardowns = context.teardowns
+    ..startedWork = UnmodifiableMapView(context.started)
     ..initializationMetrics = InitializationMetrics(
       steps: List.unmodifiable(stepMetrics),
       completedAt: DateTime.now(),
@@ -180,30 +216,53 @@ final Map<String, _InitializationStep> _processSteps =
     };
 
 // The order is the dependency order: each step reads what the ones above it
-// made. The stores and the emoji catalogue are loaded before the first
-// frame, so the panel's last page and the recents are there when it first
-// paints.
+// made. Each step's comment says why the first frame waits for it
+// (awaited) or what waits for it instead (started behind the first frame).
 final Map<String, _InitializationStep>
 _dependencySteps = <String, _InitializationStep>{
-  // First, so every later step's events are in it.
-  'Open the diagnostics journal': (dependencies, context) async {
+  // First, so every later step's events are in it. Not awaited: the
+  // journal records at once over a store that opens behind it (lines wait
+  // in memory meanwhile). What the previous run kept is restored after the
+  // first frame: parsing up to the cap's 20 MiB runs on this isolate; the
+  // logs page shows what is there when opened.
+  'Open the diagnostics journal': (dependencies, context) {
     dependencies.journal = context.environment.ownsProcess
-        ? await _openProcessJournal(context.environment)
+        ? _openProcessJournal(context)
         : context.teardowns.own(
             DiagnosticsJournal.memory(),
             (journal) => journal.dispose(),
           );
   },
-  // The app database: in memory under a test and with the disk tiers off,
-  // else a file in the app's database folder (the browser's storage on the
-  // web). Its first query opens it and makes or migrates its schema; a
-  // failed migration of the app's own tables fails this step, one of the
-  // message cache's tables drops them (they refill from the server).
+  // Started: the catalogue's asset is read, and in the process's own start
+  // parsed on another isolate, while the steps below wait on the disk;
+  // "Load the emoji catalogue" takes the future. Parsed here, on this
+  // isolate, it would cost the first frame the same wherever it ran.
+  'Start reading the emoji catalogue': (_, context) {
+    final environment = context.environment;
+    final load = environment.assetLoader ?? rootBundle.loadString;
+    context.emojiLoader = EmojiCatalogLoader(load);
+    // A failure is the catalogue step's to throw; until then nothing
+    // listens, and an early failure must not be reported as uncaught.
+    context.emojiStructure = load(EmojiCatalogPackAssets.structure).then(
+      (source) => environment.ownsProcess
+          // A test's frames run on fake time, which an isolate's
+          // answer never reaches; it parses here.
+          ? compute(EmojiCatalogStructure.decode, source)
+          : EmojiCatalogStructure.decode(source),
+    )..ignore();
+  },
+  // Awaited: the first screen (the chat list) reads the account cache, and
+  // every store below writes into this database. In memory under a test
+  // and with the disk tiers off, else a file in the app's database folder
+  // (the browser's storage on the web). Its first query opens it and makes
+  // or migrates its schema; a failed migration of the app's own tables
+  // fails this step, one of the account cache's tables drops all of them:
+  // messages, chat list and sync state (they refill from the server).
   'Connect to database': (dependencies, context) async {
     final environment = context.environment;
     void dropped(int from, int to, Object? error, StackTrace? stackTrace) =>
         l.w(
-          'The message cache at schema $from was dropped for $to: '
+          'The account cache at schema $from was dropped for $to: '
           '${error ?? 'no step keeps it'}',
           stackTrace,
         );
@@ -213,9 +272,9 @@ _dependencySteps = <String, _InitializationStep>{
           final folder? => '$folder/${Database.defaultName}.sqlite',
           null => null,
         },
-        onMessageCacheDropped: dropped,
+        onAccountCacheDropped: dropped,
       ),
-      _ => Database.memory(onMessageCacheDropped: dropped),
+      _ => Database.memory(onAccountCacheDropped: dropped),
     };
     dependencies.database = context.teardowns.ownAsync(
       database,
@@ -227,19 +286,39 @@ _dependencySteps = <String, _InitializationStep>{
     await database.refresh();
     dependencies.messageCache = DriftMessageCache(database);
   },
-  // The message cache grows with every chat read; it is held to a number of
-  // messages, the least recently changed chats cleared first. The file is
-  // rewritten without its free pages once a week.
-  'Shrink database': (dependencies, _) async {
+  // Started after the first frame: nothing reads the shrink's result, a
+  // weekly vacuum of a large file takes seconds, and the database
+  // serialises its statements, so begun now it would hold the first
+  // screen's reads behind it. Its close waits for it. The
+  // message cache grows with every chat read; it is held to a number of
+  // messages, the least recently changed chats cleared first. The rest of
+  // the account cache (the chat list, one summary per chat, and the sync
+  // state) is not trimmed: it is small, and a chat cleared here keeps its row
+  // in the list. The file is rewritten without its free pages once a week.
+  'Shrink database': (dependencies, context) {
     final database = dependencies.database;
-    await DriftMessageCache(database).trim(maxMessages: _maxCachedMessages);
-    if (await database.vacuumIfDue(now: DateTime.now())) {
-      l.i('The app database was vacuumed');
-    }
+    unawaited(
+      context.start(
+        'the database shrink',
+        afterFirstFrame: true,
+        closeWaits: true,
+        () async {
+          await DriftMessageCache(
+            database,
+          ).trim(maxMessages: _maxCachedMessages);
+          if (await database.vacuumIfDue(now: DateTime.now())) {
+            l.i('The app database was vacuumed');
+          }
+        },
+      ),
+    );
   },
-  // Once per app version, keyed by the version the database holds. The first
-  // launch with the app database deletes the message cache file of the
-  // builds before it (disposable, and nothing reads it any more).
+  // Awaited: a migration moves what the steps below read (stores, files),
+  // and an up-to-date launch, all but the first of a version, is one read of
+  // the database's values. Once per app version, keyed by the version the
+  // database holds. The first launch with the app database deletes the
+  // message cache file of the builds before it (disposable, and nothing
+  // reads it any more).
   'Migrate app from previous version': (dependencies, context) async {
     final cacheDirectory = context.environment.cacheDirectory;
     await AppMigrator.migrate(
@@ -253,7 +332,9 @@ _dependencySteps = <String, _InitializationStep>{
       ),
     );
   },
-  // Only a chat that reads the backend needs it (CHAT_SOURCE=backend).
+  // Awaited, only with CHAT_SOURCE=backend: the account sync and the backend
+  // chats take the client synchronously. It reads the stored session from
+  // the device; refreshing it over the network runs behind, in the client.
   'Connect the backend': (_, _) async {
     if (DemoConfig.chatSource != 'backend') return;
     await Supabase.initialize(
@@ -261,6 +342,8 @@ _dependencySteps = <String, _InitializationStep>{
       publishableKey: DemoConfig.supabasePublishableKey,
     );
   },
+  // Awaited: the media pipeline, the decoders' frame cache, the outbox and
+  // the wallpaper take the store synchronously.
   'Open the bytes store': (_, context) async {
     final environment = context.environment;
     if (!environment.diskCache) {
@@ -280,6 +363,9 @@ _dependencySteps = <String, _InitializationStep>{
       afterDependents: true,
     );
   },
+  // Awaited: the first frame shows what they hold (preferences, the sizes
+  // remembered for the keyboard and the dock, drafts), and the demo server
+  // and the packs seed below are read from them.
   'Load the stores': (dependencies, context) async {
     final storage = dependencies.keyValueStore =
         context.environment.keyValueStore ??
@@ -304,7 +390,10 @@ _dependencySteps = <String, _InitializationStep>{
       ..chatServer = stores.chatServer
       ..packSeed = stores.packSeed;
   },
-  // The memory pressure is shared with the glyph atlas. The texture host
+  // Awaited: the pipeline's decoder registry is built from what starts here,
+  // synchronously, and a kind registered later would leave the media it was
+  // asked for meanwhile at its placeholder. The memory pressure is shared
+  // with the glyph atlas. The texture host
   // (ADR 043) is behind its switch: off, or where the platform has none,
   // there is no pool and every playing asset keeps its page slot. The
   // decoders write into its textures, so it exists before them, and it
@@ -377,8 +466,9 @@ _dependencySteps = <String, _InitializationStep>{
     }
     context.decoders = MediaStackSetup.decoders(lottie: lottie, video: video);
   },
-  // Content that is not bundled: the local corpus, and Giphy, only with
-  // a key.
+  // Awaited (a stored list, no network): the pipeline and the panel's
+  // sources take them synchronously. Content that is not bundled: the local
+  // corpus, and Giphy, only with a key.
   'Load the corpus and Giphy': (dependencies, context) async {
     final environment = context.environment;
     dependencies.corpus = environment.corpus ?? await PacksSetup.corpus();
@@ -440,8 +530,10 @@ _dependencySteps = <String, _InitializationStep>{
       ..outgoingMedia = media.outgoingMedia
       ..pipeline = media.pipeline;
   },
-  // Before the asset cache: a cell's status control shows the engine's
-  // uploads through the scope's tracked transfers.
+  // Awaited: it restores the sends a previous run left pending, which the
+  // first frame's rows show, and account sync follows it. Before the asset
+  // cache: a cell's status control shows the engine's uploads through the
+  // scope's tracked transfers.
   'Open the outbox': (dependencies, context) async {
     final environment = context.environment;
     final outbox = await OutboxSetup.open(
@@ -471,58 +563,58 @@ _dependencySteps = <String, _InitializationStep>{
       ..sentFiles = outbox.sentFiles;
   },
   // Beside the outbox: the network cut its engine reads cuts the status's
-  // network too.
+  // network too. The lab's silent-server switch keeps the device's network
+  // and stops the demo server answering: the status reads connecting.
   'Follow the connection': (dependencies, context) {
-    dependencies.connection = context.teardowns.own(
+    final teardowns = context.teardowns;
+    final serverSilent = context.serverSilent = teardowns.own(
+      ValueNotifier<bool>(false),
+      (silent) => silent.dispose(),
+    );
+    dependencies.connection = teardowns.own(
       DemoConnection(
         network: context.signals.network,
         cut: context.networkCut,
+        serverSilent: serverSilent,
         grace: AppPlatformPolicy.current().connectionGrace,
+        // Account sync shows Updating for its own differences.
+        actsCatchUp: !context.environment.accountSync,
       ),
       (connection) => connection.dispose(),
     );
   },
-  // After each reconnect, and once at launch online, the backend's cached
-  // chats catch up with the server ("Updating"). Only the backend chat has
-  // a server to ask (CHAT_SOURCE=backend); the demo sources keep the acted
-  // catch-up of the connection.
-  'Catch up the message cache': (dependencies, context) {
-    final cache = dependencies.messageCache;
-    if (DemoConfig.chatSource != 'backend') {
-      dependencies.messageCatchUp = null;
+  // Awaited: the first screen's chat list is the sync's, read from the
+  // device, and a cache another log filled must be dropped before it reads
+  // it (local reads only). The network part, the launch's difference and
+  // the live feed, is started by `sync.start` and lands behind the first
+  // frame; the status shows Updating meanwhile. Account sync: the engine
+  // over the app database's account cache (the
+  // disposal group: rows, chat list, cursor), the chat list from the device
+  // first, and the outbox's receipts. The log is the backend's with
+  // CHAT_SOURCE=backend (its Realtime feed, the session's user), else the
+  // demo server's in-process one. The app's visibility is the engine's
+  // foreground and the live feed's resubscribe its reconnect. A cache
+  // filled from another log is dropped first.
+  'Sync the account': (dependencies, context) async {
+    if (!context.environment.accountSync) {
+      dependencies
+        ..accountSync = null
+        ..backendSync = null;
       return;
     }
-    final catchUp = dependencies.messageCatchUp = MessageCatchUp(
-      cache: cache,
-      server: BackendMessageChanges(
-        invoke: (name, body) => BackendChatDataSource.invokeFunction(
-          Supabase.instance.client,
-          name,
-          body,
-          timeout: const Duration(seconds: 10),
-        ),
-      ),
-    );
-    context.teardowns.add(
-      dependencies.connection.addCatchUp(() async {
-        final List<CachedChatId> chats;
-        try {
-          chats = [
-            for (final chat in await cache.readChats())
-              if (BackendChatDataSource.chatIdOfCache(chat) != null) chat,
-          ];
-        } on Object catch (error, stackTrace) {
-          l.w(
-            'The catch-up could not list the cached chats: $error',
-            stackTrace,
-          );
-          return;
-        }
-        // Outcomes are reported by the catch-up itself (navigation events)
-        // and reach an open chat through its follow.
-        if (chats.isNotEmpty) await catchUp.run(chats);
-      }),
-    );
+    final store = DriftSyncStore(dependencies.database);
+    final AccountSync sync;
+    if (DemoConfig.chatSource == 'backend') {
+      sync = await _backendSync(dependencies, context, store);
+    } else {
+      dependencies.backendSync = null;
+      sync = await _demoSync(dependencies, context, store);
+    }
+    dependencies.accountSync = sync;
+    dependencies.outbox.followSync(sync.engine, sync.receipts);
+    // The launch's count cutoff: the larger one on a network the user does
+    // not pay for by the byte.
+    sync.start(onWifi: context.signals.network.value == NetworkClass.unmetered);
   },
   // Its budgets follow the memory the platform grants the app (the
   // chat's preset: a quarter of a phone's memory class for stills), read
@@ -552,15 +644,17 @@ _dependencySteps = <String, _InitializationStep>{
       // It leaves its texture pool to its owner.
       (scope) => scope.dispose(),
     );
-    // The device's memory arrives over a channel; start-up does not wait
-    // for it, and nothing is decoded yet when it lands.
+    // The device's memory arrives over a channel; started, start-up does
+    // not wait for it, and nothing is decoded yet when it lands.
     unawaited(
-      DeviceMemory.read().then(
-        (memory) => assets.media.budgets = ContentAssetPresets.chatBudgets(
+      context.start('the device memory read', () async {
+        final memory = await DeviceMemory.read();
+        if (teardowns.isClosed) return;
+        assets.media.budgets = ContentAssetPresets.chatBudgets(
           appMemoryBytes: memory.appBytes,
           lowMemory: memory.lowRam,
-        ),
-      ),
+        );
+      }),
     );
   },
   // The pause policies (ADR 022): one object turns what the app and the
@@ -595,13 +689,13 @@ _dependencySteps = <String, _InitializationStep>{
       (activity) => activity.dispose(),
     );
   },
+  // Awaited, the read started at the run's start: the chat screen's emoji
+  // and sticker sources and the panel's pages below are built from the
+  // catalogue synchronously. By now the read has mostly landed.
   'Load the emoji catalogue': (dependencies, context) async {
-    final loader = context.emojiLoader = EmojiCatalogLoader(
-      context.environment.assetLoader ?? rootBundle.loadString,
-    );
     dependencies
-      ..catalog = EmojiCatalog(await loader.structure())
-      ..keywords = BundledKeywordSource(loader);
+      ..catalog = EmojiCatalog(await context.emojiStructure)
+      ..keywords = BundledKeywordSource(context.emojiLoader);
   },
   // The probe's verdicts and the atlas plan are over the same glyphs:
   // the catalogue's, unfiltered.
@@ -633,15 +727,19 @@ _dependencySteps = <String, _InitializationStep>{
             (pass) => pass.cancel(),
           )
         : null;
-    // Started now, the emoji font downloads while the app starts. Glyphs
+    // Started, the emoji font downloads while the app starts. Glyphs
     // drawn as text show once it came, or once the wait gave up (text
-    // then, not placeholders for good). The web probe pass runs only
-    // over the font: without it there is nothing to judge the glyphs by.
+    // then, not placeholders for good): `glyphFontsReady` is the grid's
+    // readiness. The web probe pass runs only over the font: without it
+    // there is nothing to judge the glyphs by.
     unawaited(
-      probe.fontsSettled().then((arrived) {
+      context.start('the emoji font wait', () async {
+        final arrived = await probe.fontsSettled();
         if (teardowns.isClosed) return;
         context.glyphFontsReady.value = true;
-        if (arrived && webPass != null) unawaited(webPass.run());
+        if (arrived && webPass != null) {
+          unawaited(context.start('the web glyph probe pass', webPass.run));
+        }
       }),
     );
   },
@@ -685,6 +783,8 @@ _dependencySteps = <String, _InitializationStep>{
         (source) => source.dispose(),
       );
   },
+  // Awaited, in memory only: the shipped packs are installed in the library
+  // and looked up, so a sticker the first chat shows is described at once.
   'Make the panel sources': (dependencies, context) async {
     final teardowns = context.teardowns;
     final panel = await PacksSetup.panel(
@@ -748,7 +848,15 @@ _dependencySteps = <String, _InitializationStep>{
     final saver = dependencies.saver = context.environment.startSaver(
       transfers: tracked,
     );
-    unawaited(ChatSaveWiring.report(saver, transfers: tracked != null));
+    // Started after the first frame: what the saver may reach is a
+    // diagnostics line, not a frame's input.
+    unawaited(
+      context.start(
+        'the saver report',
+        afterFirstFrame: true,
+        () => ChatSaveWiring.report(saver, transfers: tracked != null),
+      ),
+    );
   },
   'Prepare the wallpaper artwork': (dependencies, context) {
     dependencies.wallpaperArtwork = DemoWallpaper.artworkOf(context.bytes);
@@ -761,6 +869,7 @@ _dependencySteps = <String, _InitializationStep>{
       ..debugActions = kDebugMode
           ? teardowns.own<OutboxDebugActions>(
               OutboxDebugActions(
+                serverSilent: context.serverSilent,
                 engine: switch (dependencies.transfers) {
                   final transfers? => TransferDebugHooks.engine(
                     transfers,
@@ -789,16 +898,203 @@ _dependencySteps = <String, _InitializationStep>{
             )
           : null;
   },
-  // Last, once everything the collections read exists: everything is in
-  // memory, so the first open lays every section out at its size, not a row
-  // of placeholders that then jumps.
-  "Load the panel's collections": (dependencies, _) {
+  // Started after the first frame, once everything the collections read
+  // exists: the panel is not open at the first frame, and building its
+  // sections runs on this isolate. By its first open everything is in
+  // memory, so it lays every section out at its size, not a row of
+  // placeholders that then jumps; a section still loading shows its own
+  // loading state.
+  "Load the panel's collections": (dependencies, context) {
     final page = dependencies.emojiPageSource;
-    for (final collection in page.collections.value) {
-      unawaited(page.load(collection.id));
-    }
+    unawaited(
+      context.start("the panel's collections", afterFirstFrame: true, () async {
+        await Future.wait([
+          for (final collection in page.collections.value)
+            page.load(collection.id),
+        ]);
+      }),
+    );
   },
 };
+
+// The demo chats' account sync: the demo server's update log over the
+// demo entries, its live feed down while the server link is.
+Future<AccountSync> _demoSync(
+  Dependencies dependencies,
+  InitializationContext context,
+  SyncStore store,
+) async {
+  await AccountCacheOwner.claim(
+    dependencies.keyValueStore,
+    store,
+    AccountCacheOwner.demo,
+  );
+  // Each chat of the list ships its own history (DemoChatHistory): the
+  // log lists how many messages and the newest, which the row previews, as
+  // the chat that opens ends with it.
+  final manifest = await CommentsDataSource.readManifest();
+  final user = dependencies.outbox.sender;
+  final now = DateTime.now().toUtc();
+  final chats = <DemoSyncChat>[];
+  final drafts = <String, summary.ChatDraft>{};
+  for (final (index, entry) in ChatListScreen.demoEntries.indexed) {
+    final shipped = CommentsDataSource.demoChat(
+      manifest,
+      DemoChatHistory.of(entry.id, user: user),
+      tailMedia: DemoMediaMessages.all,
+    );
+    chats.add(
+      DemoSyncChat(
+        id: entry.id,
+        title: entry.title,
+        kind: switch (entry.kind) {
+          ChatKind.privateChat ||
+          ChatKind.savedMessages => summary.ChatKind.direct,
+          ChatKind.group => summary.ChatKind.group,
+          ChatKind.channel => summary.ChatKind.channel,
+        },
+        shippedCount: shipped.shippedCount,
+        newest: shipped.shippedNewest,
+        // The entries' own order, newest first.
+        date: now.subtract(Duration(hours: index + 1)),
+      ),
+    );
+    shipped.dispose();
+    // A draft kept on the device dates its chat from the first frame; one
+    // that edits a message is not a draft of the list.
+    if (await dependencies.drafts.read(WidgetChatScreen.demoChatKey(entry.id))
+        case draft_store.ChatDraft(:final markdown, editing: null)
+        when markdown.trim().isNotEmpty) {
+      drafts[entry.id] = summary.ChatDraft(
+        text: ChatBodyMarkdown.decodeDraft(markdown),
+        date: now,
+      );
+    }
+  }
+  final log = context.teardowns.own(
+    await DemoUpdateLog.load(
+      server: context.chatServer,
+      chats: chats,
+      user: user,
+      drafts: drafts,
+      reachable: dependencies.connection.serverReachable,
+      store: dependencies.keyValueStore,
+    ),
+    (log) => log.dispose(),
+  );
+  // The chat list's commands (mark unread, mute, pin, archive, delete)
+  // reach the demo server's account log through the outbox's action log.
+  final outbox = dependencies.outbox;
+  // The user's own media in the chats' newest messages comes from where it
+  // was picked: told again now, the chat list's thumbs of it draw and warm
+  // before any chat is opened.
+  outbox.knowServerMedia([
+    for (final chat in log.directory)
+      if (context.chatServer.history(chat.id) case [..., final newest]) newest,
+  ]);
+  outbox.chatStateWriter = DemoLogChatStateWriter(
+    log,
+    cut: () => outbox.serverCut,
+    latency: outbox.editLatency,
+  );
+  // The composer's draft of a demo chat is the account's draft of it: the
+  // row shows it, dates the chat by it, and a send clears it.
+  final byKey = {
+    for (final entry in ChatListScreen.demoEntries)
+      WidgetChatScreen.demoChatKey(entry.id): entry.id,
+  };
+  dependencies.drafts.onWrite = (key, draft) {
+    if (byKey[key] case final chatId?) {
+      log.putDraft(chatId, switch (draft) {
+        draft_store.ChatDraft(:final markdown, editing: null) =>
+          ChatBodyMarkdown.decodeDraft(markdown),
+        _ => null,
+      });
+    }
+  };
+  context.teardowns.add(() => dependencies.drafts.onWrite = null);
+  return context.teardowns.own<AccountSync>(
+    AccountSync(
+      source: log,
+      log: log,
+      store: store,
+      outbox: dependencies.outbox.outbox,
+      connection: dependencies.connection.monitor,
+      policy: AppPlatformPolicy.current().syncPolicy,
+    ),
+    (sync) => sync.dispose(),
+  );
+}
+
+// The backend's account sync: the session's user's log over the account
+// sync Edge Functions and Realtime. The feed's link is the connection
+// status's (connecting while it is down). When the log answers too long,
+// each cached chat catches up on its own (`changes_since`, the engine's
+// chat-box tier); that is the only place the per-chat catch-up still runs.
+Future<AccountSync> _backendSync(
+  Dependencies dependencies,
+  InitializationContext context,
+  SyncStore store,
+) async {
+  final client = Supabase.instance.client;
+  final supabase = SupabaseBackendTransport.demo(client);
+  // The backend's own link on the status, read from its calls' answers: a
+  // network the device reports that carries nothing reads connecting at
+  // the first call it leaves unanswered, and Auth's health endpoint is
+  // probed until it answers. Up at launch: the launch's first call tells.
+  final link = context.teardowns.own(
+    TransportLink(
+      dependencies.connection.monitor,
+      reachable: true,
+      probe: supabase.probe,
+    ),
+    (link) => link.dispose(),
+  );
+  final transport = ObservedBackendTransport(supabase, link: link);
+  final session = BackendSession(
+    transport: transport,
+    store: dependencies.keyValueStore,
+  );
+  // The chat list's commands and the list's read marks are the signed-in
+  // user's RPCs.
+  dependencies.outbox.chatStateWriter = BackendChatStateWriter(transport);
+  final source = dependencies.backendSync = context.teardowns
+      .own<BackendSyncSource>(
+        BackendSyncSource(transport: transport, session: session),
+        (source) => source.dispose(),
+      );
+  await AccountCacheOwner.claim(
+    dependencies.keyValueStore,
+    store,
+    AccountCacheOwner(
+      'backend:${DemoConfig.supabaseUrl}',
+      user: await session.storedUserId(),
+    ),
+  );
+  final sync = context.teardowns.own<AccountSync>(
+    AccountSync(
+      source: source,
+      store: store,
+      outbox: dependencies.outbox.outbox,
+      chatBoxes: MessageCatchUp(
+        cache: dependencies.messageCache,
+        server: BackendMessageChanges(
+          invoke: (name, body) => BackendChatDataSource.invokeFunction(
+            client,
+            name,
+            body,
+            timeout: const Duration(seconds: 10),
+          ),
+        ),
+      ),
+      connection: dependencies.connection.monitor,
+      policy: AppPlatformPolicy.current().syncPolicy,
+    ),
+    (sync) => sync.dispose(),
+  );
+  context.teardowns.add(dependencies.connection.followLink(source.live));
+  return sync;
+}
 
 /// How many messages the message cache keeps, tombstones counted, after the
 /// launch's shrink: a few hundred chats read deep, some tens of megabytes.
@@ -823,30 +1119,36 @@ Future<String?> _cacheDirectory(
 // cache's bridged into the media side's (`CacheDiagnosticsBridge`, category
 // `cache`). It lives as long as the process and is never freed.
 //
-// A store that cannot open leaves the journal in memory for this run: the
-// logs are a tool, and a full disk must not stop the app starting.
-Future<DiagnosticsJournal> _openProcessJournal(
-  InitializationEnvironment environment,
-) async {
-  JournalStore store;
-  try {
-    store = await JournalStore.open(
-      directory: switch (environment.cacheDirectory) {
-        final directory? => await directory('diagnostics_journal'),
-        null => null,
-      },
-      capBytes: DiagnosticsJournal.defaultCapBytes,
-    );
-  } on Object catch (error, stackTrace) {
-    l.w('The diagnostics journal stays in memory: $error', stackTrace);
-    store = MemoryJournalStore();
-  }
+// The store opens behind the start (`PendingJournalStore`); one that cannot
+// open leaves the journal in memory for this run: the logs are a tool, and a
+// full disk must not stop the app starting.
+DiagnosticsJournal _openProcessJournal(InitializationContext context) {
+  final environment = context.environment;
+  final store = PendingJournalStore(
+    Future(
+      () async => JournalStore.open(
+        directory: switch (environment.cacheDirectory) {
+          final directory? => await directory('diagnostics_journal'),
+          null => null,
+        },
+        capBytes: DiagnosticsJournal.defaultCapBytes,
+      ),
+    ),
+    onFallback: (error, stackTrace) =>
+        l.w('The diagnostics journal stays in memory: $error', stackTrace),
+  );
   final journal = DiagnosticsJournal(store: store);
   ChatDiagnostics.current = journal.chatDiagnostics;
   MpxDiagnostics.current = journal.mediaDiagnostics;
   BytesDiagnostics.current = CacheDiagnosticsBridge.policy;
   // Restored behind the start: what arrives meanwhile goes after it.
-  unawaited(journal.restore());
+  unawaited(
+    context.start(
+      'the journal restore',
+      afterFirstFrame: true,
+      journal.restore,
+    ),
+  );
   return journal;
 }
 

@@ -1,0 +1,325 @@
+/// Strings of the chat list: its rows' prefixes and dates, the archive row,
+/// a page that failed, and what assistive technology reads of a row.
+///
+/// Supplied by the host as part of `ChromeStrings`; this package ships no
+/// translation. Which date form a row shows (time, weekday, day and month,
+/// full date) is the chat list's rule; how each form reads is here.
+final class ChatListStrings {
+  /// Chat list strings with every member given.
+  const ChatListStrings({
+    required this.draft,
+    required this.you,
+    required this.archivedChats,
+    required this.loadMoreFailed,
+    required this.retry,
+    required this.time,
+    required this.weekday,
+    required this.dayMonth,
+    required this.fullDate,
+    required this.unread,
+    required this.mentioned,
+    required this.markedUnread,
+    required this.pinned,
+    required this.muted,
+    required this.sending,
+    required this.sent,
+    required this.read,
+    required this.failed,
+    required this.photo,
+    required this.video,
+    required this.gif,
+    required this.sticker,
+    required this.file,
+    required this.voice,
+    required this.roundVideo,
+    required this.location,
+    required this.contact,
+    required this.album,
+    required this.photos,
+    required this.media,
+    required this.actions,
+  });
+
+  /// The prefix of an unsent draft, without its colon ("Draft").
+  final String draft;
+
+  /// The prefix of the user's own message in a group, without its colon
+  /// ("You").
+  final String you;
+
+  /// The archive row's title.
+  final String archivedChats;
+
+  /// The row at the list's end when a page did not load.
+  final String loadMoreFailed;
+
+  /// The action that asks the failed page again.
+  final String retry;
+
+  /// A local time of day; [use24h] is the device's setting.
+  final String Function(DateTime local, {required bool use24h}) time;
+
+  /// A local date's day of the week, short ("Mon").
+  final String Function(DateTime local) weekday;
+
+  /// A local date's day and month, short ("Jan 05").
+  final String Function(DateTime local) dayMonth;
+
+  /// A local date with its year ("05.01.25").
+  final String Function(DateTime local) fullDate;
+
+  /// Spoken: [count] unread messages.
+  final String Function(int count) unread;
+
+  /// Spoken: an unread message mentions the user.
+  final String mentioned;
+
+  /// Spoken: the user marked the chat unread.
+  final String markedUnread;
+
+  /// Spoken: the chat is pinned.
+  final String pinned;
+
+  /// Spoken: the chat is muted.
+  final String muted;
+
+  /// Spoken: the user's last message is sending.
+  final String sending;
+
+  /// Spoken: the user's last message is sent, not read yet.
+  final String sent;
+
+  /// Spoken: the user's last message is read.
+  final String read;
+
+  /// Spoken: the user's last message failed to send.
+  final String failed;
+
+  // --- What a preview names a message by -----------------------------------
+  //
+  // A row shows one of these in place of a message's words when it has none
+  // (a caption takes their place), in the media colour.
+
+  /// A photo ("Photo").
+  final String photo;
+
+  /// A video ("Video").
+  final String video;
+
+  /// A GIF ("GIF").
+  final String gif;
+
+  /// A sticker, after the emoji it stands for when known ("Sticker").
+  final String sticker;
+
+  /// A file without a name ("File"); a named one shows its name.
+  final String file;
+
+  /// A voice message ("Voice message").
+  final String voice;
+
+  /// A round video message ("Video message").
+  final String roundVideo;
+
+  /// A location ("Location").
+  final String location;
+
+  /// A contact ("Contact").
+  final String contact;
+
+  /// An album that names no count ("Album").
+  final String album;
+
+  /// An album of [count] photos ("3 photos").
+  final String Function(int count) photos;
+
+  /// An album of [count] items of more than one kind, or of videos
+  /// ("3 media").
+  final String Function(int count) media;
+
+  /// What the user does to whole chats: the actions, the delete's
+  /// question, the notices after.
+  final ChatListActionStrings actions;
+}
+
+/// Strings of the chat list's actions on whole chats (the selection's
+/// header, a chat preview's menu), the delete's question and the notices
+/// they raise.
+///
+/// A sentence that names a chat marks the name with `**` on each side; the
+/// skin draws it bold.
+final class ChatListActionStrings {
+  /// Action strings with every member given.
+  const ChatListActionStrings({
+    required this.markAsRead,
+    required this.markAsUnread,
+    required this.pin,
+    required this.unpin,
+    required this.mute,
+    required this.unmute,
+    required this.archive,
+    required this.unarchive,
+    required this.delete,
+    required this.cancel,
+    required this.clearSelection,
+    required this.deleteChatTitle,
+    required this.deleteChatQuestion,
+    required this.deleteSavedQuestion,
+    required this.alsoDeleteFor,
+    required this.deleteChatButton,
+    required this.leaveGroupTitle,
+    required this.deleteAndLeaveGroupQuestion,
+    required this.leaveChannelTitle,
+    required this.leaveChannelQuestion,
+    required this.leaveChannelButton,
+    required this.deleteChatsTitle,
+    required this.deleteChatsQuestion,
+    required this.deleteForBothSides,
+    required this.chatDeleted,
+    required this.chatsDeleted,
+    required this.leftGroup,
+    required this.leftChannel,
+    required this.undo,
+    required this.notificationsMuted,
+    required this.notificationsMutedFor,
+    required this.notificationsUnmuted,
+    required this.archived,
+    required this.unarchived,
+    required this.pinLimitReached,
+    required this.pinned,
+    required this.unpinned,
+    required this.notifications,
+    required this.muteForHours,
+    required this.muteForDays,
+    required this.muteForever,
+  });
+
+  /// "Mark as read".
+  final String markAsRead;
+
+  /// "Mark as unread".
+  final String markAsUnread;
+
+  /// "Pin".
+  final String pin;
+
+  /// "Unpin".
+  final String unpin;
+
+  /// "Mute".
+  final String mute;
+
+  /// "Unmute".
+  final String unmute;
+
+  /// "Archive".
+  final String archive;
+
+  /// "Unarchive".
+  final String unarchive;
+
+  /// "Delete".
+  final String delete;
+
+  /// "Cancel": the question's dismissing button.
+  final String cancel;
+
+  /// The selection's close, to assistive technology ("Clear selection").
+  final String clearSelection;
+
+  /// The delete question's title for a direct or saved chat
+  /// ("Delete Chat").
+  final String deleteChatTitle;
+
+  /// "Are you sure you want to delete the chat with **name**?"
+  final String Function(String name) deleteChatQuestion;
+
+  /// "Are you sure you want to delete **Saved Messages**?"
+  final String deleteSavedQuestion;
+
+  /// The checkbox that deletes for the other side too ("Also delete for
+  /// name").
+  final String Function(String name) alsoDeleteFor;
+
+  /// The confirming button of a direct, saved or group chat's delete
+  /// ("Delete Chat").
+  final String deleteChatButton;
+
+  /// The question's title for a group ("Leave Group").
+  final String leaveGroupTitle;
+
+  /// "Are you sure you want to delete and leave the group **title**?"
+  final String Function(String title) deleteAndLeaveGroupQuestion;
+
+  /// The question's title for a channel ("Leave Channel").
+  final String leaveChannelTitle;
+
+  /// "Are you sure you want to leave **title**?"
+  final String Function(String title) leaveChannelQuestion;
+
+  /// The confirming button of a channel's leave ("Leave channel").
+  final String leaveChannelButton;
+
+  /// The question's title for several chats ("Delete 3 chats").
+  final String Function(int count) deleteChatsTitle;
+
+  /// "Are you sure you want to delete selected chats?"
+  final String deleteChatsQuestion;
+
+  /// The checkbox of several chats' delete ("Delete for both sides where
+  /// possible").
+  final String deleteForBothSides;
+
+  /// The notice after a chat's delete ("Chat deleted").
+  final String chatDeleted;
+
+  /// The notice after several chats' delete ("Chats deleted.").
+  final String chatsDeleted;
+
+  /// The notice after leaving a group ("You left the group.").
+  final String leftGroup;
+
+  /// The notice after leaving a channel ("You left the channel.").
+  final String leftChannel;
+
+  /// The notices' undo ("Undo").
+  final String undo;
+
+  /// "Notifications muted".
+  final String notificationsMuted;
+
+  /// "Notifications muted for 8 hours": [duration] in words from
+  /// [muteForHours] / [muteForDays]' counts.
+  final String Function(String duration) notificationsMutedFor;
+
+  /// "Notifications unmuted".
+  final String notificationsUnmuted;
+
+  /// The notice after archiving [count] chats ("Chat archived.").
+  final String Function(int count) archived;
+
+  /// The notice after unarchiving [count] chats ("Chat unarchived.").
+  final String Function(int count) unarchived;
+
+  /// "Sorry, you can't pin any more chats to the top."
+  final String pinLimitReached;
+
+  /// The notice after pinning [count] chats ("Chat pinned").
+  final String Function(int count) pinned;
+
+  /// The notice after unpinning [count] chats ("Chat unpinned").
+  final String Function(int count) unpinned;
+
+  /// The mute choices' title ("Notifications").
+  final String notifications;
+
+  /// "Mute for 1 hour" / "Mute for 8 hours"; with `asDuration` the
+  /// duration alone ("8 hours").
+  final String Function(int hours, {bool asDuration}) muteForHours;
+
+  /// "Mute for 2 days"; with `asDuration` the duration alone ("2 days").
+  final String Function(int days, {bool asDuration}) muteForDays;
+
+  /// The choice that mutes for good ("Disable").
+  final String muteForever;
+}

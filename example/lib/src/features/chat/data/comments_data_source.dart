@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/common/environment_specific/asset_t
     as environment_specific;
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_open_window.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/placed_rows.dart';
@@ -85,8 +86,14 @@ class CommentsDataSource extends ChatDataSource
     required this.maxCachedChunks,
     required List<String> tailBodies,
     required List<DemoMediaMessage> tailMedia,
+    List<String> closingBodies = const [],
+    String? closingSender,
   }) {
-    final total = manifest.totalMessages + tailBodies.length + tailMedia.length;
+    final total =
+        manifest.totalMessages +
+        tailBodies.length +
+        tailMedia.length +
+        closingBodies.length;
     _$shipped = total;
     final baseTime = DateTime.now();
     for (var i = 0; i < tailBodies.length; i++) {
@@ -108,6 +115,17 @@ class CommentsDataSource extends ChatDataSource
         time: baseTime,
       );
     }
+    for (var i = 0; i < closingBodies.length; i++) {
+      final id =
+          manifest.totalMessages + tailBodies.length + tailMedia.length + i;
+      _tailOverrides[id] = UserChatMessage(
+        id: id,
+        sender: closingSender ?? manifest.senders[id % manifest.senders.length],
+        createdAt: baseTime,
+        updatedAt: baseTime,
+        content: ChatBodyMarkdown.received(closingBodies[i]),
+      );
+    }
     if (total > 0) {
       seedBoundaries(
         oldestKnownId: 0,
@@ -116,6 +134,41 @@ class CommentsDataSource extends ChatDataSource
         reachedNewest: true,
       );
     }
+  }
+
+  /// The source of one demo chat of the list: [history] over the comments
+  /// of [manifest] (already read), the media messages of [tailMedia] after
+  /// them, then the history's closing messages; a history of the user's own
+  /// ([DemoChatHistory.ownBy]) has no comments, and every message is
+  /// theirs.
+  factory CommentsDataSource.demoChat(
+    CommentsManifest manifest,
+    DemoChatHistory history, {
+    List<DemoMediaMessage> tailMedia = const [],
+    String assetPrefix = 'assets/comments',
+    Duration fetchDelay = const Duration(milliseconds: 120),
+    int maxCachedChunks = 32,
+  }) {
+    final own = history.ownBy;
+    return CommentsDataSource._(
+      manifest: switch (own) {
+        final user? => CommentsManifest._(
+          title: manifest.title,
+          totalMessages: 0,
+          chunkSize: manifest.chunkSize,
+          chunks: const [],
+          senders: [user],
+        ),
+        null => manifest,
+      },
+      assetPrefix: assetPrefix,
+      fetchDelay: fetchDelay,
+      maxCachedChunks: maxCachedChunks,
+      tailBodies: const [],
+      tailMedia: own == null ? tailMedia : history.ownMedia(tailMedia),
+      closingBodies: history.closing,
+      closingSender: own ?? history.closingSender,
+    );
   }
 
   /// Load manifest and return a ready-to-use data source.
@@ -141,6 +194,17 @@ class CommentsDataSource extends ChatDataSource
       tailMedia: tailMedia,
     );
   }
+
+  /// Reads the comments' manifest.
+  static Future<CommentsManifest> readManifest({
+    String assetPrefix = 'assets/comments',
+  }) async => CommentsManifest.fromJson(
+    jsonDecode(await _loadString('$assetPrefix/manifest.json'))
+        as Map<String, Object?>,
+  );
+
+  /// The newest message the source shipped with, or null for none.
+  IChatMessage? get shippedNewest => _tailOverrides[_$shipped - 1];
 
   /// On native — loads from bundled assets via rootBundle.
   /// On web — fetches on demand via HTTP (assets excluded from service worker).
@@ -173,6 +237,11 @@ class CommentsDataSource extends ChatDataSource
   // How many messages the source shipped with: ids below it are its own
   // history, which the server's kept changes apply to.
   late final int _$shipped;
+
+  /// How many messages the source shipped with (its own history, ids
+  /// `0..shippedCount - 1`): the demo server's counter of a chat starts
+  /// after them.
+  int get shippedCount => _$shipped;
 
   HistoryChanges _$history = HistoryChanges();
 

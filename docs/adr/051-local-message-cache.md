@@ -11,6 +11,7 @@ filled again.
 **Status**: Proposed (2026-12-01, offline-first spec ticket O7; the
 migration rules were decided by the maintainer the same day)  
 **Date**: 2026-12-01  
+**Amended**: 2026-12-07 — the cache's tables join the **account cache** with the sync state and the chat summaries, and the catch-up becomes the chat-box tier ([ADR 053](053-account-sync.md)); see the amendment at the end  
 **Relates to**: [ADR 001](001-message-id-scheme.md) / [ADR 002](002-position-model.md)
 (sequential ids per chat, full-chunk fetches, absent marking),
 [ADR 020](020-package-topology.md) (amended below: `message_cache_drift`),
@@ -70,6 +71,10 @@ Holes are kept inverted, as complete spans: the cache answers only for a span
 inside one, so there is no hole arithmetic below the chunk.
 
 ### The drift implementation (`message_cache_drift`)
+
+*Renamed `account_cache_drift` (2026-12-07, ADR 053 ticket S4); see the
+account cache amendment at the end. The names below are the ones of their
+time.*
 
 Three SQLite tables (`cached_messages`, `complete_spans` kept disjoint by
 merging on write, `chat_bounds`), times in microseconds. drift's
@@ -312,3 +317,33 @@ which the package's queries cannot read through); dropping the whole
 database on a failed migration (the key-value values are the app's); a
 version of the cache's tables of its own inside the host's database (a
 second version beside drift's, for tables the host already versions).
+
+## Amendment (2026-12-07): the account cache and the catch-up tier
+
+[ADR 053](053-account-sync.md) (account sync) changes two things here.
+
+- **The disposal group widens.** The cache's tables, the sync state and the
+  chat summaries are one disposable group, the **account cache**. A failed
+  or missing step of any of them, "Clear message cache", or
+  `SyncStore.reset()` drops all three, so a sync cursor never outlives the
+  rows it vouches for. The outbox's journals stay outside it. The package is
+  renamed `account_cache_drift` by the ticket that adds the sync tables
+  (S4), with `MessageCacheMigration` / `MessageCacheDropped` renamed to
+  match.
+- **Landed (S4, 2026-12-07).** `packages/account_cache_drift` ships
+  `account_cache.drift` (the message tables unchanged, plus `sync_state`,
+  one row, and `chat_summaries`, the top message and the draft as versioned
+  JSON), `DriftSyncStore` (one transaction per apply; `reset` empties the
+  group; `messages` is its `DriftMessageCache`), and
+  `AccountCacheMigration` / `AccountCacheDropped`, whose drop takes the
+  whole group. The example's database moved to schema 2, whose step makes
+  the two sync tables inside `AccountCacheMigration.step`; "Clear message
+  cache" resets the whole group; "Shrink database" still trims only the
+  messages (the chat list and the state are small, and a chat cleared there
+  keeps its row in the list).
+- **The catch-up becomes the chat-box tier.** `MessageCatchUp` no longer
+  runs for every cached chat on every reconnect: one account difference
+  covers them. It runs for every cached chat when the account log answers
+  too long, and later for a big chat with its own box (S12). Its cursor
+  table and `changes_since` stay. The open chat's own realtime channel and
+  its reconnect re-read retire when the engine is wired (S9).

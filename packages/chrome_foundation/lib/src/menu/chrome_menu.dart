@@ -5,15 +5,14 @@ import 'package:chrome_foundation/src/menu/chrome_menu_entry.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_fit.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_gesture.dart';
 import 'package:chrome_foundation/src/menu/chrome_menu_look.dart';
-import 'package:chrome_foundation/src/menu/chrome_menu_row.dart';
-import 'package:chrome_foundation/src/menu/chrome_menu_style.dart';
+import 'package:chrome_foundation/src/menu/chrome_menu_pages.dart';
 import 'package:chrome_foundation/src/menu/overlay_back_button_listener.dart';
+import 'package:chrome_foundation/src/motion/chrome_haptics.dart';
 import 'package:chrome_foundation/src/motion/chrome_menu_timing.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
 import 'package:chrome_foundation/src/sheet/chrome_sheet_route.dart'
     show ChromeTextRoot;
 import 'package:chrome_foundation/src/theme/chrome_theme_scope.dart';
-import 'package:chrome_foundation/src/theme/chrome_typography.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/services.dart';
@@ -58,7 +57,7 @@ abstract final class ChromeMenu {
     String? dismissLabel,
   }) {
     final handle = ChromeMenuHandle._();
-    if (byHold) unawaited(_longPressFeedback());
+    if (byHold) unawaited(ChromeHaptics.longPress());
     // A menu closes the keyboard and gives none back (dart-flutter §10.2):
     // nothing keeps a focused field to restore on the menu's pop.
     FocusManager.instance.primaryFocus?.unfocus();
@@ -88,13 +87,6 @@ abstract final class ChromeMenu {
     );
     return handle;
   }
-
-  static Future<void> _longPressFeedback() => switch (defaultTargetPlatform) {
-    TargetPlatform.android ||
-    TargetPlatform.fuchsia => HapticFeedback.vibrate(),
-    TargetPlatform.iOS => HapticFeedback.mediumImpact(),
-    _ => Future<void>.value(),
-  };
 }
 
 /// An open chrome menu: drives the press that opened it, closes it, and says
@@ -204,19 +196,12 @@ final class _MenuSession implements ChromeMenuRowHandle {
     gone: () => scheduleMicrotask(() => dispatch(const ChromeMenuEvent.gone())),
   );
 
-  /// The pages shown: the root's rows first, each page opened on top.
-  final List<({List<ChromeMenuEntry> entries, String? backLabel})> pages = [];
-
-  final ValueNotifier<ChromeMenuHit> marked = ValueNotifier(
-    const ChromeMenuHit.none(),
+  /// The pages and the marked row.
+  late final ChromeMenuPager pager = ChromeMenuPager(
+    entries: entries,
+    style: look.style,
   );
 
-  /// The rows' boxes, for a sliding finger: entry index to its row's key.
-  final Map<int, GlobalKey> rowKeys = {};
-  final GlobalKey backKey = GlobalKey();
-
-  /// The key of the row at [index] of the page shown, made once per page.
-  GlobalKey keyOf(int index) => rowKeys.putIfAbsent(index, GlobalKey.new);
   final GlobalKey<_MenuViewState> view = GlobalKey();
 
   OverlayEntry? _entry;
@@ -224,30 +209,9 @@ final class _MenuSession implements ChromeMenuRowHandle {
 
   ChromeMenuPhase get phase => handle._$phase.value;
 
-  List<ChromeMenuEntry> get page => pages.last.entries;
-
-  /// The look's style for a page of [entries]: a page with no icon (and no
-  /// back row, whose arrow is one) puts its labels at the row's inset, with
-  /// no empty icon slot before them.
-  ChromeMenuStyle styleOf(
-    List<ChromeMenuEntry> entries, {
-    required bool hasBack,
-  }) {
-    final style = look.style;
-    final iconed =
-        hasBack ||
-        entries.any(
-          (entry) => switch (entry) {
-            ChromeMenuAction(:final icon) ||
-            ChromeMenuPage(:final icon) => icon != null,
-            _ => false,
-          },
-        );
-    return iconed ? style : style.copyWith(labelInset: 0);
-  }
+  List<ChromeMenuEntry> get page => pager.page;
 
   void insert(OverlayState overlay) {
-    pages.add((entries: entries, backLabel: null));
     _entry = OverlayEntry(
       builder: (context) => ChromeTextRoot(
         child: Shortcuts(
@@ -293,30 +257,22 @@ final class _MenuSession implements ChromeMenuRowHandle {
       case ChromeMenuEffect$None() || ChromeMenuEffect$Show():
         break;
       case ChromeMenuEffect$Mark(:final hit):
-        marked.value = hit;
+        pager.marked.value = hit;
       case ChromeMenuEffect$Choose(:final row):
-        marked.value = const ChromeMenuHit.none();
+        pager.marked.value = const ChromeMenuHit.none();
         stage._close();
         if (page[row] case ChromeMenuAction(:final onSelected)) onSelected();
         // A row that opened a page takes the menu with it: the page covers
         // the anchor, and a menu closing over it would draw on top.
         if (!anchorShown()) discard();
       case ChromeMenuEffect$OpenPage(:final row):
-        marked.value = const ChromeMenuHit.none();
-        if (page[row] case ChromeMenuPage(:final entries, :final backLabel)) {
-          pages.add((entries: entries, backLabel: backLabel));
-          rowKeys.clear();
-          view.currentState?.paged(forward: true);
-        }
+        pager.marked.value = const ChromeMenuHit.none();
+        if (pager.push(row)) view.currentState?.paged(forward: true);
       case ChromeMenuEffect$ClosePage():
-        marked.value = const ChromeMenuHit.none();
-        if (pages.length > 1) {
-          pages.removeLast();
-          rowKeys.clear();
-          view.currentState?.paged(forward: false);
-        }
+        pager.marked.value = const ChromeMenuHit.none();
+        if (pager.pop()) view.currentState?.paged(forward: false);
       case ChromeMenuEffect$Close():
-        marked.value = const ChromeMenuHit.none();
+        pager.marked.value = const ChromeMenuHit.none();
         stage._close();
     }
     if (step.phase case ChromeMenuPhase$Closed()) discard();
@@ -326,11 +282,10 @@ final class _MenuSession implements ChromeMenuRowHandle {
   /// finger's mark is dropped first: the row it marked may have moved.
   void replaceRoot(List<ChromeMenuEntry> entries) {
     if (handle._closed.isCompleted || stage.closing) return;
-    if (pages.length == 1) {
+    if (pager.pages.length == 1) {
       dispatch(const ChromeMenuEvent.slide(ChromeMenuHit.none()));
-      rowKeys.clear();
     }
-    pages[0] = (entries: entries, backLabel: null);
+    pager.replaceRoot(entries);
     view.currentState?._relayout();
   }
 
@@ -354,27 +309,7 @@ final class _MenuSession implements ChromeMenuRowHandle {
 
   /// What lies under [global]: a row of the page shown, its back row, or
   /// nothing.
-  ChromeMenuHit hitAt(Offset global) {
-    bool contains(GlobalKey key) {
-      final box = key.currentContext?.findRenderObject();
-      if (box is! RenderBox || !box.hasSize || !box.attached) return false;
-      return (Offset.zero & box.size).contains(box.globalToLocal(global));
-    }
-
-    if (pages.length > 1 && contains(backKey)) {
-      return const ChromeMenuHit.back();
-    }
-    for (final MapEntry(key: index, value: key) in rowKeys.entries) {
-      if (index >= page.length || !contains(key)) continue;
-      final entry = page[index];
-      if (!entry.isChoosable) return const ChromeMenuHit.none();
-      return switch (entry) {
-        ChromeMenuPage() => ChromeMenuHit.page(index),
-        _ => ChromeMenuHit.action(index),
-      };
-    }
-    return const ChromeMenuHit.none();
-  }
+  ChromeMenuHit hitAt(Offset global) => pager.hitAt(global);
 
   void pointerDown(PointerDownEvent event) {
     final since = _sinceOpen?.elapsed ?? Duration.zero;
@@ -520,7 +455,7 @@ class _MenuViewState extends State<_MenuView> with TickerProviderStateMixin {
           math.max(viewPadding.bottom, keyboard) -
           style.screenMargin,
     );
-    final size = _sizeOf(context, session.pages.last, bounds.width);
+    final size = session.pager.sizeOf(context, bounds.width);
     final fitted = ChromeMenuFit.place(
       anchor: session.anchor,
       size: size,
@@ -536,8 +471,10 @@ class _MenuViewState extends State<_MenuView> with TickerProviderStateMixin {
     session.stage._place(rect, fitted.side);
 
     final colors = look.colorsOf(ChromeThemeScope.paletteOf(context));
-    final rows = _PageRows(
-      session: session,
+    final rows = ChromeMenuPageRows(
+      pager: session.pager,
+      handle: session,
+      onTap: session.tap,
       colors: colors,
       height: rect.height,
       width: fitted.rect.width,
@@ -567,7 +504,7 @@ class _MenuViewState extends State<_MenuView> with TickerProviderStateMixin {
               child: look.buildMenu(
                 context,
                 session.stage,
-                _RowsScope(colors: colors, child: rows),
+                ChromeMenuRowsScope(colors: colors, child: rows),
               ),
             ),
           ],
@@ -575,258 +512,6 @@ class _MenuViewState extends State<_MenuView> with TickerProviderStateMixin {
       ),
     );
   }
-
-  // The page's natural size: the widest row (at least the style's width, at
-  // most the room) by the rows' heights.
-  Size _sizeOf(
-    BuildContext context,
-    ({List<ChromeMenuEntry> entries, String? backLabel}) page,
-    double maxWidth,
-  ) {
-    final style = _session.styleOf(
-      page.entries,
-      hasBack: page.backLabel != null,
-    );
-    final textStyle = ChromeTypography.of(
-      context,
-    ).copyWith(fontSize: style.fontSize);
-    final scaler = MediaQuery.textScalerOf(context);
-    final direction = Directionality.of(context);
-    double labelWidth(String label, {double? fontSize}) {
-      final painter = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: fontSize == null
-              ? textStyle
-              : textStyle.copyWith(fontSize: fontSize),
-        ),
-        textDirection: direction,
-        textScaler: scaler,
-        maxLines: 1,
-      )..layout();
-      final width = painter.width;
-      painter.dispose();
-      return width;
-    }
-
-    final rowExtra = style.rowInset * 2 + style.labelInset;
-    var width = style.minWidth;
-    var height = style.verticalPadding * 2;
-    if (page.backLabel case final back?) {
-      width = math.max(width, rowExtra + labelWidth(back));
-      height += style.rowHeight;
-    }
-    for (final entry in page.entries) {
-      switch (entry) {
-        case ChromeMenuAction(:final label, :final checked, :final detail):
-          final check = checked == null ? 0 : style.checkSize + 8;
-          final after = detail == null
-              ? 0
-              : style.detailGap +
-                    labelWidth(detail, fontSize: style.detailFontSize);
-          width = math.max(width, rowExtra + labelWidth(label) + after + check);
-          height += style.rowHeight;
-        case ChromeMenuPage(:final label, :final trailing):
-          final end = trailing == null ? 0 : style.checkSize * 2;
-          width = math.max(width, rowExtra + labelWidth(label) + end);
-          height += style.rowHeight;
-        case ChromeMenuGap():
-          height += style.gapHeight;
-        case ChromeMenuSubheader():
-          height += style.subheaderHeight;
-        case ChromeMenuCustom(height: final rowHeight, :final minWidth):
-          width = math.max(width, minWidth ?? 0);
-          height += rowHeight;
-      }
-    }
-    return Size(
-      math.min(math.min(width.ceilToDouble(), style.maxWidth), maxWidth),
-      height,
-    );
-  }
-}
-
-/// The colours of the rows of the menu around a context, for a custom row.
-class _RowsScope extends InheritedWidget {
-  const _RowsScope({required this.colors, required super.child});
-
-  final ChromeMenuColors colors;
-
-  @override
-  bool updateShouldNotify(_RowsScope oldWidget) => oldWidget.colors != colors;
-}
-
-/// The colours of the menu a custom row is drawn in.
-abstract final class ChromeMenuScope {
-  /// The row colours of the menu around [context], or null outside one.
-  static ChromeMenuColors? colorsOf(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<_RowsScope>()?.colors;
-}
-
-// The rows of the page shown, which slide in from the side a page opens on.
-class _PageRows extends StatelessWidget {
-  const _PageRows({
-    required this.session,
-    required this.colors,
-    required this.height,
-    required this.width,
-    required this.slide,
-  });
-
-  final _MenuSession session;
-  final ChromeMenuColors colors;
-  final double height;
-  final double width;
-
-  /// How far the rows are from their place, as a fraction of the width
-  /// (positive: coming in from the end).
-  final double slide;
-
-  @override
-  Widget build(BuildContext context) {
-    final page = session.pages.last;
-    final style = session.styleOf(
-      page.entries,
-      hasBack: page.backLabel != null,
-    );
-    final entries = page.entries;
-    final rows = <Widget>[
-      if (page.backLabel case final back?)
-        KeyedSubtree(
-          key: session.backKey,
-          child: ChromeMenuRow(
-            key: const ValueKey('chrome-menu-back'),
-            label: back,
-            icon: const _BackGlyph(),
-            style: style,
-            colors: colors,
-            hit: const ChromeMenuHit.back(),
-            marked: session.marked,
-            onTap: () => session.tap(const ChromeMenuHit.back()),
-          ),
-        ),
-      for (var i = 0; i < entries.length; i++)
-        switch (entries[i]) {
-          final ChromeMenuAction action => KeyedSubtree(
-            key: session.keyOf(i),
-            child: ChromeMenuRow.action(
-              action,
-              style: style,
-              colors: colors,
-              hit: ChromeMenuHit.action(i),
-              marked: session.marked,
-              onTap: () => session.tap(ChromeMenuHit.action(i)),
-            ),
-          ),
-          final ChromeMenuPage pageRow => KeyedSubtree(
-            key: session.keyOf(i),
-            child: ChromeMenuRow.page(
-              pageRow,
-              style: style,
-              colors: colors,
-              hit: ChromeMenuHit.page(i),
-              marked: session.marked,
-              onTap: () => session.tap(ChromeMenuHit.page(i)),
-            ),
-          ),
-          ChromeMenuGap() => SizedBox(
-            height: style.gapHeight,
-            child: ColoredBox(color: colors.gap),
-          ),
-          ChromeMenuSubheader(:final label) => SizedBox(
-            height: style.subheaderHeight,
-            child: Padding(
-              padding: EdgeInsetsDirectional.only(
-                start: style.rowInset,
-                end: style.rowInset,
-              ),
-              child: Align(
-                alignment: AlignmentDirectional.centerStart,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: ChromeTypography.of(context).copyWith(
-                    fontSize: style.subheaderFontSize,
-                    color: colors.muted,
-                  ),
-                ),
-              ),
-            ),
-          ),
-          ChromeMenuCustom(:final builder, height: final rowHeight) =>
-            KeyedSubtree(
-              key: session.keyOf(i),
-              child: SizedBox(
-                height: rowHeight,
-                child: Builder(builder: (context) => builder(context, session)),
-              ),
-            ),
-        },
-    ];
-    final column = SizedBox(
-      height: height,
-      child: SingleChildScrollView(
-        padding: EdgeInsets.symmetric(vertical: style.verticalPadding),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: rows,
-        ),
-      ),
-    );
-    if (slide == 0) return column;
-    return FractionalTranslation(
-      translation: Offset(
-        Directionality.of(context) == TextDirection.rtl ? -slide : slide,
-        0,
-      ),
-      child: Opacity(opacity: (1 - slide.abs()).clamp(0.0, 1.0), child: column),
-    );
-  }
-}
-
-class _BackGlyph extends StatelessWidget {
-  const _BackGlyph();
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = IconTheme.of(context);
-    return CustomPaint(
-      size: Size.square(theme.size ?? 24),
-      painter: _BackArrowPainter(theme.color ?? const Color(0xFF000000)),
-    );
-  }
-}
-
-class _BackArrowPainter extends CustomPainter {
-  const _BackArrowPainter(this.color);
-
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final s = size.width / 24;
-    final paint = Paint()
-      ..color = color
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 2 * s
-      ..strokeCap = StrokeCap.round
-      ..strokeJoin = StrokeJoin.round;
-    canvas
-      ..drawLine(Offset(5 * s, 12 * s), Offset(19 * s, 12 * s), paint)
-      ..drawPath(
-        Path()
-          ..moveTo(11 * s, 6 * s)
-          ..lineTo(5 * s, 12 * s)
-          ..lineTo(11 * s, 18 * s),
-        paint,
-      );
-  }
-
-  @override
-  bool shouldRepaint(_BackArrowPainter oldDelegate) =>
-      oldDelegate.color != color;
 }
 
 // --- The anchor ----------------------------------------------------------------

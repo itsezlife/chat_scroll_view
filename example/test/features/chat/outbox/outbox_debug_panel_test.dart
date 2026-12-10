@@ -193,6 +193,38 @@ void main() {
     expect(reported(), ['cutNetwork', 'systemInterruption', 'killIn3s']);
   });
 
+  testWidgets('the silent-server switch flips the switch the connection '
+      'reads, reported, a burst of taps acting once', (tester) async {
+    final silent = ValueNotifier(false);
+    addTearDown(silent.dispose);
+    actions.dispose();
+    actions = OutboxDebugActions(
+      engine: engine,
+      serverSilent: silent,
+      exit: () => exits++,
+    );
+    await open(tester);
+
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(find.byKey(OutboxDebugPanel.silentKey));
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(silent.value, isTrue);
+    await tester.pump(OutboxDebugActions.guardWindow);
+    await tester.tap(find.byKey(OutboxDebugPanel.silentKey));
+    await tester.pump();
+    expect(silent.value, isFalse);
+    expect(reported(), ['silenceServer', 'wakeServer']);
+    await tester.pump(OutboxDebugActions.guardWindow);
+  });
+
+  testWidgets('without the switch the panel shows no silent-server row', (
+    tester,
+  ) async {
+    await open(tester);
+    expect(find.byKey(OutboxDebugPanel.silentKey), findsNothing);
+  });
+
   testWidgets('a burst of taps on an action acts once', (tester) async {
     await open(tester);
 

@@ -1,3 +1,5 @@
+import 'package:account_cache_drift/account_cache_drift.dart'
+    show DriftSyncStore;
 import 'package:chat_composer/chat_composer.dart' show ComposerView;
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
@@ -14,21 +16,26 @@ import 'package:chat_scroll_view_example/src/feature/initialization/dependencies
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/showcase_bodies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart'
     show AttachPicker;
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_chat_theme.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_markdown_theme.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/unread_separator.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show BackdropSnapshotSource, GlassSource, SurfaceKeyboardObserver;
+import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:flutter/material.dart';
 import 'package:mpx_ui/mpx_ui.dart'
     show ViewerBackdropScope, ViewerBackdropZoom;
@@ -84,9 +91,9 @@ class ChatDemoApp extends StatefulWidget {
   final ChatDataSourceLoader? chatDataSourceLoader;
 
   /// Replaces the bundled message source with one made over the app's
-  /// [Dependencies] (the backend chat, over the message cache), when
-  /// [chatDataSourceLoader] is null.
-  final ChatDataSourceLoader Function(Dependencies dependencies)?
+  /// [Dependencies] for the chat a row opens (the backend's chat by its
+  /// id, over the message cache), when [chatDataSourceLoader] is null.
+  final ChatDataSourceLoader Function(Dependencies dependencies, String chatId)?
   chatDataSourceFor;
 
   /// The soft keyboard's readings and commands; a test passes a fake.
@@ -166,7 +173,16 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       final backed = ViewerBackdropScope(
         child: MouseBackButton(child: BackdropSnapshotSource(child: app)),
       );
-      return DemoConfig.scrollLab ? ScrollLabOverlay(child: backed) : backed;
+      // Which chat is the user's saved one, told once above the navigator:
+      // every chat's avatar (its row, its header, its preview, a question
+      // about it) and the list's actions read it from here.
+      final identified = ChatIdentityScope(
+        isSaved: ChatListScreen.isSavedChat,
+        child: backed,
+      );
+      return DemoConfig.scrollLab
+          ? ScrollLabOverlay(child: identified)
+          : identified;
     },
     navigatorObservers: [_overlays, _keyboard],
     debugShowCheckedModeBanner: false,
@@ -178,13 +194,32 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       child: switch (widget.start) {
         DemoStart.chat => _chat(context),
         DemoStart.chatList => ChatListScreen(
+          chatList: _dependencies.accountSync?.chatList,
+          localChanges: _dependencies.accountSync?.localChanges,
+          unsentStatusOf: _dependencies.outbox.unsentStatusOf,
+          unsentTops: () => _dependencies.outbox.unsentTops,
+          unsentWasSent: _dependencies.outbox.lastUnsentWasSent,
+          unsentChanges: _dependencies.outbox.unsentChanges,
+          // The chat list's commands go through the outbox's action log
+          // to the account's server (the demo log, or the backend's RPCs).
+          actionLog: ChatListActionLog(
+            actions: _dependencies.outbox.actions,
+            addSettledListener: _dependencies.outbox.addActionSettledListener,
+            removeSettledListener:
+                _dependencies.outbox.removeActionSettledListener,
+          ),
+          // One peek at a time across the app, under its one blur
+          // setting: the panel's content preview and the chat preview.
+          peeks: _dependencies.previews,
           connection: _dependencies.connection.status,
           settings: () => SettingsPage.route(
             largeEmoji: _dependencies.largeEmoji,
             messageCorners: _dependencies.messageCorners,
             clipboard: _dependencies.clipboard,
             journal: _dependencies.journal,
-            clearMessageCache: _dependencies.messageCache.clear,
+            // The whole account cache goes together: messages, chat list
+            // and sync state.
+            clearMessageCache: DriftSyncStore(_dependencies.database).reset,
           ),
           chat: (context, entry) => _chat(
             context,
@@ -192,35 +227,55 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             title: entry.title,
             chatId: entry.id,
             rights: entry.rights,
-            avatarColor: entry.color,
           ),
         ),
       },
     ),
   );
 
+  // The chat opened straight away (`START_AT=chat`): the backend's demo
+  // chat under its account sync id, else the demo's own.
+  static String get _startChatId => DemoConfig.chatSource == 'backend'
+      ? BackendChatDataSource.cacheIdOf(DemoConfig.demoChatId).value
+      : 'chat';
+
   Widget _chat(
     BuildContext context, {
     ChatKind kind = ChatKind.standard,
     String title = 'Chat',
-    String chatId = 'chat',
+    String? chatId,
     DemoChatRights? rights,
-    Color? avatarColor,
   }) => ViewerBackdropZoom(
     child: WidgetChatScreen(
       dependencies: _dependencies,
       dataSourceLoader:
           widget.chatDataSourceLoader ??
-          widget.chatDataSourceFor?.call(_dependencies),
+          widget.chatDataSourceFor?.call(
+            _dependencies,
+            chatId ?? _startChatId,
+          ) ??
+          _demoChatLoader(chatId),
       softKeyboard: widget.softKeyboard,
       presentationPolicy: widget.presentationPolicy,
       kind: kind,
       title: title,
-      chatId: chatId,
+      chatId: chatId ?? _startChatId,
       rights: rights,
-      avatarColor: avatarColor ?? WidgetChatScreen.defaultAvatarColor,
       attachPicker: widget.attachPicker,
     ),
+  );
+}
+
+// The history of a demo chat of the list ([DemoChatHistory]): its own
+// closing messages after the shared comments and media, Saved Messages the
+// user's own. Null for the demo's lone chat, which keeps the screen's own
+// loader.
+ChatDataSourceLoader? _demoChatLoader(String? chatId) {
+  if (chatId == null || chatId == 'chat') return null;
+  return () async => CommentsDataSource.demoChat(
+    await CommentsDataSource.readManifest(),
+    DemoChatHistory.of(chatId, user: DemoOutbox.defaultSender),
+    tailMedia: DemoMediaMessages.all,
   );
 }
 
@@ -253,12 +308,24 @@ Future<ChatDataSource> _loadCommentsWithShowcase() => CommentsDataSource.load(
   tailMedia: DemoMediaMessages.all,
 );
 
-// The demo backend's chat, over the client its initialization step started
-// (only with CHAT_SOURCE=backend), served from the message cache first and
-// brought up to date by each catch-up after a reconnect.
-ChatDataSourceLoader _loadBackend(Dependencies dependencies) =>
-    () => BackendChatDataSource.connect(
-      client: Supabase.instance.client,
-      cache: dependencies.messageCache,
-      catchUp: dependencies.messageCatchUp,
-    );
+// The demo backend's chat [chatId] (`backend.<id>`; the demo chat for any
+// other), over the client its initialization step started (only with
+// CHAT_SOURCE=backend), served from the message cache first and kept
+// current by account sync. It sends and reads as the session's user, which
+// it waits for (signed in and joined on the first launch).
+ChatDataSourceLoader _loadBackend(Dependencies dependencies, String chatId) =>
+    () async {
+      final backend = dependencies.backendSync;
+      return BackendChatDataSource.connect(
+        client: Supabase.instance.client,
+        chatId: BackendChatDataSource.chatIdOfCache(CachedChatId(chatId)),
+        userId: switch (backend) {
+          final backend? => await backend.session.userId(),
+          null => 1,
+        },
+        cache: dependencies.messageCache,
+        sync: dependencies.accountSync?.engine,
+        catchUp: dependencies.accountSync?.chatBoxes,
+        transport: backend?.transport,
+      );
+    };

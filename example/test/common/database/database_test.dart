@@ -1,12 +1,12 @@
 import 'dart:io';
 
+import 'package:account_cache_drift/account_cache_drift.dart';
 import 'package:chat_scroll_view_example/src/common/database/database.dart';
 import 'package:chat_scroll_view_example/src/common/database/platform/database.dart';
 import 'package:content_model/testing.dart';
 import 'package:drift/drift.dart' show driftRuntimeOptions;
 import 'package:drift/native.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:message_cache_drift/message_cache_drift.dart';
 
 void main() {
   setUpAll(() => driftRuntimeOptions.dontWarnAboutMultipleDatabases = true);
@@ -36,6 +36,16 @@ void main() {
       databases[cache] = database;
       return cache;
     }, close: (cache) => databases[cache]!.close());
+  });
+
+  group('the account cache\'s sync store over the app database', () {
+    final databases = Expando<Database>();
+    SyncStoreContract.run(() {
+      final database = Database.memory();
+      final store = DriftSyncStore(database);
+      databases[store] = database;
+      return store;
+    }, close: (store) => databases[store]!.close());
   });
 
   group('the key-value values', () {

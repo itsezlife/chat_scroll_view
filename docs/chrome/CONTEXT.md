@@ -49,6 +49,26 @@ _Avoid_: Reading back the onscreen target for each surface
 The backdrop under a surface that comes up over the whole window: an optional blurred, toned still of the window taken just before the surface first paints, under a dim fill. A press outside the surface and back close it; it fades in and out and can be cancelled; it owns its stills and disposes them. Presets per platform say whether there is a still, how it is blurred and toned, and how dark the dim is. The still is an opaque picture of the whole window, so nothing beneath needs to hold still. The dim and the still may fade on separate clocks, and an outside press closes on contact or on lift as the preset says. Under a reduce-transparency setting it keeps the dim only. It may also give the surfaces on it (a menu, a tab pill) a toned still to frost.
 _Avoid_: A full-window live blur filter; a backdrop each overlay builds for itself; a still that holds the surface it is under
 
+**Peek**:
+A source held under a finger (a chat in the list, a sticker cell) shown large over the window on a chrome scrim, perhaps with a menu beside it, until it closes, a row is chosen or it expands. One gesture policy for every site; the look is a frame (the card, or a site's own) with its motion preset.
+_Avoid_: Preview fragment, popup, a route for the preview
+
+**Peek session**:
+One peek from its hold to its going: the phase in the policy's table, the overlay entry, the scrim, the clocks, the menu timer and the wait for the content. One at a time per peek controller.
+_Avoid_: Preview controller (the controller is the host's handle across sessions)
+
+**Pinned peek**:
+A peek that stays after the finger lifts, taking taps: its menu rows, a tap on its content, a press outside, back.
+_Avoid_: Sticky preview
+
+**Expand**:
+A peek turning into the full screen it previews (the chat opened in place), from a tap on a pinned card or a pull past the threshold of a passive one. The content stops being a preview when the expand is over.
+_Avoid_: Open (an open starts from the list, not from a peek)
+
+**Chat preview**:
+The peek of a chat from the chat list: the chat read-only in a card (no composer, a simple header, no read marks), the chat's actions under it.
+_Avoid_: Chat peek window, quick look
+
 **Width class**:
 How wide the window is, in three live classes a web policy reads for layout and presentation: compact (up to 600 logical pixels), medium (601 to 925), expanded (over 925). It changes as the window resizes. A host option counts a landscape phone (up to 950 wide and 450 high) as compact; it is off by default.
 _Avoid_: Reading the platform for layout on the web; a device type (phone, tablet) where a width is meant

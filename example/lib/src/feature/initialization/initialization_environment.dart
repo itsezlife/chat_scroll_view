@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring
 import 'package:content_model/content_model.dart'
     show KeyValueStore, RichClipboard;
 import 'package:emoji_data/emoji_data.dart' show EmojiAssetLoader;
+import 'package:flutter/widgets.dart' show WidgetsBinding;
 import 'package:glyph_atlas/glyph_atlas.dart'
     show GlyphArtVersionSource, GlyphCacheStore;
 import 'package:http/http.dart' as http;
@@ -55,10 +56,16 @@ final class InitializationEnvironment {
     this.deviceSignals,
     this.outboxTransfers,
     this.peerReadDelay = DemoChatServer.peerReadDelay,
+    this.accountSync = true,
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,
     this.mediaLibrary,
+    this.firstFrame = firstFrameRasterized,
   });
+
+  /// The process's first frame, rasterized: the binding's.
+  static Future<void> firstFrameRasterized() =>
+      WidgetsBinding.instance.waitUntilFirstFrameRasterized;
 
   /// Whether this run is the process's start, and so installs what is the
   /// process's alone: the error routing, the listener error policy, the
@@ -137,6 +144,13 @@ final class InitializationEnvironment {
   /// reads it on purpose (`DemoChatServer.markRead`).
   final Duration? peerReadDelay;
 
+  /// Whether the demo chats follow account sync: the demo server's update
+  /// log, the sync engine over the app database's account cache, and the
+  /// chat list it keeps. Off, the demo chats hear the server's deliveries
+  /// directly and the connection acts its catch-up, as before account
+  /// sync; a test that does not exercise sync leaves it off.
+  final bool accountSync;
+
   /// Makes the media saver over the engine's tracked transfers (none when
   /// [outboxTransfers] stands in for the engine).
   final MediaSaverStarter startSaver;
@@ -148,4 +162,10 @@ final class InitializationEnvironment {
   /// Makes the device library on its first use: the platform's (Android and
   /// iOS) unless given.
   final MediaLibrary? Function()? mediaLibrary;
+
+  /// When the first frame is out: the work started to run after it (the
+  /// journal's restore, the database's shrink, the panel's collections)
+  /// waits for this. Null runs that work at once, as a test does, which
+  /// pumps no frame of the app.
+  final Future<void> Function()? firstFrame;
 }

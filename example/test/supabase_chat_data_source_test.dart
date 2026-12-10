@@ -1,13 +1,8 @@
-// ignore_for_file: implementation_imports
-import 'package:chat_scroll_view/src/chat_scroll/chat_scroll_common.dart';
-import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_transport.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
-
-String? _userContent(IChatMessage? message) => switch (message) {
-  UserChatMessage(:final content) => content,
-  _ => null,
-};
 
 void main() {
   group('BackendChatDataSource (Supabase)', () {
@@ -264,25 +259,23 @@ void main() {
       source.dispose();
     });
 
-    test('markRead invokes update_read_state with this '
+    test('markRead calls read_history as the signed-in user, with this '
         "client's write tag", () async {
+      final transport = _RpcTransport();
       final source = BackendChatDataSource.forTest(
         writeTag: 'client-a',
-        invoke: (name, body) async {
-          expect(name, 'update_read_state');
-          expect(body['last_read_message_id'], 10004);
-          expect(body['write_tag'], 'client-a');
-          return {
-            'chat_id': 1,
-            'user_id': 1,
-            'last_read_message_id': 10004,
-            'write_tag': 'client-a',
-            'updated_at': 1710000001,
-          };
-        },
+        transport: transport,
+        invoke: (name, _) async => fail('unexpected $name'),
       );
 
       expect(await source.markRead(10004), isA<BackendActionAnswer$Applied>());
+      final (name, params) = transport.calls.single;
+      expect(name, 'read_history');
+      expect(params, {
+        'p_chat_id': 1,
+        'p_max_id': 10004,
+        'p_write_tag': 'client-a',
+      });
 
       source.dispose();
     });
@@ -302,106 +295,127 @@ void main() {
       b.dispose();
     });
 
-    group('realtime read state', () {
-      Map<String, Object?> row({
-        int chatId = 1,
-        int userId = 1,
-        int? lastRead = 10004,
-        String? writeTag,
-      }) => {
-        'chat_id': chatId,
-        'user_id': userId,
-        'last_read_message_id': lastRead,
-        'write_tag': writeTag,
-        'updated_at': '2026-09-28T00:00:00+00:00',
-      };
+    group('account sync', () {
+      const chat = CachedChatId('backend.1');
+      late FakeSyncSource server;
+      late SyncEngine engine;
 
-      ({BackendChatDataSource source, List<void> heard}) open() {
-        final source = BackendChatDataSource.forTest(
-          writeTag: 'client-a',
-          invoke: (name, _) async => fail('unexpected $name'),
+      setUp(() async {
+        server = FakeSyncSource();
+        engine = SyncEngine(source: server, store: FakeSyncStore())..launched();
+        await pumpEventQueue();
+      });
+      tearDown(() => engine.dispose());
+
+      Future<({BackendChatDataSource source, List<String> heard})>
+      open() async {
+        final source = await BackendChatDataSource.connectForTest(
+          (name, _) async => switch (name) {
+            'load_chat' => {
+              'chat': {
+                'last_message': {'id': 10004},
+              },
+            },
+            _ => fail('unexpected $name'),
+          },
+          transport: _RpcTransport(),
+          sync: engine,
         );
-        final heard = <void>[];
-        source.readElsewhere.addListener(() => heard.add(null));
+        final heard = <String>[];
+        source.readElsewhere.addListener(() => heard.add('read elsewhere'));
+        source.historyStale.addListener(() => heard.add('stale'));
         return (source: source, heard: heard);
       }
 
-      test('a change written by another client is a read elsewhere, '
-          'whatever its read id', () {
-        final (:source, :heard) = open();
+      Future<void> commit(SyncUpdate update) async {
+        server.append([update]);
+        await pumpEventQueue();
+      }
 
-        source
-          ..applyRealtimeReadStateForTest(row(writeTag: 'client-b'))
-          ..applyRealtimeReadStateForTest(
-            row(writeTag: 'client-b', lastRead: 5),
-          );
+      test('a read mark above the ones this client sent is a read '
+          'elsewhere', () async {
+        final (:source, :heard) = await open();
+        addTearDown(source.dispose);
 
-        expect(heard, hasLength(2));
-        source.dispose();
+        await commit(
+          const SyncUpdate.readInbox(chat, maxId: 10004, stillUnread: 0),
+        );
+
+        expect(heard, ['read elsewhere']);
       });
 
-      test("an echo of this client's own write is ignored", () {
-        final (:source, :heard) = open();
+      test("this client's own read mark coming back is not", () async {
+        final (:source, :heard) = await open();
+        addTearDown(source.dispose);
+        await source.markRead(10004);
 
-        source.applyRealtimeReadStateForTest(row(writeTag: 'client-a'));
+        await commit(
+          const SyncUpdate.readInbox(chat, maxId: 10003, stillUnread: 1),
+        );
+        await commit(
+          const SyncUpdate.readInbox(chat, maxId: 10004, stillUnread: 0),
+        );
 
         expect(heard, isEmpty);
-        source.dispose();
       });
 
-      test('an untagged change, such as a server cursor retreat, is a read '
-          'elsewhere', () {
-        final (:source, :heard) = open();
+      test('a history too long to list is stale', () async {
+        final (:source, :heard) = await open();
+        addTearDown(source.dispose);
 
-        source.applyRealtimeReadStateForTest(row(lastRead: null));
+        await commit(const SyncUpdate.chatTooLong(chat));
 
-        expect(heard, hasLength(1));
-        source.dispose();
+        expect(heard, ['stale']);
       });
 
-      test('changes for another chat or user are ignored', () {
-        final (:source, :heard) = open();
+      test("another chat's changes are not this chat's", () async {
+        final (:source, :heard) = await open();
+        addTearDown(source.dispose);
 
-        source
-          ..applyRealtimeReadStateForTest(row(chatId: 2, writeTag: 'b'))
-          ..applyRealtimeReadStateForTest(row(userId: 2, writeTag: 'b'))
-          ..applyRealtimeReadStateForTest(const {});
+        await commit(
+          const SyncUpdate.readInbox(
+            CachedChatId('backend.2'),
+            maxId: 9,
+            stillUnread: 0,
+          ),
+        );
 
         expect(heard, isEmpty);
-        source.dispose();
       });
 
-      test('readElsewhere is silent after dispose', () {
-        final (:source, :heard) = open();
+      test('silent after dispose', () async {
+        final (:source, :heard) = await open();
+        source.dispose();
 
-        source
-          ..dispose()
-          ..applyRealtimeReadStateForTest(row(writeTag: 'client-b'));
+        await commit(
+          const SyncUpdate.readInbox(chat, maxId: 10004, stillUnread: 0),
+        );
 
         expect(heard, isEmpty);
       });
     });
 
-    test('a read-state error is a refusal with its slug', () async {
+    test('a read mark refused is a refusal with its slug; one not heard is '
+        'unreachable', () async {
+      final transport = _RpcTransport();
       final source = BackendChatDataSource.forTest(
-        invoke: (name, _) async => {
-          'error': {
-            'code': 404,
-            'slug': 'message_not_found',
-            'message': 'missing',
-            'retry_after_ms': 0,
-            'extra': null,
-          },
-        },
+        transport: transport,
+        invoke: (name, _) async => fail('unexpected $name'),
       );
 
+      transport.failure = const BackendRefused('forbidden');
       expect(
         await source.markRead(9999),
         isA<BackendActionAnswer$Refused>().having(
           (answer) => answer.slug,
           'slug',
-          'message_not_found',
+          'forbidden',
         ),
+      );
+      transport.failure = const BackendUnreachable();
+      expect(
+        await source.markRead(9999),
+        isA<BackendActionAnswer$Unreachable>(),
       );
 
       source.dispose();
@@ -620,60 +634,48 @@ void main() {
         },
       );
     }
-
-    test('realtime INSERT updates message and newest boundary', () async {
-      final source =
-          BackendChatDataSource.forTest(
-              invoke: (name, _) async => fail('unexpected $name'),
-            )
-            ..seedBoundaries(newestKnownId: 10004, reachedNewest: true)
-            ..applyRealtimeInsertForTest({
-              'id': 10006,
-              'chat_id': 1,
-              'sender_id': 2,
-              'created_at': 1583108356,
-              'updated_at': 1583108356,
-              'kind': 0,
-              'flags': 0,
-              'reply_to_id': null,
-              'content': 'from peer',
-              'rich_content': null,
-              'extra': {'legacy_sender': 'bob'},
-            });
-
-      expect(_userContent(source.getMessage(10006)), 'from peer');
-      expect(source.newestKnownId, 10006);
-
-      source.dispose();
-    });
-
-    test("the realtime echo of a message still sending is the outbox's, "
-        'not inserted; once sent, it upserts', () async {
-      var pending = true;
-      final source =
-          BackendChatDataSource.forTest(
-              invoke: (name, _) async => fail('unexpected $name'),
-            )
-            ..seedBoundaries(newestKnownId: 10004, reachedNewest: true)
-            ..isPendingSend = (id) => pending && id == 'cm1';
-
-      source.applyRealtimeInsertForTest(
-        messageJson('once', clientMessageId: 'cm1'),
-      );
-      expect(source.getMessage(10005), isNull);
-
-      pending = false;
-      source.applyRealtimeInsertForTest(
-        messageJson('once', clientMessageId: 'cm1'),
-      );
-      expect(_userContent(source.getMessage(10005)), 'once');
-
-      source.dispose();
-    });
   });
 }
 
 /// A transport error of the client's own, as a closed socket throws.
 final class _SocketClosed implements Exception {
   const _SocketClosed();
+}
+
+/// The calls [BackendChatDataSource.markRead] makes as the user, recorded;
+/// [failure] thrown instead of answering when set.
+final class _RpcTransport implements BackendTransport {
+  final List<(String, Map<String, Object?>)> calls = [];
+  Exception? failure;
+
+  @override
+  bool get signedIn => true;
+
+  @override
+  Future<void> signInAnonymously() async {}
+
+  @override
+  Future<bool> probe() async => true;
+
+  @override
+  Future<Object?> rpc(String function, Map<String, Object?> params) async {
+    calls.add((function, params));
+    if (failure case final failure?) throw failure;
+    return const <String, Object?>{};
+  }
+
+  @override
+  Future<Map<String, dynamic>> invoke(
+    String function,
+    Map<String, Object?> body,
+  ) => fail('unexpected $function');
+
+  @override
+  void Function() followInserts({
+    required String table,
+    required String column,
+    required Object value,
+    required void Function(Map<String, dynamic> row) onInsert,
+    required void Function({required bool up}) onLink,
+  }) => fail('unexpected follow of $table');
 }

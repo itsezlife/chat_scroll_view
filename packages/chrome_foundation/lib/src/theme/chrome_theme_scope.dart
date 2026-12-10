@@ -5,6 +5,7 @@ import 'package:chrome_foundation/src/theme/chrome_theme_data.dart';
 import 'package:chrome_foundation/src/tokens/action_tokens.dart';
 import 'package:chrome_foundation/src/tokens/attach_tokens.dart';
 import 'package:chrome_foundation/src/tokens/bulletin_tokens.dart';
+import 'package:chrome_foundation/src/tokens/chat_list_tokens.dart';
 import 'package:chrome_foundation/src/tokens/composer_tokens.dart';
 import 'package:chrome_foundation/src/tokens/glass_material_tokens.dart';
 import 'package:chrome_foundation/src/tokens/panel_tokens.dart';
@@ -51,6 +52,9 @@ enum ChromeThemeAspect {
 
   /// [AttachTokens].
   attach,
+
+  /// [ChatListTokens].
+  chatList,
 }
 
 /// The **chrome theme scope**: provides the palette and token groups to the
@@ -86,6 +90,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
     SpoilerTokens? spoiler,
     BulletinTokens? bulletin,
     AttachTokens? attach,
+    ChatListTokens? chatList,
     super.key,
   }) : _palette = palette,
        _composer =
@@ -147,6 +152,12 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
            switch (palette) {
              final palette? => AttachTokens.fromPalette(palette),
              null => null,
+           },
+       _chatList =
+           chatList ??
+           switch (palette) {
+             final palette? => ChatListTokens.fromPalette(palette),
+             null => null,
            };
 
   /// A scope supplying every part of [data] verbatim.
@@ -166,6 +177,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
          spoiler: data.spoiler,
          bulletin: data.bulletin,
          attach: data.attach,
+         chatList: data.chatList,
          key: key,
          child: child,
        );
@@ -181,6 +193,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
   final SpoilerTokens? _spoiler;
   final BulletinTokens? _bulletin;
   final AttachTokens? _attach;
+  final ChatListTokens? _chatList;
 
   Object? _part(ChromeThemeAspect aspect) => switch (aspect) {
     ChromeThemeAspect.palette => _palette,
@@ -194,6 +207,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
     ChromeThemeAspect.spoiler => _spoiler,
     ChromeThemeAspect.bulletin => _bulletin,
     ChromeThemeAspect.attach => _attach,
+    ChromeThemeAspect.chatList => _chatList,
   };
 
   /// The whole theme at [context]; depends on every part.
@@ -211,6 +225,7 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
     spoiler: spoilerOf(context),
     bulletin: bulletinOf(context),
     attach: attachOf(context),
+    chatList: chatListOf(context),
   );
 
   /// The semantic palette at [context].
@@ -259,6 +274,10 @@ class ChromeThemeScope extends InheritedModel<ChromeThemeAspect> {
   /// The attach sheet tokens at [context].
   static AttachTokens attachOf(BuildContext context) =>
       _lookup(context, ChromeThemeAspect.attach)._attach!;
+
+  /// The chat list tokens at [context].
+  static ChatListTokens chatListOf(BuildContext context) =>
+      _lookup(context, ChromeThemeAspect.chatList)._chatList!;
 
   static ChromeThemeScope _lookup(
     BuildContext context,
@@ -335,6 +354,7 @@ class AnimatedChromeThemeScope extends StatelessWidget {
     this.spoiler,
     this.bulletin,
     this.attach,
+    this.chatList,
     this.duration,
     this.curve,
     this.onEnd,
@@ -374,6 +394,9 @@ class AnimatedChromeThemeScope extends StatelessWidget {
   /// The target attach sheet tokens.
   final AttachTokens? attach;
 
+  /// The target chat list tokens.
+  final ChatListTokens? chatList;
+
   /// How long a change takes at normal speed; null uses the `themeSwitch`
   /// role.
   final Duration? duration;
@@ -403,6 +426,7 @@ class AnimatedChromeThemeScope extends StatelessWidget {
       spoiler: spoiler,
       bulletin: bulletin,
       attach: attach,
+      chatList: chatList,
       duration: motion.speed.scale(duration ?? role.duration),
       curve: curve ?? role.curve,
       onEnd: onEnd,
@@ -425,6 +449,7 @@ class _AnimatedChromeThemeScope extends ImplicitlyAnimatedWidget {
     required this.spoiler,
     required this.bulletin,
     required this.attach,
+    required this.chatList,
     required super.duration,
     required super.curve,
     required super.onEnd,
@@ -441,6 +466,7 @@ class _AnimatedChromeThemeScope extends ImplicitlyAnimatedWidget {
   final SpoilerTokens? spoiler;
   final BulletinTokens? bulletin;
   final AttachTokens? attach;
+  final ChatListTokens? chatList;
   final Widget child;
 
   @override
@@ -461,6 +487,7 @@ class _AnimatedChromeThemeScopeState
   _PartTween<SpoilerTokens>? _spoiler;
   _PartTween<BulletinTokens>? _bulletin;
   _PartTween<AttachTokens>? _attach;
+  _PartTween<ChatListTokens>? _chatList;
 
   @override
   void forEachTween(TweenVisitor<dynamic> visitor) {
@@ -572,6 +599,16 @@ class _AnimatedChromeThemeScopeState
               ),
             )
             as _PartTween<AttachTokens>?;
+    _chatList =
+        visitor(
+              _chatList,
+              widget.chatList,
+              (v) => _PartTween<ChatListTokens>(
+                ChatListTokens.lerp,
+                v as ChatListTokens,
+              ),
+            )
+            as _PartTween<ChatListTokens>?;
   }
 
   @override
@@ -587,6 +624,7 @@ class _AnimatedChromeThemeScopeState
     spoiler: _spoiler?.evaluate(animation),
     bulletin: _bulletin?.evaluate(animation),
     attach: _attach?.evaluate(animation),
+    chatList: _chatList?.evaluate(animation),
     child: widget.child,
   );
 }

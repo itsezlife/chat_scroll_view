@@ -144,6 +144,27 @@ void main() {
     );
   });
 
+  test('the card peek: a 1/9 still blurred by max(9, longest / 180) under a '
+      'wash at 100 / 255, under 18 % black in over 190 ms and out over '
+      '150 ms, closing on release and leaving back to the peek', () {
+    const preset = ChromeScrimPreset.peekCard;
+    final still = preset.still!;
+    expect(still.downscale, 9);
+    expect(still.radiusFor(const Size(1080, 2400)), 13);
+    expect(still.radiusFor(const Size(800, 600)), 9);
+    expect(still.washOpacity, 100 / 255);
+    expect(preset.dimFor(Brightness.light), const Color(0x2E000000));
+    expect(preset.dimFor(Brightness.dark), const Color(0x2E000000));
+    expect(preset.dimFade.duration, const Duration(milliseconds: 190));
+    expect(preset.dimFade.curve, const OvershootCurve(1.02));
+    expect(preset.dimFadeOut.duration, const Duration(milliseconds: 150));
+    expect(preset.stillFade.curve, Curves.linear);
+    expect(preset.stillFadeOut.duration, const Duration(milliseconds: 150));
+    expect(preset.closeOn, ChromeScrimCloseOn.up);
+    expect(preset.closesOnBack, isFalse);
+    expect(ChromeScrimPreset.contentPreview.still!.washOpacity, 0);
+  });
+
   test('the dim by brightness', () {
     expect(
       ChromeScrimPreset.ios.dimFor(Brightness.dark),

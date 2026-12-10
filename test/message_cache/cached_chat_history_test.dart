@@ -246,6 +246,161 @@ void main() {
     });
   });
 
+  group('a committed write of account sync', () {
+    // The window as the catch-up group's: rows 1–3 of chunk 0 and row 70,
+    // the chat's end known at 70.
+    setUp(() async {
+      await seedCache([_Message(1, 'a'), _Message(2, 'b'), _Message(3, 'c')]);
+      source
+        ..upsertMessages([
+          _Message(1, 'a'),
+          _Message(2, 'b'),
+          _Message(3, 'c'),
+          _Message(70, 'far'),
+        ])
+        ..seedBoundaries(
+          oldestKnownId: 1,
+          newestKnownId: 70,
+          reachedOldest: true,
+          reachedNewest: true,
+        );
+    });
+
+    // What each change does to the loaded window: the notifications it
+    // makes and where the chat's end is after it.
+    final table =
+        <({String name, SyncChatChanges changes, int stale, int newest})>[
+          (
+            name: 'a new message moves the end',
+            changes: SyncChatChanges(chat, upserted: const {71}, newestId: 71),
+            stale: 0,
+            newest: 71,
+          ),
+          (
+            name: 'an edit of a loaded row refetches it',
+            changes: SyncChatChanges(chat, upserted: const {1}),
+            stale: 1,
+            newest: 70,
+          ),
+          (
+            name: 'a delete of a loaded row refetches it',
+            changes: SyncChatChanges(chat, deleted: const {2}),
+            stale: 1,
+            newest: 70,
+          ),
+          (
+            name: 'a change of a row not loaded is left',
+            changes: SyncChatChanges(chat, upserted: const {40}),
+            stale: 0,
+            newest: 70,
+          ),
+          (
+            name: 'too long serves every loaded span again',
+            changes: SyncChatChanges(chat, tooLong: true),
+            stale: 1,
+            newest: 70,
+          ),
+          (
+            name: 'read marks alone change nothing',
+            changes: SyncChatChanges(
+              chat,
+              readInboxMaxId: 70,
+              stillUnread: 0,
+              readOutboxMaxId: 3,
+            ),
+            stale: 0,
+            newest: 70,
+          ),
+          (
+            name: 'another chat\'s changes are not this chat\'s',
+            changes: SyncChatChanges(
+              const CachedChatId('chat.2'),
+              upserted: const {1},
+              newestId: 90,
+            ),
+            stale: 0,
+            newest: 70,
+          ),
+        ];
+    for (final row in table) {
+      test('${row.name}: ${row.stale} notification, end ${row.newest}', () {
+        var stale = 0;
+        source
+          ..addDataListener(() => stale++)
+          ..applyUpdates(row.changes);
+
+        expect(stale, row.stale);
+        expect(source.newestKnownId, row.newest);
+      });
+    }
+
+    test('an end not known yet is not moved', () {
+      source.seedBoundaries(reachedNewest: false);
+
+      source.applyUpdates(
+        SyncChatChanges(chat, upserted: const {71}, newestId: 71),
+      );
+
+      expect(source.newestKnownId, 70);
+    });
+
+    test('an edit is refetched from the cache, with no refresh', () async {
+      await cache.put(chat, [
+        const _MessageCodec().encode(_Message(1, 'edited', edits: 1)),
+      ]);
+
+      source.applyUpdates(SyncChatChanges(chat, upserted: const {1}));
+      final refetched = await source.fetchRange(fromId: 0, toId: 63);
+      await _settle();
+
+      expect(_texts(refetched), {1: 'edited', 2: 'b', 3: 'c'});
+      expect(source.serverCalls, 0);
+    });
+
+    test('a row the outbox holds is left to the outbox', () {
+      var stale = 0;
+      source.identityOf = (message) => message.id == 3 ? 'client-3' : null;
+      source
+        ..addDataListener(() => stale++)
+        ..applyUpdates(SyncChatChanges(chat, upserted: const {3}));
+
+      expect(stale, 0);
+    });
+
+    test('followSync hears the engine\'s writes of the chat until '
+        'dispose', () async {
+      final server = FakeSyncSource()
+        ..putChat(ChatSummary(chat: chat, title: 't'));
+      final store = FakeSyncStore(messages: cache);
+      final engine = SyncEngine(source: server, store: store)..launched();
+      addTearDown(engine.dispose);
+      await _settle();
+      source.followSync(engine);
+
+      server.append([
+        SyncUpdate.newMessage(
+          chat,
+          const _MessageCodec().encode(_Message(71, 'new')),
+          preview: MessagePreview.text('new'),
+        ),
+      ]);
+      await _settle();
+      expect(source.newestKnownId, 71);
+
+      source.dispose();
+      source = _Source()
+        ..useMessageCache(cache, chat: chat, codec: const _MessageCodec());
+      server.append([
+        SyncUpdate.newMessage(
+          chat,
+          const _MessageCodec().encode(_Message(72, 'newer')),
+          preview: MessagePreview.text('newer'),
+        ),
+      ]);
+      await _settle();
+    });
+  });
+
   group('rows the chat changes itself', () {
     test(
       'a confirmed insert or update is written, a removal tombstoned',

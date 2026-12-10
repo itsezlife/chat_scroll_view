@@ -6,7 +6,93 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `MessagePreview.of` names the first file of an album of files
+  (`fileName`), as of a single one. Before, a message of two or more files
+  had no name and its row read "File".
+
+- `MessagePreviewThumb.descriptor` (made by `MessagePreviewThumb.of`, and
+  by `MessagePreview.of` from each item): what the thumb's item is, as its
+  message describes it (form, size, the small preview it carries). A chat
+  list row draws the thumb, and a host warms its picture, from the summary
+  alone; before, content only its chat's messages described showed nothing
+  in the row until that chat was opened. `MessagePreviewThumb(key)` still
+  names a thumb by its key alone. Existing code comparing
+  `MessagePreview.of` thumbs to `MessagePreviewThumb(key)` now sees them
+  differ by the descriptor.
+- `ContentDescriptorCodec`: the descriptor's stored form on its own, the
+  one `MediaItemCodec` embeds (unchanged), for a record that keeps a
+  descriptor outside a media item.
+
+- `ChatSummary.copyWith`: the summary with some fields changed (a nullable
+  one set through a function, so it can be set to null). `ChatListPatch`
+  uses it.
+- `ChatMute` (off, until a date, for a duration, `forever` as the largest
+  32-bit Unix second) and `ChatDeletion` (`forMe`, `forEveryone`, `leave`):
+  the values the chat list's commands carry, shared by the action log and
+  the chat list's seam.
+
+- **BREAKING**: `ChatTopMessage.preview` and the `preview` of
+  `SyncUpdate.newMessage` / `editMessage` are a `MessagePreview` (what a
+  row shows of a message: its kind, an album's count, its words as one line
+  with their inline entities, up to three thumbs, a file's name, a sticker's
+  emoji), not a line of text. Build one with `MessagePreview.of(body,
+  media:, describe:)`, or `MessagePreview.text` for words alone; the words
+  around the kind are the presentation's.
+- `ContentDescriptor.emoji`: the emoji a sticker or custom emoji stands for,
+  when its pack says; the media item codec carries it.
+
 ### Added
+
+- `TransportLink` and `LinkProbePolicy`: a link of the `ConnectionMonitor`
+  read from its transport's own evidence. The owner reports each request
+  `answered` (any answer, an error status included) or `unanswered` (a
+  timeout, a socket or lookup that failed); one unanswered request takes the
+  link down, so the status reads connecting while the device still reports a
+  network (a captive portal, mobile data run out). While down it runs the
+  owner's probe after 1 s, doubling to 16 s; the network going stops it, the
+  network coming back takes the link down and probes at once. Before, a
+  link was only as good as its feeder's guess, and the demo's followed the
+  device's network.
+- `ConnectionMonitor.network`: the device's network as last fed.
+- `ChatEventCategory.startup`: a host's start, the work it began behind the
+  first frame and that work's failures. Code that lists every category sees
+  one more.
+
+- Account sync's engine and chat list. `SyncEngine` applies the account's
+  live batches by the cursor (fits, duplicate, or held past a gap for 1 s),
+  asks for the difference one at a time on launch (with the launch count
+  cutoff), the foreground after a pause (mobile only), a reconnect, a push
+  and a gap wait that ended, applies slices, and on too long reloads the
+  chat list's first page, keeps every row, tells open chats and runs each
+  cached chat's `MessageCatchUp`. Its sealed `SyncPhase` holds a
+  `ConnectionMonitor` catch-up while it catches up; failures retry with a
+  doubling wait. Every write goes through `SyncStore.apply`; followers hear
+  committed writes (`SyncCommit`, `SyncChatChanges`, `SyncEcho`). A chat an
+  update names that the list lacks is fetched by `chatsById`. `SyncPolicy`
+  presets `mobile`, `desktop` and `web`; `SyncOp` diagnostics (cursors and
+  counts only). `ChatList` is the headless chat list over it (cached first,
+  paged, per folder) and `ChatListPatch` the rule per update kind.
+- `SyncSource.difference` takes an optional `limit`: more updates than it
+  answer too long (the first difference after a launch). An implementation
+  of the seam adds the parameter; `FakeSyncSource` honours it and records
+  each request's limit, state requests, page tokens and ids asked, and
+  `SyncSourceContract` checks it.
+
+- Account sync's domain and seams (`src/sync/`). `SyncState` is the device's
+  place in the account's update log; `UpdateBatch` is a batch of the log, and
+  `placeAfter(local)` says whether it fits the cursor, is a duplicate or is
+  past a gap. `SyncUpdate` (sealed: new, edited and deleted messages, read
+  inbox and outbox, a chat's summary, chat removed, pinned order, draft, a
+  chat's own log too long, unknown) and `Difference` (empty, complete,
+  slice, too long). `ChatSummary` with its `ChatTopMessage`, `ChatDraft`,
+  `ChatKind`, `ChatFolder` and `ChatOrder` (pinned by rank, then newest
+  date, then chat id). The seams: `SyncSource` (state, difference, chat list
+  pages and summaries by id, the live feed; `SyncUnreachable`) and
+  `SyncStore` (the account cache: state, chat list and the `MessageCache`,
+  written by one `SyncApplication` in one transaction, dropped by `reset`).
+  `FakeSyncSource`, `FakeSyncStore`, `SyncSourceContract` and
+  `SyncStoreContract` in `testing.dart`. Nothing existing changes; the
+  engine that drives them comes next.
 
 - The catch-up after a reconnect: `MessageCatchUp` asks a
   `MessageChangesSource` what changed in each cached chat since its cursor

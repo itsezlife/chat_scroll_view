@@ -76,6 +76,7 @@ final class ChromeScrimStill {
     this.blurWindowDivisor,
     this.toneDark,
     this.toneLight,
+    this.washOpacity = 0,
   });
 
   /// The glass source of the Android overlay: a second still that glass
@@ -107,6 +108,10 @@ final class ChromeScrimStill {
   /// The tone over a light theme; null leaves the still's colours.
   final ChromeScrimTone? toneLight;
 
+  /// How much of the window's background (the palette's surface) is laid
+  /// over the still, from 0 (none) to 1; it fades with the still.
+  final double washOpacity;
+
   /// The blur radius for a window of [devicePixels].
   int radiusFor(Size devicePixels) => switch (blurWindowDivisor) {
     final divisor? => math.max(
@@ -129,7 +134,8 @@ final class ChromeScrimStill {
       other.blurRadius == blurRadius &&
       other.blurWindowDivisor == blurWindowDivisor &&
       other.toneDark == toneDark &&
-      other.toneLight == toneLight;
+      other.toneLight == toneLight &&
+      other.washOpacity == washOpacity;
 
   @override
   int get hashCode => Object.hash(
@@ -138,6 +144,7 @@ final class ChromeScrimStill {
     blurWindowDivisor,
     toneDark,
     toneLight,
+    washOpacity,
   );
 }
 
@@ -158,10 +165,14 @@ final class ChromeScrimPreset {
     this.still,
     this.dimOpacity = 1,
     MotionSpec? stillFade,
+    MotionSpec? dimFadeOut,
+    MotionSpec? stillFadeOut,
     this.closesOnEscape = false,
     this.closesOnBack = true,
     this.glassSource,
-  }) : _stillFade = stillFade;
+  }) : _stillFade = stillFade,
+       _dimFadeOut = dimFadeOut,
+       _stillFadeOut = stillFadeOut;
 
   /// The Android overlay: a 1/15 still blurred by 15 under 10 % black,
   /// closing on lift, with [ChromeScrimStill.androidGlassSource] for glass on
@@ -238,6 +249,31 @@ final class ChromeScrimPreset {
     closeOn: ChromeScrimCloseOn.down,
   );
 
+  /// A card peek's: a 1/9 still blurred by `max(9, max(w, h) / 180)` under
+  /// a wash of the window's background at 100 / 255, under 18 % black. Each
+  /// follows the card on its own clock: the still the raw progress (190 ms
+  /// in, 150 ms out, linear), the dim the eased value (in on the open's
+  /// overshoot, out on the close's ease-out-quint). A press outside closes
+  /// it on release. The peek takes back itself (it refuses it while it
+  /// opens), so the scrim takes none.
+  static const ChromeScrimPreset peekCard = ChromeScrimPreset(
+    name: 'peekCard',
+    still: ChromeScrimStill(
+      downscale: 9,
+      blurRadius: 9,
+      blurWindowDivisor: 180,
+      washOpacity: 100 / 255,
+    ),
+    dimDark: Color(0x2E000000),
+    dimLight: Color(0x2E000000),
+    dimFade: ScrimMotion.peekCardDimIn,
+    dimFadeOut: ScrimMotion.peekCardDimOut,
+    stillFade: ScrimMotion.peekCardStillIn,
+    stillFadeOut: ScrimMotion.peekCardStillOut,
+    closeOn: ChromeScrimCloseOn.up,
+    closesOnBack: false,
+  );
+
   /// A stable name for logs: the owner reports it with the scrim's phases.
   final String name;
 
@@ -253,12 +289,24 @@ final class ChromeScrimPreset {
   /// The share of the dim's own alpha it is drawn at, from 0 to 1.
   final double dimOpacity;
 
-  /// The dim's fade in and out.
+  /// The dim's fade in; its fade out too unless [dimFadeOut] is set. A curve
+  /// past 1 (an overshoot) holds the dim at full.
   final MotionSpec dimFade;
 
-  /// The still's fade in and out, on its own clock; [dimFade] unless set.
+  /// The dim's fade out: its duration, and its curve over the clock running
+  /// back from 1 to 0 (as a reverse curve is read), so the fade in's spec
+  /// plays the same fade backwards. [dimFade] unless set.
+  MotionSpec get dimFadeOut => _dimFadeOut ?? dimFade;
+  final MotionSpec? _dimFadeOut;
+
+  /// The still's fade in, on its own clock; [dimFade] unless set.
   MotionSpec get stillFade => _stillFade ?? dimFade;
   final MotionSpec? _stillFade;
+
+  /// The still's fade out, read as [dimFadeOut] is: [stillFade] when set,
+  /// else [dimFadeOut], unless set.
+  MotionSpec get stillFadeOut => _stillFadeOut ?? _stillFade ?? dimFadeOut;
+  final MotionSpec? _stillFadeOut;
 
   /// When a press outside the surface closes the scrim.
   final ChromeScrimCloseOn closeOn;
@@ -287,6 +335,8 @@ final class ChromeScrimPreset {
     double? dimOpacity,
     MotionSpec? dimFade,
     MotionSpec? stillFade,
+    MotionSpec? dimFadeOut,
+    MotionSpec? stillFadeOut,
     ChromeScrimCloseOn? closeOn,
     bool? closesOnEscape,
     bool? closesOnBack,
@@ -298,6 +348,8 @@ final class ChromeScrimPreset {
     dimOpacity: dimOpacity ?? this.dimOpacity,
     dimFade: dimFade ?? this.dimFade,
     stillFade: stillFade ?? _stillFade,
+    dimFadeOut: dimFadeOut ?? _dimFadeOut,
+    stillFadeOut: stillFadeOut ?? _stillFadeOut,
     closeOn: closeOn ?? this.closeOn,
     closesOnEscape: closesOnEscape ?? this.closesOnEscape,
     closesOnBack: closesOnBack ?? this.closesOnBack,
@@ -314,6 +366,8 @@ final class ChromeScrimPreset {
       other.dimOpacity == dimOpacity &&
       other.dimFade == dimFade &&
       other._stillFade == _stillFade &&
+      other._dimFadeOut == _dimFadeOut &&
+      other._stillFadeOut == _stillFadeOut &&
       other.closeOn == closeOn &&
       other.closesOnEscape == closesOnEscape &&
       other.closesOnBack == closesOnBack &&
@@ -328,6 +382,8 @@ final class ChromeScrimPreset {
     dimOpacity,
     dimFade,
     _stillFade,
+    _dimFadeOut,
+    _stillFadeOut,
     closeOn,
     closesOnEscape,
     closesOnBack,

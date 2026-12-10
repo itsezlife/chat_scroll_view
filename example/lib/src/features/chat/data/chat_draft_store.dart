@@ -127,6 +127,11 @@ final class ChatDraftStore {
 
   final KeyValueStore _storage;
 
+  /// Hears each [write], at once, with the chat and the draft (null when
+  /// removed): the host's way to tell its chat list (a draft update of the
+  /// account). Null hears nothing.
+  void Function(String chatKey, ChatDraft? draft)? onWrite;
+
   // The latest write per chat. A read sees a write at once, whether or not the
   // platform has it yet: leaving a chat writes, and opening it again reads,
   // and the platform store may reorder an in-flight write behind a read.
@@ -155,6 +160,7 @@ final class ChatDraftStore {
   /// completes when it reaches the platform store.
   Future<void> write(String chatKey, ChatDraft? draft) {
     _written[chatKey] = draft;
+    onWrite?.call(chatKey, draft);
     return switch (draft) {
       null => _storage.remove(namespace, chatKey),
       final draft => _storage.write(

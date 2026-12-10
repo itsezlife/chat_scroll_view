@@ -1,0 +1,132 @@
+import 'package:content_model/src/data/message_cache.dart';
+import 'package:content_model/src/sync/chat_summary.dart';
+import 'package:content_model/src/sync/sync_state.dart';
+import 'package:meta/meta.dart';
+
+/// One write of account sync, resolved: what to store of the messages and
+/// the chat list, and the [state] it brings the device to.
+///
+/// A store writes it in one transaction, so the state never moves without
+/// the changes it vouches for. The write never contradicts itself: the
+/// constructor rejects a message both put and deleted, a chat both upserted
+/// and removed, and a chat or message named twice.
+@immutable
+final class SyncApplication {
+  /// Brings the device to [state]: [puts] stored and [deletes] tombstoned
+  /// in each chat's message cache, [chats] upserted in the chat list, and
+  /// [removedChats] dropped from it with everything cached of them. The
+  /// collections are copied and then unmodifiable.
+  ///
+  /// Throws an [ArgumentError] when a message id is both put and deleted in
+  /// a chat, or put twice; when a chat is both upserted and removed, or
+  /// upserted twice; or when a chat removed has messages put or deleted.
+  SyncApplication({
+    required this.state,
+    Map<CachedChatId, List<CachedMessage>> puts = const {},
+    Map<CachedChatId, Set<int>> deletes = const {},
+    List<ChatSummary> chats = const [],
+    Set<CachedChatId> removedChats = const {},
+  }) : puts = Map.unmodifiable({
+         for (final MapEntry(:key, :value) in puts.entries)
+           if (value.isNotEmpty) key: List<CachedMessage>.unmodifiable(value),
+       }),
+       deletes = Map.unmodifiable({
+         for (final MapEntry(:key, :value) in deletes.entries)
+           if (value.isNotEmpty) key: Set<int>.unmodifiable(value),
+       }),
+       chats = List.unmodifiable(chats),
+       removedChats = Set.unmodifiable(removedChats) {
+    for (final MapEntry(key: chat, value: messages) in this.puts.entries) {
+      final ids = <int>{};
+      for (final message in messages) {
+        if (!ids.add(message.id)) {
+          throw ArgumentError('Message ${message.id} of $chat is put twice');
+        }
+        if (this.deletes[chat]?.contains(message.id) ?? false) {
+          throw ArgumentError(
+            'Message ${message.id} of $chat is both put and deleted',
+          );
+        }
+      }
+    }
+    final upserted = <CachedChatId>{};
+    for (final summary in this.chats) {
+      if (!upserted.add(summary.chat)) {
+        throw ArgumentError('Chat ${summary.chat} is upserted twice');
+      }
+    }
+    for (final chat in this.removedChats) {
+      if (upserted.contains(chat)) {
+        throw ArgumentError('Chat $chat is both upserted and removed');
+      }
+      if (this.puts.containsKey(chat) || this.deletes.containsKey(chat)) {
+        throw ArgumentError('Chat $chat is removed but has messages written');
+      }
+    }
+  }
+
+  /// The state the write brings the device to.
+  final SyncState state;
+
+  /// Messages stored, per chat (a new or edited message; its earlier copy
+  /// or tombstone is replaced).
+  final Map<CachedChatId, List<CachedMessage>> puts;
+
+  /// Messages tombstoned, per chat.
+  final Map<CachedChatId, Set<int>> deletes;
+
+  /// Chat summaries stored, each replacing the chat's earlier one.
+  final List<ChatSummary> chats;
+
+  /// Chats dropped: their summaries and everything the message cache holds
+  /// of them.
+  final Set<CachedChatId> removedChats;
+
+  @override
+  String toString() =>
+      'SyncApplication(to ${state.pts}: '
+      '${puts.values.fold(0, (n, list) => n + list.length)} put, '
+      '${deletes.values.fold(0, (n, set) => n + set.length)} deleted, '
+      '${chats.length} chats, ${removedChats.length} removed)';
+}
+
+/// The device side of account sync: the **account cache**. Its sync state,
+/// its chat list and its message cache ([messages]) are one disposable
+/// group over one storage, written together and dropped together.
+///
+/// ## One transaction
+///
+/// [apply] writes the messages, the chat list and the state in one
+/// transaction: a failed apply changes nothing. A storage without
+/// transactions writes the changes first and the state last, so an apply cut
+/// short replays from the older state and writes the same changes again,
+/// which changes nothing.
+///
+/// ## Disposable
+///
+/// Everything here is the server's, so it may be dropped at any time
+/// ([reset]) and filled again from the server. The user's unsent work (the
+/// outbox's journals) is never in it.
+///
+/// ## Failure
+///
+/// A future fails when the storage cannot be reached or written.
+abstract interface class SyncStore {
+  /// The message cache of the same storage. Its writes outside [apply] (a
+  /// chat page fetched, a live message of an open chat) do not move the
+  /// state; [reset] drops it too.
+  MessageCache get messages;
+
+  /// The state last applied, or null when there is none (never synced, or
+  /// [reset] since).
+  Future<SyncState?> readState();
+
+  /// The chat list kept, in [ChatSummary.order].
+  Future<List<ChatSummary>> readChats();
+
+  /// Writes [application] in one transaction (see the class doc).
+  Future<void> apply(SyncApplication application);
+
+  /// Drops the state, the chat list and the messages together.
+  Future<void> reset();
+}

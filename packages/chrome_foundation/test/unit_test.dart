@@ -15,6 +15,7 @@ import 'backdrop/chrome_scrim_golden_test.dart' as chrome_scrim_golden_test;
 import 'backdrop/chrome_scrim_preset_test.dart' as chrome_scrim_preset_test;
 import 'backdrop/chrome_scrim_test.dart' as chrome_scrim_test;
 import 'backdrop/stack_blur_test.dart' as stack_blur_test;
+import 'box/chrome_alert_test.dart' as chrome_alert_test;
 import 'box/chrome_box_layer_test.dart' as chrome_box_layer_test;
 import 'box/chrome_tooltip_test.dart' as chrome_tooltip_test;
 import 'button/chrome_buttons_test.dart' as chrome_buttons_test;
@@ -37,6 +38,7 @@ import 'icons/chrome_stroke_glyph_test.dart' as chrome_stroke_glyph_test;
 import 'icons/lucide_font_test.dart' as lucide_font_test;
 import 'keyboard/surface_keyboard_test.dart' as surface_keyboard_test;
 import 'listenable/listenable_bridge_test.dart' as listenable_bridge_test;
+import 'menu/chrome_menu_body_test.dart' as chrome_menu_body_test;
 import 'menu/chrome_menu_fit_test.dart' as chrome_menu_fit_test;
 import 'menu/chrome_menu_gesture_test.dart' as chrome_menu_gesture_test;
 import 'menu/chrome_menu_replace_test.dart' as chrome_menu_replace_test;
@@ -74,14 +76,20 @@ import 'palette/chrome_contrast_test.dart' as chrome_contrast_test;
 import 'palette/chrome_palette_test.dart' as chrome_palette_test;
 import 'palette/palette_contrast_test.dart' as palette_contrast_test;
 import 'palette/palette_swatch_golden_test.dart' as palette_swatch_golden_test;
+import 'peek/peek_card_frame_test.dart' as peek_card_frame_test;
+import 'peek/peek_card_layout_test.dart' as peek_card_layout_test;
+import 'peek/peek_policy_test.dart' as peek_policy_test;
+import 'peek/peek_session_test.dart' as peek_session_test;
 import 'sheet/chrome_sheet_close_input_test.dart'
     as chrome_sheet_close_input_test;
 import 'sheet/chrome_sheet_drag_test.dart' as chrome_sheet_drag_test;
 import 'sheet/chrome_sheet_pull_test.dart' as chrome_sheet_pull_test;
+import 'sheet/chrome_sheet_test.dart' as chrome_sheet_test;
 import 'strings/chrome_strings_presets_test.dart'
     as chrome_strings_presets_test;
 import 'strings/chrome_strings_scope_test.dart' as chrome_strings_scope_test;
 import 'surface/chrome_surface_test.dart' as chrome_surface_test;
+import 'text/chrome_number_text_test.dart' as chrome_number_text_test;
 import 'text/chrome_rolling_text_test.dart' as chrome_rolling_text_test;
 import 'theme/chrome_monospace_test.dart' as chrome_monospace_test;
 import 'theme/chrome_theme_data_test.dart' as chrome_theme_data_test;
@@ -90,6 +98,7 @@ import 'theme/chrome_typography_test.dart' as chrome_typography_test;
 import 'tokens/action_tokens_test.dart' as action_tokens_test;
 import 'tokens/attach_tokens_test.dart' as attach_tokens_test;
 import 'tokens/bulletin_tokens_test.dart' as bulletin_tokens_test;
+import 'tokens/chat_list_tokens_test.dart' as chat_list_tokens_test;
 import 'tokens/composer_tokens_test.dart' as composer_tokens_test;
 import 'tokens/glass_material_tokens_test.dart' as glass_material_tokens_test;
 import 'tokens/panel_tokens_test.dart' as panel_tokens_test;
@@ -112,6 +121,7 @@ void main() {
   );
   group('backdrop/chrome_scrim_test.dart', chrome_scrim_test.main);
   group('backdrop/stack_blur_test.dart', stack_blur_test.main);
+  group('box/chrome_alert_test.dart', chrome_alert_test.main);
   group('box/chrome_box_layer_test.dart', chrome_box_layer_test.main);
   group('box/chrome_tooltip_test.dart', chrome_tooltip_test.main);
   group('button/chrome_buttons_test.dart', chrome_buttons_test.main);
@@ -138,6 +148,7 @@ void main() {
   group('listenable/listenable_bridge_test.dart', listenable_bridge_test.main);
   group('menu/classic_menu_look_test.dart', classic_menu_look_test.main);
   group('menu/classic_menu_palette_test.dart', classic_menu_palette_test.main);
+  group('menu/chrome_menu_body_test.dart', chrome_menu_body_test.main);
   group('menu/chrome_menu_fit_test.dart', chrome_menu_fit_test.main);
   group('menu/chrome_menu_gesture_test.dart', chrome_menu_gesture_test.main);
   group('menu/chrome_menu_replace_test.dart', chrome_menu_replace_test.main);
@@ -191,13 +202,19 @@ void main() {
     'palette/palette_swatch_golden_test.dart',
     palette_swatch_golden_test.main,
   );
+  group('peek/peek_card_frame_test.dart', peek_card_frame_test.main);
+  group('peek/peek_card_layout_test.dart', peek_card_layout_test.main);
+  group('peek/peek_policy_test.dart', peek_policy_test.main);
+  group('peek/peek_session_test.dart', peek_session_test.main);
   group(
     'sheet/chrome_sheet_close_input_test.dart',
     chrome_sheet_close_input_test.main,
   );
   group('sheet/chrome_sheet_drag_test.dart', chrome_sheet_drag_test.main);
   group('sheet/chrome_sheet_pull_test.dart', chrome_sheet_pull_test.main);
+  group('sheet/chrome_sheet_test.dart', chrome_sheet_test.main);
   group('surface/chrome_surface_test.dart', chrome_surface_test.main);
+  group('text/chrome_number_text_test.dart', chrome_number_text_test.main);
   group('text/chrome_rolling_text_test.dart', chrome_rolling_text_test.main);
   group(
     'strings/chrome_strings_presets_test.dart',
@@ -213,6 +230,7 @@ void main() {
   group('theme/chrome_typography_test.dart', chrome_typography_test.main);
   group('tokens/action_tokens_test.dart', action_tokens_test.main);
   group('tokens/attach_tokens_test.dart', attach_tokens_test.main);
+  group('tokens/chat_list_tokens_test.dart', chat_list_tokens_test.main);
   group('tokens/bulletin_tokens_test.dart', bulletin_tokens_test.main);
   group('tokens/composer_tokens_test.dart', composer_tokens_test.main);
   group(
