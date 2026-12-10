@@ -1,5 +1,4 @@
 import 'package:chat_ui/src/chat_list/chat_identity_scope.dart';
-import 'package:chat_ui/src/chat_list/chat_list_marks.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:flutter/widgets.dart';
@@ -157,61 +156,6 @@ class ChatAvatar extends StatelessWidget {
                 ),
         ),
       ),
-    );
-  }
-}
-
-/// The check a selected row shows over its avatar's corner.
-class ChatListSelectedCheck extends StatelessWidget {
-  /// [child] with the check while [selected].
-  const ChatListSelectedCheck({
-    required this.selected,
-    required this.child,
-    super.key,
-  });
-
-  /// Whether the check shows.
-  final bool selected;
-
-  /// The avatar.
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final tokens = ChromeThemeScope.chatListOf(context);
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        Positioned.fill(child: child),
-        // Built only while selected, so a row's marks are its own.
-        if (selected)
-          PositionedDirectional(
-            end: -2,
-            bottom: -2,
-            width: 22,
-            height: 22,
-            child: TweenAnimationBuilder<double>(
-              tween: Tween(begin: 0, end: 1),
-              duration: const Duration(milliseconds: 200),
-              curve: Curves.easeOutBack,
-              builder: (context, scale, child) =>
-                  Transform.scale(scale: scale, child: child),
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  color: tokens.badge,
-                  border: Border.all(color: tokens.background, width: 2),
-                ),
-                child: Center(
-                  child: ChatListMark(
-                    ChatListMarkKind.sent,
-                    color: tokens.onBadge,
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

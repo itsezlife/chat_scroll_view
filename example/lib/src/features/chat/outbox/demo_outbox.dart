@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_message_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_message_preview.dart';
 import 'package:content_assets/content_assets.dart'
     show ContentKeyMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';
@@ -370,15 +371,63 @@ final class DemoOutbox {
   final Map<ChatId, Map<ClientMessageId, OutgoingStatus>> _$unsent = {};
   final ValueNotifier<int> _$unsentRevision = ValueNotifier(0);
 
+  /// The messages on their way or failed, by chat, as last reported.
+  final Map<ChatId, Map<ClientMessageId, OutgoingMessage>> _$unsentMessages =
+      {};
+
+  /// Whether the last message of a chat to leave [_$unsent] was sent (not
+  /// cancelled).
+  final Map<ChatId, bool> _$lastLeftSent = {};
+
   void _noteStatus(OutgoingMessage message) {
     final chat = _$unsent.putIfAbsent(message.chatId, () => {});
+    final messages = _$unsentMessages.putIfAbsent(message.chatId, () => {});
     switch (message.status) {
       case OutgoingStatus$Sent() || OutgoingStatus$Cancelled():
+        messages.remove(message.clientMessageId);
         if (chat.remove(message.clientMessageId) == null) return;
+        _$lastLeftSent[message.chatId] = switch (message.status) {
+          OutgoingStatus$Sent() => true,
+          _ => false,
+        };
       case final status:
         chat[message.clientMessageId] = status;
+        messages[message.clientMessageId] = message;
     }
     if (!_$disposed) _$unsentRevision.value++;
+  }
+
+  /// The newest message of each chat still on its way or failed, as the
+  /// chat list shows it in the chat's top message's place (by chat id).
+  Map<String, ChatTopMessage> get unsentTops => {
+    for (final MapEntry(key: chat, value: messages) in _$unsentMessages.entries)
+      if (messages.values.toList() case final list when list.isNotEmpty)
+        '$chat': ?_topOf(
+          list.reduce((a, b) => a.position >= b.position ? a : b),
+        ),
+  };
+
+  /// Whether the last message of [chatId] that stopped being unsent was
+  /// sent; false when it was cancelled (or none was).
+  bool lastUnsentWasSent(String chatId) =>
+      _$lastLeftSent[ChatId(chatId)] ?? false;
+
+  // [message] as a chat list row's top message: its words and media through
+  // the demo's one preview, dated when it was sent.
+  ChatTopMessage? _topOf(OutgoingMessage message) {
+    final DemoOutgoingPayload payload;
+    try {
+      payload = const DemoOutgoingPayloadCodec().decode(message.payload);
+    } on FormatException {
+      return null;
+    }
+    return ChatTopMessage(
+      id: message.position,
+      sender: payload.sender,
+      date: payload.sentAt ?? DateTime.now(),
+      preview: ChatMessagePreview.ofOutgoing(payload),
+      outgoing: true,
+    );
   }
 
   /// What the chat list marks [chatId]'s own top message with while the
@@ -1988,7 +2037,7 @@ final class _ServerSender
 /// | deletes the message, or no longer stores it | applied |
 /// | refuses the delete (a `rejectDelete` armed) | rejected: dropped silently |
 /// | a read mark | applied (the in-process server keeps no read mark of the user) |
-/// | a chat list command (mark unread, mute, pin, archive, delete chat), or a read mark the writer takes | the chat state writer's answer (`DemoOutbox.chatStateWriter`) |
+/// | a chat list command (mark unread, mute, pin, archive, delete chat, pinned order), or a read mark the writer takes | the chat state writer's answer (`DemoOutbox.chatStateWriter`) |
 /// | any other kind | rejected: the demo has no such action |
 final class _ActionSender implements ChatActionSender {
   _ActionSender(this._owner);
@@ -2038,7 +2087,8 @@ final class _ActionSender implements ChatActionSender {
           ChatAction$Mute() ||
           ChatAction$PinChat() ||
           ChatAction$Archive() ||
-          ChatAction$DeleteChat():
+          ChatAction$DeleteChat() ||
+          ChatAction$PinnedOrder():
         return const ChatActionAnswer.rejected(_unsupportedCode);
     }
   }
@@ -2048,7 +2098,8 @@ final class _ActionSender implements ChatActionSender {
     ChatAction$Mute() ||
     ChatAction$PinChat() ||
     ChatAction$Archive() ||
-    ChatAction$DeleteChat() => true,
+    ChatAction$DeleteChat() ||
+    ChatAction$PinnedOrder() => true,
     _ => false,
   };
 

@@ -365,6 +365,14 @@ a delete for me shows what the server keeps until it reads as the caller
 chat functions. Nothing of it is applied to any hosted project by the
 change that added it: `supabase db push` it.
 
+Migration `20261210000000_reorder_pinned_chats.sql`:
+`reorder_pinned_chats(p_folder, p_chat_ids)` puts the caller's pinned chats
+of one folder in the given order (a pinned chat it does not name first, a
+chat not pinned there passed over, the other folder's ranks kept); one
+`pinned_order` update per change. pgTAP:
+`tests/database/reorder_pinned_chats.test.sql`. Not applied anywhere by the
+change that added it: `supabase db push` it.
+
 ## Keys
 
 | Key | Use |

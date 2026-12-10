@@ -60,8 +60,9 @@ void main() {
     return rig;
   }
 
-  Finder mark(ChatListMarkKind kind) => find.byWidgetPredicate(
-    (widget) => widget is ChatListMark && widget.kind == kind,
+  // Every row mark is a stock chrome icon: one glyph of one fill.
+  Finder mark(ChromeIconId id) => find.byWidgetPredicate(
+    (widget) => widget is ChromeIcon && widget.id == id,
   );
 
   Finder badge(String text) => find.byWidgetPredicate(
@@ -143,9 +144,9 @@ void main() {
         deliveryOf: (summary) =>
             summary.chat == chatId(3) ? ChatDeliveryMark.sending : null,
       );
-      expect(mark(ChatListMarkKind.sent), findsOneWidget);
-      expect(mark(ChatListMarkKind.read), findsOneWidget);
-      expect(mark(ChatListMarkKind.sending), findsOneWidget);
+      expect(mark(ChromeIconId.sent), findsOneWidget);
+      expect(mark(ChromeIconId.read), findsOneWidget);
+      expect(mark(ChromeIconId.sending), findsOneWidget);
     });
 
     testWidgets('badges: count in accent, muted grey, mention, dot, failed', (
@@ -169,14 +170,14 @@ void main() {
       expect(badge('@'), findsOneWidget);
       expect(badge(''), findsOneWidget);
       expect(tester.widget<ChatListBadge>(badge('!')).fill, tokens.failed);
-      expect(mark(ChatListMarkKind.muted), findsOneWidget);
+      expect(mark(ChromeIconId.muted), findsOneWidget);
     });
 
     testWidgets('a pinned chat marks its date with the pin', (tester) async {
       await pumpList(tester, cached: [chat(1, pinned: 0), chat(2, ago: 2)]);
-      expect(mark(ChatListMarkKind.pinned), findsOneWidget);
+      expect(mark(ChromeIconId.pin), findsOneWidget);
       expect(
-        find.descendant(of: rowOf(1), matching: mark(ChatListMarkKind.pinned)),
+        find.descendant(of: rowOf(1), matching: mark(ChromeIconId.pin)),
         findsOneWidget,
       );
     });

@@ -48,6 +48,7 @@ export 'src/chat_list/chat_delete_dialog.dart';
 export 'src/chat_list/chat_identity_scope.dart';
 export 'src/chat_list/chat_list_cell.dart';
 export 'src/chat_list/chat_list_cell_style.dart';
+export 'src/chat_list/chat_list_check.dart';
 export 'src/chat_list/chat_list_date.dart';
 export 'src/chat_list/chat_list_marks.dart';
 export 'src/chat_list/chat_list_media_warmup.dart';

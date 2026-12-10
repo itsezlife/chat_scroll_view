@@ -280,7 +280,7 @@ void main() {
     // Holds a press at [at] past the hold and lets the card open.
     Future<TestGesture> hold(WidgetTester tester, Offset at) async {
       final gesture = await tester.startGesture(at);
-      await tester.pump(PeekTiming.cardHold);
+      await tester.pump(PeekTiming.rowHold);
       await tester.pump(const Duration(milliseconds: 1));
       // The screen's first frame, then the open.
       for (var i = 0; i < 4; i++) {

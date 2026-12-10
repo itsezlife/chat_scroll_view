@@ -1,13 +1,13 @@
 /// One pending action of a chat as its publish job's payload carries it:
 /// the journal record of a user's change the server has not confirmed.
 ///
-/// ## Format (versions 1 to 3)
+/// ## Format (versions 1 to 4)
 ///
 /// UTF-8 JSON, one object:
 ///
 /// | Key | Type | Meaning |
 /// | --- | --- | --- |
-/// | `v` | int | the format version: the kind's [PendingActionKind.since] (`1` for an edit, `3` for `markUnread` and `deleteChat`, `2` for every other kind) |
+/// | `v` | int | the format version: the kind's [PendingActionKind.since] (`1` for an edit, `3` for `markUnread` and `deleteChat`, `4` for `pinnedOrder`, `2` for every other kind) |
 /// | `kind` | string | the action's kind ([PendingActionKind.name]); a version holds the kinds of its own and earlier versions (version 1 holds `edit` alone) |
 /// | `chat` | string | the chat's id |
 /// | `target` | string | what the action changes, in the kind's form (a message: `EditTarget.key`; the chat itself: `chat`) |
@@ -43,6 +43,7 @@ import 'package:meta/meta.dart';
 /// | [delete], [reaction] | a message | version 2 (`ChatActions`) |
 /// | [readMark], [clearHistory], [mute], [archive], [pinChat], [draft] | the chat | version 2 (`ChatActions`) |
 /// | [markUnread], [deleteChat] | the chat | version 3 (`ChatActions`) |
+/// | [pinnedOrder] | the chat list's folder (the host's id for it) | version 4 (`ChatActions`) |
 enum PendingActionKind {
   /// An edit of a message (`ChatEdits`).
   edit,
@@ -76,13 +77,17 @@ enum PendingActionKind {
 
   /// The chat deleted from the user's list: its history for the user or
   /// for everyone, or the user leaving it.
-  deleteChat;
+  deleteChat,
+
+  /// A folder's pinned chats put in a new order by hand.
+  pinnedOrder;
 
   /// The record version that added this kind, and that a record of it is
   /// written at.
   int get since => switch (this) {
     edit => PendingActionRecordCodec.version,
     markUnread || deleteChat => PendingActionRecordCodec.chatListVersion,
+    pinnedOrder => PendingActionRecordCodec.pinnedOrderVersion,
     _ => PendingActionRecordCodec.actionsVersion,
   };
 }
@@ -163,8 +168,12 @@ final class PendingActionRecordCodec
   static const int actionsVersion = 2;
 
   /// The format version this codec writes for the kinds version 3 added
-  /// (`markUnread`, `deleteChat`), the newest it reads.
+  /// (`markUnread`, `deleteChat`).
   static const int chatListVersion = 3;
+
+  /// The format version this codec writes for the kind version 4 added
+  /// (`pinnedOrder`), the newest it reads.
+  static const int pinnedOrderVersion = 4;
 
   @override
   Converter<PendingActionRecord, Uint8List> get encoder => const _Encoder();
@@ -217,7 +226,7 @@ final class _Decoder extends Converter<Uint8List, PendingActionRecord> {
     };
     final version = _int(json, _Key.version);
     if (version < PendingActionRecordCodec.version ||
-        version > PendingActionRecordCodec.chatListVersion) {
+        version > PendingActionRecordCodec.pinnedOrderVersion) {
       throw FormatException('Unknown pending action version', version);
     }
     final kindName = _string(json, _Key.kind);

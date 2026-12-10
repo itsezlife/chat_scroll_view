@@ -26,7 +26,13 @@ void main() {
             _ => fail('${id.value} is not an upright, unscaled font glyph'),
           },
       ];
-      expect(glyphs.toSet(), hasLength(glyphs.length));
+      // One glyph per id, but for the sent mark, which is the confirm's
+      // check by meaning.
+      expect(glyphs.toSet(), hasLength(glyphs.length - 1));
+      expect(
+        registry.painterFor(ChromeIconId.sent),
+        registry.painterFor(ChromeIconId.confirm),
+      );
       expect(glyphs.map((g) => (g.fontFamily, g.fontPackage)).toSet(), {
         ('Lucide', 'chrome_foundation'),
       });

@@ -1,10 +1,12 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:chat_outbox/src/actions/chat_action_policy.dart';
 import 'package:chat_outbox/src/edits/pending_action_record.dart';
 import 'package:chat_outbox/src/edits/pending_edit.dart';
 import 'package:chat_outbox/src/message/outgoing_ids.dart';
-import 'package:content_model/content_model.dart' show ChatDeletion, ChatMute;
+import 'package:content_model/content_model.dart'
+    show ChatDeletion, ChatFolder, ChatMute;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
 
@@ -109,6 +111,7 @@ final class ActionTarget$Chat extends ActionTarget {
 /// | [ChatAction.pinChat] | pin chat | 1 byte: 1 pinned, 0 unpinned |
 /// | [ChatAction.archive] | archive | 1 byte: 1 archived, 0 back to the main list |
 /// | [ChatAction.deleteChat] | delete chat | 1 byte: the `ChatDeletion` index |
+/// | [ChatAction.pinnedOrder] | pinned order | UTF-8 JSON `{"folder": int, "chats": [string]}` |
 /// | [ChatAction.state] | reaction, clear history, draft | the host's bytes |
 @immutable
 sealed class ChatAction {
@@ -140,6 +143,12 @@ sealed class ChatAction {
 
   /// The chat deleted from the user's list, as [how] says.
   const factory ChatAction.deleteChat(ChatDeletion how) = ChatAction$DeleteChat;
+
+  /// [folder]'s pinned chats in the order of [chats] (their ids). Put in
+  /// the log under the host's id for the folder, not a chat's: one order
+  /// per folder, the latest winning.
+  factory ChatAction.pinnedOrder(ChatFolder folder, List<String> chats) =
+      ChatAction$PinnedOrder;
 
   /// The new state [value] (the host's bytes, copied) of a [kind] that has
   /// no form of its own ([PendingActionKind.reaction], `clearHistory`,
@@ -188,6 +197,8 @@ sealed class ChatAction {
       (PendingActionKind.archive, ActionTarget$Chat()) => ChatAction.archive(
         archived: _flag(payload, 'archive'),
       ),
+      (PendingActionKind.pinnedOrder, ActionTarget$Chat()) =>
+        ChatAction$PinnedOrder._decode(payload),
       (PendingActionKind.deleteChat, ActionTarget$Chat()) => switch (payload) {
         [final index] when index < ChatDeletion.values.length =>
           ChatAction.deleteChat(ChatDeletion.values[index]),
@@ -414,6 +425,64 @@ final class ChatAction$DeleteChat extends ChatAction {
   String toString() => 'ChatAction.deleteChat(${how.name})';
 }
 
+/// [ChatAction.pinnedOrder].
+final class ChatAction$PinnedOrder extends ChatAction {
+  /// See [ChatAction.pinnedOrder].
+  ChatAction$PinnedOrder(this.folder, List<String> chats)
+    : chats = List.unmodifiable(chats),
+      super._();
+
+  static ChatAction$PinnedOrder _decode(Uint8List payload) {
+    final Object? json;
+    try {
+      json = jsonDecode(utf8.decode(payload));
+    } on FormatException catch (error) {
+      throw FormatException('A pinned order payload is UTF-8 JSON', error);
+    }
+    return switch (json) {
+      {'folder': final int folder, 'chats': final List<Object?> chats}
+          when chats.every((chat) => chat is String) =>
+        ChatAction$PinnedOrder(ChatFolder(folder), [
+          for (final chat in chats)
+            if (chat case final String id) id,
+        ]),
+      _ => throw const FormatException(
+        'A pinned order payload is {"folder": int, "chats": [string]}',
+      ),
+    };
+  }
+
+  /// The folder.
+  final ChatFolder folder;
+
+  /// Its pinned chats' ids, in order.
+  final List<String> chats;
+
+  @override
+  PendingActionKind get kind => PendingActionKind.pinnedOrder;
+
+  @override
+  ActionTarget get target => const ActionTarget.chat();
+
+  @override
+  Uint8List get payload =>
+      utf8.encode(jsonEncode({'folder': folder.value, 'chats': chats}));
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatAction$PinnedOrder &&
+      other.folder == folder &&
+      listEquals(other.chats, chats);
+
+  @override
+  int get hashCode =>
+      Object.hash(ChatAction$PinnedOrder, folder, Object.hashAll(chats));
+
+  @override
+  String toString() =>
+      'ChatAction.pinnedOrder(${folder.value}, ${chats.length} chats)';
+}
+
 /// [ChatAction.state].
 final class ChatAction$State extends ChatAction {
   /// See [ChatAction.state].
@@ -435,7 +504,8 @@ final class ChatAction$State extends ChatAction {
         PendingActionKind.mute ||
         PendingActionKind.pinChat ||
         PendingActionKind.archive ||
-        PendingActionKind.deleteChat => '${kind.name} has a form of its own',
+        PendingActionKind.deleteChat ||
+        PendingActionKind.pinnedOrder => '${kind.name} has a form of its own',
         _ when const ChatActionPolicy().ruleOf(kind).target != target.form =>
           '$target is not a target of ${kind.name}',
         _ => null,

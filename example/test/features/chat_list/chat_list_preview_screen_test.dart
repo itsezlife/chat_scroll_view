@@ -77,7 +77,7 @@ void main() {
     final gesture = await tester.startGesture(
       Offset(rect.left + 30, rect.center.dy),
     );
-    await tester.pump(PeekTiming.cardHold);
+    await tester.pump(PeekTiming.rowHold);
     await tester.pump(const Duration(milliseconds: 1));
     // The chat's first page (or the 200 ms wait), then the open.
     await tester.runAsync(

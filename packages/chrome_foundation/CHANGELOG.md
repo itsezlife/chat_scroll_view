@@ -6,6 +6,22 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the chat list's marks and hold)
+
+- Stock icon ids `sending` (Lucide `clock`), `sent` (`check`, the
+  confirm's glyph), `read` (`check-check`) and `muted` (`volume-x`); the
+  font is subset again with them (`tool/lucide`).
+- `PeekTiming.rowHold`: 500 ms, a list row's long press.
+- `ChatListTokens.selectedCheck` and `onSelectedCheck`, with defaults.
+- `ChromeNumberText` (with the headless `ChromeNumberRoll`): a number
+  that rolls digit by digit as it changes, matched from the start; a
+  digit that stays keeps still, a number that grows rolls down by its
+  line's height and one that shrinks rolls up, over 150 ms accelerating
+  then decelerating ("#N": the other way, by 4, over 180 ms). One text
+  pipeline measures and draws every digit. Beside `ChromeRollingText`,
+  whose rules (parts by word or letter, from the end, always downward)
+  are another reference's.
+
 ### Changed (rolling text)
 
 - `ChromeRollingSplit` is now a set of rules rather than an enum: words or

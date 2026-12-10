@@ -26,7 +26,8 @@ void main() {
 
   test('the stock glyphs are the bundled font, one glyph each', () {
     final glyphs = [for (final id in ChromeIconId.stockIds) _fontGlyph(id)];
-    expect(glyphs.toSet(), hasLength(glyphs.length));
+    // The sent mark shares the confirm's check.
+    expect(glyphs.toSet(), hasLength(glyphs.length - 1));
     for (final glyph in glyphs) {
       expect(glyph.fontFamily, generator.fontFamily);
       expect(glyph.fontPackage, 'chrome_foundation');

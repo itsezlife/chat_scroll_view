@@ -89,6 +89,7 @@ import 'strings/chrome_strings_presets_test.dart'
     as chrome_strings_presets_test;
 import 'strings/chrome_strings_scope_test.dart' as chrome_strings_scope_test;
 import 'surface/chrome_surface_test.dart' as chrome_surface_test;
+import 'text/chrome_number_text_test.dart' as chrome_number_text_test;
 import 'text/chrome_rolling_text_test.dart' as chrome_rolling_text_test;
 import 'theme/chrome_monospace_test.dart' as chrome_monospace_test;
 import 'theme/chrome_theme_data_test.dart' as chrome_theme_data_test;
@@ -213,6 +214,7 @@ void main() {
   group('sheet/chrome_sheet_pull_test.dart', chrome_sheet_pull_test.main);
   group('sheet/chrome_sheet_test.dart', chrome_sheet_test.main);
   group('surface/chrome_surface_test.dart', chrome_surface_test.main);
+  group('text/chrome_number_text_test.dart', chrome_number_text_test.main);
   group('text/chrome_rolling_text_test.dart', chrome_rolling_text_test.main);
   group(
     'strings/chrome_strings_presets_test.dart',

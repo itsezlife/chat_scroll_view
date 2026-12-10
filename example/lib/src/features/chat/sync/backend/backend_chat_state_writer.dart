@@ -14,6 +14,7 @@ import 'package:content_model/content_model.dart' show ChatDeletion;
 /// | archive | `update_chat_settings(p_chat_id, { folder })` (1 archive, 0 main) |
 /// | pin chat | `pin_chat(p_chat_id, p_pinned)` |
 /// | delete chat | `delete_chat(p_chat_id, p_how)` (`for_me`, `for_everyone`, `leave`) |
+/// | pinned order | `reorder_pinned_chats(p_folder, p_chat_ids)` (the folder's pinned chats in order) |
 ///
 /// A call that does not reach the server is unreachable (the action stays
 /// pending); a refusal is rejected with the backend's slug. A message's
@@ -27,6 +28,15 @@ final class BackendChatStateWriter implements ChatStateWriter {
 
   @override
   Future<ChatActionAnswer>? write(String chatId, ChatAction action) {
+    // A folder's order is put under the folder's id, not a chat's.
+    if (action case ChatAction$PinnedOrder(:final folder, :final chats)) {
+      final ids = [for (final chat in chats) ?int.tryParse(chat)];
+      if (ids.length != chats.length) return null;
+      return _call('reorder_pinned_chats', {
+        'p_folder': folder.value,
+        'p_chat_ids': ids,
+      });
+    }
     final chat = int.tryParse(chatId);
     if (chat == null) return null;
     final call = switch (action) {

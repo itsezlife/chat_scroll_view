@@ -86,6 +86,31 @@ abstract final class ChatListCommandsContract {
         await settled();
       });
 
+      test(
+        'reorder pinned: the folder\'s pinned chats in the order given',
+        () async {
+          final (:commands, :data) = await create([
+            chat('a', pinnedRank: 0),
+            chat('b', pinnedRank: 1),
+            chat('c', pinnedRank: 2),
+            chat('d'),
+          ]);
+          expect(
+            commands.reorderPinned([
+              const CachedChatId('c'),
+              const CachedChatId('a'),
+              const CachedChatId('b'),
+            ]),
+            const ChatListCommandResult.done(),
+          );
+          expect(
+            [for (final c in data.chats) c.chat.value],
+            ['c', 'a', 'b', 'd'],
+          );
+          await settled();
+        },
+      );
+
       test('pin past the limit: refused, nothing pinned', () async {
         final (:commands, :data) = await create([
           for (var i = 0; i < 4; i++) chat('p$i', pinnedRank: i),

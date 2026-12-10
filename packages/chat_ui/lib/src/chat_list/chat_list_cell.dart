@@ -156,16 +156,19 @@ class _ChatListCellState extends State<ChatListCell> {
     }
 
     final mark = switch (style.deliveryMarks ? widget.delivery : null) {
-      ChatDeliveryMark.sending => ChatListMark(
-        ChatListMarkKind.sending,
+      ChatDeliveryMark.sending => ChromeIcon(
+        ChromeIconId.sending,
+        size: ChatListMarks.clock,
         color: tokens.sendingClock,
       ),
-      ChatDeliveryMark.sent => ChatListMark(
-        ChatListMarkKind.sent,
+      ChatDeliveryMark.sent => ChromeIcon(
+        ChromeIconId.sent,
+        size: ChatListMarks.check,
         color: tokens.sentCheck,
       ),
-      ChatDeliveryMark.read => ChatListMark(
-        ChatListMarkKind.read,
+      ChatDeliveryMark.read => ChromeIcon(
+        ChromeIconId.read,
+        size: ChatListMarks.check,
         color: tokens.sentCheck,
       ),
       _ => null,
@@ -241,9 +244,12 @@ class _ChatListCellState extends State<ChatListCell> {
                                 ),
                               ),
                               if (widget.muted) ...[
-                                const SizedBox(width: 4),
-                                ChatListMark(
-                                  ChatListMarkKind.muted,
+                                // 6 after the title to the mark's 12 square,
+                                // the glyph's box 1 wider each side.
+                                const SizedBox(width: 5),
+                                ChromeIcon(
+                                  ChromeIconId.muted,
+                                  size: ChatListMarks.muted,
                                   color: tokens.mutedIcon,
                                 ),
                               ],
@@ -252,7 +258,8 @@ class _ChatListCellState extends State<ChatListCell> {
                         ),
                         // The title stops 7 before the date's side.
                         const SizedBox(width: 7),
-                        if (mark != null) ...[mark, const SizedBox(width: 5)],
+                        // 5 between the mark's drawn square and the date.
+                        if (mark != null) ...[mark, const SizedBox(width: 4)],
                         ?date,
                       ],
                     ),
@@ -337,9 +344,15 @@ class _PinnedPill extends StatelessWidget {
       clipBehavior: Clip.none,
       alignment: AlignmentDirectional.centerStart,
       children: [
+        // The pin's 14 square 4 in from the pill's start, its glyph's box
+        // one wider each side.
         PositionedDirectional(
-          start: -16,
-          child: ChatListMark(ChatListMarkKind.pinned, color: icon),
+          start: -17,
+          child: ChromeIcon(
+            ChromeIconId.pin,
+            size: ChatListMarks.pin,
+            color: icon,
+          ),
         ),
         child,
       ],
