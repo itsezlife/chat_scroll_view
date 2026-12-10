@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- A dropped pinned row glides from where the finger left it into its
+  slot over 250 ms (`ChatListView.dropSettle`, `dropSettleCurve`: slow at
+  both ends) instead of snapping; no row lifts until it is home.
 - The pinned chat's date pill shows the filled `ChromeIconId.pinned` mark
   (14 square, 4 in from the pill's start) instead of the outlined pin.
 - While the list is selecting, each pinned row shows its reorder handle

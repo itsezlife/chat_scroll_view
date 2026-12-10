@@ -198,6 +198,44 @@ void main() {
       expect(controller.selecting, isTrue, reason: 'the selection stays');
     });
 
+    testWidgets('a dropped row glides into its slot over 250 ms, slow at '
+        'both ends', (tester) async {
+      final (_, controller, _) = await pump(tester);
+      await select(tester, 4);
+      final extent = extentOf(tester);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Chat 1')),
+      );
+      await tester.pump(PeekTiming.rowHold);
+      await tester.pump();
+      // Down a row and a half: its middle past the third slot's top, so it
+      // takes the third slot and is dropped half a row above it.
+      for (var i = 0; i < 3; i++) {
+        await gesture.moveBy(Offset(0, extent / 2));
+        await tester.pump();
+      }
+      final lifted = find.ancestor(
+        of: find.text('Chat 1'),
+        matching: find.byType(PhysicalModel),
+      );
+      final slotTop = tester
+          .getTopLeft(find.byKey(ValueKey<Object>(chatId(1))))
+          .dy;
+      final droppedTop = tester.getTopLeft(lifted).dy;
+      expect(droppedTop - slotTop, moreOrLessEquals(-extent / 2, epsilon: 1));
+      await gesture.up();
+      await tester.pump();
+      expect(controller.reorder, isNull);
+      await tester.pump(const Duration(milliseconds: 125));
+      // Halfway in time, halfway in place (the curve is symmetric).
+      expect(
+        tester.getTopLeft(lifted).dy - slotTop,
+        moreOrLessEquals(-extent / 4, epsilon: 1),
+      );
+      await tester.pump(const Duration(milliseconds: 130));
+      expect(lifted, findsNothing, reason: 'the slot shows the row again');
+    });
+
     testWidgets('a cancelled lift restores the order; nothing is written', (
       tester,
     ) async {
