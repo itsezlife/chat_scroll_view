@@ -343,6 +343,58 @@ void main() {
       expect(controller.selecting, isFalse);
       expect(find.byType(ChatListView), findsOneWidget);
     });
+
+    // What the platform is told: the app takes the back while chats are
+    // selected and gives it back once the selection ends; a back button's
+    // gesture (a press of the navigation bar's back, edge 2 and no touch)
+    // ends the selection without leaving the app.
+    testWidgets('the platform hears the list take the back while selecting, '
+        'and a back button\'s gesture ends the selection without leaving', (
+      tester,
+    ) async {
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      final told = <String>[];
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        (call) async {
+          if (call.method.startsWith('SystemNavigator.')) {
+            told.add('${call.method}(${call.arguments ?? ''})');
+          }
+          return null;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          SystemChannels.platform,
+          null,
+        ),
+      );
+      Future<void> gesture(String method, [Object? arguments]) =>
+          tester.binding.defaultBinaryMessenger.handlePlatformMessage(
+            SystemChannels.backGesture.name,
+            SystemChannels.backGesture.codec.encodeMethodCall(
+              MethodCall(method, arguments),
+            ),
+            (_) {},
+          );
+
+      final (_, controller, _) = await pump(tester);
+      await tester.pumpAndSettle();
+      told.clear();
+      await select(tester, 4);
+      expect(told, ['SystemNavigator.setFrameworkHandlesBack(true)']);
+      told.clear();
+
+      await gesture('startBackGesture', {
+        'touchOffset': null,
+        'progress': 0.0,
+        'swipeEdge': 2,
+      });
+      await gesture('commitBackGesture');
+      await tester.pumpAndSettle();
+      expect(controller.selecting, isFalse);
+      expect(told, ['SystemNavigator.setFrameworkHandlesBack(false)']);
+    });
   });
 
   group('the selected check', () {
