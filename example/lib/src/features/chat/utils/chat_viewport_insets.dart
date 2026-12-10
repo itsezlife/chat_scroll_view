@@ -9,7 +9,7 @@ import 'package:panel_presentation/panel_presentation.dart';
 ///
 /// ```text
 /// bottomPadding = composer extent + max(safe bottom, occupancy.bottom)
-///                 (0 while the composer is not shown: a preview)
+///                 (previewGap while the composer is not shown: a preview)
 /// inlineEnd     = presentation occupancy.inlineEnd   // applied in layout
 /// topPadding    = safe top + header bar
 /// ```
@@ -48,6 +48,11 @@ final class ChatViewportInsets {
   /// until the composer has published its first extent, so the first frame is
   /// not zero.
   static const double composerSeed = 64;
+
+  /// What the viewport keeps under its newest row while the composer is not
+  /// shown (a preview): the list's own bottom padding, the gap a chat keeps
+  /// over its composer's island, with no island and no safe band under it.
+  static const double previewGap = 16;
 
   final ValueListenable<double> _composerExtent;
   final ValueListenable<PanelOccupancy> _occupancy;
@@ -111,7 +116,7 @@ final class ChatViewportInsets {
   /// Whether the chat shows its composer. A chat in preview builds none and
   /// keeps no room for it: no composer extent, no safe band (the card ends
   /// above the window's bottom) and no occupancy (no keyboard or panel
-  /// opens in a preview), so its rows reach the card's bottom edge. Shown
+  /// opens in a preview); only [previewGap] stays under its newest row. Shown
   /// again (the expand's start), the composer's room comes back at once,
   /// in the frame the card snaps to the window, and the rows move up over
   /// it in that frame.
@@ -143,7 +148,7 @@ final class ChatViewportInsets {
     final composer = extent > 0 ? extent : composerSeed;
     _bottomPadding.value = _composerShown
         ? composer + math.max(_safeBottom, occupancy.bottom)
-        : 0;
+        : previewGap;
     _inlineEnd.value = occupancy.inlineEnd;
   }
 }

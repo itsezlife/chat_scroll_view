@@ -17,6 +17,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatScrollView;
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_viewport_insets.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header.dart';
@@ -201,13 +202,19 @@ void main() {
       final card = tester.getRect(find.byType(ChatScrollView));
       // No composer room in the card: the band's edge is the card's.
       expect(find.byType(ComposerView), findsNothing);
-      expect(bottomPadding(tester), 0, reason: 'no composer room in a card');
-      final gap = card.bottom - bottomOf(tester, row);
+      expect(
+        bottomPadding(tester),
+        ChatViewportInsets.previewGap,
+        reason: 'no composer room in a card, only the preview\'s gap',
+      );
+      // The row's distance to the band's bottom edge, the preview's gap
+      // over the card's edge.
+      final gap = card.bottom - bottomPadding(tester) - bottomOf(tester, row);
       if (!scrolled) {
         expect(
           gap,
           moreOrLessEquals(0, epsilon: 0.5),
-          reason: 'the newest row at the card\'s bottom edge',
+          reason: 'the newest row the preview\'s gap over the card\'s edge',
         );
       }
       expect(find.byKey(ChatHeader.backKey), findsNothing);

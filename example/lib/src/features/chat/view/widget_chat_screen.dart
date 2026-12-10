@@ -730,7 +730,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   // the card's bounce: the composer's room is reserved in that frame and
   // the chat relayouts as the full chat at once; nothing settles after.
   // Its rows keep their distance to the band's bottom edge, which moves up
-  // from the card's edge to the composer's top, as a list laid out from its
+  // from the preview's gap over the card's edge to the composer's top
+  // (`ChatViewportInsets.previewGap`), as a list laid out from its
   // bottom does when its box grows and its bottom padding with it: at the
   // tail the viewport keeps them there itself; off it, the box's growth is
   // scrolled back ([PreviewExpandShift]).
@@ -2436,7 +2437,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         // the part of the band the occupancy has not covered.
         // In a preview the composer is laid out offstage (not painted, no
         // input, no focus, no tickers) and the viewport keeps no room for
-        // it: its extent is known, so the expand reserves its true room in
+        // it (only the preview's gap): its extent is known, so the expand
+        // reserves its true room in
         // the frame the card snaps, and no row moves a frame later.
         Positioned(
           left: 0,
