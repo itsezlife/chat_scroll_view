@@ -1,6 +1,13 @@
 ## Unreleased
 
 ### Chat list polish
+- **ADDED**: `ChatListLocalChange.readUpTo(upTo, read: ids)`: a read made
+  inside the chat shows in the list at once. The count drops by the read
+  incoming ids the server still counts (to 0 once the read reaches the top
+  message), the manual unread mark goes, and it stays until the server's
+  read mark reaches `upTo`. A later read up to adds to the one before it
+  (`ChatListLocalChange.over`); a whole read stays over it. A
+  `ChatListLocalChanges.put` that changes nothing no longer notifies.
 - **ADDED**: pinned chats moved by hand. `ChatListController.lift` (a long
   press on a pinned chat while selecting), `moveLifted`, `drop`,
   `cancelLift`, `reorder` and `addReorderListener` (`ChatListReorder`);

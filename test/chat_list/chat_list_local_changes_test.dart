@@ -53,6 +53,110 @@ void main() {
     expect(shown.markedUnread, isFalse);
   });
 
+  group('read up to, from inside the chat', () {
+    // The server's summary: [unread] incoming past [mark], top at [top].
+    ChatSummary server({required int unread, int mark = 10, int top = 20}) =>
+        ChatSummary(
+          chat: a,
+          title: 'a',
+          unreadCount: unread,
+          unreadMentions: unread,
+          readInboxMaxId: mark,
+          markedUnread: true,
+          topMessage: ChatTopMessage(
+            id: top,
+            sender: 'peer',
+            date: DateTime.utc(2026),
+            preview: MessagePreview.text('hi'),
+            outgoing: false,
+          ),
+        );
+
+    test('the count drops at once by the ids read past the server\'s mark', () {
+      final local = ChatListLocalChanges()
+        ..put(a, const ChatListLocalChange.readUpTo(14, read: {9, 12, 14}));
+      final shown = of(local.apply([server(unread: 8)]), a)!;
+      expect(shown.unreadCount, 6, reason: '9 was read already');
+      expect(shown.unreadMentions, 6);
+      expect(shown.readInboxMaxId, 14);
+      expect(shown.markedUnread, isFalse);
+    });
+
+    test('at or past the top message: nothing unread', () {
+      final local = ChatListLocalChanges()
+        ..put(a, const ChatListLocalChange.readUpTo(20));
+      final shown = of(local.apply([server(unread: 8)]), a)!;
+      expect(shown.unreadCount, 0);
+      expect(shown.unreadMentions, 0);
+    });
+
+    test('a later read adds to an earlier one: the higher mark, both ids', () {
+      final local = ChatListLocalChanges()
+        ..put(a, const ChatListLocalChange.readUpTo(12, read: {11, 12}))
+        ..put(a, const ChatListLocalChange.readUpTo(14, read: {13, 14}));
+      expect(
+        local.changeOf(a, ChatListLocalSlot.read),
+        const ChatListLocalChange.readUpTo(14, read: {11, 12, 13, 14}),
+      );
+      expect(of(local.apply([server(unread: 8)]), a)!.unreadCount, 4);
+    });
+
+    test('over a whole read, the whole read stays', () {
+      final local = ChatListLocalChanges()
+        ..put(a, const ChatListLocalChange.read())
+        ..put(a, const ChatListLocalChange.readUpTo(12, read: {11, 12}));
+      expect(of(local.apply([server(unread: 8)]), a)!.unreadCount, 0);
+    });
+
+    test('a message that comes meanwhile counts: the server\'s count less '
+        'what was read', () {
+      final local = ChatListLocalChanges()
+        ..put(
+          a,
+          const ChatListLocalChange.readUpTo(14, read: {11, 12, 13, 14}),
+        );
+      expect(of(local.apply([server(unread: 11, top: 21)]), a)!.unreadCount, 7);
+    });
+
+    test('the server part of the way: only the ids past its new mark come '
+        'off, no flicker back up', () {
+      final local = ChatListLocalChanges()
+        ..put(
+          a,
+          const ChatListLocalChange.readUpTo(14, read: {11, 12, 13, 14}),
+        );
+      expect(of(local.apply([server(unread: 10)]), a)!.unreadCount, 6);
+      // The server took the read up to 12 (two fewer by its count).
+      expect(of(local.apply([server(unread: 8, mark: 12)]), a)!.unreadCount, 6);
+    });
+
+    test('settled applied, kept until the server\'s mark reaches it, then '
+        'the server\'s', () {
+      final local = ChatListLocalChanges()
+        ..put(
+          a,
+          const ChatListLocalChange.readUpTo(14, read: {11, 12, 13, 14}),
+        );
+      local
+        ..apply([server(unread: 10)])
+        ..settle(a, ChatListLocalSlot.read, applied: true);
+      expect(of(local.apply([server(unread: 10)]), a)!.unreadCount, 6);
+      final caughtUp = of(local.apply([server(unread: 6, mark: 14)]), a)!;
+      expect(caughtUp.unreadCount, 6);
+      expect(local.isEmpty, isTrue);
+    });
+
+    test('the same read again changes nothing and notifies no one', () {
+      final local = ChatListLocalChanges()
+        ..put(a, const ChatListLocalChange.readUpTo(14, read: {14}));
+      var heard = 0;
+      local
+        ..addListener(() => heard++)
+        ..put(a, const ChatListLocalChange.readUpTo(14, read: {14}));
+      expect(heard, 0);
+    });
+  });
+
   test('pins go on top of the server\'s, the newest first', () {
     final local = ChatListLocalChanges()
       ..put(a, const ChatListLocalChange.pinned(pinned: true))

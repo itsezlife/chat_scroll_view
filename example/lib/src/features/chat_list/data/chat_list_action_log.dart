@@ -9,7 +9,7 @@ import 'package:content_model/content_model.dart' show CachedChatId, ChatFolder;
 ///
 /// | Write | Action | Local slot settled |
 /// | --- | --- | --- |
-/// | read up to | read mark | read |
+/// | read up to | read mark | read (not by an older mark than the one shown) |
 /// | unread mark | mark unread | read |
 /// | pinned | pin chat | pin |
 /// | mute | mute | mute |
@@ -96,7 +96,16 @@ final class ChatListActionLog {
       }
       final slot = slotOf(pending.action);
       if (slot == null) return;
-      local.settle(CachedChatId('${pending.chatId}'), slot, applied: applied);
+      final chat = CachedChatId('${pending.chatId}');
+      // A read mark answered while the chat has read further: the newer
+      // mark is still on its way, and its own answer settles the change.
+      if ((pending.action, local.changeOf(chat, slot)) case (
+        ChatAction$ReadMark(:final upTo),
+        ChatListLocalChange$ReadUpTo(upTo: final shown),
+      ) when shown > upTo) {
+        return;
+      }
+      local.settle(chat, slot, applied: applied);
     }
 
     addSettledListener(onSettled);
