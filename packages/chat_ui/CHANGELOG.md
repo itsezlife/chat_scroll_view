@@ -2,6 +2,12 @@
 
 ## [Unreleased]
 
+- `ChatListPresence`: the host's presence beside the chat list's rows (a
+  chat's send actions, a direct chat's user status, a watch while the row
+  is on screen); `ChatListView.presence` shows each row's action in its
+  preview's place and the online dot, rebuilding that row alone.
+  `ChatListPresenceRow` is the one row over it.
+
 - `PresenceStringsWording`: the root package's presence rules
   (`ChatActivityLine`, `StatusLine`, `GroupStatusLine`) read in the chrome
   strings (`PresenceStrings` for the lines, `ChatListStrings` for times and

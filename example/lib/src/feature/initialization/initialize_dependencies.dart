@@ -1049,6 +1049,7 @@ Future<AccountSync> _demoSync(
   final presence = context.teardowns.own(
     DemoPresence(
       log: log,
+      server: context.chatServer,
       self: DemoPresence.user,
       reachable: dependencies.connection.serverReachable,
     ),

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/demo_update_log.dart';
 import 'package:chat_scroll_view_example/src/features/presence/last_seen_privacy.dart';
 import 'package:content_model/content_model.dart';
@@ -36,7 +37,10 @@ final class DemoPeer {
 ///
 /// A peer types before it posts ([typeThenPost]): typing for a time from
 /// the body's length (40 ms a character, 1.5 to 4 s), then the message,
-/// whose arrival clears the typing on the device as any message does.
+/// whose arrival clears the typing on the device as any message does. The
+/// fake server's armed peer (`DemoServerScript.peer`) types until it posts
+/// too. A peer posting while the app is away ("send while away") types
+/// unseen: the feed is lost then.
 ///
 /// ## The feed
 ///
@@ -51,14 +55,19 @@ final class DemoPresence implements PresenceSource {
   DemoPresence({
     required DemoUpdateLog log,
     required this.self,
+    DemoChatServer? server,
     foundation.ValueListenable<bool>? reachable,
     this.latency = const Duration(milliseconds: 150),
     this.grant = const Duration(seconds: 70),
     DateTime Function()? now,
   }) : _log = log,
+       _server = server,
        _reachable = reachable,
        _now = now ?? DateTime.now {
     reachable?.addListener(_followFeed);
+    // The fake server's armed peer types until it posts.
+    server?.onPeerWillPost = (chatId) =>
+        peersAct(chatId, SendActionKind.typing);
     final now = _now();
     var index = 0;
     for (final chat in log.directory) {
@@ -109,6 +118,7 @@ final class DemoPresence implements PresenceSource {
   final Duration grant;
 
   final DemoUpdateLog _log;
+  final DemoChatServer? _server;
   final foundation.ValueListenable<bool>? _reachable;
   final DateTime Function() _now;
 
@@ -374,6 +384,7 @@ final class DemoPresence implements PresenceSource {
     if (_$disposed) return;
     _$disposed = true;
     _reachable?.removeListener(_followFeed);
+    _server?.onPeerWillPost = null;
     for (final timer in _$timers) {
       timer.cancel();
     }
