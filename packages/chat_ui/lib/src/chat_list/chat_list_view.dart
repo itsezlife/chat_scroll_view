@@ -16,9 +16,11 @@ import 'package:chat_ui/src/chat_list/chat_avatar.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
 import 'package:chat_ui/src/chat_list/chat_list_date.dart';
 import 'package:chat_ui/src/chat_list/chat_list_media_warmup.dart';
+import 'package:chat_ui/src/chat_list/chat_list_presence.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview_text.dart';
 import 'package:chat_ui/src/chat_list/chat_list_row_cell.dart';
+import 'package:chat_ui/src/presence/chat_activity_text.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -117,8 +119,14 @@ class ChatListView extends StatefulWidget {
     this.preview,
     this.actionPolicy = const ChatListActionPolicy(),
     this.warmMedia = ChatListMediaWarmup.defaultCount,
+    this.presence,
     super.key,
   });
+
+  /// Who is typing in each chat and whether a direct chat's user is
+  /// online: the row's send action in its preview's place and the online
+  /// dot. Read for the rows on screen only; null shows neither.
+  final ChatListPresence? presence;
 
   /// How many chats from the top of the folder have their top message's
   /// media warmed ([ChatListMediaWarmup]); 0 for none.
@@ -668,25 +676,44 @@ class _ChatListViewState extends State<ChatListView>
           drafts: widget.style.drafts,
         );
         void onTap() => _controller.activate(chat);
-        final cell = ChatListRowCell(
-          row: row,
-          now: now,
-          style: widget.style,
-          growth: growth,
-          dateText: widget.dateText,
-          avatarBuilder: widget.avatarBuilder,
-          selected: _controller.selected.contains(chat.chat),
-          reordering: _controller.selecting,
-          saved: widget.actionPolicy.isSaved(chat),
-          onTap: onTap,
-        );
+        final saved = widget.actionPolicy.isSaved(chat);
+        Widget cellOf(
+          BuildContext context, {
+          required ChatActivityLabel? activity,
+          required bool? online,
+        }) {
+          final cell = ChatListRowCell(
+            row: row,
+            now: now,
+            style: widget.style,
+            growth: growth,
+            dateText: widget.dateText,
+            avatarBuilder: widget.avatarBuilder,
+            selected: _controller.selected.contains(chat.chat),
+            reordering: _controller.selecting,
+            saved: saved,
+            activity: activity,
+            online: online,
+            onTap: onTap,
+          );
+          return switch (widget.cellBuilder) {
+            final build? => build(context, row, onTap, cell),
+            null => cell,
+          };
+        }
+
         return _ChatListRowHold(
           gate: _gate,
           onHold: (details, width, top) =>
               _hold(context, chat, details, width, top),
-          child: switch (widget.cellBuilder) {
-            final build? => build(context, row, onTap, cell),
-            null => cell,
+          child: switch (widget.presence) {
+            final presence? => ChatListPresenceRow(
+              presence: presence,
+              chat: chat,
+              saved: saved,
+              builder: cellOf,
+            ),
+            null => cellOf(context, activity: null, online: null),
           },
         );
       case final List<ChatSummary> archived:

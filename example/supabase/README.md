@@ -39,7 +39,8 @@ tests/local/run.sh --seed  # … after loading the seeds too
 `tests/local/run.sh` needs only Postgres binaries (`initdb`, `pg_ctl`,
 `psql`; Homebrew's `postgresql@17` is found on its own): it makes a cluster
 in a temporary directory, loads `tests/local/stub.sql` (the roles,
-`auth.uid()` and the Realtime publication a Supabase database has) and
+`auth.uid()`, the Realtime publication and Realtime's broadcast table and
+functions a Supabase database has) and
 `tests/local/pgtap.sql` (the pgTAP assertions the tests use), applies every
 migration, runs each `tests/database/*.test.sql`, then each
 `tests/local/*.check.sh`, and removes the cluster. `--keep` leaves it
@@ -372,6 +373,87 @@ chat not pinned there passed over, the other folder's ranks kept); one
 `pinned_order` update per change. pgTAP:
 `tests/database/reorder_pinned_chats.test.sql`. Not applied anywhere by the
 change that added it: `supabase db push` it.
+
+## Presence
+
+Who is online, when someone was last seen, and what a member is doing in a
+chat (typing, recording, uploading, choosing). None of it is in
+`user_updates`: a status or an action is news only while it is fresh, and a
+device that was away asks again. Both reach a user as Realtime broadcasts
+on the private topic `user:<users.id>`.
+
+Migration `20261211000000_presence.sql`:
+
+| Object | Role |
+| --- | --- |
+| `user_status` | per user: `online_until`, `last_seen_at`, `last_seen_privacy` (`everybody` or `nobody`); row level security on, no policies: only the functions below read or write it |
+| `chat_action_sends` | each user's last action time per chat, for the one per second limit; no access |
+| `presence_status(user, viewer)` | a user's status as the viewer may see it (internal) |
+| `presence_audience(user)` | who gets a user's status: the other members of their direct chats and of their groups of at most 200 members, never channels (internal) |
+| `broadcast_status(user)` | sends the status to each of the audience, as each may see it (internal) |
+| policy `presence: own user topic` on `realtime.messages` | a signed-in user receives broadcasts on `user:<their id>` only; no insert policy, clients never send there |
+
+### RPCs
+
+| RPC | Arguments | Answer |
+| --- | --- | --- |
+| `update_status` | `p_offline?` (false) | `{ server_time }` (Unix ms) |
+| `send_chat_action` | `p_chat_id, p_kind?` (null cancels) | whether it was sent |
+| `get_statuses` | `p_user_ids` (at most 200) | an array of statuses |
+| `get_chat_online` | `p_chat_id` | `{ members, online }` |
+| `set_last_seen_privacy` | `p_privacy` (`everybody`, `nobody`) | the stored value |
+| `get_last_seen_privacy` | none | the caller's, `everybody` when never set |
+
+- `update_status`: online is `now() + 70 s` (a client renews it while in the
+  foreground); offline sets `last_seen_at` and ends the window now. The new
+  status goes to the audience.
+- `send_chat_action`: the caller must be a member (`not_chat_member`,
+  SQLSTATE 42501); a channel is refused the same way (members cannot write
+  there). `p_kind` is one of `typing`, `recording_voice`,
+  `recording_round`, `uploading_photo`, `uploading_video`,
+  `uploading_file`, `uploading_audio`, `uploading_round`,
+  `choosing_sticker`, `playing_game`, `choosing_location`,
+  `choosing_contact` (22023 otherwise). It answers false and sends nothing
+  in a chat of more than 200 members, or for an action within a second of
+  the caller's last one in the chat; a cancel always goes and does not
+  count.
+- `get_statuses`: the caller and users sharing any chat with the caller,
+  in the order asked; others are left out. A null id is 22023.
+- `get_chat_online`: `online` counts members online who show it to the
+  caller (privacy `everybody`, or the caller).
+- `set_last_seen_privacy`: the audience gets the status as it may see it
+  now.
+
+### Wire
+
+| Event | Payload |
+| --- | --- |
+| `status` | `{ user_id, kind: "online", until }`, `{ user_id, kind: "offline", last_seen }` or `{ user_id, kind: "long_ago" }`; to a viewer the user hides it from, `{ user_id, kind }` with a bucket: `recently` (up to 3 days), `within_week` (7), `within_month` (30), `long_ago` |
+| `action` | `{ chat_id, user_id, name, kind }`, `kind` null for a cancel |
+
+Times are Unix milliseconds. Last seen is the newer of `last_seen_at` and
+`online_until`; online now counts as age 0 for a bucket. `get_statuses`
+answers the same status objects.
+
+Fan-out: a status goes to co-members of direct chats and of groups up to
+200 members; an action to the other members of chats up to 200 members.
+
+### Setup
+
+1. `supabase db push`
+2. In the project's Realtime settings turn OFF "Allow public access":
+   private channels only. `postgres_changes`, which the update log uses,
+   is unaffected.
+3. Nothing needs adding to the `supabase_realtime` publication, and there
+   is no Edge Function to deploy: the functions above are RPCs.
+
+The client calls `realtime.setAuth` with the session's token, then
+subscribes to the private channel `user:<id>` (`config: { private: true
+}`) and listens for the broadcast events `status` and `action`.
+
+pgTAP: `tests/database/presence.test.sql`; `tests/local/stub.sql` stubs
+`realtime.messages`, `realtime.send` and `realtime.topic()` for the local
+run. Not applied to any hosted project by the change that added it.
 
 ## Keys
 
