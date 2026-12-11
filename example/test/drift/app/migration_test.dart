@@ -7,6 +7,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
+import 'generated/schema_v3.dart' as v3;
 
 void main() {
   late SchemaVerifier verifier;
@@ -81,6 +82,47 @@ void main() {
         expect(await database.select(database.kv).get(), hasLength(1));
         expect(await database.select(database.syncState).get(), isEmpty);
         expect(await database.select(database.chatSummaries).get(), isEmpty);
+      },
+    );
+
+    expect(dropped, isEmpty);
+  });
+
+  test('2 to 3 keeps the chat list, its rows without a peer', () async {
+    final dropped = <Object?>[];
+    await verifier.testWithDataIntegrity(
+      oldVersion: 2,
+      newVersion: 3,
+      createOld: v2.DatabaseAtV2.new,
+      createNew: v3.DatabaseAtV3.new,
+      openTestedDatabase: (executor) => Database.connect(
+        executor,
+        onAccountCacheDropped: (_, _, error, _) => dropped.add(error),
+      ),
+      createItems: (batch, old) {
+        batch.insert(
+          old.chatSummaries,
+          v2.ChatSummariesCompanion.insert(
+            chatId: 'c',
+            title: 't',
+            kind: 'direct',
+            unreadCount: 0,
+            unreadMentions: 0,
+            unreadReactions: 0,
+            readInboxMaxId: 0,
+            readOutboxMaxId: 0,
+            markedUnread: 0,
+            folder: 0,
+            muted: 0,
+          ),
+        );
+      },
+      validateItems: (database) async {
+        final rows = await database.select(database.chatSummaries).get();
+        expect(
+          [for (final row in rows) (row.chatId, row.peerUserId)],
+          [('c', null)],
+        );
       },
     );
 

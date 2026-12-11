@@ -35,6 +35,7 @@ import 'markdown/markdown_username_hashtag_test.dart'
 import 'media/media_item_codec_test.dart' as media_item_codec_test;
 import 'media/media_item_test.dart' as media_item_test;
 import 'pack/pack_test.dart' as pack_test;
+import 'presence/presence_test.dart' as presence_test;
 import 'rich_text/code_block_test.dart' as code_block_test;
 import 'rich_text/entity_detection_test.dart' as entity_detection_test;
 import 'rich_text/list_test.dart' as list_test;
@@ -121,6 +122,7 @@ void main() {
   group('media/media_item_codec_test.dart', media_item_codec_test.main);
   group('media/media_item_test.dart', media_item_test.main);
   group('pack/pack_test.dart', pack_test.main);
+  group('presence/presence_test.dart', presence_test.main);
   group('rich_text/code_block_test.dart', code_block_test.main);
   group('rich_text/entity_detection_test.dart', entity_detection_test.main);
   group('rich_text/list_test.dart', list_test.main);

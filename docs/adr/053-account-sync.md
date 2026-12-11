@@ -495,3 +495,15 @@ rows inside the list's clip (`ChatActivity.java:16609-16656`,
 | The baseline the chat opens with | sent as a read mark | never sent: only a move past it (rows seen) is a read |
 | A chat whose mark is unknown | read whole | reads nothing it has not shown |
 | The read gate opening (expand, the app shown) | reads up to the baseline | reads the rows on screen as an open does |
+
+## Amendment (2026-12-11): typing and online (S10)
+
+S10 ("typing and online") is decided in [ADR 057](057-presence.md), not
+here. What it changes of this ADR:
+
+| Item | Before | Now |
+| --- | --- | --- |
+| Ephemeral signals (rule 1) | "not in the log", no home | `Presence` (`content_model`, `src/presence/`) over its own seam `PresenceSource`; never in the update log, the account cache or the sync engine |
+| `ChatSummary` | no user for a direct chat | `peer` (`UserId?`): the other member of a direct chat, stored in `chat_summaries.peer_user_id` (nullable; an old row reads null, the next page fills it) |
+| The sync engine | | unchanged: the host tells presence of each committed incoming message (`Presence.heardMessage`), the engine does not know presence |
+| Resubscribe | the log's difference | presence also asks every watched status again (Realtime replays nothing, the same reason as rule 5) |

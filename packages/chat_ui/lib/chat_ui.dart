@@ -88,5 +88,6 @@ export 'src/open/held_open.dart';
 export 'src/open/held_open_policy.dart';
 export 'src/presence/chat_activity_text.dart';
 export 'src/presence/chat_status_subtitle.dart';
+export 'src/presence/presence_strings_wording.dart';
 export 'src/presence/send_action_indicator.dart';
 export 'src/presence/status_line_switcher.dart';

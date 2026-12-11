@@ -1,5 +1,15 @@
 ## Unreleased
 
+### Presence
+- **ADDED**: widget-free rules for presence lines (`lib/src/presence/`):
+  `ChatActivityLine.of` (none, a direct chat's kind alone, one named
+  member, two, "two and N more"; a channel and a game show none),
+  `SendActionIndicatorKind.of` (dots, record, round, upload, eyes),
+  `StatusLine.of` (online, last seen today / yesterday / on a date / with
+  the year, the four buckets) with `nextChange` for one timer per line, and
+  `GroupStatusLine.of` ("N members, M online" when M > 1). Each puts its
+  line in words through `PresenceWording`, which the host implements.
+
 ### Message selection
 - **FIXED**: a second finger that lands during a press on the chat no
   longer takes it over. The first pointer keeps the press until it lifts:

@@ -51,6 +51,8 @@ import 'open/held_open_test.dart' as open_held_open_test;
 import 'presence/chat_status_subtitle_test.dart'
     as presence_chat_status_subtitle_test;
 import 'presence/presence_golden_test.dart' as presence_presence_golden_test;
+import 'presence/presence_strings_wording_test.dart'
+    as presence_presence_strings_wording_test;
 import 'presence/send_action_indicator_test.dart'
     as presence_send_action_indicator_test;
 
@@ -134,6 +136,10 @@ void main() {
     presence_chat_status_subtitle_test.main,
   );
   group('presence_presence_golden_test', presence_presence_golden_test.main);
+  group(
+    'presence_presence_strings_wording_test',
+    presence_presence_strings_wording_test.main,
+  );
   group(
     'presence_send_action_indicator_test',
     presence_send_action_indicator_test.main,

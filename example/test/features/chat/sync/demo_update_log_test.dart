@@ -28,6 +28,7 @@ final _directory = [
   DemoSyncChat(
     id: 'ada',
     title: 'Ada',
+    peer: const UserId(DemoSyncChat.firstPeer),
     shippedCount: _shipped,
     newest: _shippedNewest('Ada', 'Sent a sticker'),
     date: DateTime.utc(2026),
@@ -170,6 +171,23 @@ void main() {
       );
       expect(summary.unreadCount, 1);
       expect(summary.topMessage?.preview, MessagePreview.text('two'));
+    });
+
+    test("a direct chat's summary names its peer", () async {
+      final (_, log) = await _logOver();
+
+      final chats = await log.chatsById([
+        const CachedChatId('ada'),
+        const CachedChatId('grace'),
+      ]);
+
+      expect(
+        {for (final chat in chats) chat.chat: chat.peer},
+        {
+          const CachedChatId('ada'): const UserId(DemoSyncChat.firstPeer),
+          const CachedChatId('grace'): null,
+        },
+      );
     });
 
     test('a chat with no stored message shows its shipped newest', () async {

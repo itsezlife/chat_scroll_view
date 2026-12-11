@@ -1,4 +1,5 @@
 import 'package:content_model/src/data/message_cache.dart';
+import 'package:content_model/src/presence/user_status.dart';
 import 'package:content_model/src/rich_text/rich_text.dart';
 import 'package:content_model/src/sync/message_preview.dart';
 import 'package:meta/meta.dart';
@@ -172,6 +173,7 @@ final class ChatSummary {
     required this.chat,
     required this.title,
     this.kind = ChatKind.direct,
+    this.peer,
     this.avatarVersion,
     this.topMessage,
     this.unreadCount = 0,
@@ -212,6 +214,11 @@ final class ChatSummary {
 
   /// What kind of chat it is.
   final ChatKind kind;
+
+  /// The other user of a direct chat: whose status its row and header
+  /// show. Null for a group, a channel and the user's own saved chat, and
+  /// for a summary stored before the server sent it.
+  final UserId? peer;
 
   /// Changes whenever the chat's picture changes; null when it has none.
   final int? avatarVersion;
@@ -259,6 +266,7 @@ final class ChatSummary {
   ChatSummary copyWith({
     String? title,
     ChatKind? kind,
+    UserId? Function()? peer,
     int? Function()? avatarVersion,
     ChatTopMessage? Function()? topMessage,
     int? unreadCount,
@@ -275,6 +283,7 @@ final class ChatSummary {
     chat: chat,
     title: title ?? this.title,
     kind: kind ?? this.kind,
+    peer: peer == null ? this.peer : peer(),
     avatarVersion: avatarVersion == null ? this.avatarVersion : avatarVersion(),
     topMessage: topMessage == null ? this.topMessage : topMessage(),
     unreadCount: unreadCount ?? this.unreadCount,
@@ -301,6 +310,7 @@ final class ChatSummary {
       other.chat == chat &&
       other.title == title &&
       other.kind == kind &&
+      other.peer == peer &&
       other.avatarVersion == avatarVersion &&
       other.topMessage == topMessage &&
       other.unreadCount == unreadCount &&
@@ -319,6 +329,7 @@ final class ChatSummary {
     chat,
     title,
     kind,
+    peer,
     avatarVersion,
     topMessage,
     unreadCount,

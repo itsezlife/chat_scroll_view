@@ -22,7 +22,12 @@ final class DemoSyncChat {
     required this.date,
     this.newest,
     this.kind = ChatKind.direct,
+    this.peer,
   });
+
+  /// The id of the first demo peer: past every id a backend gives the
+  /// demo's own user, so the two never meet.
+  static const int firstPeer = 1000000;
 
   /// The chat's id, as the server and the outbox name it.
   final String id;
@@ -32,6 +37,10 @@ final class DemoSyncChat {
 
   /// What kind of chat it is.
   final ChatKind kind;
+
+  /// The other user of a direct chat; null for a group, a channel and the
+  /// saved chat.
+  final UserId? peer;
 
   /// How many messages its shipped history holds (ids `0..shippedCount-1`):
   /// the server's counter of the chat starts after them.
@@ -646,6 +655,7 @@ final class DemoUpdateLog implements SyncSource {
       chat: CachedChatId(chatId),
       title: chat.title,
       kind: chat.kind,
+      peer: chat.peer,
       topMessage: switch (newest) {
         final message? => ChatTopMessage(
           id: message.id,

@@ -221,6 +221,7 @@ void main() {
     expect(summary.chat, _chat);
     expect(summary.title, 'Ada');
     expect(summary.kind, ChatKind.direct);
+    expect(summary.peer, const UserId(2));
     expect(summary.topMessage?.outgoing, isTrue);
     expect(summary.topMessage?.preview, MessagePreview.text('Before'));
     expect(summary.unreadCount, 2);
@@ -237,6 +238,12 @@ void main() {
       adapter.summaryOf(BackendDialogDto.fromJson(_dialog())).avatarVersion,
       summary.avatarVersion,
     );
+  });
+
+  test('only a direct chat names its peer', () {
+    final group = {..._dialog(), 'kind': 1};
+
+    expect(adapter.summaryOf(BackendDialogDto.fromJson(group)).peer, isNull);
   });
 
   test('a mute that ended is not muted', () {

@@ -6,6 +6,25 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- Presence (`src/presence/`): who is in a chat and what they are doing,
+  never stored. `SendActionKind` (twelve kinds, an unknown wire kind reads
+  as typing), `SendAction`, `ChatActivity`, `UserId`, `UserStatus` (online
+  until, offline at, four privacy buckets), `PresenceSignal`, `ChatOnline`;
+  the seam `PresenceSource` (`listen`, `statuses`, `chatOnline`,
+  `setOnline`, `sendAction`) with `PresenceUnreachable`; the model
+  `Presence` (actions alive per chat with their life, statuses with a timer
+  at each online's end, online inferred for a hidden user after their
+  message or action, group counts polled while watched, everything heard
+  cleared on hide and on a resubscribe), `OwnPresence` (the heartbeat) and
+  `SendActionThrottle` (one send per window per chat and kind; a cancel only
+  for a sticker choice or a recording). `PresencePolicy` has one preset per
+  platform: `android` (= `standard`), `ios`, `desktop`, `web`.
+  `FakePresenceSource` and `PresenceSourceContract` in `testing.dart`.
+- `ChatSummary.peer` (`UserId?`): a direct chat's other user. `copyWith`
+  takes it, and it is part of equality: code comparing summaries built
+  with and without a peer now sees them differ. `SyncStoreContract` checks
+  a store keeps it.
+
 - `MessagePreview.of` names the first file of an album of files
   (`fileName`), as of a single one. Before, a message of two or more files
   had no name and its row read "File".

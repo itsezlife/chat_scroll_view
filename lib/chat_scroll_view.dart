@@ -106,3 +106,7 @@ export 'src/chat_widgets/message_menu/chat_message_menu.dart';
 export 'src/chat_widgets/message_menu/chat_pre_ime_back.dart';
 export 'src/message_cache/cached_chat_history.dart';
 export 'src/message_cache/cached_chat_history_op.dart';
+export 'src/presence/chat_activity_line.dart';
+export 'src/presence/group_status_line.dart';
+export 'src/presence/presence_wording.dart';
+export 'src/presence/status_line.dart';

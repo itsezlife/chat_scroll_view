@@ -957,6 +957,7 @@ typedef $ChatSummariesCreateCompanionBuilder =
       required int folder,
       i0.Value<String?> draft,
       required bool muted,
+      i0.Value<int?> peerUserId,
       i0.Value<int> rowid,
     });
 typedef $ChatSummariesUpdateCompanionBuilder =
@@ -976,6 +977,7 @@ typedef $ChatSummariesUpdateCompanionBuilder =
       i0.Value<int> folder,
       i0.Value<String?> draft,
       i0.Value<bool> muted,
+      i0.Value<int?> peerUserId,
       i0.Value<int> rowid,
     });
 
@@ -1060,6 +1062,11 @@ class $ChatSummariesFilterComposer
 
   i0.ColumnFilters<bool> get muted => $composableBuilder(
     column: $table.muted,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get peerUserId => $composableBuilder(
+    column: $table.peerUserId,
     builder: (column) => i0.ColumnFilters(column),
   );
 }
@@ -1147,6 +1154,11 @@ class $ChatSummariesOrderingComposer
     column: $table.muted,
     builder: (column) => i0.ColumnOrderings(column),
   );
+
+  i0.ColumnOrderings<int> get peerUserId => $composableBuilder(
+    column: $table.peerUserId,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
 }
 
 class $ChatSummariesAnnotationComposer
@@ -1220,6 +1232,11 @@ class $ChatSummariesAnnotationComposer
 
   i0.GeneratedColumn<bool> get muted =>
       $composableBuilder(column: $table.muted, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get peerUserId => $composableBuilder(
+    column: $table.peerUserId,
+    builder: (column) => column,
+  );
 }
 
 class $ChatSummariesTableManager
@@ -1272,6 +1289,7 @@ class $ChatSummariesTableManager
                 i0.Value<int> folder = const i0.Value.absent(),
                 i0.Value<String?> draft = const i0.Value.absent(),
                 i0.Value<bool> muted = const i0.Value.absent(),
+                i0.Value<int?> peerUserId = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.ChatSummariesCompanion(
                 chatId: chatId,
@@ -1289,6 +1307,7 @@ class $ChatSummariesTableManager
                 folder: folder,
                 draft: draft,
                 muted: muted,
+                peerUserId: peerUserId,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1308,6 +1327,7 @@ class $ChatSummariesTableManager
                 required int folder,
                 i0.Value<String?> draft = const i0.Value.absent(),
                 required bool muted,
+                i0.Value<int?> peerUserId = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.ChatSummariesCompanion.insert(
                 chatId: chatId,
@@ -1325,6 +1345,7 @@ class $ChatSummariesTableManager
                 folder: folder,
                 draft: draft,
                 muted: muted,
+                peerUserId: peerUserId,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -3155,6 +3176,17 @@ class ChatSummaries extends i0.Table
     requiredDuringInsert: true,
     $customConstraints: 'NOT NULL CHECK (muted IN (0, 1))',
   );
+  static const i0.VerificationMeta _peerUserIdMeta = const i0.VerificationMeta(
+    'peerUserId',
+  );
+  late final i0.GeneratedColumn<int> peerUserId = i0.GeneratedColumn<int>(
+    'peer_user_id',
+    aliasedName,
+    true,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
   @override
   List<i0.GeneratedColumn> get $columns => [
     chatId,
@@ -3172,6 +3204,7 @@ class ChatSummaries extends i0.Table
     folder,
     draft,
     muted,
+    peerUserId,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3318,6 +3351,15 @@ class ChatSummaries extends i0.Table
     } else if (isInserting) {
       context.missing(_mutedMeta);
     }
+    if (data.containsKey('peer_user_id')) {
+      context.handle(
+        _peerUserIdMeta,
+        peerUserId.isAcceptableOrUnknown(
+          data['peer_user_id']!,
+          _peerUserIdMeta,
+        ),
+      );
+    }
     return context;
   }
 
@@ -3387,6 +3429,10 @@ class ChatSummaries extends i0.Table
         i0.DriftSqlType.bool,
         data['${effectivePrefix}muted'],
       )!,
+      peerUserId: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}peer_user_id'],
+      ),
     );
   }
 
@@ -3443,6 +3489,12 @@ class ChatSummaryRow extends i0.DataClass
 
   /// Whether the user muted the chat.
   final bool muted;
+
+  /// The other user of a direct chat (whose status the row shows); null
+  /// for a group, a channel, the saved chat, and a row stored before the
+  /// column was added (the next page of the list fills it). Last, so a
+  /// host's step adds it with `ALTER TABLE ... ADD COLUMN`.
+  final int? peerUserId;
   const ChatSummaryRow({
     required this.chatId,
     required this.title,
@@ -3459,6 +3511,7 @@ class ChatSummaryRow extends i0.DataClass
     required this.folder,
     this.draft,
     required this.muted,
+    this.peerUserId,
   });
   @override
   Map<String, i0.Expression> toColumns(bool nullToAbsent) {
@@ -3486,6 +3539,9 @@ class ChatSummaryRow extends i0.DataClass
       map['draft'] = i0.Variable<String>(draft);
     }
     map['muted'] = i0.Variable<bool>(muted);
+    if (!nullToAbsent || peerUserId != null) {
+      map['peer_user_id'] = i0.Variable<int>(peerUserId);
+    }
     return map;
   }
 
@@ -3514,6 +3570,9 @@ class ChatSummaryRow extends i0.DataClass
           ? const i0.Value.absent()
           : i0.Value(draft),
       muted: i0.Value(muted),
+      peerUserId: peerUserId == null && nullToAbsent
+          ? const i0.Value.absent()
+          : i0.Value(peerUserId),
     );
   }
 
@@ -3538,6 +3597,7 @@ class ChatSummaryRow extends i0.DataClass
       folder: serializer.fromJson<int>(json['folder']),
       draft: serializer.fromJson<String?>(json['draft']),
       muted: serializer.fromJson<bool>(json['muted']),
+      peerUserId: serializer.fromJson<int?>(json['peer_user_id']),
     );
   }
   @override
@@ -3559,6 +3619,7 @@ class ChatSummaryRow extends i0.DataClass
       'folder': serializer.toJson<int>(folder),
       'draft': serializer.toJson<String?>(draft),
       'muted': serializer.toJson<bool>(muted),
+      'peer_user_id': serializer.toJson<int?>(peerUserId),
     };
   }
 
@@ -3578,6 +3639,7 @@ class ChatSummaryRow extends i0.DataClass
     int? folder,
     i0.Value<String?> draft = const i0.Value.absent(),
     bool? muted,
+    i0.Value<int?> peerUserId = const i0.Value.absent(),
   }) => i1.ChatSummaryRow(
     chatId: chatId ?? this.chatId,
     title: title ?? this.title,
@@ -3596,6 +3658,7 @@ class ChatSummaryRow extends i0.DataClass
     folder: folder ?? this.folder,
     draft: draft.present ? draft.value : this.draft,
     muted: muted ?? this.muted,
+    peerUserId: peerUserId.present ? peerUserId.value : this.peerUserId,
   );
   ChatSummaryRow copyWithCompanion(i1.ChatSummariesCompanion data) {
     return ChatSummaryRow(
@@ -3632,6 +3695,9 @@ class ChatSummaryRow extends i0.DataClass
       folder: data.folder.present ? data.folder.value : this.folder,
       draft: data.draft.present ? data.draft.value : this.draft,
       muted: data.muted.present ? data.muted.value : this.muted,
+      peerUserId: data.peerUserId.present
+          ? data.peerUserId.value
+          : this.peerUserId,
     );
   }
 
@@ -3652,7 +3718,8 @@ class ChatSummaryRow extends i0.DataClass
           ..write('pinnedRank: $pinnedRank, ')
           ..write('folder: $folder, ')
           ..write('draft: $draft, ')
-          ..write('muted: $muted')
+          ..write('muted: $muted, ')
+          ..write('peerUserId: $peerUserId')
           ..write(')'))
         .toString();
   }
@@ -3674,6 +3741,7 @@ class ChatSummaryRow extends i0.DataClass
     folder,
     draft,
     muted,
+    peerUserId,
   );
   @override
   bool operator ==(Object other) =>
@@ -3693,7 +3761,8 @@ class ChatSummaryRow extends i0.DataClass
           other.pinnedRank == this.pinnedRank &&
           other.folder == this.folder &&
           other.draft == this.draft &&
-          other.muted == this.muted);
+          other.muted == this.muted &&
+          other.peerUserId == this.peerUserId);
 }
 
 class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
@@ -3712,6 +3781,7 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
   final i0.Value<int> folder;
   final i0.Value<String?> draft;
   final i0.Value<bool> muted;
+  final i0.Value<int?> peerUserId;
   final i0.Value<int> rowid;
   const ChatSummariesCompanion({
     this.chatId = const i0.Value.absent(),
@@ -3729,6 +3799,7 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     this.folder = const i0.Value.absent(),
     this.draft = const i0.Value.absent(),
     this.muted = const i0.Value.absent(),
+    this.peerUserId = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   });
   ChatSummariesCompanion.insert({
@@ -3747,6 +3818,7 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     required int folder,
     this.draft = const i0.Value.absent(),
     required bool muted,
+    this.peerUserId = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   }) : chatId = i0.Value(chatId),
        title = i0.Value(title),
@@ -3775,6 +3847,7 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     i0.Expression<int>? folder,
     i0.Expression<String>? draft,
     i0.Expression<bool>? muted,
+    i0.Expression<int>? peerUserId,
     i0.Expression<int>? rowid,
   }) {
     return i0.RawValuesInsertable({
@@ -3793,6 +3866,7 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
       if (folder != null) 'folder': folder,
       if (draft != null) 'draft': draft,
       if (muted != null) 'muted': muted,
+      if (peerUserId != null) 'peer_user_id': peerUserId,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3813,6 +3887,7 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     i0.Value<int>? folder,
     i0.Value<String?>? draft,
     i0.Value<bool>? muted,
+    i0.Value<int?>? peerUserId,
     i0.Value<int>? rowid,
   }) {
     return i1.ChatSummariesCompanion(
@@ -3831,6 +3906,7 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
       folder: folder ?? this.folder,
       draft: draft ?? this.draft,
       muted: muted ?? this.muted,
+      peerUserId: peerUserId ?? this.peerUserId,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3883,6 +3959,9 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     if (muted.present) {
       map['muted'] = i0.Variable<bool>(muted.value);
     }
+    if (peerUserId.present) {
+      map['peer_user_id'] = i0.Variable<int>(peerUserId.value);
+    }
     if (rowid.present) {
       map['rowid'] = i0.Variable<int>(rowid.value);
     }
@@ -3907,6 +3986,7 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
           ..write('folder: $folder, ')
           ..write('draft: $draft, ')
           ..write('muted: $muted, ')
+          ..write('peerUserId: $peerUserId, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
