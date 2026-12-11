@@ -18,6 +18,9 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListPaging$Failed,
         ChatListReorder,
         ChatListRow,
+        ChatListScope,
+        ChatListScope$Filter,
+        ChatListScope$Folder,
         ChatListSwipeBlock,
         ChatListSwipePolicy,
         ChatListTapOutcome,
@@ -289,7 +292,7 @@ class _ChatListViewState extends State<ChatListView>
   ChromeMenuHandle? _archiveMenu;
   late List<Object> _keys;
   late Map<Object, Object> _items;
-  late ChatFolder _folder;
+  late ChatListScope _scope;
   PlaybackClock? _clock;
   bool _pausing = false;
   ChatListMediaWarmup? _warmup;
@@ -349,9 +352,10 @@ class _ChatListViewState extends State<ChatListView>
   void _follow(ChatListDataSource data, ChatListController controller) {
     data
       ..addChatsListener(_onChats)
+      ..addFiltersListener(_onFilters)
       ..addPagingListener(_onPaging);
     controller
-      ..addFolderListener(_onFolder)
+      ..addScopeListener(_onScope)
       ..addSelectionListener(_onSelection)
       ..addJumpListener(_onJump)
       ..addScrollToTopListener(_onTop)
@@ -362,9 +366,10 @@ class _ChatListViewState extends State<ChatListView>
   void _unfollow(ChatListDataSource data, ChatListController controller) {
     data
       ..removeChatsListener(_onChats)
+      ..removeFiltersListener(_onFilters)
       ..removePagingListener(_onPaging);
     controller
-      ..removeFolderListener(_onFolder)
+      ..removeScopeListener(_onScope)
       ..removeSelectionListener(_onSelection)
       ..removeJumpListener(_onJump)
       ..removeScrollToTopListener(_onTop)
@@ -426,7 +431,7 @@ class _ChatListViewState extends State<ChatListView>
     _warm();
   }
 
-  void _warm() => _warmup?.update(_data.chatsIn(_folder));
+  void _warm() => _warmup?.update(_data.chatsOf(_scope));
 
   @override
   void dispose() {
@@ -447,7 +452,7 @@ class _ChatListViewState extends State<ChatListView>
   bool get _showsArchive =>
       widget.archiveRow &&
       _controller.onOpenArchive != null &&
-      _controller.folder == ChatFolder.main &&
+      _controller.scope == ChatListScope.main &&
       (_controller.archiveRow == ChatListArchiveRow.pinned ||
           widget.archivePull.pulls) &&
       _data.chatsIn(ChatFolder.archive).isNotEmpty;
@@ -463,8 +468,8 @@ class _ChatListViewState extends State<ChatListView>
 
   // The rows' keys and items: the archive row first when it shows.
   void _take() {
-    _folder = _controller.folder;
-    final chats = _data.chatsIn(_folder);
+    _scope = _controller.scope;
+    final chats = _data.chatsOf(_scope);
     final archive = _showsArchive;
     _archiveInList = archive;
     _keys = [if (archive) _archiveKey, ..._orderOf(chats)];
@@ -496,9 +501,9 @@ class _ChatListViewState extends State<ChatListView>
     ];
   }
 
-  // The folder's pinned chats in order.
+  // The scope's pinned chats in order (a filter's own pins in a filter).
   List<CachedChatId> get _pinned => [
-    for (final chat in _data.chatsIn(_folder))
+    for (final chat in _data.chatsOf(_scope))
       if (chat.pinnedRank != null) chat.chat,
   ];
 
@@ -717,7 +722,13 @@ class _ChatListViewState extends State<ChatListView>
     },
   );
 
-  void _onFolder(ChatFolder _) {
+  // A filter's rule or pins changed: its rows move as a change of the
+  // chats does. A folder's rows are not the filters'.
+  void _onFilters(ChatFilters _) {
+    if (_scope case ChatListScope$Filter()) _onChats(_data.chats);
+  }
+
+  void _onScope(ChatListScope _) {
     _take();
     _progress.value = 1;
     _motion.reset(_keys);
@@ -984,7 +995,10 @@ class _ChatListViewState extends State<ChatListView>
       return null;
     }
     final pinned = _data
-        .chatsIn(chat.folder)
+        .chatsOf(switch (_scope) {
+          ChatListScope$Filter() => _scope,
+          ChatListScope$Folder() => ChatListScope.folder(chat.folder),
+        })
         .where((other) => other.pinnedRank != null)
         .length;
     // The view's own context, not the row's: the menu's work runs after

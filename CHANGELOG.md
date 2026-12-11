@@ -1,5 +1,43 @@
 ## Unreleased
 
+### Chat list: user folders (chat filters)
+- **ADDED**: `ChatListScope`, what one list shows: `ChatListScope.folder`
+  (the main list or the archive) or `ChatListScope.filter` (one of the
+  user's chat filters, a folder tab). `select` gives a scope's chats in
+  its order; a filter's chats carry the filter's own pinned ranks in
+  `pinnedRank`, so a row, a pin form and a lift read its pins as they
+  read a folder's.
+- **ADDED**: `ChatFilterCounter`, a tab's count: unread chats, not
+  messages. "All chats" leaves out archived chats, and muted ones unless
+  they mention the user or `countMuted` is on; a filter counts what it
+  includes.
+- **ADDED**: `ChatListDataSource.filters`, `chatsOf(scope)` and the typed
+  `addFiltersListener`; `chatsIn(folder)` is `chatsOf` of the folder.
+  `SyncChatListDataSource` follows `ChatList.filters`.
+- **ADDED**: `ChatListController.scope`, `showScope` and the typed
+  `addScopeListener`; `showFolder` is its shorthand and the folder
+  listeners hear a change of `folder` (the main list for a filter). A
+  back on a filter shows "All chats" (`ChatListBackStep.allChats`) before
+  it leaves the page. A filter's rows swipe as a filter's
+  (`ChatSwipePlace.filter`).
+- **ADDED**: the filters' commands on `ChatListCommands`: `saveFilter`,
+  `deleteFilter`, `reorderFilters`, `addToFilter`, `removeFromFilter`, and
+  `setPinned` / `reorderPinned` with a `scope` (a filter's own pins, new
+  ones on top, at most `filterChatLimit` less its always shown chats).
+  `ChatListCommandResult.filterLimit` and `filterChatLimit` refuse past
+  the account's limits (`ChatListActionPolicy.filterLimit`, 10, and
+  `filterChatLimit`, 100). `OptimisticChatListCommands.writeFilter` takes
+  one `ChatFilterWrite` per change (`save`, `delete`, `order`, `pin`,
+  `pinnedOrder`); without it the filters' commands change nothing.
+  **Breaking** for an implementation of `ChatListCommands`: it implements
+  the new members, and an exhaustive switch over `ChatListCommandResult`
+  handles the two new results.
+- **ADDED**: `ChatListLocalChanges.putFilters`, `settleFilters`,
+  `applyFilters` and `pendingFilters`: the filters shown before the server
+  has them, kept until every write put is answered, then until the
+  server's filters agree or next change; a refusal shows the server's at
+  once.
+
 ### Chat list: the archive
 - **ADDED**: `ChatListArchiveSummary.of(chats)`: what the archive row
   shows, without a widget. Its count is the number of unread archived

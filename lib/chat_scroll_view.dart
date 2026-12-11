@@ -39,6 +39,7 @@ export 'src/chat_list/chat_list_local_changes.dart';
 export 'src/chat_list/chat_list_motion.dart';
 export 'src/chat_list/chat_list_open_guard.dart';
 export 'src/chat_list/chat_list_row.dart';
+export 'src/chat_list/chat_list_scope.dart';
 export 'src/chat_list/chat_list_swipe.dart';
 export 'src/chat_list/chat_list_swipe_policy.dart';
 export 'src/chat_list/chat_swipe_action.dart';

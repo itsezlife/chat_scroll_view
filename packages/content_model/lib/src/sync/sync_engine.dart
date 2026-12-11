@@ -5,6 +5,7 @@ import 'package:content_model/src/data/message_cache.dart';
 import 'package:content_model/src/data/message_catch_up.dart';
 import 'package:content_model/src/diagnostics/chat_diagnostics.dart';
 import 'package:content_model/src/diagnostics/chat_event.dart';
+import 'package:content_model/src/sync/chat_filter.dart';
 import 'package:content_model/src/sync/chat_list_patch.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
 import 'package:content_model/src/sync/difference.dart';
@@ -413,9 +414,9 @@ final class SyncEngine
 
   Future<void> _start(SyncTrigger trigger) async {
     final state = await _source.state();
-    final page = await _source.chats(limit: _policy.chatPageSize);
+    final (page, filters) = await _pageAndFilters();
     _$launchLimit = null;
-    await _storeChats(state, page.chats);
+    await _storeChats(state, page.chats, filters: filters);
     _report(ChatEventLevel.info, SyncOp.reset, {
       'pts': state.pts,
       'chats': page.chats.length,
@@ -471,8 +472,10 @@ final class SyncEngine
       'from': from.pts,
       'pts': state.pts,
     });
-    final page = await _source.chats(limit: _policy.chatPageSize);
-    await _storeChats(state, page.chats);
+    // A filters update may be among the changes the log could not list:
+    // the filters are asked again, beside the first page.
+    final (page, filters) = await _pageAndFilters();
+    await _storeChats(state, page.chats, filters: filters);
     _report(ChatEventLevel.info, SyncOp.reset, {
       'pts': state.pts,
       'chats': page.chats.length,
@@ -484,6 +487,17 @@ final class SyncEngine
       _tellChat(SyncChatChanges(chat, tooLong: true));
     }
     _runChatBoxes(cached, SyncTrigger.tooLong);
+  }
+
+  // The chat list's first page and the filters, asked together so neither
+  // waits for the other. Not a record's `wait`: that wraps a failure in a
+  // `ParallelWaitError`, and the unreachable server must reach the caller
+  // as it is. The filters' failure is held until the page is in, so it is
+  // never unhandled.
+  Future<(ChatListPage, ChatFilters)> _pageAndFilters() async {
+    final filters = _source.filters()..ignore();
+    final page = await _source.chats(limit: _policy.chatPageSize);
+    return (page, await filters);
   }
 
   // --- Live batches ---------------------------------------------------------
@@ -560,6 +574,7 @@ final class SyncEngine
     final deletes = <CachedChatId, Set<int>>{};
     final removed = <CachedChatId>{};
     final tooLong = <CachedChatId>{};
+    ChatFilters? filters;
     for (final update in updates) {
       patch.apply(update);
       switch (update) {
@@ -586,6 +601,8 @@ final class SyncEngine
             SyncUpdate$Draft() ||
             SyncUpdate$Unknown():
           break;
+        case SyncUpdate$Filters(filters: final next):
+          filters = next;
       }
     }
     final upserted = patch.upserted.toList();
@@ -599,6 +616,7 @@ final class SyncEngine
         deletes: deletes,
         chats: upserted,
         removedChats: removed,
+        filters: filters,
       ),
     );
     if (_$disposed) return;
@@ -611,6 +629,7 @@ final class SyncEngine
           updates: updates,
           chats: upserted,
           removedChats: removed,
+          filters: filters,
         ),
       );
     }
@@ -623,12 +642,18 @@ final class SyncEngine
     await _fetch(patch.toFetch);
   }
 
-  Future<void> _storeChats(SyncState state, List<ChatSummary> chats) async {
-    await _store.apply(SyncApplication(state: state, chats: chats));
+  Future<void> _storeChats(
+    SyncState state,
+    List<ChatSummary> chats, {
+    ChatFilters? filters,
+  }) async {
+    await _store.apply(
+      SyncApplication(state: state, chats: chats, filters: filters),
+    );
     if (_$disposed) return;
     _$state = state;
     _$chats = {..._$chats, for (final summary in chats) summary.chat: summary};
-    _tellCommit(SyncCommit(state: state, chats: chats));
+    _tellCommit(SyncCommit(state: state, chats: chats, filters: filters));
   }
 
   // Asks the server for the chats an update named that the list does not
@@ -739,6 +764,7 @@ final class SyncEngine
         case SyncUpdate$ChatSummary() ||
             SyncUpdate$PinnedOrder() ||
             SyncUpdate$Draft() ||
+            SyncUpdate$Filters() ||
             SyncUpdate$Unknown():
           break;
       }

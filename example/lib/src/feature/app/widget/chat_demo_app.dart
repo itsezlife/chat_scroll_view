@@ -206,6 +206,8 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           unsentChanges: _dependencies.outbox.unsentChanges,
           // The chat list's commands go through the outbox's action log
           // to the account's server (the demo log, or the backend's RPCs).
+          // The user's chat filters go straight to the account's server.
+          filterWriter: _dependencies.chatFilters,
           actionLog: ChatListActionLog(
             actions: _dependencies.outbox.actions,
             addSettledListener: _dependencies.outbox.addActionSettledListener,

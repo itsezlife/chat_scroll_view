@@ -58,6 +58,10 @@ final class DemoChatHistory {
         'perf-notes' => const DemoChatHistory(
           closing: ['p99 raster *under budget* on open, ||finally||'],
         ),
+        'helper-bot' => const DemoChatHistory(
+          closing: ['Send /help to see what I can do'],
+          closingSender: 'Helper Bot',
+        ),
         'weekly-digest' => const DemoChatHistory(
           closing: ['Issue 42: **scroll physics**, from fling to settle'],
         ),

@@ -1,5 +1,6 @@
 import 'package:content_model/src/collection/collection_contents.dart';
 import 'package:content_model/src/data/message_cache.dart';
+import 'package:content_model/src/sync/chat_filter.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
 import 'package:content_model/src/sync/sync_commit.dart';
 import 'package:content_model/src/sync/sync_engine.dart';
@@ -23,11 +24,13 @@ import 'package:listen/listen.dart';
 /// A chat an update names that the list does not have is fetched by the
 /// engine and arrives in a commit, in its place by order.
 ///
-/// ## Folders
+/// ## Folders and filters
 ///
 /// [value] is every chat; [folder] is the view of one folder (the main
 /// list, the archive, a folder of the user's own), each notifying only when
-/// its own chats change.
+/// its own chats change. [filters] is the user's chat filters, read with
+/// the list and kept by the engine's commits; a filter's chats are
+/// [ChatFilter.select] of [value].
 ///
 /// Notifies once per change of [value]. After [dispose] it is silent and
 /// stops following the engine.
@@ -60,12 +63,14 @@ final class ChatList
   final Map<CachedChatId, ChatSummary> _$chats = {};
   List<ChatSummary> _$value = const [];
   final Map<ChatFolder, _ChatListFolder> _$folders = {};
+  final _ChatListFilters _$filters = _ChatListFilters();
   late final void Function() _$stopFollowing;
   Future<void>? _$loading;
   Future<int>? _$paging;
   PageToken? _$next;
   bool _$exhausted = false;
   bool _$disposed = false;
+  bool _$filtersHeard = false;
 
   @override
   List<ChatSummary> get value => _$value;
@@ -77,16 +82,22 @@ final class ChatList
   ValueListenable<List<ChatSummary>> folder(ChatFolder folder) => _$folders
       .putIfAbsent(folder, () => _ChatListFolder(folder, _inFolder(folder)));
 
+  /// The user's chat filters, in order; notifies when they change.
+  ValueListenable<ChatFilters> get filters => _$filters;
+
   /// Reads the chat list kept on the device. Once; a second call answers
   /// the first's future.
   Future<void> load() => _$loading ??= _load();
 
   Future<void> _load() async {
     final cached = await _store.readChats();
+    final filters = await _store.readFilters();
     if (_$disposed) return;
     for (final summary in cached) {
       _$chats.putIfAbsent(summary.chat, () => summary);
     }
+    // A commit heard meanwhile is newer than the stored filters.
+    if (!_$filtersHeard) _$filters.update(filters);
     _changed();
   }
 
@@ -127,6 +138,10 @@ final class ChatList
     for (final summary in commit.chats) {
       _$chats[summary.chat] = summary;
     }
+    if (commit.filters case final filters?) {
+      _$filtersHeard = true;
+      _$filters.update(filters);
+    }
     _changed();
   }
 
@@ -156,6 +171,7 @@ final class ChatList
       view.dispose();
     }
     _$folders.clear();
+    _$filters.dispose();
     super.dispose();
   }
 }
@@ -174,6 +190,22 @@ final class _ChatListFolder
 
   void update(List<ChatSummary> next) {
     if (ValueEquality.lists(next, _$value)) return;
+    _$value = next;
+    notifyListeners();
+  }
+}
+
+// The user's chat filters, notifying only when they change.
+final class _ChatListFilters
+    with ChangeNotifier
+    implements ValueListenable<ChatFilters> {
+  ChatFilters _$value = ChatFilters.empty;
+
+  @override
+  ChatFilters get value => _$value;
+
+  void update(ChatFilters next) {
+    if (next == _$value) return;
     _$value = next;
     notifyListeners();
   }

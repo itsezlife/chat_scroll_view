@@ -12,6 +12,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListActions,
         ChatListArchiveRow,
         ChatListCommandResult$Done,
+        ChatListCommandResult$FilterChatLimit,
+        ChatListCommandResult$FilterLimit,
         ChatListCommandResult$PinLimit,
         ChatListCommands,
         ChatListController,
@@ -29,6 +31,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hint_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/swipe_action_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_tile.dart';
@@ -47,7 +50,6 @@ import 'package:chat_ui/chat_ui.dart'
         HeldOpen;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:collection/collection.dart';
-import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:content_model/content_model.dart'
     show
         CachedChatId,
@@ -57,6 +59,7 @@ import 'package:content_model/content_model.dart'
         ChatSummary,
         ChatTopMessage,
         ConnectionStatus;
+import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, ValueListenable, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
@@ -145,8 +148,13 @@ class ChatListScreen extends StatefulWidget {
     this.swipeAction,
     this.archivedEntries = archivedDemoEntries,
     this.folder = ChatFolder.main,
+    this.filterWriter,
     super.key,
   });
+
+  /// Where the user's chat filters (folder tabs) are written; null keeps
+  /// the filter commands off.
+  final ChatFilterWriter? filterWriter;
 
   /// Whether the first archive's hint was shown on this device; null shows
   /// it on this screen's first archive.
@@ -310,7 +318,21 @@ class ChatListScreen extends StatefulWidget {
       time: 'Mon',
       kind: ChatKind.channel,
     ),
+    ChatListEntry(
+      id: 'helper-bot',
+      title: 'Helper Bot',
+      preview: 'Send /help to see what I can do',
+      time: 'Sun',
+      kind: ChatKind.privateChat,
+    ),
   ];
+
+  /// The demo chats whose other user is a contact (the saved chat counts
+  /// as one), for the chat filters' kinds.
+  static const Set<String> demoContacts = {'ada', 'saved'};
+
+  /// The demo chats whose other user is a bot.
+  static const Set<String> demoBots = {'helper-bot'};
 
   /// The demo's chats that start in the archive (with account sync), older
   /// than [demoEntries]; [archivedUnreadDemoEntry] starts marked unread.
@@ -410,7 +432,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 return _open(_entryOf(summary));
               },
               onOpenArchive: _isArchive ? null : _openArchive,
-              onReorderPinned: (order) => _commands?.reorderPinned(order),
+              onReorderPinned: (order) =>
+                  _commands?.reorderPinned(order, scope: _controller?.scope),
             )
             ..addSelectionListener(_onSelection)
             ..addArchiveListener(_onArchiveRow);
@@ -420,6 +443,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
           local: _local,
           write: log.write,
           writePinnedOrder: log.writePinnedOrder,
+          writeFilter: switch (widget.filterWriter) {
+            final writer? => ChatFilterWriter.settling(writer, _local),
+            null => null,
+          },
           policy: _policy,
         );
         // The archive page shares the main list's local changes, which the
@@ -522,6 +549,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
           unsentWasSent: widget.unsentWasSent,
           unsentChanges: widget.unsentChanges,
           actionLog: widget.actionLog,
+          filterWriter: widget.filterWriter,
           localChanges: _local,
           peeks: widget.peeks ?? _ownPeeks,
           presence: widget.presence,
@@ -896,8 +924,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
       case ChatPreviewAction.pin || ChatPreviewAction.unpin:
         final pin = action == ChatPreviewAction.pin;
         bulletins.show(
-          ChatBulletins.notice(switch (commands.setPinned(chats, pinned: pin)) {
-            ChatListCommandResult$PinLimit() => strings.pinLimitReached,
+          ChatBulletins.notice(switch (commands.setPinned(
+            chats,
+            pinned: pin,
+            scope: _controller?.scope,
+          )) {
+            ChatListCommandResult$PinLimit() ||
+            ChatListCommandResult$FilterLimit() ||
+            ChatListCommandResult$FilterChatLimit() => strings.pinLimitReached,
             ChatListCommandResult$Done() =>
               pin ? strings.pinned(1) : strings.unpinned(1),
           }),
@@ -937,9 +971,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
     ChatListController controller,
     ChatListActions actions,
   ) {
-    final result = commands.setPinned(controller.selected, pinned: actions.pin);
+    final result = commands.setPinned(
+      controller.selected,
+      pinned: actions.pin,
+      scope: controller.scope,
+    );
     switch (result) {
-      case ChatListCommandResult$PinLimit():
+      case ChatListCommandResult$PinLimit() ||
+          ChatListCommandResult$FilterLimit() ||
+          ChatListCommandResult$FilterChatLimit():
         BulletinScope.of(context).show(
           ChatBulletins.notice(
             ChromeStringsScope.chatListOf(context).actions.pinLimitReached,

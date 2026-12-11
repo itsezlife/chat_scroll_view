@@ -45,6 +45,7 @@ import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_session.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
@@ -54,6 +55,7 @@ import 'package:chat_scroll_view_example/src/features/chat/sync/demo_update_log.
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/journal_store.dart';
@@ -607,6 +609,7 @@ _dependencySteps = <String, _InitializationStep>{
       dependencies
         ..accountSync = null
         ..backendSync = null
+        ..chatFilters = null
         ..presence = null
         ..demoPresence = null;
       return;
@@ -975,6 +978,8 @@ Future<AccountSync> _demoSync(
           ChatKind.privateChat => UserId(DemoSyncChat.firstPeer + index),
           _ => null,
         },
+        contact: ChatListScreen.demoContacts.contains(entry.id),
+        bot: ChatListScreen.demoBots.contains(entry.id),
         shippedCount: shipped.shippedCount,
         newest: shipped.shippedNewest,
         // The entries' own order, newest first.
@@ -1022,6 +1027,11 @@ Future<AccountSync> _demoSync(
     log,
     cut: () => outbox.serverCut,
     latency: outbox.editLatency,
+  );
+  // The user's chat filters (folder tabs) go to the same log.
+  dependencies.chatFilters = DemoLogChatFilterWriter(
+    log,
+    cut: () => outbox.serverCut,
   );
   // The composer's draft of a demo chat is the account's draft of it: the
   // row shows it, dates the chat by it, and a send clears it.
@@ -1152,6 +1162,7 @@ Future<AccountSync> _backendSync(
   // The chat list's commands and the list's read marks are the signed-in
   // user's RPCs.
   dependencies.outbox.chatStateWriter = BackendChatStateWriter(transport);
+  dependencies.chatFilters = BackendChatFilterWriter(transport);
   final source = dependencies.backendSync = context.teardowns
       .own<BackendSyncSource>(
         BackendSyncSource(transport: transport, session: session),

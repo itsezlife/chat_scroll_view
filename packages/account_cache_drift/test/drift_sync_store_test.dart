@@ -124,7 +124,21 @@ void main() {
       database.customStatement(
         'INSERT INTO chat_summaries VALUES '
         "('c', 't', 'group', NULL, 'not json', 0, 0, 0, 0, 0, 0, NULL, 0, "
-        'NULL, 0, NULL)',
+        'NULL, 0, NULL, 0, 0)',
+      ),
+      throwsA(isA<SqliteException>()),
+    );
+    await expectLater(
+      database.customStatement(
+        'INSERT INTO chat_filters VALUES '
+        "(1, 0, 't', 32, 0, 0, 0, '[]', '[]', '[]')",
+      ),
+      throwsA(isA<SqliteException>()),
+    );
+    await expectLater(
+      database.customStatement(
+        'INSERT INTO chat_filters VALUES '
+        "(1, 0, 't', 1, 0, 0, 0, 'not json', '[]', '[]')",
       ),
       throwsA(isA<SqliteException>()),
     );
@@ -134,7 +148,7 @@ void main() {
     await database.customStatement(
       'INSERT INTO chat_summaries VALUES '
       "('c', 't', 'group', NULL, '{\"v\": 2}', 0, 0, 0, 0, 0, 0, NULL, 0, "
-      'NULL, 0, NULL)',
+      'NULL, 0, NULL, 0, 0)',
     );
 
     await expectLater(store.readChats(), throwsFormatException);
@@ -185,6 +199,9 @@ void main() {
           chat: [message(1)],
         },
         chats: [ChatSummary(chat: chat, title: 't')],
+        filters: ChatFilters([
+          ChatFilter(id: const ChatFilterId(1), title: 'f'),
+        ]),
       ),
     );
 

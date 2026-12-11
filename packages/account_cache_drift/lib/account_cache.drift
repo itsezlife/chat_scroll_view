@@ -1,5 +1,6 @@
 -- The account cache's tables: the device's copy of the account, the chats'
--- messages, the chat list and the place in the account's update log.
+-- messages, the chat list, the user's chat filters and the place in the
+-- account's update log.
 --
 -- A host's database takes them by including this file
 -- (`@DriftDatabase(include: {'package:account_cache_drift/account_cache.drift'})`)
@@ -137,5 +138,34 @@ CREATE TABLE IF NOT EXISTS chat_summaries (
     -- for a group, a channel, the saved chat, and a row stored before the
     -- column was added (the next page of the list fills it). Last: a host's
     -- step adds it to a table an older version made, at its end.
-    peer_user_id INTEGER
+    peer_user_id INTEGER,
+    -- Whether a direct chat's other user is a contact, and whether a bot
+    -- (chat filters include by them). Added after `peer_user_id`, each at
+    -- the table's end with a default, so a host's step adds them to an
+    -- older table.
+    contact BOOLEAN NOT NULL DEFAULT FALSE CHECK (contact IN (0, 1)),
+    bot BOOLEAN NOT NULL DEFAULT FALSE CHECK (bot IN (0, 1))
 ) STRICT AS ChatSummaryRow;
+
+-- The user's chat filters: one row per filter, replaced as a whole on each
+-- write that carries them (the server sends the whole list). The generated
+-- table class is `ChatFilterTable`: `ChatFilters` is the sync domain's.
+CREATE TABLE IF NOT EXISTS chat_filters (
+    -- The server's id of the filter.
+    id INTEGER NOT NULL PRIMARY KEY,
+    -- Its place among the filters (0 first).
+    position INTEGER NOT NULL CHECK (position >= 0),
+    -- Its title.
+    title TEXT NOT NULL,
+    -- The kinds of chat it includes, `ChatFilterKinds`' bits.
+    kinds INTEGER NOT NULL CHECK (kinds BETWEEN 0 AND 31),
+    -- What it leaves out.
+    exclude_muted BOOLEAN NOT NULL CHECK (exclude_muted IN (0, 1)),
+    exclude_read BOOLEAN NOT NULL CHECK (exclude_read IN (0, 1)),
+    exclude_archived BOOLEAN NOT NULL CHECK (exclude_archived IN (0, 1)),
+    -- The chats it always and never includes, and its own pinned chats in
+    -- order: each a JSON array of chat keys.
+    always_chats TEXT NOT NULL CHECK (json_valid(always_chats)),
+    never_chats TEXT NOT NULL CHECK (json_valid(never_chats)),
+    pinned_chats TEXT NOT NULL CHECK (json_valid(pinned_chats))
+) STRICT AS "ChatFilterRow/ChatFilterTable";

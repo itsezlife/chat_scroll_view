@@ -54,6 +54,7 @@ final class AccountCacheMigration {
     'catch_up_cursors',
     'sync_state',
     'chat_summaries',
+    'chat_filters',
   };
 
   final Migrator _migrator;

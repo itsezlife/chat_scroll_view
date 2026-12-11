@@ -271,6 +271,8 @@ import 'features/chat/sync/backend_sync_adapter_test.dart'
     as sync_backend_sync_adapter_test;
 import 'features/chat/sync/backend_sync_source_test.dart'
     as sync_backend_sync_source_test;
+import 'features/chat/sync/chat_filter_writer_test.dart'
+    as sync_chat_filter_writer_test;
 import 'features/chat/sync/chat_list_sync_test.dart'
     as sync_chat_list_sync_test;
 import 'features/chat/sync/demo_outbox_sync_test.dart'
@@ -748,6 +750,10 @@ void main() {
   group(
     'features/chat/sync/demo_update_log_test.dart',
     sync_demo_update_log_test.main,
+  );
+  group(
+    'features/chat/sync/chat_filter_writer_test.dart',
+    sync_chat_filter_writer_test.main,
   );
   group(
     'features/chat/sync/demo_outbox_sync_test.dart',

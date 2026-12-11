@@ -1,5 +1,12 @@
+import 'dart:convert';
+
 import 'package:account_cache_drift/account_cache.drift.dart'
-    show ChatSummariesCompanion, ChatSummaryRow, SyncStateTableCompanion;
+    show
+        ChatFilterRow,
+        ChatFilterTableCompanion,
+        ChatSummariesCompanion,
+        ChatSummaryRow,
+        SyncStateTableCompanion;
 import 'package:account_cache_drift/src/account_cache_tables.dart';
 import 'package:account_cache_drift/src/chat_summary_codec.dart';
 import 'package:account_cache_drift/src/drift_message_cache.dart';
@@ -7,7 +14,8 @@ import 'package:content_model/content_model.dart';
 import 'package:drift/drift.dart';
 
 /// The drift-backed [SyncStore]: the sync state in `sync_state`, the chat
-/// list in `chat_summaries`, and the messages in the [DriftMessageCache]
+/// list in `chat_summaries`, the user's chat filters in `chat_filters`, and
+/// the messages in the [DriftMessageCache]
 /// ([messages]) over the same tables of `account_cache.drift`, inside the
 /// host's own database.
 ///
@@ -64,6 +72,14 @@ final class DriftSyncStore implements SyncStore {
   }
 
   @override
+  Future<ChatFilters> readFilters() async {
+    final rows = await (_db.select(
+      _t.chatFilterTable,
+    )..orderBy([(f) => OrderingTerm.asc(f.position)])).get();
+    return ChatFilters([for (final row in rows) _filter(row)]);
+  }
+
+  @override
   Future<void> apply(SyncApplication application) => _db.transaction(() async {
     // The message cache's own calls run in savepoints of this transaction:
     // a failure anywhere below rolls all of it back.
@@ -86,6 +102,15 @@ final class DriftSyncStore implements SyncStore {
         ]),
       );
     }
+    if (application.filters case final filters?) {
+      await _db.delete(_t.chatFilterTable).go();
+      await _db.batch(
+        (batch) => batch.insertAll(_t.chatFilterTable, [
+          for (final (position, filter) in filters.all.indexed)
+            _filterRow(filter, position),
+        ]),
+      );
+    }
     await _db
         .into(_t.syncStateTable)
         .insertOnConflictUpdate(
@@ -101,6 +126,7 @@ final class DriftSyncStore implements SyncStore {
   Future<void> reset() => _db.transaction(() async {
     await _db.delete(_t.syncStateTable).go();
     await _db.delete(_t.chatSummaries).go();
+    await _db.delete(_t.chatFilterTable).go();
     await messages.clear();
   });
 
@@ -128,6 +154,8 @@ final class DriftSyncStore implements SyncStore {
         }),
         muted: summary.muted,
         peerUserId: Value(summary.peer),
+        contact: Value(summary.contact),
+        bot: Value(summary.bot),
       );
 
   /// A stored row back as its summary. Throws a [FormatException] when a
@@ -159,7 +187,51 @@ final class DriftSyncStore implements SyncStore {
       final id? => UserId(id),
       null => null,
     },
+    contact: row.contact,
+    bot: row.bot,
   );
+
+  static ChatFilterTableCompanion _filterRow(ChatFilter filter, int position) =>
+      ChatFilterTableCompanion.insert(
+        id: Value(filter.id),
+        position: position,
+        title: filter.title,
+        kinds: filter.kinds.value,
+        excludeMuted: filter.excludeMuted,
+        excludeRead: filter.excludeRead,
+        excludeArchived: filter.excludeArchived,
+        alwaysChats: _chatsJson(filter.always),
+        neverChats: _chatsJson(filter.never),
+        pinnedChats: _chatsJson(filter.pinned),
+      );
+
+  /// A stored filter back. Throws a [FormatException] when a chat set is
+  /// not a JSON array of strings: the table's CHECKs hold the rest.
+  static ChatFilter _filter(ChatFilterRow row) => ChatFilter(
+    id: ChatFilterId(row.id),
+    title: row.title,
+    kinds: ChatFilterKinds(row.kinds),
+    excludeMuted: row.excludeMuted,
+    excludeRead: row.excludeRead,
+    excludeArchived: row.excludeArchived,
+    always: _chats(row.alwaysChats),
+    never: _chats(row.neverChats),
+    pinned: _chats(row.pinnedChats),
+  );
+
+  static String _chatsJson(Iterable<CachedChatId> chats) =>
+      jsonEncode([for (final chat in chats) chat.value]);
+
+  static List<CachedChatId> _chats(String json) => switch (jsonDecode(json)) {
+    final List<Object?> list => [
+      for (final item in list)
+        switch (item) {
+          final String key => CachedChatId(key),
+          _ => throw FormatException('Not a chat key', json),
+        },
+    ],
+    _ => throw FormatException('Not a list of chat keys', json),
+  };
 
   // Spelled out rather than `ChatKind.name`: the column's values and its
   // CHECK are a stored format, not the enum's identifiers.

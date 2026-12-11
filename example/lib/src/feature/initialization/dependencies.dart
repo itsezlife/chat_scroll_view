@@ -25,6 +25,7 @@ import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dar
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hint_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/swipe_action_setting.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/presence/account_presence.dart';
@@ -147,6 +148,10 @@ class Dependencies {
   /// the debug "send while away"; null where the environment turned it
   /// off.
   late final AccountSync? accountSync;
+
+  /// Where the user's chat filters (folder tabs) are written: the demo
+  /// log's or the backend's; null where account sync is off.
+  late final ChatFilterWriter? chatFilters;
 
   /// The account's presence (who types, who is online, the device's own
   /// status), beside [accountSync]; null where account sync is off.

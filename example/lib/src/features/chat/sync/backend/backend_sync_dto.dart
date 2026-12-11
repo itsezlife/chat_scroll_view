@@ -188,6 +188,8 @@ final class BackendDialogDto {
     this.pinnedRank,
     this.mutedUntil,
     this.draft,
+    this.contact = false,
+    this.bot = false,
   });
 
   /// Decodes a dialog.
@@ -238,6 +240,116 @@ final class BackendDialogDto {
 
   /// The user's draft in it.
   final BackendDraftDto? draft;
+
+  /// Whether a direct chat's other member is the user's contact (the saved
+  /// chat too); absent from a server before chat filters, read as false.
+  @JsonKey(defaultValue: false)
+  final bool contact;
+
+  /// Whether a direct chat's other member is a bot; absent from a server
+  /// before chat filters, read as false.
+  @JsonKey(defaultValue: false)
+  final bool bot;
+}
+
+// --- Chat filters --------------------------------------------------------------
+
+/// A kind of chat a filter includes, as `include_kinds` names it.
+@JsonEnum(fieldRename: FieldRename.snake)
+enum BackendChatFilterKind {
+  /// `contacts`.
+  contacts,
+
+  /// `non_contacts`.
+  nonContacts,
+
+  /// `groups`.
+  groups,
+
+  /// `channels`.
+  channels,
+
+  /// `bots`.
+  bots,
+
+  /// A kind this build does not know: passed over.
+  unknown,
+}
+
+/// One chat filter (`get_chat_filters`, a `filters` update): `{ id, title,
+/// include_kinds, exclude_muted, exclude_read, exclude_archived, always,
+/// never, pinned }`, the sets as chat ids.
+@immutable
+@_$dto
+final class BackendChatFilterDto {
+  /// See the fields.
+  const BackendChatFilterDto({
+    required this.id,
+    required this.title,
+    required this.includeKinds,
+    required this.excludeMuted,
+    required this.excludeRead,
+    required this.excludeArchived,
+    required this.always,
+    required this.never,
+    required this.pinned,
+  });
+
+  /// Decodes a filter.
+  factory BackendChatFilterDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendChatFilterDtoFromJson(json);
+
+  /// The filter's id among the user's.
+  final int id;
+
+  /// Its title.
+  final String title;
+
+  /// The kinds of chat it includes.
+  @JsonKey(unknownEnumValue: BackendChatFilterKind.unknown)
+  final List<BackendChatFilterKind> includeKinds;
+
+  /// Whether it leaves muted chats out.
+  final bool excludeMuted;
+
+  /// Whether it leaves read chats out.
+  final bool excludeRead;
+
+  /// Whether it leaves archived chats out.
+  final bool excludeArchived;
+
+  /// The chats it always shows, besides [pinned].
+  final List<int> always;
+
+  /// The chats it never shows.
+  final List<int> never;
+
+  /// Its own pinned chats, top first.
+  final List<int> pinned;
+}
+
+/// A list of filters as `get_chat_filters` answers it (a JSON array).
+@immutable
+final class BackendChatFiltersDto {
+  /// See the fields.
+  const BackendChatFiltersDto(this.filters);
+
+  /// Decodes the answer, a list of filter objects.
+  factory BackendChatFiltersDto.fromJson(List<dynamic> json) =>
+      BackendChatFiltersDto([
+        for (final item in json)
+          switch (item) {
+            final Map<dynamic, dynamic> filter => BackendChatFilterDto.fromJson(
+              filter.cast<String, dynamic>(),
+            ),
+            _ => throw const FormatException(
+              'A chat filter that is not an object',
+            ),
+          },
+      ]);
+
+  /// The filters, in order.
+  final List<BackendChatFilterDto> filters;
 }
 
 /// A chat's newest message as the list previews it (`chat_last_message`).
@@ -422,6 +534,7 @@ sealed class BackendPayloadDto {
         'chat_removed' => const BackendPayloadDto$ChatRemoved(),
         'draft' => BackendPayloadDto$Draft.fromJson(json),
         'pinned_order' => BackendPayloadDto$PinnedOrder.fromJson(json),
+        'filters' => BackendPayloadDto$Filters.fromJson(json),
         final String kind => BackendPayloadDto$Unknown(kind),
         final kind => throw FormatException('A log row of kind $kind'),
       };
@@ -578,6 +691,20 @@ final class BackendPayloadDto$PinnedOrder extends BackendPayloadDto {
 
   /// The pinned chats, top first.
   final List<int> chatIds;
+}
+
+/// `filters`.
+@_$dto
+final class BackendPayloadDto$Filters extends BackendPayloadDto {
+  /// See the fields.
+  const BackendPayloadDto$Filters({required this.filters});
+
+  /// Decodes the payload.
+  factory BackendPayloadDto$Filters.fromJson(Map<String, dynamic> json) =>
+      _$BackendPayloadDto$FiltersFromJson(json);
+
+  /// The user's filters now, all of them, in order.
+  final List<BackendChatFilterDto> filters;
 }
 
 /// A kind this build does not know.

@@ -536,4 +536,88 @@ void main() {
       expect(log.isGone('ada'), isTrue);
     });
   });
+
+  group('chat filters and contacts', () {
+    test('a first run starts with the demo filters, a filters update in '
+        'the log; a kept run with its own', () async {
+      final store = FakeKeyValueStore();
+      final (server, first) = await _logOver(store: store);
+      expect(first.chatFilters, DemoUpdateLog.demoFilters);
+      expect(await first.filters(), DemoUpdateLog.demoFilters);
+      final difference = await first.difference(
+        SyncState(pts: 0, date: DateTime.utc(2026)),
+      );
+      expect((difference as Difference$Complete).updates, [
+        SyncUpdate.filters(DemoUpdateLog.demoFilters),
+      ]);
+
+      first.deleteFilter(const ChatFilterId(3));
+      await pumpEventQueue();
+      final second = await DemoUpdateLog.load(
+        server: server,
+        chats: _directory,
+        user: _user,
+        store: store,
+        latency: Duration.zero,
+      );
+      addTearDown(second.dispose);
+      expect(second.chatFilters.ids, [const ChatFilterId(2)]);
+      expect(second.pts, first.pts, reason: 'no first-run update again');
+    });
+
+    test('each change is the whole list once; none for no change', () async {
+      final (_, log) = await _logOver();
+      final heard = <SyncUpdate>[];
+      final stop = log.listen(
+        onBatch: (batch) => heard.addAll(batch.updates),
+        onResubscribed: () {},
+      );
+      addTearDown(stop);
+      final filter = ChatFilter(id: const ChatFilterId(4), title: 'Four');
+
+      log
+        ..saveFilter(filter)
+        ..saveFilter(filter)
+        ..pinInFilter(filter.id, 'ada', pinned: true)
+        ..pinInFilter(filter.id, 'grace', pinned: true)
+        ..reorderFilterPinned(filter.id, ['grace'])
+        // The ones a reorder does not name go first.
+        ..reorderFilters([const ChatFilterId(2)]);
+      await pumpEventQueue();
+
+      expect(heard, hasLength(5));
+      expect(heard.last, SyncUpdate.filters(log.chatFilters));
+      expect(log.chatFilters.ids, [
+        const ChatFilterId(3),
+        filter.id,
+        const ChatFilterId(2),
+      ]);
+      expect(log.chatFilters.byId(filter.id)?.pinned, [
+        const CachedChatId('ada'),
+        const CachedChatId('grace'),
+      ]);
+    });
+
+    test('a contact added or removed is the chat\'s summary again', () async {
+      final (_, log) = await _logOver();
+      final heard = <SyncUpdate>[];
+      final stop = log.listen(
+        onBatch: (batch) => heard.addAll(batch.updates),
+        onResubscribed: () {},
+      );
+      addTearDown(stop);
+
+      log
+        ..setContact('ada', contact: true)
+        ..setContact('ada', contact: true);
+      await pumpEventQueue();
+      expect(heard, hasLength(1));
+      expect((heard.single as SyncUpdate$ChatSummary).summary.contact, isTrue);
+
+      log.setContact('ada', contact: false);
+      await pumpEventQueue();
+      final [summary] = await log.chatsById([const CachedChatId('ada')]);
+      expect(summary.contact, isFalse);
+    });
+  });
 }

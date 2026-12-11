@@ -188,6 +188,15 @@ abstract final class SyncSourceContract {
           expect({for (final chat in answer) chat.chat}, ids.toSet());
         },
       );
+
+      test(
+        'answers the filters the same each time while nothing changes',
+        () async {
+          final first = await source().filters();
+
+          expect(await source().filters(), first);
+        },
+      );
     });
   }
 }

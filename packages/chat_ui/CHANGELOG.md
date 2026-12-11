@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `ChatListView` shows the controller's scope (`ChatListController.scope`):
+  a filter's chats in its own order with its own pins, the archive row
+  only on the main list, a lift among the scope's pins; the rows move when
+  the filters change under a filter.
 - `ChatListSwipePreview`: a row held still part way aside over what its
   swipe offer draws (the fill, the glyph, the words), for a setting that
   picks the list's swipe action. No offer shows the row at rest.

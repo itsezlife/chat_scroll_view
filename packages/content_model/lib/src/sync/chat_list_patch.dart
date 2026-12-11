@@ -136,7 +136,8 @@ final class ChatListPatch {
         _patch(chat, (summary) => _copy(summary, draft: () => draft));
       case SyncUpdate$ChatTooLong(:final chat):
         _$toFetch.add(chat);
-      case SyncUpdate$Unknown():
+      // Not a chat's: the engine writes the filters as they come.
+      case SyncUpdate$Filters() || SyncUpdate$Unknown():
         break;
     }
   }

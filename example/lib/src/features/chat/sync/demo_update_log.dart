@@ -23,6 +23,8 @@ final class DemoSyncChat {
     this.newest,
     this.kind = ChatKind.direct,
     this.peer,
+    this.contact = false,
+    this.bot = false,
   });
 
   /// The id of the first demo peer: past every id a backend gives the
@@ -41,6 +43,13 @@ final class DemoSyncChat {
   /// The other user of a direct chat; null for a group, a channel and the
   /// saved chat.
   final UserId? peer;
+
+  /// Whether the direct chat's other user starts as a contact (the saved
+  /// chat is one); [DemoUpdateLog.setContact] changes it.
+  final bool contact;
+
+  /// Whether the direct chat's other user is a bot.
+  final bool bot;
 
   /// How many messages its shipped history holds (ids `0..shippedCount-1`):
   /// the server's counter of the chat starts after them.
@@ -76,6 +85,11 @@ final class DemoSyncChat {
 /// | the user archived a chat or brought it back ([setArchived]) | `chatSummary` |
 /// | the user deleted a chat or left it ([deleteChat]) | `chatRemoved` |
 /// | a peer reacted to the user's message ([addUnreadReaction]), the user saw the reactions ([readReactions]) | `chatSummary` |
+/// | the user added or removed a contact ([setContact]) | `chatSummary` |
+/// | the user's chat filters changed ([saveFilter], [deleteFilter], [reorderFilters], [pinInFilter], [reorderFilterPinned]) | `filters`, the whole list |
+///
+/// A first run (no filters kept) starts with [demoFilters], appended to
+/// the log as a `filters` update so a device with a cursor hears them too.
 ///
 /// A chat deleted for the user (or for everyone) is gone from the list, its
 /// history up to then cleared for the user, until a new message comes into
@@ -121,7 +135,11 @@ final class DemoUpdateLog implements SyncSource {
     required Set<String> left,
     required Map<String, int> cleared,
     required Map<String, ChatDraft> drafts,
+    required ChatFilters filters,
+    required Set<String> contacts,
   }) : _server = server,
+       _$filters = filters,
+       _$contacts = contacts,
        _$pinned = pinned,
        _$muted = muted,
        _$markedUnread = markedUnread,
@@ -175,6 +193,8 @@ final class DemoUpdateLog implements SyncSource {
     var archived = <String>{};
     var left = <String>{};
     var cleared = <String, int>{};
+    ChatFilters? filters;
+    Set<String>? contacts;
     var seeded = false;
     if (store != null) {
       if (await store.read(namespace, _stateKey) case StoredValue(
@@ -217,6 +237,13 @@ final class DemoUpdateLog implements SyncSource {
                   if (value case final int id) key: id,
               };
             }
+            // Kept since the chat filters: absent before.
+            if (state case {'filters': final List<Object?> kept}) {
+              filters = _DemoFilterJson.decodeAll(kept);
+            }
+            if (state case {'contacts': final List<Object?> kept}) {
+              contacts = {...kept.whereType<String>()};
+            }
           case _:
             l.w('The demo update log state did not decode; starting over');
         }
@@ -242,7 +269,16 @@ final class DemoUpdateLog implements SyncSource {
       left: left,
       cleared: cleared,
       drafts: {...drafts},
+      filters: filters ?? demoFilters,
+      contacts:
+          contacts ??
+          {
+            for (final chat in chats)
+              if (chat.contact) chat.id,
+          },
     ).._$seeded = seeded || seeds.isNotEmpty;
+    // A first run's filters reach a device that kept its cursor too.
+    if (filters == null) log._append(SyncUpdate.filters(log._$filters));
     if (seeds.isEmpty) return log;
     // A log that already has updates: a device may follow it, and hears of
     // the seeded chats only through it.
@@ -256,6 +292,26 @@ final class DemoUpdateLog implements SyncSource {
     log._persist();
     return log;
   }
+
+  /// The chat filters a first run starts with: "Personal" (direct chats,
+  /// the archive left out) and "Unread" (every kind, read chats left out).
+  static final ChatFilters demoFilters = ChatFilters([
+    ChatFilter(
+      id: const ChatFilterId(2),
+      title: 'Personal',
+      kinds:
+          ChatFilterKinds.contacts |
+          ChatFilterKinds.nonContacts |
+          ChatFilterKinds.bots,
+      excludeArchived: true,
+    ),
+    ChatFilter(
+      id: const ChatFilterId(3),
+      title: 'Unread',
+      kinds: ChatFilterKinds.all,
+      excludeRead: true,
+    ),
+  ]);
 
   /// The store namespace a [load]ed log keeps its cursor and read marks
   /// under.
@@ -298,6 +354,8 @@ final class DemoUpdateLog implements SyncSource {
   final Map<String, int> _$cleared;
   final Map<String, ChatDraft> _$drafts;
   final Map<String, int> _$reactions = {};
+  ChatFilters _$filters;
+  final Set<String> _$contacts;
 
   /// Whether the demo's seed went in ([load]): kept, so it goes in once.
   bool _$seeded = false;
@@ -629,6 +687,89 @@ final class DemoUpdateLog implements SyncSource {
     );
   }
 
+  // --- Contacts and chat filters ---------------------------------------------
+
+  /// Whether the other user of the direct chat [chatId] is a contact.
+  bool isContact(String chatId) => _$contacts.contains(chatId);
+
+  /// Adds the other user of the direct chat [chatId] to the contacts, or
+  /// removes them: the chat's summary again.
+  void setContact(String chatId, {required bool contact}) {
+    if (_$disposed ||
+        isContact(chatId) == contact ||
+        _chats[chatId]?.kind != ChatKind.direct) {
+      return;
+    }
+    if (contact) {
+      _$contacts.add(chatId);
+    } else {
+      _$contacts.remove(chatId);
+    }
+    _persist();
+    _append(SyncUpdate.chatSummary(_summaryOf(chatId)));
+  }
+
+  /// The user's chat filters, in order.
+  ChatFilters get chatFilters => _$filters;
+
+  /// Makes [filter] or edits the one of its id, whole (a new one last):
+  /// a filters update when it changed anything.
+  void saveFilter(ChatFilter filter) => _setFilters(_$filters.put(filter));
+
+  /// Deletes the filter [id].
+  void deleteFilter(ChatFilterId id) => _setFilters(_$filters.remove(id));
+
+  /// Puts the filters in the order of [ids].
+  void reorderFilters(List<ChatFilterId> ids) =>
+      _setFilters(_$filters.reorder(ids));
+
+  /// Pins [chatId] on top of the filter [id]'s own pins, or unpins it.
+  void pinInFilter(ChatFilterId id, String chatId, {required bool pinned}) {
+    final filter = _$filters.byId(id);
+    if (filter == null) return;
+    final chat = CachedChatId(chatId);
+    _setFilters(
+      _$filters.put(
+        filter.copyWith(
+          pinned: [
+            if (pinned) chat,
+            for (final each in filter.pinned)
+              if (each != chat) each,
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// Puts the filter [id]'s pinned chats in the order of [chats]: the ones
+  /// it does not name first, a chat not pinned there passed over.
+  void reorderFilterPinned(ChatFilterId id, List<String> chats) {
+    final filter = _$filters.byId(id);
+    if (filter == null) return;
+    final named = [
+      for (final chat in chats)
+        if (filter.pinned.contains(CachedChatId(chat))) CachedChatId(chat),
+    ];
+    _setFilters(
+      _$filters.put(
+        filter.copyWith(
+          pinned: [
+            for (final chat in filter.pinned)
+              if (!named.contains(chat)) chat,
+            ...named,
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _setFilters(ChatFilters next) {
+    if (_$disposed || next == _$filters) return;
+    _$filters = next;
+    _persist();
+    _append(SyncUpdate.filters(next));
+  }
+
   SyncUpdate? _userRead(String chatId, int upTo) {
     if (upTo <= _readMarkOf(chatId)) return null;
     _$readMarks[chatId] = upTo;
@@ -665,6 +806,8 @@ final class DemoUpdateLog implements SyncSource {
         'archived': [..._$archived],
         'left': [..._$left],
         'cleared': _$cleared,
+        'filters': _DemoFilterJson.encodeAll(_$filters),
+        'contacts': [..._$contacts],
         if (_$seeded) 'seeded': true,
       }),
       version: _stateVersion,
@@ -733,6 +876,8 @@ final class DemoUpdateLog implements SyncSource {
         final rank => rank,
       },
       muted: _$muted.contains(chatId),
+      contact: chat.kind == ChatKind.direct && _$contacts.contains(chatId),
+      bot: chat.bot,
       markedUnread: _$markedUnread.contains(chatId),
       folder: _$archived.contains(chatId)
           ? ChatFolder.archive
@@ -829,6 +974,12 @@ final class DemoUpdateLog implements SyncSource {
   }
 
   @override
+  Future<ChatFilters> filters() async {
+    await _request();
+    return _$filters;
+  }
+
+  @override
   void Function() listen({
     required void Function(UpdateBatch batch) onBatch,
     required void Function() onResubscribed,
@@ -857,6 +1008,51 @@ final class DemoUpdateLog implements SyncSource {
     }
     _$listeners.clear();
   }
+}
+
+// The demo log's own keeping of the chat filters: one JSON object each.
+abstract final class _DemoFilterJson {
+  static List<Object?> encodeAll(ChatFilters filters) => [
+    for (final filter in filters.all)
+      {
+        'id': filter.id.value,
+        'title': filter.title,
+        'kinds': filter.kinds.value,
+        'excludeMuted': filter.excludeMuted,
+        'excludeRead': filter.excludeRead,
+        'excludeArchived': filter.excludeArchived,
+        'always': [for (final chat in filter.always) chat.value],
+        'never': [for (final chat in filter.never) chat.value],
+        'pinned': [for (final chat in filter.pinned) chat.value],
+      },
+  ];
+
+  // A filter that does not decode is dropped.
+  static ChatFilters decodeAll(List<Object?> json) => ChatFilters([
+    for (final item in json)
+      if (item case {
+        'id': final int id,
+        'title': final String title,
+        'kinds': final int kinds,
+        'excludeMuted': final bool excludeMuted,
+        'excludeRead': final bool excludeRead,
+        'excludeArchived': final bool excludeArchived,
+        'always': final List<Object?> always,
+        'never': final List<Object?> never,
+        'pinned': final List<Object?> pinned,
+      } when kinds & ~ChatFilterKinds.all.value == 0)
+        ChatFilter(
+          id: ChatFilterId(id),
+          title: title,
+          kinds: ChatFilterKinds(kinds),
+          excludeMuted: excludeMuted,
+          excludeRead: excludeRead,
+          excludeArchived: excludeArchived,
+          always: [for (final c in always.whereType<String>()) CachedChatId(c)],
+          never: [for (final c in never.whereType<String>()) CachedChatId(c)],
+          pinned: [for (final c in pinned.whereType<String>()) CachedChatId(c)],
+        ),
+  ]);
 }
 
 final class _Listener {

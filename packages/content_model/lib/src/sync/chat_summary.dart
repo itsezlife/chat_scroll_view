@@ -186,6 +186,8 @@ final class ChatSummary {
     this.folder = ChatFolder.main,
     this.draft,
     this.muted = false,
+    this.contact = false,
+    this.bot = false,
   }) : order = ChatOrder._(
          pinnedRank: pinnedRank,
          date: _latest(topMessage?.date, draft?.date),
@@ -257,6 +259,15 @@ final class ChatSummary {
   /// Whether the user muted it.
   final bool muted;
 
+  /// Whether a direct chat's other user is in the user's contacts (the
+  /// user's own saved chat counts as one); false for a group and a
+  /// channel. Chat filters include by it.
+  final bool contact;
+
+  /// Whether a direct chat's other user is a bot; false for a group and a
+  /// channel.
+  final bool bot;
+
   /// Its place in the chat list.
   final ChatOrder order;
 
@@ -279,6 +290,8 @@ final class ChatSummary {
     ChatFolder? folder,
     ChatDraft? Function()? draft,
     bool? muted,
+    bool? contact,
+    bool? bot,
   }) => ChatSummary(
     chat: chat,
     title: title ?? this.title,
@@ -296,6 +309,8 @@ final class ChatSummary {
     folder: folder ?? this.folder,
     draft: draft == null ? this.draft : draft(),
     muted: muted ?? this.muted,
+    contact: contact ?? this.contact,
+    bot: bot ?? this.bot,
   );
 
   static DateTime? _latest(DateTime? a, DateTime? b) => switch ((a, b)) {
@@ -322,10 +337,12 @@ final class ChatSummary {
       other.pinnedRank == pinnedRank &&
       other.folder == folder &&
       other.draft == draft &&
-      other.muted == muted;
+      other.muted == muted &&
+      other.contact == contact &&
+      other.bot == bot;
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     chat,
     title,
     kind,
@@ -342,7 +359,9 @@ final class ChatSummary {
     folder,
     draft,
     muted,
-  );
+    contact,
+    bot,
+  ]);
 
   // The title is user content: it stays out of logs.
   @override
