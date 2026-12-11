@@ -197,6 +197,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           chatList: _dependencies.accountSync?.chatList,
           localChanges: _dependencies.accountSync?.localChanges,
           presence: _dependencies.presence?.chatList,
+          archiveHidden: _dependencies.archiveHidden,
           unsentStatusOf: _dependencies.outbox.unsentStatusOf,
           unsentTops: () => _dependencies.outbox.unsentTops,
           unsentWasSent: _dependencies.outbox.lastUnsentWasSent,

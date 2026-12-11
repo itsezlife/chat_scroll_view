@@ -387,6 +387,7 @@ _dependencySteps = <String, _InitializationStep>{
       ..largeEmoji = stores.largeEmoji
       ..messageCorners = stores.messageCorners
       ..lastSeen = stores.lastSeen
+      ..archiveHidden = stores.archiveHidden
       ..centerBands = stores.centerBands
       ..drafts = stores.drafts
       ..clipboard = context.environment.clipboard;

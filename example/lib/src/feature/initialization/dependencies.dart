@@ -23,6 +23,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_a
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/presence/account_presence.dart';
 import 'package:chat_scroll_view_example/src/features/presence/demo_presence.dart';
@@ -158,6 +159,9 @@ class Dependencies {
 
   /// Whether an emoji-only message is shown large and without a bubble.
   late final LargeEmojiSetting largeEmoji;
+
+  /// Whether the user hid the archive row above the chat list.
+  late final ArchiveHiddenSetting archiveHidden;
 
   /// How round the message bubbles' corners are.
   late final MessageCornerSetting messageCorners;

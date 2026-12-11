@@ -6,9 +6,11 @@ import 'package:chat_outbox/chat_outbox.dart'
     show OutgoingStatus, OutgoingStatus$Failed;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
+        ArchivePullPolicy,
         ChatDeliveryMark,
         ChatListActionPolicy,
         ChatListActions,
+        ChatListArchiveRow,
         ChatListCommandResult$Done,
         ChatListCommandResult$PinLimit,
         ChatListCommands,
@@ -21,6 +23,7 @@ import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_tile.dart';
 import 'package:chat_ui/chat_ui.dart'
@@ -42,13 +45,14 @@ import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:content_model/content_model.dart'
     show
         CachedChatId,
+        ChatFolder,
         ChatList,
         ChatMute,
         ChatSummary,
         ChatTopMessage,
         ConnectionStatus;
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, ValueListenable, defaultTargetPlatform;
+    show TargetPlatform, ValueListenable, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 
 /// The page a chat is opened from: a list of chats, each pushing [chat] with
@@ -94,6 +98,17 @@ import 'package:flutter/material.dart';
 /// unread, pin, mute, delete; archive too on iOS). A row closes the card
 /// and then does its command, with its notice on the list; a tap on the
 /// card opens the same chat fully, as it is.
+///
+/// The archive row heads the list while the archive has chats; a tap opens
+/// the archive as a page of its own (this screen over [ChatFolder.archive]:
+/// a back, the archive's title, no archive row, the same commands, preview
+/// and selection), which closes once an unarchive empties it, the Undo then
+/// on this list. A long press on the row offers "mark all as read" and
+/// "hide above the list" / "pin in the list"; the choice is kept on the
+/// device ([archiveHidden]) and noticed on the list. Hidden, the archive
+/// comes back with a pull on Android and iOS (and on the web on a touch
+/// device at a compact width); on desktop and the web otherwise it moves to
+/// the header's menu.
 class ChatListScreen extends StatefulWidget {
   /// Lists [entries]; a tap pushes [chat].
   const ChatListScreen({
@@ -110,8 +125,29 @@ class ChatListScreen extends StatefulWidget {
     this.localChanges,
     this.peeks,
     this.presence,
+    this.archiveHidden,
+    this.folder = ChatFolder.main,
     super.key,
   });
+
+  /// Whether the user hid the archive row, kept on the device; null keeps
+  /// it pinned for this screen's life.
+  final ArchiveHiddenSetting? archiveHidden;
+
+  /// The folder the page lists: the main list, or the archive as its own
+  /// page.
+  final ChatFolder folder;
+
+  /// Key of the header's menu button, shown while a hidden archive is in
+  /// it (desktop and the web).
+  static const ValueKey<String> headerMenuKey = ValueKey<String>(
+    'chat-list-header-menu',
+  );
+
+  /// Key of the archive page's back button.
+  static const ValueKey<String> archiveBackKey = ValueKey<String>(
+    'chat-list-archive-back',
+  );
 
   /// Who types in each chat and whether a direct chat's user is online,
   /// for the rows on screen; null shows neither.
@@ -282,19 +318,43 @@ class _ChatListScreenState extends State<ChatListScreen> {
   /// The chat preview from a row's avatar; with account sync only.
   ChatListPreview? _preview;
 
+  /// Whether this page is the archive's.
+  bool get _isArchive => widget.folder == ChatFolder.archive;
+
+  /// The archive row's state as last heard, for its notices.
+  ChatListArchiveRow _archiveRow = ChatListArchiveRow.pinned;
+
+  /// The chats an unarchive on this archive page took out, closing it
+  /// once the archive is empty.
+  Set<CachedChatId>? _closeWhenEmpty;
+
+  /// Under the list's notices: where a notice the screen raises by itself
+  /// (the archive hidden or pinned) shows.
+  final GlobalKey _surfaceKey = GlobalKey();
+
   @override
   void initState() {
     super.initState();
     if (widget.chatList case final list?) {
-      final data = _data = SyncChatListDataSource(list, local: _local);
-      _controller = ChatListController(
-        onOpen: (summary) {
-          // Opened, a chat marked unread is not any more.
-          _commands?.clearUnreadMark(summary.chat);
-          return _open(_entryOf(summary));
-        },
-        onReorderPinned: (order) => _commands?.reorderPinned(order),
-      )..addSelectionListener(_onSelection);
+      final data = _data = SyncChatListDataSource(list, local: _local)
+        ..addChatsListener(_onChats);
+      _archiveRow = (widget.archiveHidden?.hidden.value ?? false)
+          ? ChatListArchiveRow.hidden
+          : ChatListArchiveRow.pinned;
+      _controller =
+          ChatListController(
+              folder: widget.folder,
+              archiveHidden: _archiveRow.isHidden,
+              onOpen: (summary) {
+                // Opened, a chat marked unread is not any more.
+                _commands?.clearUnreadMark(summary.chat);
+                return _open(_entryOf(summary));
+              },
+              onOpenArchive: _isArchive ? null : _openArchive,
+              onReorderPinned: (order) => _commands?.reorderPinned(order),
+            )
+            ..addSelectionListener(_onSelection)
+            ..addArchiveListener(_onArchiveRow);
       if (widget.actionLog case final log?) {
         _commands = OptimisticChatListCommands(
           data: data,
@@ -303,7 +363,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
           writePinnedOrder: log.writePinnedOrder,
           policy: _policy,
         );
-        _stopSettling = log.follow(_local);
+        // The archive page shares the main list's local changes, which the
+        // main list under it settles; following them twice would settle
+        // each answer twice.
+        if (!_isArchive) _stopSettling = log.follow(_local);
       }
       _preview = ChatListPreview(
         peeks: widget.peeks ?? (_ownPeeks = PeekController()),
@@ -356,10 +419,101 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   void _onSelection(Set<CachedChatId> _) => setState(() {});
 
+  // The chats changed: the header's archive entry follows them, and an
+  // archive page emptied by the user's unarchive closes.
+  void _onChats(List<ChatSummary> _) {
+    if (!mounted) return;
+    if (_closeIfEmptied()) return;
+    setState(() {});
+  }
+
+  // Closes the archive page once the user's unarchive left it empty,
+  // handing the unarchived chats to the list below for its Undo.
+  bool _closeIfEmptied() {
+    final unarchived = _closeWhenEmpty;
+    final data = _data;
+    if (unarchived == null ||
+        data == null ||
+        data.chatsIn(ChatFolder.archive).isNotEmpty) {
+      return false;
+    }
+    _closeWhenEmpty = null;
+    Navigator.of(context).pop(unarchived);
+    return true;
+  }
+
+  // Opens the archive as a page of its own over the same chats and
+  // commands; an unarchive that emptied it shows its Undo here.
+  Future<void> _openArchive() async {
+    final unarchived = await Navigator.of(context).push(
+      ChatPageRoute<Set<CachedChatId>>(
+        settings: const RouteSettings(name: 'archive'),
+        builder: (context) => ChatListScreen(
+          folder: ChatFolder.archive,
+          chat: widget.chat,
+          entries: widget.entries,
+          connection: widget.connection,
+          chatList: widget.chatList,
+          unsentStatusOf: widget.unsentStatusOf,
+          unsentTops: widget.unsentTops,
+          unsentWasSent: widget.unsentWasSent,
+          unsentChanges: widget.unsentChanges,
+          actionLog: widget.actionLog,
+          localChanges: _local,
+          peeks: widget.peeks ?? _ownPeeks,
+          presence: widget.presence,
+        ),
+      ),
+    );
+    final commands = _commands;
+    final surface = _surfaceKey.currentContext;
+    if (unarchived == null || commands == null || surface == null) return;
+    if (!mounted || !surface.mounted) return;
+    _archiveNotice(surface, commands, unarchived, archive: false);
+  }
+
+  // The archive row hidden or pinned (its menu, a pull): kept on the
+  // device, and noticed on the list.
+  void _onArchiveRow(ChatListArchiveRow row) {
+    final was = _archiveRow;
+    _archiveRow = row;
+    unawaited(widget.archiveHidden?.set(hidden: row.isHidden));
+    final surface = _surfaceKey.currentContext;
+    if (surface != null) {
+      final strings = ChromeStringsScope.chatListOf(surface).archive;
+      final bulletins = BulletinScope.of(surface);
+      if (was == ChatListArchiveRow.pinned &&
+          row == ChatListArchiveRow.hidden) {
+        bulletins.show(
+          Bulletin(
+            title: strings.hidden,
+            message: _pullOf(surface).pulls
+                ? strings.hiddenHint
+                : strings.hiddenInMenu,
+          ),
+        );
+      } else if (was.isHidden && row == ChatListArchiveRow.pinned) {
+        bulletins.show(ChatBulletins.notice(strings.pinned));
+      }
+    }
+    setState(() {});
+  }
+
+  // How a hidden archive comes back here: Android's pull, iOS's reveal,
+  // none on desktop; the web by its live input and width.
+  ArchivePullPolicy _pullOf(BuildContext context) =>
+      ArchivePullPolicy.forPlatform(
+        defaultTargetPlatform,
+        isWeb: kIsWeb,
+        touch: ChromeInputClass.of(context).isTouch,
+        compact: ChromeWidthClass.of(context).isCompact,
+      );
+
   @override
   void dispose() {
     widget.unsentChanges?.removeListener(_syncOutgoing);
     _stopSettling?.call();
+    _data?.removeChatsListener(_onChats);
     _ownPeeks?.dispose();
     _controller?.dispose();
     _data?.dispose();
@@ -408,6 +562,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
       padding: _padding(context),
       preview: _commands == null ? null : _preview,
       actionPolicy: _policy,
+      archivePull: _pullOf(context),
+      onMarkArchiveRead: switch (_commands) {
+        final commands? => commands.markRead,
+        null => null,
+      },
       deliveryOf: switch (widget.unsentStatusOf) {
         final unsentOf? => (summary) => switch (unsentOf(summary.chat.value)) {
           OutgoingStatus$Failed() => ChatDeliveryMark.failed,
@@ -428,11 +587,16 @@ class _ChatListScreenState extends State<ChatListScreen> {
       fontWeight: FontWeight.w600,
       color: palette.onSurface,
     );
-    const title = Text('Chats');
+    final title = Text(
+      _isArchive
+          ? ChromeStringsScope.chatListOf(context).archivedChats
+          : 'Chats',
+    );
     return Scaffold(
       // The list's own notices (a delete's Undo, a mute), over the list.
       body: BulletinSurface(
         child: ChromeTextRoot(
+          key: _surfaceKey,
           child: Stack(
             children: [
               Positioned.fill(
@@ -504,10 +668,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
             GlassHeaderButton(
               key: ChatListScreen.actionKey('mute'),
               label: actions.mute ? strings.mute : strings.unmute,
-              icon: Icon(
-                actions.mute
-                    ? Icons.notifications_off_outlined
-                    : Icons.notifications_outlined,
+              icon: ChromeIcon(
+                actions.mute ? ChromeIconId.mute : ChromeIconId.unmute,
               ),
               onPressed: () =>
                   unawaited(_mute(context, commands, controller, actions)),
@@ -531,10 +693,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 if (actions.archive case final archive?)
                   ChromeMenuEntry.action(
                     id: 'archive',
-                    icon: Icon(
-                      archive
-                          ? Icons.archive_outlined
-                          : Icons.unarchive_outlined,
+                    icon: ChromeIcon(
+                      archive ? ChromeIconId.archive : ChromeIconId.unarchive,
                     ),
                     label: archive ? strings.archive : strings.unarchive,
                     onSelected: () {
@@ -545,10 +705,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   ),
                 ChromeMenuEntry.action(
                   id: 'read',
-                  icon: Icon(
+                  icon: ChromeIcon(
                     actions.markRead
-                        ? Icons.mark_chat_read_outlined
-                        : Icons.mark_chat_unread_outlined,
+                        ? ChromeIconId.markRead
+                        : ChromeIconId.markUnread,
                   ),
                   label: actions.markRead
                       ? strings.markAsRead
@@ -698,15 +858,30 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
-  // Archives or unarchives [chats], with an Undo.
+  // Archives or unarchives [chats], with an Undo. On the archive page an
+  // unarchive that empties it closes it, the Undo then on the list below.
   void _archive(
     BuildContext context,
     ChatListCommands commands,
     Set<CachedChatId> chats, {
     required bool archive,
   }) {
-    final strings = ChromeStringsScope.chatListOf(context).actions;
     commands.setArchived(chats, archived: archive);
+    if (_isArchive && !archive) {
+      _closeWhenEmpty = {...?_closeWhenEmpty, ...chats};
+      if (_closeIfEmptied()) return;
+    }
+    _archiveNotice(context, commands, chats, archive: archive);
+  }
+
+  // The notice of an archive or unarchive of [chats], with its Undo.
+  void _archiveNotice(
+    BuildContext context,
+    ChatListCommands commands,
+    Set<CachedChatId> chats, {
+    required bool archive,
+  }) {
+    final strings = ChromeStringsScope.chatListOf(context).actions;
     BulletinScope.of(context).show(
       Bulletin(
         message: archive
@@ -769,10 +944,67 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
+  // The header's menu while a hidden archive has moved into it (no pull
+  // here): the archive, with its unread chats.
+  Widget? _headerMenu() {
+    final controller = _controller;
+    final data = _data;
+    if (_isArchive ||
+        controller == null ||
+        data == null ||
+        !controller.archiveRow.isHidden ||
+        _pullOf(context).pulls) {
+      return null;
+    }
+    final archived = data.chatsIn(ChatFolder.archive);
+    if (archived.isEmpty) return null;
+    final unread = archived
+        .where((chat) => chat.unreadCount > 0 || chat.markedUnread)
+        .length;
+    final strings = ChromeStringsScope.chatListOf(context);
+    return ChromeMenuAnchor(
+      look: const GlassMenuLook(),
+      entries: () => [
+        ChromeMenuEntry.action(
+          id: 'archive',
+          icon: const ChromeIcon(ChromeIconId.archive),
+          label: strings.archivedChats,
+          detail: unread > 0 ? '$unread' : null,
+          onSelected: controller.openArchive,
+        ),
+        ChromeMenuEntry.action(
+          id: 'archive-pin',
+          icon: const ChromeIcon(ChromeIconId.pin),
+          label: strings.archive.pin,
+          onSelected: controller.pinArchive,
+        ),
+      ],
+      child: ChromeMenuTrigger(
+        child: Builder(
+          builder: (context) => GlassHeaderButton(
+            key: ChatListScreen.headerMenuKey,
+            label: 'More options',
+            icon: const ChromeIcon(ChromeIconId.more),
+            onPressed: () => unawaited(ChromeMenuAnchor.of(context).open()),
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _titleBar(TextStyle titleStyle, Widget title) => Builder(
     builder: (context) => ChatListTitleTap(
       onTap: _controller?.scrollToTop,
       child: GlassHeaderBar(
+        leading: _isArchive
+            ? GlassHeaderButton.back(
+                key: ChatListScreen.archiveBackKey,
+                onPressed: () => _guard.run(
+                  () => Navigator.of(context).maybePop(),
+                  leaves: true,
+                ),
+              )
+            : null,
         title: Padding(
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: DefaultTextStyle.merge(
@@ -790,7 +1022,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
           ),
         ),
         actions: [
-          if (widget.settings case final settings?)
+          ?_headerMenu(),
+          if (widget.settings case final settings? when !_isArchive)
             GlassHeaderButton(
               key: ChatListScreen.settingsKey,
               label: 'Settings',
