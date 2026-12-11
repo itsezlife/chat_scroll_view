@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view/src/chat_list/chat_list_archive.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_list_open_guard.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatFolder, ChatSummary;
@@ -89,6 +90,22 @@ enum ChatListTapOutcome {
 /// preview expanding). [openArchive] opens the archive through [onOpenArchive] under the
 /// same guard.
 ///
+/// ## The archive row
+///
+/// [archiveRow] is where the main list's archive row stands
+/// ([ChatListArchiveRow]): [hideArchive] keeps it above the list's top,
+/// [pinArchive] puts it back on top; the view's archive pull
+/// [revealArchive]s a hidden row and [concealArchive]s it again once it is
+/// scrolled fully away. The host keeps whether the archive is hidden
+/// ([ChatListArchiveRow.isHidden]) across launches and gives it back as
+/// `archiveHidden`.
+///
+/// | From | [hideArchive] | [pinArchive] | [revealArchive] | [concealArchive] |
+/// | --- | --- | --- | --- | --- |
+/// | pinned | hidden | — | — | — |
+/// | hidden | — | pinned | shown | — |
+/// | shown | hidden | pinned | — | hidden |
+///
 /// ## Selection
 ///
 /// [hold] is a row's long press: it selects the chat, which turns selection
@@ -145,21 +162,27 @@ enum ChatListTapOutcome {
 /// | [addScrollToTopListener] | nothing | [scrollToTop] away from the top |
 /// | [addScrollingListener] | whether the list moves | [reportScrolling] changed it |
 /// | [addReorderListener] | the lifted chat and the order, or null | [lift], [moveLifted] to another place, [drop], [cancelLift] |
+/// | [addArchiveListener] | the archive row's state | [hideArchive], [pinArchive], [revealArchive], [concealArchive] changed it |
 ///
 /// A call that changes nothing (the folder shown, a jump to [offset], an
 /// empty selection cleared) notifies no one. After [dispose] every call is
 /// a silent no-op.
 final class ChatListController {
   /// A controller showing [folder], opening chats with [onOpen] and the
-  /// archive with [onOpenArchive], starting scrolled to [initialOffset].
+  /// archive with [onOpenArchive], starting scrolled to [initialOffset],
+  /// with the archive row hidden when [archiveHidden].
   ChatListController({
     this.onOpen,
     this.onOpenArchive,
     this.onReorderPinned,
     ChatFolder folder = ChatFolder.main,
     double initialOffset = 0,
+    bool archiveHidden = false,
   }) : _$folder = folder,
-       _$offset = initialOffset;
+       _$offset = initialOffset,
+       _$archiveRow = archiveHidden
+           ? ChatListArchiveRow.hidden
+           : ChatListArchiveRow.pinned;
 
   /// Takes a dropped chat's new pinned order (the whole folder's pinned
   /// chats); null for a list whose pinned chats do not move.
@@ -187,6 +210,8 @@ final class ChatListController {
   final List<ValueChanged<double>> _$jumpListeners = [];
   final List<VoidCallback> _$topListeners = [];
   final List<ValueChanged<bool>> _$scrollingListeners = [];
+  ChatListArchiveRow _$archiveRow;
+  final List<ValueChanged<ChatListArchiveRow>> _$archiveListeners = [];
 
   /// Whether [dispose] ran.
   bool get isDisposed => _$disposed;
@@ -247,6 +272,56 @@ final class ChatListController {
     if (_$disposed || open == null || selecting) return false;
     return _$guard.run(open);
   }
+
+  // --- Archive row ----------------------------------------------------------
+
+  /// Where the archive row stands.
+  ChatListArchiveRow get archiveRow => _$archiveRow;
+
+  /// Keeps the archive row above the list's top; true when it was pinned
+  /// or shown.
+  bool hideArchive() => _setArchiveRow(
+    ChatListArchiveRow.hidden,
+    from: const {ChatListArchiveRow.pinned, ChatListArchiveRow.shown},
+  );
+
+  /// Puts the archive row back on top of the list; true when it was hidden
+  /// or shown.
+  bool pinArchive() => _setArchiveRow(
+    ChatListArchiveRow.pinned,
+    from: const {ChatListArchiveRow.hidden, ChatListArchiveRow.shown},
+  );
+
+  /// A pull revealed the hidden row; true when it was hidden.
+  bool revealArchive() => _setArchiveRow(
+    ChatListArchiveRow.shown,
+    from: const {ChatListArchiveRow.hidden},
+  );
+
+  /// The shown row went fully out of view: hidden again; true when it was
+  /// shown.
+  bool concealArchive() => _setArchiveRow(
+    ChatListArchiveRow.hidden,
+    from: const {ChatListArchiveRow.shown},
+  );
+
+  bool _setArchiveRow(
+    ChatListArchiveRow next, {
+    required Set<ChatListArchiveRow> from,
+  }) {
+    if (_$disposed || !from.contains(_$archiveRow)) return false;
+    _$archiveRow = next;
+    _notify(_$archiveListeners, next);
+    return true;
+  }
+
+  /// Hears each change of [archiveRow].
+  void addArchiveListener(ValueChanged<ChatListArchiveRow> listener) =>
+      _add(_$archiveListeners, listener);
+
+  /// Stops [listener] hearing [archiveRow].
+  void removeArchiveListener(ValueChanged<ChatListArchiveRow> listener) =>
+      _$archiveListeners.remove(listener);
 
   // --- Selection ------------------------------------------------------------
 
@@ -498,6 +573,7 @@ final class ChatListController {
     _$topListeners.clear();
     _$scrollingListeners.clear();
     _$reorderListeners.clear();
+    _$archiveListeners.clear();
     _$reorder = null;
   }
 }
