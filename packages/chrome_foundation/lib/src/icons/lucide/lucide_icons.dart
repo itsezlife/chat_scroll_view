@@ -42,6 +42,13 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `at-sign`.
+  static const IconData atSign = IconData(
+    0xe04e,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `bell`.
   static const IconData bell = IconData(
     0xe059,

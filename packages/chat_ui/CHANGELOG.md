@@ -19,6 +19,37 @@
   arrow turned once armed, "Swipe down for archive" / "Release for
   archive"); released armed, the row is revealed, and scrolled fully away
   it is hidden again. With no pull a hidden archive leaves the list.
+- The chat list row's badges are a `ChatListBadgeStrip`. From the end:
+  the unread count as a `ChromeCounterBadge` rolling under the row's
+  motion, the "@" as the blue mention mark with no pill (muted or not),
+  and the reaction heart (`ChatListBadges.reacted`). The heart is red,
+  grey when muted, and scales in with overshoot and out. The badges sit
+  the badge gap apart. The strip keeps its room until the last badge has
+  scaled out. `ChatListCell.subject` (the row's chat) shows a new chat's
+  count at once instead of rolling to it. `ChatListRowCell` leaves the
+  heart off the saved chat and reads "unread reactions" to assistive
+  technology.
+- Tests that found the count or the "@" as a `ChatListBadge` now find a
+  `ChromeCounterBadge` and the `ChromeIconId.mention` mark. The failed
+  mark is still a `ChatListBadge`.
+
+- `ChatListSwipeCell`: a chat list row swiped aside from its end edge to
+  show the list's one swipe action under it. The row follows the finger;
+  under it the action's fill, its glyph (a stock chrome icon, 36 box
+  centred 43 from the edge) and its words (13, or 11 when they wrap).
+  Past 0.45 of the width a circle of the reveal colour grows from the
+  glyph over 300 ms, the glyph bounces 170 ms and the crossing is felt
+  (`ChromeHaptics.threshold`); the row's trailing corners round to 8. A
+  release past it (or a fling) commits through the controller: pin,
+  read, mute and delete run at once and the row springs back (200 ms)
+  still showing what it ran; archive and unarchive fly the row out
+  (120 ms) and run when it is out. One row at a time, never while chats
+  are selected, a preview is up, an open runs or the rows slide; mirrored
+  in right-to-left text. `ChatListSwipeStyle` holds the geometry.
+- `ChatListView` swipes its rows (`swipePolicy`: null takes the
+  platform's `ChatListSwipePolicy`, the web's by width and input class;
+  `swipeStyle`). A row flown out keeps its slot empty while the rows below
+  rise into it, and comes back if its action left it listed.
 
 - `ChatListPresence`: the host's presence beside the chat list's rows (a
   chat's send actions, a direct chat's user status, a watch while the row

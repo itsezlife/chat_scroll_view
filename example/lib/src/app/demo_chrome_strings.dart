@@ -345,6 +345,7 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     unread: (n) =>
         '$n ${RussianPlural.wordOf(n, 'непрочитанное сообщение', 'непрочитанных сообщения', 'непрочитанных сообщений')}',
     mentioned: 'Упоминание',
+    reacted: 'Непрочитанные реакции',
     markedUnread: 'Отмечен непрочитанным',
     pinned: 'Закреплён',
     muted: 'Без звука',
@@ -365,6 +366,19 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     photos: (n) =>
         '$n ${RussianPlural.wordOf(n, 'фотография', 'фотографии', 'фотографий')}',
     media: (n) => '$n медиа',
+    swipe: const ChatListSwipeStrings(
+      archive: 'В архив',
+      unarchive: 'Из архива',
+      pin: 'Закрепить',
+      unpin: 'Открепить',
+      read: 'Прочитано',
+      unread: 'Не прочитано',
+      mute: 'Без звука',
+      unmute: 'Со звуком',
+      delete: 'Удалить',
+      hideArchive: 'Скрыть',
+      pinArchive: 'Закрепить',
+    ),
     actions: ChatListActionStrings(
       markAsRead: 'Пометить как прочитанное',
       markAsUnread: 'Пометить как непрочитанное',

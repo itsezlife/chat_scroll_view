@@ -71,9 +71,17 @@ void main() {
 
   Finder rowOf(int n) => find.byKey(ValueKey<Object>(chatId(n)));
 
+  // The count's pill reading [text].
   Finder badge(String text) => find.byWidgetPredicate(
-    (widget) => widget is ChatListBadge && widget.text == text,
+    (widget) => switch (widget) {
+      ChromeCounterBadge(:final count, :final dot) =>
+        ChromeCounterRoll.textOf(count, dot: dot) == text,
+      _ => false,
+    },
   );
+
+  Color fillOf(WidgetTester tester, String text) =>
+      tester.widget<ChromeCounterBadge>(badge(text)).fill;
 
   double extentOf(WidgetTester tester) => tester
       .getSize(find.byType(ChatListArchiveCell, skipOffstage: false))
@@ -114,10 +122,7 @@ void main() {
       expect(cell, findsOneWidget);
       // Two unread chats (4 and 7 messages): the count is the chats'.
       expect(badge('2'), findsOneWidget);
-      expect(
-        tester.widget<ChatListBadge>(badge('2')).fill,
-        ChatListTokens.android.badgeMuted,
-      );
+      expect(fillOf(tester, '2'), ChatListTokens.android.badgeMuted);
       // No date in the row.
       final cellWidget = tester.widget<ChatListCell>(
         find.descendant(of: cell, matching: find.byType(ChatListCell)),
@@ -141,10 +146,7 @@ void main() {
       tester,
     ) async {
       await pumpList(tester, cached: chats(mentions: 1));
-      expect(
-        tester.widget<ChatListBadge>(badge('1')).fill,
-        ChatListTokens.android.badge,
-      );
+      expect(fillOf(tester, '1'), ChatListTokens.android.badge);
     });
   });
 

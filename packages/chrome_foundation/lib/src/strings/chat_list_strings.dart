@@ -18,6 +18,7 @@ final class ChatListStrings {
     required this.fullDate,
     required this.unread,
     required this.mentioned,
+    required this.reacted,
     required this.markedUnread,
     required this.pinned,
     required this.muted,
@@ -39,6 +40,7 @@ final class ChatListStrings {
     required this.media,
     required this.actions,
     required this.archive,
+    required this.swipe,
   });
 
   /// The prefix of an unsent draft, without its colon ("Draft").
@@ -74,6 +76,10 @@ final class ChatListStrings {
 
   /// Spoken: an unread message mentions the user.
   final String mentioned;
+
+  /// Spoken: someone reacted to the user's messages since the chat was
+  /// last read.
+  final String reacted;
 
   /// Spoken: the user marked the chat unread.
   final String markedUnread;
@@ -144,6 +150,9 @@ final class ChatListStrings {
 
   /// The archive row's menu, its pull and the notices of hiding it.
   final ChatListArchiveStrings archive;
+
+  /// The words under a row swiped aside.
+  final ChatListSwipeStrings swipe;
 }
 
 /// Strings of the archive row: its menu, the pull that reveals it while it
@@ -190,6 +199,58 @@ final class ChatListArchiveStrings {
 
   /// The pull's words once armed ("Release for archive").
   final String release;
+}
+
+/// The words under a chat list row swiped aside: its action, short enough
+/// for the slot under the action's glyph.
+final class ChatListSwipeStrings {
+  /// Swipe strings with every member given.
+  const ChatListSwipeStrings({
+    required this.archive,
+    required this.unarchive,
+    required this.pin,
+    required this.unpin,
+    required this.read,
+    required this.unread,
+    required this.mute,
+    required this.unmute,
+    required this.delete,
+    required this.hideArchive,
+    required this.pinArchive,
+  });
+
+  /// "Archive".
+  final String archive;
+
+  /// "Unarchive".
+  final String unarchive;
+
+  /// "Pin".
+  final String pin;
+
+  /// "Unpin".
+  final String unpin;
+
+  /// "Read": mark the chat as read.
+  final String read;
+
+  /// "Unread": mark the chat as unread.
+  final String unread;
+
+  /// "Mute".
+  final String mute;
+
+  /// "Unmute".
+  final String unmute;
+
+  /// "Delete".
+  final String delete;
+
+  /// "Hide": the archive row hidden above the list.
+  final String hideArchive;
+
+  /// "Pin": the hidden archive row pinned in the list again.
+  final String pinArchive;
 }
 
 /// Strings of the chat list's actions on whole chats (the selection's

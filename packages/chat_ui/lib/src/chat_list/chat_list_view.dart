@@ -18,7 +18,10 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListPaging$Failed,
         ChatListReorder,
         ChatListRow,
-        ChatListTapOutcome;
+        ChatListSwipeBlock,
+        ChatListSwipePolicy,
+        ChatListTapOutcome,
+        ChatSwipeActionOf;
 import 'package:chat_ui/src/chat_list/chat_avatar.dart';
 import 'package:chat_ui/src/chat_list/chat_list_archive_cell.dart';
 import 'package:chat_ui/src/chat_list/chat_list_archive_pull.dart';
@@ -29,12 +32,13 @@ import 'package:chat_ui/src/chat_list/chat_list_media_warmup.dart';
 import 'package:chat_ui/src/chat_list/chat_list_presence.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview_text.dart';
-import 'package:chat_ui/src/chat_list/chat_list_row_cell.dart'
-    show ChatListDateText, ChatListRowCell;
+import 'package:chat_ui/src/chat_list/chat_list_row_cell.dart';
+import 'package:chat_ui/src/chat_list/chat_list_swipe_cell.dart';
 import 'package:chat_ui/src/presence/chat_activity_text.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
@@ -85,6 +89,15 @@ typedef ChatDeliveryOf = ChatDeliveryMark? Function(ChatSummary summary);
 /// ends where the finger lifts ([ChatListController.drop]: the host's
 /// `onReorderPinned` takes the new order). Only pinned chats lift, and
 /// only among their folder's pinned chats.
+///
+/// A row swipes aside from its end edge to show the list's one swipe
+/// action ([ChatListSwipeCell]: the controller's
+/// [ChatListController.swipeAction], the row's offer from
+/// [ChatListController.swipeOf]), under [swipePolicy] (null: the platform's
+/// preset; on the web by the window's width class and the input class). A
+/// row flown out keeps its slot empty while the rows below rise into it.
+/// A row does not swipe while chats are selected, a preview is up, an
+/// open runs, the rows slide, or another row swipes.
 ///
 /// One row is pressed at a time: a finger that comes down while another
 /// is on a row presses nothing (no tap, no long press, no preview), and
@@ -150,8 +163,18 @@ class ChatListView extends StatefulWidget {
     this.archivePull = ArchivePullPolicy.$Android,
     this.archiveMenuLook = const GlassMenuLook(),
     this.onMarkArchiveRead,
+    this.swipePolicy,
+    this.swipeStyle = ChatListSwipeStyle.$Android,
     super.key,
   });
+
+  /// How rows swipe; null for the platform's preset
+  /// ([ChatListSwipePolicy.forPlatform], on the web by the window's width
+  /// class and the input class).
+  final ChatListSwipePolicy? swipePolicy;
+
+  /// What a row swiped aside shows under it.
+  final ChatListSwipeStyle swipeStyle;
 
   /// How a hidden archive row comes back: a pull and its numbers, or none
   /// (the host's menu).
@@ -276,6 +299,13 @@ class _ChatListViewState extends State<ChatListView>
   late final _RowPointerGate _gate = _RowPointerGate(
     busy: () => _motion.moving,
   );
+
+  // The chats whose rows flew out: their slots stay empty while the rows
+  // below rise into them.
+  final Set<Object> _flown = {};
+
+  // Peeks up from a row's hold.
+  int _peeks = 0;
 
   // The lifted row, while a pinned chat moves.
   _Lift? _lift;
@@ -533,7 +563,7 @@ class _ChatListViewState extends State<ChatListView>
   }
 
   void _onPullFeel(ArchivePullFeel _) {
-    if (mounted) unawaited(ChromeHaptics.pullArm());
+    if (mounted) unawaited(ChromeHaptics.threshold());
   }
 
   // A long press on the archive row: its menu, which the finger may slide
@@ -635,15 +665,28 @@ class _ChatListViewState extends State<ChatListView>
               byHold: false,
             );
           },
-          child: switch (widget.archivePull.pulls) {
-            true => Stack(
-              children: [
-                Positioned.fill(child: cell),
-                Positioned.fill(child: _pullCover()),
-              ],
+          // Its swipe hides it while pinned and pins it while pulled into
+          // view (the controller runs both).
+          child: ChatListSwipeCell(
+            controller: _controller,
+            chat: null,
+            offer: () => ChatSwipeActionOf.archiveRow(
+              action: _controller.swipeActionUnder(_swipePolicy),
+              hidden: _controller.archiveRow.isHidden,
             ),
-            false => cell,
-          },
+            policy: _swipePolicy,
+            style: widget.swipeStyle,
+            blocks: _swipeBlocks,
+            child: switch (widget.archivePull.pulls) {
+              true => Stack(
+                children: [
+                  Positioned.fill(child: cell),
+                  Positioned.fill(child: _pullCover()),
+                ],
+              ),
+              false => cell,
+            },
+          ),
         ),
       ),
     );
@@ -883,8 +926,25 @@ class _ChatListViewState extends State<ChatListView>
 
   void _onProgressStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed || !_motion.moving) return;
-    setState(_motion.settle);
+    setState(() {
+      _motion.settle();
+      _flown.removeWhere((key) => !_items.containsKey(key));
+    });
   }
+
+  ChatListSwipePolicy get _swipePolicy =>
+      widget.swipePolicy ??
+      ChatListSwipePolicy.forPlatform(
+        defaultTargetPlatform,
+        web: kIsWeb,
+        compact: ChromeWidthClass.of(context) == ChromeWidthClass.compact,
+        touch: ChromeInputClass.of(context).isTouch,
+      );
+
+  Set<ChatListSwipeBlock> _swipeBlocks() => {
+    if (_motion.moving) ChatListSwipeBlock.rowsMoving,
+    if (_peeks > 0) ChatListSwipeBlock.peeking,
+  };
 
   void _askMore(int index, int count) {
     if (index < count - widget.loadAhead || !_data.hasMore) return;
@@ -942,7 +1002,7 @@ class _ChatListViewState extends State<ChatListView>
           _controller.openWith(chat, open) == ChatListTapOutcome.opened,
     );
     return switch (peek) {
-      final peek? => _PeekHold(peek),
+      final peek? => _PeekHold(peek, this),
       null => null,
     };
   }
@@ -987,19 +1047,34 @@ class _ChatListViewState extends State<ChatListView>
           };
         }
 
+        final policy = _swipePolicy;
         return _ChatListRowHold(
           gate: _gate,
           onHold: (details, width, top) =>
               _hold(context, chat, details, width, top),
-          child: switch (widget.presence) {
-            final presence? => ChatListPresenceRow(
-              presence: presence,
-              chat: chat,
-              saved: saved,
-              builder: cellOf,
+          child: ChatListSwipeCell(
+            controller: _controller,
+            chat: chat.chat,
+            offer: () => _controller.swipeOf(
+              chat,
+              policy: policy,
+              actionPolicy: widget.actionPolicy,
             ),
-            null => cellOf(context, activity: null, online: null),
-          },
+            policy: policy,
+            style: widget.swipeStyle,
+            blocks: _swipeBlocks,
+            onFlownOut: () => _flown.add(chat.chat),
+            onReturned: () => _flown.remove(chat.chat),
+            child: switch (widget.presence) {
+              final presence? => ChatListPresenceRow(
+                presence: presence,
+                chat: chat,
+                saved: saved,
+                builder: cellOf,
+              ),
+              null => cellOf(context, activity: null, online: null),
+            },
+          ),
         );
       case final List<ChatSummary> archived:
         return _archiveRowOf(context, archived, growth);
@@ -1059,22 +1134,25 @@ class _ChatListViewState extends State<ChatListView>
                           clipBehavior: Clip.none,
                           children: [
                             for (final ghost in ghosts)
-                              Positioned(
-                                left: 0,
-                                right: 0,
-                                top: (ghost.slot - index) * extent,
-                                height: extent,
-                                child: IgnorePointer(
-                                  child: ExcludeSemantics(
-                                    child: _rowOf(
-                                      context,
-                                      ghost.item,
-                                      now,
-                                      growth,
+                              // A row flown out stays out while the rows
+                              // below rise into its slot.
+                              if (!_flown.contains(ghost.key))
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  top: (ghost.slot - index) * extent,
+                                  height: extent,
+                                  child: IgnorePointer(
+                                    child: ExcludeSemantics(
+                                      child: _rowOf(
+                                        context,
+                                        ghost.item,
+                                        now,
+                                        growth,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
                             if (key != null)
                               Positioned.fill(
                                 child: Transform.translate(
@@ -1242,15 +1320,25 @@ final class _MenuHold implements _RowHoldSession {
 }
 
 final class _PeekHold implements _RowHoldSession {
-  _PeekHold(this.peek);
+  _PeekHold(this.peek, this.view) {
+    view._peeks++;
+  }
 
   final PeekSession<Object> peek;
+  final _ChatListViewState view;
+  bool _ended = false;
 
   @override
   void update(Offset global) => peek.update(global);
 
   @override
-  void end() => peek.end();
+  void end() {
+    if (!_ended) {
+      _ended = true;
+      view._peeks--;
+    }
+    peek.end();
+  }
 }
 
 final class _LiftSession implements _RowHoldSession {

@@ -15,11 +15,11 @@ abstract final class ChromeHaptics {
     _ => Future<void>.value(),
   };
 
-  /// A pull crossed the line past which its release acts, either way (the
-  /// chat list's archive pull arming or disarming): the platform's
-  /// keyboard tap on Android, a medium impact on iOS, nothing where there
-  /// is no motor to drive.
-  static Future<void> pullArm() => switch (defaultTargetPlatform) {
+  /// A drag crossed the point past which its release acts (a list row
+  /// swiped past its threshold, an archive pull arming or disarming, either
+  /// way): the platform's key tap on
+  /// Android, a medium impact on iOS, nothing where there is no motor.
+  static Future<void> threshold() => switch (defaultTargetPlatform) {
     TargetPlatform.android ||
     TargetPlatform.fuchsia ||
     TargetPlatform.iOS => HapticFeedback.mediumImpact(),

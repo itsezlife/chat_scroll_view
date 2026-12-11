@@ -1,0 +1,288 @@
+# ADR 059: The chat list's next features: swipe actions, archive, folders, counters, badges
+
+The chat list gets five more parts:
+
+- **swipe actions**: one command a row offers to a horizontal swipe;
+- **a real archive**: its row, its page, hidden above the list and shown
+  by a pull;
+- **user folders** (chat filters): saved predicates over the chat
+  summaries with their own pins, shown as tabs over a pager;
+- **the counter roll**: one headless roll for the row's count, the tab
+  counters and the chat's side controls;
+- **the reaction badge**: a heart beside the mention mark.
+
+Each follows ADR 055's layering. The rules (which row swipes, when the
+pager has the drag, what a folder includes, what a counter counts) are
+widget-free, in the root package or `content_model`. `chat_ui` draws
+them, and `chrome_foundation` holds the roll and the marks.
+
+**Status**: Proposed (2026-12-11, chat list next)  
+**Date**: 2026-12-11  
+**Amends**: [ADR 055](055-chat-list-engine.md) (what a list shows is a
+`ChatListScope`, a folder or a filter, not a `ChatFolder` alone; see the
+amendment there)  
+**Relates to**: [ADR 053](053-account-sync.md) (filters are account data
+in the update log; `ChatSummary` gains `contact` and `bot`),
+[ADR 054](054-chrome-menu-family.md) (the tab and archive menus),
+[ADR 056](056-peek.md) (no swipe while a peek is up),
+[ADR 045](045-bulletins.md) (Undo and hints on the list's own host),
+[ADR 020](020-package-topology.md) (no new edge),
+[ADR 031](031-localization-accessibility-and-input.md) (words, RTL,
+shortcuts), [ADR 030](030-testing-policy.md) (table tests, burst tests)
+
+Notes: the spec with the maintainer's decisions d1–d16 is
+`.scratch/chat-list-next/spec.md`. The reference survey is
+`.scratch/chat-list-next/research.md`: every value below with its
+file:line in the Android client, and the iOS, desktop and web clients
+beside it. ADR 058 is taken by the notifications spec, so this one is 059.
+
+## Context
+
+The list could open chats, select, pin, mute, mark, archive and delete
+(ADR 055), but only through selection and its menu. The archive row
+summed messages and dated itself, and nothing could open it. No user
+folders existed. The unread badge was static. The "@" sat in a pill, and
+unread reactions, though the summary carried them end to end, were never
+drawn.
+
+The reference has one shape for each of these, and our code already took
+the word "folder" for the API's `folder_id` (main or archive): our
+`ChatFolder`. A user's folder in the reference is a dialog filter. A chat
+is in one `folder_id` but in many filters at once.
+
+## Decision
+
+### Naming (d1)
+
+| Concept | Code | UI |
+| --- | --- | --- |
+| main list or archive (one per chat) | `ChatFolder` (unchanged) | "Chats", "Archived chats" |
+| a user's saved predicate with pins (many per chat) | `ChatFilter`, `ChatFilterId`, `ChatFilters` | "folder" |
+| what one list shows | `ChatListScope`: `ChatListScope$Folder(ChatFolder)` or `ChatListScope$Filter(ChatFilterId)` | a tab |
+
+Not "view": `ChatListView` is the widget.
+
+### Layers
+
+```
+host (example)      settings (swipe action, archive hidden, count muted chats), archive page,
+                    notices, backend adapter, the demo's filters and reactions
+chat_ui             ChatListSwipeCell, ChatListArchivePull, ChatListFilterTabs,
+                    ChatListFilterPager, ChatListBadgeStrip
+root package        ChatSwipeAction, ChatSwipeActionOf, ChatListSwipe (session) + ChatListSwipePolicy,
+                    ChatListArchiveRow + ChatListArchivePull + ArchivePullPolicy, ChatListArchiveSummary,
+                    ChatListScope, ChatFilterCounter, ChatListRow.reacted
+content_model       ChatFilter (+ includes), ChatFilters, SyncUpdate filters kinds, SyncStore filters,
+                    ChatSummary.contact / bot
+chrome_foundation   ChromeCounterRoll, ChromeCounterMotion, ChromeCounterBadge;
+                    ChromeIconId.reaction / mention; tokens and strings
+```
+
+### Rules
+
+1. **One swipe action per list, chosen by the user**, kept on the device
+   (d8). The default is change folder when the account has folders, else
+   archive (d3). Change folder without folders reads as archive.
+2. **The row swipe and the folder pager exclude each other**:
+
+   | Action | Where | The horizontal drag goes to |
+   | --- | --- | --- |
+   | change folder | any tab | the pager |
+   | archive | "All chats" | the row |
+   | archive | a user folder | the pager |
+   | pin, read, mute, delete | any tab | the row |
+
+3. **No swipe** while selecting (a touch that began while selecting
+   included), while a peek is up, while an open runs, while rows slide,
+   while another swipe-out finishes, in pickers, archive on the saved
+   chat, archive inside a user folder.
+4. **Commit** past 0.45 of the width, or a fling of at least 3500 px/s
+   along x, faster along x than across. Pin, read, mute and delete run on
+   release and spring back in 200 ms. Archive and unarchive fly out, and
+   the rows below rise in 180 ms; the list keeps the row's slot until the
+   command's change lands.
+5. **Felt**: a selection tick at each crossing of the threshold.
+6. **The archive row** counts unread archived chats, always grey (d6).
+   Mentions add to it, and it is drawn in the mention style when they
+   outnumber. It has no date. Its title list is up to 150 characters,
+   with unread titles in bold.
+7. **Hidden archive** (d7). Pinned is the default. Hiding shows a hint
+   without Undo. Each platform reveals it its own way:
+
+   | Platform | Reveal |
+   | --- | --- |
+   | Android | a pull past 0.85 of the row held 220 ms, felt on arm and disarm |
+   | iOS | a 40 pt overscroll |
+   | desktop and web | none: hiding moves the archive into the header's menu |
+
+   Scrolled fully away, the row hides again; scroll to top skips it.
+8. **The archive page** has no tabs and no pull. Every row's swipe is
+   unarchive. It closes when a multi-select unarchive empties it.
+9. **Folder counters count unread chats** (d13). "All chats" leaves out
+   archived chats, and muted chats unless the user counts them. A muted
+   chat with mentions counts.
+10. **A folder's own pins** order its chats first, by rank. Pinning in a
+    folder pins there only, at most 100.
+11. **Counter roll** (d14), the row's preset:
+
+    | Change | Motion |
+    | --- | --- |
+    | 0 → n | 220 ms with overshoot |
+    | n → 0 | 150 ms |
+    | n → m | 430 ms: changed digits travel 17 within the first half, the pill's width follows from the end edge, a 1.10 bump at the middle |
+    | a row rebound to another chat | no roll within 100 ms |
+
+12. **Reaction heart** shows while there are unread reactions. It never
+    shows on the saved chat, the archive row, a failed row or a chat
+    with no message. It is red (#EB5E5E), grey when muted, and scales in
+    over 220 ms with overshoot and out over 150 ms. A count change draws
+    nothing new. The "@" is the blue mention glyph with no pill, muted
+    or not (d15). Order from the end: count, "@", heart, each a gap of
+    4.333 on.
+
+### Counter roll: what is shared (the reuse survey)
+
+The reference has three counters with a roll:
+
+- the row's own count;
+- the folder tab's count;
+- the side controls' `CounterView`.
+
+All three are one shape. A pill's drawn width lerps inside a fixed box,
+digits split into stable, out and in by position, and the pill scales in
+and out. They differ only in values (travel, bump, timing, clip, skip,
+anchor). So there is one headless `ChromeCounterRoll`, a
+`ChromeCounterMotion` value with the presets `dialogRow`, `tab` and
+`sideControl`, and one `ChromeCounterBadge` painter. The example's
+`ChatSideControlCounter` keeps its look and its test seam on it.
+
+Kept apart:
+
+- `ChromeNumberText` / `ChromeNumberRoll`: text with no pill. Its rule is
+  different: 150 ms, no bump, and a new last digit rolls alone. It
+  serves the selection count and "N of M".
+- `ChromeRollingText`: words, not digits.
+- `ChatListBadge`: the static pill, still the failed "!".
+
+A roll's text layers are laid out whole, with the hidden characters
+transparent. The stable, in and out layers line up digit for digit
+whatever the font's advances.
+
+### Swipe policy presets (d2)
+
+| Preset | Shape |
+| --- | --- |
+| `$Android` | one configurable action from the end edge |
+| `$IOS` | Android's, for now; the reference's two sets with a full swipe are a later preset |
+| `$Desktop` | one quick action, off by default, touch and trackpad pans |
+| `$Web` | none; a touch device at compact width takes `$Android`'s shape (by width and input class, never the desktop preset) |
+
+### What a folder includes (d10 b)
+
+`ChatFilter.includes(summary)` follows the reference's order for the
+kinds we have:
+
+- included kinds: contacts, non-contacts, groups, channels, bots;
+- exclusions: muted, read, archived;
+- always and never sets of chats.
+
+A muted chat with mentions is kept by "exclude muted". "Exclude read"
+keeps marked and mentioned chats.
+
+`ChatSummary` gains `contact` (the direct chat's peer is in the user's
+contacts) and `bot` (the peer is a bot). The backend gains a contacts
+table. The example adds and removes a contact through chrome surfaces.
+
+### Backend contract for filters (d11)
+
+| Part | Contract |
+| --- | --- |
+| tables | `chat_filters` (user, id, position, title ≤ 12, include flags, exclude flags); `chat_filter_chats` (filter, chat, role always / never, pinned rank); `contacts` (user, contact) |
+| RPCs | `get_chat_filters`, `save_chat_filter` (whole), `delete_chat_filter`, `reorder_chat_filters`, `pin_in_filter(filter, chat, pinned)`, `reorder_filter_pinned` |
+| log | each write logs one `filters` update for the user: the whole list (it is small) |
+| limits | 10 folders; 100 always-shown chats; 100 pins per folder less the always-shown |
+| access | RLS: own rows |
+
+Migrations are applied by the user, never by an agent.
+
+### The archive (L3, L4)
+
+| Layer | Piece |
+| --- | --- |
+| root | `ChatListArchiveSummary.of(chats)`: the count is the unread archived chats (muted and marked included; research §2.1, MS:2961-3070), no date (DC:4205; `newest` is for an order), the titles joined by ", " until the line passes 150 characters, a chat with unread messages bold (DC:1152-1210), `unread` for "mark all as read" |
+| root | `ChatListArchiveRow` (`pinned`, `hidden`, `shown`; DA:718-720) on `ChatListController.archiveRow`, with `hideArchive`, `pinArchive`, `revealArchive`, `concealArchive`, `addArchiveListener`, and `archiveHidden` at construction; the archive row's swipe (`ChatSwipeForm.hideArchive` / `pinArchive`, chat null) runs them in `commitSwipe` |
+| root | `ChatListArchivePull` (the pull, headless: the finger's share, arming, the release's outcome once per pull) and `ArchivePullPolicy` |
+| chrome_foundation | `ChatListArchiveStrings` (`ChatListStrings.archive`), tokens `archiveAvatarHidden`, `archivePull` `0xFFC6C9CC`, `archivePullArmed` `0xFF229AF0`, `ChromeArchiveTiming`; the pull's arm and disarm play `ChromeHaptics.threshold` (one haptic for "a drag crossed the line its release acts on") |
+| chat_ui | `ChatListArchiveCell(summary:, hidden:)`, `ChatListArchiveAvatar` (the grey circle grows over the hidden blue, 230 ms ease out quint; DC:4944-4966), `ChatListArchivePullCover`; `ChatListView.archivePull`, `archiveMenuLook`, `onMarkArchiveRead`; the row's menu on a long press or secondary click through the chrome menu family |
+| example | `ArchiveHiddenSetting` (d8 a), the archive page (`ChatListScreen(folder: ChatFolder.archive)`), closing when an unarchive empties it (DA:9097-9124) with the Undo on the list below (dart-flutter §10.3, "feedback carried in the result"), the notices (UV:890-912), the header's archive entry where there is no pull |
+
+Pull presets (research §2.2):
+
+| Preset | Arms | Resistance | Past the row | Back |
+| --- | --- | --- | --- | --- |
+| `$Android` | 0.85 of the row, held over 220 ms from 4 into it (DA:4192-4209, PFD:35-39) | `0.45 − 0.25 k` (DA:4143-4156) | a band of 72: `0.2 (1 − o / 72)` (DA:4221-4227) | `max(100, 350 − 120 o / 72)` ms; 250 ms ease out quint otherwise |
+| `$IOS` | 40 into the row, no wait (ChatListControllerNode.swift:2152-2268) | 0.52 (the edge's rubber band at its start) | the platform's overscroll | as Android |
+| `$Web` / `none` | no pull: a hidden archive leaves the list for the host's menu | | | |
+
+`ArchivePullPolicy.forPlatform` picks the web's by its live input and
+width (a touch device at compact width pulls as Android), never the
+desktop's. A fling or a jump from below stops under a hidden row; only a
+drag pulls it, as the reference's list stops at position 1. A hidden row
+that comes or goes (the first archived chat, the archive emptied) shifts
+the list at layout so the rows stay put; a short list gets room below so
+the row can stay above the top.
+
+Archive notes (deviations):
+
+- **Mention style.** The reference's archive row sets its mention count
+  to 0 (DC:3334-3338), so its "mention style when mentions outnumber"
+  (DC:2149-2165) never fires; summing mentions into the count would count
+  a chat twice. Here the count stays the unread chats and takes the
+  mention style when every unread archived chat has an unread mention.
+- **Glyphs for Lottie.** The pull's arrow is one filled outline turning
+  180°; the avatar is the Lucide archive glyph over the growing grey
+  circle; the release's "out" is a 250 ms fade of the cover. The menu's
+  "Hide above the list" uses `moveUp`, "Pin in the list" `pin`.
+- **One settle owner.** The archive page shares the main list's local
+  changes and action log; only the main list follows the log's answers.
+- **Demo seed.** The demo still starts with no archived chat; the row
+  shows once one is archived (spec §9's three archived chats are left).
+
+### Deliberate deviations
+
+- **RTL** (d4): the swipe mirrors (from the end edge, the reveal at the
+  start), as the pager and the preview's hit do. The reference swipes
+  right to left in every direction.
+- **Swipe icons** (d5): a Lucide glyph that bounces 170 ms past the
+  threshold, not the reference's 36 dp Lottie. One-path morph glyphs are
+  deferred.
+- **Marks**: the reaction heart is our own filled outline, and the "@" is
+  Lucide's `at-sign` drawn at the badge square. Both match the
+  reference's painted sizes (a heart about 18.6 wide in a 24 box, an "@"
+  about 19 across), not its drawables.
+- **iOS** takes Android's one swipe action (d2), as our iOS menus take
+  Android's look.
+
+## Consequences
+
+- Hosts get headless swipe, pull and filter rules they can skin
+  themselves; the default list swipes with no host code.
+- `ChatListController`'s folder intent widens to a scope (ADR 055
+  amendment); `showFolder` keeps working for `ChatFolder`.
+- The account cache gains a filters table and a migration step; a failed
+  step drops the group as ADR 051 says.
+- Every counter in the chrome rolls one way; a new counter is a preset,
+  not a port.
+- The reaction badge is fed by the demo until the reactions backend
+  lands (d16 b, its own spec).
+
+## Rejected
+
+| Alternative | Why not |
+| --- | --- |
+| Number user folders into `ChatFolder` past archive | A chat is in one `folder_id` but in many filters |
+| Rename `ChatFolder` and call user folders `ChatFolder` | Touches the drift column, the backend's `folder` and every caller, for a name |
+| `Dismissible` for the row swipe | Claims at the platform slop with no direction rule, cannot spring back after a commit, cannot yield to the pager or to selection |
+| A row-only roll in `chat_ui` with the tab's its own | Three reference sites of one shape; the side controls' port already existed |
+| `ChromeNumberRoll` as the counter's core | A different rule (no bump, no width lerp, 150 ms, a lone new last digit rolls) that the selection count depends on |
+| The "@" in a pill | The reference draws a bare glyph; beside the heart both read as one row of marks |

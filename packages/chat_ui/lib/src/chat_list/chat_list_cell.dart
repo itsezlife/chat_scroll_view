@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDeliveryMark;
+import 'package:chat_ui/src/chat_list/chat_list_badge_strip.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
 import 'package:chat_ui/src/chat_list/chat_list_marks.dart';
 import 'package:chat_ui/src/chat_list/chat_list_online_dot.dart';
@@ -10,12 +11,14 @@ import 'package:flutter/widgets.dart';
 @immutable
 final class ChatListBadges {
   /// Badges of [unread] messages (0 for none), a [dot] for a chat marked
-  /// unread, an "@" while [mentioned], the [failed] mark in their place,
-  /// all grey while [muted].
+  /// unread, an "@" while [mentioned], a heart while [reacted], the
+  /// [failed] mark in their place, the count and the heart grey while
+  /// [muted].
   const ChatListBadges({
     this.unread = 0,
     this.dot = false,
     this.mentioned = false,
+    this.reacted = false,
     this.failed = false,
     this.muted = false,
   });
@@ -32,10 +35,13 @@ final class ChatListBadges {
   /// Whether the "@" badge shows.
   final bool mentioned;
 
+  /// Whether the reaction heart shows.
+  final bool reacted;
+
   /// Whether the failed mark stands in the badges' place.
   final bool failed;
 
-  /// Whether the badges are grey.
+  /// Whether the count and the heart are grey (the "@" never is).
   final bool muted;
 
   /// Whether the unread badge shows, a count or a dot: the date then reads
@@ -43,7 +49,7 @@ final class ChatListBadges {
   bool get counted => !failed && (unread > 0 || dot);
 
   /// Whether any badge shows.
-  bool get any => failed || counted || mentioned;
+  bool get any => failed || counted || mentioned || reacted;
 }
 
 /// One chat list row, from its parts: the avatar, the title (with the muted
@@ -75,6 +81,7 @@ class ChatListCell extends StatefulWidget {
     this.reordering = false,
     this.delivery = ChatDeliveryMark.none,
     this.badges = ChatListBadges.none,
+    this.subject,
     this.activity,
     this.message,
     this.online,
@@ -120,8 +127,13 @@ class ChatListCell extends StatefulWidget {
   /// The mark before the date.
   final ChatDeliveryMark delivery;
 
-  /// The badges at the end of the preview line.
+  /// The badges at the end of the preview line ([ChatListBadgeStrip]).
   final ChatListBadges badges;
+
+  /// What the row's count is of (its chat): a new subject shows its count
+  /// at once instead of rolling to it. Null for a row that is always the
+  /// same subject.
+  final Object? subject;
 
   /// A send action shown in the preview's place (a `ChatActivityText`);
   /// null for none.
@@ -238,24 +250,6 @@ class _ChatListCellState extends State<ChatListCell>
       color: tokens.onBadge,
       height: 1.2,
     );
-    final fill = badges.muted ? tokens.badgeMuted : tokens.badge;
-    ChatListBadge badge(String text, Color color) => ChatListBadge(
-      text: text,
-      fill: color,
-      textStyle: badgeText,
-      height: style.badgeHeight,
-      padding: style.badgePadding,
-      minTextWidth: style.badgeMinTextWidth,
-    );
-    final badgeRow = <Widget>[
-      if (badges.failed)
-        badge('!', tokens.failed)
-      else ...[
-        if (badges.mentioned) badge('@', fill),
-        if (badges.mentioned && badges.counted) SizedBox(width: style.badgeGap),
-        if (badges.counted) badge(badges.dot ? '' : '${badges.unread}', fill),
-      ],
-    ];
 
     return Semantics(
       button: widget.onTap != null,
@@ -330,9 +324,9 @@ class _ChatListCellState extends State<ChatListCell>
                   ),
                   PositionedDirectional(
                     start: style.textStart,
-                    end: badgeRow.isEmpty
-                        ? style.previewEndInset
-                        : style.badgeEndInset,
+                    // The badge strip takes its own room to the badges'
+                    // inset, and none once its last badge has gone.
+                    end: style.previewEndInset,
                     top: style.previewTop + growth.title,
                     // The preview's start and baseline never move with the
                     // badges: it sits at the line's top whatever their
@@ -344,9 +338,7 @@ class _ChatListCellState extends State<ChatListCell>
                       progress: reorder,
                       enabled: widget.pinned && style.badges,
                       // From this line's end to the row's end edge.
-                      endInset: badgeRow.isEmpty
-                          ? style.previewEndInset
-                          : style.badgeEndInset,
+                      endInset: style.previewEndInset,
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
@@ -357,9 +349,7 @@ class _ChatListCellState extends State<ChatListCell>
                               message: widget.message,
                             ),
                           ),
-                          if (badgeRow.isNotEmpty) ...[
-                            // The preview stops 7.33 before the first badge.
-                            const SizedBox(width: 7.333),
+                          if (style.badges)
                             Transform.translate(
                               // The badges' top, centred on what the text
                               // scale grew the line by.
@@ -371,13 +361,14 @@ class _ChatListCellState extends State<ChatListCell>
                               ),
                               child: _FadingOut(
                                 progress: reorder,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: badgeRow,
+                                child: ChatListBadgeStrip(
+                                  badges: badges,
+                                  style: style,
+                                  textStyle: badgeText,
+                                  subject: widget.subject,
                                 ),
                               ),
                             ),
-                          ],
                         ],
                       ),
                     ),

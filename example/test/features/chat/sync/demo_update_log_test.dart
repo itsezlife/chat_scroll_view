@@ -411,6 +411,28 @@ void main() {
       expect(second.isArchived('grace'), isTrue);
     });
 
+    test('a reaction is one more unread reaction in the summary; seeing '
+        'them clears it, once', () async {
+      final (_, log) = await _logOver();
+      final updates = await updatesOf(log, () {
+        log
+          ..addUnreadReaction('ada')
+          ..addUnreadReaction('ada')
+          ..readReactions('ada')
+          ..readReactions('ada')
+          ..addUnreadReaction('nobody');
+      });
+      expect(
+        [
+          for (final update in updates)
+            if (update case SyncUpdate$ChatSummary(:final summary))
+              summary.unreadReactions,
+        ],
+        [1, 2, 0],
+      );
+      expect(log.unreadReactionsOf('ada'), 0);
+    });
+
     test('deleted for me: removed, out of the list until a new '
         'message', () async {
       final (_, log) = await _logOver();

@@ -297,6 +297,36 @@ void main() {
       expect(ChatListArchiveRow.shown.isHidden, isTrue);
     });
 
+    test('the archive row\'s committed swipe hides it, then pins it', () {
+      final heard = <ChatListSwipeState>[];
+      final controller = ChatListController(onSwipe: heard.add);
+      expect(
+        controller.startSwipe(
+          null,
+          ChatSwipeActionOf.archiveRow(
+            action: ChatSwipeAction.archive,
+            hidden: controller.archiveRow.isHidden,
+          )!,
+        ),
+        isTrue,
+      );
+      controller.commitSwipe();
+      expect(controller.archiveRow, ChatListArchiveRow.hidden);
+      expect(heard, hasLength(1));
+      controller
+        ..reportSwipe(ChatListSwipePhase.settled)
+        ..revealArchive()
+        ..startSwipe(
+          null,
+          ChatSwipeActionOf.archiveRow(
+            action: ChatSwipeAction.archive,
+            hidden: controller.archiveRow.isHidden,
+          )!,
+        )
+        ..commitSwipe();
+      expect(controller.archiveRow, ChatListArchiveRow.pinned);
+    });
+
     test('silent after dispose', () {
       final controller = ChatListController();
       final heard = <ChatListArchiveRow>[];

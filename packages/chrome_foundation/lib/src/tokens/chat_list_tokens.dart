@@ -48,7 +48,14 @@ final class ChatListTokens {
     this.archivePull = defaultArchivePull,
     this.archivePullArmed = defaultArchivePullArmed,
     Color? onlineRing,
+    this.reaction = defaultReaction,
+    Color? reactionMuted,
+    this.swipe = defaultSwipe,
+    this.swipeReveal = defaultSwipeReveal,
+    this.swipeDelete = defaultSwipeDelete,
+    this.onSwipe = const Color(0xFFFFFFFF),
   }) : onlineRing = onlineRing ?? background,
+       reactionMuted = reactionMuted ?? badgeMuted,
        avatarTops = List.unmodifiable(avatarTops),
        avatarBottoms = List.unmodifiable(avatarBottoms) {
     if (avatarTops.isEmpty || avatarTops.length != avatarBottoms.length) {
@@ -95,6 +102,8 @@ final class ChatListTokens {
           archiveAvatarHidden: palette.accent,
           archivePull: palette.iconIdle,
           archivePullArmed: palette.accent,
+          swipe: palette.accent,
+          swipeDelete: palette.destructive,
         );
 
   /// The day colours of the Android chat list.
@@ -262,11 +271,46 @@ final class ChatListTokens {
   /// The online dot by default: green, on every palette.
   static const Color defaultOnlineDot = Color(0xFF4BCB1C);
 
+  /// The reaction mark of a row whose chat has unread reactions.
+  final Color reaction;
+
+  /// The reaction mark in a muted chat: the badges' muted fill unless
+  /// given.
+  final Color reactionMuted;
+
+  /// The reaction mark by default: red, on every palette.
+  static const Color defaultReaction = Color(0xFFEB5E5E);
+
   /// The selected check's fill by default: green.
   static const Color defaultSelectedCheck = Color(0xFF5EC245);
 
   /// The bottom of the saved chat's avatar gradient.
   final Color savedAvatarBottom;
+
+  /// Under a row swiped aside: the fill of its swipe action (archive, pin,
+  /// read, mute, hide the archive), and the reveal past the threshold of
+  /// the archive's own rows (unarchive, pin the archive).
+  final Color swipe;
+
+  /// Under a row swiped aside: the reveal past the threshold of [swipe]'s
+  /// actions, and the fill of the archive's own rows.
+  final Color swipeReveal;
+
+  /// Under a row swiped aside: the fill of a delete.
+  final Color swipeDelete;
+
+  /// The swipe action's glyph and words over [swipe], [swipeReveal] and
+  /// [swipeDelete].
+  final Color onSwipe;
+
+  /// The swipe fill by default: the day blue.
+  static const Color defaultSwipe = Color(0xFF229AF0);
+
+  /// The swipe reveal by default: grey blue, on every palette.
+  static const Color defaultSwipeReveal = Color(0xFF9FAAB3);
+
+  /// The delete's swipe fill by default: red.
+  static const Color defaultSwipeDelete = Color(0xFFE56555);
 
   /// The saved chat's gradient on every palette by default: light blue at
   /// the top.
@@ -317,6 +361,12 @@ final class ChatListTokens {
     Color? archiveAvatarHidden,
     Color? archivePull,
     Color? archivePullArmed,
+    Color? reaction,
+    Color? reactionMuted,
+    Color? swipe,
+    Color? swipeReveal,
+    Color? swipeDelete,
+    Color? onSwipe,
   }) => ChatListTokens(
     background: background ?? this.background,
     title: title ?? this.title,
@@ -351,6 +401,12 @@ final class ChatListTokens {
     archiveAvatarHidden: archiveAvatarHidden ?? this.archiveAvatarHidden,
     archivePull: archivePull ?? this.archivePull,
     archivePullArmed: archivePullArmed ?? this.archivePullArmed,
+    reaction: reaction ?? this.reaction,
+    reactionMuted: reactionMuted ?? this.reactionMuted,
+    swipe: swipe ?? this.swipe,
+    swipeReveal: swipeReveal ?? this.swipeReveal,
+    swipeDelete: swipeDelete ?? this.swipeDelete,
+    onSwipe: onSwipe ?? this.onSwipe,
   );
 
   /// Interpolates every field between [a] and [b]; the avatar gradients
@@ -396,6 +452,12 @@ final class ChatListTokens {
       archiveAvatarHidden: c(a.archiveAvatarHidden, b.archiveAvatarHidden),
       archivePull: c(a.archivePull, b.archivePull),
       archivePullArmed: c(a.archivePullArmed, b.archivePullArmed),
+      reaction: c(a.reaction, b.reaction),
+      reactionMuted: c(a.reactionMuted, b.reactionMuted),
+      swipe: c(a.swipe, b.swipe),
+      swipeReveal: c(a.swipeReveal, b.swipeReveal),
+      swipeDelete: c(a.swipeDelete, b.swipeDelete),
+      onSwipe: c(a.onSwipe, b.onSwipe),
     );
   }
 
@@ -433,6 +495,12 @@ final class ChatListTokens {
     archiveAvatarHidden,
     archivePull,
     archivePullArmed,
+    reaction,
+    reactionMuted,
+    swipe,
+    swipeReveal,
+    swipeDelete,
+    onSwipe,
   ];
 
   @override

@@ -33,6 +33,7 @@ const List<String> icons = [
   'arrow-down-to-line',
   'arrow-left',
   'arrow-up-to-line',
+  'at-sign',
   'bell',
   'bell-off',
   'bookmark',

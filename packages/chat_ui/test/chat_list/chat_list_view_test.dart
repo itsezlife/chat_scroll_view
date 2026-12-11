@@ -65,9 +65,21 @@ void main() {
     (widget) => widget is ChromeIcon && widget.id == id,
   );
 
+  // A pill reading [text]: the failed mark's, or the count's ("" a dot).
   Finder badge(String text) => find.byWidgetPredicate(
-    (widget) => widget is ChatListBadge && widget.text == text,
+    (widget) => switch (widget) {
+      ChatListBadge(text: final t) => t == text,
+      ChromeCounterBadge(:final count, :final dot) =>
+        ChromeCounterRoll.textOf(count, dot: dot) == text,
+      _ => false,
+    },
   );
+
+  Color fillOf(WidgetTester tester, String text) =>
+      switch (tester.widget(badge(text))) {
+        ChatListBadge(:final fill) || ChromeCounterBadge(:final fill) => fill,
+        final other => throw StateError('no badge: $other'),
+      };
 
   Finder rowOf(int n) => find.byKey(ValueKey<Object>(chatId(n)));
 
@@ -165,11 +177,15 @@ void main() {
             summary.chat == chatId(5) ? ChatDeliveryMark.failed : null,
       );
       final tokens = ChatListTokens.android;
-      expect(tester.widget<ChatListBadge>(badge('3')).fill, tokens.badge);
-      expect(tester.widget<ChatListBadge>(badge('7')).fill, tokens.badgeMuted);
-      expect(badge('@'), findsOneWidget);
+      expect(fillOf(tester, '3'), tokens.badge);
+      expect(fillOf(tester, '7'), tokens.badgeMuted);
+      expect(mark(ChromeIconId.mention), findsOneWidget);
+      expect(
+        tester.widget<ChromeIcon>(mark(ChromeIconId.mention)).color,
+        tokens.badge,
+      );
       expect(badge(''), findsOneWidget);
-      expect(tester.widget<ChatListBadge>(badge('!')).fill, tokens.failed);
+      expect(fillOf(tester, '!'), tokens.failed);
       expect(mark(ChromeIconId.muted), findsOneWidget);
     });
 
@@ -286,10 +302,7 @@ void main() {
           find.text('Old news, Quiet', findRichText: true),
           findsOneWidget,
         );
-        expect(
-          tester.widget<ChatListBadge>(badge('1')).fill,
-          ChatListTokens.android.badgeMuted,
-        );
+        expect(fillOf(tester, '1'), ChatListTokens.android.badgeMuted);
         expect(find.text('Chat 1'), findsOneWidget);
 
         await tester.tap(find.text(strings.chatList.archivedChats));

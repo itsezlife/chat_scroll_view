@@ -15,8 +15,51 @@ package is pre-1.0.
 - `ChromeArchiveTiming`: the pull's arm, arrow, words and leaving, the
   list's settle, the avatar, and `bandBack` (the way back from past the
   row's top).
-- `ChromeHaptics.pullArm`: a pull crossing the line past which its
-  release acts.
+- `ChromeHaptics.threshold` also plays for the archive pull arming and
+  disarming.
+### Added (counter roll)
+
+- `ChromeCounterRoll`: a counter's change, headless. Its text is digits,
+  an empty string for a dot, or null for none (`textOf`). It splits a
+  change into a phase (`ChromeCounterPhase`: rest, appear, disappear,
+  replace) and gives a `ChromeCounterFrame` per time: the pill shown or
+  not, the text slot's width (lerped in a replace), the scale (overshoot
+  in, bump at a replace's middle) and the text layers
+  (`ChromeCounterLayer`). Digits that keep their place stay still; the
+  changed ones roll by the motion's travel, a rise from below.
+- `ChromeCounterMotion`: the roll's timing and rules as a value, with
+  three presets. `dialogRow`: in 220 ms with overshoot, out 150 ms,
+  replace 430 ms, travel 17, a 1.10 bump, no roll within 100 ms of a
+  rebind. `tab`: 250 ms each, travel 15, always up, no bump. `sideControl`:
+  travel 13, clipped to the pill, bumps on a rise only, a jump past 99
+  shown at once, scales in a count it is built with.
+- `ChromeCounterBadge`: the counter pill over the roll. Measuring and
+  drawing go through one `TextPainter` pipeline. The box is the end
+  count's pill and the drawn pill lerps from its `ChromeCounterAnchor`.
+  It stays mounted until its scale out ends. A new `subject` shows its
+  count at once, and instant motion speed shows every change at once.
+- `ChromeIconId.reaction`: a filled heart, one closed outline
+  (`ChromeReactionGlyph`, a mark like the pinned one).
+  `ChromeIconId.mention`: Lucide's `at-sign`, added to the bundled
+  subset.
+- `ChatListTokens.reaction` (#EB5E5E on every palette) and
+  `reactionMuted` (the badges' muted fill unless given).
+- **BREAKING**: `ChatListStrings.reacted` (the spoken "unread
+  reactions"). A host that builds its own strings adds it.
+
+### Added (chat list swipe)
+
+- `ChatListTokens.swipe`, `swipeReveal`, `swipeDelete`, `onSwipe`: the
+  fills under a chat list row swiped aside (day `0xFF229AF0`,
+  `0xFF9FAAB3`, `0xFFE56555`, white; at night the accent and the
+  destructive colour).
+- `ChatListSwipeStrings` (`ChatListStrings.swipe`, required): the words
+  under a swiped row (archive, unarchive, pin, unpin, read, unread, mute,
+  unmute, delete, hide and pin the archive). Hosts building
+  `ChatListStrings` add them.
+- `ChromeSwipeTiming` (spring back 200 ms, fly out 120 ms, the reveal
+  300 ms accelerating, the bounce 170 ms, the corners 150 ms, the
+  fly-out's hold), `AccelerateCurve`, and `ChromeHaptics.threshold`.
 
 ### Added (presence)
 

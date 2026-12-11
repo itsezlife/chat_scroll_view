@@ -25,7 +25,7 @@ under the ISC License:
 > ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
 > OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
 
-Of the icons used here, `arrow-left`, `check`, `circle`, `clock`, `code`,
+Of the icons used here, `arrow-left`, `at-sign`, `check`, `circle`, `clock`, `code`,
 `copy`, `download`, `image`, `link`, `lock`, `minimize-2`, `refresh-cw`,
 `save`, `search`, `share`, `smile`, `star`, `trash-2`, `volume-x`, `x`,
 `circle-check`

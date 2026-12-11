@@ -20,6 +20,8 @@ import 'box/chrome_box_layer_test.dart' as chrome_box_layer_test;
 import 'box/chrome_box_test.dart' as chrome_box_test;
 import 'box/chrome_tooltip_test.dart' as chrome_tooltip_test;
 import 'button/chrome_buttons_test.dart' as chrome_buttons_test;
+import 'counter/chrome_counter_badge_test.dart' as chrome_counter_badge_test;
+import 'counter/chrome_counter_roll_test.dart' as chrome_counter_roll_test;
 import 'glass/glass_flat_golden_test.dart' as glass_flat_golden_test;
 import 'glass/glass_layer_watch_test.dart' as glass_layer_watch_test;
 import 'glass/glass_material_test.dart' as glass_material_test;
@@ -58,8 +60,8 @@ import 'menu/pointer_menu_placement_test.dart' as pointer_menu_placement_test;
 import 'menu/pointer_menu_reveal_test.dart' as pointer_menu_reveal_test;
 import 'menu/pointer_menu_test.dart' as pointer_menu_test;
 import 'motion/appear_motion_test.dart' as appear_motion_test;
-import 'motion/chrome_archive_timing_test.dart' as chrome_archive_timing_test;
 import 'motion/bulletin_motion_test.dart' as bulletin_motion_test;
+import 'motion/chrome_archive_timing_test.dart' as chrome_archive_timing_test;
 import 'motion/chrome_ink_scale_test.dart' as chrome_ink_scale_test;
 import 'motion/chrome_ink_test.dart' as chrome_ink_test;
 import 'motion/chrome_ink_yield_test.dart' as chrome_ink_yield_test;
@@ -68,6 +70,7 @@ import 'motion/chrome_motion_speed_test.dart' as chrome_motion_speed_test;
 import 'motion/chrome_motion_test.dart' as chrome_motion_test;
 import 'motion/chrome_source_spring_timing_test.dart'
     as chrome_source_spring_timing_test;
+import 'motion/chrome_swipe_timing_test.dart' as chrome_swipe_timing_test;
 import 'motion/no_literal_durations_test.dart' as no_literal_durations_test;
 import 'motion/overshoot_curve_test.dart' as overshoot_curve_test;
 import 'motion/pointer_menu_motion_test.dart' as pointer_menu_motion_test;
@@ -128,6 +131,11 @@ void main() {
   group('box/chrome_box_test.dart', chrome_box_test.main);
   group('box/chrome_tooltip_test.dart', chrome_tooltip_test.main);
   group('button/chrome_buttons_test.dart', chrome_buttons_test.main);
+  group(
+    'counter/chrome_counter_badge_test.dart',
+    chrome_counter_badge_test.main,
+  );
+  group('counter/chrome_counter_roll_test.dart', chrome_counter_roll_test.main);
   group('glass/glass_flat_golden_test.dart', glass_flat_golden_test.main);
   group('glass/glass_public_api_test.dart', glass_public_api_test.main);
   group('glass/glass_shaders_test.dart', glass_shaders_test.main);
@@ -190,6 +198,7 @@ void main() {
     'motion/chrome_source_spring_timing_test.dart',
     chrome_source_spring_timing_test.main,
   );
+  group('motion/chrome_swipe_timing_test.dart', chrome_swipe_timing_test.main);
   group(
     'motion/no_literal_durations_test.dart',
     no_literal_durations_test.main,
