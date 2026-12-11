@@ -6,6 +6,18 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (chat list archive)
+
+- `ChatListArchiveStrings` (`ChatListStrings.archive`, required): the
+  archive row menu's rows, the pull's words and the notices of hiding and
+  pinning the archive. Existing `ChatListStrings` constructions add it.
+- `ChatListTokens.archiveAvatarHidden`, `archivePull`, `archivePullArmed`.
+- `ChromeArchiveTiming`: the pull's arm, arrow, words and leaving, the
+  list's settle, the avatar, and `bandBack` (the way back from past the
+  row's top).
+- `ChromeHaptics.pullArm`: a pull crossing the line past which its
+  release acts.
+
 ### Added (presence)
 
 - `PresenceStrings` (`ChromeStrings.presence`,

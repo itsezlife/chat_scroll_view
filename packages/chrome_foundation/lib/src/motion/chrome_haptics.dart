@@ -14,4 +14,15 @@ abstract final class ChromeHaptics {
     TargetPlatform.iOS => HapticFeedback.mediumImpact(),
     _ => Future<void>.value(),
   };
+
+  /// A pull crossed the line past which its release acts, either way (the
+  /// chat list's archive pull arming or disarming): the platform's
+  /// keyboard tap on Android, a medium impact on iOS, nothing where there
+  /// is no motor to drive.
+  static Future<void> pullArm() => switch (defaultTargetPlatform) {
+    TargetPlatform.android ||
+    TargetPlatform.fuchsia ||
+    TargetPlatform.iOS => HapticFeedback.mediumImpact(),
+    _ => Future<void>.value(),
+  };
 }

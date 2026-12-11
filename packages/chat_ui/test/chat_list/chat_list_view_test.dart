@@ -268,38 +268,42 @@ void main() {
   });
 
   group('folders', () {
-    testWidgets('the archive row sums the archive; a folder switch shows it', (
-      tester,
-    ) async {
-      var archiveOpens = 0;
-      final rig = await pumpList(
-        tester,
-        cached: [
-          chat(1),
-          chat(2, title: 'Old news', folder: ChatFolder.archive, unread: 4),
-          chat(3, title: 'Quiet', folder: ChatFolder.archive, ago: 9),
-        ],
-        onOpenArchive: () => archiveOpens++,
-      );
-      expect(find.text(strings.chatList.archivedChats), findsOneWidget);
-      expect(find.text('Old news, Quiet', findRichText: true), findsOneWidget);
-      expect(
-        tester.widget<ChatListBadge>(badge('4')).fill,
-        ChatListTokens.android.badgeMuted,
-      );
-      expect(find.text('Chat 1'), findsOneWidget);
+    testWidgets(
+      'the archive row counts unread chats; a folder switch shows it',
+      (tester) async {
+        var archiveOpens = 0;
+        final rig = await pumpList(
+          tester,
+          cached: [
+            chat(1),
+            chat(2, title: 'Old news', folder: ChatFolder.archive, unread: 4),
+            chat(3, title: 'Quiet', folder: ChatFolder.archive, ago: 9),
+          ],
+          onOpenArchive: () => archiveOpens++,
+        );
+        expect(find.text(strings.chatList.archivedChats), findsOneWidget);
+        expect(
+          find.text('Old news, Quiet', findRichText: true),
+          findsOneWidget,
+        );
+        expect(
+          tester.widget<ChatListBadge>(badge('1')).fill,
+          ChatListTokens.android.badgeMuted,
+        );
+        expect(find.text('Chat 1'), findsOneWidget);
 
-      await tester.tap(find.text(strings.chatList.archivedChats));
-      await tester.pump();
-      expect(archiveOpens, 1);
+        await tester.tap(find.text(strings.chatList.archivedChats));
+        await tester.pump();
+        expect(archiveOpens, 1);
 
-      rig.controller.showFolder(ChatFolder.archive);
-      await tester.pump();
-      expect(find.text('Chat 1'), findsNothing);
-      expect(find.text(strings.chatList.archivedChats), findsNothing);
-      expect(find.text('Old news'), findsOneWidget);
-      expect(find.text('Quiet'), findsOneWidget);
-    });
+        rig.controller.showFolder(ChatFolder.archive);
+        await tester.pump();
+        expect(find.text('Chat 1'), findsNothing);
+        expect(find.text(strings.chatList.archivedChats), findsNothing);
+        expect(find.text('Old news'), findsOneWidget);
+        expect(find.text('Quiet'), findsOneWidget);
+      },
+    );
 
     testWidgets('without an archive opener there is no archive row', (
       tester,
