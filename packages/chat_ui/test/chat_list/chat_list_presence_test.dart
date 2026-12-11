@@ -222,5 +222,30 @@ void main() {
         startsWith('Anna, hello'),
       );
     });
+
+    testWidgets('the selection check is drawn over the online dot', (
+      tester,
+    ) async {
+      await tester.pumpWidget(
+        chatListHost(
+          ChatListRowCell(
+            row: ChatListRow.of(chat(1, title: 'Anna', preview: 'hello')),
+            now: chatListNow,
+            online: true,
+            selected: true,
+          ),
+          height: 80,
+        ),
+      );
+      await tester.pumpAndSettle();
+      // The dot sits inside the check's child, so the check paints after it.
+      expect(
+        find.descendant(
+          of: find.byType(ChatListSelectedCheck),
+          matching: find.byType(ChatListOnlineDot),
+        ),
+        findsOneWidget,
+      );
+    });
   });
 }
