@@ -520,6 +520,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       systemConfirmsCopy().then((confirms) => _systemConfirmsCopy = confirms),
     );
     _controller = ChatScrollController();
+    // Opening the chat shows its reactions: the list's heart goes.
+    widget.dependencies.accountSync?.log?.readReactions(widget.chatId);
     // The texture pool creates nothing while the list moves.
     _stopScrollReport = widget.dependencies.scrolling.followChat(_controller);
     if (DemoConfig.scrollLab) ScrollLab.watch(_controller);
@@ -2814,6 +2816,16 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             presence: presence,
             chatId: widget.chatId,
           ),
+        ),
+      if (dependencies.accountSync?.log case final log?)
+        ChatDebugTool(
+          id: ChatDebugToolId.reaction,
+          icon: Icons.favorite_border,
+          title: 'React to my last message',
+          description:
+              "A peer reacts to your message: the chat's row in the list "
+              'shows the reaction heart until the chat is opened again.',
+          open: () async => log.addUnreadReaction(widget.chatId),
         ),
       if (kDebugMode)
         ChatDebugTool(

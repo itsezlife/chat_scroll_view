@@ -122,6 +122,8 @@ class ChatListRowCell extends StatelessWidget {
       unread: row.unreadCount,
       dot: row.markedUnread,
       mentioned: row.mentioned,
+      // The user's own saved chat never shows the heart.
+      reacted: row.reacted && !saved,
       failed: row.failed,
       muted: row.muted,
     );
@@ -159,6 +161,7 @@ class ChatListRowCell extends StatelessWidget {
       reordering: reordering,
       delivery: row.delivery,
       badges: badges,
+      subject: summary.chat,
       onTap: onTap,
       onLongPress: onLongPress,
       semanticLabel: [
@@ -179,6 +182,7 @@ class ChatListRowCell extends StatelessWidget {
         if (style.badges && badges.unread > 0) strings.unread(badges.unread),
         if (style.badges && badges.dot) strings.markedUnread,
         if (style.badges && badges.mentioned) strings.mentioned,
+        if (style.badges && badges.reacted) strings.reacted,
       ].where((part) => part.isNotEmpty).join(', '),
     );
   }

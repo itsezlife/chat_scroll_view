@@ -8,7 +8,8 @@ library;
 
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
-import 'package:chat_ui/chat_ui.dart' show ChatListBadge;
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ChromeCounterBadge;
 import 'package:content_model/content_model.dart' show CachedChatId;
 import 'package:flutter/material.dart';
 import 'package:flutter_md/flutter_md.dart' show MarkdownWidget;
@@ -61,7 +62,7 @@ void main() {
       find.descendant(
         of: find.byKey(ValueKey<Object>(CachedChatId(ada.id))),
         matching: find.byWidgetPredicate(
-          (widget) => widget is ChatListBadge && widget.text == '1',
+          (widget) => widget is ChromeCounterBadge && widget.count == 1,
         ),
       ),
       findsOneWidget,

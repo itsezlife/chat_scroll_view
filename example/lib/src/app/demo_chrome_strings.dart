@@ -345,6 +345,7 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     unread: (n) =>
         '$n ${RussianPlural.wordOf(n, 'непрочитанное сообщение', 'непрочитанных сообщения', 'непрочитанных сообщений')}',
     mentioned: 'Упоминание',
+    reacted: 'Непрочитанные реакции',
     markedUnread: 'Отмечен непрочитанным',
     pinned: 'Закреплён',
     muted: 'Без звука',

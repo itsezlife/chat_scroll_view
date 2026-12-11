@@ -75,6 +75,7 @@ final class DemoSyncChat {
 /// | the user marked a chat unread or took the mark off ([setMarkedUnread]) | `chatSummary` |
 /// | the user archived a chat or brought it back ([setArchived]) | `chatSummary` |
 /// | the user deleted a chat or left it ([deleteChat]) | `chatRemoved` |
+/// | a peer reacted to the user's message ([addUnreadReaction]), the user saw the reactions ([readReactions]) | `chatSummary` |
 ///
 /// A chat deleted for the user (or for everyone) is gone from the list, its
 /// history up to then cleared for the user, until a new message comes into
@@ -270,6 +271,7 @@ final class DemoUpdateLog implements SyncSource {
   /// themselves): the chat is out of the list until one newer comes.
   final Map<String, int> _$cleared;
   final Map<String, ChatDraft> _$drafts;
+  final Map<String, int> _$reactions = {};
   final List<_Listener> _$listeners = [];
   bool _$lost = false;
   late bool _$feedUp;
@@ -498,6 +500,27 @@ final class DemoUpdateLog implements SyncSource {
     }
   }
 
+  /// How many reactions to the user's messages in [chatId] the user has not
+  /// seen.
+  int unreadReactionsOf(String chatId) => _$reactions[chatId] ?? 0;
+
+  /// A peer reacted to the user's message in [chatId]: one more unread
+  /// reaction, the chat's summary again. The demo's stand-in for a backend
+  /// that counts reactions; kept for the run only.
+  void addUnreadReaction(String chatId) {
+    if (_$disposed || !_chats.containsKey(chatId) || isGone(chatId)) return;
+    _$reactions[chatId] = unreadReactionsOf(chatId) + 1;
+    _append(SyncUpdate.chatSummary(_summaryOf(chatId)));
+  }
+
+  /// The user saw [chatId]'s reactions (they opened it): none unread, the
+  /// chat's summary again; nothing when none were.
+  void readReactions(String chatId) {
+    if (_$disposed || _$reactions.remove(chatId) == null) return;
+    if (!_chats.containsKey(chatId) || isGone(chatId)) return;
+    _append(SyncUpdate.chatSummary(_summaryOf(chatId)));
+  }
+
   int? _newestIdOf(String chatId) => switch (_server.history(chatId)) {
     [] => _chats[chatId]?.newest?.id,
     final history => history.last.id,
@@ -686,6 +709,7 @@ final class DemoUpdateLog implements SyncSource {
           : ChatFolder.main,
       draft: _$drafts[chatId],
       unreadCount: _unreadOf(chatId),
+      unreadReactions: unreadReactionsOf(chatId),
       readInboxMaxId: switch (_readMarkOf(chatId)) {
         < 0 => 0,
         final mark => mark,

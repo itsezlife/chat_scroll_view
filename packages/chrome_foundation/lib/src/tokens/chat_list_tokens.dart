@@ -45,11 +45,14 @@ final class ChatListTokens {
     this.activity = defaultActivity,
     this.onlineDot = defaultOnlineDot,
     Color? onlineRing,
+    this.reaction = defaultReaction,
+    Color? reactionMuted,
     this.swipe = defaultSwipe,
     this.swipeReveal = defaultSwipeReveal,
     this.swipeDelete = defaultSwipeDelete,
     this.onSwipe = const Color(0xFFFFFFFF),
   }) : onlineRing = onlineRing ?? background,
+       reactionMuted = reactionMuted ?? badgeMuted,
        avatarTops = List.unmodifiable(avatarTops),
        avatarBottoms = List.unmodifiable(avatarBottoms) {
     if (avatarTops.isEmpty || avatarTops.length != avatarBottoms.length) {
@@ -242,6 +245,16 @@ final class ChatListTokens {
   /// The online dot by default: green, on every palette.
   static const Color defaultOnlineDot = Color(0xFF4BCB1C);
 
+  /// The reaction mark of a row whose chat has unread reactions.
+  final Color reaction;
+
+  /// The reaction mark in a muted chat: the badges' muted fill unless
+  /// given.
+  final Color reactionMuted;
+
+  /// The reaction mark by default: red, on every palette.
+  static const Color defaultReaction = Color(0xFFEB5E5E);
+
   /// The selected check's fill by default: green.
   static const Color defaultSelectedCheck = Color(0xFF5EC245);
 
@@ -319,6 +332,8 @@ final class ChatListTokens {
     Color? activity,
     Color? onlineDot,
     Color? onlineRing,
+    Color? reaction,
+    Color? reactionMuted,
     Color? swipe,
     Color? swipeReveal,
     Color? swipeDelete,
@@ -354,6 +369,8 @@ final class ChatListTokens {
     activity: activity ?? this.activity,
     onlineDot: onlineDot ?? this.onlineDot,
     onlineRing: onlineRing ?? this.onlineRing,
+    reaction: reaction ?? this.reaction,
+    reactionMuted: reactionMuted ?? this.reactionMuted,
     swipe: swipe ?? this.swipe,
     swipeReveal: swipeReveal ?? this.swipeReveal,
     swipeDelete: swipeDelete ?? this.swipeDelete,
@@ -400,6 +417,8 @@ final class ChatListTokens {
       activity: c(a.activity, b.activity),
       onlineDot: c(a.onlineDot, b.onlineDot),
       onlineRing: c(a.onlineRing, b.onlineRing),
+      reaction: c(a.reaction, b.reaction),
+      reactionMuted: c(a.reactionMuted, b.reactionMuted),
       swipe: c(a.swipe, b.swipe),
       swipeReveal: c(a.swipeReveal, b.swipeReveal),
       swipeDelete: c(a.swipeDelete, b.swipeDelete),
@@ -438,6 +457,8 @@ final class ChatListTokens {
     activity,
     onlineDot,
     onlineRing,
+    reaction,
+    reactionMuted,
     swipe,
     swipeReveal,
     swipeDelete,

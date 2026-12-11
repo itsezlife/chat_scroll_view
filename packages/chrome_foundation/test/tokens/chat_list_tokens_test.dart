@@ -37,6 +37,24 @@ void main() {
     expect(ringed, isNot(day));
   });
 
+  test('the reaction mark: red, the muted badges grey in a muted chat', () {
+    final day = ChatListTokens.android;
+    expect(day.reaction, const Color(0xFFEB5E5E));
+    expect(day.reactionMuted, day.badgeMuted);
+
+    final night = ChatListTokens.fromPalette(const ChromePalette.dark());
+    expect(night.reaction, const Color(0xFFEB5E5E));
+    expect(night.reactionMuted, night.badgeMuted);
+
+    final red = day.copyWith(reaction: const Color(0xFF010203));
+    expect(red.reaction, const Color(0xFF010203));
+    expect(red, isNot(day));
+    expect(
+      ChatListTokens.lerp(day, red, 0.5).reaction,
+      Color.lerp(day.reaction, red.reaction, 0.5),
+    );
+  });
+
   test('swipe: the day fills under a swiped row, derived at night', () {
     final day = ChatListTokens.android;
     expect(day.swipe, const Color(0xFF229AF0));

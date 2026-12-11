@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Chat list badges
+- **ADDED**: `ChatListRow.reacted`, which shows the reaction badge. It
+  needs unread reactions and a top message, and the failed mark hides it.
+
 ### Chat list swipe actions
 - **ADDED**: the rules of a row's swipe action, headless.
   `ChatSwipeAction` is the user's one action for the list (none, archive,
