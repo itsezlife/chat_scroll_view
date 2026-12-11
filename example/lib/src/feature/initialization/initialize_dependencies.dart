@@ -3,6 +3,8 @@ import 'dart:collection' show UnmodifiableMapView;
 
 import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftMessageCache, DriftSyncStore;
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatListLocalChange;
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/app/notification_prompt.dart';
@@ -700,7 +702,12 @@ _dependencySteps = <String, _InitializationStep>{
         chats: () => sync.chatList.value,
         opens: dependencies.chatOpens,
         reply: (chat, text) => outbox.chat(chat.value).sendText(text),
-        read: (chat, upTo) => outbox.chat(chat.value).markRead(upTo),
+        // The list shows the read at once (its counter drops before the
+        // server answers), as a read in the open chat does.
+        read: (chat, upTo) {
+          outbox.chat(chat.value).markRead(upTo);
+          sync.localChanges.put(chat, ChatListLocalChange.readUpTo(upTo));
+        },
       ),
       (notifications) => notifications.dispose(),
     );
