@@ -189,6 +189,36 @@ void main() {
       expect(find.text(strings.hiddenHint), findsOneWidget);
     });
 
+    testWidgets('unarchived one by one by swipe, the emptied archive '
+        'closes back to the list', (tester) async {
+      await pumpList(tester);
+      await tester.tap(find.byType(ChatListArchiveCell));
+      await _settle(tester);
+      await tester.tap(find.byKey(ChatListArchiveHelp.doneKey));
+      await _settle(tester);
+      for (final id in seeded) {
+        final width = tester.getSize(row(id)).width;
+        final gesture = await tester.startGesture(tester.getCenter(row(id)));
+        for (var i = 0; i < 12; i++) {
+          await gesture.moveBy(Offset(-width * 0.6 / 12, 0));
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        await gesture.up();
+        await _settle(tester);
+        for (var i = 0; i < 6; i++) {
+          await tester.runAsync(
+            () => Future<void>.delayed(const Duration(milliseconds: 300)),
+          );
+          await tester.pump();
+        }
+        await _settle(tester);
+      }
+      expect(find.byKey(ChatListScreen.archiveBackKey), findsNothing);
+      // Back on the list (a second close took the list itself away).
+      expect(find.byType(ChatListScreen), findsOneWidget);
+      expect(find.byType(ChatListArchiveCell), findsNothing);
+    });
+
     testWidgets('the help sheet shows once per device', (tester) async {
       await pumpList(tester);
       await tester.tap(find.byType(ChatListArchiveCell));

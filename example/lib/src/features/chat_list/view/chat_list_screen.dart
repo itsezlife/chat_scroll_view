@@ -712,7 +712,14 @@ class _ChatListScreenState extends State<ChatListScreen>
       return false;
     }
     _closeWhenEmpty = null;
-    Navigator.of(context).pop(unarchived);
+    // This page, once: a close already under way leaves it inactive.
+    final page = ModalRoute.of(context);
+    if (page == null || !page.isActive) return true;
+    if (page.isCurrent) {
+      Navigator.of(context).pop(unarchived);
+    } else {
+      Navigator.of(context).removeRoute(page, unarchived);
+    }
     return true;
   }
 
@@ -1520,10 +1527,14 @@ class _ChatListScreenState extends State<ChatListScreen>
     Set<CachedChatId> chats, {
     required bool archive,
   }) {
-    commands.setArchived(chats, archived: archive);
+    // Named before the command: the list follows it at once, and its
+    // listener closes an emptied page with every chat taken out.
     if (_isArchive && !archive) {
       _closeWhenEmpty = {...?_closeWhenEmpty, ...chats};
-      if (_closeIfEmptied()) return;
+    }
+    commands.setArchived(chats, archived: archive);
+    if (_isArchive && !archive) {
+      if (_closeWhenEmpty == null || _closeIfEmptied()) return;
     }
     _archiveNotice(context, commands, chats, archive: archive);
   }
