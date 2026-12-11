@@ -2,6 +2,20 @@
 
 ## [Unreleased]
 
+- The chat list row's badges are a `ChatListBadgeStrip`. From the end:
+  the unread count as a `ChromeCounterBadge` rolling under the row's
+  motion, the "@" as the blue mention mark with no pill (muted or not),
+  and the reaction heart (`ChatListBadges.reacted`). The heart is red,
+  grey when muted, and scales in with overshoot and out. The badges sit
+  the badge gap apart. The strip keeps its room until the last badge has
+  scaled out. `ChatListCell.subject` (the row's chat) shows a new chat's
+  count at once instead of rolling to it. `ChatListRowCell` leaves the
+  heart off the saved chat and reads "unread reactions" to assistive
+  technology.
+- Tests that found the count or the "@" as a `ChatListBadge` now find a
+  `ChromeCounterBadge` and the `ChromeIconId.mention` mark. The failed
+  mark is still a `ChatListBadge`.
+
 - `ChatListPresence`: the host's presence beside the chat list's rows (a
   chat's send actions, a direct chat's user status, a watch while the row
   is on screen); `ChatListView.presence` shows each row's action in its

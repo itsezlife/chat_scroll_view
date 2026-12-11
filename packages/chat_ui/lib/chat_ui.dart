@@ -55,6 +55,7 @@ library;
 export 'src/chat_list/chat_avatar.dart';
 export 'src/chat_list/chat_delete_dialog.dart';
 export 'src/chat_list/chat_identity_scope.dart';
+export 'src/chat_list/chat_list_badge_strip.dart';
 export 'src/chat_list/chat_list_cell.dart';
 export 'src/chat_list/chat_list_cell_style.dart';
 export 'src/chat_list/chat_list_check.dart';
