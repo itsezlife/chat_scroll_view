@@ -105,7 +105,10 @@ void main() {
         const MessagePreview(kind: MessagePreviewKind.file, fileName: 'a.pdf'),
         'a.pdf',
       ),
-      'voice': (const MessagePreview(kind: MessagePreviewKind.voice), 'Voice message'),
+      'voice': (
+        const MessagePreview(kind: MessagePreviewKind.voice),
+        'Voice message',
+      ),
       'poll question': (
         const MessagePreview(
           kind: MessagePreviewKind.poll,

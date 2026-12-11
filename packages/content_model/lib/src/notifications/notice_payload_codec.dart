@@ -56,8 +56,7 @@ import 'package:pointycastle/digests/sha256.dart';
 /// install) or holds a malformed notice ([FormatException]: the host's
 /// background handler shows a bare "New message", since the push said
 /// something arrived).
-final class NoticePayloadCodec
-    extends Codec<PushWakeUp, Map<String, Object?>> {
+final class NoticePayloadCodec extends Codec<PushWakeUp, Map<String, Object?>> {
   /// The codec of the install whose payload key is [key] (32 bytes), named
   /// by [keyId] (8 bytes).
   ///
@@ -303,10 +302,7 @@ final class _NoticePayloadDecoder
   static PushWakeUp _wakeUp(Map<String, Object?> notice, String source) {
     final pts = _int(notice, _Key.pts, source);
     return switch (_string(notice, _Key.kind, source)) {
-      _Kind.message => PushWakeUp.message(
-        _message(notice, source),
-        pts: pts,
-      ),
+      _Kind.message => PushWakeUp.message(_message(notice, source), pts: pts),
       _Kind.read => PushWakeUp.read(
         _chat(notice, source),
         maxId: _int(notice, _Key.maxId, source),

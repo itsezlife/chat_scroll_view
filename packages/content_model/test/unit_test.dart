@@ -34,6 +34,12 @@ import 'markdown/markdown_username_hashtag_test.dart'
     as markdown_username_hashtag_test;
 import 'media/media_item_codec_test.dart' as media_item_codec_test;
 import 'media/media_item_test.dart' as media_item_test;
+import 'notifications/message_notifications_test.dart'
+    as message_notifications_test;
+import 'notifications/notice_board_test.dart' as notice_board_test;
+import 'notifications/notice_payload_codec_test.dart'
+    as notice_payload_codec_test;
+import 'notifications/notice_text_test.dart' as notice_text_test;
 import 'pack/pack_test.dart' as pack_test;
 import 'presence/presence_test.dart' as presence_test;
 import 'rich_text/code_block_test.dart' as code_block_test;
@@ -72,6 +78,8 @@ import 'testing/fake_library_storage_test.dart' as fake_library_storage_test;
 import 'testing/fake_link_preview_resolver_test.dart'
     as fake_link_preview_resolver_test;
 import 'testing/fake_message_cache_test.dart' as fake_message_cache_test;
+import 'testing/fake_notification_sink_test.dart'
+    as fake_notification_sink_test;
 import 'testing/fake_pack_source_test.dart' as fake_pack_source_test;
 import 'testing/fake_preference_store_test.dart' as fake_preference_store_test;
 import 'testing/fake_recents_store_test.dart' as fake_recents_store_test;
@@ -121,6 +129,16 @@ void main() {
   );
   group('media/media_item_codec_test.dart', media_item_codec_test.main);
   group('media/media_item_test.dart', media_item_test.main);
+  group(
+    'notifications/message_notifications_test.dart',
+    message_notifications_test.main,
+  );
+  group('notifications/notice_board_test.dart', notice_board_test.main);
+  group(
+    'notifications/notice_payload_codec_test.dart',
+    notice_payload_codec_test.main,
+  );
+  group('notifications/notice_text_test.dart', notice_text_test.main);
   group('pack/pack_test.dart', pack_test.main);
   group('presence/presence_test.dart', presence_test.main);
   group('rich_text/code_block_test.dart', code_block_test.main);
@@ -186,6 +204,10 @@ void main() {
   group(
     'testing/fake_link_preview_resolver_test.dart',
     fake_link_preview_resolver_test.main,
+  );
+  group(
+    'testing/fake_notification_sink_test.dart',
+    fake_notification_sink_test.main,
   );
   group('testing/fake_pack_source_test.dart', fake_pack_source_test.main);
   group(

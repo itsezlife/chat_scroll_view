@@ -274,11 +274,11 @@ void main() {
         final h = _Harness(async)
           ..arrive(1)
           ..arrive(2)
-          ..hear([SyncUpdate.readInbox(_a, maxId: 1, stillUnread: 1)]);
+          ..hear([const SyncUpdate.readInbox(_a, maxId: 1, stillUnread: 1)]);
         expect(h.shownIds(_a), [2]);
         expect(h.lastAlert, const NoticeAlert.none());
 
-        h.hear([SyncUpdate.readInbox(_a, maxId: 2, stillUnread: 0)]);
+        h.hear([const SyncUpdate.readInbox(_a, maxId: 2, stillUnread: 0)]);
         expect(h.sink.shown, isEmpty);
         expect(h.sink.removals, [_a]);
       });
@@ -309,12 +309,12 @@ void main() {
           ..arrive(1)
           ..arrive(2)
           ..hear([
-            SyncUpdate.deleteMessages(_a, const [2]),
+            const SyncUpdate.deleteMessages(_a, [2]),
           ]);
         expect(h.shownIds(_a), [1]);
 
         h.hear([
-          SyncUpdate.deleteMessages(_a, const [1]),
+          const SyncUpdate.deleteMessages(_a, [1]),
         ]);
         expect(h.sink.shown, isEmpty);
       });
@@ -444,7 +444,7 @@ void main() {
         h.arrive(2, chat: _b);
         expect(h.sink.summary, const NoticeSummary(messages: 3, chats: 2));
 
-        h.hear([SyncUpdate.readInbox(_b, maxId: 2, stillUnread: 0)]);
+        h.hear([const SyncUpdate.readInbox(_b, maxId: 2, stillUnread: 0)]);
         expect(h.sink.summary, isNull);
       });
     });
@@ -578,7 +578,7 @@ void main() {
       fakeAsync((async) {
         final h = _Harness(async, policy: NotificationPolicy.ios)
           ..arrive(1)
-          ..hear([SyncUpdate.readInbox(_a, maxId: 1, stillUnread: 0)]);
+          ..hear([const SyncUpdate.readInbox(_a, maxId: 1, stillUnread: 0)]);
         async.elapse(const Duration(milliseconds: 1999));
         expect(h.sink.shown, isNotEmpty);
         async.elapse(const Duration(milliseconds: 1));
@@ -592,7 +592,7 @@ void main() {
         hidden.notifications.foregroundChanged(foreground: false);
         hidden
           ..arrive(1)
-          ..hear([SyncUpdate.readInbox(_a, maxId: 1, stillUnread: 0)]);
+          ..hear([const SyncUpdate.readInbox(_a, maxId: 1, stillUnread: 0)]);
         hidden.notifications
           ..foregroundChanged(foreground: true)
           ..foregroundChanged(foreground: false);
@@ -604,7 +604,7 @@ void main() {
       fakeAsync((async) {
         final h = _Harness(async, policy: NotificationPolicy.ios)
           ..arrive(2)
-          ..hear([SyncUpdate.readInbox(_a, maxId: 3, stillUnread: 0)])
+          ..hear([const SyncUpdate.readInbox(_a, maxId: 3, stillUnread: 0)])
           ..hear([_new(3)]);
         async.elapse(const Duration(seconds: 2));
 
