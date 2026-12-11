@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (swipes off)
+
+- `SwipePager.swipes`: false leaves every drag to the pages, for a page
+  whose rows swipe on their own. The pager then neither claims nor catches
+  a drag, while `animateTo`, the arrow keys and the semantics actions still
+  page. It was all or nothing before: a host that wanted the pages' drags
+  had to drop the pager.
+
 ### Fixed (a new controller)
 
 - A pager handed another `SwipePagerController` follows it. It used to

@@ -54,6 +54,9 @@ final class ChatListTokens {
     this.swipeReveal = defaultSwipeReveal,
     this.swipeDelete = defaultSwipeDelete,
     this.onSwipe = const Color(0xFFFFFFFF),
+    this.tabActive = defaultTabActive,
+    this.tabInactive = defaultTabInactive,
+    this.onTabCounter = const Color(0xFFFFFFFF),
   }) : onlineRing = onlineRing ?? background,
        reactionMuted = reactionMuted ?? badgeMuted,
        avatarTops = List.unmodifiable(avatarTops),
@@ -104,6 +107,9 @@ final class ChatListTokens {
           archivePullArmed: palette.accent,
           swipe: palette.accent,
           swipeDelete: palette.destructive,
+          tabActive: palette.accent,
+          tabInactive: palette.onSurfaceMuted,
+          onTabCounter: palette.onAccent,
         );
 
   /// The day colours of the Android chat list.
@@ -303,6 +309,25 @@ final class ChatListTokens {
   /// [swipeDelete].
   final Color onSwipe;
 
+  /// The folder tabs over the list: the shown tab's title, the
+  /// indicator's tint (at about 12 %), and its counter's fill. The tabs
+  /// between two blend [tabActive] and [tabInactive] by the pager's
+  /// position.
+  final Color tabActive;
+
+  /// The folder tabs over the list: the other tabs' titles and their
+  /// counters' fill.
+  final Color tabInactive;
+
+  /// The digits of a tab's counter, and the remove mark of the edit mode.
+  final Color onTabCounter;
+
+  /// The shown tab's title by default: the day blue of the tabs.
+  static const Color defaultTabActive = Color(0xFF298ACF);
+
+  /// The other tabs' titles by default: grey.
+  static const Color defaultTabInactive = Color(0xFF777C7F);
+
   /// The swipe fill by default: the day blue.
   static const Color defaultSwipe = Color(0xFF229AF0);
 
@@ -367,6 +392,9 @@ final class ChatListTokens {
     Color? swipeReveal,
     Color? swipeDelete,
     Color? onSwipe,
+    Color? tabActive,
+    Color? tabInactive,
+    Color? onTabCounter,
   }) => ChatListTokens(
     background: background ?? this.background,
     title: title ?? this.title,
@@ -407,6 +435,9 @@ final class ChatListTokens {
     swipeReveal: swipeReveal ?? this.swipeReveal,
     swipeDelete: swipeDelete ?? this.swipeDelete,
     onSwipe: onSwipe ?? this.onSwipe,
+    tabActive: tabActive ?? this.tabActive,
+    tabInactive: tabInactive ?? this.tabInactive,
+    onTabCounter: onTabCounter ?? this.onTabCounter,
   );
 
   /// Interpolates every field between [a] and [b]; the avatar gradients
@@ -458,6 +489,9 @@ final class ChatListTokens {
       swipeReveal: c(a.swipeReveal, b.swipeReveal),
       swipeDelete: c(a.swipeDelete, b.swipeDelete),
       onSwipe: c(a.onSwipe, b.onSwipe),
+      tabActive: c(a.tabActive, b.tabActive),
+      tabInactive: c(a.tabInactive, b.tabInactive),
+      onTabCounter: c(a.onTabCounter, b.onTabCounter),
     );
   }
 
@@ -501,6 +535,9 @@ final class ChatListTokens {
     swipeReveal,
     swipeDelete,
     onSwipe,
+    tabActive,
+    tabInactive,
+    onTabCounter,
   ];
 
   @override

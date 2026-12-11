@@ -1,0 +1,508 @@
+import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view/testing.dart';
+import 'package:chat_ui/chat_ui.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/testing.dart';
+import 'package:content_model/content_model.dart';
+import 'package:flutter/material.dart' hide RichText;
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:swipe_pager/swipe_pager.dart';
+
+import 'chat_list_support.dart';
+
+// The test font draws each glyph a square of its size: the tabs fit in
+// this width with "All chats" whole.
+const double _width = 600;
+
+const _groups = ChatFilterId(2);
+const _unread = ChatFilterId(3);
+
+ChatFilters _filters() => ChatFilters([
+  ChatFilter(id: _groups, title: 'Groups', kinds: ChatFilterKinds.groups),
+  ChatFilter(
+    id: _unread,
+    title: 'Unread',
+    kinds: ChatFilterKinds.all,
+    excludeRead: true,
+  ),
+]);
+
+final class _Rig {
+  _Rig(this.commands, this.pages, this.pager, this.editing);
+
+  final FakeChatListCommands commands;
+  final ChatListPages pages;
+  final SwipePagerController pager;
+  final ChatListFilterTabsEditing editing;
+  final List<ChatFilterId?> edits = [];
+  final List<ChatFilterId> deletes = [];
+  final List<ChatListScope> reads = [];
+}
+
+/// The folder tabs over the paged chat list: the strip and its counters,
+/// the indicator on the pager's position, a tap (and a burst of taps), the
+/// tab menu (and a burst of long presses), the edit mode, who takes the
+/// horizontal drag, the keys, an empty folder.
+void main() {
+  List<ChatSummary> chats() => [
+    chat(1, kind: ChatKind.group, unread: 2),
+    chat(2, ago: 2, unread: 1),
+    chat(3, ago: 3, kind: ChatKind.group),
+    chat(4, ago: 4),
+  ];
+
+  Future<_Rig> pump(
+    WidgetTester tester, {
+    ChatFilters? filters,
+    ChatSwipeAction? action = ChatSwipeAction.changeFolder,
+    bool shortcuts = false,
+  }) async {
+    final commands = FakeChatListCommands(
+      chats(),
+      filters: filters ?? _filters(),
+    );
+    final pages = ChatListPages(
+      create: (scope) => ChatListController(scope: scope, swipeAction: action),
+      filters: commands.data.filters,
+    );
+    final pager = SwipePagerController();
+    final editing = ChatListFilterTabsEditing();
+    final rig = _Rig(commands, pages, pager, editing);
+    addTearDown(() {
+      editing.dispose();
+      pages.dispose();
+      pager.dispose();
+      commands.data.dispose();
+    });
+    commands.data.addFiltersListener(pages.showFilters);
+    await tester.pumpWidget(
+      _host(
+        Column(
+          children: [
+            ChatListFilterTabs(
+              pages: pages,
+              pager: pager,
+              dataSource: commands.data,
+              editing: editing,
+              actions: ChatListFilterTabActions(
+                onEdit: rig.edits.add,
+                onDelete: rig.deletes.add,
+                onMarkRead: rig.reads.add,
+                onMuteAll: (chats, {required mute}) {},
+              ),
+            ),
+            Expanded(
+              child: ChatListFilterPager(
+                pages: pages,
+                controller: pager,
+                editing: editing,
+                shortcuts: shortcuts,
+                swipePolicy: ChatListSwipePolicy.$Android,
+                pageBuilder: (context, scope, controller) => ChatListView(
+                  dataSource: commands.data,
+                  controller: controller,
+                  now: () => chatListNow,
+                  swipePolicy: ChatListSwipePolicy.$Android,
+                  emptyBuilder: (_) => const ChatListFilterEmpty(),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+    await commands.data.load();
+    await tester.pump();
+    return rig;
+  }
+
+  Finder tab(ChatListScope scope) =>
+      find.byKey(ChatListFilterTabs.tabKey(scope));
+
+  Finder row(int n) => find.byKey(ValueKey<Object>(chatId(n)));
+
+  int counterOf(WidgetTester tester, ChatListScope scope) {
+    final badges = find.descendant(
+      of: tab(scope),
+      matching: find.byType(ChromeCounterBadge),
+    );
+    if (badges.evaluate().isEmpty) return 0;
+    return tester.widget<ChromeCounterBadge>(badges).count;
+  }
+
+  group('the strip', () {
+    testWidgets('"All chats" and each folder, in the chrome text', (
+      tester,
+    ) async {
+      await pump(tester);
+      expect(find.text('All chats'), findsOneWidget);
+      expect(find.text('Groups'), findsOneWidget);
+      expect(find.text('Unread'), findsOneWidget);
+      expect(
+        tester.getSize(find.byType(ChatListFilterTabs)).height,
+        ChatListFilterTabs.height,
+      );
+      expectChromeText(tester, within: find.byType(ChatListFilterTabs));
+    });
+
+    testWidgets('no folder: no strip, it takes no room', (tester) async {
+      await pump(tester, filters: ChatFilters.empty);
+      expect(find.text('All chats'), findsNothing);
+      expect(tester.getSize(find.byType(ChatListFilterTabs)).height, 0);
+    });
+
+    testWidgets('the last folder gone: the strip hides; the first one '
+        'shows it', (tester) async {
+      final rig = await pump(tester);
+      rig.commands.deleteFilter(_groups);
+      rig.commands.deleteFilter(_unread);
+      await tester.pumpAndSettle();
+      expect(tester.getSize(find.byType(ChatListFilterTabs)).height, 0);
+      rig.commands.saveFilter(
+        ChatFilter(id: _groups, title: 'Groups', kinds: ChatFilterKinds.groups),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Groups'), findsOneWidget);
+    });
+
+    testWidgets('each tab counts its unread chats', (tester) async {
+      final rig = await pump(tester);
+      expect(counterOf(tester, ChatListScope.main), 2);
+      expect(counterOf(tester, const ChatListScope.filter(_groups)), 1);
+      expect(counterOf(tester, const ChatListScope.filter(_unread)), 2);
+      rig.commands.markRead({chatId(1)});
+      await tester.pump();
+      expect(counterOf(tester, ChatListScope.main), 1);
+      expect(counterOf(tester, const ChatListScope.filter(_groups)), 0);
+    });
+
+    testWidgets('the tabs fit: the spare width is split among them', (
+      tester,
+    ) async {
+      await pump(tester);
+      final widths = [
+        for (final scope in [
+          ChatListScope.main,
+          const ChatListScope.filter(_groups),
+          const ChatListScope.filter(_unread),
+        ])
+          tester.getSize(tab(scope)).width,
+      ];
+      final total = widths.reduce((a, b) => a + b);
+      // The width less the strip's margins and the list's padding.
+      expect(
+        total,
+        moreOrLessEquals(
+          _width -
+              ChatListFilterTabs.sideMargin * 2 -
+              (ChatListFilterTabs.listPadding - ChatListFilterTabs.pillInset) *
+                  2,
+          epsilon: 0.5,
+        ),
+      );
+    });
+  });
+
+  group('a tap', () {
+    testWidgets('shows the folder: the pager slides there over 320 ms', (
+      tester,
+    ) async {
+      final rig = await pump(tester);
+      await tester.tap(tab(const ChatListScope.filter(_groups)));
+      await tester.pump();
+      expect(rig.pages.current, const ChatListScope.filter(_groups));
+      await tester.pump(const Duration(milliseconds: 160));
+      expect(rig.pager.position, inExclusiveRange(0, 1));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(rig.pager.position, 1);
+      // The groups only.
+      expect(row(1), findsOneWidget);
+      expect(row(2), findsNothing);
+    });
+
+    testWidgets('a burst of taps during the slide makes one switch', (
+      tester,
+    ) async {
+      final rig = await pump(tester);
+      final heard = <ChatListScope>[];
+      rig.pages.addCurrentListener(heard.add);
+      await tester.tap(tab(const ChatListScope.filter(_groups)));
+      for (var i = 0; i < 4; i++) {
+        await tester.pump(const Duration(milliseconds: 40));
+        await tester.tap(
+          tab(
+            i.isEven ? const ChatListScope.filter(_unread) : ChatListScope.main,
+          ),
+        );
+      }
+      await tester.pumpAndSettle();
+      expect(heard, [const ChatListScope.filter(_groups)]);
+      expect(rig.pager.page, 1);
+    });
+
+    testWidgets('on the tab shown: its list scrolls to the top', (
+      tester,
+    ) async {
+      final rig = await pump(tester);
+      var tops = 0;
+      rig.pages.controller
+        ..correctOffset(120)
+        ..addScrollToTopListener(() => tops++);
+      await tester.tap(tab(ChatListScope.main));
+      await tester.pump();
+      expect(tops, 1);
+    });
+  });
+
+  group('the pager', () {
+    Future<void> drag(WidgetTester tester, Offset by) async {
+      final gesture = await tester.startGesture(tester.getCenter(row(3)));
+      for (var i = 0; i < 20; i++) {
+        await gesture.moveBy(by / 20);
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await gesture.up();
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('change folder: a drag pages, the indicator follows', (
+      tester,
+    ) async {
+      final rig = await pump(tester);
+      await drag(tester, const Offset(-300, 0));
+      expect(rig.pager.page, 1);
+      expect(rig.pages.current, const ChatListScope.filter(_groups));
+    });
+
+    testWidgets('pin: the drag is the row\'s, the folder stays', (
+      tester,
+    ) async {
+      final rig = await pump(tester, action: ChatSwipeAction.pin);
+      await drag(tester, const Offset(-300, 0));
+      expect(rig.pager.page, 0);
+      expect(rig.pages.current, ChatListScope.main);
+    });
+
+    testWidgets('archive: "All chats" swipes its rows, a folder pages', (
+      tester,
+    ) async {
+      final rig = await pump(tester, action: ChatSwipeAction.archive);
+      await drag(tester, const Offset(-300, 0));
+      expect(rig.pager.page, 0, reason: 'the row took it');
+      rig.pages.selectAt(1);
+      await tester.pumpAndSettle();
+      await drag(tester, const Offset(-300, 0));
+      expect(rig.pager.page, 2);
+    });
+
+    testWidgets('a back on a folder shows "All chats"', (tester) async {
+      final rig = await pump(tester);
+      rig.pages.selectAt(2);
+      await tester.pumpAndSettle();
+      expect(rig.pages.back(), isTrue);
+      await tester.pumpAndSettle();
+      expect(rig.pager.page, 0);
+    });
+
+    testWidgets('each folder keeps its own offset', (tester) async {
+      final rig = await pump(tester);
+      rig.pages.controller.correctOffset(0);
+      rig.pages.selectAt(1);
+      await tester.pumpAndSettle();
+      expect(rig.pages.controller.scope, const ChatListScope.filter(_groups));
+      expect(
+        rig.pages.controllerAt(0).scope,
+        ChatListScope.main,
+        reason: 'a controller per page',
+      );
+    });
+
+    testWidgets('an empty folder says so', (tester) async {
+      final rig = await pump(
+        tester,
+        filters: ChatFilters([
+          ChatFilter(
+            id: _groups,
+            title: 'Channels',
+            kinds: ChatFilterKinds.channels,
+          ),
+        ]),
+      );
+      rig.pages.selectAt(1);
+      await tester.pumpAndSettle();
+      expect(find.text('No chats found'), findsOneWidget);
+      expect(
+        find.text('No chats currently belong to this folder.'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('keys: Ctrl with a digit shows that folder, with Shift '
+        'and an arrow the next', (tester) async {
+      final rig = await pump(tester, shortcuts: true);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.digit3);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(rig.pages.index, 2);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+      await tester.sendKeyDownEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowUp);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.shiftLeft);
+      await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+      await tester.pumpAndSettle();
+      expect(rig.pages.index, 1);
+      expect(rig.pager.page, 1);
+    });
+  });
+
+  group('the menu', () {
+    testWidgets('a folder\'s rows; "All chats" edits the folders', (
+      tester,
+    ) async {
+      final rig = await pump(tester);
+      await tester.longPress(tab(const ChatListScope.filter(_groups)));
+      await tester.pumpAndSettle();
+      for (final label in [
+        'Reorder',
+        'Edit folder',
+        'Mute all',
+        'Mark all as read',
+        'Delete',
+      ]) {
+        expect(find.text(label), findsOneWidget, reason: label);
+      }
+      await tester.tap(find.text('Edit folder'));
+      await tester.pumpAndSettle();
+      expect(rig.edits, [_groups]);
+      await tester.longPress(tab(ChatListScope.main));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit folders'), findsOneWidget);
+      expect(find.text('Delete'), findsNothing);
+      await tester.tap(find.text('Edit folders'));
+      await tester.pumpAndSettle();
+      expect(rig.edits, [_groups, null]);
+    });
+
+    testWidgets('three long presses make one menu', (tester) async {
+      await pump(tester);
+      // Three fingers held on the tab: three holds in one frame.
+      final center = tester.getCenter(tab(const ChatListScope.filter(_groups)));
+      final gestures = [
+        for (var i = 0; i < 3; i++)
+          await tester.startGesture(
+            center + Offset(i * 4.0, 0),
+            pointer: 7 + i,
+          ),
+      ];
+      await tester.pump(const Duration(milliseconds: 600));
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text('Edit folder'), findsOneWidget);
+      for (final gesture in gestures) {
+        await gesture.up();
+      }
+    });
+
+    testWidgets('refused while chats are selected', (tester) async {
+      final rig = await pump(tester);
+      rig.pages.controller.toggle(chatId(1));
+      await tester.longPress(tab(const ChatListScope.filter(_groups)));
+      await tester.pumpAndSettle();
+      expect(find.text('Edit folder'), findsNothing);
+    });
+
+    testWidgets('Delete asks first, then deletes', (tester) async {
+      final rig = await pump(tester);
+      await tester.longPress(tab(const ChatListScope.filter(_groups)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Delete'));
+      await tester.pumpAndSettle();
+      expect(find.text('Delete folder'), findsOneWidget);
+      expectChromeText(tester, within: find.byType(ChromeAlert));
+      await tester.tap(find.text('Delete').last);
+      await tester.pumpAndSettle();
+      expect(rig.deletes, [_groups]);
+    });
+  });
+
+  group('the edit mode', () {
+    testWidgets('Reorder: remove marks in place of the counters, a held '
+        'tab moves, the order sent at the end', (tester) async {
+      final rig = await pump(tester);
+      await tester.longPress(tab(const ChatListScope.filter(_groups)));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Reorder'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(rig.editing.editing, isTrue);
+      expect(find.byKey(ChatListFilterTabs.removeKey(_groups)), findsOneWidget);
+      // The wiggle turns the folders' tabs.
+      expect(
+        find.descendant(
+          of: tab(const ChatListScope.filter(_groups)),
+          matching: find.byType(Transform),
+        ),
+        findsWidgets,
+      );
+      final gesture = await tester.startGesture(
+        tester.getCenter(tab(const ChatListScope.filter(_groups))),
+      );
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(rig.editing.edit!.dragged, _groups);
+      await gesture.moveTo(
+        tester.getCenter(tab(const ChatListScope.filter(_unread))) +
+            const Offset(30, 0),
+      );
+      await tester.pump();
+      await gesture.up();
+      await tester.pump();
+      expect(rig.editing.edit!.order, [_unread, _groups]);
+      expect(rig.editing.finish(), [_unread, _groups]);
+      await tester.pumpAndSettle();
+      expect(find.byKey(ChatListFilterTabs.removeKey(_groups)), findsNothing);
+    });
+
+    testWidgets('no paging, no menu while editing; a tap on the remove '
+        'mark asks', (tester) async {
+      final rig = await pump(tester);
+      rig.editing.enter([_groups, _unread]);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 300));
+      await tester.tap(tab(const ChatListScope.filter(_groups)));
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(rig.pages.current, ChatListScope.main);
+      await tester.tap(find.byKey(ChatListFilterTabs.removeKey(_unread)));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.text('Delete folder'), findsOneWidget);
+      await tester.tap(find.text('Cancel'));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(rig.deletes, isEmpty);
+      rig.editing.cancel();
+      await tester.pumpAndSettle();
+    });
+  });
+}
+
+// The chrome's scopes above the navigator, so a menu and an alert on the
+// overlay find them.
+Widget _host(Widget child) => MaterialApp(
+  builder: (context, navigator) => ChromeThemeScope(
+    palette: const ChromePalette.light(),
+    child: ChromeStringsScope(
+      strings: ChromeStringsPresets.english,
+      child: MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(size: const Size(_width, 700), alwaysUse24HourFormat: true),
+        child: navigator!,
+      ),
+    ),
+  ),
+  home: ChromeTextRoot(
+    child: Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox(width: _width, height: 700, child: child),
+    ),
+  ),
+);

@@ -18,6 +18,8 @@ import 'chat_list/chat_list_badge_strip_test.dart'
 import 'chat_list/chat_list_cell_layout_test.dart'
     as chat_list_chat_list_cell_layout_test;
 import 'chat_list/chat_list_date_test.dart' as chat_list_chat_list_date_test;
+import 'chat_list/chat_list_filter_tabs_test.dart'
+    as chat_list_chat_list_filter_tabs_test;
 import 'chat_list/chat_list_gestures_test.dart'
     as chat_list_chat_list_gestures_test;
 import 'chat_list/chat_list_media_warmup_test.dart'
@@ -87,6 +89,10 @@ void main() {
     chat_list_chat_list_swipe_cell_test.main,
   );
   group('chat_list_chat_list_date_test', chat_list_chat_list_date_test.main);
+  group(
+    'chat_list_chat_list_filter_tabs_test',
+    chat_list_chat_list_filter_tabs_test.main,
+  );
   group(
     'chat_list_chat_list_gestures_test',
     chat_list_chat_list_gestures_test.main,

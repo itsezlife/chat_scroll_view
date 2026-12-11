@@ -24,7 +24,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListSwipeBlock,
         ChatListSwipePolicy,
         ChatListTapOutcome,
-        ChatSwipeActionOf;
+        ChatSwipeActionOf,
+        ChatSwipePlace;
 import 'package:chat_ui/src/chat_list/chat_avatar.dart';
 import 'package:chat_ui/src/chat_list/chat_list_archive_cell.dart';
 import 'package:chat_ui/src/chat_list/chat_list_archive_pull.dart';
@@ -676,8 +677,12 @@ class _ChatListViewState extends State<ChatListView>
             controller: _controller,
             chat: null,
             offer: () => ChatSwipeActionOf.archiveRow(
-              action: _controller.swipeActionUnder(_swipePolicy),
+              action: _controller.swipeActionUnder(
+                _swipePolicy,
+                filters: !_data.filters.isEmpty,
+              ),
               hidden: _controller.archiveRow.isHidden,
+              filters: !_data.filters.isEmpty,
             ),
             policy: _swipePolicy,
             style: widget.swipeStyle,
@@ -952,6 +957,17 @@ class _ChatListViewState extends State<ChatListView>
         touch: ChromeInputClass.of(context).isTouch,
       );
 
+  // Where the rows are listed, for the swipe's rules: a filter that leaves
+  // read chats out flies a chat read by its swipe out of it.
+  ChatSwipePlace get _swipePlace => switch (_scope) {
+    ChatListScope$Folder(folder: ChatFolder.archive) => ChatSwipePlace.archive,
+    ChatListScope$Folder() => ChatSwipePlace.main,
+    ChatListScope$Filter(:final id) =>
+      (_data.filters.byId(id)?.excludeRead ?? false)
+          ? ChatSwipePlace.unreadFilter
+          : ChatSwipePlace.filter,
+  };
+
   Set<ChatListSwipeBlock> _swipeBlocks() => {
     if (_motion.moving) ChatListSwipeBlock.rowsMoving,
     if (_peeks > 0) ChatListSwipeBlock.peeking,
@@ -1072,6 +1088,8 @@ class _ChatListViewState extends State<ChatListView>
             offer: () => _controller.swipeOf(
               chat,
               policy: policy,
+              place: _swipePlace,
+              filters: !_data.filters.isEmpty,
               actionPolicy: widget.actionPolicy,
             ),
             policy: policy,
