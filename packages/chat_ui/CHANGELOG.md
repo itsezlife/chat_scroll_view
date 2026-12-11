@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `ChatReadGate`: a change made while the frame builds (the route back on top) notifies after that frame, so the read it moves can update other screens; it threw "setState during build" in the chat list and the read was lost.
+
 - The archive pull, fixed against a device run: a hidden or pulled-in
   archive row draws only below the list's top padding (nothing of it
   shows under a host's header at rest); the pull's band

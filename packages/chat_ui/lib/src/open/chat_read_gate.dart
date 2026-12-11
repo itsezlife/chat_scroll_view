@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/scheduler.dart';
 
 /// Whether the chat is being read: the one answer a chat screen asks
 /// before it moves its read mark (and counts what scrolls by as seen).
@@ -17,7 +18,11 @@ import 'package:flutter/foundation.dart';
 /// expands into the real chat.
 ///
 /// Notifies only when [value] changes; a screen moves its read mark up to
-/// what is on screen then (what shows now is seen).
+/// what is on screen then (what shows now is seen). A change made while
+/// the frame builds (the route back on top, told in a screen's
+/// `didChangeDependencies`) notifies after that frame: a read it moves
+/// changes other screens (the chat list's counts), which cannot rebuild
+/// in the middle of a build.
 final class ChatReadGate extends ChangeNotifier
     implements ValueListenable<bool> {
   /// A gate with the app [appShown], the chat's route [routeCurrent], and
@@ -78,15 +83,29 @@ final class ChatReadGate extends ChangeNotifier
     previewing: _$previewing?.value ?? false,
   );
 
+  bool _$notifyPending = false;
+  bool _$disposed = false;
+
   void _update() {
     final next = _compute();
     if (next == _$value) return;
     _$value = next;
-    notifyListeners();
+    final scheduler = SchedulerBinding.instance;
+    if (scheduler.schedulerPhase != SchedulerPhase.persistentCallbacks) {
+      notifyListeners();
+      return;
+    }
+    if (_$notifyPending) return;
+    _$notifyPending = true;
+    scheduler.addPostFrameCallback((_) {
+      _$notifyPending = false;
+      if (!_$disposed) notifyListeners();
+    }, debugLabel: 'ChatReadGate.notify');
   }
 
   @override
   void dispose() {
+    _$disposed = true;
     _$previewing?.removeListener(_update);
     super.dispose();
   }

@@ -139,6 +139,26 @@ void main() {
       expect(heard, 2);
     });
 
+    testWidgets('a change while the frame builds notifies after it', (
+      tester,
+    ) async {
+      final gate = ChatReadGate(routeCurrent: false);
+      addTearDown(gate.dispose);
+      var heard = 0;
+      gate.addListener(() => heard++);
+      await tester.pumpWidget(
+        Builder(
+          builder: (context) {
+            gate.routeCurrent = true;
+            return const SizedBox();
+          },
+        ),
+      );
+      // Not inside the build: after the frame.
+      expect(gate.value, isTrue);
+      expect(heard, 1);
+    });
+
     test('a gate without a preview follows the app and the route', () {
       final gate = ChatReadGate();
       addTearDown(gate.dispose);

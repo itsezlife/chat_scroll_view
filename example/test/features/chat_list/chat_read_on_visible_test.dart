@@ -7,8 +7,11 @@
 /// list screen it opens on, and the demo server's update log behind it.
 library;
 
+import 'dart:async';
+
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChange$ReadUpTo, ChatListLocalSlot, ChatScrollView;
+import 'package:chat_scroll_view_example/src/common/widgets/example_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
@@ -131,6 +134,42 @@ void main() {
     expect(server().unreadCount, 0);
     expect(shown().unreadCount, 0);
     expect(sync().localChanges.isEmpty, isTrue);
+  });
+
+  testWidgets('a message that comes while a sheet covers the chat at its '
+      'tail is read once the sheet closes', (tester) async {
+    await pumpList(tester);
+    await open(tester);
+    await tester.fling(
+      find.byType(ChatScrollView),
+      const Offset(0, -3000),
+      4000,
+    );
+    for (var i = 0; i < 10; i++) {
+      await tester.pump(const Duration(milliseconds: 100));
+    }
+    await idle(tester, const Duration(seconds: 1));
+    expect(shown().unreadCount, 0);
+
+    // A sheet over the chat: the chat cannot be read under it.
+    unawaited(
+      ExampleSheet.show<void>(
+        tester.element(find.byType(WidgetChatScreen)),
+        builder: (_) => const SizedBox(height: 200),
+      ),
+    );
+    await _settle(tester);
+    sync().log!.postPeer(chatId, body: 'While the sheet is up');
+    await idle(tester, const Duration(seconds: 1));
+    expect(shown().unreadCount, 1, reason: 'not seen under the sheet');
+
+    // The sheet closes over the chat at its tail: the new message is seen.
+    await tester.binding.handlePopRoute();
+    await idle(tester, const Duration(seconds: 1));
+    expect(shown().unreadCount, 0);
+    await tester.binding.handlePopRoute();
+    await idle(tester, const Duration(seconds: 1));
+    await tester.pump(const Duration(seconds: 4));
   });
 
   testWidgets('a preview reads nothing; expanded, it reads what is on screen '
