@@ -16,6 +16,9 @@ abstract final class ChatDebugToolId {
 
   /// The saves' debug panel.
   static const String saves = 'saves';
+
+  /// The demo presence's drives.
+  static const String presence = 'presence';
 }
 
 /// One tool of a chat's debug sheet: what it is called, what it is for in

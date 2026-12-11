@@ -443,6 +443,51 @@ final class DemoOutbox {
   /// Notifies when [unsentStatusOf] may answer otherwise.
   Listenable get unsentChanges => _$unsentRevision;
 
+  /// The send action of each chat whose message's media is being prepared
+  /// or uploaded now, by the kind of its first item (a photo, a video, a
+  /// file, an audio file): what the chat's members are told while it goes
+  /// up. Changes with [unsentChanges].
+  Map<CachedChatId, SendActionKind> get uploadingKinds => {
+    for (final MapEntry(key: chat, value: messages) in _$unsentMessages.entries)
+      if (messages.values
+              .where(
+                (message) => switch (message.status) {
+                  OutgoingStatus$Preparing() ||
+                  OutgoingStatus$Uploading() => message.items.isNotEmpty,
+                  _ => false,
+                },
+              )
+              .firstOrNull
+          case final message?)
+        CachedChatId('$chat'): _uploadKindOf(message),
+  };
+
+  // The send action of [message]'s first item; a file by its name's end.
+  static SendActionKind _uploadKindOf(OutgoingMessage message) {
+    final DemoOutgoingItem? item;
+    try {
+      item = const DemoOutgoingPayloadCodec()
+          .decode(message.payload)
+          .items
+          .firstOrNull;
+    } on FormatException {
+      return SendActionKind.uploadingFile;
+    }
+    return switch (item?.kind) {
+      MediaItemKind.photo => SendActionKind.uploadingPhoto,
+      MediaItemKind.video ||
+      MediaItemKind.animation => SendActionKind.uploadingVideo,
+      _ when _audio.hasMatch(item?.fileName ?? '') =>
+        SendActionKind.uploadingAudio,
+      _ => SendActionKind.uploadingFile,
+    };
+  }
+
+  static final RegExp _audio = RegExp(
+    r'\.(mp3|m4a|aac|ogg|oga|opus|wav|flac)$',
+    caseSensitive: false,
+  );
+
   /// The account sync the demo chats follow, once [followSync] set it.
   SyncEngine? _$sync;
   OutgoingReceipts? _$receipts;

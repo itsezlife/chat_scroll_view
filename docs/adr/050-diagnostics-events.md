@@ -244,3 +244,16 @@ host's start.
 | Operation | Level | Fields | Correlation |
 | --------- | ----- | ------ | ----------- |
 | `startedWorkFailed` | warning | `work` (the started work's fixed name), the error and its stack | none |
+
+## Amendment (2026-12-11): the `presence` category
+
+Presence ([ADR 057](057-presence.md)) sends the device's own status
+heartbeat and send actions; a device check must see the throttle work
+(how many actions left, of which kinds) without a server log. The example
+emits them under a new category with its closed enum `PresenceOp`. No
+content: kinds and counts only, never a name or text.
+
+| Operation | Level | Fields | Correlation |
+| --------- | ----- | ------ | ----------- |
+| `sendAction` | debug | `kind` (the wire kind, or `cancel`) | chat |
+| `heartbeat` | debug | `online` (`true`, `false`) | none |

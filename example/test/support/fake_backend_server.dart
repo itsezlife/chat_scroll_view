@@ -383,6 +383,39 @@ final class FakeBackendServer implements BackendTransport {
       _followers.remove(follower);
     };
   }
+
+  /// The broadcast listeners, by topic.
+  final Map<
+    String,
+    List<void Function(String event, Map<String, dynamic> payload)>
+  >
+  broadcasts = {};
+
+  /// Sends [event] with [payload] to every listener of [topic].
+  void broadcast(String topic, String event, Map<String, dynamic> payload) {
+    for (final listener in List.of(broadcasts[topic] ?? const [])) {
+      listener(event, payload);
+    }
+  }
+
+  @override
+  void Function() followBroadcast({
+    required String topic,
+    required void Function(String event, Map<String, dynamic> payload) onEvent,
+    required void Function({required bool up}) onLink,
+  }) {
+    final listeners = broadcasts.putIfAbsent(topic, () => []);
+    listeners.add(onEvent);
+    var stopped = false;
+    scheduleMicrotask(() {
+      if (!stopped) onLink(up: true);
+    });
+    return () {
+      if (stopped) return;
+      stopped = true;
+      listeners.remove(onEvent);
+    };
+  }
 }
 
 final class _Chat {

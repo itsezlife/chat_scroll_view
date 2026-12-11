@@ -57,6 +57,9 @@ import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpa
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/journal_store.dart';
+import 'package:chat_scroll_view_example/src/features/presence/account_presence.dart';
+import 'package:chat_scroll_view_example/src/features/presence/backend_presence_source.dart';
+import 'package:chat_scroll_view_example/src/features/presence/demo_presence.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart'
     as summary
@@ -383,6 +386,7 @@ _dependencySteps = <String, _InitializationStep>{
       ..dockWidths = stores.dockWidths
       ..largeEmoji = stores.largeEmoji
       ..messageCorners = stores.messageCorners
+      ..lastSeen = stores.lastSeen
       ..centerBands = stores.centerBands
       ..drafts = stores.drafts
       ..clipboard = context.environment.clipboard;
@@ -599,7 +603,9 @@ _dependencySteps = <String, _InitializationStep>{
     if (!context.environment.accountSync) {
       dependencies
         ..accountSync = null
-        ..backendSync = null;
+        ..backendSync = null
+        ..presence = null
+        ..demoPresence = null;
       return;
     }
     final store = DriftSyncStore(dependencies.database);
@@ -615,6 +621,9 @@ _dependencySteps = <String, _InitializationStep>{
     // The launch's count cutoff: the larger one on a network the user does
     // not pay for by the byte.
     sync.start(onWifi: context.signals.network.value == NetworkClass.unmetered);
+    // Presence beside it, shown from the start when the app is in front:
+    // its first heartbeat and requests go out behind the first frame.
+    dependencies.presence?.start();
   },
   // Its budgets follow the memory the platform grants the app (the
   // chat's preset: a quarter of a phone's memory class for stills), read
@@ -1018,7 +1027,7 @@ Future<AccountSync> _demoSync(
     }
   };
   context.teardowns.add(() => dependencies.drafts.onWrite = null);
-  return context.teardowns.own<AccountSync>(
+  final sync = context.teardowns.own<AccountSync>(
     AccountSync(
       source: log,
       log: log,
@@ -1028,6 +1037,64 @@ Future<AccountSync> _demoSync(
       policy: AppPlatformPolicy.current().syncPolicy,
     ),
     (sync) => sync.dispose(),
+  );
+  // The demo's presence: its peers type before they post, come and go as
+  // the debug sheet drives them, and see the user as the privacy says.
+  final presence = context.teardowns.own(
+    DemoPresence(
+      log: log,
+      self: DemoPresence.user,
+      reachable: dependencies.connection.serverReachable,
+    ),
+    (presence) => presence.dispose(),
+  );
+  dependencies
+    ..demoPresence = presence
+    ..lastSeen.publishTo(presence.setPrivacy);
+  dependencies.presence = _accountPresence(
+    dependencies,
+    context,
+    sync,
+    source: presence,
+    self: DemoPresence.user,
+    senderOf: (chat, sender) =>
+        sender == user ? null : presence.userOf(chat, sender),
+  );
+  return sync;
+}
+
+// The account's presence over [source], beside [sync]: its chat list
+// gives a chat's kind and peer, its engine the messages heard, and the
+// outbox's uploads are the user's upload actions.
+AccountPresence _accountPresence(
+  Dependencies dependencies,
+  InitializationContext context,
+  AccountSync sync, {
+  required PresenceSource source,
+  required UserId self,
+  required UserId? Function(CachedChatId chat, String sender) senderOf,
+}) {
+  final platform = AppPlatformPolicy.current();
+  return context.teardowns.own(
+    AccountPresence(
+      source: source,
+      self: self,
+      policy: platform.presencePolicy,
+      blurHides: platform.presenceBlurHides,
+      engine: sync.engine,
+      isSaved: ChatListScreen.isSavedChat,
+      summaryOf: (chat) {
+        for (final summary in sync.chatList.value) {
+          if (summary.chat == chat) return summary;
+        }
+        return null;
+      },
+      senderOf: senderOf,
+    ),
+    (presence) => presence.dispose(),
+  )..followUploads(
+    dependencies.outbox.unsentChanges,
+    () => dependencies.outbox.uploadingKinds,
   );
 }
 
@@ -1068,13 +1135,11 @@ Future<AccountSync> _backendSync(
         BackendSyncSource(transport: transport, session: session),
         (source) => source.dispose(),
       );
+  final storedUser = await session.storedUserId();
   await AccountCacheOwner.claim(
     dependencies.keyValueStore,
     store,
-    AccountCacheOwner(
-      'backend:${DemoConfig.supabaseUrl}',
-      user: await session.storedUserId(),
-    ),
+    AccountCacheOwner('backend:${DemoConfig.supabaseUrl}', user: storedUser),
   );
   final sync = context.teardowns.own<AccountSync>(
     AccountSync(
@@ -1098,6 +1163,29 @@ Future<AccountSync> _backendSync(
     (sync) => sync.dispose(),
   );
   context.teardowns.add(dependencies.connection.followLink(source.live));
+  // Presence over the user's private broadcast channel and RPCs.
+  dependencies.demoPresence = null;
+  final presence = BackendPresenceSource(
+    transport: transport,
+    session: session,
+  );
+  dependencies.lastSeen.publishTo(presence.setPrivacy);
+  dependencies.presence = _accountPresence(
+    dependencies,
+    context,
+    sync,
+    source: presence,
+    // The user's own actions never come back to them; before the first
+    // join the id is unknown and nothing is the user's.
+    self: UserId(session.knownUserId ?? storedUser ?? -1),
+    senderOf: (chat, sender) => switch (sender.startsWith('user')) {
+      true => switch (int.tryParse(sender.substring(4))) {
+        final id? => UserId(id),
+        null => null,
+      },
+      false => null,
+    },
+  );
   return sync;
 }
 
