@@ -1,8 +1,17 @@
 import 'package:chat_scroll_view/src/chat_list/chat_list_actions.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_list_data_source.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_list_local_changes.dart';
+import 'package:chat_scroll_view/src/chat_list/chat_list_scope.dart';
 import 'package:content_model/content_model.dart'
-    show CachedChatId, ChatDeletion, ChatFolder, ChatMute, ChatSummary;
+    show
+        CachedChatId,
+        ChatDeletion,
+        ChatFilter,
+        ChatFilterId,
+        ChatFilters,
+        ChatFolder,
+        ChatMute,
+        ChatSummary;
 import 'package:flutter/foundation.dart' show listEquals;
 import 'package:meta/meta.dart';
 
@@ -18,6 +27,16 @@ sealed class ChatListCommandResult {
   /// Nothing changed.
   const factory ChatListCommandResult.pinLimit(int limit) =
       ChatListCommandResult$PinLimit;
+
+  /// Refused: a new chat filter would pass the account's [limit] of
+  /// filters. Nothing changed.
+  const factory ChatListCommandResult.filterLimit(int limit) =
+      ChatListCommandResult$FilterLimit;
+
+  /// Refused: the filter would name more than [limit] chats (always shown
+  /// and pinned together). Nothing changed.
+  const factory ChatListCommandResult.filterChatLimit(int limit) =
+      ChatListCommandResult$FilterChatLimit;
 }
 
 /// See [ChatListCommandResult.done].
@@ -52,6 +71,45 @@ final class ChatListCommandResult$PinLimit extends ChatListCommandResult {
 
   @override
   String toString() => 'ChatListCommandResult.pinLimit($limit)';
+}
+
+/// See [ChatListCommandResult.filterLimit].
+final class ChatListCommandResult$FilterLimit extends ChatListCommandResult {
+  /// See [ChatListCommandResult.filterLimit].
+  const ChatListCommandResult$FilterLimit(this.limit) : super._();
+
+  /// The most filters.
+  final int limit;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatListCommandResult$FilterLimit && other.limit == limit;
+
+  @override
+  int get hashCode => Object.hash(ChatListCommandResult$FilterLimit, limit);
+
+  @override
+  String toString() => 'ChatListCommandResult.filterLimit($limit)';
+}
+
+/// See [ChatListCommandResult.filterChatLimit].
+final class ChatListCommandResult$FilterChatLimit
+    extends ChatListCommandResult {
+  /// See [ChatListCommandResult.filterChatLimit].
+  const ChatListCommandResult$FilterChatLimit(this.limit) : super._();
+
+  /// The most chats a filter names.
+  final int limit;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatListCommandResult$FilterChatLimit && other.limit == limit;
+
+  @override
+  int get hashCode => Object.hash(ChatListCommandResult$FilterChatLimit, limit);
+
+  @override
+  String toString() => 'ChatListCommandResult.filterChatLimit($limit)';
 }
 
 /// A chat taken out of the list by [ChatListCommands.deleteChat], waiting
@@ -108,11 +166,19 @@ final class ChatListDeletion {
 /// | --- | --- | --- |
 /// | [markRead] | nothing unread, not marked unread | — |
 /// | [markUnread] | marked unread | — |
-/// | [setPinned] | pinned on top, or unpinned | [ChatListCommandResult.pinLimit] when pinning passes the folder's limit (nothing pinned) |
+/// | [setPinned] | pinned on top, or unpinned (in a filter scope: among the filter's own pins) | [ChatListCommandResult.pinLimit] when pinning passes the scope's limit (nothing pinned) |
 /// | [setMuted] | muted, or not | — |
 /// | [setArchived] | in the archive, or back in the main list | — |
 /// | [deleteChat] | gone from the list; [ChatListDeletion.undo] brings it back | — |
-/// | [reorderPinned] | the folder's pinned chats in the order given | — |
+/// | [reorderPinned] | the scope's pinned chats in the order given | — |
+/// | [saveFilter] | the filter made or edited | [ChatListCommandResult.filterLimit] for a new filter past the account's limit; [ChatListCommandResult.filterChatLimit] past the chats a filter names |
+/// | [deleteFilter] | the filter gone | — |
+/// | [reorderFilters] | the filters in the order given | — |
+/// | [addToFilter] | the chats always shown in the filter | [ChatListCommandResult.filterChatLimit] |
+/// | [removeFromFilter] | the chats never shown in it | — |
+///
+/// A scope left out is the chats' own folder (the main list or the
+/// archive).
 abstract interface class ChatListCommands {
   /// Marks [chats] read.
   ChatListCommandResult markRead(Iterable<CachedChatId> chats);
@@ -120,10 +186,12 @@ abstract interface class ChatListCommands {
   /// Marks [chats] unread.
   ChatListCommandResult markUnread(Iterable<CachedChatId> chats);
 
-  /// Pins [chats] (all or none) or unpins them.
+  /// Pins [chats] (all or none) or unpins them, in their folder or, for a
+  /// filter [scope], among the filter's own pins (new pins on top).
   ChatListCommandResult setPinned(
     Iterable<CachedChatId> chats, {
     required bool pinned,
+    ChatListScope? scope,
   });
 
   /// Sets [chats]' notifications to [mute].
@@ -143,9 +211,179 @@ abstract interface class ChatListCommands {
   /// chat was opened.
   void clearUnreadMark(CachedChatId chat);
 
-  /// Puts the pinned chats of [chats]' folder in the order of [chats] (a
-  /// pinned chat moved by hand).
-  ChatListCommandResult reorderPinned(List<CachedChatId> chats);
+  /// Puts the pinned chats of [chats]' folder, or of a filter [scope], in
+  /// the order of [chats] (a pinned chat moved by hand).
+  ChatListCommandResult reorderPinned(
+    List<CachedChatId> chats, {
+    ChatListScope? scope,
+  });
+
+  /// Makes [filter], or edits the one of its id, whole. A new filter takes
+  /// an id no filter has ([ChatFilters.nextId]). Throws an [ArgumentError]
+  /// when its title is empty or longer than [ChatFilter.titleLimit].
+  ChatListCommandResult saveFilter(ChatFilter filter);
+
+  /// Deletes the filter [id]; its chats stay where they are.
+  ChatListCommandResult deleteFilter(ChatFilterId id);
+
+  /// Puts the filters in the order of [ids].
+  ChatListCommandResult reorderFilters(List<ChatFilterId> ids);
+
+  /// Shows [chats] always in the filter [id] ("Add to folder").
+  ChatListCommandResult addToFilter(
+    Iterable<CachedChatId> chats,
+    ChatFilterId id,
+  );
+
+  /// Shows [chats] never in the filter [id], pinned or not.
+  ChatListCommandResult removeFromFilter(
+    Iterable<CachedChatId> chats,
+    ChatFilterId id,
+  );
+}
+
+/// One change of the user's chat filters the server is told of by an
+/// [OptimisticChatListCommands]' filter writer. Each is answered on its
+/// own; the host settles it on the local changes
+/// (`ChatListLocalChanges.settleFilters`).
+@immutable
+sealed class ChatFilterWrite {
+  const ChatFilterWrite._();
+
+  /// [filter] made, or edited whole.
+  const factory ChatFilterWrite.save(ChatFilter filter) = ChatFilterWrite$Save;
+
+  /// The filter [id] deleted.
+  const factory ChatFilterWrite.delete(ChatFilterId id) =
+      ChatFilterWrite$Delete;
+
+  /// The filters in the order of [ids].
+  const factory ChatFilterWrite.order(List<ChatFilterId> ids) =
+      ChatFilterWrite$Order;
+
+  /// [chat] pinned in the filter [id] (on top of its pins), or unpinned.
+  const factory ChatFilterWrite.pin(
+    ChatFilterId id,
+    CachedChatId chat, {
+    required bool pinned,
+  }) = ChatFilterWrite$Pin;
+
+  /// The filter [id]'s pinned chats in the order of [chats].
+  const factory ChatFilterWrite.pinnedOrder(
+    ChatFilterId id,
+    List<CachedChatId> chats,
+  ) = ChatFilterWrite$PinnedOrder;
+}
+
+/// See [ChatFilterWrite.save].
+final class ChatFilterWrite$Save extends ChatFilterWrite {
+  /// See [ChatFilterWrite.save].
+  const ChatFilterWrite$Save(this.filter) : super._();
+
+  /// The filter as it is to be.
+  final ChatFilter filter;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatFilterWrite$Save && other.filter == filter;
+
+  @override
+  int get hashCode => Object.hash(ChatFilterWrite$Save, filter);
+
+  @override
+  String toString() => 'ChatFilterWrite.save(${filter.id})';
+}
+
+/// See [ChatFilterWrite.delete].
+final class ChatFilterWrite$Delete extends ChatFilterWrite {
+  /// See [ChatFilterWrite.delete].
+  const ChatFilterWrite$Delete(this.id) : super._();
+
+  /// The filter.
+  final ChatFilterId id;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatFilterWrite$Delete && other.id == id;
+
+  @override
+  int get hashCode => Object.hash(ChatFilterWrite$Delete, id);
+
+  @override
+  String toString() => 'ChatFilterWrite.delete($id)';
+}
+
+/// See [ChatFilterWrite.order].
+final class ChatFilterWrite$Order extends ChatFilterWrite {
+  /// See [ChatFilterWrite.order].
+  const ChatFilterWrite$Order(this.ids) : super._();
+
+  /// The filters, in order.
+  final List<ChatFilterId> ids;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatFilterWrite$Order && listEquals(other.ids, ids);
+
+  @override
+  int get hashCode => Object.hash(ChatFilterWrite$Order, Object.hashAll(ids));
+
+  @override
+  String toString() => 'ChatFilterWrite.order(${ids.length})';
+}
+
+/// See [ChatFilterWrite.pin].
+final class ChatFilterWrite$Pin extends ChatFilterWrite {
+  /// See [ChatFilterWrite.pin].
+  const ChatFilterWrite$Pin(this.id, this.chat, {required this.pinned})
+    : super._();
+
+  /// The filter.
+  final ChatFilterId id;
+
+  /// The chat.
+  final CachedChatId chat;
+
+  /// Whether it is pinned.
+  final bool pinned;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatFilterWrite$Pin &&
+      other.id == id &&
+      other.chat == chat &&
+      other.pinned == pinned;
+
+  @override
+  int get hashCode => Object.hash(ChatFilterWrite$Pin, id, chat, pinned);
+
+  @override
+  String toString() => 'ChatFilterWrite.pin($id, $chat, $pinned)';
+}
+
+/// See [ChatFilterWrite.pinnedOrder].
+final class ChatFilterWrite$PinnedOrder extends ChatFilterWrite {
+  /// See [ChatFilterWrite.pinnedOrder].
+  const ChatFilterWrite$PinnedOrder(this.id, this.chats) : super._();
+
+  /// The filter.
+  final ChatFilterId id;
+
+  /// Its pinned chats, in order.
+  final List<CachedChatId> chats;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatFilterWrite$PinnedOrder &&
+      other.id == id &&
+      listEquals(other.chats, chats);
+
+  @override
+  int get hashCode =>
+      Object.hash(ChatFilterWrite$PinnedOrder, id, Object.hashAll(chats));
+
+  @override
+  String toString() => 'ChatFilterWrite.pinnedOrder($id, ${chats.length})';
 }
 
 /// One change of a chat the server is told of by an
@@ -338,6 +576,19 @@ final class ChatListWrite$Delete extends ChatListWrite {
 /// [local] (`ChatListLocalChanges.putPinnedOrder`) and hands it to
 /// [writePinnedOrder]; an order the list shows already, or one naming a
 /// chat that is not pinned in the folder, writes nothing.
+///
+/// The filters' commands, and [setPinned] / [reorderPinned] in a filter
+/// scope, put the filters as they will be on [local]
+/// (`ChatListLocalChanges.putFilters`) and hand one [ChatFilterWrite] to
+/// [writeFilter]. With no [writeFilter] they change nothing.
+///
+/// | Command | Filter write |
+/// | --- | --- |
+/// | [setPinned] in a filter | [ChatFilterWrite.pin] per chat that changes |
+/// | [reorderPinned] in a filter | [ChatFilterWrite.pinnedOrder] |
+/// | [saveFilter], [addToFilter], [removeFromFilter] | [ChatFilterWrite.save] |
+/// | [deleteFilter] | [ChatFilterWrite.delete] |
+/// | [reorderFilters] | [ChatFilterWrite.order] |
 class OptimisticChatListCommands implements ChatListCommands {
   /// Commands over [data] and [local], writing through [write] and
   /// [writePinnedOrder].
@@ -346,8 +597,13 @@ class OptimisticChatListCommands implements ChatListCommands {
     required this.local,
     required this.write,
     required this.writePinnedOrder,
+    this.writeFilter,
     this.policy = const ChatListActionPolicy(),
   });
+
+  /// The host's way to the server for the user's chat filters; null for a
+  /// host without them (the filters' commands then change nothing).
+  final void Function(ChatFilterWrite write)? writeFilter;
 
   /// The host's way to the server for a folder's pinned order: the folder
   /// and its pinned chats in order. The host settles it on [local]
@@ -410,7 +666,11 @@ class OptimisticChatListCommands implements ChatListCommands {
   ChatListCommandResult setPinned(
     Iterable<CachedChatId> chats, {
     required bool pinned,
+    ChatListScope? scope,
   }) {
+    if (scope case ChatListScope$Filter(:final id)) {
+      return _setPinnedIn(id, chats, pinned: pinned);
+    }
     final changing = [
       for (final summary in _summariesOf(chats))
         if ((summary.pinnedRank != null) != pinned) summary,
@@ -465,7 +725,13 @@ class OptimisticChatListCommands implements ChatListCommands {
   }
 
   @override
-  ChatListCommandResult reorderPinned(List<CachedChatId> chats) {
+  ChatListCommandResult reorderPinned(
+    List<CachedChatId> chats, {
+    ChatListScope? scope,
+  }) {
+    if (scope case ChatListScope$Filter(:final id)) {
+      return _reorderPinnedIn(id, chats);
+    }
     final first = chats.isEmpty ? null : data.chatOf(chats.first);
     if (first == null) return const ChatListCommandResult.done();
     final pinned = [
@@ -487,6 +753,158 @@ class OptimisticChatListCommands implements ChatListCommands {
     local.putPinnedOrder(first.folder, order);
     writePinnedOrder(first.folder, order);
     return const ChatListCommandResult.done();
+  }
+
+  // --- Chat filters ----------------------------------------------------------
+
+  ChatListCommandResult _setPinnedIn(
+    ChatFilterId id,
+    Iterable<CachedChatId> chats, {
+    required bool pinned,
+  }) {
+    final filter = data.filters.byId(id);
+    final write = writeFilter;
+    if (filter == null || write == null) {
+      return const ChatListCommandResult.done();
+    }
+    final changing = [
+      for (final chat in {...chats})
+        if (filter.pinned.contains(chat) != pinned) chat,
+    ];
+    if (changing.isEmpty) return const ChatListCommandResult.done();
+    final next = filter.copyWith(
+      pinned: pinned
+          // Each new pin goes on top, so the last named ends first.
+          ? [...changing.reversed, ...filter.pinned]
+          : [
+              for (final chat in filter.pinned)
+                if (!changing.contains(chat)) chat,
+            ],
+    );
+    if (pinned && next.namedCount > policy.filterChatLimit) {
+      return ChatListCommandResult.pinLimit(
+        policy.filterChatLimit - filter.always.length,
+      );
+    }
+    local.putFilters(data.filters.put(next));
+    for (final chat in changing) {
+      write(ChatFilterWrite.pin(id, chat, pinned: pinned));
+    }
+    return const ChatListCommandResult.done();
+  }
+
+  ChatListCommandResult _reorderPinnedIn(
+    ChatFilterId id,
+    List<CachedChatId> chats,
+  ) {
+    final filter = data.filters.byId(id);
+    final write = writeFilter;
+    if (filter == null || write == null) {
+      return const ChatListCommandResult.done();
+    }
+    final order = [
+      ...{...chats},
+    ];
+    if (order.any((chat) => !filter.pinned.contains(chat))) {
+      return const ChatListCommandResult.done();
+    }
+    final named = {...order};
+    final next = [
+      for (final chat in filter.pinned)
+        if (!named.contains(chat)) chat,
+      ...order,
+    ];
+    if (listEquals(next, filter.pinned)) {
+      return const ChatListCommandResult.done();
+    }
+    local.putFilters(data.filters.put(filter.copyWith(pinned: next)));
+    write(ChatFilterWrite.pinnedOrder(id, next));
+    return const ChatListCommandResult.done();
+  }
+
+  @override
+  ChatListCommandResult saveFilter(ChatFilter filter) {
+    final title = filter.title.trim();
+    if (title.isEmpty || title.runes.length > ChatFilter.titleLimit) {
+      throw ArgumentError.value(
+        filter.title.length,
+        'filter.title',
+        'must be 1 to ${ChatFilter.titleLimit} characters',
+      );
+    }
+    final write = writeFilter;
+    if (write == null) return const ChatListCommandResult.done();
+    final filters = data.filters;
+    final before = filters.byId(filter.id);
+    if (before == null && filters.length >= policy.filterLimit) {
+      return ChatListCommandResult.filterLimit(policy.filterLimit);
+    }
+    if (filter.namedCount > policy.filterChatLimit) {
+      return ChatListCommandResult.filterChatLimit(policy.filterChatLimit);
+    }
+    if (before == filter) return const ChatListCommandResult.done();
+    local.putFilters(filters.put(filter));
+    write(ChatFilterWrite.save(filter));
+    return const ChatListCommandResult.done();
+  }
+
+  @override
+  ChatListCommandResult deleteFilter(ChatFilterId id) {
+    final write = writeFilter;
+    if (write == null || data.filters.byId(id) == null) {
+      return const ChatListCommandResult.done();
+    }
+    local.putFilters(data.filters.remove(id));
+    write(ChatFilterWrite.delete(id));
+    return const ChatListCommandResult.done();
+  }
+
+  @override
+  ChatListCommandResult reorderFilters(List<ChatFilterId> ids) {
+    final write = writeFilter;
+    final next = data.filters.reorder(ids);
+    if (write == null || next == data.filters) {
+      return const ChatListCommandResult.done();
+    }
+    local.putFilters(next);
+    write(ChatFilterWrite.order(next.ids));
+    return const ChatListCommandResult.done();
+  }
+
+  @override
+  ChatListCommandResult addToFilter(
+    Iterable<CachedChatId> chats,
+    ChatFilterId id,
+  ) {
+    final filter = data.filters.byId(id);
+    if (filter == null) return const ChatListCommandResult.done();
+    final adding = {...chats};
+    return saveFilter(
+      filter.copyWith(
+        always: {...filter.always, ...adding},
+        never: filter.never.difference(adding),
+      ),
+    );
+  }
+
+  @override
+  ChatListCommandResult removeFromFilter(
+    Iterable<CachedChatId> chats,
+    ChatFilterId id,
+  ) {
+    final filter = data.filters.byId(id);
+    if (filter == null) return const ChatListCommandResult.done();
+    final removing = {...chats};
+    return saveFilter(
+      filter.copyWith(
+        always: filter.always.difference(removing),
+        pinned: [
+          for (final chat in filter.pinned)
+            if (!removing.contains(chat)) chat,
+        ],
+        never: {...filter.never, ...removing},
+      ),
+    );
   }
 
   @override

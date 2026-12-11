@@ -26,6 +26,8 @@ import 'chat_list/chat_list_controller_test.dart'
     as chat_list_chat_list_controller_test;
 import 'chat_list/chat_list_data_source_test.dart'
     as chat_list_chat_list_data_source_test;
+import 'chat_list/chat_list_filters_test.dart'
+    as chat_list_chat_list_filters_test;
 import 'chat_list/chat_list_local_changes_test.dart'
     as chat_list_chat_list_local_changes_test;
 import 'chat_list/chat_list_motion_test.dart'
@@ -239,6 +241,10 @@ void main() {
   group(
     'chat_list/chat_list_data_source_test.dart',
     chat_list_chat_list_data_source_test.main,
+  );
+  group(
+    'chat_list/chat_list_filters_test.dart',
+    chat_list_chat_list_filters_test.main,
   );
   group(
     'chat_list/chat_list_local_changes_test.dart',

@@ -158,6 +158,93 @@ void main() {
     expect(await database.select(database.messageExtras).get(), hasLength(1));
   });
 
+  test(
+    'the contact and bot columns and the filters table added by their '
+    'step keep the chat list, reading false for the rows before them',
+    () async {
+      // The account cache as a version before them made it.
+      final old = TestDatabase(NativeDatabase(file));
+      await old.customStatement(
+        'ALTER TABLE chat_summaries DROP COLUMN contact',
+      );
+      await old.customStatement('ALTER TABLE chat_summaries DROP COLUMN bot');
+      await old.customStatement('DROP TABLE chat_filters');
+      await old.close();
+
+      final dropped = <Object?>[];
+      final database = await upgrade((m, from, to) async {
+        final account = AccountCacheMigration(
+          m,
+          onDropped: (_, _, error, _) => dropped.add(error),
+        );
+        await account.step(() => _addFilters(m));
+        await account.finish(from, to);
+      });
+
+      final store = DriftSyncStore(database);
+      expect(dropped, isEmpty);
+      final [before] = await store.readChats();
+      expect((before.contact, before.bot), (false, false));
+      expect(await store.readFilters(), ChatFilters.empty);
+
+      final filters = ChatFilters([
+        ChatFilter(
+          id: const ChatFilterId(3),
+          title: 'Bots',
+          kinds: ChatFilterKinds.bots,
+          pinned: const [CachedChatId('c')],
+        ),
+      ]);
+      await store.apply(
+        SyncApplication(
+          state: SyncState(pts: 5, date: DateTime.utc(2026)),
+          chats: [
+            ChatSummary(
+              chat: const CachedChatId('c'),
+              title: 't',
+              contact: true,
+              bot: true,
+            ),
+          ],
+          filters: filters,
+        ),
+      );
+      final [after] = await store.readChats();
+      expect((after.contact, after.bot), (true, true));
+      expect(await store.readFilters(), filters);
+    },
+  );
+
+  test('a filters step that fails drops only the cache group, the filters '
+      'with it', () async {
+    final first = TestDatabase(NativeDatabase(file));
+    await DriftSyncStore(first).apply(
+      SyncApplication(
+        state: SyncState(pts: 4, date: DateTime.utc(2026)),
+        filters: ChatFilters([
+          ChatFilter(id: const ChatFilterId(1), title: 'Kept?'),
+        ]),
+      ),
+    );
+    await first.close();
+
+    final dropped = <Object?>[];
+    final database = await upgrade((m, from, to) async {
+      final account = AccountCacheMigration(
+        m,
+        onDropped: (_, _, error, _) => dropped.add(error),
+      );
+      // The columns are there already: adding them again fails.
+      await account.step(() => _addFilters(m));
+      await account.finish(from, to);
+    });
+
+    expect(dropped, hasLength(1));
+    await expectSynced(database, null, []);
+    expect(await DriftSyncStore(database).readFilters(), ChatFilters.empty);
+    expect(await database.select(database.messageExtras).get(), hasLength(1));
+  });
+
   test('a step of the cache that fails drops the whole group (messages, chat '
       'list, sync state), makes it anew and keeps the host\'s', () async {
     final dropped = <(int, int, Object?)>[];
@@ -244,4 +331,12 @@ void main() {
 Future<void> _addPeer(Migrator m) {
   final tables = AccountCacheTables(m.database);
   return m.addColumn(tables.chatSummaries, tables.chatSummaries.peerUserId);
+}
+
+// The host's step for the contact and bot columns and the filters table.
+Future<void> _addFilters(Migrator m) async {
+  final tables = AccountCacheTables(m.database);
+  await m.addColumn(tables.chatSummaries, tables.chatSummaries.contact);
+  await m.addColumn(tables.chatSummaries, tables.chatSummaries.bot);
+  await m.createTable(tables.chatFilterTable);
 }

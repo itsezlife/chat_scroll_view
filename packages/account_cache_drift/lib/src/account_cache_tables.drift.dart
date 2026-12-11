@@ -24,6 +24,9 @@ mixin $AccountCacheTablesMixin on i0.DatabaseAccessor<i1.GeneratedDatabase> {
   i2.ChatSummaries get chatSummaries => i3.ReadDatabaseContainer(
     attachedDatabase,
   ).resultSet<i2.ChatSummaries>('chat_summaries');
+  i2.ChatFilterTable get chatFilterTable => i3.ReadDatabaseContainer(
+    attachedDatabase,
+  ).resultSet<i2.ChatFilterTable>('chat_filters');
   AccountCacheTablesManager get managers => AccountCacheTablesManager(this);
 }
 
@@ -42,4 +45,6 @@ class AccountCacheTablesManager {
       i2.$SyncStateTableTableManager(_db.attachedDatabase, _db.syncStateTable);
   i2.$ChatSummariesTableManager get chatSummaries =>
       i2.$ChatSummariesTableManager(_db.attachedDatabase, _db.chatSummaries);
+  i2.$ChatFilterTableTableManager get chatFilterTable => i2
+      .$ChatFilterTableTableManager(_db.attachedDatabase, _db.chatFilterTable);
 }

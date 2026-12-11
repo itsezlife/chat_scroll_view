@@ -958,6 +958,8 @@ typedef $ChatSummariesCreateCompanionBuilder =
       i0.Value<String?> draft,
       required bool muted,
       i0.Value<int?> peerUserId,
+      i0.Value<bool> contact,
+      i0.Value<bool> bot,
       i0.Value<int> rowid,
     });
 typedef $ChatSummariesUpdateCompanionBuilder =
@@ -978,6 +980,8 @@ typedef $ChatSummariesUpdateCompanionBuilder =
       i0.Value<String?> draft,
       i0.Value<bool> muted,
       i0.Value<int?> peerUserId,
+      i0.Value<bool> contact,
+      i0.Value<bool> bot,
       i0.Value<int> rowid,
     });
 
@@ -1067,6 +1071,16 @@ class $ChatSummariesFilterComposer
 
   i0.ColumnFilters<int> get peerUserId => $composableBuilder(
     column: $table.peerUserId,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get contact => $composableBuilder(
+    column: $table.contact,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get bot => $composableBuilder(
+    column: $table.bot,
     builder: (column) => i0.ColumnFilters(column),
   );
 }
@@ -1159,6 +1173,16 @@ class $ChatSummariesOrderingComposer
     column: $table.peerUserId,
     builder: (column) => i0.ColumnOrderings(column),
   );
+
+  i0.ColumnOrderings<bool> get contact => $composableBuilder(
+    column: $table.contact,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<bool> get bot => $composableBuilder(
+    column: $table.bot,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
 }
 
 class $ChatSummariesAnnotationComposer
@@ -1237,6 +1261,12 @@ class $ChatSummariesAnnotationComposer
     column: $table.peerUserId,
     builder: (column) => column,
   );
+
+  i0.GeneratedColumn<bool> get contact =>
+      $composableBuilder(column: $table.contact, builder: (column) => column);
+
+  i0.GeneratedColumn<bool> get bot =>
+      $composableBuilder(column: $table.bot, builder: (column) => column);
 }
 
 class $ChatSummariesTableManager
@@ -1290,6 +1320,8 @@ class $ChatSummariesTableManager
                 i0.Value<String?> draft = const i0.Value.absent(),
                 i0.Value<bool> muted = const i0.Value.absent(),
                 i0.Value<int?> peerUserId = const i0.Value.absent(),
+                i0.Value<bool> contact = const i0.Value.absent(),
+                i0.Value<bool> bot = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.ChatSummariesCompanion(
                 chatId: chatId,
@@ -1308,6 +1340,8 @@ class $ChatSummariesTableManager
                 draft: draft,
                 muted: muted,
                 peerUserId: peerUserId,
+                contact: contact,
+                bot: bot,
                 rowid: rowid,
               ),
           createCompanionCallback:
@@ -1328,6 +1362,8 @@ class $ChatSummariesTableManager
                 i0.Value<String?> draft = const i0.Value.absent(),
                 required bool muted,
                 i0.Value<int?> peerUserId = const i0.Value.absent(),
+                i0.Value<bool> contact = const i0.Value.absent(),
+                i0.Value<bool> bot = const i0.Value.absent(),
                 i0.Value<int> rowid = const i0.Value.absent(),
               }) => i1.ChatSummariesCompanion.insert(
                 chatId: chatId,
@@ -1346,6 +1382,8 @@ class $ChatSummariesTableManager
                 draft: draft,
                 muted: muted,
                 peerUserId: peerUserId,
+                contact: contact,
+                bot: bot,
                 rowid: rowid,
               ),
           withReferenceMapper: (p0) => p0
@@ -1375,6 +1413,317 @@ typedef $ChatSummariesProcessedTableManager =
         >,
       ),
       i1.ChatSummaryRow,
+      i0.PrefetchHooks Function()
+    >;
+typedef $ChatFilterTableCreateCompanionBuilder =
+    i1.ChatFilterTableCompanion Function({
+      i0.Value<int> id,
+      required int position,
+      required String title,
+      required int kinds,
+      required bool excludeMuted,
+      required bool excludeRead,
+      required bool excludeArchived,
+      required String alwaysChats,
+      required String neverChats,
+      required String pinnedChats,
+    });
+typedef $ChatFilterTableUpdateCompanionBuilder =
+    i1.ChatFilterTableCompanion Function({
+      i0.Value<int> id,
+      i0.Value<int> position,
+      i0.Value<String> title,
+      i0.Value<int> kinds,
+      i0.Value<bool> excludeMuted,
+      i0.Value<bool> excludeRead,
+      i0.Value<bool> excludeArchived,
+      i0.Value<String> alwaysChats,
+      i0.Value<String> neverChats,
+      i0.Value<String> pinnedChats,
+    });
+
+class $ChatFilterTableFilterComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.ChatFilterTable> {
+  $ChatFilterTableFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnFilters<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<int> get kinds => $composableBuilder(
+    column: $table.kinds,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get excludeMuted => $composableBuilder(
+    column: $table.excludeMuted,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get excludeRead => $composableBuilder(
+    column: $table.excludeRead,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<bool> get excludeArchived => $composableBuilder(
+    column: $table.excludeArchived,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get alwaysChats => $composableBuilder(
+    column: $table.alwaysChats,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get neverChats => $composableBuilder(
+    column: $table.neverChats,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+
+  i0.ColumnFilters<String> get pinnedChats => $composableBuilder(
+    column: $table.pinnedChats,
+    builder: (column) => i0.ColumnFilters(column),
+  );
+}
+
+class $ChatFilterTableOrderingComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.ChatFilterTable> {
+  $ChatFilterTableOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.ColumnOrderings<int> get id => $composableBuilder(
+    column: $table.id,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get position => $composableBuilder(
+    column: $table.position,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get title => $composableBuilder(
+    column: $table.title,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<int> get kinds => $composableBuilder(
+    column: $table.kinds,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<bool> get excludeMuted => $composableBuilder(
+    column: $table.excludeMuted,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<bool> get excludeRead => $composableBuilder(
+    column: $table.excludeRead,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<bool> get excludeArchived => $composableBuilder(
+    column: $table.excludeArchived,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get alwaysChats => $composableBuilder(
+    column: $table.alwaysChats,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get neverChats => $composableBuilder(
+    column: $table.neverChats,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+
+  i0.ColumnOrderings<String> get pinnedChats => $composableBuilder(
+    column: $table.pinnedChats,
+    builder: (column) => i0.ColumnOrderings(column),
+  );
+}
+
+class $ChatFilterTableAnnotationComposer
+    extends i0.Composer<i0.GeneratedDatabase, i1.ChatFilterTable> {
+  $ChatFilterTableAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  i0.GeneratedColumn<int> get id =>
+      $composableBuilder(column: $table.id, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get position =>
+      $composableBuilder(column: $table.position, builder: (column) => column);
+
+  i0.GeneratedColumn<String> get title =>
+      $composableBuilder(column: $table.title, builder: (column) => column);
+
+  i0.GeneratedColumn<int> get kinds =>
+      $composableBuilder(column: $table.kinds, builder: (column) => column);
+
+  i0.GeneratedColumn<bool> get excludeMuted => $composableBuilder(
+    column: $table.excludeMuted,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<bool> get excludeRead => $composableBuilder(
+    column: $table.excludeRead,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<bool> get excludeArchived => $composableBuilder(
+    column: $table.excludeArchived,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get alwaysChats => $composableBuilder(
+    column: $table.alwaysChats,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get neverChats => $composableBuilder(
+    column: $table.neverChats,
+    builder: (column) => column,
+  );
+
+  i0.GeneratedColumn<String> get pinnedChats => $composableBuilder(
+    column: $table.pinnedChats,
+    builder: (column) => column,
+  );
+}
+
+class $ChatFilterTableTableManager
+    extends
+        i0.RootTableManager<
+          i0.GeneratedDatabase,
+          i1.ChatFilterTable,
+          i1.ChatFilterRow,
+          i1.$ChatFilterTableFilterComposer,
+          i1.$ChatFilterTableOrderingComposer,
+          i1.$ChatFilterTableAnnotationComposer,
+          $ChatFilterTableCreateCompanionBuilder,
+          $ChatFilterTableUpdateCompanionBuilder,
+          (
+            i1.ChatFilterRow,
+            i0.BaseReferences<
+              i0.GeneratedDatabase,
+              i1.ChatFilterTable,
+              i1.ChatFilterRow
+            >,
+          ),
+          i1.ChatFilterRow,
+          i0.PrefetchHooks Function()
+        > {
+  $ChatFilterTableTableManager(
+    i0.GeneratedDatabase db,
+    i1.ChatFilterTable table,
+  ) : super(
+        i0.TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              i1.$ChatFilterTableFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              i1.$ChatFilterTableOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              i1.$ChatFilterTableAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                i0.Value<int> id = const i0.Value.absent(),
+                i0.Value<int> position = const i0.Value.absent(),
+                i0.Value<String> title = const i0.Value.absent(),
+                i0.Value<int> kinds = const i0.Value.absent(),
+                i0.Value<bool> excludeMuted = const i0.Value.absent(),
+                i0.Value<bool> excludeRead = const i0.Value.absent(),
+                i0.Value<bool> excludeArchived = const i0.Value.absent(),
+                i0.Value<String> alwaysChats = const i0.Value.absent(),
+                i0.Value<String> neverChats = const i0.Value.absent(),
+                i0.Value<String> pinnedChats = const i0.Value.absent(),
+              }) => i1.ChatFilterTableCompanion(
+                id: id,
+                position: position,
+                title: title,
+                kinds: kinds,
+                excludeMuted: excludeMuted,
+                excludeRead: excludeRead,
+                excludeArchived: excludeArchived,
+                alwaysChats: alwaysChats,
+                neverChats: neverChats,
+                pinnedChats: pinnedChats,
+              ),
+          createCompanionCallback:
+              ({
+                i0.Value<int> id = const i0.Value.absent(),
+                required int position,
+                required String title,
+                required int kinds,
+                required bool excludeMuted,
+                required bool excludeRead,
+                required bool excludeArchived,
+                required String alwaysChats,
+                required String neverChats,
+                required String pinnedChats,
+              }) => i1.ChatFilterTableCompanion.insert(
+                id: id,
+                position: position,
+                title: title,
+                kinds: kinds,
+                excludeMuted: excludeMuted,
+                excludeRead: excludeRead,
+                excludeArchived: excludeArchived,
+                alwaysChats: alwaysChats,
+                neverChats: neverChats,
+                pinnedChats: pinnedChats,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map((e) => (e.readTable(table), i0.BaseReferences(db, table, e)))
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $ChatFilterTableProcessedTableManager =
+    i0.ProcessedTableManager<
+      i0.GeneratedDatabase,
+      i1.ChatFilterTable,
+      i1.ChatFilterRow,
+      i1.$ChatFilterTableFilterComposer,
+      i1.$ChatFilterTableOrderingComposer,
+      i1.$ChatFilterTableAnnotationComposer,
+      $ChatFilterTableCreateCompanionBuilder,
+      $ChatFilterTableUpdateCompanionBuilder,
+      (
+        i1.ChatFilterRow,
+        i0.BaseReferences<
+          i0.GeneratedDatabase,
+          i1.ChatFilterTable,
+          i1.ChatFilterRow
+        >,
+      ),
+      i1.ChatFilterRow,
       i0.PrefetchHooks Function()
     >;
 
@@ -3187,6 +3536,28 @@ class ChatSummaries extends i0.Table
     requiredDuringInsert: false,
     $customConstraints: '',
   );
+  static const i0.VerificationMeta _contactMeta = const i0.VerificationMeta(
+    'contact',
+  );
+  late final i0.GeneratedColumn<bool> contact = i0.GeneratedColumn<bool>(
+    'contact',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT FALSE CHECK (contact IN (0, 1))',
+    defaultValue: const i0.CustomExpression('FALSE'),
+  );
+  static const i0.VerificationMeta _botMeta = const i0.VerificationMeta('bot');
+  late final i0.GeneratedColumn<bool> bot = i0.GeneratedColumn<bool>(
+    'bot',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT FALSE CHECK (bot IN (0, 1))',
+    defaultValue: const i0.CustomExpression('FALSE'),
+  );
   @override
   List<i0.GeneratedColumn> get $columns => [
     chatId,
@@ -3205,6 +3576,8 @@ class ChatSummaries extends i0.Table
     draft,
     muted,
     peerUserId,
+    contact,
+    bot,
   ];
   @override
   String get aliasedName => _alias ?? actualTableName;
@@ -3360,6 +3733,18 @@ class ChatSummaries extends i0.Table
         ),
       );
     }
+    if (data.containsKey('contact')) {
+      context.handle(
+        _contactMeta,
+        contact.isAcceptableOrUnknown(data['contact']!, _contactMeta),
+      );
+    }
+    if (data.containsKey('bot')) {
+      context.handle(
+        _botMeta,
+        bot.isAcceptableOrUnknown(data['bot']!, _botMeta),
+      );
+    }
     return context;
   }
 
@@ -3433,6 +3818,14 @@ class ChatSummaries extends i0.Table
         i0.DriftSqlType.int,
         data['${effectivePrefix}peer_user_id'],
       ),
+      contact: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}contact'],
+      )!,
+      bot: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}bot'],
+      )!,
     );
   }
 
@@ -3492,9 +3885,16 @@ class ChatSummaryRow extends i0.DataClass
 
   /// The other user of a direct chat (whose status the row shows); null
   /// for a group, a channel, the saved chat, and a row stored before the
-  /// column was added (the next page of the list fills it). Last, so a
-  /// host's step adds it with `ALTER TABLE ... ADD COLUMN`.
+  /// column was added (the next page of the list fills it). Last: a host's
+  /// step adds it to a table an older version made, at its end.
   final int? peerUserId;
+
+  /// Whether a direct chat's other user is a contact, and whether a bot
+  /// (chat filters include by them). Added after `peer_user_id`, each at
+  /// the table's end with a default, so a host's step adds them to an
+  /// older table.
+  final bool contact;
+  final bool bot;
   const ChatSummaryRow({
     required this.chatId,
     required this.title,
@@ -3512,6 +3912,8 @@ class ChatSummaryRow extends i0.DataClass
     this.draft,
     required this.muted,
     this.peerUserId,
+    required this.contact,
+    required this.bot,
   });
   @override
   Map<String, i0.Expression> toColumns(bool nullToAbsent) {
@@ -3542,6 +3944,8 @@ class ChatSummaryRow extends i0.DataClass
     if (!nullToAbsent || peerUserId != null) {
       map['peer_user_id'] = i0.Variable<int>(peerUserId);
     }
+    map['contact'] = i0.Variable<bool>(contact);
+    map['bot'] = i0.Variable<bool>(bot);
     return map;
   }
 
@@ -3573,6 +3977,8 @@ class ChatSummaryRow extends i0.DataClass
       peerUserId: peerUserId == null && nullToAbsent
           ? const i0.Value.absent()
           : i0.Value(peerUserId),
+      contact: i0.Value(contact),
+      bot: i0.Value(bot),
     );
   }
 
@@ -3598,6 +4004,8 @@ class ChatSummaryRow extends i0.DataClass
       draft: serializer.fromJson<String?>(json['draft']),
       muted: serializer.fromJson<bool>(json['muted']),
       peerUserId: serializer.fromJson<int?>(json['peer_user_id']),
+      contact: serializer.fromJson<bool>(json['contact']),
+      bot: serializer.fromJson<bool>(json['bot']),
     );
   }
   @override
@@ -3620,6 +4028,8 @@ class ChatSummaryRow extends i0.DataClass
       'draft': serializer.toJson<String?>(draft),
       'muted': serializer.toJson<bool>(muted),
       'peer_user_id': serializer.toJson<int?>(peerUserId),
+      'contact': serializer.toJson<bool>(contact),
+      'bot': serializer.toJson<bool>(bot),
     };
   }
 
@@ -3640,6 +4050,8 @@ class ChatSummaryRow extends i0.DataClass
     i0.Value<String?> draft = const i0.Value.absent(),
     bool? muted,
     i0.Value<int?> peerUserId = const i0.Value.absent(),
+    bool? contact,
+    bool? bot,
   }) => i1.ChatSummaryRow(
     chatId: chatId ?? this.chatId,
     title: title ?? this.title,
@@ -3659,6 +4071,8 @@ class ChatSummaryRow extends i0.DataClass
     draft: draft.present ? draft.value : this.draft,
     muted: muted ?? this.muted,
     peerUserId: peerUserId.present ? peerUserId.value : this.peerUserId,
+    contact: contact ?? this.contact,
+    bot: bot ?? this.bot,
   );
   ChatSummaryRow copyWithCompanion(i1.ChatSummariesCompanion data) {
     return ChatSummaryRow(
@@ -3698,6 +4112,8 @@ class ChatSummaryRow extends i0.DataClass
       peerUserId: data.peerUserId.present
           ? data.peerUserId.value
           : this.peerUserId,
+      contact: data.contact.present ? data.contact.value : this.contact,
+      bot: data.bot.present ? data.bot.value : this.bot,
     );
   }
 
@@ -3719,7 +4135,9 @@ class ChatSummaryRow extends i0.DataClass
           ..write('folder: $folder, ')
           ..write('draft: $draft, ')
           ..write('muted: $muted, ')
-          ..write('peerUserId: $peerUserId')
+          ..write('peerUserId: $peerUserId, ')
+          ..write('contact: $contact, ')
+          ..write('bot: $bot')
           ..write(')'))
         .toString();
   }
@@ -3742,6 +4160,8 @@ class ChatSummaryRow extends i0.DataClass
     draft,
     muted,
     peerUserId,
+    contact,
+    bot,
   );
   @override
   bool operator ==(Object other) =>
@@ -3762,7 +4182,9 @@ class ChatSummaryRow extends i0.DataClass
           other.folder == this.folder &&
           other.draft == this.draft &&
           other.muted == this.muted &&
-          other.peerUserId == this.peerUserId);
+          other.peerUserId == this.peerUserId &&
+          other.contact == this.contact &&
+          other.bot == this.bot);
 }
 
 class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
@@ -3782,6 +4204,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
   final i0.Value<String?> draft;
   final i0.Value<bool> muted;
   final i0.Value<int?> peerUserId;
+  final i0.Value<bool> contact;
+  final i0.Value<bool> bot;
   final i0.Value<int> rowid;
   const ChatSummariesCompanion({
     this.chatId = const i0.Value.absent(),
@@ -3800,6 +4224,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     this.draft = const i0.Value.absent(),
     this.muted = const i0.Value.absent(),
     this.peerUserId = const i0.Value.absent(),
+    this.contact = const i0.Value.absent(),
+    this.bot = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   });
   ChatSummariesCompanion.insert({
@@ -3819,6 +4245,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     this.draft = const i0.Value.absent(),
     required bool muted,
     this.peerUserId = const i0.Value.absent(),
+    this.contact = const i0.Value.absent(),
+    this.bot = const i0.Value.absent(),
     this.rowid = const i0.Value.absent(),
   }) : chatId = i0.Value(chatId),
        title = i0.Value(title),
@@ -3848,6 +4276,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     i0.Expression<String>? draft,
     i0.Expression<bool>? muted,
     i0.Expression<int>? peerUserId,
+    i0.Expression<bool>? contact,
+    i0.Expression<bool>? bot,
     i0.Expression<int>? rowid,
   }) {
     return i0.RawValuesInsertable({
@@ -3867,6 +4297,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
       if (draft != null) 'draft': draft,
       if (muted != null) 'muted': muted,
       if (peerUserId != null) 'peer_user_id': peerUserId,
+      if (contact != null) 'contact': contact,
+      if (bot != null) 'bot': bot,
       if (rowid != null) 'rowid': rowid,
     });
   }
@@ -3888,6 +4320,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     i0.Value<String?>? draft,
     i0.Value<bool>? muted,
     i0.Value<int?>? peerUserId,
+    i0.Value<bool>? contact,
+    i0.Value<bool>? bot,
     i0.Value<int>? rowid,
   }) {
     return i1.ChatSummariesCompanion(
@@ -3907,6 +4341,8 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
       draft: draft ?? this.draft,
       muted: muted ?? this.muted,
       peerUserId: peerUserId ?? this.peerUserId,
+      contact: contact ?? this.contact,
+      bot: bot ?? this.bot,
       rowid: rowid ?? this.rowid,
     );
   }
@@ -3962,6 +4398,12 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
     if (peerUserId.present) {
       map['peer_user_id'] = i0.Variable<int>(peerUserId.value);
     }
+    if (contact.present) {
+      map['contact'] = i0.Variable<bool>(contact.value);
+    }
+    if (bot.present) {
+      map['bot'] = i0.Variable<bool>(bot.value);
+    }
     if (rowid.present) {
       map['rowid'] = i0.Variable<int>(rowid.value);
     }
@@ -3987,7 +4429,649 @@ class ChatSummariesCompanion extends i0.UpdateCompanion<i1.ChatSummaryRow> {
           ..write('draft: $draft, ')
           ..write('muted: $muted, ')
           ..write('peerUserId: $peerUserId, ')
+          ..write('contact: $contact, ')
+          ..write('bot: $bot, ')
           ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class ChatFilterTable extends i0.Table
+    with i0.TableInfo<ChatFilterTable, i1.ChatFilterRow> {
+  @override
+  final i0.GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  ChatFilterTable(this.attachedDatabase, [this._alias]);
+  static const i0.VerificationMeta _idMeta = const i0.VerificationMeta('id');
+  late final i0.GeneratedColumn<int> id = i0.GeneratedColumn<int>(
+    'id',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const i0.VerificationMeta _positionMeta = const i0.VerificationMeta(
+    'position',
+  );
+  late final i0.GeneratedColumn<int> position = i0.GeneratedColumn<int>(
+    'position',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (position >= 0)',
+  );
+  static const i0.VerificationMeta _titleMeta = const i0.VerificationMeta(
+    'title',
+  );
+  late final i0.GeneratedColumn<String> title = i0.GeneratedColumn<String>(
+    'title',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const i0.VerificationMeta _kindsMeta = const i0.VerificationMeta(
+    'kinds',
+  );
+  late final i0.GeneratedColumn<int> kinds = i0.GeneratedColumn<int>(
+    'kinds',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (kinds BETWEEN 0 AND 31)',
+  );
+  static const i0.VerificationMeta _excludeMutedMeta =
+      const i0.VerificationMeta('excludeMuted');
+  late final i0.GeneratedColumn<bool> excludeMuted = i0.GeneratedColumn<bool>(
+    'exclude_muted',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (exclude_muted IN (0, 1))',
+  );
+  static const i0.VerificationMeta _excludeReadMeta = const i0.VerificationMeta(
+    'excludeRead',
+  );
+  late final i0.GeneratedColumn<bool> excludeRead = i0.GeneratedColumn<bool>(
+    'exclude_read',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.bool,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (exclude_read IN (0, 1))',
+  );
+  static const i0.VerificationMeta _excludeArchivedMeta =
+      const i0.VerificationMeta('excludeArchived');
+  late final i0.GeneratedColumn<bool> excludeArchived =
+      i0.GeneratedColumn<bool>(
+        'exclude_archived',
+        aliasedName,
+        false,
+        type: i0.DriftSqlType.bool,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL CHECK (exclude_archived IN (0, 1))',
+      );
+  static const i0.VerificationMeta _alwaysChatsMeta = const i0.VerificationMeta(
+    'alwaysChats',
+  );
+  late final i0.GeneratedColumn<String> alwaysChats =
+      i0.GeneratedColumn<String>(
+        'always_chats',
+        aliasedName,
+        false,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL CHECK (json_valid(always_chats))',
+      );
+  static const i0.VerificationMeta _neverChatsMeta = const i0.VerificationMeta(
+    'neverChats',
+  );
+  late final i0.GeneratedColumn<String> neverChats = i0.GeneratedColumn<String>(
+    'never_chats',
+    aliasedName,
+    false,
+    type: i0.DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (json_valid(never_chats))',
+  );
+  static const i0.VerificationMeta _pinnedChatsMeta = const i0.VerificationMeta(
+    'pinnedChats',
+  );
+  late final i0.GeneratedColumn<String> pinnedChats =
+      i0.GeneratedColumn<String>(
+        'pinned_chats',
+        aliasedName,
+        false,
+        type: i0.DriftSqlType.string,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL CHECK (json_valid(pinned_chats))',
+      );
+  @override
+  List<i0.GeneratedColumn> get $columns => [
+    id,
+    position,
+    title,
+    kinds,
+    excludeMuted,
+    excludeRead,
+    excludeArchived,
+    alwaysChats,
+    neverChats,
+    pinnedChats,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'chat_filters';
+  @override
+  i0.VerificationContext validateIntegrity(
+    i0.Insertable<i1.ChatFilterRow> instance, {
+    bool isInserting = false,
+  }) {
+    final context = i0.VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('id')) {
+      context.handle(_idMeta, id.isAcceptableOrUnknown(data['id']!, _idMeta));
+    }
+    if (data.containsKey('position')) {
+      context.handle(
+        _positionMeta,
+        position.isAcceptableOrUnknown(data['position']!, _positionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_positionMeta);
+    }
+    if (data.containsKey('title')) {
+      context.handle(
+        _titleMeta,
+        title.isAcceptableOrUnknown(data['title']!, _titleMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_titleMeta);
+    }
+    if (data.containsKey('kinds')) {
+      context.handle(
+        _kindsMeta,
+        kinds.isAcceptableOrUnknown(data['kinds']!, _kindsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_kindsMeta);
+    }
+    if (data.containsKey('exclude_muted')) {
+      context.handle(
+        _excludeMutedMeta,
+        excludeMuted.isAcceptableOrUnknown(
+          data['exclude_muted']!,
+          _excludeMutedMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_excludeMutedMeta);
+    }
+    if (data.containsKey('exclude_read')) {
+      context.handle(
+        _excludeReadMeta,
+        excludeRead.isAcceptableOrUnknown(
+          data['exclude_read']!,
+          _excludeReadMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_excludeReadMeta);
+    }
+    if (data.containsKey('exclude_archived')) {
+      context.handle(
+        _excludeArchivedMeta,
+        excludeArchived.isAcceptableOrUnknown(
+          data['exclude_archived']!,
+          _excludeArchivedMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_excludeArchivedMeta);
+    }
+    if (data.containsKey('always_chats')) {
+      context.handle(
+        _alwaysChatsMeta,
+        alwaysChats.isAcceptableOrUnknown(
+          data['always_chats']!,
+          _alwaysChatsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_alwaysChatsMeta);
+    }
+    if (data.containsKey('never_chats')) {
+      context.handle(
+        _neverChatsMeta,
+        neverChats.isAcceptableOrUnknown(data['never_chats']!, _neverChatsMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_neverChatsMeta);
+    }
+    if (data.containsKey('pinned_chats')) {
+      context.handle(
+        _pinnedChatsMeta,
+        pinnedChats.isAcceptableOrUnknown(
+          data['pinned_chats']!,
+          _pinnedChatsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_pinnedChatsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<i0.GeneratedColumn> get $primaryKey => {id};
+  @override
+  i1.ChatFilterRow map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return i1.ChatFilterRow(
+      id: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}id'],
+      )!,
+      position: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}position'],
+      )!,
+      title: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}title'],
+      )!,
+      kinds: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.int,
+        data['${effectivePrefix}kinds'],
+      )!,
+      excludeMuted: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}exclude_muted'],
+      )!,
+      excludeRead: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}exclude_read'],
+      )!,
+      excludeArchived: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.bool,
+        data['${effectivePrefix}exclude_archived'],
+      )!,
+      alwaysChats: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}always_chats'],
+      )!,
+      neverChats: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}never_chats'],
+      )!,
+      pinnedChats: attachedDatabase.typeMapping.read(
+        i0.DriftSqlType.string,
+        data['${effectivePrefix}pinned_chats'],
+      )!,
+    );
+  }
+
+  @override
+  ChatFilterTable createAlias(String alias) {
+    return ChatFilterTable(attachedDatabase, alias);
+  }
+
+  @override
+  bool get isStrict => true;
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class ChatFilterRow extends i0.DataClass
+    implements i0.Insertable<i1.ChatFilterRow> {
+  /// The server's id of the filter.
+  final int id;
+
+  /// Its place among the filters (0 first).
+  final int position;
+
+  /// Its title.
+  final String title;
+
+  /// The kinds of chat it includes, `ChatFilterKinds`' bits.
+  final int kinds;
+
+  /// What it leaves out.
+  final bool excludeMuted;
+  final bool excludeRead;
+  final bool excludeArchived;
+
+  /// The chats it always and never includes, and its own pinned chats in
+  /// order: each a JSON array of chat keys.
+  final String alwaysChats;
+  final String neverChats;
+  final String pinnedChats;
+  const ChatFilterRow({
+    required this.id,
+    required this.position,
+    required this.title,
+    required this.kinds,
+    required this.excludeMuted,
+    required this.excludeRead,
+    required this.excludeArchived,
+    required this.alwaysChats,
+    required this.neverChats,
+    required this.pinnedChats,
+  });
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    map['id'] = i0.Variable<int>(id);
+    map['position'] = i0.Variable<int>(position);
+    map['title'] = i0.Variable<String>(title);
+    map['kinds'] = i0.Variable<int>(kinds);
+    map['exclude_muted'] = i0.Variable<bool>(excludeMuted);
+    map['exclude_read'] = i0.Variable<bool>(excludeRead);
+    map['exclude_archived'] = i0.Variable<bool>(excludeArchived);
+    map['always_chats'] = i0.Variable<String>(alwaysChats);
+    map['never_chats'] = i0.Variable<String>(neverChats);
+    map['pinned_chats'] = i0.Variable<String>(pinnedChats);
+    return map;
+  }
+
+  i1.ChatFilterTableCompanion toCompanion(bool nullToAbsent) {
+    return i1.ChatFilterTableCompanion(
+      id: i0.Value(id),
+      position: i0.Value(position),
+      title: i0.Value(title),
+      kinds: i0.Value(kinds),
+      excludeMuted: i0.Value(excludeMuted),
+      excludeRead: i0.Value(excludeRead),
+      excludeArchived: i0.Value(excludeArchived),
+      alwaysChats: i0.Value(alwaysChats),
+      neverChats: i0.Value(neverChats),
+      pinnedChats: i0.Value(pinnedChats),
+    );
+  }
+
+  factory ChatFilterRow.fromJson(
+    Map<String, dynamic> json, {
+    i0.ValueSerializer? serializer,
+  }) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return ChatFilterRow(
+      id: serializer.fromJson<int>(json['id']),
+      position: serializer.fromJson<int>(json['position']),
+      title: serializer.fromJson<String>(json['title']),
+      kinds: serializer.fromJson<int>(json['kinds']),
+      excludeMuted: serializer.fromJson<bool>(json['exclude_muted']),
+      excludeRead: serializer.fromJson<bool>(json['exclude_read']),
+      excludeArchived: serializer.fromJson<bool>(json['exclude_archived']),
+      alwaysChats: serializer.fromJson<String>(json['always_chats']),
+      neverChats: serializer.fromJson<String>(json['never_chats']),
+      pinnedChats: serializer.fromJson<String>(json['pinned_chats']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({i0.ValueSerializer? serializer}) {
+    serializer ??= i0.driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'id': serializer.toJson<int>(id),
+      'position': serializer.toJson<int>(position),
+      'title': serializer.toJson<String>(title),
+      'kinds': serializer.toJson<int>(kinds),
+      'exclude_muted': serializer.toJson<bool>(excludeMuted),
+      'exclude_read': serializer.toJson<bool>(excludeRead),
+      'exclude_archived': serializer.toJson<bool>(excludeArchived),
+      'always_chats': serializer.toJson<String>(alwaysChats),
+      'never_chats': serializer.toJson<String>(neverChats),
+      'pinned_chats': serializer.toJson<String>(pinnedChats),
+    };
+  }
+
+  i1.ChatFilterRow copyWith({
+    int? id,
+    int? position,
+    String? title,
+    int? kinds,
+    bool? excludeMuted,
+    bool? excludeRead,
+    bool? excludeArchived,
+    String? alwaysChats,
+    String? neverChats,
+    String? pinnedChats,
+  }) => i1.ChatFilterRow(
+    id: id ?? this.id,
+    position: position ?? this.position,
+    title: title ?? this.title,
+    kinds: kinds ?? this.kinds,
+    excludeMuted: excludeMuted ?? this.excludeMuted,
+    excludeRead: excludeRead ?? this.excludeRead,
+    excludeArchived: excludeArchived ?? this.excludeArchived,
+    alwaysChats: alwaysChats ?? this.alwaysChats,
+    neverChats: neverChats ?? this.neverChats,
+    pinnedChats: pinnedChats ?? this.pinnedChats,
+  );
+  ChatFilterRow copyWithCompanion(i1.ChatFilterTableCompanion data) {
+    return ChatFilterRow(
+      id: data.id.present ? data.id.value : this.id,
+      position: data.position.present ? data.position.value : this.position,
+      title: data.title.present ? data.title.value : this.title,
+      kinds: data.kinds.present ? data.kinds.value : this.kinds,
+      excludeMuted: data.excludeMuted.present
+          ? data.excludeMuted.value
+          : this.excludeMuted,
+      excludeRead: data.excludeRead.present
+          ? data.excludeRead.value
+          : this.excludeRead,
+      excludeArchived: data.excludeArchived.present
+          ? data.excludeArchived.value
+          : this.excludeArchived,
+      alwaysChats: data.alwaysChats.present
+          ? data.alwaysChats.value
+          : this.alwaysChats,
+      neverChats: data.neverChats.present
+          ? data.neverChats.value
+          : this.neverChats,
+      pinnedChats: data.pinnedChats.present
+          ? data.pinnedChats.value
+          : this.pinnedChats,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatFilterRow(')
+          ..write('id: $id, ')
+          ..write('position: $position, ')
+          ..write('title: $title, ')
+          ..write('kinds: $kinds, ')
+          ..write('excludeMuted: $excludeMuted, ')
+          ..write('excludeRead: $excludeRead, ')
+          ..write('excludeArchived: $excludeArchived, ')
+          ..write('alwaysChats: $alwaysChats, ')
+          ..write('neverChats: $neverChats, ')
+          ..write('pinnedChats: $pinnedChats')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    id,
+    position,
+    title,
+    kinds,
+    excludeMuted,
+    excludeRead,
+    excludeArchived,
+    alwaysChats,
+    neverChats,
+    pinnedChats,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is i1.ChatFilterRow &&
+          other.id == this.id &&
+          other.position == this.position &&
+          other.title == this.title &&
+          other.kinds == this.kinds &&
+          other.excludeMuted == this.excludeMuted &&
+          other.excludeRead == this.excludeRead &&
+          other.excludeArchived == this.excludeArchived &&
+          other.alwaysChats == this.alwaysChats &&
+          other.neverChats == this.neverChats &&
+          other.pinnedChats == this.pinnedChats);
+}
+
+class ChatFilterTableCompanion extends i0.UpdateCompanion<i1.ChatFilterRow> {
+  final i0.Value<int> id;
+  final i0.Value<int> position;
+  final i0.Value<String> title;
+  final i0.Value<int> kinds;
+  final i0.Value<bool> excludeMuted;
+  final i0.Value<bool> excludeRead;
+  final i0.Value<bool> excludeArchived;
+  final i0.Value<String> alwaysChats;
+  final i0.Value<String> neverChats;
+  final i0.Value<String> pinnedChats;
+  const ChatFilterTableCompanion({
+    this.id = const i0.Value.absent(),
+    this.position = const i0.Value.absent(),
+    this.title = const i0.Value.absent(),
+    this.kinds = const i0.Value.absent(),
+    this.excludeMuted = const i0.Value.absent(),
+    this.excludeRead = const i0.Value.absent(),
+    this.excludeArchived = const i0.Value.absent(),
+    this.alwaysChats = const i0.Value.absent(),
+    this.neverChats = const i0.Value.absent(),
+    this.pinnedChats = const i0.Value.absent(),
+  });
+  ChatFilterTableCompanion.insert({
+    this.id = const i0.Value.absent(),
+    required int position,
+    required String title,
+    required int kinds,
+    required bool excludeMuted,
+    required bool excludeRead,
+    required bool excludeArchived,
+    required String alwaysChats,
+    required String neverChats,
+    required String pinnedChats,
+  }) : position = i0.Value(position),
+       title = i0.Value(title),
+       kinds = i0.Value(kinds),
+       excludeMuted = i0.Value(excludeMuted),
+       excludeRead = i0.Value(excludeRead),
+       excludeArchived = i0.Value(excludeArchived),
+       alwaysChats = i0.Value(alwaysChats),
+       neverChats = i0.Value(neverChats),
+       pinnedChats = i0.Value(pinnedChats);
+  static i0.Insertable<i1.ChatFilterRow> custom({
+    i0.Expression<int>? id,
+    i0.Expression<int>? position,
+    i0.Expression<String>? title,
+    i0.Expression<int>? kinds,
+    i0.Expression<bool>? excludeMuted,
+    i0.Expression<bool>? excludeRead,
+    i0.Expression<bool>? excludeArchived,
+    i0.Expression<String>? alwaysChats,
+    i0.Expression<String>? neverChats,
+    i0.Expression<String>? pinnedChats,
+  }) {
+    return i0.RawValuesInsertable({
+      if (id != null) 'id': id,
+      if (position != null) 'position': position,
+      if (title != null) 'title': title,
+      if (kinds != null) 'kinds': kinds,
+      if (excludeMuted != null) 'exclude_muted': excludeMuted,
+      if (excludeRead != null) 'exclude_read': excludeRead,
+      if (excludeArchived != null) 'exclude_archived': excludeArchived,
+      if (alwaysChats != null) 'always_chats': alwaysChats,
+      if (neverChats != null) 'never_chats': neverChats,
+      if (pinnedChats != null) 'pinned_chats': pinnedChats,
+    });
+  }
+
+  i1.ChatFilterTableCompanion copyWith({
+    i0.Value<int>? id,
+    i0.Value<int>? position,
+    i0.Value<String>? title,
+    i0.Value<int>? kinds,
+    i0.Value<bool>? excludeMuted,
+    i0.Value<bool>? excludeRead,
+    i0.Value<bool>? excludeArchived,
+    i0.Value<String>? alwaysChats,
+    i0.Value<String>? neverChats,
+    i0.Value<String>? pinnedChats,
+  }) {
+    return i1.ChatFilterTableCompanion(
+      id: id ?? this.id,
+      position: position ?? this.position,
+      title: title ?? this.title,
+      kinds: kinds ?? this.kinds,
+      excludeMuted: excludeMuted ?? this.excludeMuted,
+      excludeRead: excludeRead ?? this.excludeRead,
+      excludeArchived: excludeArchived ?? this.excludeArchived,
+      alwaysChats: alwaysChats ?? this.alwaysChats,
+      neverChats: neverChats ?? this.neverChats,
+      pinnedChats: pinnedChats ?? this.pinnedChats,
+    );
+  }
+
+  @override
+  Map<String, i0.Expression> toColumns(bool nullToAbsent) {
+    final map = <String, i0.Expression>{};
+    if (id.present) {
+      map['id'] = i0.Variable<int>(id.value);
+    }
+    if (position.present) {
+      map['position'] = i0.Variable<int>(position.value);
+    }
+    if (title.present) {
+      map['title'] = i0.Variable<String>(title.value);
+    }
+    if (kinds.present) {
+      map['kinds'] = i0.Variable<int>(kinds.value);
+    }
+    if (excludeMuted.present) {
+      map['exclude_muted'] = i0.Variable<bool>(excludeMuted.value);
+    }
+    if (excludeRead.present) {
+      map['exclude_read'] = i0.Variable<bool>(excludeRead.value);
+    }
+    if (excludeArchived.present) {
+      map['exclude_archived'] = i0.Variable<bool>(excludeArchived.value);
+    }
+    if (alwaysChats.present) {
+      map['always_chats'] = i0.Variable<String>(alwaysChats.value);
+    }
+    if (neverChats.present) {
+      map['never_chats'] = i0.Variable<String>(neverChats.value);
+    }
+    if (pinnedChats.present) {
+      map['pinned_chats'] = i0.Variable<String>(pinnedChats.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('ChatFilterTableCompanion(')
+          ..write('id: $id, ')
+          ..write('position: $position, ')
+          ..write('title: $title, ')
+          ..write('kinds: $kinds, ')
+          ..write('excludeMuted: $excludeMuted, ')
+          ..write('excludeRead: $excludeRead, ')
+          ..write('excludeArchived: $excludeArchived, ')
+          ..write('alwaysChats: $alwaysChats, ')
+          ..write('neverChats: $neverChats, ')
+          ..write('pinnedChats: $pinnedChats')
           ..write(')'))
         .toString();
   }

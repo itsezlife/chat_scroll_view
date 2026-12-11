@@ -3,7 +3,8 @@ import 'package:content_model/content_model.dart'
 import 'package:meta/meta.dart';
 
 /// The account's rules the chat list's actions follow: which chat is the
-/// user's own saved chat, and how many chats a folder pins.
+/// user's own saved chat, how many chats a folder pins, how many chat
+/// filters an account has and how many chats one names.
 @immutable
 final class ChatListActionPolicy {
   /// A policy; [isSaved] names the user's own saved chat (none by default),
@@ -13,6 +14,8 @@ final class ChatListActionPolicy {
     this.isSaved = _none,
     this.pinLimit = defaultPinLimit,
     this.archivePinLimit = defaultArchivePinLimit,
+    this.filterLimit = defaultFilterLimit,
+    this.filterChatLimit = defaultFilterChatLimit,
   });
 
   /// The most chats the main list pins by default.
@@ -20,6 +23,13 @@ final class ChatListActionPolicy {
 
   /// The most chats the archive pins by default.
   static const int defaultArchivePinLimit = 100;
+
+  /// The most chat filters an account has by default.
+  static const int defaultFilterLimit = 10;
+
+  /// The most chats one filter names by default, always shown and pinned
+  /// together (so its pins are this less its always shown chats).
+  static const int defaultFilterChatLimit = 100;
 
   static bool _none(ChatSummary chat) => false;
 
@@ -32,6 +42,12 @@ final class ChatListActionPolicy {
 
   /// The most pinned chats of the archive.
   final int archivePinLimit;
+
+  /// The most chat filters.
+  final int filterLimit;
+
+  /// The most chats one filter names (always shown and pinned).
+  final int filterChatLimit;
 
   /// The most pinned chats of [folder].
   int pinLimitOf(ChatFolder folder) =>

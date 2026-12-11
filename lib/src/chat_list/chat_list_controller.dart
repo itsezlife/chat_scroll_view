@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view/src/chat_list/chat_list_actions.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_list_archive.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_list_open_guard.dart';
+import 'package:chat_scroll_view/src/chat_list/chat_list_scope.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_list_swipe.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_list_swipe_policy.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_swipe_action.dart';
@@ -60,6 +61,10 @@ enum ChatListBackStep {
   /// page stays.
   endSelection,
 
+  /// Shows "All chats" ([ChatListScope.main]) in place of a filter: a back
+  /// on a folder tab other than the first goes to the first.
+  allChats,
+
   /// Nothing of the list's: the back goes on to the page.
   leave,
 }
@@ -79,10 +84,20 @@ enum ChatListTapOutcome {
   ignored,
 }
 
-/// The host's handle on a chat list view: which folder it shows, which chat
+/// The host's handle on a chat list view: what it shows (its scope: a
+/// folder or a chat filter), which chat
 /// opens on a tap, which chats are selected, and where the list is
 /// scrolled. The chat list's counterpart of `ChatScrollController`; the
 /// chats themselves are the `ChatListDataSource`'s.
+///
+/// ## Scope
+///
+/// [scope] is what the list shows: a folder ([ChatListScope.folder], the
+/// main list or the archive) or one of the user's chat filters
+/// ([ChatListScope.filter], a folder tab). [showScope] changes it;
+/// [showFolder] is its shorthand for a folder. [folder] is the scope's
+/// folder, the main list for a filter (a filter's chats come from every
+/// folder, and its rows behave as the main list's).
 ///
 /// ## Opening
 ///
@@ -151,7 +166,7 @@ enum ChatListTapOutcome {
 /// ## Back
 ///
 /// [backStep] is what a back does: with selection on it ends the
-/// selection, else it is the page's. [back] carries it out; a host's page
+/// selection; on a filter it shows "All chats"; else it is the page's. [back] carries it out; a host's page
 /// asks it before it pops (the system's back and the selection's close
 /// alike).
 ///
@@ -173,7 +188,8 @@ enum ChatListTapOutcome {
 /// | Channel | Payload | When |
 /// | --- | --- | --- |
 /// | [addOpenListener] | the chat | an open starts |
-/// | [addFolderListener] | the folder | [showFolder] changed it |
+/// | [addFolderListener] | the folder | [showFolder] or [showScope] changed [folder] |
+/// | [addScopeListener] | the scope | [showScope] or [showFolder] changed it |
 /// | [addSelectionListener] | the selected chats | the selection changed |
 /// | [addJumpListener] | the offset | [jumpTo] to another offset |
 /// | [addScrollToTopListener] | nothing | [scrollToTop] away from the top |
@@ -186,19 +202,21 @@ enum ChatListTapOutcome {
 /// empty selection cleared) notifies no one. After [dispose] every call is
 /// a silent no-op.
 final class ChatListController {
-  /// A controller showing [folder], opening chats with [onOpen] and the
-  /// archive with [onOpenArchive], starting scrolled to [initialOffset],
-  /// with the archive row hidden when [archiveHidden].
+  /// A controller showing [folder] (or [scope], which wins when given),
+  /// opening chats with [onOpen] and the archive with [onOpenArchive],
+  /// starting scrolled to [initialOffset], with the archive row hidden when
+  /// [archiveHidden].
   ChatListController({
     this.onOpen,
     this.onOpenArchive,
     this.onReorderPinned,
     this.onSwipe,
     ChatFolder folder = ChatFolder.main,
+    ChatListScope? scope,
     double initialOffset = 0,
     bool archiveHidden = false,
     ChatSwipeAction? swipeAction,
-  }) : _$folder = folder,
+  }) : _$scope = scope ?? ChatListScope.folder(folder),
        _$offset = initialOffset,
        _$archiveRow = archiveHidden
            ? ChatListArchiveRow.hidden
@@ -221,7 +239,8 @@ final class ChatListController {
   final FutureOr<void> Function()? onOpenArchive;
 
   final ChatListOpenGuard _$guard = ChatListOpenGuard();
-  ChatFolder _$folder;
+  ChatListScope _$scope;
+  final List<ValueChanged<ChatListScope>> _$scopeListeners = [];
   Set<CachedChatId> _$selected = const {};
   double _$offset;
   bool _$scrolling = false;
@@ -244,17 +263,39 @@ final class ChatListController {
   /// Whether [dispose] ran.
   bool get isDisposed => _$disposed;
 
-  // --- Folder ---------------------------------------------------------------
+  // --- Scope ----------------------------------------------------------------
 
-  /// The folder shown.
-  ChatFolder get folder => _$folder;
+  /// What the list shows.
+  ChatListScope get scope => _$scope;
+
+  /// The scope's folder: the main list for a filter.
+  ChatFolder get folder => _folderOf(_$scope);
+
+  static ChatFolder _folderOf(ChatListScope scope) => switch (scope) {
+    ChatListScope$Folder(:final folder) => folder,
+    ChatListScope$Filter() => ChatFolder.main,
+  };
 
   /// Shows [folder]; a folder already shown changes nothing.
-  void showFolder(ChatFolder folder) {
-    if (_$disposed || folder == _$folder) return;
-    _$folder = folder;
-    _notify(_$folderListeners, folder);
+  void showFolder(ChatFolder folder) => showScope(ChatListScope.folder(folder));
+
+  /// Shows [scope]; the scope already shown changes nothing. The folder
+  /// listeners hear it too when [folder] changes.
+  void showScope(ChatListScope scope) {
+    if (_$disposed || scope == _$scope) return;
+    final before = folder;
+    _$scope = scope;
+    _notify(_$scopeListeners, scope);
+    if (folder != before) _notify(_$folderListeners, folder);
   }
+
+  /// Hears each change of [scope].
+  void addScopeListener(ValueChanged<ChatListScope> listener) =>
+      _add(_$scopeListeners, listener);
+
+  /// Stops [listener] hearing [scope].
+  void removeScopeListener(ValueChanged<ChatListScope> listener) =>
+      _$scopeListeners.remove(listener);
 
   // --- Opening --------------------------------------------------------------
 
@@ -504,9 +545,11 @@ final class ChatListController {
     action: swipeActionUnder(policy, filters: filters),
     place:
         place ??
-        switch (_$folder) {
-          ChatFolder.archive => ChatSwipePlace.archive,
-          _ => ChatSwipePlace.main,
+        switch (_$scope) {
+          ChatListScope$Filter() => ChatSwipePlace.filter,
+          ChatListScope$Folder(folder: ChatFolder.archive) =>
+            ChatSwipePlace.archive,
+          ChatListScope$Folder() => ChatSwipePlace.main,
         },
     filters: filters,
     policy: actionPolicy,
@@ -609,8 +652,11 @@ final class ChatListController {
   // --- Back -----------------------------------------------------------------
 
   /// What a back does now.
-  ChatListBackStep get backStep =>
-      selecting ? ChatListBackStep.endSelection : ChatListBackStep.leave;
+  ChatListBackStep get backStep => switch (_$scope) {
+    _ when selecting => ChatListBackStep.endSelection,
+    ChatListScope$Filter() => ChatListBackStep.allChats,
+    ChatListScope$Folder() => ChatListBackStep.leave,
+  };
 
   /// Takes a back: carries out [backStep] and answers whether the list
   /// took it (false: the page's to handle).
@@ -619,6 +665,9 @@ final class ChatListController {
     switch (backStep) {
       case ChatListBackStep.endSelection:
         clearSelection();
+        return true;
+      case ChatListBackStep.allChats:
+        showScope(ChatListScope.main);
         return true;
       case ChatListBackStep.leave:
         return false;
@@ -737,6 +786,7 @@ final class ChatListController {
     _$disposed = true;
     _$openListeners.clear();
     _$folderListeners.clear();
+    _$scopeListeners.clear();
     _$selectionListeners.clear();
     _$jumpListeners.clear();
     _$topListeners.clear();

@@ -294,6 +294,18 @@ final class ChatFilters {
   /// Their ids, in order.
   List<ChatFilterId> get ids => [for (final filter in all) filter.id];
 
+  /// The id a new filter takes: the lowest from 2 that no filter has (0 and
+  /// 1 stay free for "All chats" and the archive, should a server number
+  /// them).
+  ChatFilterId get nextId {
+    final taken = {for (final filter in all) filter.id.value};
+    var id = 2;
+    while (taken.contains(id)) {
+      id++;
+    }
+    return ChatFilterId(id);
+  }
+
   /// The filter [id], or null.
   ChatFilter? byId(ChatFilterId id) {
     for (final filter in all) {
