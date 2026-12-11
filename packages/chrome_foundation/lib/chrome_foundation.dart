@@ -84,6 +84,7 @@ export 'src/motion/chrome_presence_timing.dart';
 export 'src/motion/chrome_sheet_timing.dart';
 export 'src/motion/chrome_source_spring_timing.dart';
 export 'src/motion/chrome_spinner.dart';
+export 'src/motion/chrome_swipe_timing.dart';
 export 'src/motion/chrome_tap_timing.dart';
 export 'src/motion/chrome_text_roll_timing.dart';
 export 'src/motion/glass_menu_motion.dart';

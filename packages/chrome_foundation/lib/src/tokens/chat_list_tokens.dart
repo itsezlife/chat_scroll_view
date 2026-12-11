@@ -45,6 +45,10 @@ final class ChatListTokens {
     this.activity = defaultActivity,
     this.onlineDot = defaultOnlineDot,
     Color? onlineRing,
+    this.swipe = defaultSwipe,
+    this.swipeReveal = defaultSwipeReveal,
+    this.swipeDelete = defaultSwipeDelete,
+    this.onSwipe = const Color(0xFFFFFFFF),
   }) : onlineRing = onlineRing ?? background,
        avatarTops = List.unmodifiable(avatarTops),
        avatarBottoms = List.unmodifiable(avatarBottoms) {
@@ -89,6 +93,8 @@ final class ChatListTokens {
           selectedCheck: palette.accent,
           onSelectedCheck: palette.onAccent,
           activity: palette.accent,
+          swipe: palette.accent,
+          swipeDelete: palette.destructive,
         );
 
   /// The day colours of the Android chat list.
@@ -242,6 +248,31 @@ final class ChatListTokens {
   /// The bottom of the saved chat's avatar gradient.
   final Color savedAvatarBottom;
 
+  /// Under a row swiped aside: the fill of its swipe action (archive, pin,
+  /// read, mute, hide the archive), and the reveal past the threshold of
+  /// the archive's own rows (unarchive, pin the archive).
+  final Color swipe;
+
+  /// Under a row swiped aside: the reveal past the threshold of [swipe]'s
+  /// actions, and the fill of the archive's own rows.
+  final Color swipeReveal;
+
+  /// Under a row swiped aside: the fill of a delete.
+  final Color swipeDelete;
+
+  /// The swipe action's glyph and words over [swipe], [swipeReveal] and
+  /// [swipeDelete].
+  final Color onSwipe;
+
+  /// The swipe fill by default: the day blue.
+  static const Color defaultSwipe = Color(0xFF229AF0);
+
+  /// The swipe reveal by default: grey blue, on every palette.
+  static const Color defaultSwipeReveal = Color(0xFF9FAAB3);
+
+  /// The delete's swipe fill by default: red.
+  static const Color defaultSwipeDelete = Color(0xFFE56555);
+
   /// The saved chat's gradient on every palette by default: light blue at
   /// the top.
   static const Color defaultSavedAvatarTop = Color(0xFF69BDF9);
@@ -288,6 +319,10 @@ final class ChatListTokens {
     Color? activity,
     Color? onlineDot,
     Color? onlineRing,
+    Color? swipe,
+    Color? swipeReveal,
+    Color? swipeDelete,
+    Color? onSwipe,
   }) => ChatListTokens(
     background: background ?? this.background,
     title: title ?? this.title,
@@ -319,6 +354,10 @@ final class ChatListTokens {
     activity: activity ?? this.activity,
     onlineDot: onlineDot ?? this.onlineDot,
     onlineRing: onlineRing ?? this.onlineRing,
+    swipe: swipe ?? this.swipe,
+    swipeReveal: swipeReveal ?? this.swipeReveal,
+    swipeDelete: swipeDelete ?? this.swipeDelete,
+    onSwipe: onSwipe ?? this.onSwipe,
   );
 
   /// Interpolates every field between [a] and [b]; the avatar gradients
@@ -361,6 +400,10 @@ final class ChatListTokens {
       activity: c(a.activity, b.activity),
       onlineDot: c(a.onlineDot, b.onlineDot),
       onlineRing: c(a.onlineRing, b.onlineRing),
+      swipe: c(a.swipe, b.swipe),
+      swipeReveal: c(a.swipeReveal, b.swipeReveal),
+      swipeDelete: c(a.swipeDelete, b.swipeDelete),
+      onSwipe: c(a.onSwipe, b.onSwipe),
     );
   }
 
@@ -395,6 +438,10 @@ final class ChatListTokens {
     activity,
     onlineDot,
     onlineRing,
+    swipe,
+    swipeReveal,
+    swipeDelete,
+    onSwipe,
   ];
 
   @override

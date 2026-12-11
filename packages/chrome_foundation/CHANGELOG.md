@@ -6,6 +6,20 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (chat list swipe)
+
+- `ChatListTokens.swipe`, `swipeReveal`, `swipeDelete`, `onSwipe`: the
+  fills under a chat list row swiped aside (day `0xFF229AF0`,
+  `0xFF9FAAB3`, `0xFFE56555`, white; at night the accent and the
+  destructive colour).
+- `ChatListSwipeStrings` (`ChatListStrings.swipe`, required): the words
+  under a swiped row (archive, unarchive, pin, unpin, read, unread, mute,
+  unmute, delete, hide and pin the archive). Hosts building
+  `ChatListStrings` add them.
+- `ChromeSwipeTiming` (spring back 200 ms, fly out 120 ms, the reveal
+  300 ms accelerating, the bounce 170 ms, the corners 150 ms, the
+  fly-out's hold), `AccelerateCurve`, and `ChromeHaptics.threshold`.
+
 ### Added (presence)
 
 - `PresenceStrings` (`ChromeStrings.presence`,
