@@ -38,8 +38,12 @@ class ChatPresenceSubtitle extends StatefulWidget {
     this.fallback,
     this.motion = StatusLineMotion.android,
     this.style,
+    this.now = DateTime.now,
     super.key,
   });
+
+  /// The present, for the status line's form.
+  final DateTime Function() now;
 
   /// The account's presence; null for none.
   final Presence? presence;
@@ -159,7 +163,7 @@ class _ChatPresenceSubtitleState extends State<ChatPresenceSubtitle> {
       case (ChatKind.direct, final peer?):
         final line = StatusLine.of(
           presence.statusOf(peer).value,
-          now: DateTime.now(),
+          now: widget.now(),
           serverOffset: presence.serverOffset,
         );
         final use24h = MediaQuery.alwaysUse24HourFormatOf(context);
@@ -191,7 +195,7 @@ class _ChatPresenceSubtitleState extends State<ChatPresenceSubtitle> {
     _$next?.cancel();
     _$next = null;
     if (at == null) return;
-    final wait = at.difference(DateTime.now());
+    final wait = at.difference(widget.now());
     _$next = Timer(
       wait.isNegative ? Duration.zero : wait + const Duration(seconds: 1),
       _changed,

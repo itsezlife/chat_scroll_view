@@ -295,6 +295,9 @@ import 'features/chat_list/chat_read_on_visible_test.dart'
 import 'features/logs/diagnostics_journal_test.dart'
     as diagnostics_journal_test;
 import 'features/logs/journal_page_test.dart' as journal_page_test;
+import 'features/presence/backend_presence_source_test.dart'
+    as backend_presence_source_test;
+import 'features/presence/demo_presence_test.dart' as demo_presence_test;
 import 'features/streaming/streaming_screen_test.dart' as streaming_screen_test;
 import 'flicker/gif_return_test.dart' as flicker_gif_return_test;
 import 'flicker/hidden_panel_textures_test.dart'
@@ -436,6 +439,11 @@ void main() {
     diagnostics_journal_test.main,
   );
   group('features/logs/journal_page_test.dart', journal_page_test.main);
+  group(
+    'features/presence/backend_presence_source_test.dart',
+    backend_presence_source_test.main,
+  );
+  group('features/presence/demo_presence_test.dart', demo_presence_test.main);
   group('flicker/gif_return_test.dart', flicker_gif_return_test.main);
   group(
     'flicker/hidden_panel_textures_test.dart',

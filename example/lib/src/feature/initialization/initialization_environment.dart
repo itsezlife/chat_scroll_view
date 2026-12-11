@@ -57,6 +57,7 @@ final class InitializationEnvironment {
     this.outboxTransfers,
     this.peerReadDelay = DemoChatServer.peerReadDelay,
     this.accountSync = true,
+    this.presence = true,
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,
     this.mediaLibrary,
@@ -150,6 +151,13 @@ final class InitializationEnvironment {
   /// directly and the connection acts its catch-up, as before account
   /// sync; a test that does not exercise sync leaves it off.
   final bool accountSync;
+
+  /// Whether presence runs beside account sync: the peers' send actions
+  /// and statuses, the device's own heartbeat. Off, the chat header keeps
+  /// its fixed subtitle and the rows show no typing or dot; a test that
+  /// does not exercise presence leaves it off, so no status timer (an
+  /// online peer's grant) outlives it.
+  final bool presence;
 
   /// Makes the media saver over the engine's tracked transfers (none when
   /// [outboxTransfers] stands in for the engine).

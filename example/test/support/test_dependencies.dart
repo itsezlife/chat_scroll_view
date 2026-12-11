@@ -37,6 +37,9 @@ import 'package:mpx_library/testing.dart';
 /// handle, and no render isolate in the many tests that do not draw
 /// stickers.
 ///
+/// Presence is off unless [presence] says so: an online peer's grant is a
+/// timer that would outlive the test.
+///
 /// Account sync is off unless [accountSync] says so: the demo chats hear the
 /// server's deliveries directly, and no sync engine runs behind a test that
 /// does not exercise it.
@@ -68,9 +71,11 @@ InitializationEnvironment testEnvironment({
   bool diskCache = true,
   GlyphCacheStore? glyphCache,
   bool accountSync = false,
+  bool presence = false,
   Future<void> Function()? firstFrame,
 }) => InitializationEnvironment(
   accountSync: accountSync,
+  presence: presence,
   // No frame of the app is pumped: the work for after it runs at once,
   // unless a test holds it.
   firstFrame: firstFrame,

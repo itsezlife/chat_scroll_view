@@ -1038,6 +1038,12 @@ Future<AccountSync> _demoSync(
     ),
     (sync) => sync.dispose(),
   );
+  if (!context.environment.presence) {
+    dependencies
+      ..presence = null
+      ..demoPresence = null;
+    return sync;
+  }
   // The demo's presence: its peers type before they post, come and go as
   // the debug sheet drives them, and see the user as the privacy says.
   final presence = context.teardowns.own(
@@ -1165,6 +1171,10 @@ Future<AccountSync> _backendSync(
   context.teardowns.add(dependencies.connection.followLink(source.live));
   // Presence over the user's private broadcast channel and RPCs.
   dependencies.demoPresence = null;
+  if (!context.environment.presence) {
+    dependencies.presence = null;
+    return sync;
+  }
   final presence = BackendPresenceSource(
     transport: transport,
     session: session,
