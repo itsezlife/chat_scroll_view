@@ -7,6 +7,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatScrollTheme,
         ChatMessageThemeData,
         MessageRunLayout;
+import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
@@ -17,10 +18,14 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.
 import 'package:chat_scroll_view_example/src/features/chat/widgets/notes_dialog.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/view/journal_page.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_access.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/features/presence/last_seen_privacy.dart';
+import 'package:chat_scroll_view_example/src/features/settings/widgets/notification_settings_section.dart';
 import 'package:chat_scroll_view_example/src/features/settings/widgets/settings_rows.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart' show RichClipboard;
+import 'package:content_model/content_model.dart'
+    show NotificationPolicy, RichClipboard;
 import 'package:flutter/material.dart' show Icons, Material, MaterialType;
 import 'package:flutter/widgets.dart';
 
@@ -39,8 +44,20 @@ class SettingsPage extends StatefulWidget {
     this.journal,
     this.clearMessageCache,
     this.lastSeen,
+    this.notificationSettings,
+    this.notificationAccess,
+    this.notificationPolicy,
     super.key,
   });
+
+  /// The notification settings; no notification sections when null.
+  final NotificationSettingsStore? notificationSettings;
+
+  /// The notification permission, for its row; none when null.
+  final NotificationAccessPort? notificationAccess;
+
+  /// Which notification rows apply; the platform's when null.
+  final NotificationPolicy? notificationPolicy;
 
   /// Key of the "Last seen & online" choice of [privacy].
   static ValueKey<String> lastSeenKey(LastSeenPrivacy privacy) =>
@@ -105,6 +122,8 @@ class SettingsPage extends StatefulWidget {
     DiagnosticsJournal? journal,
     Future<void> Function()? clearMessageCache,
     LastSeenPrivacySetting? lastSeen,
+    NotificationSettingsStore? notificationSettings,
+    NotificationAccessPort? notificationAccess,
   }) => ChatPageRoute<void>(
     settings: const RouteSettings(name: 'settings'),
     builder: (context) => SettingsPage(
@@ -114,6 +133,8 @@ class SettingsPage extends StatefulWidget {
       journal: journal,
       clearMessageCache: clearMessageCache,
       lastSeen: lastSeen,
+      notificationSettings: notificationSettings,
+      notificationAccess: notificationAccess,
     ),
   );
 
@@ -164,6 +185,14 @@ class _SettingsPageState extends State<SettingsPage> {
                     _messagesSection(),
                     if (widget.lastSeen case final lastSeen?)
                       _privacySection(lastSeen),
+                    if (widget.notificationSettings case final store?)
+                      NotificationSettingsSections(
+                        store: store,
+                        policy:
+                            widget.notificationPolicy ??
+                            AppPlatformPolicy.current().notificationPolicy,
+                        access: widget.notificationAccess,
+                      ),
                     _demosSection(),
                     if (widget.journal != null ||
                         widget.clearMessageCache != null)

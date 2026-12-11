@@ -188,6 +188,22 @@ void main() {
         _row('reaction', {'emoji': 'x'}),
         const SyncUpdate.unknown('reaction'),
       ),
+      'notify_settings': (
+        {
+          ..._row('notify_settings', {
+            'settings': {
+              'direct': {'muted_until': null, 'preview': true},
+              'group': {'muted_until': null, 'preview': false},
+              'channel': {'muted_until': null, 'preview': true},
+            },
+          }),
+          'chat_id': null,
+          'message_id': null,
+        },
+        const SyncUpdate.notifySettings(
+          AccountNotifySettings(group: KindNotifySettings(preview: false)),
+        ),
+      ),
     };
     for (final MapEntry(key: name, value: (row, expected)) in cases.entries) {
       test(name, () => expect(updateOf(row), expected));

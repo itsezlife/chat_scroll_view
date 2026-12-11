@@ -95,6 +95,7 @@ const _steps = [
   'Open the outbox',
   'Follow the connection',
   'Sync the account',
+  'Show the notifications',
   'Open the asset cache',
   'Follow the pause policies',
   'Load the emoji catalogue',

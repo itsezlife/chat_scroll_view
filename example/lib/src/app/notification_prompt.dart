@@ -1,38 +1,45 @@
 import 'dart:convert';
 
+import 'package:chat_scroll_view_example/src/features/notifications/notification_access.dart';
 import 'package:content_model/content_model.dart';
 import 'package:l/l.dart';
 import 'package:meta/meta.dart';
-import 'package:mpx_transfer/mpx_transfer.dart';
 
-/// When the app asks for the notification permission the transfer
-/// envelope's notification needs (Android 13 and later), and what follows a
-/// refusal.
+/// When the app asks for the notification permission (the message notices
+/// and, on Android 13 and later, the transfer envelope's notification: one
+/// permission there), and what follows a refusal.
 ///
-/// [run] is called when the first screen shows, once per process:
+/// [run] is called when the chat list first shows, once per process:
 ///
-/// 1. Nothing when the notification already shows
-///    (`TransferNotificationAccess.shows`), or while an earlier refusal's
-///    wait runs.
+/// 1. Nothing when notifications already show
+///    ([NotificationAccess.shows]), or while an earlier refusal's wait
+///    runs.
 /// 2. The system's prompt while it can still ask.
-/// 3. Refused (or refused for good earlier), the host's explanation
-///    (`explain`): confirmed, it asks the system once more, or opens the
-///    notification settings when the prompt no longer asks.
+/// 3. With [explainsRefusals] (Android), refused (or refused for good
+///    earlier), the host's explanation (`explain`): confirmed, it asks the
+///    system once more, or opens the notification settings when the prompt
+///    no longer asks. Without it (iOS, macOS: the system asks once and
+///    never again), a refusal ends it.
 /// 4. A refusal that stands waits a day before the next launch asks, then
 ///    3, 7 and 30 days, and 30 from then on ([waits]).
 ///
 /// Sending never depends on it: without the permission the envelope still
 /// holds the process, its notification hidden.
 final class NotificationPrompt {
-  /// A prompt for [envelope]'s notification, its waits kept in [store],
-  /// reading the time from [now].
+  /// A prompt over [access], its waits kept in [store], reading the time
+  /// from [now].
   NotificationPrompt({
-    required TransferEnvelope envelope,
+    required NotificationAccessPort access,
     required KeyValueStore store,
+    this.explainsRefusals = true,
     DateTime Function() now = DateTime.now,
-  }) : _envelope = envelope,
+  }) : _access = access,
        _store = store,
        _now = now;
+
+  /// Whether a refusal is followed by the host's explanation and a second
+  /// ask (Android); false where the system asks only once.
+  final bool explainsRefusals;
 
   /// The store namespace of the prompt's schedule.
   static const String namespace = 'notification_prompt';
@@ -51,42 +58,46 @@ final class NotificationPrompt {
   static const NotificationPromptScheduleCodec _codec =
       NotificationPromptScheduleCodec();
 
-  final TransferEnvelope _envelope;
+  final NotificationAccessPort _access;
   final KeyValueStore _store;
   final DateTime Function() _now;
 
   // One run per prompt: a screen built again asks nothing more.
-  Future<TransferNotificationAccess>? _$run;
+  Future<NotificationAccess>? _$run;
 
   /// Runs the prompt once (see [NotificationPrompt]); a later call answers
   /// the first one's access. [explain] shows the host's explanation for the
   /// access a refusal left and answers whether the user confirmed it.
-  Future<TransferNotificationAccess> run({
-    required Future<bool> Function(TransferNotificationAccess access) explain,
+  Future<NotificationAccess> run({
+    required Future<bool> Function(NotificationAccess access) explain,
   }) => _$run ??= _run(explain);
 
-  Future<TransferNotificationAccess> _run(
-    Future<bool> Function(TransferNotificationAccess access) explain,
+  Future<NotificationAccess> _run(
+    Future<bool> Function(NotificationAccess access) explain,
   ) async {
-    var access = await _envelope.notificationAccess();
+    var access = await _access.access();
     if (access.shows) return access;
     final schedule = await _schedule();
     if (schedule.askAfter case final after? when _now().isBefore(after)) {
       l.i('[notifications] ${access.name}, asked again after $after');
       return access;
     }
-    if (access == TransferNotificationAccess.askable) {
-      access = await _envelope.requestNotificationAccess();
+    if (access == NotificationAccess.askable) {
+      access = await _access.request();
       if (access.shows) return _granted(access);
+    }
+    if (!explainsRefusals) {
+      await _askLater(schedule);
+      return access;
     }
     final confirmed = await explain(access);
     switch ((confirmed, access)) {
-      case (true, TransferNotificationAccess.blocked):
+      case (true, NotificationAccess.blocked):
         l.i('[notifications] blocked: the settings opened');
-        await _envelope.openNotificationSettings();
+        await _access.openSettings();
         return access;
       case (true, _):
-        access = await _envelope.requestNotificationAccess();
+        access = await _access.request();
         if (access.shows) return _granted(access);
       case (false, _):
         break;
@@ -95,9 +106,7 @@ final class NotificationPrompt {
     return access;
   }
 
-  Future<TransferNotificationAccess> _granted(
-    TransferNotificationAccess access,
-  ) async {
+  Future<NotificationAccess> _granted(NotificationAccess access) async {
     await _store.remove(namespace, _scheduleKey);
     return access;
   }

@@ -98,6 +98,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/side_controls
 import 'package:chat_scroll_view_example/src/features/chat/widgets/unread_separator.dart';
 import 'package:chat_scroll_view_example/src/features/logs/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/features/logs/view/journal_page.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notifications_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/presence/chat_presence_feed.dart';
 import 'package:chat_scroll_view_example/src/features/presence/chat_presence_subtitle.dart';
 import 'package:chat_scroll_view_example/src/features/presence/demo_presence.dart';
@@ -754,6 +755,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _readGate
       ..previewing = preview
       ..routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    _reportVisible();
     if (_previewing.value != previewing) {
       _previewing.value = previewing;
       // No message selection in a preview: the span gesture finds no row.
@@ -798,6 +800,20 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   // preview expanded): what shows now is seen.
   void _onReadGateChanged() {
     if (_readGate.value) _onPillBaselineChanged();
+    _reportVisible();
+  }
+
+  // The chat being read is the one no notice shows for: told to the
+  // account's notifications as the gate opens and closes.
+  void _reportVisible() {
+    final visible = widget.dependencies.notifications?.visibleChat;
+    if (visible == null) return;
+    final chat = CachedChatId(widget.chatId);
+    if (_readGate.value) {
+      visible.shown(chat);
+    } else {
+      visible.hidden(chat);
+    }
   }
 
   void _onSelectionInteraction(ChatSelectionInteraction interaction) {
@@ -1205,6 +1221,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _outboxChat?.flushActions();
     }
     _pillLastSeenBaseline.dispose();
+    widget.dependencies.notifications?.visibleChat.hidden(
+      CachedChatId(widget.chatId),
+    );
     _readGate
       ..removeListener(_onReadGateChanged)
       ..dispose();
@@ -2825,6 +2844,26 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               'slow mode.',
           open: () =>
               CapabilitiesSwitcherSheet.show(context, switcher: _switcher),
+        ),
+      if ((dependencies.notifications, dependencies.accountSync?.log) case (
+        final notifications?,
+        final log?,
+      ))
+        ChatDebugTool(
+          id: ChatDebugToolId.notifications,
+          icon: Icons.notifications_none_outlined,
+          title: 'Notifications',
+          description:
+              'A peer writes in 5 s, a read or delete on another device, a '
+              'mute elsewhere, a mention in a muted chat, a simulated push; '
+              'the notices on show.',
+          open: () => NotificationsDebugSheet.show(
+            context,
+            notifications: notifications,
+            log: log,
+            server: dependencies.outbox.server,
+            chatId: widget.chatId,
+          ),
         ),
       if (dependencies.saveDebug case final saveDebug?)
         ChatDebugTool(

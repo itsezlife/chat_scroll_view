@@ -24,6 +24,10 @@ import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actio
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/account_notifications.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/chat_open_requests.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_access.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/features/presence/account_presence.dart';
 import 'package:chat_scroll_view_example/src/features/presence/demo_presence.dart';
 import 'package:chat_scroll_view_example/src/features/presence/last_seen_privacy.dart';
@@ -324,11 +328,30 @@ class Dependencies {
   /// panel's switches; null when the environment gave the outbox a fake.
   late final DemoUploadTransport? uploadTransport;
 
-  /// The ask for the notification permission the transfer envelope's
-  /// notification needs, run when the first screen shows
-  /// (`NotificationPromptGate`); null without an envelope (desktop, the
-  /// web, a fake outbox).
+  /// The ask for the notification permission (the message notices', and
+  /// on Android the transfer envelope's too), run when the chat list first
+  /// shows (`NotificationPromptGate`); null where nothing is asked at the
+  /// start (a desktop without a permission, the web, a test).
   late final NotificationPrompt? notificationPrompt;
+
+  // --- Notifications ---
+
+  /// The notification permission as the platform asks for it: the
+  /// settings' row and the web's suggestion row ask through it; null where
+  /// there is none to ask.
+  late final NotificationAccessPort? notificationAccess;
+
+  /// Chats a tapped notification or banner opens; the chat list opens
+  /// them as a row does.
+  final ChatOpenRequests chatOpens = ChatOpenRequests();
+
+  /// The notification settings (per kind of chat on the server, in-app and
+  /// badge on the device); null without account sync.
+  late final NotificationSettingsStore? notificationSettings;
+
+  /// The account's message notifications beside [accountSync]: the board,
+  /// the banner, the chat being read; null without account sync.
+  late final AccountNotifications? notifications;
 
   /// The one media saver: the chat's menus, the viewer and the debug panel
   /// save through it.

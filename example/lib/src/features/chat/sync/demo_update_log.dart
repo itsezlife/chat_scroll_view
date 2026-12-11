@@ -4,6 +4,7 @@ import 'dart:convert';
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_message_preview.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notify_settings_codec.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' as foundation;
 import 'package:l/l.dart';
@@ -120,7 +121,9 @@ final class DemoUpdateLog implements SyncSource {
     required Set<String> left,
     required Map<String, int> cleared,
     required Map<String, ChatDraft> drafts,
+    required AccountNotifySettings notifySettings,
   }) : _server = server,
+       _$notifySettings = notifySettings,
        _$pinned = pinned,
        _$muted = muted,
        _$markedUnread = markedUnread,
@@ -166,6 +169,7 @@ final class DemoUpdateLog implements SyncSource {
     var archived = <String>{};
     var left = <String>{};
     var cleared = <String, int>{};
+    var notifySettings = AccountNotifySettings.standard;
     if (store != null) {
       if (await store.read(namespace, _stateKey) case StoredValue(
         version: _stateVersion,
@@ -205,6 +209,14 @@ final class DemoUpdateLog implements SyncSource {
                   if (value case final int id) key: id,
               };
             }
+            // Kept since the notification settings: absent before.
+            if (state case {'notify': final Map<String, Object?> kept}) {
+              try {
+                notifySettings = const NotifySettingsCodec().decode(kept);
+              } on FormatException catch (error) {
+                l.w('The demo notification settings did not decode: $error');
+              }
+            }
           case _:
             l.w('The demo update log state did not decode; starting over');
         }
@@ -227,6 +239,7 @@ final class DemoUpdateLog implements SyncSource {
       left: left,
       cleared: cleared,
       drafts: {...drafts},
+      notifySettings: notifySettings,
     );
   }
 
@@ -270,6 +283,10 @@ final class DemoUpdateLog implements SyncSource {
   /// themselves): the chat is out of the list until one newer comes.
   final Map<String, int> _$cleared;
   final Map<String, ChatDraft> _$drafts;
+  AccountNotifySettings _$notifySettings;
+
+  /// The chat whose next peer message mentions the user ([postPeer]).
+  String? _$mentionNext;
   final List<_Listener> _$listeners = [];
   bool _$lost = false;
   late bool _$feedUp;
@@ -317,12 +334,37 @@ final class DemoUpdateLog implements SyncSource {
   // --- Writing the log ----------------------------------------------------------
 
   /// A peer posts [body] to [chatId], opening the chat on the server first
-  /// when it is not open yet (its counter after the shipped history).
-  DemoServerMessage postPeer(String chatId, {required String body}) {
+  /// when it is not open yet (its counter after the shipped history); with
+  /// [mention] the message mentions the user (it notifies in a muted chat).
+  DemoServerMessage postPeer(
+    String chatId, {
+    required String body,
+    bool mention = false,
+  }) {
     if (!_server.isOpen(chatId)) {
       _server.open(chatId, nextId: _shippedOf(chatId));
     }
-    return _server.postPeer(chatId, body: body);
+    _$mentionNext = mention ? chatId : null;
+    try {
+      return _server.postPeer(chatId, body: body);
+    } finally {
+      _$mentionNext = null;
+    }
+  }
+
+  // --- The account's notification settings ------------------------------------
+
+  /// The account's notification settings per kind of chat, as the server
+  /// keeps them.
+  AccountNotifySettings get notifySettings => _$notifySettings;
+
+  /// Keeps [settings] and, when they changed, logs them for every device
+  /// (the `notify_settings` update).
+  void setNotifySettings(AccountNotifySettings settings) {
+    if (settings == _$notifySettings) return;
+    _$notifySettings = settings;
+    _persist();
+    _append(SyncUpdate.notifySettings(settings));
   }
 
   int _shippedOf(String chatId) => _chats[chatId]?.shippedCount ?? 0;
@@ -556,6 +598,7 @@ final class DemoUpdateLog implements SyncSource {
       preview: _previewOf(message),
       outgoing: outgoing,
       clientMessageId: outgoing ? message.clientMessageId : null,
+      mentionsMe: !outgoing && _$mentionNext == chatId,
       unreadCount: _unreadOf(chatId),
     );
   }
@@ -613,6 +656,7 @@ final class DemoUpdateLog implements SyncSource {
         'archived': [..._$archived],
         'left': [..._$left],
         'cleared': _$cleared,
+        'notify': const NotifySettingsCodec().encode(_$notifySettings),
       }),
       version: _stateVersion,
     );

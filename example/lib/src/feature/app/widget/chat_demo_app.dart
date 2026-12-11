@@ -32,10 +32,11 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/unread_separa
 import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
-import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope;
+import 'package:chat_ui/chat_ui.dart' show ChatIdentityScope, InAppNoticeHost;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show BackdropSnapshotSource, GlassSource, SurfaceKeyboardObserver;
 import 'package:content_model/content_model.dart' show CachedChatId;
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:mpx_ui/mpx_ui.dart'
     show ViewerBackdropScope, ViewerBackdropZoom;
@@ -159,10 +160,12 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         scales: const [1, GlassSource.captureScale],
         child: AppChrome(
           dependencies: _dependencies,
-          child: DemoWallpaperScope(
-            wallpaper: DemoWallpaper.configured,
-            artwork: _dependencies.wallpaperArtwork,
-            child: DemoMarkdownTheme(child: DemoChatTheme(child: child!)),
+          child: _inAppNotices(
+            DemoWallpaperScope(
+              wallpaper: DemoWallpaper.configured,
+              artwork: _dependencies.wallpaperArtwork,
+              child: DemoMarkdownTheme(child: DemoChatTheme(child: child!)),
+            ),
           ),
         ),
       );
@@ -188,7 +191,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
     debugShowCheckedModeBanner: false,
     showPerformanceOverlay: false,
     // The first screen asks for the notification permission once it
-    // shows, as the chat list does in a product.
+    // shows, as the chat list does in a product (iOS and macOS once).
     home: NotificationPromptGate(
       prompt: _dependencies.notificationPrompt,
       child: switch (widget.start) {
@@ -212,6 +215,12 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           // One peek at a time across the app, under its one blur
           // setting: the panel's content preview and the chat preview.
           peeks: _dependencies.previews,
+          // A tapped notification or banner opens its chat as a row does.
+          opens: _dependencies.chatOpens,
+          // The browser asks for its permission only from a click.
+          notificationSuggestion: kIsWeb
+              ? _dependencies.notificationAccess
+              : null,
           connection: _dependencies.connection.status,
           settings: () => SettingsPage.route(
             lastSeen: _dependencies.lastSeen,
@@ -222,6 +231,8 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             // The whole account cache goes together: messages, chat list
             // and sync state.
             clearMessageCache: DriftSyncStore(_dependencies.database).reset,
+            notificationSettings: _dependencies.notificationSettings,
+            notificationAccess: _dependencies.notificationAccess,
           ),
           chat: (context, entry) => _chat(
             context,
@@ -234,6 +245,17 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
       },
     ),
   );
+
+  // The in-app notice banner above the navigator: a window-level notice of
+  // no route, inside the top inset, over every page.
+  Widget _inAppNotices(Widget child) => switch (_dependencies.notifications) {
+    final notifications? => InAppNoticeHost(
+      controller: notifications.banner,
+      form: notifications.policy.titleForm,
+      child: child,
+    ),
+    null => child,
+  };
 
   // The chat opened straight away (`START_AT=chat`): the backend's demo
   // chat under its account sync id, else the demo's own.

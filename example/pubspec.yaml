@@ -157,6 +157,14 @@ dependencies:
   freezed_annotation: ^3.1.0
   # The backend's account sync answers decoded into DTOs (json_serializable).
   json_annotation: ^4.12.0
+  # The message notifications on a device and a desktop: conversations,
+  # channels, actions, launch details (lib/src/features/notifications).
+  flutter_local_notifications: ^22.3.3
+  # The app's badge on iOS and macOS (the plugin above sets it only with a
+  # notification).
+  app_badge_plus: ^1.4.0
+  # The browser's Notification and app badge, for the web's notices.
+  web: ^1.1.1
 
 dev_dependencies:
   # Golden baselines are the CI runner's: compared and regenerated there only.
