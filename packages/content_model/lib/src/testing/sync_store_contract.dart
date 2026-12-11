@@ -150,6 +150,9 @@ abstract final class SyncStoreContract {
               date: DateTime.fromMicrosecondsSinceEpoch(7654321),
             ),
             muted: true,
+            // Not what a channel carries either; round-tripped.
+            contact: true,
+            bot: true,
           );
           await store.apply(SyncApplication(state: state(1), chats: [full]));
 
@@ -216,6 +219,53 @@ abstract final class SyncStoreContract {
         expect(await store.readChats(), [summary(b)]);
       });
 
+      ChatFilters filters() => ChatFilters([
+        ChatFilter(
+          id: const ChatFilterId(2),
+          title: 'Ünï \u{1F44D}',
+          kinds: ChatFilterKinds.contacts | ChatFilterKinds.bots,
+          excludeMuted: true,
+          excludeRead: true,
+          excludeArchived: true,
+          always: const [a],
+          never: const [b],
+          pinned: const [c, a],
+        ),
+        ChatFilter(id: const ChatFilterId(1), title: 'Second'),
+      ]);
+
+      test('starts with no filters', () async {
+        expect(await store.readFilters(), ChatFilters.empty);
+      });
+
+      test('keeps the filters whole and in order', () async {
+        await store.apply(SyncApplication(state: state(1), filters: filters()));
+
+        expect(await store.readFilters(), filters());
+      });
+
+      test(
+        'a write without filters keeps them; one with replaces them',
+        () async {
+          await store.apply(
+            SyncApplication(state: state(1), filters: filters()),
+          );
+          await store.apply(
+            SyncApplication(state: state(2), chats: [summary(a)]),
+          );
+          expect(await store.readFilters(), filters());
+
+          final one = ChatFilters([filters().all.last]);
+          await store.apply(SyncApplication(state: state(3), filters: one));
+          expect(await store.readFilters(), one);
+
+          await store.apply(
+            SyncApplication(state: state(4), filters: ChatFilters.empty),
+          );
+          expect(await store.readFilters(), ChatFilters.empty);
+        },
+      );
+
       test('reset drops the state, the chats and the messages', () async {
         await store.apply(
           SyncApplication(
@@ -224,6 +274,7 @@ abstract final class SyncStoreContract {
               a: [message(1)],
             },
             chats: [summary(a)],
+            filters: filters(),
           ),
         );
 
@@ -231,6 +282,7 @@ abstract final class SyncStoreContract {
 
         expect(await store.readState(), isNull);
         expect(await store.readChats(), isEmpty);
+        expect(await store.readFilters(), ChatFilters.empty);
         expect(await messageIds(a), isEmpty);
         expect(await store.messages.readChats(), isEmpty);
       });

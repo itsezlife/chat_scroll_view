@@ -63,6 +63,7 @@ export 'src/store/key_value_preference_store.dart';
 export 'src/store/key_value_recents_store.dart';
 export 'src/store/stored_content_library.dart';
 export 'src/sync/chat_deletion.dart';
+export 'src/sync/chat_filter.dart';
 export 'src/sync/chat_list.dart';
 export 'src/sync/chat_list_patch.dart';
 export 'src/sync/chat_mute.dart';

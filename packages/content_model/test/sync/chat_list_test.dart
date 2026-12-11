@@ -282,4 +282,40 @@ void main() {
       expect(h.list.value.single.topMessage?.id, 1);
     });
   });
+
+  test('reads the stored filters, then follows the engine\'s', () {
+    fakeAsync((async) {
+      final h = _H(async);
+      final stored = ChatFilters([
+        ChatFilter(id: const ChatFilterId(1), title: 'Stored'),
+      ]);
+      final heard = ChatFilters([
+        ChatFilter(id: const ChatFilterId(2), title: 'Heard'),
+      ]);
+      h.store.apply(
+        SyncApplication(
+          state: SyncState(pts: 0, date: _at(0)),
+          filters: stored,
+        ),
+      );
+      h.flush();
+      var changes = 0;
+      h.list.filters.addListener(() => changes++);
+
+      h.list.load();
+      h.flush();
+      expect(h.list.filters.value, stored);
+
+      h.engine.launched();
+      h.flush();
+      h.source.append([SyncUpdate.filters(heard)]);
+      h.flush();
+      expect(h.list.filters.value, heard);
+      expect(changes, 2);
+
+      h.source.append([SyncUpdate.filters(heard)]);
+      h.flush();
+      expect(changes, 2, reason: 'equal filters do not notify');
+    });
+  });
 }

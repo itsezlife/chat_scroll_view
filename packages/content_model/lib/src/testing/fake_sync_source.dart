@@ -58,6 +58,13 @@ final class FakeSyncSource implements SyncSource {
   /// The ids of every [chatsById] asked, oldest first.
   final List<Set<CachedChatId>> chatsByIdRequests = [];
 
+  /// How many times [filters] was asked.
+  int filtersRequests = 0;
+
+  /// The user's chat filters [filters] answers. Setting them writes no
+  /// log: append a [SyncUpdate.filters] for that.
+  ChatFilters userFilters = ChatFilters.empty;
+
   final List<({SyncUpdate update, int pts, DateTime date})> _$log = [];
   final Map<CachedChatId, ChatSummary> _$chats = {};
   final List<_Listener> _$listeners = [];
@@ -176,6 +183,13 @@ final class FakeSyncSource implements SyncSource {
     chatsByIdRequests.add(ids.toSet());
     await _request();
     return [for (final id in ids.toSet()) ?_$chats[id]];
+  }
+
+  @override
+  Future<ChatFilters> filters() async {
+    filtersRequests++;
+    await _request();
+    return userFilters;
   }
 
   @override
