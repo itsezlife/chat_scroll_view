@@ -1,6 +1,7 @@
-/// The archive in the app: the archive row once a chat is archived, the
-/// archive as a page of its own that closes when an unarchive empties it,
-/// the row's menu, and the hidden flag kept on the device.
+/// The archive in the app: the archive row over the demo's archived chats
+/// and the ones the user archives, the archive as a page of its own that
+/// closes when an unarchive empties it, the row's menu, and the hidden flag
+/// kept on the device.
 ///
 /// **Seam:** the app's own initialization with account sync on, the chat
 /// list screen it opens on, and the demo server's update log behind it.
@@ -89,10 +90,12 @@ void main() {
         await tester.tap(row(id));
         await _settle(tester);
       }
+      // The archive row's avatar draws the glyph too.
+      final before = chromeIcon(ChromeIconId.archive).evaluate().length;
       await tester.tap(find.byKey(ChatListScreen.actionKey('more')));
       await _settle(tester);
       // The menu's rows are chrome glyphs, never Material icons.
-      expect(chromeIcon(ChromeIconId.archive), findsOneWidget);
+      expect(chromeIcon(ChromeIconId.archive), findsNWidgets(before + 1));
       expect(
         find.byWidgetPredicate(
           (widget) =>
@@ -104,15 +107,19 @@ void main() {
       await _settle(tester);
     }
 
+    final seeded = [
+      for (final entry in ChatListScreen.archivedDemoEntries) entry.id,
+    ];
     final ids = [
-      ChatListScreen.demoEntries[6].id,
-      ChatListScreen.demoEntries[7].id,
+      ChatListScreen.demoEntries[0].id,
+      ChatListScreen.demoEntries[1].id,
     ];
 
     testWidgets('archived chats make the row; it opens the archive, which '
         'closes once unarchived, the Undo on the list', (tester) async {
       await pumpList(tester);
-      expect(find.byType(ChatListArchiveCell), findsNothing);
+      // The demo's archived chats.
+      expect(find.byType(ChatListArchiveCell), findsOneWidget);
       await archive(tester, ids);
       expect(find.byType(ChatListArchiveCell), findsOneWidget);
       expect(row(ids.first), findsNothing);
@@ -120,15 +127,19 @@ void main() {
       await tester.tap(find.byType(ChatListArchiveCell));
       await _settle(tester);
       expect(find.byKey(ChatListScreen.archiveBackKey), findsOneWidget);
-      expect(row(ids.first), findsOneWidget);
-      expect(row(ids.last), findsOneWidget);
+      final all = [...ids, ...seeded];
+      for (final id in all) {
+        expect(row(id), findsOneWidget);
+      }
       expectChromeText(tester, within: find.byType(ChatListScreen).last);
 
-      // Unarchive both: the archive empties and its page closes.
-      await tester.longPress(row(ids.first));
+      // Unarchive them all: the archive empties and its page closes.
+      await tester.longPress(row(all.first));
       await _settle(tester);
-      await tester.tap(row(ids.last));
-      await _settle(tester);
+      for (final id in all.skip(1)) {
+        await tester.tap(row(id));
+        await _settle(tester);
+      }
       await tester.tap(find.byKey(ChatListScreen.actionKey('more')).last);
       await _settle(tester);
       expect(chromeIcon(ChromeIconId.unarchive), findsOneWidget);
@@ -139,7 +150,7 @@ void main() {
       expect(row(ids.first), findsOneWidget);
       // The Undo is on the list.
       expect(
-        find.text(stringsOf(tester).actions.unarchived(2)),
+        find.text(stringsOf(tester).actions.unarchived(all.length)),
         findsOneWidget,
       );
     });
@@ -148,7 +159,6 @@ void main() {
       tester,
     ) async {
       await pumpList(tester);
-      await archive(tester, ids);
       await tester.longPress(find.byType(ChatListArchiveCell));
       await _settle(tester);
       final strings = stringsOf(tester).archive;

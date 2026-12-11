@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `ChatListSwipePreview`: a row held still part way aside over what its
+  swipe offer draws (the fill, the glyph, the words), for a setting that
+  picks the list's swipe action. No offer shows the row at rest.
+
 - The archive row follows `ChatListArchiveSummary`: it counts unread
   archived chats (grey, or in the mention style), shows no date, and bolds
   the unread chats' titles. `ChatListArchiveCell` takes the `summary` in

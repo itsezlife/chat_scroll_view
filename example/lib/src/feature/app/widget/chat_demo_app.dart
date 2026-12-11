@@ -198,6 +198,8 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           localChanges: _dependencies.accountSync?.localChanges,
           presence: _dependencies.presence?.chatList,
           archiveHidden: _dependencies.archiveHidden,
+          archiveHint: _dependencies.archiveHint,
+          swipeAction: _dependencies.swipeAction,
           unsentStatusOf: _dependencies.outbox.unsentStatusOf,
           unsentTops: () => _dependencies.outbox.unsentTops,
           unsentWasSent: _dependencies.outbox.lastUnsentWasSent,
@@ -218,6 +220,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             lastSeen: _dependencies.lastSeen,
             largeEmoji: _dependencies.largeEmoji,
             messageCorners: _dependencies.messageCorners,
+            swipeAction: _dependencies.swipeAction,
             clipboard: _dependencies.clipboard,
             journal: _dependencies.journal,
             // The whole account cache goes together: messages, chat list

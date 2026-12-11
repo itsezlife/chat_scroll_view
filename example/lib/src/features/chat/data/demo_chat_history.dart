@@ -58,6 +58,16 @@ final class DemoChatHistory {
         'perf-notes' => const DemoChatHistory(
           closing: ['p99 raster *under budget* on open, ||finally||'],
         ),
+        'weekly-digest' => const DemoChatHistory(
+          closing: ['Issue 42: **scroll physics**, from fling to settle'],
+        ),
+        'old-project' => const DemoChatHistory(
+          closing: ['Wrapping up, thanks everyone'],
+        ),
+        'linus' => const DemoChatHistory(
+          closing: ['Talk next week'],
+          closingSender: 'Linus',
+        ),
         _ => const DemoChatHistory(),
       };
 
