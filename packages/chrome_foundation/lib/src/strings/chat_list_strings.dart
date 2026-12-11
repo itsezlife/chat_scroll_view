@@ -18,6 +18,7 @@ final class ChatListStrings {
     required this.fullDate,
     required this.unread,
     required this.mentioned,
+    required this.reacted,
     required this.markedUnread,
     required this.pinned,
     required this.muted,
@@ -73,6 +74,10 @@ final class ChatListStrings {
 
   /// Spoken: an unread message mentions the user.
   final String mentioned;
+
+  /// Spoken: someone reacted to the user's messages since the chat was
+  /// last read.
+  final String reacted;
 
   /// Spoken: the user marked the chat unread.
   final String markedUnread;

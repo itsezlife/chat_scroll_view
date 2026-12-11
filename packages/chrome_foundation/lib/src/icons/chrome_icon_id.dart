@@ -187,6 +187,14 @@ extension type const ChromeIconId._(String value) {
   /// A row that can be dragged to a new place: two bars.
   static const ChromeIconId reorder = ChromeIconId('reorder');
 
+  /// A message that mentions the user, as a mark beside small text (a
+  /// chat's unread mention in its list): an at sign.
+  static const ChromeIconId mention = ChromeIconId('mention');
+
+  /// Unread reactions to the user's messages, as a mark beside small text
+  /// (a chat's in its list): a filled heart. A favourite is [favourite].
+  static const ChromeIconId reaction = ChromeIconId('reaction');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -247,9 +255,11 @@ extension type const ChromeIconId._(String value) {
     muted,
     pinned,
     reorder,
+    mention,
+    reaction,
   ];
 
   /// The stock ids painted as filled outlines rather than font glyphs:
   /// they cross-fade into another icon, never morph.
-  static const List<ChromeIconId> markIds = [pinned, reorder];
+  static const List<ChromeIconId> markIds = [pinned, reorder, reaction];
 }

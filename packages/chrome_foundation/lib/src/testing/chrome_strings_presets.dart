@@ -363,6 +363,7 @@ abstract final class ChromeStringsPresets {
       unread: (count) =>
           count == 1 ? '1 unread message' : '$count unread messages',
       mentioned: 'Mentioned',
+      reacted: 'Unread reactions',
       markedUnread: 'Marked as unread',
       pinned: 'Pinned',
       muted: 'Muted',
@@ -840,6 +841,7 @@ abstract final class ChromeStringsPresets {
         '$count непрочитанных сообщений',
       ),
       mentioned: 'Упоминание',
+      reacted: 'Непрочитанные реакции',
       markedUnread: 'Отмечен непрочитанным',
       pinned: 'Закреплён',
       muted: 'Без звука',

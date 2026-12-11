@@ -20,6 +20,8 @@ import 'box/chrome_box_layer_test.dart' as chrome_box_layer_test;
 import 'box/chrome_box_test.dart' as chrome_box_test;
 import 'box/chrome_tooltip_test.dart' as chrome_tooltip_test;
 import 'button/chrome_buttons_test.dart' as chrome_buttons_test;
+import 'counter/chrome_counter_badge_test.dart' as chrome_counter_badge_test;
+import 'counter/chrome_counter_roll_test.dart' as chrome_counter_roll_test;
 import 'glass/glass_flat_golden_test.dart' as glass_flat_golden_test;
 import 'glass/glass_layer_watch_test.dart' as glass_layer_watch_test;
 import 'glass/glass_material_test.dart' as glass_material_test;
@@ -127,6 +129,11 @@ void main() {
   group('box/chrome_box_test.dart', chrome_box_test.main);
   group('box/chrome_tooltip_test.dart', chrome_tooltip_test.main);
   group('button/chrome_buttons_test.dart', chrome_buttons_test.main);
+  group(
+    'counter/chrome_counter_badge_test.dart',
+    chrome_counter_badge_test.main,
+  );
+  group('counter/chrome_counter_roll_test.dart', chrome_counter_roll_test.main);
   group('glass/glass_flat_golden_test.dart', glass_flat_golden_test.main);
   group('glass/glass_public_api_test.dart', glass_public_api_test.main);
   group('glass/glass_shaders_test.dart', glass_shaders_test.main);
