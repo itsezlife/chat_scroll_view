@@ -352,6 +352,70 @@ Archive notes (deviations):
   menu `folder` (`folder-open`). A closer glyph for hiding the archive
   (Lucide `archive-x` or `eye-off`) is not in the bundled font subset.
 
+### Folder tabs and paging (L10, L11)
+
+| Layer | Piece |
+| --- | --- |
+| root | `ChatListPages` (the pages: `first`, then each filter; a controller per page from the host's `create`, kept until its page goes; `select` ends the selection of the page left; `backStep` / `back`: selection, then the first page, then the host); `ChatListFilterTabsEditing` + `ChatListFilterTabsEdit` (the edit mode, headless); `ChatSwipeActionOf.pagerSwipes` (rule 2's pager side) |
+| swipe_pager | `SwipePager.swipes`: false leaves every drag to the pages, `animateTo` still pages |
+| chrome_foundation | `ChatListFolderStrings` (`ChatListStrings.folders`), tokens `tabActive` / `tabInactive` / `onTabCounter`, `ChromeFilterTabsTiming` |
+| chat_ui | `ChatListFilterTabs` (+ `ChatListFilterTabActions`), `ChatListFilterPager`, `ChatListFilterEmpty`; `ChatListView` reads the swipe with the folders and the place (unread filter) |
+| example | the main page pages through `ChatListPages` with the strip under the header; the header's "Done" and the system back end the edit mode; back on a folder shows "All chats"; "Add to folder" in the selection's "more"; the settings' "Chat folders" (presets Personal / Groups / Channels / Unread, rename on its own page, reorder by handle, delete after a question) and "Contacts" (`ContactWriter`: the demo log's `setContact`, the backend's `add_contact` / `remove_contact`); `SettingsPage(folders:)` from the list's links |
+
+The metrics, traced (research §3.1–3.3, re-read in FTV for the tab and
+the indicator):
+
+| Flutter | Reference | Role |
+| --- | --- | --- |
+| strip 50, sides 4, glass pill inset 6.666, radius 18, `GlassMaterial.tabs` | DA:5065-5071 | layout box, painted pill |
+| list padding 11.5 from the strip's ends | FTV:1555 | layout |
+| tab = content + 24, content ≥ 16; spare width split when all fit, else scroll and "All" | FTV:161, 297, 1102-1104, 1549-1551 | layout |
+| title 14 medium (`w500`, the reference's `bold()`), active `0xFF298ACF`, inactive `0xFF777C7F`, blended by `1 − |position − page|` | FTV:321-358, 824-828; TC:211-212 | paint |
+| indicator: content ± 12.5, 28 tall, radius 14, active at alpha 31, x and width lerped linearly between the two tabs by the pager's position | FTV:298, 1449-1516 | paint, one factor |
+| counter: 17.333 tall, digits 11 medium white, slot `max(7.333, digits) + 10`, at title + 5; content = title + slot − 2 | FTV:136-160, 298, 377-494 | paint |
+| edit: the counter's slot lerps to a 17.333 circle, the "×" ±3 at stroke 1.5 fades in, digits fade out | FTV:385-387, 546-552 | paint |
+| wiggle: rotate 1.4° · sin((p + parity) · 2.5π), p ping-pong over 840 ms per half × the edit factor, alternate tabs opposite; drift 0.33 on a circle at time/400 ms · π | FTV:296-312, 1396-1446 | motion |
+| tap: 320 ms ease out quint (`SwipePagerController.animateTo`), the strip refusing taps while the pager slides or settles | FTV:838, 856-882, 1166-1196 | motion, input guard |
+| keep in view: 60 past the tab, 180 ms decelerate | FTV:1069-1090 | motion |
+| show / hide: 350 ms ease out quint, alpha and scale 0.98 → 1; gone, no room | DA:324-325, 13668-13691 | motion |
+| empty folder: title 20 medium, line 14 | `A:ui/Cells/DialogsEmptyCell.java:101-113` | text |
+
+Input guards: one switch per slide (taps refused while the pager moves by
+itself); one menu at a time (a long press, a secondary click or a second
+finger while one is up opens nothing); no menu while chats are selected
+or the tabs are edited; one delete question at a time; the pager takes no
+drag in the edit mode; the contacts page takes one change per person at a
+time.
+
+L10 / L11 notes (choices and deviations):
+
+- **A controller per page.** The reference keeps two page views and
+  reloads the dialogs of the one shown; here every folder's list is its
+  own `ChatListView` over its own controller, kept off screen for the two
+  most recent pages, so a folder shown again starts where it was left.
+- **Paging ends the selection** of the page left. The reference's
+  `switchToCurrentSelectedMode` rebuilds the page under the action mode; a
+  selection of chats the new page may not hold is not carried over.
+- **The held tab** in the edit mode moves as the finger passes the other
+  tabs' middles and is drawn slightly larger; it does not follow the
+  finger freely as the reference's item touch helper draws it.
+- **The menu** has no "Share" (no folder links), and "Mute all" only on a
+  user folder (the main list is every chat).
+- **The tab's press ripple** (`0x121A1D21`, radius 6) is not drawn; the
+  strip keeps no press ink.
+- **The edit mode's "Done"** is a word on a glass pill in the header,
+  as the header's other controls.
+- **Empty folder**: the words without the reference's 100 dp animation.
+- **Keys**: the desktop client's Ctrl/Cmd + 1..8 and Shift + ↑ / ↓ (D:
+  core/shortcuts.cpp:478-538), with 9 the last folder, on desktop and on
+  the web with a mouse.
+- **The editor (d12 b)** is the folders' page: presets, a rename on its
+  own page (a field, not a dialog), the order by handle, a delete after a
+  question. The include / exclude pickers stay deferred (L15).
+- **Contacts**: the page lists the direct chats' people (the saved chat
+  left out) and adds or removes one; the change shows when the log brings
+  the chat's summary back. There is no contacts list beyond the chats.
+
 ### Deliberate deviations
 
 - **RTL** (d4): the swipe mirrors (from the end edge, the reveal at the

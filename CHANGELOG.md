@@ -1,5 +1,26 @@
 ## Unreleased
 
+### Chat list: folder pages and the tabs' edit mode
+- **ADDED**: `ChatListPages`, the pages of a list that pages between
+  folders: "All chats", then each of the user's filters in order
+  (`showFilters`), one `ChatListController` per page made by the host's
+  `create` on the first ask, so each page keeps its own offset, selection
+  and swipe. `select` / `selectAt` show a page and end the selection of the
+  page left; `backStep` / `back` end a selection, then go to the first
+  page, then leave the back to the host. A list whose `first` is not the
+  main list (the archive) has one page. Typed `addCurrentListener` and
+  `addScopesListener`; `swipeAction` sets every page's.
+- **ADDED**: `ChatListFilterTabsEditing`, the folder tabs' edit mode,
+  headless: `enter` the order, `lift` / `moveTo` / `drop` a tab, `sync`
+  with filters changed meanwhile, `finish` (the order when it moved) or
+  `cancel`; `ChatListFilterTabsEdit` is its state, heard on
+  `addEditListener`.
+- **ADDED**: `ChatSwipeActionOf.pagerSwipes`, the pager's side of the swipe
+  table: change folder (or no action) pages everywhere, archive pages in a
+  user folder and swipes rows on "All chats", pin, read, mute and delete
+  swipe rows and leave folders to the tabs. Where the pager takes the drag
+  no row offers a swipe, so the two never compete.
+
 ### Chat list: user folders (chat filters)
 - **ADDED**: `ChatListScope`, what one list shows: `ChatListScope.folder`
   (the main list or the archive) or `ChatListScope.filter` (one of the

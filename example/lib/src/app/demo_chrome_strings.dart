@@ -366,6 +366,29 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     photos: (n) =>
         '$n ${RussianPlural.wordOf(n, 'фотография', 'фотографии', 'фотографий')}',
     media: (n) => '$n медиа',
+    folders: ChatListFolderStrings(
+      allChats: 'Все чаты',
+      all: 'Все',
+      reorder: 'Изменить порядок',
+      editFolder: 'Изменить папку',
+      editFolders: 'Настроить папки',
+      muteAll: 'Выключить уведомления',
+      unmuteAll: 'Включить уведомления',
+      markAllAsRead: 'Прочитать все',
+      delete: 'Удалить',
+      deleteTitle: 'Удалить папку',
+      deleteQuestion: 'Вы точно хотите удалить эту папку?',
+      done: 'Готово',
+      remove: 'Удалить папку',
+      emptyTitle: 'Чатов не найдено',
+      emptyMessage: 'В этой папке пока нет чатов.',
+      addToFolder: 'Добавить в папку',
+      addedTo: (count, folder) => count == 1
+          ? 'Чат добавлен в «$folder»'
+          : 'Чатов добавлено в «$folder»: $count',
+      folderLimit: 'Достигнут лимит папок.',
+      chatLimit: 'В эту папку нельзя добавить больше чатов.',
+    ),
     swipe: const ChatListSwipeStrings(
       archive: 'В архив',
       unarchive: 'Из архива',

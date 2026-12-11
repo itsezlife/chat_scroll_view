@@ -134,6 +134,10 @@ dependencies:
     path: ../packages/panel_shell
   rich_clipboard:
     path: ../packages/rich_clipboard
+  # The chat list's folder pager's controller, shared with its tabs (and
+  # the pager whose off-screen pages a flicker test switches).
+  swipe_pager:
+    path: ../packages/swipe_pager
   viewport_scroll:
     path: ../packages/viewport_scroll
   flutter_md:
@@ -177,9 +181,6 @@ dev_dependencies:
     sdk: flutter
   # The traced pass collects the VM timeline in chunks.
   vm_service: ^15.0.0
-  # The pager whose off-screen pages a flicker test switches.
-  swipe_pager:
-    path: ../packages/swipe_pager
   freezed: ^3.2.5
   # Generates the backend's account sync DTO decoders.
   json_serializable: ^6.14.1

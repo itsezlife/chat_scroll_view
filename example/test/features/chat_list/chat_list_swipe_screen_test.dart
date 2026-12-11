@@ -147,6 +147,8 @@ void main() {
     testWidgets('archive: the first time the hint without Undo, then the '
         'Undo; Undo brings the chat back', (tester) async {
       await pumpList(tester);
+      // The demo has folders: the default pages them; archive is picked.
+      await dependencies.swipeAction.set(ChatSwipeAction.archive);
       final strings = stringsOf(tester);
       await swipe(tester, first);
       expect(row(first), findsNothing);
@@ -203,6 +205,8 @@ void main() {
 
     testWidgets('the archive row\'s own swipe hides it', (tester) async {
       await pumpList(tester);
+      await dependencies.swipeAction.set(ChatSwipeAction.archive);
+      await _settle(tester);
       final width = tester.getSize(find.byType(ChatListArchiveCell)).width;
       final gesture = await tester.startGesture(
         tester.getCenter(find.byType(ChatListArchiveCell)),
@@ -227,7 +231,15 @@ void main() {
         matching: find.byType(ChatListSwipePreview),
       );
       expect(preview, findsOneWidget);
-      // Archive, the default without folders.
+      // Change folder, the default with the demo's folders: the rows
+      // page, so the preview swipes nothing.
+      expect(
+        find.descendant(
+          of: find.byKey(SettingsPage.swipeActionKey),
+          matching: find.text('Change folder'),
+        ),
+        findsOneWidget,
+      );
       expect(
         find.descendant(
           of: preview,
@@ -236,7 +248,7 @@ void main() {
                 widget is ChromeIcon && widget.id == ChromeIconId.archive,
           ),
         ),
-        findsOneWidget,
+        findsNothing,
       );
       // Clear of the header: in the middle of the page.
       await Scrollable.ensureVisible(

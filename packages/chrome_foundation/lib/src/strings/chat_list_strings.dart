@@ -41,6 +41,7 @@ final class ChatListStrings {
     required this.actions,
     required this.archive,
     required this.swipe,
+    required this.folders,
   });
 
   /// The prefix of an unsent draft, without its colon ("Draft").
@@ -153,6 +154,103 @@ final class ChatListStrings {
 
   /// The words under a row swiped aside.
   final ChatListSwipeStrings swipe;
+
+  /// The folder tabs over the list: their titles, their menu, their edit
+  /// mode, an empty folder, and the notices of the folder commands.
+  final ChatListFolderStrings folders;
+}
+
+/// Strings of the user's folders over the chat list: the tabs, a tab's
+/// menu and edit mode, an empty folder's page, and the notices of adding
+/// chats to a folder.
+final class ChatListFolderStrings {
+  /// Folder strings with every member given.
+  const ChatListFolderStrings({
+    required this.allChats,
+    required this.all,
+    required this.reorder,
+    required this.editFolder,
+    required this.editFolders,
+    required this.muteAll,
+    required this.unmuteAll,
+    required this.markAllAsRead,
+    required this.delete,
+    required this.deleteTitle,
+    required this.deleteQuestion,
+    required this.done,
+    required this.remove,
+    required this.emptyTitle,
+    required this.emptyMessage,
+    required this.addToFolder,
+    required this.addedTo,
+    required this.folderLimit,
+    required this.chatLimit,
+  });
+
+  /// The first tab, the whole list ("All chats").
+  final String allChats;
+
+  /// The first tab's title when the tabs do not fit ("All").
+  final String all;
+
+  /// A tab menu's row that starts the edit mode ("Reorder").
+  final String reorder;
+
+  /// A user folder's menu row that opens its editor ("Edit folder").
+  final String editFolder;
+
+  /// The first tab's menu row that opens the folders' settings ("Edit
+  /// folders").
+  final String editFolders;
+
+  /// The menu row that mutes every chat of the folder ("Mute all").
+  final String muteAll;
+
+  /// The menu row that unmutes them ("Unmute all").
+  final String unmuteAll;
+
+  /// The menu row that reads every chat of the folder ("Mark all as
+  /// read").
+  final String markAllAsRead;
+
+  /// The menu row that deletes the folder ("Delete").
+  final String delete;
+
+  /// The delete question's title ("Delete folder").
+  final String deleteTitle;
+
+  /// The delete question ("Are you sure you want to delete this folder?").
+  final String deleteQuestion;
+
+  /// What ends the edit mode ("Done").
+  final String done;
+
+  /// What assistive technology reads of a tab's remove mark in the edit
+  /// mode ("Remove folder").
+  final String remove;
+
+  /// An empty folder's title ("No chats found").
+  final String emptyTitle;
+
+  /// An empty folder's line ("No chats currently belong to this
+  /// folder.").
+  final String emptyMessage;
+
+  /// The selection's menu row that adds the chats to a folder ("Add to
+  /// folder").
+  final String addToFolder;
+
+  /// The notice after adding [count] chats to the folder [folder] ("Chat
+  /// added to Work").
+  final String Function(int count, String folder) addedTo;
+
+  /// The notice when the user has as many folders as allowed ("You have
+  /// reached the limit of folders.").
+  final String folderLimit;
+
+  /// The notice when a folder names as many chats as allowed ("Sorry, this
+  /// folder can't have more chats.").
+  final String chatLimit;
 }
 
 /// Strings of the archive row: its menu, the pull that reveals it while it

@@ -148,6 +148,19 @@ final class ChatSwipeOffer {
 /// The archive row ([archiveRow]): none for the setting none, or change
 /// folder with folders; else hide (fly out) while it is pinned in the
 /// list, pin (spring back) while it is hidden and pulled into view.
+///
+/// The folder pager's drag ([pagerSwipes]) is the other side of the same
+/// table: a horizontal drag goes to the pager exactly where the rows give
+/// it up.
+///
+/// | Setting | Place | The horizontal drag goes to |
+/// | --- | --- | --- |
+/// | change folder | main, filter | the pager |
+/// | archive | main | the row |
+/// | archive | filter, unread filter | the pager |
+/// | pin, read, mute, delete | any | the row (folders change by a tap on a tab) |
+/// | none | main, filter | the pager (no row swipes) |
+/// | any | archive | the row (the archive's list has no pager) |
 abstract final class ChatSwipeActionOf {
   /// The offer of [chat]'s row under the list's [action] setting, listed
   /// in [place], with [filters] when the account has folders; [policy]
@@ -193,6 +206,25 @@ abstract final class ChatSwipeActionOf {
         ChatSwipeForm.delete,
         ChatSwipeCommit.springBack,
       ),
+    };
+  }
+
+  /// Whether the folder pager takes a horizontal drag on the list in
+  /// [place] under the list's [action] setting (see the class docs). False
+  /// without [filters]: no folder to page to.
+  static bool pagerSwipes({
+    required ChatSwipeAction action,
+    required ChatSwipePlace place,
+    required bool filters,
+  }) {
+    if (!filters || place == ChatSwipePlace.archive) return false;
+    return switch (action.resolvedFor(filters: filters)) {
+      ChatSwipeAction.none || ChatSwipeAction.changeFolder => true,
+      ChatSwipeAction.archive => place != ChatSwipePlace.main,
+      ChatSwipeAction.pin ||
+      ChatSwipeAction.read ||
+      ChatSwipeAction.mute ||
+      ChatSwipeAction.delete => false,
     };
   }
 

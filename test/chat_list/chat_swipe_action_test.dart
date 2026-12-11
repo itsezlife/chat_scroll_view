@@ -290,6 +290,55 @@ void main() {
     }
   });
 
+  group("the pager's drag (rule 2), the other side of the table", () {
+    // Setting, place, folders, the pager swipes.
+    const pagerRows = <(ChatSwipeAction, ChatSwipePlace, bool, bool)>[
+      (ChatSwipeAction.changeFolder, ChatSwipePlace.main, true, true),
+      (ChatSwipeAction.changeFolder, ChatSwipePlace.filter, true, true),
+      (ChatSwipeAction.changeFolder, ChatSwipePlace.main, false, false),
+      (ChatSwipeAction.archive, ChatSwipePlace.main, true, false),
+      (ChatSwipeAction.archive, ChatSwipePlace.filter, true, true),
+      (ChatSwipeAction.archive, ChatSwipePlace.unreadFilter, true, true),
+      (ChatSwipeAction.pin, ChatSwipePlace.main, true, false),
+      (ChatSwipeAction.read, ChatSwipePlace.filter, true, false),
+      (ChatSwipeAction.mute, ChatSwipePlace.unreadFilter, true, false),
+      (ChatSwipeAction.delete, ChatSwipePlace.filter, true, false),
+      (ChatSwipeAction.none, ChatSwipePlace.main, true, true),
+      (ChatSwipeAction.none, ChatSwipePlace.main, false, false),
+      (ChatSwipeAction.changeFolder, ChatSwipePlace.archive, true, false),
+    ];
+    for (final (action, place, filters, pages) in pagerRows) {
+      test('${action.name} in ${place.name}, folders $filters: '
+          '${pages ? 'the pager' : 'not the pager'}', () {
+        expect(
+          ChatSwipeActionOf.pagerSwipes(
+            action: action,
+            place: place,
+            filters: filters,
+          ),
+          pages,
+        );
+      });
+    }
+
+    test('where the pager takes the drag no row offers a swipe', () {
+      final plain = chat(5);
+      for (final (action, place, filters, pages) in pagerRows) {
+        if (!pages) continue;
+        expect(
+          ChatSwipeActionOf.chat(
+            plain,
+            action: action,
+            place: place,
+            filters: filters,
+          ),
+          isNull,
+          reason: '${action.name} in ${place.name}',
+        );
+      }
+    });
+  });
+
   group('policy', () {
     test('presets per platform', () {
       expect(

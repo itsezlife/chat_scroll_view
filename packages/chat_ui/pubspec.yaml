@@ -35,6 +35,10 @@ dependencies:
     git:
       url: https://github.com/itsezlife/md.git
       ref: v0.9.3
+  # The chat list's folder pager: one list per folder, paged by a swipe
+  # with the reference's claim and settle (ADR 059).
+  swipe_pager:
+    path: ../swipe_pager
   # The gallery controller's state and handlers.
   control: 1.0.0-dev.1
   equatable: ^2.0.7
