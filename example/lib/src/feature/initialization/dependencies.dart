@@ -27,6 +27,7 @@ import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hid
 import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hint_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/swipe_action_setting.dart';
+import 'package:chat_scroll_view_example/src/features/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/presence/account_presence.dart';
 import 'package:chat_scroll_view_example/src/features/presence/demo_presence.dart';
@@ -152,6 +153,10 @@ class Dependencies {
   /// Where the user's chat filters (folder tabs) are written: the demo
   /// log's or the backend's; null where account sync is off.
   late final ChatFilterWriter? chatFilters;
+
+  /// Where the user's contacts are added and removed: the demo log's or
+  /// the backend's; null where account sync is off.
+  late final ContactWriter? contacts;
 
   /// The account's presence (who types, who is online, the device's own
   /// status), beside [accountSync]; null where account sync is off.

@@ -6,6 +6,21 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (chat list folder tabs)
+
+- `ChatListStrings.folders` (required): `ChatListFolderStrings`, the folder
+  tabs' words ("All chats" / "All", the tab menu's rows, the delete
+  question, "Done", the remove mark's label), an empty folder's, and the
+  folder notices ("Add to folder", added to, the limits). A host's
+  `ChatListStrings` must now supply them.
+- `ChatListTokens.tabActive` (`0xFF298ACF`), `tabInactive` (`0xFF777C7F`)
+  and `onTabCounter` (white): the tabs' titles, the indicator's tint and
+  the counters. From a palette: the accent, the muted text and on accent.
+- `ChromeFilterTabsTiming`: a tab's tap (320 ms, ease out quint), the strip
+  showing (350 ms, ease out quint, from a 0.98 scale), keeping the shown
+  tab in view (180 ms, 60 past it), the edit mode (180 ms) and its wiggle
+  (840 ms a half, 1.4 degrees, a 0.33 drift).
+
 ### Added (chat list swipe wiring)
 
 - `ChatListArchiveStrings.swipeToHide` (required): the line under the

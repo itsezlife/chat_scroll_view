@@ -580,7 +580,7 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
   }
 
   // The content of a tab: its title, then its counter (or the remove
-  // mark) with the gap, less the two the reference takes back.
+  // mark) with the gap, less two: the counter's room overlaps the gap.
   double _contentOf({
     required double title,
     required int count,
@@ -667,12 +667,12 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
     final base = ChromeTypography.of(context);
     final title = base.copyWith(
       fontSize: ChatListFilterTabs.titleSize,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
       height: 1,
     );
     final digits = base.copyWith(
       fontSize: ChatListFilterTabs.counterTextSize,
-      fontWeight: FontWeight.w600,
+      fontWeight: FontWeight.w500,
       color: tokens.onTabCounter,
       height: 1,
     );

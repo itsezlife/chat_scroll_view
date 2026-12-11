@@ -27,7 +27,7 @@ typedef ChatListPageBuilder =
 
 /// The chat list paged between folders: one list per page of [pages]
 /// ("All chats" and the user's folders), side by side in a [SwipePager]
-/// with the reference's swipe physics, each over its own controller (so
+/// with the pager's own claim and settle, each over its own controller (so
 /// each keeps its offset, its selection and its swipe).
 ///
 /// ## Following the pages
@@ -49,7 +49,7 @@ typedef ChatListPageBuilder =
 ///
 /// ## Keys
 ///
-/// Where the reference has them ([shortcuts]; desktop, and the web with a
+/// Where a keyboard rules ([shortcuts]; desktop, and the web with a
 /// mouse), Ctrl (Cmd on macOS) with 1 to 8 shows that page, with 9 the
 /// last, and Ctrl (Cmd) with Shift and the up or down arrow the previous or
 /// next one, while the pager's page is the top route.
@@ -297,7 +297,7 @@ class ChatListFilterEmpty extends StatelessWidget {
               textAlign: TextAlign.center,
               style: base.copyWith(
                 fontSize: 20,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: palette.onSurface,
               ),
             ),

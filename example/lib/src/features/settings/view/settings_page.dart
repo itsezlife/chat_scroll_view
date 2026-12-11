@@ -55,8 +55,26 @@ class SettingsPage extends StatefulWidget {
     this.lastSeen,
     this.swipeAction,
     this.folders = false,
+    this.foldersPage,
+    this.contactsPage,
     super.key,
   });
+
+  /// Makes the folders' page; no row when null.
+  final Route<void> Function()? foldersPage;
+
+  /// Makes the contacts' page; no row when null.
+  final Route<void> Function()? contactsPage;
+
+  /// Key of the folders row.
+  static const ValueKey<String> foldersKey = ValueKey<String>(
+    'settings-folders',
+  );
+
+  /// Key of the contacts row.
+  static const ValueKey<String> contactsKey = ValueKey<String>(
+    'settings-contacts',
+  );
 
   /// The chat list's swipe action; no section when null.
   final SwipeActionSetting? swipeAction;
@@ -145,6 +163,8 @@ class SettingsPage extends StatefulWidget {
     LastSeenPrivacySetting? lastSeen,
     SwipeActionSetting? swipeAction,
     bool folders = false,
+    Route<void> Function()? foldersPage,
+    Route<void> Function()? contactsPage,
   }) => ChatPageRoute<void>(
     settings: const RouteSettings(name: 'settings'),
     builder: (context) => SettingsPage(
@@ -156,6 +176,8 @@ class SettingsPage extends StatefulWidget {
       lastSeen: lastSeen,
       swipeAction: swipeAction,
       folders: folders,
+      foldersPage: foldersPage,
+      contactsPage: contactsPage,
     ),
   );
 
@@ -206,6 +228,7 @@ class _SettingsPageState extends State<SettingsPage> {
                     _messagesSection(),
                     if (widget.swipeAction case final setting?)
                       ?_chatListSection(context, setting),
+                    ?_foldersSection(),
                     if (widget.lastSeen case final lastSeen?)
                       _privacySection(lastSeen),
                     _demosSection(),
@@ -457,6 +480,34 @@ class _SettingsPageState extends State<SettingsPage> {
       ChatSwipeAction.changeFolder => 'Change folder',
       ChatSwipeAction.none => 'Off',
     };
+  }
+
+  // The chat list's folders and the contacts their kinds read; none
+  // without either page.
+  Widget? _foldersSection() {
+    final folders = widget.foldersPage;
+    final contacts = widget.contactsPage;
+    if (folders == null && contacts == null) return null;
+    return SettingsSection(
+      title: 'Folders',
+      footer:
+          'Folders show as tabs over the chat list. Who is a contact '
+          'decides which direct chats a folder of contacts shows.',
+      rows: [
+        if (folders != null)
+          SettingsRow(
+            key: SettingsPage.foldersKey,
+            title: 'Chat folders',
+            onTap: () => _open(() => Navigator.of(context).push(folders())),
+          ),
+        if (contacts != null)
+          SettingsRow(
+            key: SettingsPage.contactsKey,
+            title: 'Contacts',
+            onTap: () => _open(() => Navigator.of(context).push(contacts())),
+          ),
+      ],
+    );
   }
 
   Widget _privacySection(LastSeenPrivacySetting setting) => SettingsSection(

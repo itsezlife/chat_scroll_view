@@ -57,6 +57,7 @@ import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_scre
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
+import 'package:chat_scroll_view_example/src/features/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/journal_store.dart';
 import 'package:chat_scroll_view_example/src/features/presence/account_presence.dart';
@@ -610,6 +611,7 @@ _dependencySteps = <String, _InitializationStep>{
         ..accountSync = null
         ..backendSync = null
         ..chatFilters = null
+        ..contacts = null
         ..presence = null
         ..demoPresence = null;
       return;
@@ -1033,6 +1035,11 @@ Future<AccountSync> _demoSync(
     log,
     cut: () => outbox.serverCut,
   );
+  // And the user's contacts.
+  dependencies.contacts = DemoLogContactWriter(
+    log,
+    cut: () => outbox.serverCut,
+  );
   // The composer's draft of a demo chat is the account's draft of it: the
   // row shows it, dates the chat by it, and a send clears it.
   final byKey = {
@@ -1163,6 +1170,7 @@ Future<AccountSync> _backendSync(
   // user's RPCs.
   dependencies.outbox.chatStateWriter = BackendChatStateWriter(transport);
   dependencies.chatFilters = BackendChatFilterWriter(transport);
+  dependencies.contacts = BackendContactWriter(transport);
   final source = dependencies.backendSync = context.teardowns
       .own<BackendSyncSource>(
         BackendSyncSource(transport: transport, session: session),

@@ -2,6 +2,34 @@
 
 ## [Unreleased]
 
+- `ChatListFilterTabs`: the folder tabs over the list. A glass strip 50
+  tall with "All chats" and each folder, each with its count of unread
+  chats (`ChromeCounterBadge`, the `tab` roll) after a bold 14 title; the
+  titles blend between the active and inactive colours and a 28 tall pill
+  under them moves and stretches by the pager's continuous position. A tap
+  shows the folder (refused while the pager slides: one switch per slide),
+  a tap on the tab shown scrolls its list to the top. A long press or a
+  secondary click opens its menu through the chrome menu family, one at a
+  time and never while chats are selected: Reorder, Edit folder / Edit
+  folders, Mute all / Unmute all, Mark all as read, Delete (after a
+  `ChromeAlert`), each the host's (`ChatListFilterTabActions`). Reorder
+  starts the edit mode: the folders wiggle, a remove mark replaces their
+  counters, a held tab moves among the others. The strip shows while
+  there is a folder and takes no room otherwise.
+- `ChatListFilterPager`: one `ChatListView` per page of `ChatListPages` in
+  a `SwipePager` (the two most recent kept), following the pages both
+  ways; the horizontal drag is the pager's only where
+  `ChatSwipeActionOf.pagerSwipes` gives it, never in the tabs' edit mode.
+  On desktop (and the web with a mouse) Ctrl (Cmd) with 1 to 8 shows that
+  page, with 9 the last, with Shift and an arrow the previous or next.
+- `ChatListFilterEmpty`: an empty folder's words.
+- `ChatListView` reads the swipe with the account's folders and the
+  place: with folders, change folder no longer reads as archive (the rows
+  give the drag to the pager), and a read in a folder that leaves read
+  chats out flies the row out. Existing lists without filters swipe as
+  before.
+- Depends on `swipe_pager`.
+
 - `ChatListView` shows the controller's scope (`ChatListController.scope`):
   a filter's chats in its own order with its own pins, the archive row
   only on the main list, a lift among the scope's pins; the rows move when

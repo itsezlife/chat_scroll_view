@@ -208,6 +208,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           // to the account's server (the demo log, or the backend's RPCs).
           // The user's chat filters go straight to the account's server.
           filterWriter: _dependencies.chatFilters,
+          contacts: _dependencies.contacts,
           actionLog: ChatListActionLog(
             actions: _dependencies.outbox.actions,
             addSettledListener: _dependencies.outbox.addActionSettledListener,
@@ -218,7 +219,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           // setting: the panel's content preview and the chat preview.
           peeks: _dependencies.previews,
           connection: _dependencies.connection.status,
-          settings: () => SettingsPage.route(
+          settings: (links) => SettingsPage.route(
             lastSeen: _dependencies.lastSeen,
             largeEmoji: _dependencies.largeEmoji,
             messageCorners: _dependencies.messageCorners,
@@ -228,6 +229,11 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             // The whole account cache goes together: messages, chat list
             // and sync state.
             clearMessageCache: DriftSyncStore(_dependencies.database).reset,
+            // The folders (the change folder swipe, the folders' page) and
+            // the contacts, from the chat list.
+            folders: links.folders,
+            foldersPage: links.foldersPage,
+            contactsPage: links.contactsPage,
           ),
           chat: (context, entry) => _chat(
             context,

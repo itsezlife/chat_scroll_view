@@ -383,8 +383,9 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
       emptyTitle: 'Чатов не найдено',
       emptyMessage: 'В этой папке пока нет чатов.',
       addToFolder: 'Добавить в папку',
-      addedTo: (count, folder) =>
-          count == 1 ? 'Чат добавлен в «$folder»' : 'Чатов добавлено в «$folder»: $count',
+      addedTo: (count, folder) => count == 1
+          ? 'Чат добавлен в «$folder»'
+          : 'Чатов добавлено в «$folder»: $count',
       folderLimit: 'Достигнут лимит папок.',
       chatLimit: 'В эту папку нельзя добавить больше чатов.',
     ),
