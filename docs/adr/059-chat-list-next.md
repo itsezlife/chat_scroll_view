@@ -207,7 +207,7 @@ and remove a contact through chrome surfaces comes with the editor
 | limits | 10 folders (`filter_limit`); 100 chats named, always shown and pinned together (`filter_chat_limit`, a pin past it `pinned_limit`) |
 | access | RLS: own rows to read; writes only through the RPCs; `anon` calls none |
 
-The migration is `example/supabase/migrations/20261212000000_chat_filters.sql`,
+The migration is `example/supabase/migrations/20261212000100_chat_filters.sql`,
 its pgTAP `example/supabase/tests/database/chat_filters.test.sql`.
 Migrations are applied by the user, never by an agent.
 

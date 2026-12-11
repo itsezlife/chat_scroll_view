@@ -394,7 +394,7 @@ picks the lowest free), `title` 1 to 12 characters, `include_kinds` of
 `contacts`, `non_contacts`, `groups`, `channels`, `bots`, the sets chat
 ids (`always` without the pinned ones, `pinned` top first).
 
-Migration `20261212000000_chat_filters.sql`:
+Migration `20261212000100_chat_filters.sql`:
 
 | Object | Role |
 | --- | --- |
