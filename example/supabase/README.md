@@ -26,6 +26,7 @@ flutter run --dart-define-from-file=config/development.supabase.json
 6. Enable Realtime for `public.messages`, `public.chat_read_state` and `public.user_updates` if not already published
 7. Turn on anonymous sign-ins (Authentication → Sign In / Providers); `config.toml` does it locally
 8. Schedule `select public.purge_user_updates('30 days')` (pg_cron, daily) beside `purge_message_tombstones`
+9. Pushes: [Notifications → Setup](#setup-by-hand) (Firebase, secrets, pg_net, pg_cron, Vault, `push_dispatch`)
 
 ## Tests
 
@@ -221,6 +222,7 @@ they are and never computes a counter itself.
 | `chat_removed` | the member who left | `{}` |
 | `draft` | the member | `{ draft }`: `{ text, …, date }` or null |
 | `pinned_order` | the member (no `chat_id`) | `{ chat_ids }`, in order |
+| `notify_settings` | the user (no `chat_id`), on a change of the notification settings | `{ settings }`: as `get_notify_settings` answers ([Notifications](#notifications)) |
 
 `message` is the shape `load_messages` sends; `new_top` the
 `last_message` preview of `load_chats`. A device skips a kind it does not
@@ -454,6 +456,176 @@ subscribes to the private channel `user:<id>` (`config: { private: true
 pgTAP: `tests/database/presence.test.sql`; `tests/local/stub.sql` stubs
 `realtime.messages`, `realtime.send` and `realtime.topic()` for the local
 run. Not applied to any hosted project by the change that added it.
+
+## Notifications
+
+Pushes for a message that arrives while the app sleeps, and for a read or
+a delete elsewhere that should clear what a device shows. FCM carries them
+to Android and, through Firebase's APNs link, to iOS. Every push holds a
+notice encrypted for the one device (AES-256-GCM with a key the device
+registered), so Google and Apple never see message text.
+
+Migration `20261212000000_push_notifications.sql`:
+
+| Object | Role |
+| --- | --- |
+| `push_devices` | per install: `user_id`, `device_id` (the install's own id), `platform` (`android`, `ios`), FCM `token` (unique), `key_id` (8 bytes), `key` (32 bytes), `locale`, `app_version`, `last_registered_at`; no client access |
+| `notify_settings` | per user and chat kind (`direct`, `group`, `channel`): `muted_until`, `preview`; no row means on, with preview; no client access |
+| `push_queue` | one row per device and update waiting to go: `kind` (`message`, `read`, `delete`), `chat_id`, `message_id` / `max_id` / `ids`, `mention`, `attempts`, `not_before`; ids only, never text; no client access |
+| trigger `user_updates_enqueue_pushes` | after each insert statement on `user_updates`: queues the pushes (below) and kicks `push_dispatch` once |
+| `push_kick()` | `net.http_post` to Vault's `push_dispatch_url` with `Authorization: Bearer` Vault's `push_dispatch_secret` (internal); without pg_net or either secret it does nothing, and nothing fails |
+| `push_kick_due()` | the pg_cron job (every minute): drops devices not registered for 90 days, kicks when a row is due (internal) |
+| `user_updates` kind `notify_settings` | a change of the settings, so every device of the user follows |
+
+What is queued, for each device of the user the update is for:
+
+| Update | Push | When |
+| --- | --- | --- |
+| `new_message` | `message` | incoming only (never to the sender's devices), and the chat is not muted (`chat_members.muted_until`) and its kind not switched off (`notify_settings.muted_until`); a message that mentions the user (a mention, or a reply to them) goes through either way |
+| `read_inbox` | `read` | always: clears the chat's notices up to `max_id` |
+| `delete_messages` | `delete` | an incoming message above the user's read mark went (one a device may show) |
+
+Edits push nothing. A user without a device queues nothing.
+
+### RPCs
+
+| RPC | Arguments | Answer |
+| --- | --- | --- |
+| `register_push_device` | `p_device_id, p_platform, p_token, p_key_id, p_key, p_locale?, p_app_version?` (key id and key in base64) | none |
+| `unregister_push_device` | `p_token` | whether a device of the caller's was removed |
+| `get_notify_settings` | none | `{ direct, group, channel }`, each `{ muted_until, preview }` |
+| `set_notify_settings` | `p_kind, p_muted_until?` (Unix seconds; null: on), `p_preview?` (true) | the same shape, after the change |
+| `reset_notify_settings` | none | the same shape: every kind on, with preview |
+
+- `register_push_device` is called on every start, token refresh and sign
+  in. It updates the install's row; an install signed in as another user
+  moves to that user (its waiting pushes go); a token another install held
+  moves to this one. A bad platform, length or base64 is 22023.
+- `set_notify_settings` / `reset_notify_settings` append one
+  `notify_settings` update when something changed. Off for good is a far
+  future `muted_until`, as for a chat's mute.
+
+For `push_dispatch` only (granted to `service_role`):
+
+| RPC | Does |
+| --- | --- |
+| `push_claim(p_limit)` | holds up to `p_limit` due rows for 60 s and answers `[{ id, device: { id, platform, token, key_id, key, locale }, notice }]`; a row whose message is gone or read by now is removed instead; rows older than a day or claimed 8 times are given up |
+| `push_done(p_ids)` | removes rows that went, or never can |
+| `push_retry(p_ids, p_after_seconds?)` | due again after 15 s × 2^(claims − 1), at most an hour, or `p_after_seconds` when longer |
+| `push_drop_devices(p_device_ids)` | removes devices whose token FCM no longer knows, with their rows |
+
+### Wire
+
+A push's `data` (every value a string): `{ v: "1", kid, p }`. `kid` is the
+device's key id; `p` is base64 of the 12-byte nonce, the ciphertext and the
+16-byte tag of AES-256-GCM (no associated data) over the UTF-8 JSON notice:
+
+| `k` | Notice |
+| --- | --- |
+| `msg` | `{ k, pts, chat, chat_kind, chat_title, chat_avatar?, msg, sender, sender_id, avatar?, text?, media?, mention, silent, date }` |
+| `read` | `{ k, pts, chat, max_id }` |
+| `del` | `{ k, pts, chat, ids }` |
+
+A key left out is null. `text` (at most 256 characters) and `media`
+(`photo`, `file`) are there only when the chat kind's preview is on.
+`chat_kind` is the chat's `kind` number; `chat_title` of a direct chat is
+the sender's name; `date` is Unix seconds. `pts` is the update's: a device
+asks `get_difference` from its own state as usual.
+`functions/push_dispatch/fixtures/notice_v1.json` holds a key, nonces,
+notices and the wires they make, for a device's decoder to test against.
+
+Per platform (FCM HTTP v1):
+
+- Android: a data message, `android.priority` `HIGH` for `msg`, `NORMAL`
+  for a clear; TTL one day. The app draws the notification itself.
+- iOS (FCM's `apns` block): `msg` is an alert, `apns-push-type: alert`,
+  priority 10, `mutable-content: 1` (the notification service extension
+  decrypts and replaces the text; the alert's own body, "New message" in
+  the device's language, shows if it cannot), `thread-id` = chat id,
+  `category` `r` (direct), `gr` (group), `c` (channel), `sound: default`
+  unless silent. A clear is a background push (`apns-push-type:
+  background`, priority 5, `content-available: 1`), which iOS may delay or
+  drop.
+
+### `push_dispatch`
+
+Deno, `functions/push_dispatch/`. pg_net POSTs to it (no body) with the
+shared secret as the bearer token; anything else is 401. It claims batches
+of 500, seals each notice for its device, sends 20 at a time, and reports:
+sent and refused (400) rows done, `UNREGISTERED` / 404 /
+`SENDER_ID_MISMATCH` drops the device, 429 / 5xx / network errors retry
+(after FCM's `Retry-After` when given), a 401 renews the OAuth token. It
+goes on while a claim comes back full, for up to 40 s. The OAuth token is
+signed from the service account and kept for 55 minutes. Answers `{ sent,
+retried, rejected, dead_devices }`.
+
+Secrets: `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT` (the service account's
+JSON), `PUSH_DISPATCH_SECRET`. `config.toml` sets `verify_jwt = false` for
+it: the secret is the check.
+
+### Setup (by hand)
+
+The app id is `dev.itsezlife.chat` on both platforms (the iOS extension
+`dev.itsezlife.chat.NotificationService`, the App Group
+`group.dev.itsezlife.chat`).
+
+1. **Firebase project** (console.firebase.google.com): add an Android app
+   with package `dev.itsezlife.chat` and download `google-services.json`
+   into `example/android/app/`; add an iOS app with bundle id
+   `dev.itsezlife.chat` and download `GoogleService-Info.plist` into
+   `example/ios/Runner/`. Keep both files out of git.
+2. **APNs key** (developer.apple.com → Certificates, Identifiers &
+   Profiles → Keys → +, Apple Push Notifications service): download the
+   `.p8` (once), note its Key ID and your Team ID. In Firebase: Project
+   settings → Cloud Messaging → Apple app configuration → APNs
+   Authentication Key → upload it with the two ids. The App IDs
+   `dev.itsezlife.chat` (Push Notifications, App Groups) and
+   `dev.itsezlife.chat.NotificationService` (App Groups) need the
+   capabilities on.
+3. **Service account**: Firebase → Project settings → Service accounts →
+   Generate new private key. Keep the JSON out of git.
+4. **Function secrets** (the dispatch secret is any long random string,
+   e.g. `openssl rand -hex 32`):
+
+   ```bash
+   supabase secrets set FCM_PROJECT_ID=<firebase project id> PUSH_DISPATCH_SECRET=<secret>
+   supabase secrets set FCM_SERVICE_ACCOUNT="$(cat service-account.json)"
+   ```
+
+5. **Extensions**: Dashboard → Database → Extensions → enable `pg_net` and
+   `pg_cron` (before the next step, so the migration schedules the job).
+6. **Vault** (SQL editor), the same secret as step 4:
+
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/push_dispatch', 'push_dispatch_url');
+   select vault.create_secret('<secret>', 'push_dispatch_secret');
+   ```
+
+7. `supabase db push`
+8. `supabase functions deploy push_dispatch --no-verify-jwt`
+9. **Drain job**: `select jobname, schedule from cron.job;` lists
+   `push_dispatch_drain`. If pg_cron was enabled after step 7, schedule it
+   (running it again replaces the job):
+
+   ```sql
+   select cron.schedule('push_dispatch_drain', '* * * * *', 'select public.push_kick_due()');
+   ```
+
+10. **Check**: `select public.push_kick();` answers a request id; a moment
+    later `select status_code, content from net._http_response order by
+    created desc limit 1;` shows `200` and `{"sent":…}`. The function's
+    logs list refused and retried pushes.
+
+To change the dispatch secret, set it in both places:
+`supabase secrets set PUSH_DISPATCH_SECRET=<new>` and `select
+vault.update_secret((select id from vault.secrets where name =
+'push_dispatch_secret'), '<new>');`.
+
+pgTAP: `tests/database/push_notifications.test.sql`; `tests/local/stub.sql`
+stubs pg_net's `net.http_post` and queue, and Vault's `create_secret` and
+`decrypted_secrets`, for the local run. Deno:
+`functions/push_dispatch/push_dispatch_test.ts`. Not applied to any hosted
+project by the change that added it.
 
 ## Keys
 
