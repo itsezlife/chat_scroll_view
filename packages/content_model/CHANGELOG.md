@@ -6,6 +6,8 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `MessageNotifications`: opening a chat no longer takes its shown notices; they go as its messages are read, so a chat opened above its new messages keeps them.
+
 - Message notifications (`src/notifications/`, ADR 058): the device's
   notifications as a projection of the account's unread incoming messages.
   - Domain: `MessageNotice` (key chat + message id, `NoticeOrigin` sync or

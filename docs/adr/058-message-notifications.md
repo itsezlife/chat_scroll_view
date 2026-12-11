@@ -57,7 +57,9 @@ notifications, the push wire, the settings and the in-app banner.
    device); not in a muted chat unless the message mentions or replies to
    the user (d11); not when the chat's kind is off; not in the open,
    visible chat (the app shown × the route current × not a preview: the
-   chat's read gate).
+   chat's read gate). Opening a chat never takes its shown notices: they
+   go as its messages are read (the open chat reads what it shows), so a
+   chat opened above its new messages keeps them (amended 2026-12-12).
 3. **Alert once, on arrival.** A notice alerts when it first appears. One
    change alerts once: the newest live arrival's chat; every other chat
    re-posted in it is quiet. A catch-up's arrivals post quietly (d10); a

@@ -345,23 +345,31 @@ void main() {
       });
     });
 
-    test('a chat that becomes visible is removed', () {
+    test('opening a chat keeps its notices: only reads take them', () {
       fakeAsync((async) {
-        final h = _Harness(async, foreground: true)..arrive(1);
+        final h = _Harness(async, foreground: true)
+          ..arrive(1)
+          ..arrive(2);
         h.visible.value = _a;
         async.flushMicrotasks();
+        // Open above the new messages: nothing read, the notices stay.
+        expect(h.sink.shown, isNotEmpty);
 
+        h.hear([const SyncUpdate.readInbox(_a, maxId: 1, stillUnread: 1)]);
+        async.elapse(const Duration(seconds: 3));
+        expect(h.sink.shown, isNotEmpty, reason: 'message 2 is still unread');
+
+        h.hear([const SyncUpdate.readInbox(_a, maxId: 2, stillUnread: 0)]);
+        async.elapse(const Duration(seconds: 3));
         expect(h.sink.shown, isEmpty);
       });
     });
 
-    test('a chat visible before the app comes to front clears on front', () {
+    test('a message in the open, visible chat is not shown', () {
       fakeAsync((async) {
-        final h = _Harness(async)..arrive(1);
+        final h = _Harness(async, foreground: true);
         h.visible.value = _a;
-        expect(h.sink.shown, isNotEmpty);
-
-        h.notifications.foregroundChanged(foreground: true);
+        h.arrive(1);
         expect(h.sink.shown, isEmpty);
       });
     });

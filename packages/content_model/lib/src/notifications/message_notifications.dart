@@ -74,7 +74,7 @@ enum NotificationOp implements DiagnosticOp {
 /// | C shown | read of C up to x (here or elsewhere) | after [NotificationPolicy.readDebounce], notices ≤ x go; C re-posted or removed |
 /// | C shown | messages of C deleted | they go; C re-posted or removed |
 /// | C shown | C muted, removed, or its kind turned off | C removed |
-/// | C shown | C becomes visible | C removed |
+/// | C shown | C becomes visible | nothing: its notices go as its messages are read (the open chat reads what it shows) |
 /// | C shown | [NoticeResponse.swiped] up to u | notices ≤ u go without a call (the OS took them); later ones ≤ u are never shown |
 /// | C shown | [NoticeResponse.markedRead] or [NoticeResponse.replied] up to x | notices ≤ x go at once; the host reads |
 /// | n chats shown | another arrives past [NotificationPolicy.maxChats] | the oldest drawn one is removed (kept on the board) |
@@ -124,7 +124,6 @@ final class MessageNotifications {
        _onResponse = onResponse,
        _now = now ?? DateTime.now {
     _settings?.addListener(_settingsChanged);
-    _visibleChat?.addListener(_visibleChanged);
     _$stopResponses = sink.listen(_respond);
   }
 
@@ -194,11 +193,7 @@ final class MessageNotifications {
   void foregroundChanged({required bool foreground}) {
     if (_$disposed || foreground == _$foreground) return;
     _$foreground = foreground;
-    if (!foreground) {
-      _flushReads();
-      return;
-    }
-    _visibleChanged();
+    if (!foreground) _flushReads();
   }
 
   /// A push reached the running app: the account moved to its cursor. The
@@ -310,7 +305,6 @@ final class MessageNotifications {
     _$stopEngine?.call();
     _$stopResponses();
     _settings?.removeListener(_settingsChanged);
-    _visibleChat?.removeListener(_visibleChanged);
     _$readTimer?.cancel();
     _$board.dispose();
   }
@@ -474,16 +468,6 @@ final class MessageNotifications {
   }
 
   // --- Inputs that change what shows --------------------------------------------
-
-  void _visibleChanged() {
-    if (_$disposed) return;
-    final chat = _visibleChat?.value;
-    if (chat == null || !_$foreground) return;
-    if (_$states[chat] case final state? when state.notices.isNotEmpty) {
-      state.notices.clear();
-      _publish();
-    }
-  }
 
   void _settingsChanged() {
     if (_$disposed) return;
