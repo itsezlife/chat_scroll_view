@@ -55,6 +55,22 @@ void main() {
     );
   });
 
+  test('swipe: the day fills under a swiped row, derived at night', () {
+    final day = ChatListTokens.android;
+    expect(day.swipe, const Color(0xFF229AF0));
+    expect(day.swipeReveal, const Color(0xFF9FAAB3));
+    expect(day.swipeDelete, const Color(0xFFE56555));
+    expect(day.onSwipe, const Color(0xFFFFFFFF));
+
+    const dark = ChromePalette.dark();
+    final night = ChatListTokens.fromPalette(dark);
+    expect(night.swipe, dark.accent);
+    expect(night.swipeDelete, dark.destructive);
+    expect(night.swipeReveal, const Color(0xFF9FAAB3));
+    expect(night.onSwipe, const Color(0xFFFFFFFF));
+    expect(day.copyWith(swipe: night.swipe), isNot(day));
+  });
+
   test('an id picks the same gradient pair every time', () {
     final tokens = ChatListTokens.android;
     expect(tokens.avatarOf(0), (

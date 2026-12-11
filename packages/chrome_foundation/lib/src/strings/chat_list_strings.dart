@@ -39,6 +39,7 @@ final class ChatListStrings {
     required this.photos,
     required this.media,
     required this.actions,
+    required this.swipe,
   });
 
   /// The prefix of an unsent draft, without its colon ("Draft").
@@ -145,6 +146,61 @@ final class ChatListStrings {
   /// What the user does to whole chats: the actions, the delete's
   /// question, the notices after.
   final ChatListActionStrings actions;
+
+  /// The words under a row swiped aside.
+  final ChatListSwipeStrings swipe;
+}
+
+/// The words under a chat list row swiped aside: its action, short enough
+/// for the slot under the action's glyph.
+final class ChatListSwipeStrings {
+  /// Swipe strings with every member given.
+  const ChatListSwipeStrings({
+    required this.archive,
+    required this.unarchive,
+    required this.pin,
+    required this.unpin,
+    required this.read,
+    required this.unread,
+    required this.mute,
+    required this.unmute,
+    required this.delete,
+    required this.hideArchive,
+    required this.pinArchive,
+  });
+
+  /// "Archive".
+  final String archive;
+
+  /// "Unarchive".
+  final String unarchive;
+
+  /// "Pin".
+  final String pin;
+
+  /// "Unpin".
+  final String unpin;
+
+  /// "Read": mark the chat as read.
+  final String read;
+
+  /// "Unread": mark the chat as unread.
+  final String unread;
+
+  /// "Mute".
+  final String mute;
+
+  /// "Unmute".
+  final String unmute;
+
+  /// "Delete".
+  final String delete;
+
+  /// "Hide": the archive row hidden above the list.
+  final String hideArchive;
+
+  /// "Pin": the hidden archive row pinned in the list again.
+  final String pinArchive;
 }
 
 /// Strings of the chat list's actions on whole chats (the selection's

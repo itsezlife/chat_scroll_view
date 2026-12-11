@@ -69,6 +69,7 @@ import 'motion/chrome_motion_speed_test.dart' as chrome_motion_speed_test;
 import 'motion/chrome_motion_test.dart' as chrome_motion_test;
 import 'motion/chrome_source_spring_timing_test.dart'
     as chrome_source_spring_timing_test;
+import 'motion/chrome_swipe_timing_test.dart' as chrome_swipe_timing_test;
 import 'motion/no_literal_durations_test.dart' as no_literal_durations_test;
 import 'motion/overshoot_curve_test.dart' as overshoot_curve_test;
 import 'motion/pointer_menu_motion_test.dart' as pointer_menu_motion_test;
@@ -192,6 +193,7 @@ void main() {
     'motion/chrome_source_spring_timing_test.dart',
     chrome_source_spring_timing_test.main,
   );
+  group('motion/chrome_swipe_timing_test.dart', chrome_swipe_timing_test.main);
   group(
     'motion/no_literal_durations_test.dart',
     no_literal_durations_test.main,
