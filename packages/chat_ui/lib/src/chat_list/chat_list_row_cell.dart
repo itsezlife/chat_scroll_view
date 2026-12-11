@@ -5,6 +5,7 @@ import 'package:chat_ui/src/chat_list/chat_list_cell.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
 import 'package:chat_ui/src/chat_list/chat_list_check.dart';
 import 'package:chat_ui/src/chat_list/chat_list_date.dart';
+import 'package:chat_ui/src/chat_list/chat_list_online_dot.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview_line.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview_text.dart';
 import 'package:chat_ui/src/presence/chat_activity_text.dart';
@@ -90,6 +91,11 @@ class ChatListRowCell extends StatelessWidget {
   /// handle.
   final bool reordering;
 
+  Widget _withOnline(Widget picture) => switch (online) {
+    final online? => ChatListOnlineDot(online: online, child: picture),
+    null => picture,
+  };
+
   @override
   Widget build(BuildContext context) {
     final strings = ChromeStringsScope.chatListOf(context);
@@ -128,9 +134,11 @@ class ChatListRowCell extends StatelessWidget {
     return ChatListCell(
       style: style,
       growth: growth,
+      // The online dot belongs to the picture; the selection's check is
+      // drawn over both.
       avatar: ChatListSelectedCheck(
         selected: selected,
-        child: switch (avatarBuilder) {
+        child: _withOnline(switch (avatarBuilder) {
           final build? when !saved => build(
             context,
             summary.chat,
@@ -138,7 +146,7 @@ class ChatListRowCell extends StatelessWidget {
             placeholder,
           ),
           _ => placeholder,
-        },
+        }),
       ),
       title: summary.title,
       muted: row.muted,
@@ -153,7 +161,6 @@ class ChatListRowCell extends StatelessWidget {
         null => null,
       },
       message: summary.topMessage?.id,
-      online: online,
       date: date,
       pinned: row.pinned,
       reordering: reordering,
