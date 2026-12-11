@@ -245,6 +245,31 @@ void main() {
     expect(server.calls.last.$2['page_token'], first.next?.value);
   });
 
+  test('the filters are the RPC get_chat_filters\'s', () async {
+    final (server, source, _) = _source();
+    await source.state();
+    server.filters[server.me!] = [
+      {
+        'id': 2,
+        'title': 'Bots',
+        'include_kinds': ['bots'],
+        'exclude_muted': false,
+        'exclude_read': false,
+        'exclude_archived': false,
+        'always': <int>[],
+        'never': <int>[],
+        'pinned': [3],
+      },
+    ];
+
+    final filters = await source.filters();
+
+    expect(server.calls.last.$1, 'get_chat_filters');
+    expect(filters.ids, [const ChatFilterId(2)]);
+    expect(filters.all.single.kinds, ChatFilterKinds.bots);
+    expect(filters.all.single.pinned, [const CachedChatId('backend.3')]);
+  });
+
   test('summaries by id ask only for backend chats', () async {
     final (server, source, _) = _source();
 

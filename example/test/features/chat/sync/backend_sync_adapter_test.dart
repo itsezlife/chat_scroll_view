@@ -240,6 +240,71 @@ void main() {
     );
   });
 
+  test('a dialog says contact and bot; one from a server before them reads '
+      'neither', () {
+    final both = {..._dialog(), 'contact': true, 'bot': true};
+    final summary = adapter.summaryOf(BackendDialogDto.fromJson(both));
+    expect((summary.contact, summary.bot), (true, true));
+
+    final before = adapter.summaryOf(BackendDialogDto.fromJson(_dialog()));
+    expect((before.contact, before.bot), (false, false));
+  });
+
+  test('a filters update is the whole list, chats as the cache names them, '
+      'a kind this build does not know passed over', () {
+    final update = updateOf({
+      ..._row('filters', {
+        'filters': [
+          {
+            'id': 2,
+            'title': 'Work',
+            'include_kinds': ['groups', 'non_contacts', 'robots'],
+            'exclude_muted': true,
+            'exclude_read': false,
+            'exclude_archived': true,
+            'always': [3],
+            'never': [4],
+            'pinned': [5, 6],
+          },
+          {
+            'id': 3,
+            'title': 'Empty',
+            'include_kinds': <String>[],
+            'exclude_muted': false,
+            'exclude_read': false,
+            'exclude_archived': false,
+            'always': <int>[],
+            'never': <int>[],
+            'pinned': <int>[],
+          },
+        ],
+      }),
+      'chat_id': null,
+    });
+
+    expect(
+      update,
+      SyncUpdate.filters(
+        ChatFilters([
+          ChatFilter(
+            id: const ChatFilterId(2),
+            title: 'Work',
+            kinds: ChatFilterKinds.groups | ChatFilterKinds.nonContacts,
+            excludeMuted: true,
+            excludeArchived: true,
+            always: const [CachedChatId('backend.3')],
+            never: const [CachedChatId('backend.4')],
+            pinned: const [
+              CachedChatId('backend.5'),
+              CachedChatId('backend.6'),
+            ],
+          ),
+          ChatFilter(id: const ChatFilterId(3), title: 'Empty'),
+        ]),
+      ),
+    );
+  });
+
   test('only a direct chat names its peer', () {
     final group = {..._dialog(), 'kind': 1};
 

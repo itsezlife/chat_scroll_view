@@ -6,6 +6,24 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- Chat filters (`src/sync/chat_filter.dart`): `ChatFilterId`,
+  `ChatFilterKinds` (contacts, non-contacts, groups, channels, bots, as
+  bits), `ChatFilter` (kinds, exclude muted / read / archived, always and
+  never sets, its own pins; `includes` in a fixed rule order, `select` in
+  its own order, the sets made canonical) and `ChatFilters` (the user's,
+  in order; `put`, `remove`, `reorder`, `nextId`).
+- `ChatSummary.contact` and `bot`: a direct chat's other user is a
+  contact (the saved chat counts as one), a bot. Both are part of
+  equality and `copyWith`.
+- Account sync carries the filters: `SyncUpdate.filters` (the whole
+  list), `SyncSource.filters()` (asked on a start without state and after
+  too long, beside the first page), `SyncStore.readFilters()`,
+  `SyncApplication.filters` and `SyncCommit.filters` (null: unchanged),
+  `ChatList.filters`. **Breaking** for an implementation of `SyncSource`
+  or `SyncStore`, and for an exhaustive switch over `SyncUpdate`.
+  `FakeSyncSource.userFilters` / `filtersRequests`, `FakeSyncStore` and
+  both contracts cover them.
+
 - `ChatEventCategory.presence`: the device's own status heartbeat and send
   actions, kinds and counts only (ADR 050 amendment 2026-12-11).
 

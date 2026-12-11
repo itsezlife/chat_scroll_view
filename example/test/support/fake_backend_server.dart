@@ -49,6 +49,9 @@ final class FakeBackendServer implements BackendTransport {
     3: _Chat(3, kind: 0, members: {1, 2}),
   };
   final Map<int, List<Map<String, dynamic>>> _logs = {};
+
+  /// Each user's chat filters, in order, as `get_chat_filters` answers.
+  final Map<int, List<Map<String, dynamic>>> filters = {};
   final Map<int, int> _purged = {};
   final List<_Follower> _followers = [];
 
@@ -250,6 +253,34 @@ final class FakeBackendServer implements BackendTransport {
           'read_inbox_max_id': room.readOf(user),
           'read_outbox_max_id': 0,
         };
+      case 'get_chat_filters':
+        return [...?filters[_caller()]];
+      case 'save_chat_filter' ||
+          'delete_chat_filter' ||
+          'reorder_chat_filters' ||
+          'pin_in_filter' ||
+          'reorder_filter_pinned':
+        // The filters as the call leaves them: a save replaces or adds
+        // one, a delete drops one; the other calls keep them as they are
+        // here, and every call logs them whole.
+        final user = _caller();
+        final list = filters.putIfAbsent(user, () => []);
+        switch (function) {
+          case 'save_chat_filter':
+            final filter = (params['p_filter']! as Map).cast<String, dynamic>();
+            final at = list.indexWhere((f) => f['id'] == filter['id']);
+            if (at < 0) {
+              list.add(filter);
+            } else {
+              list[at] = filter;
+            }
+          case 'delete_chat_filter':
+            list.removeWhere((f) => f['id'] == params['p_id']);
+        }
+        _append(user, 'filters', null, null, {
+          'filters': [...list],
+        });
+        return [...list];
     }
     throw BackendRefused('not_found', function);
   }

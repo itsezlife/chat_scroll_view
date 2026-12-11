@@ -22,6 +22,7 @@ import 'package:l/l.dart';
 /// | [difference] | `get_difference` | `{pts, total_limit?}` (the [difference]'s limit is the launch's count cutoff) |
 /// | [chats] | `load_dialogs` | `{limit, page_token?}` |
 /// | [chatsById] | `get_peer_dialogs` | `{chat_ids}`, at most 100 a request |
+/// | [filters] | the RPC `get_chat_filters` | none |
 /// | [listen] | Realtime `INSERT` on `user_updates`, `user_id=eq.<user>` | |
 ///
 /// Each acts as the session's user ([BackendSession.userId], signed in and
@@ -155,6 +156,15 @@ final class BackendSyncSource implements SyncSource {
         }
         return summaries;
       });
+
+  @override
+  Future<ChatFilters> filters() => _request((adapter) async {
+    final answer = await _transport.rpc('get_chat_filters', const {});
+    return adapter.filtersOf(switch (answer) {
+      final List<dynamic> list => BackendChatFiltersDto.fromJson(list).filters,
+      _ => throw const FormatException('get_chat_filters: not a list'),
+    });
+  });
 
   // One request as the session's user: a server not reached is
   // [SyncUnreachable], anything else goes up as it is.

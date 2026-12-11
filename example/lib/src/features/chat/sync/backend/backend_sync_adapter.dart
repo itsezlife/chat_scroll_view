@@ -24,6 +24,7 @@ import 'package:content_model/content_model.dart';
 /// | avatar version | a hash of the picture's address: a new picture is a new address |
 /// | unread reactions | 0: the backend counts none |
 /// | the counters of an update | its `counters`, as the server counted them |
+/// | a chat filter's kinds | `include_kinds`, a kind this build does not know passed over |
 final class BackendSyncAdapter {
   /// The adapter of [userId]'s updates.
   const BackendSyncAdapter({
@@ -133,6 +134,9 @@ final class BackendSyncAdapter {
       BackendPayloadDto$PinnedOrder(:final chatIds) => SyncUpdate.pinnedOrder([
         for (final id in chatIds) BackendChatDataSource.cacheIdOf(id),
       ]),
+      BackendPayloadDto$Filters(:final filters) => SyncUpdate.filters(
+        filtersOf(filters),
+      ),
       BackendPayloadDto$Unknown(:final kind) => SyncUpdate.unknown(kind),
     };
   }
@@ -174,7 +178,38 @@ final class BackendSyncAdapter {
       final until? => _seconds(until).isAfter(now()),
       null => false,
     },
+    contact: dto.contact,
+    bot: dto.bot,
   );
+
+  /// The user's chat filters, in order.
+  ChatFilters filtersOf(List<BackendChatFilterDto> dtos) =>
+      ChatFilters([for (final dto in dtos) filterOf(dto)]);
+
+  /// One chat filter.
+  ChatFilter filterOf(BackendChatFilterDto dto) => ChatFilter(
+    id: ChatFilterId(dto.id),
+    title: dto.title,
+    kinds: dto.includeKinds.fold(
+      ChatFilterKinds.none,
+      (kinds, kind) => kinds | _kindOf(kind),
+    ),
+    excludeMuted: dto.excludeMuted,
+    excludeRead: dto.excludeRead,
+    excludeArchived: dto.excludeArchived,
+    always: [for (final id in dto.always) BackendChatDataSource.cacheIdOf(id)],
+    never: [for (final id in dto.never) BackendChatDataSource.cacheIdOf(id)],
+    pinned: [for (final id in dto.pinned) BackendChatDataSource.cacheIdOf(id)],
+  );
+
+  static ChatFilterKinds _kindOf(BackendChatFilterKind kind) => switch (kind) {
+    BackendChatFilterKind.contacts => ChatFilterKinds.contacts,
+    BackendChatFilterKind.nonContacts => ChatFilterKinds.nonContacts,
+    BackendChatFilterKind.groups => ChatFilterKinds.groups,
+    BackendChatFilterKind.channels => ChatFilterKinds.channels,
+    BackendChatFilterKind.bots => ChatFilterKinds.bots,
+    BackendChatFilterKind.unknown => ChatFilterKinds.none,
+  };
 
   /// A chat's top message.
   ChatTopMessage topOf(BackendTopMessageDto dto) => ChatTopMessage(

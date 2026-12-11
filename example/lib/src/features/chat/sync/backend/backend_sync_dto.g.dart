@@ -139,6 +139,8 @@ BackendDialogDto _$BackendDialogDtoFromJson(
             ? null
             : BackendDraftDto.fromJson(v as Map<String, dynamic>),
       ),
+      contact: $checkedConvert('contact', (v) => v as bool? ?? false),
+      bot: $checkedConvert('bot', (v) => v as bool? ?? false),
     );
     return val;
   },
@@ -156,6 +158,62 @@ BackendDialogDto _$BackendDialogDtoFromJson(
     'mutedUntil': 'muted_until',
   },
 );
+
+BackendChatFilterDto _$BackendChatFilterDtoFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate(
+  'BackendChatFilterDto',
+  json,
+  ($checkedConvert) {
+    final val = BackendChatFilterDto(
+      id: $checkedConvert('id', (v) => (v as num).toInt()),
+      title: $checkedConvert('title', (v) => v as String),
+      includeKinds: $checkedConvert(
+        'include_kinds',
+        (v) => (v as List<dynamic>)
+            .map(
+              (e) => $enumDecode(
+                _$BackendChatFilterKindEnumMap,
+                e,
+                unknownValue: BackendChatFilterKind.unknown,
+              ),
+            )
+            .toList(),
+      ),
+      excludeMuted: $checkedConvert('exclude_muted', (v) => v as bool),
+      excludeRead: $checkedConvert('exclude_read', (v) => v as bool),
+      excludeArchived: $checkedConvert('exclude_archived', (v) => v as bool),
+      always: $checkedConvert(
+        'always',
+        (v) => (v as List<dynamic>).map((e) => (e as num).toInt()).toList(),
+      ),
+      never: $checkedConvert(
+        'never',
+        (v) => (v as List<dynamic>).map((e) => (e as num).toInt()).toList(),
+      ),
+      pinned: $checkedConvert(
+        'pinned',
+        (v) => (v as List<dynamic>).map((e) => (e as num).toInt()).toList(),
+      ),
+    );
+    return val;
+  },
+  fieldKeyMap: const {
+    'includeKinds': 'include_kinds',
+    'excludeMuted': 'exclude_muted',
+    'excludeRead': 'exclude_read',
+    'excludeArchived': 'exclude_archived',
+  },
+);
+
+const _$BackendChatFilterKindEnumMap = {
+  BackendChatFilterKind.contacts: 'contacts',
+  BackendChatFilterKind.nonContacts: 'non_contacts',
+  BackendChatFilterKind.groups: 'groups',
+  BackendChatFilterKind.channels: 'channels',
+  BackendChatFilterKind.bots: 'bots',
+  BackendChatFilterKind.unknown: 'unknown',
+};
 
 BackendTopMessageDto _$BackendTopMessageDtoFromJson(
   Map<String, dynamic> json,
@@ -413,3 +471,17 @@ BackendPayloadDto$PinnedOrder _$BackendPayloadDto$PinnedOrderFromJson(
   );
   return val;
 }, fieldKeyMap: const {'chatIds': 'chat_ids'});
+
+BackendPayloadDto$Filters _$BackendPayloadDto$FiltersFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate(r'BackendPayloadDto$Filters', json, ($checkedConvert) {
+  final val = BackendPayloadDto$Filters(
+    filters: $checkedConvert(
+      'filters',
+      (v) => (v as List<dynamic>)
+          .map((e) => BackendChatFilterDto.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    ),
+  );
+  return val;
+});

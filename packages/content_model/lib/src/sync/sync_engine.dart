@@ -414,8 +414,7 @@ final class SyncEngine
 
   Future<void> _start(SyncTrigger trigger) async {
     final state = await _source.state();
-    final page = await _source.chats(limit: _policy.chatPageSize);
-    final filters = await _source.filters();
+    final (page, filters) = await _pageAndFilters();
     _$launchLimit = null;
     await _storeChats(state, page.chats, filters: filters);
     _report(ChatEventLevel.info, SyncOp.reset, {
@@ -473,9 +472,9 @@ final class SyncEngine
       'from': from.pts,
       'pts': state.pts,
     });
-    final page = await _source.chats(limit: _policy.chatPageSize);
-    // A filters update may be among the changes the log could not list.
-    final filters = await _source.filters();
+    // A filters update may be among the changes the log could not list:
+    // the filters are asked again, beside the first page.
+    final (page, filters) = await _pageAndFilters();
     await _storeChats(state, page.chats, filters: filters);
     _report(ChatEventLevel.info, SyncOp.reset, {
       'pts': state.pts,
@@ -488,6 +487,17 @@ final class SyncEngine
       _tellChat(SyncChatChanges(chat, tooLong: true));
     }
     _runChatBoxes(cached, SyncTrigger.tooLong);
+  }
+
+  // The chat list's first page and the filters, asked together so neither
+  // waits for the other. Not a record's `wait`: that wraps a failure in a
+  // `ParallelWaitError`, and the unreachable server must reach the caller
+  // as it is. The filters' failure is held until the page is in, so it is
+  // never unhandled.
+  Future<(ChatListPage, ChatFilters)> _pageAndFilters() async {
+    final filters = _source.filters()..ignore();
+    final page = await _source.chats(limit: _policy.chatPageSize);
+    return (page, await filters);
   }
 
   // --- Live batches ---------------------------------------------------------

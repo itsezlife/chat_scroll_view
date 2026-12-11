@@ -2,6 +2,11 @@
 
 ## [Unreleased]
 
+- `ChatListView` shows the controller's scope (`ChatListController.scope`):
+  a filter's chats in its own order with its own pins, the archive row
+  only on the main list, a lift among the scope's pins; the rows move when
+  the filters change under a filter.
+
 - The archive row follows `ChatListArchiveSummary`: it counts unread
   archived chats (grey, or in the mention style), shows no date, and bolds
   the unread chats' titles. `ChatListArchiveCell` takes the `summary` in

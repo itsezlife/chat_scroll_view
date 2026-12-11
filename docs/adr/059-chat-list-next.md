@@ -190,20 +190,87 @@ A muted chat with mentions is kept by "exclude muted". "Exclude read"
 keeps marked and mentioned chats.
 
 `ChatSummary` gains `contact` (the direct chat's peer is in the user's
-contacts) and `bot` (the peer is a bot). The backend gains a contacts
-table. The example adds and removes a contact through chrome surfaces.
+contacts; the saved chat counts) and `bot` (the peer is a bot). The
+backend gains a contacts table with add / remove / list RPCs; the demo
+log adds and removes a contact (`setContact`). The example's page to add
+and remove a contact through chrome surfaces comes with the editor
+(L11).
 
 ### Backend contract for filters (d11)
 
 | Part | Contract |
 | --- | --- |
-| tables | `chat_filters` (user, id, position, title ≤ 12, include flags, exclude flags); `chat_filter_chats` (filter, chat, role always / never, pinned rank); `contacts` (user, contact) |
-| RPCs | `get_chat_filters`, `save_chat_filter` (whole), `delete_chat_filter`, `reorder_chat_filters`, `pin_in_filter(filter, chat, pinned)`, `reorder_filter_pinned` |
-| log | each write logs one `filters` update for the user: the whole list (it is small) |
-| limits | 10 folders; 100 always-shown chats; 100 pins per folder less the always-shown |
-| access | RLS: own rows |
+| tables | `chat_filters` (user, id 2..255, position, title 1..12, `include_kinds` text[] of `contacts`, `non_contacts`, `groups`, `channels`, `bots`, the three exclude flags); `chat_filter_chats` (user, filter, chat, role `always` / `never`, `pinned_rank` for an always-shown chat that is pinned); `contacts` (user, contact) |
+| RPCs | `get_chat_filters()`, `save_chat_filter(p_filter)` (whole), `delete_chat_filter(p_id)`, `reorder_chat_filters(p_ids)`, `pin_in_filter(p_filter, p_chat_id, p_pinned)`, `reorder_filter_pinned(p_filter, p_chat_ids)`; `get_contacts()`, `add_contact(p_user_id)`, `remove_contact(p_user_id)` |
+| log | each change of the filters logs one `filters` update for the user: the whole list (it is small); a no-op logs nothing. A contact added or removed logs a `chat_summary` of each direct chat with that user. A chat the user leaves leaves their filters (one `filters` update) |
+| summary | a dialog carries `contact` (the other member is the caller's contact; the saved chat counts) and `bot` (the other member's `users.flags` BOT bit) |
+| limits | 10 folders (`filter_limit`); 100 chats named, always shown and pinned together (`filter_chat_limit`, a pin past it `pinned_limit`) |
+| access | RLS: own rows to read; writes only through the RPCs; `anon` calls none |
 
+The migration is `example/supabase/migrations/20261212000000_chat_filters.sql`,
+its pgTAP `example/supabase/tests/database/chat_filters.test.sql`.
 Migrations are applied by the user, never by an agent.
+
+### Filters: the engine (L8, L9) and the API the tabs build on
+
+| Layer | Piece |
+| --- | --- |
+| content_model | `ChatFilterId`; `ChatFilterKinds` (bits as the reference's: contacts `0x01`, non-contacts `0x02`, groups `0x04`, channels `0x08`, bots `0x10`; `ChatFilterKinds.of(summary)` is a chat's one kind, a bot before a contact); `ChatFilter` (`includes` in MC:1309-1370's order, `select` in its own order, `namedCount`, `copyWith`, `titleLimit` 12); `ChatFilters` (`put`, `remove`, `reorder`, `byId`, `nextId`, `ids`) |
+| content_model | `SyncUpdate.filters` (the whole list); `SyncSource.filters()` asked beside the first page on a start without state and after too long; `SyncStore.readFilters()`; `SyncApplication.filters` / `SyncCommit.filters` (null: unchanged; the last filters update of a write wins); `ChatList.filters` (a `ValueListenable`) |
+| account_cache_drift | `chat_summaries.contact` / `.bot`, `chat_filters` (in the cache group: a failed step drops it with the rest) |
+| root | `ChatListScope` (`folder`, `filter`, `main`, `archive`, `select`); `ChatFilterCounter(countMuted:).count(scope, chats, filters:)`; `ChatListDataSource.filters`, `chatsOf(scope)`, `addFiltersListener`; `ChatListController.scope`, `showScope`, `addScopeListener`, `ChatListBackStep.allChats`; `ChatListCommands.saveFilter`, `deleteFilter`, `reorderFilters`, `addToFilter`, `removeFromFilter`, and `setPinned` / `reorderPinned` with `scope:`; `ChatFilterWrite`; `ChatListLocalChanges.putFilters` / `settleFilters` / `applyFilters`; `ChatListActionPolicy.filterLimit` / `filterChatLimit` |
+| chat_ui | `ChatListView` shows the controller's scope (the archive row only on the main list) |
+| example | `BackendSyncAdapter.filtersOf`, `BackendSyncSource.filters` (`get_chat_filters`), `BackendChatFilterWriter` (the five RPCs); `DemoUpdateLog` filters (`demoFilters`, "Personal" and "Unread", appended as a `filters` update on a first run), contacts (`setContact`), the bot chat "Helper Bot"; `ChatFilterWriter` (+ `settling`), `Dependencies.chatFilters`, `ChatListScreen.filterWriter`; the app database at version 4 |
+
+How the tabs (L10) and the pager (L11) use it:
+
+- **The strip's tabs** are "All chats" (`ChatListScope.main`) and
+  `data.filters.all` in order, each `ChatListScope.filter(id)`; it shows
+  when `data.filters` is not empty and follows `addFiltersListener`.
+- **A tab's counter** is `ChatFilterCounter(countMuted: setting).count(
+  scope, data.chats, filters: data.filters)` over the list as shown
+  (local changes included), recounted on the chats and filters listeners.
+- **A page** of the pager is a `ChatListView` over one data source and a
+  controller per scope (`ChatListController(scope: …)`), so each keeps its
+  own offset and selection; or one controller whose `showScope` the pager
+  drives. The view reads only `controller.scope`.
+- **Back** asks `controller.backStep`: `allChats` on a filter page.
+- **Pins in a tab** go through `setPinned(…, scope: controller.scope)` and
+  `onReorderPinned: (order) => commands.reorderPinned(order, scope:
+  controller.scope)`; `ChatListScope.select` already gives the rows the
+  filter's own ranks, so a lift moves among them.
+- **The editor (d12 b)**: a preset is a `ChatFilter` with
+  `id: data.filters.nextId` and a title, saved by `saveFilter`; rename is
+  `saveFilter(filter.copyWith(title: …))`; reorder is `reorderFilters`;
+  delete is `deleteFilter`; "Add to folder" is `addToFilter(selected, id)`.
+  A refusal (`filterLimit`, `filterChatLimit`, `pinLimit`) is a notice on
+  the surface's own host. A title outside 1..12 characters throws: the
+  form checks it first.
+- **Demo**: `ChatFilterKinds.contacts` and `.bots` already sort the demo's
+  chats (Ada and the saved chat are contacts, "Helper Bot" is a bot); a
+  contact is added or removed by `DemoUpdateLog.setContact`, by
+  `add_contact` / `remove_contact` on the backend.
+
+Filter notes (deviations and choices):
+
+- **A pin is always shown.** A filter's pinned chats are part of what it
+  names (`pinned` and `always` are disjoint, `never` holds neither), as
+  the reference's pinned dialogs are added to its include list. An unpin
+  takes the chat out of the filter's named chats: its rule alone decides
+  it then (the reference keeps it in the include list).
+- **Reorders put the unnamed first**: `reorderFilters`, a filter's pinned
+  order and the backend's `reorder_*` keep the entries the order does not
+  name first (made since, on another device), then the named ones in
+  order, as `reorder_pinned_chats` does for a folder.
+- **The saved chat is a contact**: the backend reports it so, so
+  `ChatFilter.includes` needs no saved-chat rule.
+- **Filter writes are not in the outbox's action log** yet: a write the
+  server does not take now is answered not applied, and the server's
+  filters show again (`ChatListLocalChanges.settleFilters`). The chats'
+  own commands stay in the log.
+- **Contacts on the device** are only the summary's flag: no contacts
+  list or contacts page in the engine. `get_contacts` serves a host's own
+  page.
 
 ### The archive (L3, L4)
 

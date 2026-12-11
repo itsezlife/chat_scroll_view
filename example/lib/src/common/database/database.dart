@@ -56,6 +56,7 @@ abstract interface class IKeyValueStorage {
 /// | 1 | `kv`, and the message cache's tables at their shape of the cache's schema 3 (`cached_messages`, `cached_messages_updated`, `complete_spans`, `chat_bounds`, `catch_up_cursors`) |
 /// | 2 | The account cache's sync tables: `sync_state` and `chat_summaries` |
 /// | 3 | `chat_summaries.peer_user_id`: a direct chat's other user |
+/// | 4 | `chat_summaries.contact` and `.bot`, and `chat_filters`: the user's chat filters |
 ///
 /// A new version raises [schemaVersion] and adds its step (see [migration]);
 /// `dart run drift_dev make-migrations` writes the version's snapshot under
@@ -128,7 +129,7 @@ final class Database extends $Database
   Future<void>? _$closing;
 
   @override
-  int get schemaVersion => 3;
+  int get schemaVersion => 4;
 
   /// Made whole on the first open; moved one version at a time on an
   /// upgrade, in one transaction.
@@ -179,6 +180,11 @@ final class Database extends $Database
     from2To3: (m, schema) => account.step(
       () => m.addColumn(schema.chatSummaries, schema.chatSummaries.peerUserId),
     ),
+    from3To4: (m, schema) => account.step(() async {
+      await m.addColumn(schema.chatSummaries, schema.chatSummaries.contact);
+      await m.addColumn(schema.chatSummaries, schema.chatSummaries.bot);
+      await m.createTable(schema.chatFilters);
+    }),
   )(m, from, to);
 
   /// Rewrites the file without its free pages (SQLite `VACUUM`) when the

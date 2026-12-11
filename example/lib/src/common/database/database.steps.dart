@@ -758,9 +758,327 @@ i1.GeneratedColumn<int> _column_39(String aliasedName) =>
       type: i1.DriftSqlType.int,
       $customConstraints: '',
     );
+
+final class Schema4 extends i0.VersionedSchema {
+  Schema4({required super.database}) : super(version: 4);
+  @override
+  late final List<i1.DatabaseSchemaEntity> entities = [
+    cachedMessages,
+    cachedMessagesUpdated,
+    completeSpans,
+    chatBounds,
+    catchUpCursors,
+    syncState,
+    chatSummaries,
+    chatFilters,
+    kv,
+    kvMetaUpdatedAtTrig,
+  ];
+  late final Shape0 cachedMessages = Shape0(
+    source: i0.VersionedTable(
+      entityName: 'cached_messages',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: ['PRIMARY KEY(chat_id, id)'],
+      columns: [
+        _column_0,
+        _column_1,
+        _column_2,
+        _column_3,
+        _column_4,
+        _column_5,
+        _column_6,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Index cachedMessagesUpdated = i1.Index(
+    'cached_messages_updated',
+    'CREATE INDEX IF NOT EXISTS cached_messages_updated ON cached_messages (chat_id, updated_at)',
+  );
+  late final Shape1 completeSpans = Shape1(
+    source: i0.VersionedTable(
+      entityName: 'complete_spans',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: ['PRIMARY KEY(chat_id, from_id)'],
+      columns: [_column_0, _column_7, _column_8],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape2 chatBounds = Shape2(
+    source: i0.VersionedTable(
+      entityName: 'chat_bounds',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_9, _column_10, _column_11, _column_12, _column_13],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape3 catchUpCursors = Shape3(
+    source: i0.VersionedTable(
+      entityName: 'catch_up_cursors',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_9, _column_14],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape4 syncState = Shape4(
+    source: i0.VersionedTable(
+      entityName: 'sync_state',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [_column_15, _column_16, _column_17],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape8 chatSummaries = Shape8(
+    source: i0.VersionedTable(
+      entityName: 'chat_summaries',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [
+        _column_9,
+        _column_18,
+        _column_19,
+        _column_20,
+        _column_21,
+        _column_22,
+        _column_23,
+        _column_24,
+        _column_25,
+        _column_26,
+        _column_27,
+        _column_28,
+        _column_29,
+        _column_30,
+        _column_31,
+        _column_39,
+        _column_40,
+        _column_41,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape9 chatFilters = Shape9(
+    source: i0.VersionedTable(
+      entityName: 'chat_filters',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [],
+      columns: [
+        _column_42,
+        _column_43,
+        _column_18,
+        _column_44,
+        _column_45,
+        _column_46,
+        _column_47,
+        _column_48,
+        _column_49,
+        _column_50,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  late final Shape6 kv = Shape6(
+    source: i0.VersionedTable(
+      entityName: 'kv',
+      withoutRowId: false,
+      isStrict: true,
+      tableConstraints: [
+        'CHECK((vstring IS NOT NULL)+(vint IS NOT NULL)+(vdouble IS NOT NULL)+(vbool IS NOT NULL)<= 1)',
+      ],
+      columns: [
+        _column_32,
+        _column_33,
+        _column_34,
+        _column_35,
+        _column_36,
+        _column_37,
+        _column_38,
+      ],
+      attachedDatabase: database,
+    ),
+    alias: null,
+  );
+  final i1.Trigger kvMetaUpdatedAtTrig = i1.Trigger(
+    'CREATE TRIGGER IF NOT EXISTS kv_meta_updated_at_trig AFTER UPDATE ON kv BEGIN UPDATE kv SET meta_updated_at = strftime(\'%s\', \'now\') WHERE k = NEW.k;END',
+    'kv_meta_updated_at_trig',
+  );
+}
+
+class Shape8 extends i0.VersionedTable {
+  Shape8({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<String> get chatId =>
+      columnsByName['chat_id']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get title =>
+      columnsByName['title']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get kind =>
+      columnsByName['kind']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get avatarVersion =>
+      columnsByName['avatar_version']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get topMessage =>
+      columnsByName['top_message']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get unreadCount =>
+      columnsByName['unread_count']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get unreadMentions =>
+      columnsByName['unread_mentions']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get unreadReactions =>
+      columnsByName['unread_reactions']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get readInboxMaxId =>
+      columnsByName['read_inbox_max_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get readOutboxMaxId =>
+      columnsByName['read_outbox_max_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get markedUnread =>
+      columnsByName['marked_unread']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get pinnedRank =>
+      columnsByName['pinned_rank']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get folder =>
+      columnsByName['folder']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get draft =>
+      columnsByName['draft']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get muted =>
+      columnsByName['muted']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get peerUserId =>
+      columnsByName['peer_user_id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get contact =>
+      columnsByName['contact']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get bot =>
+      columnsByName['bot']! as i1.GeneratedColumn<int>;
+}
+
+i1.GeneratedColumn<int> _column_40(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'contact',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT FALSE CHECK (contact IN (0, 1))',
+      defaultValue: const i1.CustomExpression('FALSE'),
+    );
+i1.GeneratedColumn<int> _column_41(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'bot',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL DEFAULT FALSE CHECK (bot IN (0, 1))',
+      defaultValue: const i1.CustomExpression('FALSE'),
+    );
+
+class Shape9 extends i0.VersionedTable {
+  Shape9({required super.source, required super.alias}) : super.aliased();
+  i1.GeneratedColumn<int> get id =>
+      columnsByName['id']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get position =>
+      columnsByName['position']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get title =>
+      columnsByName['title']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<int> get kinds =>
+      columnsByName['kinds']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get excludeMuted =>
+      columnsByName['exclude_muted']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get excludeRead =>
+      columnsByName['exclude_read']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<int> get excludeArchived =>
+      columnsByName['exclude_archived']! as i1.GeneratedColumn<int>;
+  i1.GeneratedColumn<String> get alwaysChats =>
+      columnsByName['always_chats']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get neverChats =>
+      columnsByName['never_chats']! as i1.GeneratedColumn<String>;
+  i1.GeneratedColumn<String> get pinnedChats =>
+      columnsByName['pinned_chats']! as i1.GeneratedColumn<String>;
+}
+
+i1.GeneratedColumn<int> _column_42(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'id',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL PRIMARY KEY',
+    );
+i1.GeneratedColumn<int> _column_43(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'position',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL CHECK (position >= 0)',
+    );
+i1.GeneratedColumn<int> _column_44(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'kinds',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL CHECK (kinds BETWEEN 0 AND 31)',
+    );
+i1.GeneratedColumn<int> _column_45(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'exclude_muted',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL CHECK (exclude_muted IN (0, 1))',
+    );
+i1.GeneratedColumn<int> _column_46(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'exclude_read',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL CHECK (exclude_read IN (0, 1))',
+    );
+i1.GeneratedColumn<int> _column_47(String aliasedName) =>
+    i1.GeneratedColumn<int>(
+      'exclude_archived',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.int,
+      $customConstraints: 'NOT NULL CHECK (exclude_archived IN (0, 1))',
+    );
+i1.GeneratedColumn<String> _column_48(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'always_chats',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL CHECK (json_valid(always_chats))',
+    );
+i1.GeneratedColumn<String> _column_49(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'never_chats',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL CHECK (json_valid(never_chats))',
+    );
+i1.GeneratedColumn<String> _column_50(String aliasedName) =>
+    i1.GeneratedColumn<String>(
+      'pinned_chats',
+      aliasedName,
+      false,
+      type: i1.DriftSqlType.string,
+      $customConstraints: 'NOT NULL CHECK (json_valid(pinned_chats))',
+    );
 i0.MigrationStepWithVersion migrationSteps({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
+  required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
 }) {
   return (currentVersion, database) async {
     switch (currentVersion) {
@@ -774,6 +1092,11 @@ i0.MigrationStepWithVersion migrationSteps({
         final migrator = i1.Migrator(database, schema);
         await from2To3(migrator, schema);
         return 3;
+      case 3:
+        final schema = Schema4(database: database);
+        final migrator = i1.Migrator(database, schema);
+        await from3To4(migrator, schema);
+        return 4;
       default:
         throw ArgumentError.value('Unknown migration from $currentVersion');
     }
@@ -783,6 +1106,11 @@ i0.MigrationStepWithVersion migrationSteps({
 i1.OnUpgrade stepByStep({
   required Future<void> Function(i1.Migrator m, Schema2 schema) from1To2,
   required Future<void> Function(i1.Migrator m, Schema3 schema) from2To3,
+  required Future<void> Function(i1.Migrator m, Schema4 schema) from3To4,
 }) => i0.VersionedSchema.stepByStepHelper(
-  step: migrationSteps(from1To2: from1To2, from2To3: from2To3),
+  step: migrationSteps(
+    from1To2: from1To2,
+    from2To3: from2To3,
+    from3To4: from3To4,
+  ),
 );

@@ -221,6 +221,7 @@ they are and never computes a counter itself.
 | `chat_removed` | the member who left | `{}` |
 | `draft` | the member | `{ draft }`: `{ text, …, date }` or null |
 | `pinned_order` | the member (no `chat_id`) | `{ chat_ids }`, in order |
+| `filters` | the user (no `chat_id`), on any change of their chat filters | `{ filters }`: the whole list, in order (see "Chat filters and contacts") |
 
 `message` is the shape `load_messages` sends; `new_top` the
 `last_message` preview of `load_chats`. A device skips a kind it does not
@@ -233,7 +234,10 @@ A dialog (`load_dialogs`, `get_peer_dialogs`, `chat_summary`): `{ chat_id,
 kind, parent_id, title, peer_id, avatar_url, member_count, top_message: {
 id, sender_id, created_at, kind, flags, content_preview } | null,
 unread_count, unread_mentions, read_inbox_max_id, read_outbox_max_id,
-marked_unread, pinned_rank, folder, muted_until, draft, order_date }`.
+marked_unread, pinned_rank, folder, muted_until, draft, order_date,
+contact, bot }`. `contact`: a direct chat whose other member is one of
+the caller's contacts (the saved chat too); `bot`: one whose other member
+has the `BOT` user flag (`0x0002`).
 A direct chat names its other member (`peer_id`) and, without a title or
 picture of its own, takes theirs. Times are Unix seconds; a top message is
 outgoing when its `sender_id` is the device's user. The list is ordered by `pinned_rank`, then `order_date` (the
@@ -373,6 +377,43 @@ chat not pinned there passed over, the other folder's ranks kept); one
 `pinned_order` update per change. pgTAP:
 `tests/database/reorder_pinned_chats.test.sql`. Not applied anywhere by the
 change that added it: `supabase db push` it.
+
+## Chat filters and contacts
+
+The user's chat filters are the folder tabs over the chat list: a rule
+(the kinds of chat included, the muted, read or archived ones left out,
+chats always or never shown) and the filter's own pinned chats. The
+server keeps the rules; the device decides which chats a filter shows.
+Every change logs one `filters` update carrying the whole list, which a
+device stores as it is; a device with no state, or one answered too long,
+asks `get_chat_filters`.
+
+A filter is `{ id, title, include_kinds, exclude_muted, exclude_read,
+exclude_archived, always, never, pinned }`: `id` 2 to 255 (the client
+picks the lowest free), `title` 1 to 12 characters, `include_kinds` of
+`contacts`, `non_contacts`, `groups`, `channels`, `bots`, the sets chat
+ids (`always` without the pinned ones, `pinned` top first).
+
+Migration `20261212000000_chat_filters.sql`:
+
+| Object | Role |
+| --- | --- |
+| `chat_filters`, `chat_filter_chats` | the rules and the chats they name (`always`, pinned with a rank, or `never`); RLS: the user reads their own, writes go through the RPCs |
+| `contacts` | each user's contacts; RLS as above |
+| `user_updates.kind` | gains `filters` |
+| `user_dialogs` | replaced: an entry carries `contact` and `bot` |
+| `get_chat_filters()` | the caller's filters, in order |
+| `save_chat_filter(p_filter)` | makes or edits one, whole; a new one goes last; chats the caller is not in are passed over; past 10 filters `filter_limit`, past 100 chats named `filter_chat_limit` (SQLSTATE 22023) |
+| `delete_chat_filter(p_id)` | deletes one; the others keep their order |
+| `reorder_chat_filters(p_ids)` | the unnamed first, then the named in order |
+| `pin_in_filter(p_filter, p_chat_id, p_pinned)` | pins on top of the filter's own pins (shown always), or unpins (out of the filter's named chats); `pinned_limit` past 100 named |
+| `reorder_filter_pinned(p_filter, p_chat_ids)` | the filter's pinned chats in order, as `reorder_pinned_chats` does for a folder |
+| `get_contacts()`, `add_contact(p_user_id)`, `remove_contact(p_user_id)` | the caller's contacts; a change logs a `chat_summary` of each direct chat with that user |
+
+A chat the user leaves leaves their filters (one `filters` update). Each
+write answers the filters as they are after it; a change that changes
+nothing logs nothing. pgTAP: `tests/database/chat_filters.test.sql`. Not
+applied anywhere by the change that added it: `supabase db push` it.
 
 ## Presence
 

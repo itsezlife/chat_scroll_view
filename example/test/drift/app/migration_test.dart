@@ -8,6 +8,7 @@ import 'generated/schema.dart';
 import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
+import 'generated/schema_v4.dart' as v4;
 
 void main() {
   late SchemaVerifier verifier;
@@ -123,6 +124,49 @@ void main() {
           [for (final row in rows) (row.chatId, row.peerUserId)],
           [('c', null)],
         );
+      },
+    );
+
+    expect(dropped, isEmpty);
+  });
+
+  test('3 to 4 keeps the chat list, its rows neither contact nor bot, and '
+      'adds the filters empty', () async {
+    final dropped = <Object?>[];
+    await verifier.testWithDataIntegrity(
+      oldVersion: 3,
+      newVersion: 4,
+      createOld: v3.DatabaseAtV3.new,
+      createNew: v4.DatabaseAtV4.new,
+      openTestedDatabase: (executor) => Database.connect(
+        executor,
+        onAccountCacheDropped: (_, _, error, _) => dropped.add(error),
+      ),
+      createItems: (batch, old) {
+        batch.insert(
+          old.chatSummaries,
+          v3.ChatSummariesCompanion.insert(
+            chatId: 'c',
+            title: 't',
+            kind: 'direct',
+            unreadCount: 0,
+            unreadMentions: 0,
+            unreadReactions: 0,
+            readInboxMaxId: 0,
+            readOutboxMaxId: 0,
+            markedUnread: 0,
+            folder: 0,
+            muted: 0,
+          ),
+        );
+      },
+      validateItems: (database) async {
+        final rows = await database.select(database.chatSummaries).get();
+        expect(
+          [for (final row in rows) (row.chatId, row.contact, row.bot)],
+          [('c', 0, 0)],
+        );
+        expect(await database.select(database.chatFilters).get(), isEmpty);
       },
     );
 
