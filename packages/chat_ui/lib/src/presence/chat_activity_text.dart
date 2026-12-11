@@ -30,8 +30,9 @@ final class ChatActivityLabel {
 /// Where a send action's line stands, which sets how its mark sits by the
 /// words.
 enum ChatActivityPlacement {
-  /// A chat header's subtitle: the mark centred on the line, 4 before the
-  /// words.
+  /// A chat header's subtitle: the mark in the row's 18 high slot, the
+  /// slot centred on the line (so a mark drawn low in its box, the round
+  /// video's dot, sits as it does in a row), 4 before the words.
   header(4),
 
   /// A chat list row's preview line: the mark in an 18 high slot at the
@@ -94,19 +95,22 @@ class ChatActivityText extends StatelessWidget {
       ),
     );
     final row = placement == ChatActivityPlacement.row;
+    // The mark in its slot: at the slot's top for the marks drawn low in
+    // their box, centred in it for the rest.
+    final slotted = SizedBox(
+      height: _rowSlot,
+      child: Padding(
+        padding: EdgeInsets.only(top: _rowOffset),
+        child: Align(alignment: Alignment.topCenter, child: indicator),
+      ),
+    );
     return Row(
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: row
           ? CrossAxisAlignment.start
           : CrossAxisAlignment.center,
       children: [
-        if (row)
-          Padding(
-            padding: EdgeInsets.only(top: _rowOffset),
-            child: indicator,
-          )
-        else
-          indicator,
+        slotted,
         SizedBox(width: placement.gap),
         Flexible(
           child: Text(

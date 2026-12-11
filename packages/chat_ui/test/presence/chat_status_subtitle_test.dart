@@ -84,6 +84,25 @@ void main() {
     );
   });
 
+  testWidgets('a round video mark sits in the header as in a row: its box '
+      'at the top of an 18 slot centred on the words', (tester) async {
+    host = _Host(tester);
+    addTearDown(host.connection.dispose);
+    await host.show(
+      ChatSubtitle.activity(
+        const ChatActivityLabel(
+          'recording a video',
+          indicator: SendActionAnimation.round,
+        ),
+      ),
+    );
+    final mark = tester.getRect(find.byType(SendActionIndicator));
+    final words = tester.getRect(find.text('recording a video'));
+    // The dot is drawn 9 down its 10 high box, so the box's top stands 9
+    // above the slot's middle: the dot's centre on the words' middle.
+    expect(mark.top + 9, moreOrLessEquals(words.center.dy, epsilon: 0.5));
+  });
+
   group('the default motion', () {
     testWidgets('swaps the words at once and eases the width over 380', (
       tester,
