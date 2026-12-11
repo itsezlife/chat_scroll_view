@@ -29,6 +29,7 @@ void main() {
     ChromeStrings? chromeStrings,
     bool unreachable = false,
     EdgeInsets padding = EdgeInsets.zero,
+    ValueChanged<double>? onScrolled,
   }) async {
     final rig = await ChatListRig.create(
       cached: cached,
@@ -50,6 +51,7 @@ void main() {
           avatarBuilder: avatarBuilder,
           now: () => chatListNow,
           padding: padding,
+          onScrolled: onScrolled,
         ),
         width: width,
         textScale: textScale,
@@ -346,6 +348,30 @@ void main() {
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -40));
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(rowOf(1)).dy, lessThan(56));
+  });
+
+  testWidgets('the list reports how far its rows are scrolled past the top, '
+      'never below 0', (tester) async {
+    final heard = <double>[];
+    await pumpList(
+      tester,
+      cached: [for (var n = 1; n <= 30; n++) chat(n, ago: n)],
+      padding: const EdgeInsets.only(top: 56),
+      onScrolled: heard.add,
+    );
+    await tester.pumpAndSettle();
+    expect(heard, [0], reason: 'after the first layout');
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -40));
+    await tester.pumpAndSettle();
+    expect(heard.last, greaterThan(0));
+    expect(heard.last, 56 - tester.getTopLeft(rowOf(1)).dy);
+
+    // Pulled past the top: still 0, heard once.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(heard.last, 0);
+    expect(heard.where((v) => v < 0), isEmpty);
   });
 
   group('paging', () {

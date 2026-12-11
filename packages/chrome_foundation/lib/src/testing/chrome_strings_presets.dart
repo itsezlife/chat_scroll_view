@@ -383,6 +383,12 @@ abstract final class ChromeStringsPresets {
       album: 'Album',
       photos: (count) => count == 1 ? '1 photo' : '$count photos',
       media: (count) => '$count media',
+      header: const ChatListHeaderStrings(
+        title: 'Chats',
+        search: 'Search',
+        moreOptions: 'More options',
+        settings: 'Settings',
+      ),
       folders: ChatListFolderStrings(
         allChats: 'All chats',
         all: 'All',
@@ -910,6 +916,12 @@ abstract final class ChromeStringsPresets {
       photos: (count) =>
           '$count ${_ru(count, 'фотография', 'фотографии', 'фотографий')}',
       media: (count) => '$count медиа',
+      header: const ChatListHeaderStrings(
+        title: 'Чаты',
+        search: 'Поиск',
+        moreOptions: 'Ещё',
+        settings: 'Настройки',
+      ),
       folders: ChatListFolderStrings(
         allChats: 'Все чаты',
         all: 'Все',

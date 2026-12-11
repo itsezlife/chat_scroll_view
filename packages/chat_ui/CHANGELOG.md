@@ -2,6 +2,15 @@
 
 ## [Unreleased]
 
+- `ChatListFilterTabs`: the glass pill now stands 10.666 in from the
+  screen's sides (the strip's 4 plus the pill's 6.666 inset), as it
+  already did top and bottom; it ran 4 from the edges before. The tabs
+  still start 15.5 in.
+- `ChatListView.onScrolled`: how far the rows are scrolled past the
+  list's top (the first chat under a hidden archive row), never below 0,
+  heard as the list moves, after its first layout and when the archive
+  row's state moves the top. A host's header that collapses with the
+  rows follows it.
 - `ChatListFilterTabs`: the folder tabs over the list. A glass strip 50
   tall with "All chats" and each folder, each with its count of unread
   chats (`ChromeCounterBadge`, the `tab` roll) after a bold 14 title; the

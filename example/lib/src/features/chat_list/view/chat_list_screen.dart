@@ -42,10 +42,10 @@ import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_filter
 import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/swipe_action_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_folders_page.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_tile.dart';
 import 'package:chat_scroll_view_example/src/features/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/features/contacts/view/contacts_page.dart';
-import 'package:chat_scroll_view_example/src/features/settings/widgets/settings_page_frame.dart';
 import 'package:chat_ui/chat_ui.dart'
     show
         ChatDeleteDialog,
@@ -278,6 +278,21 @@ class ChatListScreen extends StatefulWidget {
     'chat-list-settings',
   );
 
+  /// Key of the search field in the band under the bar.
+  static const ValueKey<String> searchFieldKey = ValueKey<String>(
+    'chat-list-search-field',
+  );
+
+  /// Key of the bar's search cell, shown once the field has collapsed.
+  static const ValueKey<String> searchKey = ValueKey<String>(
+    'chat-list-search',
+  );
+
+  /// Key of the shadow under the header.
+  static const ValueKey<String> shadowKey = ValueKey<String>(
+    'chat-list-header-shadow',
+  );
+
   /// The connection status the title gives way to while the app is not
   /// online; the title stays without one.
   final ValueListenable<ConnectionStatus>? connection;
@@ -407,12 +422,20 @@ class ChatListScreen extends StatefulWidget {
   State<ChatListScreen> createState() => _ChatListScreenState();
 }
 
-class _ChatListScreenState extends State<ChatListScreen> {
+class _ChatListScreenState extends State<ChatListScreen>
+    with TickerProviderStateMixin {
   /// The chats this list opens, one at a time.
   final HeldOpen _opens = HeldOpen();
 
   /// One page from the header at a time.
   final HeaderTapGuard _guard = HeaderTapGuard();
+
+  /// The header's band, shadow, selection and edit mode over time.
+  late final ChatListHeaderMotion _header = ChatListHeaderMotion(vsync: this);
+
+  /// How far each page's rows are scrolled past its top: the band follows
+  /// the page shown.
+  final Map<ChatListScope, double> _scrolledOf = {};
 
   /// The chat list's data and its pages, a controller each, with account
   /// sync: "All chats" and each folder on the main page, the archive alone
@@ -547,7 +570,16 @@ class _ChatListScreenState extends State<ChatListScreen> {
     isSaved: (summary) => ChatIdentityScope.isSavedIn(context, summary.chat),
   );
 
-  void _onSelection(Set<CachedChatId> _) => setState(() {});
+  void _onSelection(Set<CachedChatId> _) {
+    _header.selecting = _controller?.selecting ?? false;
+    setState(() {});
+  }
+
+  // A page's rows scrolled: the band follows the page shown.
+  void _onScrolled(ChatListScope scope, double scrolled) {
+    _scrolledOf[scope] = scrolled;
+    if (scope == _pages?.current) _header.scrolled(scrolled);
+  }
 
   // A page's controller: every page opens, swipes and reorders alike, for
   // its own scope; only the main list has the archive row.
@@ -576,7 +608,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
     if (mounted) setState(() {});
   }
 
-  void _onPage(ChatListScope _) {
+  void _onPage(ChatListScope scope) {
+    _header
+      ..scrolled(_scrolledOf[scope] ?? 0)
+      ..selecting = _controller?.selecting ?? false;
     if (mounted) setState(() {});
   }
 
@@ -585,6 +620,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
   }
 
   void _onEdit(Object? _) {
+    _header.editing = _editing.editing;
     if (mounted) setState(() {});
   }
 
@@ -791,6 +827,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     _data?.dispose();
     _ownLocal?.dispose();
     _opens.dispose();
+    _header.dispose();
     super.dispose();
   }
 
@@ -811,20 +848,30 @@ class _ChatListScreenState extends State<ChatListScreen> {
       EdgeInsets.only(
         top:
             MediaQuery.viewPaddingOf(context).top +
-            GlassHeaderMetrics.barHeight +
-            (tabs ? ChatListFilterTabs.height : 0),
+            ChatListHeaderMetrics.barHeightOf(context) +
+            ChatListHeaderMetrics.band +
+            (tabs ? ChatListHeaderMetrics.tabsRoom : 0),
         bottom: MediaQuery.viewPaddingOf(context).bottom,
       );
 
-  Widget _entries(BuildContext context) => ListView.builder(
-    padding: _padding(context),
-    itemCount: widget.entries.length,
-    itemBuilder: (context, index) => ChatListTile(
-      key: ChatListScreen.tileKey(index),
-      entry: widget.entries[index],
-      onTap: () => unawaited(_open(widget.entries[index])),
-    ),
-  );
+  Widget _entries(BuildContext context) =>
+      NotificationListener<ScrollUpdateNotification>(
+        onNotification: (notification) {
+          if (notification.depth == 0) {
+            _header.scrolled(notification.metrics.pixels);
+          }
+          return false;
+        },
+        child: ListView.builder(
+          padding: _padding(context),
+          itemCount: widget.entries.length,
+          itemBuilder: (context, index) => ChatListTile(
+            key: ChatListScreen.tileKey(index),
+            entry: widget.entries[index],
+            onTap: () => unawaited(_open(widget.entries[index])),
+          ),
+        ),
+      );
 
   Widget _synced(
     BuildContext context,
@@ -857,6 +904,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     controller: controller,
     presence: widget.presence,
     padding: _padding(context, tabs: tabs),
+    onScrolled: (scrolled) => _onScrolled(scope, scrolled),
     emptyBuilder: switch (scope) {
       ChatListScope$Filter() => (_) => const ChatListFilterEmpty(),
       ChatListScope$Folder() => null,
@@ -880,21 +928,22 @@ class _ChatListScreenState extends State<ChatListScreen> {
   );
 
   @override
+  @override
   Widget build(BuildContext context) {
-    final palette = ChromeThemeScope.paletteOf(context);
-    final base = ChromeTypography.of(context);
-    final titleStyle = base.copyWith(
-      fontSize: 17.5,
-      fontWeight: FontWeight.w600,
-      color: palette.onSurface,
-    );
-    final title = Text(
-      _isArchive
-          ? ChromeStringsScope.chatListOf(context).archivedChats
-          : 'Chats',
-    );
     final pages = _pages;
     final data = _data;
+    final list = switch ((data, pages)) {
+      (final data?, final pages?) => _synced(context, data, pages),
+      _ => _entries(context),
+    };
+    final tabs = switch ((data, pages)) {
+      (final data?, final pages?) when !_isArchive => _tabsOf(
+        context,
+        data,
+        pages,
+      ),
+      _ => null,
+    };
     return PopScope<Object?>(
       canPop: _canPop,
       onPopInvokedWithResult: (didPop, _) {
@@ -905,46 +954,112 @@ class _ChatListScreenState extends State<ChatListScreen> {
         body: BulletinSurface(
           child: ChromeTextRoot(
             key: _surfaceKey,
-            child: Stack(
-              children: [
-                Positioned.fill(
-                  child: switch ((data, pages)) {
-                    (final data?, final pages?) => _synced(
-                      context,
-                      data,
-                      pages,
-                    ),
-                    _ => _entries(context),
-                  },
-                ),
-                if ((data, pages) case (
-                  final data?,
-                  final pages?,
-                ) when !_isArchive)
-                  Positioned(
-                    top:
-                        MediaQuery.viewPaddingOf(context).top +
-                        GlassHeaderMetrics.barHeight,
-                    left: 0,
-                    right: 0,
-                    child: _tabsOf(context, data, pages),
-                  ),
-                Positioned(
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  child: switch (_controller) {
-                    final controller? when controller.selecting =>
-                      _selectionBar(controller, titleStyle),
-                    _ => _titleBar(titleStyle, title),
-                  },
-                ),
-              ],
+            child: ListenableBuilder(
+              listenable: _header,
+              builder: (context, list) => _layers(context, list!, tabs),
+              child: list,
             ),
           ),
         ),
       ),
     );
+  }
+
+  // The list under the header's parts, laid out by the header's motion:
+  // the band (its colour, the search field) collapsing with the rows, the
+  // tabs riding on its bottom, the bar over all of it, and the shadow
+  // under the bar once the rows have scrolled away.
+  Widget _layers(BuildContext context, Widget list, Widget? tabs) {
+    final header = _header;
+    final top =
+        MediaQuery.viewPaddingOf(context).top +
+        ChatListHeaderMetrics.barHeightOf(context);
+    final background = ChromeThemeScope.chatListOf(context).background;
+    final field = header.fieldOpacity;
+    // The header's words stay within a bar's height at the largest text
+    // sizes; the rows keep the app's scale.
+    Widget clamped(Widget child) => MediaQuery.withClampedTextScaling(
+      maxScaleFactor: GlassHeaderMetrics.maxTextScale,
+      child: child,
+    );
+    return Stack(
+      children: [
+        // The rows rise with the band as the selection takes the bar
+        // over; the list grows by as much, so its bottom stays.
+        Positioned(
+          top: -header.listShift,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: list,
+        ),
+        // The band: the list's colour from the top to its bottom, so the
+        // rows never show under it.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: top + header.bandShown,
+          child: ColoredBox(color: background),
+        ),
+        if (field > 0)
+          Positioned(
+            top: top + ChatListHeaderMetrics.fieldTop - header.fieldShift,
+            left: ChatListHeaderMetrics.fieldSide,
+            right: ChatListHeaderMetrics.fieldSide,
+            height: ChatListHeaderMetrics.fieldHeight,
+            child: IgnorePointer(
+              // A field mostly faded takes no taps.
+              ignoring: field < 0.25,
+              child: Opacity(
+                opacity: field,
+                child: clamped(
+                  ChatListSearchField(
+                    key: ChatListScreen.searchFieldKey,
+                    hint: ChromeStringsScope.chatListOf(context).header.search,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (tabs != null)
+          Positioned(top: top + header.tabsTop, left: 0, right: 0, child: tabs),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: ColoredBox(color: background, child: clamped(_bar(context))),
+        ),
+        Positioned(
+          top: top + header.bandShown,
+          left: 0,
+          right: 0,
+          child: ChromeHeaderShadow(
+            key: ChatListScreen.shadowKey,
+            opacity: header.shadow,
+          ),
+        ),
+      ],
+    );
+  }
+
+  // The bar: the selection's while chats are selected, the title's
+  // fading back in as the selection ends.
+  Widget _bar(BuildContext context) {
+    final selection = _header.selection;
+    final titleBar = _titleBar(context);
+    return switch (_controller) {
+      final controller? when controller.selecting => Stack(
+        children: [
+          if (selection < 1)
+            IgnorePointer(
+              child: Opacity(opacity: 1 - selection, child: titleBar),
+            ),
+          Opacity(opacity: selection, child: _selectionBar(controller)),
+        ],
+      ),
+      _ => Opacity(opacity: 1 - selection, child: titleBar),
+    };
   }
 
   // The folder tabs over the list, their menu on the commands.
@@ -1049,59 +1164,71 @@ class _ChatListScreenState extends State<ChatListScreen> {
   // The header while chats are selected: the close, their count, and the
   // commands on them in the form that applies to all of them
   // ([ChatListActions]).
-  Widget _selectionBar(ChatListController controller, TextStyle titleStyle) {
+  Widget _selectionBar(ChatListController controller) {
     final selected = controller.selected;
     final strings = ChromeStringsScope.chatListOf(context).actions;
+    final header = ChromeStringsScope.chatListOf(context).header;
     final commands = _commands;
     final summaries = _selectedSummaries(controller);
     final actions = ChatListActions.of(summaries, policy: _policy);
+    // The commands grow in from a tenth of their height as the selection
+    // starts.
+    Widget grown(Widget cell) => Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.diagonal3Values(1, _header.selectionCells, 1),
+      child: cell,
+    );
     return Builder(
-      builder: (context) => GlassHeaderBar(
-        leading: GlassHeaderButton(
+      builder: (context) => ChatListHeaderBar(
+        leading: ChatListHeaderCell(
           label: strings.clearSelection,
           icon: const ChromeIcon(ChromeIconId.close),
+          extent: ChatListHeaderMetrics.backExtent,
           // The same as the system's back: the list's back ends the
           // selection.
           onPressed: controller.back,
         ),
-        title: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          // The count rolls digit by digit as it changes, down as it grows
-          // and up as it shrinks; it shows still as the selection starts
-          // (this bar is built anew then).
-          child: ChromeNumberText(
-            key: ChatListScreen.selectedCountKey,
-            number: selected.length,
-            style: titleStyle,
-          ),
+        // The count rolls digit by digit as it changes, down as it grows
+        // and up as it shrinks; it shows still as the selection starts
+        // (this bar is built anew then).
+        title: ChromeNumberText(
+          key: ChatListScreen.selectedCountKey,
+          number: selected.length,
+          style: _titleStyle(context, ChatListHeaderMetrics.countSize),
         ),
         actions: [
           if (commands != null) ...[
-            GlassHeaderButton(
-              key: ChatListScreen.actionKey('pin'),
-              label: actions.pin ? strings.pin : strings.unpin,
-              icon: const ChromeIcon(ChromeIconId.pin),
-              onPressed: () => _pin(context, commands, controller, actions),
-            ),
-            GlassHeaderButton(
-              key: ChatListScreen.actionKey('mute'),
-              label: actions.mute ? strings.mute : strings.unmute,
-              icon: ChromeIcon(
-                actions.mute ? ChromeIconId.mute : ChromeIconId.unmute,
+            grown(
+              ChatListHeaderCell(
+                key: ChatListScreen.actionKey('pin'),
+                label: actions.pin ? strings.pin : strings.unpin,
+                icon: const ChromeIcon(ChromeIconId.pin),
+                onPressed: () => _pin(context, commands, controller, actions),
               ),
-              onPressed: () =>
-                  unawaited(_mute(context, commands, controller, actions)),
             ),
-            GlassHeaderButton(
-              key: ChatListScreen.actionKey('delete'),
-              label: strings.delete,
-              icon: const ChromeIcon(ChromeIconId.delete),
-              onPressed: () => unawaited(
-                _delete(
-                  context,
-                  commands,
-                  summaries,
-                  onConfirmed: controller.clearSelection,
+            grown(
+              ChatListHeaderCell(
+                key: ChatListScreen.actionKey('mute'),
+                label: actions.mute ? strings.mute : strings.unmute,
+                icon: ChromeIcon(
+                  actions.mute ? ChromeIconId.mute : ChromeIconId.unmute,
+                ),
+                onPressed: () =>
+                    unawaited(_mute(context, commands, controller, actions)),
+              ),
+            ),
+            grown(
+              ChatListHeaderCell(
+                key: ChatListScreen.actionKey('delete'),
+                label: strings.delete,
+                icon: const ChromeIcon(ChromeIconId.delete),
+                onPressed: () => unawaited(
+                  _delete(
+                    context,
+                    commands,
+                    summaries,
+                    onConfirmed: controller.clearSelection,
+                  ),
                 ),
               ),
             ),
@@ -1145,12 +1272,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
               ],
               child: ChromeMenuTrigger(
                 child: Builder(
-                  builder: (context) => GlassHeaderButton(
-                    key: ChatListScreen.actionKey('more'),
-                    label: 'More options',
-                    icon: const ChromeIcon(ChromeIconId.more),
-                    onPressed: () =>
-                        unawaited(ChromeMenuAnchor.of(context).open()),
+                  builder: (context) => grown(
+                    ChatListHeaderCell(
+                      key: ChatListScreen.actionKey('more'),
+                      label: header.moreOptions,
+                      icon: const ChromeIcon(ChromeIconId.more),
+                      onPressed: () =>
+                          unawaited(ChromeMenuAnchor.of(context).open()),
+                    ),
                   ),
                 ),
               ),
@@ -1495,10 +1624,11 @@ class _ChatListScreenState extends State<ChatListScreen> {
       ],
       child: ChromeMenuTrigger(
         child: Builder(
-          builder: (context) => GlassHeaderButton(
+          builder: (context) => ChatListHeaderCell(
             key: ChatListScreen.headerMenuKey,
-            label: 'More options',
+            label: strings.header.moreOptions,
             icon: const ChromeIcon(ChromeIconId.more),
+            shown: _header.cells,
             onPressed: () => unawaited(ChromeMenuAnchor.of(context).open()),
           ),
         ),
@@ -1506,29 +1636,53 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
-  Widget _titleBar(TextStyle titleStyle, Widget title) => Builder(
-    builder: (context) => ChatListTitleTap(
-      onTap: _controller?.scrollToTop,
-      child: GlassHeaderBar(
+  // The title's words: 20 medium (the selection's count 18) in the text
+  // colour.
+  TextStyle _titleStyle(BuildContext context, double size) =>
+      ChromeTypography.of(context).copyWith(
+        fontSize: size,
+        fontWeight: FontWeight.w500,
+        color: ChromeThemeScope.paletteOf(context).onSurface,
+      );
+
+  // The bar with the title: a back on the archive's page, the title (or
+  // the connection's state in its place), a tap on it scrolling the list
+  // to the top; at the end the search cell once the field has gone, the
+  // hidden archive's menu and the settings. The tabs' edit mode trades
+  // them for "Done".
+  Widget _titleBar(BuildContext context) {
+    final strings = ChromeStringsScope.chatListOf(context);
+    final style = _titleStyle(context, ChatListHeaderMetrics.titleSize);
+    final title = Text(
+      _isArchive ? strings.archivedChats : strings.header.title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    final header = _header;
+    final menu = header.cells > 0 ? _headerMenu() : null;
+    return Builder(
+      builder: (context) => ChatListHeaderBar(
         leading: _isArchive
-            ? GlassHeaderButton.back(
+            ? ChatListHeaderCell(
                 key: ChatListScreen.archiveBackKey,
+                label: 'Back',
+                icon: const HeaderBackArrow(),
+                extent: ChatListHeaderMetrics.backExtent,
                 onPressed: () => _guard.run(
                   () => Navigator.of(context).maybePop(),
                   leaves: true,
                 ),
               )
             : null,
-        title: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+        title: ChatListTitleTap(
+          onTap: _controller?.scrollToTop,
           child: DefaultTextStyle.merge(
-            style: titleStyle,
+            style: style,
             child: switch (widget.connection) {
               final status? => ConnectionStatusLine(
                 status: status,
-                // The title's style, for the status as for the
-                // title.
-                style: titleStyle,
+                // The title's style, for the status as for the title.
+                style: style,
                 child: title,
               ),
               null => title,
@@ -1536,29 +1690,40 @@ class _ChatListScreenState extends State<ChatListScreen> {
           ),
         ),
         actions: [
-          if (_editing.editing)
-            SettingsHeaderTextButton(
-              key: ChatListScreen.doneKey,
-              label: ChromeStringsScope.chatListOf(context).folders.done,
-              onPressed: _endEditing,
-            )
-          else ...[
-            ?_headerMenu(),
-            if (widget.settings case final settings? when !_isArchive)
-              GlassHeaderButton(
-                key: ChatListScreen.settingsKey,
-                label: 'Settings',
-                lone: true,
-                icon: const ChromeIcon(ChromeIconId.settings),
-                onPressed: () => _guard.run(
-                  () => Navigator.of(context).push(settings(_settingsLinks())),
-                ),
+          if (header.searchCell > 0)
+            ChatListHeaderCell(
+              key: ChatListScreen.searchKey,
+              label: strings.header.search,
+              icon: const ChromeIcon(ChromeIconId.search),
+              shown: header.searchCell,
+              // No chat search yet: the cell holds its place, inert.
+              onPressed: null,
+            ),
+          if (widget.settings case final settings?
+              when !_isArchive && header.cells > 0)
+            ChatListHeaderCell(
+              key: ChatListScreen.settingsKey,
+              label: strings.header.settings,
+              icon: const ChromeIcon(ChromeIconId.settings),
+              shown: header.cells,
+              onPressed: () => _guard.run(
+                () => Navigator.of(context).push(settings(_settingsLinks())),
               ),
-          ],
+            ),
+          // The overflow is the bar's last cell.
+          ?menu,
         ],
+        overlay: header.done > 0
+            ? ChatListHeaderDone(
+                key: ChatListScreen.doneKey,
+                label: strings.folders.done,
+                opacity: header.done,
+                onPressed: _endEditing,
+              )
+            : null,
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// A tap on the header's title, which scrolls the chat list to the top.

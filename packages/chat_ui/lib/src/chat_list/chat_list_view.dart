@@ -169,6 +169,7 @@ class ChatListView extends StatefulWidget {
     this.onMarkArchiveRead,
     this.swipePolicy,
     this.swipeStyle = ChatListSwipeStyle.$Android,
+    this.onScrolled,
     super.key,
   });
 
@@ -241,6 +242,15 @@ class ChatListView extends StatefulWidget {
   /// Room kept around the rows inside the scroll view: a host's glass
   /// header and the safe insets, which the rows scroll under.
   final EdgeInsets padding;
+
+  /// Hears how far the rows are scrolled past the list's top, never below
+  /// 0: the first chat's row under a hidden archive row, else the first
+  /// row. Heard as the list moves, after its first layout, and when a
+  /// hidden archive row comes or goes above the rows.
+  ///
+  /// A host's header that collapses with the rows (a search band, a
+  /// shadow once the rows leave the top) follows it.
+  final ValueChanged<double>? onScrolled;
 
   /// Whether the main folder shows the archive row when the archive has
   /// chats and the controller opens it (hidden, only where [archivePull]
@@ -337,6 +347,7 @@ class _ChatListViewState extends State<ChatListView>
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted && _scroll.hasClients) {
         _controller.correctOffset(_scroll.offset);
+        _reportScrolled();
       }
     });
   }
@@ -560,6 +571,11 @@ class _ChatListViewState extends State<ChatListView>
         ),
       );
     }
+    // The list's top moved with the row (hidden or not): the rows' distance
+    // past it changed though nothing scrolled.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reportScrolled();
+    });
     setState(() {});
   }
 
@@ -905,10 +921,23 @@ class _ChatListViewState extends State<ChatListView>
     );
   }
 
+  // How far the rows were last heard scrolled past the top.
+  double? _scrolled;
+
+  void _reportScrolled() {
+    final onScrolled = widget.onScrolled;
+    if (onScrolled == null || !_scroll.hasClients) return;
+    final scrolled = math.max(0, _scroll.offset - _top).toDouble();
+    if (scrolled == _scrolled) return;
+    _scrolled = scrolled;
+    onScrolled(scrolled);
+  }
+
   void _onScrolled() {
     final pixels = _scroll.offset;
     _controller.correctOffset(pixels);
     _archiveScroll.moved(pixels);
+    _reportScrolled();
     // A shown archive row scrolled fully away is hidden again.
     if (_controller.archiveRow == ChatListArchiveRow.shown &&
         _archiveInList &&

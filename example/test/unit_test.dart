@@ -294,6 +294,8 @@ import 'features/chat_list/chat_list_commands_screen_test.dart'
     as chat_list_commands_screen_test;
 import 'features/chat_list/chat_list_folders_screen_test.dart'
     as chat_list_folders_screen_test;
+import 'features/chat_list/chat_list_header_screen_test.dart'
+    as chat_list_header_screen_test;
 import 'features/chat_list/chat_list_preview_screen_test.dart'
     as chat_list_preview_screen_test;
 import 'features/chat_list/chat_list_swipe_screen_test.dart'
@@ -432,6 +434,10 @@ void main() {
   group(
     'features/chat_list/chat_list_folders_screen_test.dart',
     chat_list_folders_screen_test.main,
+  );
+  group(
+    'features/chat_list/chat_list_header_screen_test.dart',
+    chat_list_header_screen_test.main,
   );
   group(
     'features/chat_list/chat_list_preview_screen_test.dart',
