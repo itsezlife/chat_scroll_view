@@ -66,3 +66,7 @@ verify_jwt = false
 
 [functions."update_read_state"]
 verify_jwt = false
+
+# Called by pg_net with the shared dispatch secret, not a user token.
+[functions."push_dispatch"]
+verify_jwt = false
