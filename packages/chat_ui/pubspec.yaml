@@ -62,3 +62,6 @@ dependencies:
 dev_dependencies:
   flutter_test:
     sdk: flutter
+  # Golden baselines are the CI runner's: compared and regenerated there only.
+  golden_baseline:
+    path: ../golden_baseline

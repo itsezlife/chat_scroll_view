@@ -10,6 +10,15 @@
 /// A header shows the connection's status in place of its subtitle or title
 /// while the app is not online (`ConnectionStatusLine`).
 ///
+/// Presence on screen: a send action's looping mark
+/// (`SendActionIndicator`) before its words (`ChatActivityText`); a chat
+/// header's subtitle (`ChatStatusSubtitle`: the connection status, a send
+/// action or a user's status), changing through one status line
+/// (`StatusLineSwitcher`, in a `StatusLineMotion`) that the connection
+/// line shares; a row's preview giving way to a send action
+/// (`ChatListPreviewSwap`) and the online dot on its avatar
+/// (`ChatListOnlineDot`).
+///
 /// A chat's source serves its history from the device's message cache first
 /// and refreshes it from the server behind (`CachedChatHistory`).
 ///
@@ -52,9 +61,11 @@ export 'src/chat_list/chat_list_check.dart';
 export 'src/chat_list/chat_list_date.dart';
 export 'src/chat_list/chat_list_marks.dart';
 export 'src/chat_list/chat_list_media_warmup.dart';
+export 'src/chat_list/chat_list_online_dot.dart';
 export 'src/chat_list/chat_list_preview.dart';
 export 'src/chat_list/chat_list_preview_line.dart';
 export 'src/chat_list/chat_list_preview_markdown.dart';
+export 'src/chat_list/chat_list_preview_swap.dart';
 export 'src/chat_list/chat_list_preview_text.dart';
 export 'src/chat_list/chat_list_row_cell.dart';
 export 'src/chat_list/chat_list_view.dart';
@@ -75,3 +86,7 @@ export 'src/open/chat_preview.dart';
 export 'src/open/chat_read_gate.dart';
 export 'src/open/held_open.dart';
 export 'src/open/held_open_policy.dart';
+export 'src/presence/chat_activity_text.dart';
+export 'src/presence/chat_status_subtitle.dart';
+export 'src/presence/send_action_indicator.dart';
+export 'src/presence/status_line_switcher.dart';

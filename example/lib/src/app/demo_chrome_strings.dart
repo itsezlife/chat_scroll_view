@@ -427,6 +427,41 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
       muteForever: 'Выключить',
     ),
   ),
+  presence: PresenceStrings(
+    typing: _acting('печатает'),
+    recordingVoice: _acting('записывает голосовое сообщение'),
+    recordingRound: _acting('записывает видеосообщение'),
+    uploadingPhoto: _acting('отправляет фото'),
+    uploadingVideo: _acting('отправляет видео'),
+    uploadingFile: _acting('отправляет файл'),
+    uploadingAudio: _acting('отправляет аудио'),
+    uploadingRound: _acting('отправляет видеосообщение'),
+    choosingSticker: _acting('выбирает стикер'),
+    choosingLocation: _acting('выбирает место'),
+    choosingContact: _acting('выбирает контакт'),
+    twoTyping: (first, second) => '$first, $second печатают',
+    manyTyping: (first, second, more) => '$first, $second и ещё $more печатают',
+    online: 'в сети',
+    lastSeenAt: (time) => 'был(а) в $time',
+    lastSeenYesterdayAt: (time) => 'был(а) вчера в $time',
+    lastSeenDateAt: (date, time) => 'был(а) $date в $time',
+    lastSeenRecently: 'был(а) недавно',
+    lastSeenWithinWeek: 'был(а) на этой неделе',
+    lastSeenWithinMonth: 'был(а) в этом месяце',
+    lastSeenLongAgo: 'был(а) давно',
+    members: _members,
+    membersOnline: (count, online) => '${_members(count)}, $online в сети',
+    onlineLabel: 'В сети',
+    lastSeenPrivacyTitle: 'Последняя активность',
+    lastSeenPrivacyQuestion: 'Кто видит время моего последнего входа?',
+    lastSeenEverybody: 'Все',
+    lastSeenMyContacts: 'Мои контакты',
+    lastSeenNobody: 'Никто',
+    lastSeenPrivacyInfo:
+        'Вы не будете видеть время последнего входа и статус «в сети» тех, '
+        'с кем не делитесь своим. Вместо этого будет показано примерное '
+        'время (недавно, на этой неделе, в этом месяце).',
+  ),
   semantics: SemanticsStrings(
     panelOpened: 'Панель открыта',
     panelClosed: 'Панель закрыта',
@@ -557,3 +592,14 @@ abstract final class DemoOutgoingStrings {
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
+
+// A send action's words: alone in a direct chat, after the actor's name in a
+// group («Анна печатает»).
+SendActionWords _acting(String words) =>
+    (name) => switch (name) {
+      final name? => '$name $words',
+      null => words,
+    };
+
+String _members(int n) =>
+    '$n ${RussianPlural.wordOf(n, 'участник', 'участника', 'участников')}';

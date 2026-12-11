@@ -54,6 +54,7 @@ void main() {
         'bulletin': 'lib/src/strings/bulletin_strings.dart',
         'attach': 'lib/src/strings/attach_strings.dart',
         'media': 'lib/src/strings/media_strings.dart',
+        'presence': 'lib/src/strings/presence_strings.dart',
       };
       final field = RegExp(r'^  final .+ (\w+);$', multiLine: true);
       for (final group in groups.entries) {
@@ -270,6 +271,64 @@ void main() {
         ),
         '0:05',
       );
+    });
+  });
+
+  group('presence', () {
+    test('a send action reads alone in a direct chat, named in a group', () {
+      final e = ChromeStringsPresets.english.presence;
+      expect(e.typing(null), 'typing');
+      expect(e.typing('Anna'), 'Anna is typing');
+      expect(e.uploadingPhoto(null), 'sending a photo');
+      expect(e.uploadingPhoto('Anna'), 'Anna is sending photo');
+      expect(e.choosingSticker('Anna'), 'Anna is choosing a sticker');
+      expect(e.twoTyping('Anna', 'Boris'), 'Anna, Boris are typing');
+      expect(
+        e.manyTyping('Anna', 'Boris', 2),
+        'Anna, Boris and 2 more are typing',
+      );
+      final r = ChromeStringsPresets.russian.presence;
+      expect(r.typing(null), 'печатает');
+      expect(r.typing('Анна'), 'Анна печатает');
+      expect(r.manyTyping('Анна', 'Борис', 3), 'Анна, Борис и ещё 3 печатают');
+    });
+
+    test('no line carries a trailing ellipsis', () {
+      for (final preset in [
+        ChromeStringsPresets.english,
+        ChromeStringsPresets.russian,
+      ]) {
+        final lines = ChromeStringsSnapshot.of(
+          preset,
+        ).entries.where((e) => e.key.startsWith('presence.'));
+        expect(lines, isNotEmpty);
+        for (final line in lines) {
+          expect(line.value, isNot(endsWith('...')), reason: line.key);
+          expect(line.value, isNot(endsWith('…')), reason: line.key);
+        }
+      }
+    });
+
+    test('the status ladder takes formatted times and dates', () {
+      final e = ChromeStringsPresets.english.presence;
+      expect(e.lastSeenAt('14:05'), 'last seen at 14:05');
+      expect(e.lastSeenYesterdayAt('14:05'), 'last seen yesterday at 14:05');
+      expect(e.lastSeenDateAt('Mar 05', '14:05'), 'last seen Mar 05 at 14:05');
+      expect(
+        ChromeStringsPresets.russian.presence.lastSeenAt('14:05'),
+        'был(а) в 14:05',
+      );
+    });
+
+    test("member counts follow each language's plural", () {
+      final e = ChromeStringsPresets.english.presence;
+      expect(e.members(1), '1 member');
+      expect(e.membersOnline(12, 3), '12 members, 3 online');
+      final r = ChromeStringsPresets.russian.presence;
+      expect(r.members(1), '1 участник');
+      expect(r.members(3), '3 участника');
+      expect(r.members(11), '11 участников');
+      expect(r.membersOnline(21, 2), '21 участник, 2 в сети');
     });
   });
 }
