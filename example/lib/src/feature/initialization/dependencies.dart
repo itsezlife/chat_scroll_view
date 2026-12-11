@@ -24,7 +24,9 @@ import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actio
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hint_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_filter_writer.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/swipe_action_setting.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/presence/account_presence.dart';
 import 'package:chat_scroll_view_example/src/features/presence/demo_presence.dart';
@@ -167,6 +169,12 @@ class Dependencies {
 
   /// Whether the user hid the archive row above the chat list.
   late final ArchiveHiddenSetting archiveHidden;
+
+  /// Whether the first archive's hint was shown on this device.
+  late final ArchiveHintSetting archiveHint;
+
+  /// The user's one swipe action for the chat list.
+  late final SwipeActionSetting swipeAction;
 
   /// How round the message bubbles' corners are.
   late final MessageCornerSetting messageCorners;

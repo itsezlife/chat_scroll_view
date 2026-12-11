@@ -398,4 +398,70 @@ void main() {
     await first.up();
     await tester.pumpAndSettle();
   });
+
+  group('ChatListSwipePreview', () {
+    const rowKey = ValueKey<String>('preview-row');
+    Future<void> preview(
+      WidgetTester tester,
+      ChatSwipeOffer? offer, {
+      TextDirection direction = TextDirection.ltr,
+    }) => tester.pumpWidget(
+      chatListHost(
+        Directionality(
+          textDirection: direction,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(
+              height: 72,
+              child: ChatListSwipePreview(
+                offer: offer,
+                child: const ColoredBox(
+                  key: rowKey,
+                  color: Color(0xFFFFFFFF),
+                  child: SizedBox.expand(),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+
+    testWidgets('holds the row aside over the action, its glyph and words', (
+      tester,
+    ) async {
+      await preview(
+        tester,
+        const ChatSwipeOffer(ChatSwipeForm.mute, ChatSwipeCommit.springBack),
+      );
+      expect(tester.getTopLeft(find.byKey(rowKey)).dx, -120);
+      expect(find.text('Mute'), findsOneWidget);
+      final glyph = find.byWidgetPredicate(
+        (widget) => widget is ChromeIcon && widget.id == ChromeIconId.mute,
+      );
+      expect(tester.getCenter(glyph).dx, closeTo(400 - 43, 0.5));
+      expectChromeText(tester, within: find.byType(ChatListSwipePreview));
+    });
+
+    testWidgets('no offer: the row at rest, nothing under it', (tester) async {
+      await preview(tester, null);
+      expect(tester.getTopLeft(find.byKey(rowKey)).dx, 0);
+      expect(find.byType(ChromeIcon), findsNothing);
+    });
+
+    testWidgets('right to left: the row moves right, the glyph at the left', (
+      tester,
+    ) async {
+      await preview(
+        tester,
+        const ChatSwipeOffer(ChatSwipeForm.delete, ChatSwipeCommit.springBack),
+        direction: TextDirection.rtl,
+      );
+      expect(tester.getTopLeft(find.byKey(rowKey)).dx, 120);
+      final glyph = find.byWidgetPredicate(
+        (widget) => widget is ChromeIcon && widget.id == ChromeIconId.delete,
+      );
+      expect(tester.getCenter(glyph).dx, closeTo(43, 0.5));
+    });
+  });
 }

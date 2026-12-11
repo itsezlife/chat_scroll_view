@@ -390,6 +390,8 @@ _dependencySteps = <String, _InitializationStep>{
       ..messageCorners = stores.messageCorners
       ..lastSeen = stores.lastSeen
       ..archiveHidden = stores.archiveHidden
+      ..archiveHint = stores.archiveHint
+      ..swipeAction = stores.swipeAction
       ..centerBands = stores.centerBands
       ..drafts = stores.drafts
       ..clipboard = context.environment.clipboard;
@@ -950,7 +952,12 @@ Future<AccountSync> _demoSync(
   final now = DateTime.now().toUtc();
   final chats = <DemoSyncChat>[];
   final drafts = <String, summary.ChatDraft>{};
-  for (final (index, entry) in ChatListScreen.demoEntries.indexed) {
+  // The archived ones after the others, older: the archive starts with
+  // them (the demo's seed), one unread.
+  for (final (index, entry) in [
+    ...ChatListScreen.demoEntries,
+    ...ChatListScreen.archivedDemoEntries,
+  ].indexed) {
     final shipped = CommentsDataSource.demoChat(
       manifest,
       DemoChatHistory.of(entry.id, user: user),
@@ -997,6 +1004,10 @@ Future<AccountSync> _demoSync(
       chats: chats,
       user: user,
       drafts: drafts,
+      seedArchived: {
+        for (final entry in ChatListScreen.archivedDemoEntries) entry.id,
+      },
+      seedUnread: const {ChatListScreen.archivedUnreadDemoEntry},
       reachable: dependencies.connection.serverReachable,
       store: dependencies.keyValueStore,
     ),
@@ -1025,7 +1036,10 @@ Future<AccountSync> _demoSync(
   // The composer's draft of a demo chat is the account's draft of it: the
   // row shows it, dates the chat by it, and a send clears it.
   final byKey = {
-    for (final entry in ChatListScreen.demoEntries)
+    for (final entry in [
+      ...ChatListScreen.demoEntries,
+      ...ChatListScreen.archivedDemoEntries,
+    ])
       WidgetChatScreen.demoChatKey(entry.id): entry.id,
   };
   dependencies.drafts.onWrite = (key, draft) {

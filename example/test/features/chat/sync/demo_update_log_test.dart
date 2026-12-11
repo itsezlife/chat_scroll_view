@@ -411,6 +411,68 @@ void main() {
       expect(second.isArchived('grace'), isTrue);
     });
 
+    test('the seed goes in once: a later unarchive outlives the run', () async {
+      final store = FakeKeyValueStore();
+      final server = DemoChatServer(peerDelay: Duration.zero);
+      addTearDown(server.dispose);
+      Future<DemoUpdateLog> load() async {
+        final log = await DemoUpdateLog.load(
+          server: server,
+          chats: _directory,
+          user: _user,
+          store: store,
+          latency: Duration.zero,
+          seedArchived: const {'grace'},
+          seedUnread: const {'grace'},
+        );
+        addTearDown(log.dispose);
+        return log;
+      }
+
+      final first = await load();
+      expect(first.isArchived('grace'), isTrue);
+      expect(first.isMarkedUnread('grace'), isTrue);
+      expect(first.isArchived('ada'), isFalse);
+      first.setArchived('grace', archived: false);
+      await pumpEventQueue();
+      final second = await load();
+      expect(second.isArchived('grace'), isFalse);
+    });
+
+    test('a store kept from before the seed takes it, with the seeded '
+        "chats' summaries in the log", () async {
+      final store = FakeKeyValueStore();
+      final (server, log) = await _logOver(store: store);
+      log.setMuted('ada', muted: true);
+      await pumpEventQueue();
+      final before = log.pts;
+      final seeded = await DemoUpdateLog.load(
+        server: server,
+        chats: _directory,
+        user: _user,
+        store: store,
+        latency: Duration.zero,
+        seedArchived: const {'grace'},
+      );
+      addTearDown(seeded.dispose);
+      expect(seeded.isArchived('grace'), isTrue);
+      final difference = await seeded.difference(
+        SyncState(pts: before, date: DateTime.utc(2026)),
+      );
+      final updates = switch (difference) {
+        Difference$Complete(:final updates) ||
+        Difference$Slice(:final updates) => updates,
+        _ => const <SyncUpdate>[],
+      };
+      expect(updates, [
+        isA<SyncUpdate$ChatSummary>().having(
+          (update) => update.summary.chat,
+          'chat',
+          const CachedChatId('grace'),
+        ),
+      ]);
+    });
+
     test('a reaction is one more unread reaction in the summary; seeing '
         'them clears it, once', () async {
       final (_, log) = await _logOver();

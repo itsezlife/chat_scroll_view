@@ -62,6 +62,16 @@ final class DemoChatHistory {
           closing: ['Send /help to see what I can do'],
           closingSender: 'Helper Bot',
         ),
+        'weekly-digest' => const DemoChatHistory(
+          closing: ['Issue 42: **scroll physics**, from fling to settle'],
+        ),
+        'old-project' => const DemoChatHistory(
+          closing: ['Wrapping up, thanks everyone'],
+        ),
+        'linus' => const DemoChatHistory(
+          closing: ['Talk next week'],
+          closingSender: 'Linus',
+        ),
         _ => const DemoChatHistory(),
       };
 

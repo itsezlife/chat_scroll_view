@@ -450,6 +450,7 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
       pinned: 'Архив закреплён.',
       pullDown: 'Потяните вниз для архива',
       release: 'Отпустите для архива',
+      swipeToHide: 'Смахните архив влево, чтобы скрыть его.',
     ),
   ),
   presence: PresenceStrings(
