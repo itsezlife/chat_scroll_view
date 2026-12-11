@@ -125,8 +125,7 @@ final class _Busy implements BackendTransport {
   @override
   void Function() followBroadcast({
     required String topic,
-    required void Function(String event, Map<String, dynamic> payload)
-    onEvent,
+    required void Function(String event, Map<String, dynamic> payload) onEvent,
     required void Function({required bool up}) onLink,
   }) => () {};
 }
