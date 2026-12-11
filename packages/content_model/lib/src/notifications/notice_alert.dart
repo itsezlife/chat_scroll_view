@@ -1,0 +1,163 @@
+import 'package:content_model/src/notifications/message_notice.dart';
+import 'package:meta/meta.dart';
+
+/// What a notice does when it first appears, besides being shown.
+///
+/// | Alert | When | The sink |
+/// | --- | --- | --- |
+/// | [NoticeAlert.none] | an update of a notification for another chat's message, a catch-up, a silent message, a sound throttled | draws without sound, vibration or heads-up |
+/// | [NoticeAlert.system] | the app is hidden | the platform's alert for the chat's kind |
+/// | [NoticeAlert.inApp] | the app is in front, the platform posts its notification anyway | the alert the in-app settings allow (on Android the in-app channel) |
+/// | [NoticeAlert.banner] | the app is in front, the platform shows the in-app banner instead | no system notification: the host's banner, plus the sound and vibration allowed |
+/// | [NoticeAlert.inChat] | the message arrived in the open, visible chat | the in-chat sound only |
+@immutable
+sealed class NoticeAlert {
+  /// Shown quietly.
+  const factory NoticeAlert.none() = NoticeAlert$None;
+
+  /// The platform's own alert for the chat's kind.
+  const factory NoticeAlert.system() = NoticeAlert$System;
+
+  /// In front, posted with the in-app [sound] and [vibrate]; [preview] is
+  /// whether a heads-up may show the message over the app.
+  const factory NoticeAlert.inApp({
+    required bool sound,
+    required bool vibrate,
+    required bool preview,
+  }) = NoticeAlert$InApp;
+
+  /// In front, the in-app banner of [notice] instead of a system
+  /// notification, with the in-app [sound] and [vibrate].
+  const factory NoticeAlert.banner(
+    MessageNotice notice, {
+    required bool sound,
+    required bool vibrate,
+  }) = NoticeAlert$Banner;
+
+  /// The open chat's in-chat sound.
+  const factory NoticeAlert.inChat() = NoticeAlert$InChat;
+
+  const NoticeAlert._();
+
+  /// Whether the alert makes any sound, vibration or banner.
+  bool get isQuiet => switch (this) {
+    NoticeAlert$None() => true,
+    NoticeAlert$InApp(:final sound, :final vibrate, :final preview) =>
+      !sound && !vibrate && !preview,
+    NoticeAlert$System() ||
+    NoticeAlert$Banner() ||
+    NoticeAlert$InChat() => false,
+  };
+}
+
+/// [NoticeAlert.none].
+final class NoticeAlert$None extends NoticeAlert {
+  /// See [NoticeAlert.none].
+  const NoticeAlert$None() : super._();
+
+  @override
+  bool operator ==(Object other) => other is NoticeAlert$None;
+
+  @override
+  int get hashCode => (NoticeAlert$None).hashCode;
+
+  @override
+  String toString() => 'NoticeAlert.none';
+}
+
+/// [NoticeAlert.system].
+final class NoticeAlert$System extends NoticeAlert {
+  /// See [NoticeAlert.system].
+  const NoticeAlert$System() : super._();
+
+  @override
+  bool operator ==(Object other) => other is NoticeAlert$System;
+
+  @override
+  int get hashCode => (NoticeAlert$System).hashCode;
+
+  @override
+  String toString() => 'NoticeAlert.system';
+}
+
+/// [NoticeAlert.inApp].
+final class NoticeAlert$InApp extends NoticeAlert {
+  /// See [NoticeAlert.inApp].
+  const NoticeAlert$InApp({
+    required this.sound,
+    required this.vibrate,
+    required this.preview,
+  }) : super._();
+
+  /// Whether it sounds.
+  final bool sound;
+
+  /// Whether it vibrates.
+  final bool vibrate;
+
+  /// Whether a heads-up may show the message over the app.
+  final bool preview;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NoticeAlert$InApp &&
+      other.sound == sound &&
+      other.vibrate == vibrate &&
+      other.preview == preview;
+
+  @override
+  int get hashCode => Object.hash(sound, vibrate, preview);
+
+  @override
+  String toString() =>
+      'NoticeAlert.inApp(sound: $sound, vibrate: $vibrate, '
+      'preview: $preview)';
+}
+
+/// [NoticeAlert.banner].
+final class NoticeAlert$Banner extends NoticeAlert {
+  /// See [NoticeAlert.banner].
+  const NoticeAlert$Banner(
+    this.notice, {
+    required this.sound,
+    required this.vibrate,
+  }) : super._();
+
+  /// The notice the banner shows.
+  final MessageNotice notice;
+
+  /// Whether it sounds.
+  final bool sound;
+
+  /// Whether it vibrates.
+  final bool vibrate;
+
+  @override
+  bool operator ==(Object other) =>
+      other is NoticeAlert$Banner &&
+      other.notice == notice &&
+      other.sound == sound &&
+      other.vibrate == vibrate;
+
+  @override
+  int get hashCode => Object.hash(notice, sound, vibrate);
+
+  @override
+  String toString() =>
+      'NoticeAlert.banner($notice, sound: $sound, vibrate: $vibrate)';
+}
+
+/// [NoticeAlert.inChat].
+final class NoticeAlert$InChat extends NoticeAlert {
+  /// See [NoticeAlert.inChat].
+  const NoticeAlert$InChat() : super._();
+
+  @override
+  bool operator ==(Object other) => other is NoticeAlert$InChat;
+
+  @override
+  int get hashCode => (NoticeAlert$InChat).hashCode;
+
+  @override
+  String toString() => 'NoticeAlert.inChat';
+}

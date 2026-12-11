@@ -77,6 +77,11 @@ enum ChatEventCategory {
   /// Presence: the device's own status heartbeat and send actions, as the
   /// server heard them (kinds and counts, never text).
   presence,
+
+  /// Message notifications: chats posted and removed, alerts, suppressed
+  /// arrivals, pushes reaching the running app, the user's responses, sink
+  /// failures (ids and counts, never text).
+  notifications,
 }
 
 /// What happened, as one value of an emitting package's closed operation

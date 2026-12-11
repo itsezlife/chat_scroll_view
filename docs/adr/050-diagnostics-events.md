@@ -257,3 +257,22 @@ content: kinds and counts only, never a name or text.
 | --------- | ----- | ------ | ----------- |
 | `sendAction` | debug | `kind` (the wire kind, or `cancel`) | chat |
 | `heartbeat` | debug | `online` (`true`, `false`) | none |
+
+## Amendment (2026-12-11): the `notifications` category
+
+Message notifications ([ADR 058](058-message-notifications.md)) decide in
+a model what a platform draws; a device check must see why a notice showed,
+alerted or did not, without reading any message. The model emits under a
+new category with its closed enum `NotificationOp`. No content: chat ids,
+counts, kinds and reasons, never a message's words or a sender's name.
+
+| Operation | Level | Fields | Correlation |
+| --------- | ----- | ------ | ----------- |
+| `posted` | debug | `chat`, `notices`, `alert` (`none`, `system`, `inApp`, `banner`, `inChat`) | none |
+| `removed` | debug | `chat` | none |
+| `alerted` | debug | `chat`, `alert` | none |
+| `suppressed` | trace | `chat`, `reason` (`muted`, `kindOff`, `read`, `dismissed`) | none |
+| `pushed` | debug | `kind` (`msg`, `read`, `del`, `unread`), `pts` | none |
+| `responded` | debug | `kind` (`opened`, `replied`, `markedRead`, `swiped`), `chat`, `repeated` when the guard dropped it | none |
+| `failed` | warning | `call` (the sink call), the error and its stack | none |
+

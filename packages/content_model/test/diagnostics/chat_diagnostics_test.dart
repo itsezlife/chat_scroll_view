@@ -107,6 +107,7 @@ void main() {
         'presentation',
         'startup',
         'presence',
+        'notifications',
       ]);
       expect(diagnostics.isEnabled(ChatEventLevel.trace), isTrue);
       diagnostics.report(_event(category: ChatEventCategory.overlay));

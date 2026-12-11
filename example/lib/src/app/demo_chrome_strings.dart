@@ -462,6 +462,21 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
         'с кем не делитесь своим. Вместо этого будет показано примерное '
         'время (недавно, на этой неделе, в этом месяце).',
   ),
+  notification: NotificationStrings(
+    newMessage: 'Новое сообщение',
+    reply: 'Ответить',
+    summary: (messages, chats) =>
+        '$messages ${RussianPlural.wordOf(messages, 'новое сообщение', 'новых сообщения', 'новых сообщений')} '
+        'из $chats ${RussianPlural.wordOf(chats, 'чата', 'чатов', 'чатов')}',
+    senderInChat: (sender, chat) => '$sender @ $chat',
+    senderLine: (sender, text) => '$sender: $text',
+    privateChats: 'Личные чаты',
+    groups: 'Группы',
+    channels: 'Каналы',
+    inApp: 'Уведомления в приложении',
+    other: 'Другое',
+    bannerHint: 'Открывает чат',
+  ),
   semantics: SemanticsStrings(
     panelOpened: 'Панель открыта',
     panelClosed: 'Панель закрыта',

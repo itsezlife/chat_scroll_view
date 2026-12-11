@@ -6,6 +6,37 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- Message notifications (`src/notifications/`, ADR 058): the device's
+  notifications as a projection of the account's unread incoming messages.
+  - Domain: `MessageNotice` (key chat + message id, `NoticeOrigin` sync or
+    push, sender and chat pictures), `ChatNotices`, `NoticeBoard` (newest
+    chat first, `diff`, `take`, `summary`), `NoticeSummary`, `NoticeAlert`
+    (`none`, `system`, `inApp`, `banner`, `inChat`), `NoticeResponse`
+    (`opened`, `replied`, `markedRead`, `swiped`), `PushWakeUp` (`message`,
+    `read`, `deleted`).
+  - Settings: `KindNotifySettings` (mute, preview), `AccountNotifySettings`
+    (per chat kind, the server's), `InAppNotifySettings`, `BadgeSettings`,
+    `NotificationSettings` (both parts).
+  - Seams: `NotificationSink` (post, remove, removeAll, summarize, alert,
+    setBadge, listen) and `PushRegistry` with `PushDevice` (install id,
+    platform, token, 8-byte key id, 32-byte key).
+  - The model `MessageNotifications`: follows `SyncEngine` commits (a
+    catch-up's posts quietly), the visible chat, the lifecycle, the
+    settings; dismissal on read (here or elsewhere), delete, mute, removal,
+    a zero counter, a swipe; one alert per change; the badge; a repeated
+    reply or mark-read within a second acts once.
+  - `NotificationPolicy` presets `android` (= `standard`), `ios`,
+    `desktop`, `web`; `NoticeText` and the host's `NoticeStrings`.
+  - `NoticePayloadCodec`: the push data `{v, kid, p}`, AES-256-GCM per
+    install (adds the `pointycastle` dependency), tested against the
+    server's shared fixture; `UnknownNoticeVersion`.
+  - `FakeNotificationSink`, `NotificationSinkContract`, `FakePushRegistry`,
+    `EnglishNoticeStrings` in `testing.dart`.
+- `SyncUpdate.notifySettings`: the account's notification settings changed.
+  A new variant of the sealed `SyncUpdate`: an exhaustive `switch` over it
+  outside this package no longer compiles until it names the variant.
+- `ChatEventCategory.notifications` (ADR 050 amendment 2026-12-11).
+
 - `ChatEventCategory.presence`: the device's own status heartbeat and send
   actions, kinds and counts only (ADR 050 amendment 2026-12-11).
 

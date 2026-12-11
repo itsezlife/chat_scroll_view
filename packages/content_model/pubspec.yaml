@@ -13,6 +13,10 @@ environment:
 dependencies:
   listen: ^1.0.1
   meta: ^1.17.0
+  # AES-256-GCM and SHA-256 for the push payload codec, synchronously and in
+  # pure Dart (a background isolate opens a push without a plugin). Already in
+  # the workspace's lock through other dependencies.
+  pointycastle: ^4.0.0
   # Only lib/testing.dart needs this: its contract suites (runRecentsStoreContract
   # and the like) are written with the test framework, and a library cannot
   # import a dev dependency. Production entry points never import it. Moving the

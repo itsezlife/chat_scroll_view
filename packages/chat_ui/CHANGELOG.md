@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+- The in-app notice banner (ADR 058): `InAppNoticeController` (headless:
+  one banner at a time, a newer one replaces it, five seconds untouched, a
+  drag holds the time and a let-go gives it whole again, a tap or pull opens
+  the chat once, its chat becoming visible takes it away),
+  `InAppNoticeHost` (above the navigator, inside the top inset: slides in
+  and out, swipe up dismisses, pull down opens, a short drag settles back;
+  a live region), `InAppNoticeBanner` (the glass card: the chat's picture,
+  a one-line title, two lines of words) in `InAppNoticeBannerMetrics.ios`.
+  `NotificationStringsWords` words the notification rules from the chrome
+  strings.
+
 - `ChatListPresence`: the host's presence beside the chat list's rows (a
   chat's send actions, a direct chat's user status, a watch while the row
   is on screen); `ChatListView.presence` shows each row's action in its

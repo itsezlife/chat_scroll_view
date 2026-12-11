@@ -8,6 +8,7 @@ import 'package:chrome_foundation/src/strings/draft_options_strings.dart';
 import 'package:chrome_foundation/src/strings/edit_menu_strings.dart';
 import 'package:chrome_foundation/src/strings/formatting_strings.dart';
 import 'package:chrome_foundation/src/strings/media_strings.dart';
+import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
@@ -484,6 +485,21 @@ abstract final class ChromeStringsPresets {
           "you don't share yours. Approximate last seen will be shown "
           'instead (recently, within a week, within a month).',
     ),
+    notification: NotificationStrings(
+      newMessage: 'New message',
+      reply: 'Reply',
+      summary: (messages, chats) =>
+          '$messages new ${messages == 1 ? 'message' : 'messages'} from '
+          '$chats ${chats == 1 ? 'chat' : 'chats'}',
+      senderInChat: (sender, chat) => '$sender @ $chat',
+      senderLine: (sender, text) => '$sender: $text',
+      privateChats: 'Private chats',
+      groups: 'Groups',
+      channels: 'Channels',
+      inApp: 'In-app notifications',
+      other: 'Other',
+      bannerHint: 'Opens the chat',
+    ),
     semantics: SemanticsStrings(
       panelOpened: 'Panel opened',
       panelClosed: 'Panel closed',
@@ -959,6 +975,21 @@ abstract final class ChromeStringsPresets {
           'с кем не делитесь своим. Вместо этого будет показано примерное '
           'время (недавно, на этой неделе, в этом месяце).',
     ),
+    notification: NotificationStrings(
+      newMessage: 'Новое сообщение',
+      reply: 'Ответить',
+      summary: (messages, chats) =>
+          '${_ruCount(messages, 'новое сообщение', 'новых сообщения', 'новых сообщений')} '
+          'из ${_ruCount(chats, 'чата', 'чатов', 'чатов')}',
+      senderInChat: (sender, chat) => '$sender @ $chat',
+      senderLine: (sender, text) => '$sender: $text',
+      privateChats: 'Личные чаты',
+      groups: 'Группы',
+      channels: 'Каналы',
+      inApp: 'Уведомления в приложении',
+      other: 'Другое',
+      bannerHint: 'Открывает чат',
+    ),
     semantics: SemanticsStrings(
       panelOpened: 'Панель открыта',
       panelClosed: 'Панель закрыта',
@@ -1114,3 +1145,17 @@ String _clockTime(DateTime date, {required bool use24h}) {
 String _numericDate(DateTime date) =>
     '${_twoDigits(date.day)}.${_twoDigits(date.month)}.'
     '${_twoDigits(date.year % 100)}';
+
+/// [count] with the Russian form of its noun: [one] (1, 21), [few] (2–4,
+/// 22–24), [many] (the rest, 11–14 among them).
+String _ruCount(int count, String one, String few, String many) {
+  final tens = count % 100;
+  final units = count % 10;
+  final word = switch ((tens, units)) {
+    (>= 11 && <= 14, _) => many,
+    (_, 1) => one,
+    (_, >= 2 && <= 4) => few,
+    _ => many,
+  };
+  return '$count $word';
+}

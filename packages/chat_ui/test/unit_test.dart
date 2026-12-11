@@ -47,6 +47,7 @@ import 'media_viewer/chat_viewer_menu_test.dart'
     as media_viewer_chat_viewer_menu_test;
 import 'media_viewer/scanning_chat_media_history_test.dart'
     as media_viewer_scanning_chat_media_history_test;
+import 'notice/in_app_notice_test.dart' as notice_in_app_notice_test;
 import 'open/chat_preview_test.dart' as open_chat_preview_test;
 import 'open/held_open_policy_test.dart' as open_held_open_policy_test;
 import 'open/held_open_test.dart' as open_held_open_test;
@@ -134,6 +135,7 @@ void main() {
     'media_viewer_scanning_chat_media_history_test',
     media_viewer_scanning_chat_media_history_test.main,
   );
+  group('notice_in_app_notice_test', notice_in_app_notice_test.main);
   group('open_held_open_policy_test', open_held_open_policy_test.main);
   group('open_chat_preview_test', open_chat_preview_test.main);
   group('open_held_open_test', open_held_open_test.main);

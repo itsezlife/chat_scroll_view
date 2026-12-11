@@ -584,6 +584,7 @@ final class SyncEngine
             SyncUpdate$ReadOutbox() ||
             SyncUpdate$PinnedOrder() ||
             SyncUpdate$Draft() ||
+            SyncUpdate$NotifySettings() ||
             SyncUpdate$Unknown():
           break;
       }
@@ -739,6 +740,7 @@ final class SyncEngine
         case SyncUpdate$ChatSummary() ||
             SyncUpdate$PinnedOrder() ||
             SyncUpdate$Draft() ||
+            SyncUpdate$NotifySettings() ||
             SyncUpdate$Unknown():
           break;
       }

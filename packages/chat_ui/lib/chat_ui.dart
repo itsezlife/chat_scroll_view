@@ -47,6 +47,12 @@
 /// (`ChatListPreview`, on the peek core), its menu of the chat's actions
 /// under it; opening it fully keeps the same screen.
 ///
+/// A message from another chat while the app is in front shows as the
+/// in-app notice banner at the top of the window (`InAppNoticeHost`, over
+/// the headless `InAppNoticeController`, the look `InAppNoticeBanner`); the
+/// notification rules read the chrome strings through
+/// `NotificationStringsWords`.
+///
 /// The chat list's actions on whole chats ask before a delete
 /// (`ChatDeleteDialog`, per kind of chat) and offer the mute durations
 /// (`ChatMuteChoices`).
@@ -83,6 +89,10 @@ export 'src/media_viewer/chat_viewer_chrome.dart';
 export 'src/media_viewer/chat_viewer_icons.dart';
 export 'src/media_viewer/chat_viewer_menu.dart';
 export 'src/media_viewer/scanning_chat_media_history.dart';
+export 'src/notice/in_app_notice_banner.dart';
+export 'src/notice/in_app_notice_controller.dart';
+export 'src/notice/in_app_notice_host.dart';
+export 'src/notice/notification_strings_words.dart';
 export 'src/open/chat_preview.dart';
 export 'src/open/chat_read_gate.dart';
 export 'src/open/held_open.dart';

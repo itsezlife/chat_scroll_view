@@ -7,6 +7,7 @@ import 'package:chrome_foundation/src/strings/connection_strings.dart';
 import 'package:chrome_foundation/src/strings/edit_menu_strings.dart';
 import 'package:chrome_foundation/src/strings/formatting_strings.dart';
 import 'package:chrome_foundation/src/strings/media_strings.dart';
+import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
@@ -97,6 +98,10 @@ class ChromeStringsScope extends InheritedWidget {
   /// The presence strings at [context]; see [of].
   static PresenceStrings presenceOf(BuildContext context) =>
       of(context).presence;
+
+  /// The notification strings at [context]; see [of].
+  static NotificationStrings notificationOf(BuildContext context) =>
+      of(context).notification;
 
   /// The semantics strings at [context]; see [of].
   static SemanticsStrings semanticsOf(BuildContext context) =>
