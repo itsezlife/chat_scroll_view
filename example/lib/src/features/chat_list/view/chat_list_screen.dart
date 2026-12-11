@@ -23,6 +23,9 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_list_action_log.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_tile.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/chat_open_requests.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_access.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_suggestion.dart';
 import 'package:chat_ui/chat_ui.dart'
     show
         ChatDeleteDialog,
@@ -110,8 +113,18 @@ class ChatListScreen extends StatefulWidget {
     this.localChanges,
     this.peeks,
     this.presence,
+    this.opens,
+    this.notificationSuggestion,
     super.key,
   });
+
+  /// Chats to open from outside the list (a tapped notification, the
+  /// in-app banner): each opens as its row does, over the list.
+  final ChatOpenRequests? opens;
+
+  /// The notification permission a suggestion row at the list's foot asks
+  /// for from a click (the web); null shows no row.
+  final NotificationAccessPort? notificationSuggestion;
 
   /// Who types in each chat and whether a direct chat's user is online,
   /// for the rows on screen; null shows neither.
@@ -282,6 +295,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
   /// The chat preview from a row's avatar; with account sync only.
   ChatListPreview? _preview;
 
+  void Function()? _stopOpens;
+
   @override
   void initState() {
     super.initState();
@@ -323,6 +338,26 @@ class _ChatListScreenState extends State<ChatListScreen> {
       widget.unsentChanges?.addListener(_syncOutgoing);
       _syncOutgoing();
     }
+    _stopOpens = widget.opens?.listen(_openRequested);
+  }
+
+  // A chat a notification opens: over the list, whatever was over it
+  // closed first, so back returns to the list.
+  void _openRequested(CachedChatId chat) {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    final summary = widget.chatList?.value.firstWhereOrNull(
+      (summary) => summary.chat == chat,
+    );
+    final entry = switch (summary) {
+      final summary? => _entryOf(summary),
+      null => widget.entries.firstWhereOrNull(
+        (entry) => entry.id == chat.value,
+      ),
+    };
+    if (entry == null) return;
+    if (summary != null) _commands?.clearUnreadMark(summary.chat);
+    unawaited(_open(entry));
   }
 
   /// The chats whose message on its way shows as their top message.
@@ -358,6 +393,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   @override
   void dispose() {
+    _stopOpens?.call();
     widget.unsentChanges?.removeListener(_syncOutgoing);
     _stopSettling?.call();
     _ownPeeks?.dispose();
@@ -457,6 +493,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
                   _ => _titleBar(titleStyle, title),
                 },
               ),
+              if (widget.notificationSuggestion case final access?)
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 0,
+                  child: NotificationSuggestion(access: access),
+                ),
             ],
           ),
         ),

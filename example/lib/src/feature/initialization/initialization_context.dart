@@ -20,6 +20,7 @@ import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:l/l.dart';
 import 'package:mpx/mpx.dart' show IDeviceSignals;
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 
 /// Transient objects used only while composing `Dependencies`.
 ///
@@ -154,6 +155,10 @@ final class InitializationContext {
   /// The file each of the user's own items went out as, made with the
   /// outbox: the saver reads it before the item's source.
   late final DemoSentFiles sentFiles;
+
+  /// The platform's transfer envelope, made with the outbox; on Android its
+  /// notification permission is the message notices' too.
+  late final TransferEnvelope? envelope;
 
   /// Whether the fonts that draw emoji as text are there; set once the
   /// glyph probe's wait ends.

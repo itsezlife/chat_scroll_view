@@ -295,6 +295,20 @@ import 'features/chat_list/chat_read_on_visible_test.dart'
 import 'features/logs/diagnostics_journal_test.dart'
     as diagnostics_journal_test;
 import 'features/logs/journal_page_test.dart' as journal_page_test;
+import 'features/notifications/account_notifications_test.dart'
+    as notifications_account_notifications_test;
+import 'features/notifications/app_notification_sink_test.dart'
+    as notifications_app_notification_sink_test;
+import 'features/notifications/local_notifications_test.dart'
+    as notifications_local_notifications_test;
+import 'features/notifications/notification_settings_section_test.dart'
+    as notifications_notification_settings_section_test;
+import 'features/notifications/notification_settings_store_test.dart'
+    as notifications_notification_settings_store_test;
+import 'features/notifications/notify_settings_codec_test.dart'
+    as notifications_notify_settings_codec_test;
+import 'features/notifications/push_notices_test.dart'
+    as notifications_push_notices_test;
 import 'features/presence/backend_presence_source_test.dart'
     as backend_presence_source_test;
 import 'features/presence/demo_presence_test.dart' as demo_presence_test;
@@ -439,6 +453,34 @@ void main() {
     diagnostics_journal_test.main,
   );
   group('features/logs/journal_page_test.dart', journal_page_test.main);
+  group(
+    'features/notifications/account_notifications_test.dart',
+    notifications_account_notifications_test.main,
+  );
+  group(
+    'features/notifications/app_notification_sink_test.dart',
+    notifications_app_notification_sink_test.main,
+  );
+  group(
+    'features/notifications/local_notifications_test.dart',
+    notifications_local_notifications_test.main,
+  );
+  group(
+    'features/notifications/notification_settings_section_test.dart',
+    notifications_notification_settings_section_test.main,
+  );
+  group(
+    'features/notifications/notification_settings_store_test.dart',
+    notifications_notification_settings_store_test.main,
+  );
+  group(
+    'features/notifications/notify_settings_codec_test.dart',
+    notifications_notify_settings_codec_test.main,
+  );
+  group(
+    'features/notifications/push_notices_test.dart',
+    notifications_push_notices_test.main,
+  );
   group(
     'features/presence/backend_presence_source_test.dart',
     backend_presence_source_test.main,

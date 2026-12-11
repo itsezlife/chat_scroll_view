@@ -26,7 +26,7 @@ import sys
 
 from perfetto.trace_processor import TraceProcessor
 
-APP = "com.example.chat_scroll_view%"
+APP = "dev.itsezlife.chat%"
 VSYNC_NS = 1e9 / 120
 POINTER_WINDOW_NS = 60e6
 
@@ -75,7 +75,7 @@ mark_ts = [t for t, _ in marks]
 
 buffer_track = q(
     "select id from counter_track where name like "
-    "'BufferTX - %SurfaceView[com.example.chat_scroll_view%' limit 1"
+    "'BufferTX - %SurfaceView[dev.itsezlife.chat%' limit 1"
 )[0].id
 counter = [(r.ts, r.value) for r in q(f"select ts, value from counter where track_id={buffer_track} order by ts")]
 # A buffer is latched when the count of queued buffers drops.

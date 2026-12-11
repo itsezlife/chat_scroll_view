@@ -19,6 +19,9 @@ abstract final class ChatDebugToolId {
 
   /// The demo presence's drives.
   static const String presence = 'presence';
+
+  /// The demo notifications' drives.
+  static const String notifications = 'notifications';
 }
 
 /// One tool of a chat's debug sheet: what it is called, what it is for in

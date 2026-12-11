@@ -1216,7 +1216,9 @@ the package README has every duty). In order:
    notification shows only once the host asked for the notification
    permission (`TransferEnvelope.requestNotificationAccess`); nothing asks
    by itself. The example asks when its first screen shows and, after a
-   refusal, explains and waits 1, 3, 7, then 30 days (`NotificationPrompt`).
+   refusal, explains and waits 1, 3, 7, then 30 days (`NotificationPrompt`
+   over a `NotificationAccessPort`: the same permission covers the message
+   notifications; iOS and macOS ask once, a browser only from a click).
 2. Make one `ChatOutbox<M>` with the host's `OutgoingPayloadCodec<M>`, its
    item resolver, the chat's id strategy (`SequentialServerIds` or
    `LocalIds`; only `LocalIds` keeps a failed message in place for good, and

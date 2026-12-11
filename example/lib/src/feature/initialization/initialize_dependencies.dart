@@ -4,6 +4,8 @@ import 'dart:collection' show UnmodifiableMapView;
 import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftMessageCache, DriftSyncStore;
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/app/notification_prompt.dart';
 import 'package:chat_scroll_view_example/src/app/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/app/system_reduced_motion.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
@@ -57,9 +59,13 @@ import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpa
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/journal_store.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/account_notifications.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_settings_store.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notify_settings_server.dart';
 import 'package:chat_scroll_view_example/src/features/presence/account_presence.dart';
 import 'package:chat_scroll_view_example/src/features/presence/backend_presence_source.dart';
 import 'package:chat_scroll_view_example/src/features/presence/demo_presence.dart';
+import 'package:chat_ui/chat_ui.dart' show NotificationStringsWords;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart'
     as summary
@@ -560,9 +566,9 @@ _dependencySteps = <String, _InitializationStep>{
     dependencies
       ..outbox = outbox.outbox
       ..transfers = outbox.transfers
-      ..uploadTransport = outbox.uploadTransport
-      ..notificationPrompt = outbox.notificationPrompt;
+      ..uploadTransport = outbox.uploadTransport;
     context
+      ..envelope = outbox.envelope
       ..networkCut = outbox.networkCut
       ..sentFiles = outbox.sentFiles;
   },
@@ -624,6 +630,82 @@ _dependencySteps = <String, _InitializationStep>{
     // Presence beside it, shown from the start when the app is in front:
     // its first heartbeat and requests go out behind the first frame.
     dependencies.presence?.start();
+  },
+  // The message notifications beside the account's sync and presence. The
+  // platform's plugin, its channels and the backend's settings read are
+  // started, not awaited; the tap that launched the app and the answers
+  // given while it was not running are read after the first frame. Only
+  // the settings store's read is awaited: it decides what the first
+  // commits notify, and it is one key-value read.
+  'Show the notifications': (dependencies, context) async {
+    final teardowns = context.teardowns;
+    final policy = AppPlatformPolicy.current().notificationPolicy;
+    final platform = context.environment.notifications(
+      strings: NotificationStringsWords.of(demoChromeStrings),
+      policy: policy,
+      store: dependencies.keyValueStore,
+      envelope: context.envelope,
+    );
+    dependencies
+      ..notificationAccess = platform.access
+      ..notificationPrompt = switch (platform.access) {
+        final access? when platform.asksAtStart => NotificationPrompt(
+          access: access,
+          store: dependencies.keyValueStore,
+          explainsRefusals: platform.explainsRefusals,
+        ),
+        _ => null,
+      };
+    unawaited(context.start('the notifications plugin', platform.start));
+    unawaited(
+      context.start(
+        'the notification launch',
+        afterFirstFrame: true,
+        platform.afterFirstFrame,
+      ),
+    );
+    final sync = dependencies.accountSync;
+    if (sync == null) {
+      teardowns.add(platform.dispose);
+      dependencies
+        ..notificationSettings = null
+        ..notifications = null;
+      return;
+    }
+    final settings = teardowns.own<NotificationSettingsStore>(
+      await NotificationSettingsStore.load(
+        dependencies.keyValueStore,
+        defaults: policy.defaults,
+      ),
+      (settings) => settings.dispose(),
+    );
+    dependencies.notificationSettings = settings;
+    if (switch ((sync.log, dependencies.backendSync)) {
+          (final log?, _) => DemoNotifySettingsServer(log),
+          (null, final backend?) => BackendNotifySettingsServer(
+            backend.transport,
+          ),
+          (null, null) => null,
+        }
+        case final server?) {
+      settings.connect(server);
+    }
+    final outbox = dependencies.outbox;
+    final notifications = teardowns.own<AccountNotifications>(
+      AccountNotifications(
+        platform: platform,
+        policy: policy,
+        settings: settings,
+        engine: sync.engine,
+        chats: () => sync.chatList.value,
+        opens: dependencies.chatOpens,
+        reply: (chat, text) => outbox.chat(chat.value).sendText(text),
+        read: (chat, upTo) => outbox.chat(chat.value).markRead(upTo),
+      ),
+      (notifications) => notifications.dispose(),
+    );
+    dependencies.notifications = notifications;
+    notifications.start();
   },
   // Its budgets follow the memory the platform grants the app (the
   // chat's preset: a quarter of a phone's memory class for stills), read
