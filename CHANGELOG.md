@@ -1,5 +1,9 @@
 ## Unreleased
 
+### Chat list badges
+- **ADDED**: `ChatListRow.reacted`, which shows the reaction badge. It
+  needs unread reactions and a top message, and the failed mark hides it.
+
 ### Presence
 - **ADDED**: widget-free rules for presence lines (`lib/src/presence/`):
   `ChatActivityLine.of` (none, a direct chat's kind alone, one named
