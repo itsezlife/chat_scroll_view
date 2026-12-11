@@ -5,7 +5,9 @@ import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart' hide RichText;
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'chat_list_support.dart';
@@ -41,6 +43,8 @@ void main() {
     ArchivePullPolicy pull = ArchivePullPolicy.$Android,
     ValueChanged<Set<CachedChatId>>? onMarkRead,
     VoidCallback? onOpenArchive,
+    EdgeInsets padding = EdgeInsets.zero,
+    ValueChanged<double>? onScrolled,
   }) async {
     final rig = await ChatListRig.create(
       cached: cached ?? chats(),
@@ -58,6 +62,8 @@ void main() {
           now: () => chatListNow,
           archivePull: pull,
           onMarkArchiveRead: onMarkRead,
+          padding: padding,
+          onScrolled: onScrolled,
         ),
       ),
     );
@@ -317,6 +323,255 @@ void main() {
             .hidden,
         isTrue,
       );
+    });
+  });
+
+  // The pull's states, each with its trigger, under a host's header: the
+  // rows start [top] down, under a strip the list's top padding ends at.
+  group('the pull, state by state', () {
+    const top = 120.0;
+    const padding = EdgeInsets.only(top: top);
+
+    Finder band() => find.byType(ChatListArchivePullCover);
+
+    // The archive row's painted part, in global coordinates.
+    Rect paintedRow(WidgetTester tester) {
+      final cell = find.byType(ChatListArchiveCell, skipOffstage: false);
+      final clip = tester.renderObject<RenderClipRect>(
+        find
+            .ancestor(
+              of: cell,
+              matching: find.byWidgetPredicate(
+                (widget) => switch (widget) {
+                  ClipRect(clipper: _?) => true,
+                  _ => false,
+                },
+              ),
+            )
+            .first,
+      );
+      final rect = clip.clipper!.getClip(clip.size);
+      return rect.shift(clip.localToGlobal(Offset.zero));
+    }
+
+    // A finger pulling from the list's middle by [steps] of [by], then held
+    // past the line when [hold]; not lifted.
+    Future<TestGesture> pullHeld(
+      WidgetTester tester, {
+      int steps = 20,
+      double by = 15,
+      bool hold = true,
+    }) async {
+      final finger = await tester.startGesture(const Offset(200, 400));
+      for (var i = 0; i < steps; i++) {
+        await finger.moveBy(Offset(0, by));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      if (hold) {
+        await tester.pump(const Duration(milliseconds: 300));
+        await finger.moveBy(const Offset(0, 1));
+        await tester.pump();
+      }
+      return finger;
+    }
+
+    testWidgets('rest, hidden: no row pixels under the strip', (tester) async {
+      final scrolled = <double>[];
+      await pumpList(
+        tester,
+        hidden: true,
+        padding: padding,
+        onScrolled: scrolled.add,
+      );
+      final painted = paintedRow(tester);
+      expect(painted.height, 0);
+      expect(painted.top, greaterThanOrEqualTo(top - 0.5));
+      expect(band(), findsNothing);
+      expect(scrolled.last, 0);
+    });
+
+    testWidgets('pulling under the line: an opaque band at the top padding, '
+        'the header still', (tester) async {
+      final scrolled = <double>[];
+      final rig = await pumpList(
+        tester,
+        hidden: true,
+        padding: padding,
+        onScrolled: scrolled.add,
+      );
+      final finger = await pullHeld(tester, steps: 6, hold: false);
+      expect(band(), findsOneWidget);
+      final rect = tester.getRect(band());
+      expect(rect.top, closeTo(top, 0.5));
+      expect(rect.height, closeTo(extentOf(tester) - offsetOf(tester), 0.5));
+      // The row is painted only under the band.
+      final painted = paintedRow(tester);
+      expect(painted.top, greaterThanOrEqualTo(top - 0.5));
+      expect(painted.bottom, lessThanOrEqualTo(rect.bottom + 0.5));
+      expect(find.text(strings.archive.pullDown), findsOneWidget);
+      expectChromeText(tester, within: band());
+      expect(scrolled.every((value) => value == 0), isTrue);
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      await finger.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('armed: the words read release', (tester) async {
+      await pumpList(tester, hidden: true, padding: padding);
+      final finger = await pullHeld(tester);
+      await tester.pumpAndSettle();
+      expect(find.text(strings.archive.release), findsOneWidget);
+      expect(tester.widget<ChatListArchivePullCover>(band()).armed, isTrue);
+      await finger.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('released armed: revealed, and the reveal stays after the '
+        'settle', (tester) async {
+      final scrolled = <double>[];
+      final rig = await pumpList(
+        tester,
+        hidden: true,
+        padding: padding,
+        onScrolled: scrolled.add,
+      );
+      final finger = await pullHeld(tester);
+      await finger.up();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      expect(rig.controller.archiveRow, ChatListArchiveRow.shown);
+      expect(offsetOf(tester), 0);
+      expect(band(), findsNothing);
+      expect(paintedRow(tester).height, closeTo(extentOf(tester), 0.5));
+      // The header never moved: neither the reveal nor the settle.
+      expect(scrolled.every((value) => value == 0), isTrue);
+    });
+
+    testWidgets('released armed in a short list, the finger lifting upward: '
+        "the settle ends at the row's top", (tester) async {
+      final scrolled = <double>[];
+      final rig = await pumpList(
+        tester,
+        cached: [
+          for (var n = 1; n <= 4; n++) chat(n, ago: n),
+          chat(30, title: 'Old news', folder: ChatFolder.archive),
+        ],
+        hidden: true,
+        padding: padding,
+        onScrolled: scrolled.add,
+      );
+      final finger = await pullHeld(tester);
+      // The lift drifts up, and the reveal drops the room kept under the
+      // short list while the settle runs.
+      for (var i = 0; i < 3; i++) {
+        await finger.moveBy(const Offset(0, -6));
+        await tester.pump(const Duration(milliseconds: 8));
+      }
+      await finger.up();
+      await tester.pumpAndSettle();
+      await tester.pump(const Duration(seconds: 3));
+      expect(rig.controller.archiveRow, ChatListArchiveRow.shown);
+      expect(offsetOf(tester), 0);
+      expect(scrolled.every((value) => value == 0), isTrue);
+    });
+
+    testWidgets('released under the line: hidden again, cleanly', (
+      tester,
+    ) async {
+      final rig = await pumpList(tester, hidden: true, padding: padding);
+      final finger = await pullHeld(tester, steps: 6, hold: false);
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      expect(offsetOf(tester), closeTo(extentOf(tester), 0.5));
+      expect(band(), findsNothing);
+      expect(paintedRow(tester).height, 0);
+    });
+
+    testWidgets('shown, scrolled away: hidden, the header moving on '
+        'without a jump', (tester) async {
+      final scrolled = <double>[];
+      final rig = await pumpList(
+        tester,
+        hidden: true,
+        padding: padding,
+        onScrolled: scrolled.add,
+      );
+      final finger = await pullHeld(tester);
+      await finger.up();
+      await tester.pumpAndSettle();
+      final extent = extentOf(tester);
+      scrolled.clear();
+      final up = await tester.startGesture(const Offset(200, 500));
+      for (var i = 0; i < 20; i++) {
+        await up.moveBy(const Offset(0, -10));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await up.up();
+      await tester.pumpAndSettle();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      // Rows past the row's top count from it: no jump at the conceal.
+      for (var i = 1; i < scrolled.length; i++) {
+        expect(scrolled[i] - scrolled[i - 1], lessThanOrEqualTo(20));
+      }
+      expect(scrolled.last, closeTo(offsetOf(tester) - extent, 0.5));
+    });
+
+    testWidgets('pinned, hidden by its swipe: the list scrolls it away', (
+      tester,
+    ) async {
+      final rig = await pumpList(tester, padding: padding);
+      expect(offsetOf(tester), 0);
+      rig.controller.hideArchive();
+      await tester.pumpAndSettle();
+      expect(offsetOf(tester), closeTo(extentOf(tester), 0.5));
+      expect(paintedRow(tester).height, 0);
+    });
+
+    testWidgets('shown, pinned by its swipe: it stays, drawn whole', (
+      tester,
+    ) async {
+      final rig = await pumpList(tester, hidden: true, padding: padding);
+      final finger = await pullHeld(tester);
+      await finger.up();
+      await tester.pumpAndSettle();
+      rig.controller.pinArchive();
+      await tester.pumpAndSettle();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.pinned);
+      expect(offsetOf(tester), 0);
+      expect(
+        find.ancestor(
+          of: find.byType(ChatListArchiveCell),
+          matching: find.byWidgetPredicate(
+            (widget) => switch (widget) {
+              ClipRect(clipper: _?) => true,
+              _ => false,
+            },
+          ),
+        ),
+        findsNothing,
+      );
+    });
+
+    testWidgets("diagnostics: armed, released, the row's state, settled", (
+      tester,
+    ) async {
+      final diagnostics = RecordingDiagnostics.install();
+      await pumpList(tester, hidden: true, padding: padding);
+      final finger = await pullHeld(tester);
+      await finger.up();
+      await tester.pumpAndSettle();
+      final events = diagnostics.whereCategory(ChatEventCategory.chatList);
+      expect(events.map((event) => event.op), [
+        ChatListArchivePullOp.pullArmed,
+        ChatListArchivePullOp.pullReleased,
+        ChatListArchivePullOp.rowState,
+        ChatListArchivePullOp.pullSettled,
+      ]);
+      expect(events[1].fields['outcome'], 'reveal');
+      expect(events[2].fields['from'], 'hidden');
+      expect(events[2].fields['to'], 'shown');
+      expect(events[3].fields['offset'], 0);
     });
   });
 

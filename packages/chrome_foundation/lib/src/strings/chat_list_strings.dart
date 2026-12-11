@@ -297,6 +297,7 @@ final class ChatListArchiveStrings {
     required this.pullDown,
     required this.release,
     required this.swipeToHide,
+    required this.help,
   });
 
   /// The menu's row that reads every archived chat ("Mark all as read").
@@ -331,6 +332,46 @@ final class ChatListArchiveStrings {
   /// The line under the first archive's notice, where the archive row
   /// hides by its swipe ("Hide the archive by swiping left on it.").
   final String swipeToHide;
+
+  /// The help sheet shown the first time the archive opens.
+  final ChatListArchiveHelpStrings help;
+}
+
+/// Strings of the archive's help sheet: what the archive is and how its
+/// chats and its row move.
+final class ChatListArchiveHelpStrings {
+  /// Help strings with every member given.
+  const ChatListArchiveHelpStrings({
+    required this.title,
+    required this.subtitle,
+    required this.archivedTitle,
+    required this.archivedText,
+    required this.hidingTitle,
+    required this.hidingText,
+    required this.done,
+  });
+
+  /// The sheet's title ("This is your Archive").
+  final String title;
+
+  /// The line under it: what happens to an archived chat that receives a
+  /// message.
+  final String subtitle;
+
+  /// The first section's title ("Archived Chats").
+  final String archivedTitle;
+
+  /// The first section's line: how a chat moves in and out.
+  final String archivedText;
+
+  /// The second section's title ("Hiding Archive").
+  final String hidingTitle;
+
+  /// The second section's line: how the archive row hides.
+  final String hidingText;
+
+  /// The button that closes the sheet ("Got it").
+  final String done;
 }
 
 /// The words under a chat list row swiped aside: its action, short enough

@@ -1,7 +1,12 @@
 import 'dart:async';
 
 import 'package:bulletins/bulletins.dart'
-    show Bulletin, BulletinAction, BulletinScope, BulletinSurface;
+    show
+        Bulletin,
+        BulletinAction,
+        BulletinLeading,
+        BulletinScope,
+        BulletinSurface;
 import 'package:chat_outbox/chat_outbox.dart'
     show OutgoingStatus, OutgoingStatus$Failed;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
@@ -51,6 +56,7 @@ import 'package:chat_ui/chat_ui.dart'
         ChatDeleteDialog,
         ChatDeletePrompt,
         ChatIdentityScope,
+        ChatListArchiveHelp,
         ChatListFilterEmpty,
         ChatListFilterPager,
         ChatListFilterTabActions,
@@ -145,7 +151,9 @@ import 'package:swipe_pager/swipe_pager.dart' show SwipePagerController;
 /// unread, mute for good or unmute (with a notice), or delete (the delete's
 /// question, then an Undo). The archive row's own swipe hides it or pins it
 /// back. The first archive on the device ([archiveHint]) shows a notice
-/// without Undo that tells how the archive row hides instead.
+/// without Undo that tells how the archive row hides instead, and the
+/// archive page, the first time it opens on a non-empty archive, its help
+/// sheet ([ChatListArchiveHelp]).
 ///
 /// With the user's folders (chat filters), the main page pages between
 /// "All chats" and each folder ([ChatListPages] under a
@@ -197,8 +205,9 @@ class ChatListScreen extends StatefulWidget {
   /// the filter commands off.
   final ChatFilterWriter? filterWriter;
 
-  /// Whether the first archive's hint was shown on this device; null shows
-  /// it on this screen's first archive.
+  /// Whether the archive's one-time hints were shown on this device (the
+  /// first archive's notice, the archive page's help sheet); null shows the
+  /// notice on this screen's first archive and never the sheet.
   final ArchiveHintSetting? archiveHint;
 
   /// The user's one swipe action, kept on the device; null takes the
@@ -541,6 +550,43 @@ class _ChatListScreenState extends State<ChatListScreen>
     }
   }
 
+  bool _helpAsked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_isArchive && !_helpAsked) {
+      _helpAsked = true;
+      _helpOnceShown();
+    }
+  }
+
+  // The archive page, once fully shown the first time on the device over a
+  // non-empty archive: the help sheet says what the archive is.
+  void _helpOnceShown() {
+    final animation = ModalRoute.of(context)?.animation;
+    void show() {
+      final hint = widget.archiveHint;
+      final data = _data;
+      if (!mounted || hint == null || hint.helpShown || data == null) return;
+      if (data.chatsIn(ChatFolder.archive).isEmpty) return;
+      unawaited(hint.markHelpShown());
+      unawaited(ChatListArchiveHelp.show(context));
+    }
+
+    if (animation == null || animation.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => show());
+      return;
+    }
+    void onStatus(AnimationStatus status) {
+      if (status != AnimationStatus.completed) return;
+      animation.removeStatusListener(onStatus);
+      show();
+    }
+
+    animation.addStatusListener(onStatus);
+  }
+
   /// The chats whose message on its way shows as their top message.
   final Set<String> _outgoing = {};
 
@@ -722,10 +768,16 @@ class _ChatListScreenState extends State<ChatListScreen>
             message: _pullOf(surface).pulls
                 ? strings.hiddenHint
                 : strings.hiddenInMenu,
+            leading: const BulletinLeading.icon(ChromeIconId.archive),
           ),
         );
       } else if (was.isHidden && row == ChatListArchiveRow.pinned) {
-        bulletins.show(ChatBulletins.notice(strings.pinned));
+        bulletins.show(
+          Bulletin(
+            message: strings.pinned,
+            leading: const BulletinLeading.icon(ChatBulletins.infoIcon),
+          ),
+        );
       }
     }
     setState(() {});

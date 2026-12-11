@@ -257,3 +257,19 @@ content: kinds and counts only, never a name or text.
 | --------- | ----- | ------ | ----------- |
 | `sendAction` | debug | `kind` (the wire kind, or `cancel`) | chat |
 | `heartbeat` | debug | `online` (`true`, `false`) | none |
+
+## Amendment (2026-12-12): the `chatList` category
+
+The chat list's archive pull ([ADR 059](059-chat-list-next.md)) misbehaved
+on a device in ways a screen recording could not explain (a reveal that
+folded back). `chat_ui` emits the pull's decisions under a new category
+with its closed enum `ChatListArchivePullOp`. Offsets and states only,
+never a chat's title.
+
+| Operation | Level | Fields | Correlation |
+| --------- | ----- | ------ | ----------- |
+| `pullArmed` | debug | `shown`, `extent` | none |
+| `pullDisarmed` | debug | `shown`, `extent` | none |
+| `pullReleased` | debug | `outcome` (`reveal`, `conceal`), `offset`, `extent` | none |
+| `pullSettled` | debug | `offset`, `row` (`pinned`, `hidden`, `shown`) | none |
+| `rowState` | debug | `from`, `to`, `offset` | none |

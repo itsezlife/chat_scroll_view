@@ -6,6 +6,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (archive pull)
+
+- `ChatListTokens.fromPalette`: `archivePull` is opaque, the idle icon
+  colour at 30 % over the list's colour (the dark palette's idle colour
+  is translucent and let the archive row show through the pull).
+- `ChatListArchiveStrings.help` (required): `ChatListArchiveHelpStrings`,
+  the archive's help sheet. The Russian preset's pull words, hidden and
+  pinned notices are now "Тяните для вывода архива",
+  "Архив скрыт", "Архив закреплен".
+
 ### Added (chat list header)
 
 - `ChatListStrings.header` (required): `ChatListHeaderStrings`, the

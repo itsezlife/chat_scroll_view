@@ -11,6 +11,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'chat_list/chat_avatar_test.dart' as chat_list_chat_avatar_test;
 import 'chat_list/chat_delete_dialog_test.dart'
     as chat_list_chat_delete_dialog_test;
+import 'chat_list/chat_list_archive_help_test.dart'
+    as chat_list_chat_list_archive_help_test;
 import 'chat_list/chat_list_archive_test.dart'
     as chat_list_chat_list_archive_test;
 import 'chat_list/chat_list_badge_strip_test.dart'
@@ -68,6 +70,10 @@ import 'presence/send_action_indicator_test.dart'
 
 void main() {
   group('chat_list_chat_avatar_test', chat_list_chat_avatar_test.main);
+  group(
+    'chat_list_chat_list_archive_help_test',
+    chat_list_chat_list_archive_help_test.main,
+  );
   group(
     'chat_list_chat_list_archive_test',
     chat_list_chat_list_archive_test.main,

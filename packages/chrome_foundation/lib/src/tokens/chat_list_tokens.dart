@@ -103,7 +103,10 @@ final class ChatListTokens {
           onSelectedCheck: palette.onAccent,
           activity: palette.accent,
           archiveAvatarHidden: palette.accent,
-          archivePull: palette.iconIdle,
+          archivePull: Color.alphaBlend(
+            palette.iconIdle.withValues(alpha: palette.iconIdle.a * 0.3),
+            palette.surface,
+          ),
           archivePullArmed: palette.accent,
           swipe: palette.accent,
           swipeDelete: palette.destructive,
@@ -259,7 +262,8 @@ final class ChatListTokens {
   final Color archiveAvatarHidden;
 
   /// The fill of the hidden archive's row as a pull reveals it, before it
-  /// arms.
+  /// arms. Opaque: the band covers the row it reveals. Derived from a
+  /// palette, the idle icon colour at 30 % over the list's colour.
   final Color archivePull;
 
   /// The pull's fill once armed, growing from its arrow.

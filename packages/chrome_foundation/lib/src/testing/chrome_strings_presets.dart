@@ -494,6 +494,19 @@ abstract final class ChromeStringsPresets {
         pullDown: 'Swipe down for archive',
         release: 'Release for archive',
         swipeToHide: 'Hide the archive by swiping left on it.',
+        help: ChatListArchiveHelpStrings(
+          title: 'This is your Archive',
+          subtitle:
+              'Archived chats will remain in the Archive when you receive '
+              'a new message.',
+          archivedTitle: 'Archived Chats',
+          archivedText:
+              'Move any chat into your Archive and back by swiping on it.',
+          hidingTitle: 'Hiding Archive',
+          hidingText:
+              'Hide the Archive from your Main screen by swiping on it.',
+          done: 'Got it',
+        ),
       ),
     ),
     presence: PresenceStrings(
@@ -1023,13 +1036,26 @@ abstract final class ChromeStringsPresets {
         markAllAsRead: 'Прочитать все',
         hide: 'Скрыть над списком',
         pin: 'Закрепить в списке',
-        hidden: 'Архив скрыт.',
+        hidden: 'Архив скрыт',
         hiddenHint: 'Потяните вниз, чтобы увидеть архив.',
         hiddenInMenu: 'Архив можно открыть из меню.',
-        pinned: 'Архив закреплён.',
-        pullDown: 'Потяните вниз для архива',
-        release: 'Отпустите для архива',
+        pinned: 'Архив закреплен',
+        pullDown: 'Тяните для вывода архива',
+        release: 'Отпустите для вывода архива',
         swipeToHide: 'Смахните архив влево, чтобы скрыть его.',
+        help: ChatListArchiveHelpStrings(
+          title: 'Это Ваш архив',
+          subtitle:
+              'Архивированные чаты остаются в архиве, когда приходят новые '
+              'сообщения.',
+          archivedTitle: 'Архив чатов',
+          archivedText:
+              'Чат можно перенести в архив и обратно, проведя по нему влево.',
+          hidingTitle: 'Скрытие архива',
+          hidingText:
+              'Архив можно скрыть с главного экрана, проведя по нему влево.',
+          done: 'Понятно',
+        ),
       ),
     ),
     presence: PresenceStrings(

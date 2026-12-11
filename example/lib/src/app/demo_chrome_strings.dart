@@ -473,13 +473,26 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
       markAllAsRead: 'Прочитать все',
       hide: 'Скрыть над списком',
       pin: 'Закрепить в списке',
-      hidden: 'Архив скрыт.',
+      hidden: 'Архив скрыт',
       hiddenHint: 'Потяните вниз, чтобы увидеть архив.',
       hiddenInMenu: 'Архив можно открыть из меню.',
-      pinned: 'Архив закреплён.',
-      pullDown: 'Потяните вниз для архива',
-      release: 'Отпустите для архива',
+      pinned: 'Архив закреплен',
+      pullDown: 'Тяните для вывода архива',
+      release: 'Отпустите для вывода архива',
       swipeToHide: 'Смахните архив влево, чтобы скрыть его.',
+      help: ChatListArchiveHelpStrings(
+        title: 'Это Ваш архив',
+        subtitle:
+            'Архивированные чаты остаются в архиве, когда приходят новые '
+            'сообщения.',
+        archivedTitle: 'Архив чатов',
+        archivedText:
+            'Чат можно перенести в архив и обратно, проведя по нему влево.',
+        hidingTitle: 'Скрытие архива',
+        hidingText:
+            'Архив можно скрыть с главного экрана, проведя по нему влево.',
+        done: 'Понятно',
+      ),
     ),
   ),
   presence: PresenceStrings(

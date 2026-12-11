@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+- The archive pull, fixed against a device run: a hidden or pulled-in
+  archive row draws only below the list's top padding (nothing of it
+  shows under a host's header at rest); the pull's band
+  (`ChatListArchivePullCover`) is one opaque layer over the list at its
+  top padding, as tall as the row's visible share plus the pull past its
+  top, with a pill track, the arrow's circle 17 over its bottom and the
+  words centred (its `shown` and `style` are gone: it takes its parent's
+  height); a release's settle survives a change of the list's size under
+  it (an armed release no longer folds back); `onScrolled` counts from
+  under the archive row while it is hidden or shown, so neither the
+  reveal nor the conceal moves a host's header; a shown row is concealed
+  only once the settle is over.
+- `ChatListArchivePullOp`: the pull's `chatList` diagnostics events
+  (armed, disarmed, released, settled, the row's state).
+- `ChatListArchiveHelp`: the archive's help sheet (`show`), on a
+  `ChromeSheetRoute` with pull-to-close, "Got it" closing it once.
+
 - `ChatListFilterTabs`: the glass pill now stands 10.666 in from the
   screen's sides (the strip's 4 plus the pill's 6.666 inset), as it
   already did top and bottom; it ran 4 from the edges before. The tabs

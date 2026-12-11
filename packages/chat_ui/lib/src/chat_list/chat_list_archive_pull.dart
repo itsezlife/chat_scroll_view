@@ -1,49 +1,67 @@
 import 'dart:math' as math;
 
-import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
 
-/// What an archive pull draws over the hidden archive row while the list
-/// pulls it into view: the row's space in grey, an arrow in a white circle
-/// over the avatar's place, and the words "pull" or "release".
+/// The band an archive pull opens at the list's top while it pulls the
+/// hidden archive row into view: opaque, as tall as its parent (the row's
+/// visible share, plus how far the list is pulled past the row's top).
 ///
-/// Armed ([armed]), a blue circle grows from the arrow over the row
-/// ([ChromeArchiveTiming.pullArm]), the arrow turns to point up
+/// It paints the list's colour, then the pull's grey; a pill track
+/// ([trackWidth] wide, [trackStart] from the start, [trackInset] from the
+/// band's top and bottom); a white circle ([arrowRadius]) with an arrow,
+/// [arrowBottom] over the band's bottom; and the words "pull" or "release"
+/// ([wordsSize], bold, white) centred across the width, [wordsBottom] over
+/// the band's bottom. The track, the circle and the words come in over the
+/// band's first [fadeIn].
+///
+/// Armed ([armed]), a circle of the armed colour grows from the arrow over
+/// the band ([ChromeArchiveTiming.pullArm]), the arrow turns to point up
 /// ([ChromeArchiveTiming.pullArrow]) and the words swap
 /// ([ChromeArchiveTiming.pullWords]); disarmed, each goes back. [leaving]
-/// fades it as the row is revealed ([ChromeArchiveTiming.pullOut]).
-///
-/// [shown] is how far the row is in view from its bottom edge: the arrow
-/// and the words sit in the middle of that part, and in the row's middle
-/// once it is all in view. Sized by its parent (the row's box).
+/// fades the band as the row is revealed under it
+/// ([ChromeArchiveTiming.pullOut]).
 class ChatListArchivePullCover extends StatefulWidget {
-  /// The cover of a row [shown] that far into view.
+  /// The band of a pull, [armed] or not.
   const ChatListArchivePullCover({
-    required this.shown,
     required this.armed,
     this.leaving = false,
-    this.style = ChatListCellStyle.$Android,
     super.key,
   });
-
-  /// How far the row is in view, from its bottom edge.
-  final double shown;
 
   /// Whether the pull is armed: released now, it reveals the row.
   final bool armed;
 
-  /// Whether the row is being revealed: the cover goes.
+  /// Whether the row is being revealed: the band goes.
   final bool leaving;
-
-  /// The row's look: where the avatar and the text start.
-  final ChatListCellStyle style;
 
   /// The arrow's circle radius.
   static const double arrowRadius = 9;
 
+  /// From the band's start to the arrow's circle and the track.
+  static const double trackStart = 28;
+
+  /// The track's width: the circle's diameter.
+  static const double trackWidth = arrowRadius * 2;
+
+  /// The track's room from the band's top and bottom.
+  static const double trackInset = 8;
+
+  /// From the band's bottom to the arrow's centre.
+  static const double arrowBottom = trackInset + arrowRadius;
+
+  /// The band's height over which the track, the circle and the words come
+  /// in: the circle with its room.
+  static const double fadeIn = trackWidth + trackInset * 2;
+
   /// The words' size.
   static const double wordsSize = 16;
+
+  /// From the band's bottom to the words' bottom.
+  static const double wordsBottom = 11;
+
+  /// The track's white, as a share of opaque.
+  static const double trackOpacity = 0.4;
 
   @override
   State<ChatListArchivePullCover> createState() =>
@@ -113,19 +131,16 @@ class _ChatListArchivePullCoverState extends State<ChatListArchivePullCover>
   Widget build(BuildContext context) {
     final tokens = ChromeThemeScope.chatListOf(context);
     final strings = ChromeStringsScope.chatListOf(context).archive;
-    final style = widget.style;
     final words = ChromeTypography.of(context).copyWith(
       fontSize: ChatListArchivePullCover.wordsSize,
-      fontWeight: FontWeight.w500,
+      fontWeight: FontWeight.w600,
       color: const Color(0xFFFFFFFF),
       height: 1.2,
     );
     return LayoutBuilder(
       builder: (context, constraints) {
         final height = constraints.maxHeight;
-        final shown = widget.shown.clamp(0.0, height);
-        final middle = height - shown / 2;
-        final arrowX = style.avatarStart + style.avatarSize / 2;
+        final come = (height / ChatListArchivePullCover.fadeIn).clamp(0.0, 1.0);
         return AnimatedBuilder(
           animation: Listenable.merge([_arm, _arrow, _words, _out]),
           builder: (context, _) {
@@ -145,11 +160,12 @@ class _ChatListArchivePullCoverState extends State<ChatListArchivePullCover>
                     Positioned.fill(
                       child: CustomPaint(
                         painter: _PullPainter(
+                          under: tokens.background,
                           fill: tokens.archivePull,
                           armed: tokens.archivePullArmed,
                           arm: arm,
                           turn: turn,
-                          centre: Offset(arrowX, middle),
+                          come: come,
                         ),
                       ),
                     ),
@@ -157,14 +173,13 @@ class _ChatListArchivePullCoverState extends State<ChatListArchivePullCover>
                       (strings.pullDown, 1 - swap),
                       (strings.release, swap),
                     ])
-                      if (share > 0)
+                      if (share * come > 0)
                         Positioned(
-                          left: style.textStart,
-                          right: style.endInset,
-                          top: middle - ChatListArchivePullCover.wordsSize,
-                          height: ChatListArchivePullCover.wordsSize * 2,
+                          left: ChatListArchivePullCover.trackStart * 2,
+                          right: ChatListArchivePullCover.trackStart * 2,
+                          bottom: ChatListArchivePullCover.wordsBottom,
                           child: Opacity(
-                            opacity: share,
+                            opacity: share * come,
                             child: Transform.translate(
                               // The words leave upwards and come from below.
                               offset: Offset(
@@ -175,15 +190,12 @@ class _ChatListArchivePullCoverState extends State<ChatListArchivePullCover>
                               ),
                               child: Transform.scale(
                                 scale: 0.8 + 0.2 * share,
-                                alignment: AlignmentDirectional.centerStart,
-                                child: Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: Text(
-                                    text,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: words,
-                                  ),
+                                child: Text(
+                                  text,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  textAlign: TextAlign.center,
+                                  style: words,
                                 ),
                               ),
                             ),
@@ -200,28 +212,40 @@ class _ChatListArchivePullCoverState extends State<ChatListArchivePullCover>
   }
 }
 
-// The grey row, the blue circle growing from the arrow by [arm], the white
-// circle and the arrow in it turned by [turn] (down at 0, up at 1).
+// The band: the list's colour, the grey, the armed circle growing from the
+// arrow by [arm], the track, the white circle and the arrow in it turned by
+// [turn] (down at 0, up at 1); the track and the circle come in by [come].
 final class _PullPainter extends CustomPainter {
   const _PullPainter({
+    required this.under,
     required this.fill,
     required this.armed,
     required this.arm,
     required this.turn,
-    required this.centre,
+    required this.come,
   });
 
+  final Color under;
   final Color fill;
   final Color armed;
   final double arm;
   final double turn;
-  final Offset centre;
+  final double come;
 
   @override
   void paint(Canvas canvas, Size size) {
-    canvas.drawRect(Offset.zero & size, Paint()..color = fill);
+    const radius = ChatListArchivePullCover.arrowRadius;
+    final band = Offset.zero & size;
+    // Opaque whatever the fill: the band covers the row it reveals.
+    canvas
+      ..drawRect(band, Paint()..color = under.withValues(alpha: 1))
+      ..drawRect(band, Paint()..color = fill);
+    final centre = Offset(
+      ChatListArchivePullCover.trackStart + radius,
+      size.height - ChatListArchivePullCover.arrowBottom,
+    );
     if (arm > 0) {
-      // Far enough to cover the row's farthest corner.
+      // Far enough to cover the band's farthest corner.
       final reach = [
         Offset.zero,
         Offset(size.width, 0),
@@ -230,16 +254,35 @@ final class _PullPainter extends CustomPainter {
       ].map((corner) => (corner - centre).distance).reduce(math.max);
       canvas.drawCircle(centre, reach * arm, Paint()..color = armed);
     }
-    canvas.drawCircle(
-      centre,
-      ChatListArchivePullCover.arrowRadius,
-      Paint()..color = const Color(0xFFFFFFFF),
-    );
+    if (size.height > ChatListArchivePullCover.fadeIn) {
+      canvas.drawRRect(
+        RRect.fromLTRBR(
+          ChatListArchivePullCover.trackStart,
+          ChatListArchivePullCover.trackInset,
+          ChatListArchivePullCover.trackStart +
+              ChatListArchivePullCover.trackWidth,
+          size.height - ChatListArchivePullCover.trackInset,
+          const Radius.circular(radius),
+        ),
+        Paint()
+          ..color = const Color(
+            0xFFFFFFFF,
+          ).withValues(alpha: ChatListArchivePullCover.trackOpacity * come),
+      );
+    }
     canvas
+      ..drawCircle(
+        centre,
+        radius,
+        Paint()..color = const Color(0xFFFFFFFF).withValues(alpha: come),
+      )
       ..save()
       ..translate(centre.dx, centre.dy)
       ..rotate(math.pi * turn)
-      ..drawPath(_arrow, Paint()..color = Color.lerp(fill, armed, arm)!)
+      ..drawPath(
+        _arrow,
+        Paint()..color = Color.lerp(fill, armed, arm)!.withValues(alpha: come),
+      )
       ..restore();
   }
 
@@ -259,9 +302,10 @@ final class _PullPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(_PullPainter old) =>
+      old.under != under ||
       old.fill != fill ||
       old.armed != armed ||
       old.arm != arm ||
       old.turn != turn ||
-      old.centre != centre;
+      old.come != come;
 }
