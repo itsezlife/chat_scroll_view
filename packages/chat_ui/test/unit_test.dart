@@ -28,6 +28,8 @@ import 'chat_list/chat_list_preview_test.dart'
     as chat_list_chat_list_preview_test;
 import 'chat_list/chat_list_preview_text_test.dart'
     as chat_list_chat_list_preview_text_test;
+import 'chat_list/chat_list_swipe_cell_test.dart'
+    as chat_list_chat_list_swipe_cell_test;
 import 'chat_list/chat_list_view_test.dart' as chat_list_chat_list_view_test;
 import 'connection/connection_status_line_test.dart'
     as connection_connection_status_line_test;
@@ -67,6 +69,10 @@ void main() {
   group(
     'chat_list_chat_list_cell_layout_test',
     chat_list_chat_list_cell_layout_test.main,
+  );
+  group(
+    'chat_list_chat_list_swipe_cell_test',
+    chat_list_chat_list_swipe_cell_test.main,
   );
   group('chat_list_chat_list_date_test', chat_list_chat_list_date_test.main);
   group(

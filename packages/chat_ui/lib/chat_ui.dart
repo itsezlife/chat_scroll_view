@@ -69,6 +69,7 @@ export 'src/chat_list/chat_list_preview_markdown.dart';
 export 'src/chat_list/chat_list_preview_swap.dart';
 export 'src/chat_list/chat_list_preview_text.dart';
 export 'src/chat_list/chat_list_row_cell.dart';
+export 'src/chat_list/chat_list_swipe_cell.dart';
 export 'src/chat_list/chat_list_view.dart';
 export 'src/chat_list/chat_mute_choices.dart';
 export 'src/connection/connection_status_line.dart';

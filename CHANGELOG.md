@@ -1,5 +1,28 @@
 ## Unreleased
 
+### Chat list swipe actions
+- **ADDED**: the rules of a row's swipe action, headless.
+  `ChatSwipeAction` is the user's one action for the list (none, archive,
+  pin, read, mute, delete, change folder). `ChatSwipeActionOf.chat` /
+  `.archiveRow` give what a row offers (`ChatSwipeOffer`: a
+  `ChatSwipeForm` and a `ChatSwipeCommit`, spring back or fly out) from the
+  setting, the row's state and where it is listed (`ChatSwipePlace`): the
+  archive's rows always unarchive, the saved chat and a folder's rows never
+  archive, change folder leaves the drag to the folder pager.
+  `ChatListSwipePolicy` holds the gesture rules (threshold 0.45 of the
+  width, a 3500 px/s fling, trackpad, the mirror in right-to-left text,
+  the default action) with `$Android`, `$IOS`, `$Desktop` (off by default,
+  trackpad), `none` and `$Web` (picked by width and input class).
+  `ChatListSwipe` is one touch's session (`ChatListSwipePhase`,
+  `ChatListSwipeBlock`, `ChatListSwipeEffect`: claim, decline, feel,
+  commit).
+- **ADDED**: `ChatListController` swipes one row at a time:
+  `swipeAction` (null: the policy's default), `swipeActionUnder`,
+  `swipeOf`, `canSwipe`, `swipeBlocks`, `startSwipe`, `reportSwipe`,
+  `commitSwipe` (the host's `onSwipe`), `swipe`, `swiping` and the typed
+  `addSwipeListener` (`ChatListSwipeState`). While a row follows the
+  finger, `hold`, `lift` and `openWith` are refused.
+
 ### Presence
 - **ADDED**: widget-free rules for presence lines (`lib/src/presence/`):
   `ChatActivityLine.of` (none, a direct chat's kind alone, one named

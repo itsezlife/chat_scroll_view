@@ -31,6 +31,9 @@ import 'chat_list/chat_list_motion_test.dart'
 import 'chat_list/chat_list_reorder_test.dart'
     as chat_list_chat_list_reorder_test;
 import 'chat_list/chat_list_row_test.dart' as chat_list_chat_list_row_test;
+import 'chat_list/chat_list_swipe_test.dart' as chat_list_chat_list_swipe_test;
+import 'chat_list/chat_swipe_action_test.dart'
+    as chat_list_chat_swipe_action_test;
 import 'chat_message_menu_placement_test.dart'
     as chat_message_menu_placement_test;
 import 'chat_mutations_test.dart' as chat_mutations_test;
@@ -244,6 +247,14 @@ void main() {
     chat_list_chat_list_reorder_test.main,
   );
   group('chat_list/chat_list_row_test.dart', chat_list_chat_list_row_test.main);
+  group(
+    'chat_list/chat_list_swipe_test.dart',
+    chat_list_chat_list_swipe_test.main,
+  );
+  group(
+    'chat_list/chat_swipe_action_test.dart',
+    chat_list_chat_swipe_action_test.main,
+  );
   group('chat_chrome_delegate_test.dart', chat_chrome_delegate_test.main);
   group(
     'chat_chunk_fetch_scheduler_test.dart',

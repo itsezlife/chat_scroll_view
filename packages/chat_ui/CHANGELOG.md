@@ -2,6 +2,24 @@
 
 ## [Unreleased]
 
+- `ChatListSwipeCell`: a chat list row swiped aside from its end edge to
+  show the list's one swipe action under it. The row follows the finger;
+  under it the action's fill, its glyph (a stock chrome icon, 36 box
+  centred 43 from the edge) and its words (13, or 11 when they wrap).
+  Past 0.45 of the width a circle of the reveal colour grows from the
+  glyph over 300 ms, the glyph bounces 170 ms and the crossing is felt
+  (`ChromeHaptics.threshold`); the row's trailing corners round to 8. A
+  release past it (or a fling) commits through the controller: pin,
+  read, mute and delete run at once and the row springs back (200 ms)
+  still showing what it ran; archive and unarchive fly the row out
+  (120 ms) and run when it is out. One row at a time, never while chats
+  are selected, a preview is up, an open runs or the rows slide; mirrored
+  in right-to-left text. `ChatListSwipeStyle` holds the geometry.
+- `ChatListView` swipes its rows (`swipePolicy`: null takes the
+  platform's `ChatListSwipePolicy`, the web's by width and input class;
+  `swipeStyle`). A row flown out keeps its slot empty while the rows below
+  rise into it, and comes back if its action left it listed.
+
 - `ChatListPresence`: the host's presence beside the chat list's rows (a
   chat's send actions, a direct chat's user status, a watch while the row
   is on screen); `ChatListView.presence` shows each row's action in its
