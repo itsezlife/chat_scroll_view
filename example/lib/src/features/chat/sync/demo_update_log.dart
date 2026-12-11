@@ -149,6 +149,12 @@ final class DemoUpdateLog implements SyncSource {
   /// the server has not opened yet opens with its counter after its shipped
   /// history. [drafts] are the user's unsent drafts as the device kept them,
   /// by chat.
+  ///
+  /// The demo's seed goes in once per store: the chats of [seedArchived]
+  /// start in the archive and those of [seedUnread] marked unread. A store
+  /// kept from before the seed gets it on its next load, each seeded chat's
+  /// summary then in the log so a device that already follows it hears of
+  /// them; the user's later changes to them are kept as any others.
   static Future<DemoUpdateLog> load({
     required DemoChatServer server,
     required List<DemoSyncChat> chats,
@@ -156,6 +162,8 @@ final class DemoUpdateLog implements SyncSource {
     foundation.ValueListenable<bool>? reachable,
     KeyValueStore? store,
     Map<String, ChatDraft> drafts = const {},
+    Set<String> seedArchived = const {},
+    Set<String> seedUnread = const {},
     Duration latency = defaultLatency,
     DateTime Function() now = DateTime.now,
   }) async {
@@ -167,6 +175,7 @@ final class DemoUpdateLog implements SyncSource {
     var archived = <String>{};
     var left = <String>{};
     var cleared = <String, int>{};
+    var seeded = false;
     if (store != null) {
       if (await store.read(namespace, _stateKey) case StoredValue(
         version: _stateVersion,
@@ -200,6 +209,8 @@ final class DemoUpdateLog implements SyncSource {
             if (state case {'left': final List<Object?> kept}) {
               left = {...kept.whereType<String>()};
             }
+            // Kept since the demo's seed: absent before.
+            if (state case {'seeded': true}) seeded = true;
             if (state case {'cleared': final Map<String, Object?> kept}) {
               cleared = {
                 for (final MapEntry(:key, :value) in kept.entries)
@@ -211,7 +222,10 @@ final class DemoUpdateLog implements SyncSource {
         }
       }
     }
-    return DemoUpdateLog._(
+    final seeds = seeded ? const <String>{} : {...seedArchived, ...seedUnread};
+    archived.addAll(seeds.intersection(seedArchived));
+    markedUnread.addAll(seeds.intersection(seedUnread));
+    final log = DemoUpdateLog._(
       server: server,
       chats: chats,
       user: user,
@@ -228,7 +242,19 @@ final class DemoUpdateLog implements SyncSource {
       left: left,
       cleared: cleared,
       drafts: {...drafts},
-    );
+    ).._$seeded = seeded || seeds.isNotEmpty;
+    if (seeds.isEmpty) return log;
+    // A log that already has updates: a device may follow it, and hears of
+    // the seeded chats only through it.
+    if (pts > 0) {
+      for (final chat in seeds) {
+        if (log._chats.containsKey(chat)) {
+          log._append(SyncUpdate.chatSummary(log._summaryOf(chat)));
+        }
+      }
+    }
+    log._persist();
+    return log;
   }
 
   /// The store namespace a [load]ed log keeps its cursor and read marks
@@ -272,6 +298,9 @@ final class DemoUpdateLog implements SyncSource {
   final Map<String, int> _$cleared;
   final Map<String, ChatDraft> _$drafts;
   final Map<String, int> _$reactions = {};
+
+  /// Whether the demo's seed went in ([load]): kept, so it goes in once.
+  bool _$seeded = false;
   final List<_Listener> _$listeners = [];
   bool _$lost = false;
   late bool _$feedUp;
@@ -636,6 +665,7 @@ final class DemoUpdateLog implements SyncSource {
         'archived': [..._$archived],
         'left': [..._$left],
         'cleared': _$cleared,
+        if (_$seeded) 'seeded': true,
       }),
       version: _stateVersion,
     );

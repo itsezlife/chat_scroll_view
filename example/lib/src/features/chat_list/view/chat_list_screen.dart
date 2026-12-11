@@ -16,6 +16,10 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListCommands,
         ChatListController,
         ChatListLocalChanges,
+        ChatListSwipePolicy,
+        ChatListSwipeState,
+        ChatSwipeActionOf,
+        ChatSwipeForm,
         OptimisticChatListCommands,
         SyncChatListDataSource;
 import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
@@ -24,7 +28,9 @@ import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_cha
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hint_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_list_action_log.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/swipe_action_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_tile.dart';
 import 'package:chat_ui/chat_ui.dart'
     show
@@ -109,6 +115,15 @@ import 'package:flutter/material.dart';
 /// comes back with a pull on Android and iOS (and on the web on a touch
 /// device at a compact width); on desktop and the web otherwise it moves to
 /// the header's menu.
+///
+/// A row swipes aside from its end edge to run the list's one swipe action,
+/// the user's choice kept on the device ([swipeAction], the settings' "Swipe
+/// left in chat list"): archive (unarchive on the archive page) with an
+/// Undo, pin or unpin (refused past the pin limit, with a notice), read or
+/// unread, mute for good or unmute (with a notice), or delete (the delete's
+/// question, then an Undo). The archive row's own swipe hides it or pins it
+/// back. The first archive on the device ([archiveHint]) shows a notice
+/// without Undo that tells how the archive row hides instead.
 class ChatListScreen extends StatefulWidget {
   /// Lists [entries]; a tap pushes [chat].
   const ChatListScreen({
@@ -126,9 +141,23 @@ class ChatListScreen extends StatefulWidget {
     this.peeks,
     this.presence,
     this.archiveHidden,
+    this.archiveHint,
+    this.swipeAction,
+    this.archivedEntries = archivedDemoEntries,
     this.folder = ChatFolder.main,
     super.key,
   });
+
+  /// Whether the first archive's hint was shown on this device; null shows
+  /// it on this screen's first archive.
+  final ArchiveHintSetting? archiveHint;
+
+  /// The user's one swipe action, kept on the device; null takes the
+  /// platform's default for this screen's life.
+  final SwipeActionSetting? swipeAction;
+
+  /// The demo's archived rows: what a row of an archived chat opens.
+  final List<ChatListEntry> archivedEntries;
 
   /// Whether the user hid the archive row, kept on the device; null keeps
   /// it pinned for this screen's life.
@@ -283,6 +312,34 @@ class ChatListScreen extends StatefulWidget {
     ),
   ];
 
+  /// The demo's chats that start in the archive (with account sync), older
+  /// than [demoEntries]; [archivedUnreadDemoEntry] starts marked unread.
+  static const List<ChatListEntry> archivedDemoEntries = [
+    ChatListEntry(
+      id: 'weekly-digest',
+      title: 'Weekly digest',
+      preview: 'Issue 42: scroll physics, from fling to settle',
+      time: 'Sun',
+      kind: ChatKind.channel,
+    ),
+    ChatListEntry(
+      id: 'old-project',
+      title: 'Old project',
+      preview: 'Wrapping up, thanks everyone',
+      time: 'Sat',
+    ),
+    ChatListEntry(
+      id: 'linus',
+      title: 'Linus',
+      preview: 'Talk next week',
+      time: 'Fri',
+      kind: ChatKind.privateChat,
+    ),
+  ];
+
+  /// The id of the archived demo chat that starts unread.
+  static const String archivedUnreadDemoEntry = 'weekly-digest';
+
   @override
   State<ChatListScreen> createState() => _ChatListScreenState();
 }
@@ -345,6 +402,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
           ChatListController(
               folder: widget.folder,
               archiveHidden: _archiveRow.isHidden,
+              swipeAction: widget.swipeAction?.action.value,
+              onSwipe: _onSwipe,
               onOpen: (summary) {
                 // Opened, a chat marked unread is not any more.
                 _commands?.clearUnreadMark(summary.chat);
@@ -382,6 +441,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
           ).push(ChatPageRoute<void>.expanded(builder: (_) => screen));
         },
       );
+      widget.swipeAction?.action.addListener(_onSwipeAction);
       unawaited(data.load());
       widget.unsentChanges?.addListener(_syncOutgoing);
       _syncOutgoing();
@@ -452,6 +512,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
           folder: ChatFolder.archive,
           chat: widget.chat,
           entries: widget.entries,
+          archivedEntries: widget.archivedEntries,
+          archiveHint: widget.archiveHint,
+          swipeAction: widget.swipeAction,
           connection: widget.connection,
           chatList: widget.chatList,
           unsentStatusOf: widget.unsentStatusOf,
@@ -509,8 +572,77 @@ class _ChatListScreenState extends State<ChatListScreen> {
         compact: ChromeWidthClass.of(context).isCompact,
       );
 
+  // The user picked another swipe action: the next touch takes it.
+  void _onSwipeAction() =>
+      _controller?.swipeAction = widget.swipeAction?.action.value;
+
+  // How rows swipe here: by the platform, on the web by its live input and
+  // width (the list's own rule, given to it so the notices agree).
+  ChatListSwipePolicy _swipePolicyOf(BuildContext context) =>
+      ChatListSwipePolicy.forPlatform(
+        defaultTargetPlatform,
+        web: kIsWeb,
+        compact: ChromeWidthClass.of(context).isCompact,
+        touch: ChromeInputClass.of(context).isTouch,
+      );
+
+  // A row's committed swipe: its command, with the notice the selection's
+  // command gives, on this list. The archive row's own swipe (hide, pin)
+  // the controller ran already; its listener notices it.
+  void _onSwipe(ChatListSwipeState swipe) {
+    final commands = _commands;
+    final surface = _surfaceKey.currentContext;
+    final summary = switch (swipe.chat) {
+      final chat? => _data?.chatOf(chat),
+      null => null,
+    };
+    if (commands == null || surface == null || summary == null || !mounted) {
+      return;
+    }
+    final strings = ChromeStringsScope.chatListOf(surface).actions;
+    final bulletins = BulletinScope.of(surface);
+    final chats = {summary.chat};
+    switch (swipe.offer.form) {
+      case ChatSwipeForm.archive || ChatSwipeForm.unarchive:
+        _archive(
+          surface,
+          commands,
+          chats,
+          archive: swipe.offer.form == ChatSwipeForm.archive,
+        );
+      case ChatSwipeForm.pin || ChatSwipeForm.unpin:
+        final pin = swipe.offer.form == ChatSwipeForm.pin;
+        // Only the limit's refusal is noticed: the row shows the pin.
+        if (commands.setPinned(chats, pinned: pin)
+            case ChatListCommandResult$PinLimit()) {
+          bulletins.show(ChatBulletins.notice(strings.pinLimitReached));
+        }
+      case ChatSwipeForm.read:
+        commands.markRead(chats);
+      case ChatSwipeForm.unread:
+        commands.markUnread(chats);
+      case ChatSwipeForm.mute || ChatSwipeForm.unmute:
+        // A swipe mutes for good, without asking for how long.
+        final mute = swipe.offer.form == ChatSwipeForm.mute;
+        commands.setMuted(
+          chats,
+          mute ? ChatMute.forever : const ChatMute.off(),
+        );
+        bulletins.show(
+          ChatBulletins.notice(
+            mute ? strings.notificationsMuted : strings.notificationsUnmuted,
+          ),
+        );
+      case ChatSwipeForm.delete:
+        unawaited(_delete(surface, commands, [summary]));
+      case ChatSwipeForm.hideArchive || ChatSwipeForm.pinArchive:
+        break;
+    }
+  }
+
   @override
   void dispose() {
+    widget.swipeAction?.action.removeListener(_onSwipeAction);
     widget.unsentChanges?.removeListener(_syncOutgoing);
     _stopSettling?.call();
     _data?.removeChatsListener(_onChats);
@@ -529,9 +661,10 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   // The demo entry of [summary]'s chat, or one made from the summary.
   ChatListEntry _entryOf(ChatSummary summary) =>
-      widget.entries.firstWhereOrNull(
-        (entry) => entry.id == summary.chat.value,
-      ) ??
+      [
+        ...widget.entries,
+        ...widget.archivedEntries,
+      ].firstWhereOrNull((entry) => entry.id == summary.chat.value) ??
       ChatListEntry.ofSummary(summary);
 
   EdgeInsets _padding(BuildContext context) => EdgeInsets.only(
@@ -562,6 +695,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
       padding: _padding(context),
       preview: _commands == null ? null : _preview,
       actionPolicy: _policy,
+      swipePolicy: _swipePolicyOf(context),
       archivePull: _pullOf(context),
       onMarkArchiveRead: switch (_commands) {
         final commands? => commands.markRead,
@@ -874,7 +1008,9 @@ class _ChatListScreenState extends State<ChatListScreen> {
     _archiveNotice(context, commands, chats, archive: archive);
   }
 
-  // The notice of an archive or unarchive of [chats], with its Undo.
+  // The notice of an archive or unarchive of [chats], with its Undo; the
+  // first archive on the device, while the archive row is not hidden, the
+  // hint instead.
   void _archiveNotice(
     BuildContext context,
     ChatListCommands commands,
@@ -882,6 +1018,20 @@ class _ChatListScreenState extends State<ChatListScreen> {
     required bool archive,
   }) {
     final strings = ChromeStringsScope.chatListOf(context).actions;
+    if (archive && _takeArchiveHint()) {
+      final archived = strings.archived(chats.length);
+      BulletinScope.of(context).show(
+        _archiveRowSwipes(context)
+            ? Bulletin(
+                title: archived,
+                message: ChromeStringsScope.chatListOf(
+                  context,
+                ).archive.swipeToHide,
+              )
+            : Bulletin(message: archived),
+      );
+      return;
+    }
     BulletinScope.of(context).show(
       Bulletin(
         message: archive
@@ -892,6 +1042,27 @@ class _ChatListScreenState extends State<ChatListScreen> {
         ),
       ),
     );
+  }
+
+  // Whether the first archive's hint is due: never shown on the device and
+  // the archive row not hidden already. Due, it is marked shown.
+  bool _takeArchiveHint() {
+    final hint = widget.archiveHint;
+    if (hint == null || hint.shown || _archiveRow.isHidden) return false;
+    unawaited(hint.markShown());
+    return true;
+  }
+
+  // Whether the archive row hides by its swipe here: the hint's line says
+  // so only then (no folders yet: the account's folders would page).
+  bool _archiveRowSwipes(BuildContext context) {
+    final controller = _controller;
+    if (controller == null) return false;
+    return ChatSwipeActionOf.archiveRow(
+          action: controller.swipeActionUnder(_swipePolicyOf(context)),
+          hidden: false,
+        ) !=
+        null;
   }
 
   // Asks the delete's question per kind of chat; confirmed, the chats leave

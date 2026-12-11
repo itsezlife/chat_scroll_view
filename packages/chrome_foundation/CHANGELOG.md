@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (chat list swipe wiring)
+
+- `ChatListArchiveStrings.swipeToHide` (required): the line under the
+  first archive's notice where the archive row hides by its swipe
+  ("Hide the archive by swiping left on it."). Code that builds
+  `ChatListArchiveStrings` itself passes it.
+
 ### Added (chat list archive)
 
 - `ChatListArchiveStrings` (`ChatListStrings.archive`, required): the

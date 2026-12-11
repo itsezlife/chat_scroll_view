@@ -682,6 +682,86 @@ final class _SwipeLabel {
   final double lift;
 }
 
+/// A row held still part way aside, showing what its swipe [offer] draws
+/// under it: the action's fill, glyph and words, as [ChatListSwipeCell]
+/// draws them mid-swipe. For a setting that picks the list's swipe action.
+///
+/// [child] is the row; it sits [aside] of its width toward its start, its
+/// trailing corners rounded. A null [offer] (no swipe) shows the row at
+/// rest. Mirrored in right-to-left text as the swipe is under [policy].
+///
+/// Wants a `ChromeThemeScope` (chat list tokens), a `ChromeStringsScope`
+/// (chat list strings) and a `ChromeTextRoot` above it.
+class ChatListSwipePreview extends StatelessWidget {
+  /// [child] held [aside] of its width away, [offer] under it.
+  const ChatListSwipePreview({
+    required this.offer,
+    required this.child,
+    this.aside = 0.3,
+    this.policy = ChatListSwipePolicy.$Android,
+    this.style = ChatListSwipeStyle.$Android,
+    super.key,
+  }) : assert(
+         aside >= 0 && aside <= 1,
+         'aside is a share of the row width, from 0 to 1',
+       );
+
+  /// What the swipe does; null shows the row at rest.
+  final ChatSwipeOffer? offer;
+
+  /// The row.
+  final Widget child;
+
+  /// How far the row is aside, as a share of its width.
+  final double aside;
+
+  /// The gesture rules: whether the swipe mirrors in right-to-left text.
+  final ChatListSwipePolicy policy;
+
+  /// The geometry under the row.
+  final ChatListSwipeStyle style;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = offer;
+    if (shown == null) return child;
+    final fromRight =
+        Directionality.of(context) != TextDirection.rtl || !policy.mirrorInRtl;
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final away = constraints.maxWidth * aside;
+        final radius = Radius.circular(style.cornerRadius);
+        return ClipRect(
+          child: Stack(
+            fit: StackFit.passthrough,
+            children: [
+              Positioned.fill(
+                child: _SwipeUnder(
+                  offer: shown,
+                  aside: away,
+                  fromRight: fromRight,
+                  reveal: 0,
+                  bounce: 1,
+                  style: style,
+                ),
+              ),
+              Transform.translate(
+                offset: Offset(fromRight ? -away : away, 0),
+                child: ClipRRect(
+                  borderRadius: fromRight
+                      ? BorderRadius.horizontal(right: radius)
+                      : BorderRadius.horizontal(left: radius),
+                  child: child,
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// The fill from just under the row's moving edge to the list's edge, and
 /// the reveal circle growing over it from the glyph to the far corner.
 class _SwipeFillPainter extends CustomPainter {

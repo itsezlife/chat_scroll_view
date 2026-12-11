@@ -245,8 +245,45 @@ Archive notes (deviations):
   "Hide above the list" uses `moveUp`, "Pin in the list" `pin`.
 - **One settle owner.** The archive page shares the main list's local
   changes and action log; only the main list follows the log's answers.
-- **Demo seed.** The demo still starts with no archived chat; the row
-  shows once one is archived (spec §9's three archived chats are left).
+- **Demo seed (L7).** The demo starts with three archived chats, one
+  marked unread, so the row shows at launch. The demo log takes the seed
+  once per store (a `seeded` flag in its state); a store kept from before
+  the seed takes it on its next load, with the seeded chats' summaries
+  appended so a device that already follows the log hears of them.
+
+### Swipe wiring (L7)
+
+- **Setting.** "Swipe left in chat list" in the example's settings: a
+  chrome menu of pin, read, archive, mute, delete (change folder only with
+  folders), checked on the current one, under a `ChatListSwipePreview`
+  (the row held aside over the action's fill, glyph and words). Kept on
+  the device (d8 a); unset means `ChatListSwipePolicy.defaultAction`. On
+  desktop a "Quick action" switch turns it on (archive) or off (none),
+  off by default; where rows do not swipe the section is absent.
+- **Commits** go to the existing `ChatListCommands` from
+  `ChatListController(onSwipe:)`, each notice on the list's own host:
+  archive with Undo (5 s); pin and unpin silent but for the pin limit's
+  refusal (DA:2223-2228, 9446-9456); read and unread silent; mute for
+  good, unmute, each with the mute notice (DA:2211-2222); delete through
+  the delete question on `ChromeAlert`, then Undo. The archive row's own
+  swipe runs in the controller (hide / pin) and is noticed by the archive
+  listener.
+- **First archive hint** (DA:2588-2595, UV:976-988): the first archive on
+  the device, unless the archive is already hidden, shows "Chat
+  archived." without Undo, with "Hide the archive by swiping left on it."
+  under it. The flag is kept on the device. The reference adds the line
+  when the account has no folders; here the line shows only when the
+  archive row would hide by its swipe (no folders, and an action that
+  swipes: on desktop with the quick action off there is no such swipe).
+  The selection's and the preview's archive take the hint too, as the
+  reference's menu archive does (DA:9102-9110).
+- **Unarchive by swipe** (inside the archive) shows the same Undo as the
+  selection's unarchive; the reference shows nothing there. One notice
+  for one command wherever it starts.
+- **Glyphs.** The stand-ins stay: hide archive `moveUp` (Lucide
+  `arrow-up-to-line`), pin archive `pin`, change folder in the setting's
+  menu `folder` (`folder-open`). A closer glyph for hiding the archive
+  (Lucide `archive-x` or `eye-off`) is not in the bundled font subset.
 
 ### Deliberate deviations
 

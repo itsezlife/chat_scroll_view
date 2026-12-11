@@ -464,6 +464,7 @@ abstract final class ChromeStringsPresets {
         pinned: 'Archive pinned.',
         pullDown: 'Swipe down for archive',
         release: 'Release for archive',
+        swipeToHide: 'Hide the archive by swiping left on it.',
       ),
     ),
     presence: PresenceStrings(
@@ -970,6 +971,7 @@ abstract final class ChromeStringsPresets {
         pinned: 'Архив закреплён.',
         pullDown: 'Потяните вниз для архива',
         release: 'Отпустите для архива',
+        swipeToHide: 'Смахните архив влево, чтобы скрыть его.',
       ),
     ),
     presence: PresenceStrings(

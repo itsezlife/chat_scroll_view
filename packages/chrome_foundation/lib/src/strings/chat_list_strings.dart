@@ -169,6 +169,7 @@ final class ChatListArchiveStrings {
     required this.pinned,
     required this.pullDown,
     required this.release,
+    required this.swipeToHide,
   });
 
   /// The menu's row that reads every archived chat ("Mark all as read").
@@ -199,6 +200,10 @@ final class ChatListArchiveStrings {
 
   /// The pull's words once armed ("Release for archive").
   final String release;
+
+  /// The line under the first archive's notice, where the archive row
+  /// hides by its swipe ("Hide the archive by swiping left on it.").
+  final String swipeToHide;
 }
 
 /// The words under a chat list row swiped aside: its action, short enough
