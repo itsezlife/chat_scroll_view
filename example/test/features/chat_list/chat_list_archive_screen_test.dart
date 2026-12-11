@@ -10,8 +10,10 @@ library;
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hint_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
-import 'package:chat_ui/chat_ui.dart' show ChatListArchiveCell;
+import 'package:chat_ui/chat_ui.dart'
+    show ChatListArchiveCell, ChatListArchiveHelp;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
@@ -48,6 +50,16 @@ void main() {
       expect(setting.hidden.value, isFalse);
       setting.dispose();
     });
+  });
+
+  test("ArchiveHintSetting: the help sheet's flag is kept apart", () async {
+    final store = FakeKeyValueStore();
+    final setting = await ArchiveHintSetting.load(store);
+    expect(setting.helpShown, isFalse);
+    await setting.markHelpShown();
+    final again = await ArchiveHintSetting.load(store);
+    expect(again.helpShown, isTrue);
+    expect(again.shown, isFalse);
   });
 
   group('the archive', () {
@@ -127,6 +139,13 @@ void main() {
       await tester.tap(find.byType(ChatListArchiveCell));
       await _settle(tester);
       expect(find.byKey(ChatListScreen.archiveBackKey), findsOneWidget);
+      // The first time on the device, the help sheet says what it is.
+      expect(find.byType(ChatListArchiveHelp), findsOneWidget);
+      expectChromeText(tester, within: find.byType(ChatListArchiveHelp));
+      expect(dependencies.archiveHint.helpShown, isTrue);
+      await tester.tap(find.byKey(ChatListArchiveHelp.doneKey));
+      await _settle(tester);
+      expect(find.byType(ChatListArchiveHelp), findsNothing);
       final all = [...ids, ...seeded];
       for (final id in all) {
         expect(row(id), findsOneWidget);
@@ -167,6 +186,22 @@ void main() {
       await _settle(tester);
       expect(dependencies.archiveHidden.hidden.value, isTrue);
       expect(find.text(strings.hidden), findsOneWidget);
+      expect(find.text(strings.hiddenHint), findsOneWidget);
+    });
+
+    testWidgets('the help sheet shows once per device', (tester) async {
+      await pumpList(tester);
+      await tester.tap(find.byType(ChatListArchiveCell));
+      await _settle(tester);
+      expect(find.byType(ChatListArchiveHelp), findsOneWidget);
+      await tester.tap(find.byKey(ChatListArchiveHelp.doneKey));
+      await _settle(tester);
+      await tester.tap(find.byKey(ChatListScreen.archiveBackKey));
+      await _settle(tester);
+      await tester.tap(find.byType(ChatListArchiveCell));
+      await _settle(tester);
+      expect(find.byKey(ChatListScreen.archiveBackKey), findsOneWidget);
+      expect(find.byType(ChatListArchiveHelp), findsNothing);
     });
   });
 }

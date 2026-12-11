@@ -318,6 +318,70 @@ Archive notes (deviations):
   the seed takes it on its next load, with the seeded chats' summaries
   appended so a device that already follows the log hears of them.
 
+#### The pull, state by state (device fix, 2026-12-12)
+
+The first device run showed four faults: the hidden row's top peeking
+between the search field and the tabs, the grey cover letting the row's
+words through, the header jumping during a pull, and an armed release
+folding back. Re-traced in the reference (DA = `DialogsActivity.java`,
+PFD = `PullForegroundDrawable.java`, DC = `Cells/DialogCell.java`) and in
+its screen recording (no folders on that account; the tabs' interplay is
+from the code):
+
+| State | Trigger | Reference | Metrics | Here |
+| --- | --- | --- | --- | --- |
+| rest, hidden | none | the list stands at position 1, the archive cell above the list's top padding (which includes the tabs, DA:2075-2088); the cell draws only its share below the padding top (`clipRect(0, h (1 − k), w, h)`, DC:3857-3876), and `k` is 0 at rest, so nothing of it shows under the tabs | padding = bar + search 48 + tabs 36 + 14 − 5 | offset = the row's height; a row that is not pinned draws only below the list's top padding |
+| pulling, under the line | drag down at the top | the list follows the finger (`0.45 − 0.25 k`, past the row `0.2 (1 − o / 72)`); the cell is covered by the pull band, opaque `chats_archivePullDownBackground`, which also fills the gap above the cell past its top (`drawOverScroll`, DA:1785-1797); the header does not move | band: pill track white at 40 %, 18 wide at x 28, from 8 under the band's top to 8 over its bottom, radius 9; white circle r 9 at (37, bottom − 17) with the down arrow in the band's colour; words bold 16 white, centred across the width, their bottom 11 over the band's bottom; dark band `#3D5060` on `#1A2530` in the recording | an opaque band over the list at its top padding, as tall as the row's visible share plus the overscroll; the header's "scrolled" stays 0 |
+| armed | `k > 0.85`, held 220 ms from 4 in (DA:4192-4220) | haptic; a circle of `chats_archivePullDownBackgroundActive` grows from the arrow over the band (230 ms), the arrow turns up (250 ms), "release" replaces "pull" (170 ms) | blue `#5DA1DD` in the dark recording | as the reference |
+| released armed | finger up | `smoothScrollBy` to the cell's top (ease out quint), the overscroll back in `max(100, 350 − 120 o / 72)` ms, `disableActionBarScrolling` (the header frozen), state SHOWED, the cell's out animation (DA:2243-2296) | | settle to 0 over the same timing, the header frozen; the settle survives a change of the list's size during it (see below) |
+| released under the line | finger up | `smoothScrollBy(diff)` hides the cell, header frozen, state HIDDEN | | settle back to the row's height |
+| shown, scrolled away | the cell's bottom under 4 past the padding top | state HIDDEN, nothing animates (DA:4232-4246) | | conceal at offset ≥ the row's height, never during the pull's own settle |
+| shown, swipe | the swipe on the archive cell | "Pin": pinned, the notice "Archive pinned." with an info glyph | | as the reference |
+| pinned, swipe | the swipe | "Hide": hidden, the list scrolls it away, the notice "Archive hidden." / "Swipe down to see the archive." with the archive glyph | | as the reference |
+| archive page, first time | the page fully shown, the archive not empty, `archivehint` unset (DA:7280-7300) | the `ArchiveHelp` bottom sheet once: an 80 circle with the archive glyph, "This is your Archive", a subtitle, three sections (archived chats, hiding the archive, stories), "Got it" | | the help sheet on a `ChromeSheetRoute` + `ChromeSheet`, once per device; the stories section is left out (no stories here) |
+| folders | any | only the default dialogs type (the "All chats" page) has the hidden archive and the pull; filter pages have neither (DA:8833) | | the archive row only on the main list |
+
+Causes and fixes of the four faults:
+
+1. **The row peeking.** Our hidden row sat in the list's top padding,
+   under the tabs' glass, and drew whole. Fix: a row that is not pinned
+   is clipped to its share below the top padding, as the reference's cell
+   is.
+2. **The cover letting words through.** The band's colour came from the
+   palette's idle icon colour, which is translucent on the dark palette
+   (`0x80FFFFFF`). Fix: the token is made opaque over the list's colour,
+   the band paints the list's colour under it, and the band moved out of
+   the row into one layer over the list at its top padding, as tall as
+   the pull (the row's visible share plus the overscroll above it).
+3. **The header jumping.** The list told the header how far the rows had
+   scrolled past "the top", which was the row's height while hidden and 0
+   while shown: the reveal moved the top, so the header collapsed by the
+   offset during the settle, and the conceal moved it back. Fix: the top
+   stays the row's height while the row is hidden or shown; only a pinned
+   row moves it.
+4. **The armed release folding back.** The settle after a pull was a
+   ballistic simulation; when the list's size changed during it (the
+   reveal itself drops the room kept under a short list, rows sliding
+   change the count), the scroll position asked the physics for a new
+   ballistic, which, no longer tracking a pull, handed over to the
+   platform's fling with the settle's speed: the list ran past the row's
+   top, the row was concealed as scrolled away, and the list came back
+   under it. Fix: while a pull settles, a new ballistic is the same
+   settle from where the list is to the same target; the conceal waits
+   for the settle's end.
+
+Diagnostics: the pull emits under the `chatList` category (ADR 050
+amendment 2026-12-12) with `ChatListArchivePullOp`: `pullArmed` /
+`pullDisarmed` (shown, row height), `pullReleased` (outcome, offset),
+`pullSettled` (offset, row state), `rowState` (from, to, why). Offsets in
+logical pixels; no chat content.
+
+Deviations: the header's band starts to collapse only once a shown row
+has scrolled away (the reference counts every pixel); the release's "out"
+stays a 250 ms fade, not the circle closing onto the avatar; the help
+sheet has no stories section and no "tap to change" link (no archive
+settings page here).
+
 ### Swipe wiring (L7)
 
 - **Setting.** "Swipe left in chat list" in the example's settings: a

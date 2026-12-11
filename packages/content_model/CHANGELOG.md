@@ -6,6 +6,8 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `ChatEventCategory.chatList`: the chat list's archive pull and the
+  archive row's state changes, as offsets and states.
 - Chat filters (`src/sync/chat_filter.dart`): `ChatFilterId`,
   `ChatFilterKinds` (contacts, non-contacts, groups, channels, bots, as
   bits), `ChatFilter` (kinds, exclude muted / read / archived, always and

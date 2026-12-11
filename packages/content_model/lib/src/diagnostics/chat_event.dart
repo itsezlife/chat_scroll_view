@@ -77,6 +77,11 @@ enum ChatEventCategory {
   /// Presence: the device's own status heartbeat and send actions, as the
   /// server heard them (kinds and counts, never text).
   presence,
+
+  /// The chat list: the hidden archive row's pull (armed, released, how
+  /// the list settled) and the row's state changes, as offsets and states,
+  /// never a chat's title.
+  chatList,
 }
 
 /// What happened, as one value of an emitting package's closed operation

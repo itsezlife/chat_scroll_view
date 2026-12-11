@@ -58,6 +58,9 @@ final class ChatListArchiveScroll {
   /// Whether a released pull is revealing the row, for the cover.
   final ValueNotifier<bool> revealing = ValueNotifier<bool>(false);
 
+  /// Where the list settles after the last release, while it settles.
+  double? settleTo;
+
   double _$shift = 0;
 
   /// Moves the list by [pixels] at its next layout: the hidden row came or
@@ -96,6 +99,7 @@ final class ChatListArchiveScroll {
   /// The list stopped: no pull or settle runs.
   void settled() {
     settling = false;
+    settleTo = null;
     if (!tracking) {
       armed.value = false;
       revealing.value = false;
@@ -191,21 +195,36 @@ final class ChatListArchivePhysics extends ScrollPhysics {
     if (scroll.tracking) {
       final top = scroll.top();
       final reveal = scroll.release() == ArchivePullOutcome.reveal;
-      final to = reveal ? 0.0 : top;
-      final from = position.pixels;
-      if ((from - to).abs() < toleranceFor(position).distance) return null;
-      scroll.settling = true;
-      final duration = from < 0
-          ? ChromeArchiveTiming.bandBack(-from, scroll.pull.policy.band)
-          : ChromeArchiveTiming.settle.duration;
-      return ChatListSettleSimulation(
-        from: from,
-        to: to,
-        duration: scroll.scale(duration),
-        curve: ChromeArchiveTiming.settle.curve,
-      );
+      return _settle(position, reveal ? 0.0 : top);
+    }
+    // Asked again while a pull settles (the list's size changed under it:
+    // the reveal drops the room under a short list, rows slide in or out):
+    // the same settle from where the list is, never the platform's fling,
+    // which would carry the settle's speed past the row.
+    if (scroll.settleTo case final to? when scroll.settling) {
+      return _settle(position, to);
     }
     return super.createBallisticSimulation(position, velocity);
+  }
+
+  Simulation? _settle(ScrollMetrics position, double to) {
+    final from = position.pixels;
+    if ((from - to).abs() < toleranceFor(position).distance) {
+      scroll.settleTo = null;
+      return null;
+    }
+    scroll
+      ..settling = true
+      ..settleTo = to;
+    final duration = from < 0
+        ? ChromeArchiveTiming.bandBack(-from, scroll.pull.policy.band)
+        : ChromeArchiveTiming.settle.duration;
+    return ChatListSettleSimulation(
+      from: from,
+      to: to,
+      duration: scroll.scale(duration),
+      curve: ChromeArchiveTiming.settle.curve,
+    );
   }
 }
 

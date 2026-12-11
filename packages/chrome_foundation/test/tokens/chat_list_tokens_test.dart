@@ -46,7 +46,21 @@ void main() {
     const dark = ChromePalette.dark();
     final night = ChatListTokens.fromPalette(dark);
     expect(night.archivePullArmed, dark.accent);
-    expect(night.archivePull, dark.iconIdle);
+    expect(
+      night.archivePull,
+      Color.alphaBlend(
+        dark.iconIdle.withValues(alpha: dark.iconIdle.a * 0.3),
+        dark.surface,
+      ),
+    );
+    // The band covers the row it reveals: opaque on every palette.
+    for (final palette in const [
+      ChromePalette.dark(),
+      ChromePalette.highContrastLight(),
+      ChromePalette.highContrastDark(),
+    ]) {
+      expect(ChatListTokens.fromPalette(palette).archivePull.a, 1);
+    }
     expect(day.copyWith(archivePull: const Color(0xFF010203)), isNot(day));
     expect(
       ChatListTokens.lerp(day, night, 1).archivePullArmed,
