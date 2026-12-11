@@ -6,6 +6,19 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (chat list header)
+
+- `ChatListStrings.header` (required): `ChatListHeaderStrings`, the
+  list's title, the search field's hint and the labels of the bar's
+  settings and overflow cells. A host's `ChatListStrings` must now supply
+  them.
+- `ChromeHeaderTiming`: an opaque header bar's cells and search field
+  coming and going (350 ms, ease out quint, from a 0.4 scale), the
+  shadow under it (350 ms), the selection taking it over (200 ms, ease;
+  its cells growing from a tenth of their height) and "Done" (180 ms).
+- `ChromeHeaderShadow`: the 3 dp shadow an opaque header casts on the
+  content scrolled under it, faded by an opacity.
+
 ### Added (chat list folder tabs)
 
 - `ChatListStrings.folders` (required): `ChatListFolderStrings`, the folder

@@ -196,9 +196,40 @@ void main() {
         moreOrLessEquals(
           _width -
               ChatListFilterTabs.sideMargin * 2 -
-              (ChatListFilterTabs.listPadding - ChatListFilterTabs.pillInset) *
-                  2,
+              ChatListFilterTabs.listPadding * 2,
           epsilon: 0.5,
+        ),
+      );
+      // The first tab starts 15.5 in from the screen's side.
+      expect(
+        tester.getTopLeft(tab(ChatListScope.main)).dx,
+        moreOrLessEquals(
+          ChatListFilterTabs.sideMargin + ChatListFilterTabs.listPadding,
+          epsilon: 0.5,
+        ),
+      );
+    });
+
+    testWidgets('the glass pill stands 10.666 clear of every side', (
+      tester,
+    ) async {
+      await pump(tester);
+      final pill = tester.getRect(
+        find.descendant(
+          of: find.byType(ChatListFilterTabs),
+          matching: find.byType(GlassSurface),
+        ),
+      );
+      final strip = tester.getRect(find.byType(ChatListFilterTabs));
+      const inset =
+          ChatListFilterTabs.sideMargin + ChatListFilterTabs.pillInset;
+      expect(pill.left - strip.left, moreOrLessEquals(inset, epsilon: 0.01));
+      expect(strip.right - pill.right, moreOrLessEquals(inset, epsilon: 0.01));
+      expect(
+        pill.height,
+        moreOrLessEquals(
+          ChatListFilterTabs.height - ChatListFilterTabs.pillInset * 2,
+          epsilon: 0.01,
         ),
       );
     });

@@ -366,6 +366,12 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     photos: (n) =>
         '$n ${RussianPlural.wordOf(n, 'фотография', 'фотографии', 'фотографий')}',
     media: (n) => '$n медиа',
+    header: const ChatListHeaderStrings(
+      title: 'Чаты',
+      search: 'Поиск',
+      moreOptions: 'Ещё',
+      settings: 'Настройки',
+    ),
     folders: ChatListFolderStrings(
       allChats: 'Все чаты',
       all: 'Все',

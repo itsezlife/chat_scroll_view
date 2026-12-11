@@ -42,6 +42,7 @@ final class ChatListStrings {
     required this.archive,
     required this.swipe,
     required this.folders,
+    required this.header,
   });
 
   /// The prefix of an unsent draft, without its colon ("Draft").
@@ -158,6 +159,34 @@ final class ChatListStrings {
   /// The folder tabs over the list: their titles, their menu, their edit
   /// mode, an empty folder, and the notices of the folder commands.
   final ChatListFolderStrings folders;
+
+  /// The list's header: its title, the search field's hint, and what
+  /// assistive technology reads of its bare icon cells.
+  final ChatListHeaderStrings header;
+}
+
+/// Strings of the chat list's header.
+final class ChatListHeaderStrings {
+  /// Header strings with every member given.
+  const ChatListHeaderStrings({
+    required this.title,
+    required this.search,
+    required this.moreOptions,
+    required this.settings,
+  });
+
+  /// The list's title ("Chats").
+  final String title;
+
+  /// The search field's hint, and the bar's search cell's label
+  /// ("Search").
+  final String search;
+
+  /// The overflow cell's label ("More options").
+  final String moreOptions;
+
+  /// The settings cell's label ("Settings").
+  final String settings;
 }
 
 /// Strings of the user's folders over the chat list: the tabs, a tab's

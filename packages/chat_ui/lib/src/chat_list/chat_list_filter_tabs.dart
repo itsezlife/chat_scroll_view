@@ -128,13 +128,15 @@ class ChatListFilterTabs extends StatefulWidget {
   /// The strip's height.
   static const double height = 50;
 
-  /// How far the glass pill is inset in the strip, every side.
+  /// How far the glass pill is inset in the strip, every side: the pill
+  /// stands [sideMargin] + [pillInset] from the screen's sides.
   static const double pillInset = 6.666;
 
   /// The strip's room from the screen's sides.
   static const double sideMargin = 4;
 
-  /// The tabs' room from the strip's ends.
+  /// The tabs' room from the strip's ends (not the pill's): the first
+  /// tab starts [sideMargin] + [listPadding] from the screen's side.
   static const double listPadding = 11.5;
 
   /// A tab's room around its content (half each side).
@@ -692,8 +694,12 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
         );
       },
       child: Padding(
+        // The pill is inset on every side of the strip, which is itself
+        // [ChatListFilterTabs.sideMargin] in from the screen's sides: the
+        // glass stands clear of the edges, not across them.
         padding: const EdgeInsets.symmetric(
-          horizontal: ChatListFilterTabs.sideMargin,
+          horizontal:
+              ChatListFilterTabs.sideMargin + ChatListFilterTabs.pillInset,
           vertical: ChatListFilterTabs.pillInset,
         ),
         child: GlassSurface(

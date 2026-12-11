@@ -360,7 +360,7 @@ Archive notes (deviations):
 | swipe_pager | `SwipePager.swipes`: false leaves every drag to the pages, `animateTo` still pages |
 | chrome_foundation | `ChatListFolderStrings` (`ChatListStrings.folders`), tokens `tabActive` / `tabInactive` / `onTabCounter`, `ChromeFilterTabsTiming` |
 | chat_ui | `ChatListFilterTabs` (+ `ChatListFilterTabActions`), `ChatListFilterPager`, `ChatListFilterEmpty`; `ChatListView` reads the swipe with the folders and the place (unread filter) |
-| example | the main page pages through `ChatListPages` with the strip under the header; the header's "Done" and the system back end the edit mode; back on a folder shows "All chats"; "Add to folder" in the selection's "more"; the settings' "Chat folders" (presets Personal / Groups / Channels / Unread, rename on its own page, reorder by handle, delete after a question) and "Contacts" (`ContactWriter`: the demo log's `setContact`, the backend's `add_contact` / `remove_contact`); `SettingsPage(folders:)` from the list's links |
+| example | the main page pages through `ChatListPages` with the strip on the header's band (L12); the header's "Done" and the system back end the edit mode; back on a folder shows "All chats"; "Add to folder" in the selection's "more"; the settings' "Chat folders" (presets Personal / Groups / Channels / Unread, rename on its own page, reorder by handle, delete after a question) and "Contacts" (`ContactWriter`: the demo log's `setContact`, the backend's `add_contact` / `remove_contact`); `SettingsPage(folders:)` from the list's links |
 
 The metrics, traced (research §3.1–3.3, re-read in FTV for the tab and
 the indicator):
@@ -403,8 +403,7 @@ L10 / L11 notes (choices and deviations):
   user folder (the main list is every chat).
 - **The tab's press ripple** (`0x121A1D21`, radius 6) is not drawn; the
   strip keeps no press ink.
-- **The edit mode's "Done"** is a word on a glass pill in the header,
-  as the header's other controls.
+- **The edit mode's "Done"** is the reference's "DONE" on the bar (L12).
 - **Empty folder**: the words without the reference's 100 dp animation.
 - **Keys**: the desktop client's Ctrl/Cmd + 1..8 and Shift + ↑ / ↓ (D:
   core/shortcuts.cpp:478-538), with 9 the last folder, on desktop and on
@@ -415,6 +414,130 @@ L10 / L11 notes (choices and deviations):
 - **Contacts**: the page lists the direct chats' people (the saved chat
   left out) and adds or removes one; the change shows when the log brings
   the chat's summary back. There is no contacts list beyond the chats.
+
+### The list's header (L12)
+
+The header of the chat list is the reference's plain action bar, not the
+chat's glass pills. The reference has two header generations side by side
+(the reuse survey): the chat's (`ChatActivity` calls `ActionBar.setupGlass`,
+a back pill, a title pill and a menu pill, our `GlassHeaderBar`) and the
+dialogs' (`DialogsActivity` never calls it: an opaque bar of the window's
+colour with a bold title and bare 48 dp icon cells). The settings pages
+keep the glass pills; the list takes the plain bar
+(`example/.../chat_list/widgets/chat_list_header.dart`), sharing the tap
+guard (`HeaderTapGuard`), the back glyph, the glass menu
+(`ChromeMenuAnchor` + `GlassMenuLook`), the count roll (`ChromeNumberText`)
+and the connection line (`ConnectionStatusLine`) with the chat's.
+
+Anatomy, top down (portrait phone; AB = the status bar + 56):
+
+1. **The bar**: the status bar and 56 dp, the window colour. The title
+   ("Chats"; the reference draws its logo) 20 medium at 18 dp from the
+   start, centred down the 56; with a back (the archive's page) the back
+   cell is 54 at the start and the title at 72. The end holds 48 dp icon
+   cells, the last 5 dp from the edge. The connection state replaces the
+   title's words ("Connecting…", "Updating…").
+2. **The search band**: 48 dp under the bar, a field 40 tall (radius 20)
+   11 dp from each side, its top 2 dp under the bar; filled with the text
+   colour at 5 % (7 % dark), the search glyph 24 at 12 dp in, the hint
+   "Search" 15 at 44 dp in, both in the text colour (60 % glyph, 50 %
+   hint).
+3. **The folder tabs**: a 50 dp frame 4 dp from each side, its top 4 dp
+   up into the band's bottom (AB + 44); the glass pill inset 6.666 dp on
+   every side (10.666 from the screen's edges, 36.666 tall, radius 18,
+   the top panel glass), the tabs 11.5 dp in from the frame.
+4. **The list**: its rows from AB + 48 (+ 45 with tabs: 50 less 5), the
+   list's top edge clipped under the band, so the rows scroll under the
+   tabs' glass only.
+
+Behaviour:
+
+- **Scroll**: the band collapses with the rows, pixel for pixel, up to its
+  48 dp; the field fades as it goes (1 − collapsed / 48); the tabs ride
+  up with it (their 4 dp reach into the band fading with the field) and
+  stick at AB. When the field is gone a search cell
+  shows in the bar. A shadow (the 3 dp header shadow at half alpha)
+  shows under the band whenever the first row is not at the top.
+- **Selection**: the band collapses over 200 ms (ease) and the rows rise
+  with it; the bar shows a close, the count (18 medium, rolling) and the
+  commands (48 dp cells), which grow in from a tenth of their height over
+  200 ms.
+- **Edit mode of the tabs**: the field and the bar's cells go (scale 0.4,
+  alpha, 350 ms ease out quint) and "DONE" (15 medium, upper case, 4 dp
+  pad, 10 dp from the end) fades in over 180 ms.
+- **The archive's page**: a back, the title "Archived Chats", the band,
+  no tabs.
+
+The metrics, traced (DA = `DialogsActivity.java`, AB = `ActionBar.java`,
+FSF = `FragmentSearchField.java`, BBP = `BlurredBackgroundProviderImpl.java`,
+ABL = `ActionBarLayout.java`, ABMI = `ActionBarMenuItem.java`, TH =
+`Theme.java`, FFB = `FragmentFloatingButton.java`):
+
+| Element | Flutter | Reference | Role |
+| --- | --- | --- | --- |
+| bar height | 56 + status bar (48 landscape phone) | AB:2105-2114 | layout |
+| bar colour | the list's background | DA:5296, ThemeColors:79 (`windowBackgroundWhite`) | paint |
+| title | 20, `w500`, `onSurface`, x 18 / 72 after a back | AB:654-668, 1634, 1711-1716 | layout, text |
+| back cell | 54 square | AB:395-399 | hit |
+| icon cell | 48 wide, ink circle radius 20, icon 24 | ABMI via ActionBarMenu:95; TH:4938-4983 | hit, paint |
+| end inset | the last cell 5 dp in | DA:3138 (`menu.setTranslationX(-dp(5))`) | layout |
+| band | 48 | DA:298 (`SEARCH_FIELD_HEIGHT`) | layout |
+| field frame | 48 tall, 7 from each side, top AB + 2 − 4 | DA:5253, 1229-1300, 1082-1086, 1625-1627 | layout |
+| field pill | frame less 4 each side: 40 tall, radius 20 | FSF:185-215 | paint |
+| field fill | text colour at 5 % (7 % dark) | FSF:276-286 | paint |
+| field glyph | 24 at 12 in, text at 60 % | FSF:133, 281 | paint |
+| field hint | 15, 44 in (48 less the pad), text at 50 % | FSF:98, 105, 284 | text |
+| tabs frame | 50 (36 + 7 + 7), 4 from each side, top AB + 48 − collapsed − 4 × field alpha | DA:5065-5071, 1290-1293, 6505-6520 | layout |
+| tabs pill | inset 6.666 every side, radius 18, top panel glass | DA:5066-5068; BBP:37-51 | paint |
+| list top | AB + 48 + 45 with tabs (36 + 14 − 5) | DA:2065-2087 | layout |
+| collapse | rows' scroll past the top, clamped 0..48 | DA:4485-4505, 966-994, 5676-5682 | motion |
+| field alpha | 1 − collapsed / 48 | DA:13700-13719 | paint |
+| search cell | shows when the field's alpha ≤ 0.01 | DA:13718, 13783-13795 | presence |
+| cell show / hide | alpha, scale 0.4 → 1, 350 ms ease out quint | FFB:295-304; DA:310-327 | motion |
+| shadow | 3 dp `header_shadow` (alpha 32 / 18 / 4 rows) at half, 350 ms ease out quint, when the first row is off the top | DA:4517-4522, 13950-13983; ABL:1055-1063 | paint, motion |
+| selection | band collapses 200 ms ease, rows rise with it | DA:9985-10030 | motion |
+| selection bar | close 54, count 18 medium at 18 after it, cells 48, end pad 5 | DA:6635-6668 | layout |
+| selection cells | scale Y 0.1 → 1, 200 ms | DA:9970-9980 | motion |
+| Done | 15 medium upper case, pad 4, 10 from the end, alpha 180 ms; the other cells and the field go by the 350 ms factor | DA:3170-3184, 10183-10210, 13734-13800; ABMI:261-265 | text, motion |
+| connection | the title's words replaced, the dots animated | LaunchActivity:8460-8500; AB:1845-1885 | text |
+
+Current against the reference (before this change):
+
+| Element | Was | Reference |
+| --- | --- | --- |
+| tabs pill | inset 4 from the screen's sides (6.666 only top and bottom), tabs 8.8 in | inset 4 + 6.666 = 10.666, tabs 15.5 in |
+| bar | floating glass pills (title pill, actions pill), list under them | opaque bar, bare icon cells, list clipped under it |
+| title | 17.5 `w600` in a pill | 20 medium on the bar, x 18 |
+| search | none | a 48 band with the field, collapsing on scroll |
+| tabs placement | AB, fixed | AB + 44, riding up with the band to AB |
+| shadow | none | 3 dp, when scrolled |
+| selection | glass pills; no collapse | plain cells, band collapses 200 ms, cells grow in |
+| Done | a word in a glass pill | "DONE" on the bar, the other cells and the field hidden |
+| list top | AB + 50 with tabs | AB + 93 with tabs, AB + 48 without |
+
+Layers: `chrome_foundation` holds `ChromeHeaderTiming` (the motion roles
+above) and `ChromeHeaderShadow`, and `ChatListStrings.header`; `chat_ui`'s
+`ChatListView.onScrolled` reports the rows' distance past the list's top
+(under a hidden archive row, the first chat's); the example's
+`ChatListHeaderMotion` turns it, the selection and the edit mode into the
+band, the tabs' top, the rows' lift, the shadow and the cells' factors.
+
+L12 notes (choices and deviations):
+
+- **No stories row, no bottom tabs.** The reference's settings live in its
+  bottom tabs; with none, the settings cell stays in the bar (before the
+  overflow), and the overflow "⋮" carries the hidden archive (desktop and
+  web) as before. Downloads and the passcode lock have no feature here.
+- **The search field** holds its place, collapses and fades as the
+  reference's; there is no chat search yet, so a tap on it (or on the
+  bar's search cell) does nothing. The host gives `onSearch` when one
+  lands.
+- **Tabs in selection** keep their colours (the reference recolours them
+  to the action mode's).
+- **Desktop and web** take the same bar for now; the desktop client's
+  column header (search field with the menu beside it) is deferred.
+- **RTL**: the bar mirrors (title at the end side's opposite, cells at
+  the start), as the reference's `isRTL` gravity does.
 
 ### Deliberate deviations
 
