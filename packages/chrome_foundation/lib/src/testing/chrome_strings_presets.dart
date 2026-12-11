@@ -440,6 +440,17 @@ abstract final class ChromeStringsPresets {
         },
         muteForever: 'Disable',
       ),
+      archive: const ChatListArchiveStrings(
+        markAllAsRead: 'Mark all as read',
+        hide: 'Hide above the list',
+        pin: 'Pin in the list',
+        hidden: 'Archive hidden.',
+        hiddenHint: 'Swipe down to see the archive.',
+        hiddenInMenu: 'You can open it from the menu.',
+        pinned: 'Archive pinned.',
+        pullDown: 'Swipe down for archive',
+        release: 'Release for archive',
+      ),
     ),
     presence: PresenceStrings(
       typing: _isActing('typing'),
@@ -920,6 +931,17 @@ abstract final class ChromeStringsPresets {
           return asDuration ? duration : 'Выключить на $duration';
         },
         muteForever: 'Выключить',
+      ),
+      archive: const ChatListArchiveStrings(
+        markAllAsRead: 'Прочитать все',
+        hide: 'Скрыть над списком',
+        pin: 'Закрепить в списке',
+        hidden: 'Архив скрыт.',
+        hiddenHint: 'Потяните вниз, чтобы увидеть архив.',
+        hiddenInMenu: 'Архив можно открыть из меню.',
+        pinned: 'Архив закреплён.',
+        pullDown: 'Потяните вниз для архива',
+        release: 'Отпустите для архива',
       ),
     ),
     presence: PresenceStrings(

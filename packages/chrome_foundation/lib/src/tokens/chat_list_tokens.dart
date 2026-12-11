@@ -44,6 +44,9 @@ final class ChatListTokens {
     this.onSelectedCheck = const Color(0xFFFFFFFF),
     this.activity = defaultActivity,
     this.onlineDot = defaultOnlineDot,
+    this.archiveAvatarHidden = defaultArchiveAvatarHidden,
+    this.archivePull = defaultArchivePull,
+    this.archivePullArmed = defaultArchivePullArmed,
     Color? onlineRing,
   }) : onlineRing = onlineRing ?? background,
        avatarTops = List.unmodifiable(avatarTops),
@@ -89,6 +92,9 @@ final class ChatListTokens {
           selectedCheck: palette.accent,
           onSelectedCheck: palette.onAccent,
           activity: palette.accent,
+          archiveAvatarHidden: palette.accent,
+          archivePull: palette.iconIdle,
+          archivePullArmed: palette.accent,
         );
 
   /// The day colours of the Android chat list.
@@ -233,6 +239,26 @@ final class ChatListTokens {
   /// The activity colour by default: the day blue of a row's action line.
   static const Color defaultActivity = Color(0xFF298ACF);
 
+  /// The archive row's avatar fill while the archive is hidden, under the
+  /// pinned grey's circle.
+  final Color archiveAvatarHidden;
+
+  /// The fill of the hidden archive's row as a pull reveals it, before it
+  /// arms.
+  final Color archivePull;
+
+  /// The pull's fill once armed, growing from its arrow.
+  final Color archivePullArmed;
+
+  /// [archiveAvatarHidden] by default: the day blue.
+  static const Color defaultArchiveAvatarHidden = Color(0xFF229AF0);
+
+  /// [archivePull] by default: a light grey.
+  static const Color defaultArchivePull = Color(0xFFC6C9CC);
+
+  /// [archivePullArmed] by default: the day blue.
+  static const Color defaultArchivePullArmed = Color(0xFF229AF0);
+
   /// The online dot by default: green, on every palette.
   static const Color defaultOnlineDot = Color(0xFF4BCB1C);
 
@@ -288,6 +314,9 @@ final class ChatListTokens {
     Color? activity,
     Color? onlineDot,
     Color? onlineRing,
+    Color? archiveAvatarHidden,
+    Color? archivePull,
+    Color? archivePullArmed,
   }) => ChatListTokens(
     background: background ?? this.background,
     title: title ?? this.title,
@@ -319,6 +348,9 @@ final class ChatListTokens {
     activity: activity ?? this.activity,
     onlineDot: onlineDot ?? this.onlineDot,
     onlineRing: onlineRing ?? this.onlineRing,
+    archiveAvatarHidden: archiveAvatarHidden ?? this.archiveAvatarHidden,
+    archivePull: archivePull ?? this.archivePull,
+    archivePullArmed: archivePullArmed ?? this.archivePullArmed,
   );
 
   /// Interpolates every field between [a] and [b]; the avatar gradients
@@ -361,6 +393,9 @@ final class ChatListTokens {
       activity: c(a.activity, b.activity),
       onlineDot: c(a.onlineDot, b.onlineDot),
       onlineRing: c(a.onlineRing, b.onlineRing),
+      archiveAvatarHidden: c(a.archiveAvatarHidden, b.archiveAvatarHidden),
+      archivePull: c(a.archivePull, b.archivePull),
+      archivePullArmed: c(a.archivePullArmed, b.archivePullArmed),
     );
   }
 
@@ -395,6 +430,9 @@ final class ChatListTokens {
     activity,
     onlineDot,
     onlineRing,
+    archiveAvatarHidden,
+    archivePull,
+    archivePullArmed,
   ];
 
   @override
