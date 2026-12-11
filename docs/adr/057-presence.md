@@ -177,7 +177,7 @@ host's words. `PresenceWording` is defined in the root package with the
 member names of the spec's `PresenceStrings` (spec §6), plus the members
 lines and the three date forms. `chrome_foundation` depends on no workspace
 package, so its `PresenceStrings` cannot implement it; the skin (`chat_ui`)
-adapts one to the other in a few lines.
+adapts one to the other: `PresenceStringsWording(presence, chatList)` (times and dates from `ChatListStrings`), with `labelOf(line)` for the `ChatActivityLabel` it draws.
 
 The ladder is the same on every platform (d5): no "just now" or "N minutes
 ago". iOS, desktop and web have those phrases; the maintainer chose the

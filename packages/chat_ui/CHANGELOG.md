@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+- `PresenceStringsWording`: the root package's presence rules
+  (`ChatActivityLine`, `StatusLine`, `GroupStatusLine`) read in the chrome
+  strings (`PresenceStrings` for the lines, `ChatListStrings` for times and
+  dates); `labelOf(line)` gives the `ChatActivityLabel` a header or row
+  draws, `animationOf` maps the rules' indicator kind to
+  `SendActionAnimation`.
+
 - Presence on screen, on plain inputs (words, a mark, a flag):
   - `SendActionIndicator`: the looping mark before a send action's words,
     one per `SendActionAnimation` (typing dots, recording arcs, upload
