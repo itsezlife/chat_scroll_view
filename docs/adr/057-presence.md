@@ -280,3 +280,31 @@ lines.
 - **One Android preset everywhere** (d2 a): the maintainer chose the
   reference's per-platform timings.
 - **Minute phrases** (d5 b): a timer a minute per header for little news.
+
+## Wiring notes (2026-12-11)
+
+How the example and the backend carry the decision; no rule above changes.
+
+- **Backend.** Migration `20261211000000_presence.sql`: the RPCs of the
+  contract plus `set_last_seen_privacy` / `get_last_seen_privacy`; times on
+  the wire in Unix milliseconds; a status is `{user_id, kind, until?,
+  last_seen?}`, an action `{chat_id, user_id, name, kind}` (a null kind
+  cancels). A hidden user's bucket is the age of their last seen (3, 7, 30
+  days); `get_chat_online` counts a hidden member only for themselves. A
+  cancel is never rate limited. The client follows `user:<id>` as a
+  private channel (`BackendTransport.followBroadcast`).
+- **Host.** `AccountPresence` beside `AccountSync`: the lifecycle (a
+  desktop app and a browser go hidden on blur, a phone on leaving the
+  screen), pointer and key input as activity where the preset has an idle
+  rule, the sync engine's committed incoming messages as heard, the chat
+  list's rows as watches (`ChatListPresence`), the outbox's uploads as
+  upload actions. The composer and the sticker page feed one
+  `ChatPresenceFeed` per open chat; nothing is sent while the app is
+  hidden.
+- **Header motion.** `StatusLineMotion.android` everywhere but an iPhone,
+  which takes `ios`.
+- **Diagnostics.** The own heartbeat and send actions are reported under a
+  new `presence` category (ADR 050 amendment of the same date).
+- **Tests.** The host's integration tests run without presence (an
+  online peer's grant is a timer that would outlive them); presence has
+  its own end-to-end tests over the demo source.

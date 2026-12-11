@@ -798,6 +798,11 @@ final class DemoChatServer {
   /// The name a peer's messages carry.
   static const String peerName = 'Peer';
 
+  /// Hears that a peer will post into a chat [peerDelay] from now (the
+  /// armed peer of [DemoServerScript.peer]): the demo's presence has the
+  /// peer type meanwhile.
+  void Function(String chatId)? onPeerWillPost;
+
   static const String _rejectedCode = 'demo.rejected';
 
   static const DemoServerMessageCodec _$codec = DemoServerMessageCodec();
@@ -1022,6 +1027,7 @@ final class DemoChatServer {
     if (chat.armed != DemoServerScript.peer) return;
     chat.armed = null;
     _report(chatId, DemoServerScript.peer, clientMessageId);
+    onPeerWillPost?.call(chatId);
     Timer(peerDelay, () {
       if (_$disposed) return;
       _postPeer(chatId, 'A peer replies');

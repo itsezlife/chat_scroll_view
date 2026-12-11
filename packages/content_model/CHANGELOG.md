@@ -6,6 +6,9 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `ChatEventCategory.presence`: the device's own status heartbeat and send
+  actions, kinds and counts only (ADR 050 amendment 2026-12-11).
+
 - Presence (`src/presence/`): who is in a chat and what they are doing,
   never stored. `SendActionKind` (twelve kinds, an unknown wire kind reads
   as typing), `SendAction`, `ChatActivity`, `UserId`, `UserStatus` (online

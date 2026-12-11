@@ -73,6 +73,10 @@ enum ChatEventCategory {
   /// wait for, and how that work ended when it failed (the app runs on
   /// without it).
   startup,
+
+  /// Presence: the device's own status heartbeat and send actions, as the
+  /// server heard them (kinds and counts, never text).
+  presence,
 }
 
 /// What happened, as one value of an emitting package's closed operation

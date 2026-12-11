@@ -28,6 +28,7 @@ import 'package:chat_ui/chat_ui.dart'
         ChatDeleteDialog,
         ChatDeletePrompt,
         ChatIdentityScope,
+        ChatListPresence,
         ChatListPreview,
         ChatListView,
         ChatPreviewAction,
@@ -108,8 +109,13 @@ class ChatListScreen extends StatefulWidget {
     this.actionLog,
     this.localChanges,
     this.peeks,
+    this.presence,
     super.key,
   });
+
+  /// Who types in each chat and whether a direct chat's user is online,
+  /// for the rows on screen; null shows neither.
+  final ChatListPresence? presence;
 
   /// The user's changes to [chatList] the server has not confirmed, shared
   /// with the chats it opens (each puts the reads it makes); null keeps
@@ -398,6 +404,7 @@ class _ChatListScreenState extends State<ChatListScreen> {
     builder: (context, _) => ChatListView(
       dataSource: data,
       controller: controller,
+      presence: widget.presence,
       padding: _padding(context),
       preview: _commands == null ? null : _preview,
       actionPolicy: _policy,

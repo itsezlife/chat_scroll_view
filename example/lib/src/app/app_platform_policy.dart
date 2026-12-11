@@ -3,9 +3,10 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_me
     show MediaMenuReach;
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart'
     show MessageMenuLook;
+import 'package:chat_ui/chat_ui.dart' show StatusLineMotion;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
-    show ConnectionGrace, SyncPolicy;
+    show ConnectionGrace, PresencePolicy, SyncPolicy;
 import 'package:flutter/foundation.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;
 import 'package:panel_shell/panel_shell.dart';
@@ -133,6 +134,19 @@ sealed class AppPlatformPolicy {
   /// background and asks what it missed on return; a desktop app and a
   /// browser keep the feed while hidden.
   SyncPolicy get syncPolicy;
+
+  /// Presence's timings: the platform's own preset (a browser always the
+  /// web's, whatever its width).
+  PresencePolicy get presencePolicy;
+
+  /// How a chat header's subtitle changes (status, typing, the connection
+  /// status): the words at once with the line's width easing on Android,
+  /// a desktop and the web; a slide and fade on an iPhone.
+  StatusLineMotion get statusLineMotion;
+
+  /// Whether losing focus counts as leaving for presence: a desktop app
+  /// and a browser go offline on blur, a phone on leaving the screen.
+  bool get presenceBlurHides;
 }
 
 /// A phone: a pack sheet is a bottom sheet, removals are done behind Undo
@@ -188,6 +202,17 @@ final class AppPlatformPolicy$Mobile extends AppPlatformPolicy {
 
   @override
   SyncPolicy get syncPolicy => SyncPolicy.mobile;
+
+  @override
+  PresencePolicy get presencePolicy =>
+      android ? PresencePolicy.android : PresencePolicy.ios;
+
+  @override
+  bool get presenceBlurHides => false;
+
+  @override
+  StatusLineMotion get statusLineMotion =>
+      android ? StatusLineMotion.android : StatusLineMotion.ios;
 
   @override
   ChromeInkKind get inkKind =>
@@ -263,6 +288,16 @@ final class AppPlatformPolicy$Desktop extends AppPlatformPolicy {
 
   @override
   SyncPolicy get syncPolicy => web ? SyncPolicy.web : SyncPolicy.desktop;
+
+  @override
+  PresencePolicy get presencePolicy =>
+      web ? PresencePolicy.web : PresencePolicy.desktop;
+
+  @override
+  bool get presenceBlurHides => true;
+
+  @override
+  StatusLineMotion get statusLineMotion => StatusLineMotion.android;
 
   @override
   bool operator ==(Object other) =>

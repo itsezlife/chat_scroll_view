@@ -59,6 +59,13 @@ final class ObservedBackendTransport implements BackendTransport {
     onLink: onLink,
   );
 
+  @override
+  void Function() followBroadcast({
+    required String topic,
+    required void Function(String event, Map<String, dynamic> payload) onEvent,
+    required void Function({required bool up}) onLink,
+  }) => inner.followBroadcast(topic: topic, onEvent: onEvent, onLink: onLink);
+
   Future<T> _observed<T>(Future<T> Function() call) async {
     try {
       final answer = await call();

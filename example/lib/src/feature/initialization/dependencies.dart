@@ -24,6 +24,9 @@ import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actio
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
+import 'package:chat_scroll_view_example/src/features/presence/account_presence.dart';
+import 'package:chat_scroll_view_example/src/features/presence/demo_presence.dart';
+import 'package:chat_scroll_view_example/src/features/presence/last_seen_privacy.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:emoji_data/emoji_data.dart';
@@ -141,6 +144,17 @@ class Dependencies {
   /// the debug "send while away"; null where the environment turned it
   /// off.
   late final AccountSync? accountSync;
+
+  /// The account's presence (who types, who is online, the device's own
+  /// status), beside [accountSync]; null where account sync is off.
+  late final AccountPresence? presence;
+
+  /// The demo server's presence, for the debug sheet's drives; null over
+  /// the backend and without account sync.
+  late final DemoPresence? demoPresence;
+
+  /// Who sees the user's last seen time and online status.
+  late final LastSeenPrivacySetting lastSeen;
 
   /// Whether an emoji-only message is shown large and without a bubble.
   late final LargeEmojiSetting largeEmoji;

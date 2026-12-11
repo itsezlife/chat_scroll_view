@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.
 import 'package:chat_scroll_view_example/src/features/chat/widgets/notes_dialog.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/view/journal_page.dart';
+import 'package:chat_scroll_view_example/src/features/presence/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/features/settings/widgets/settings_rows.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show RichClipboard;
@@ -37,8 +38,17 @@ class SettingsPage extends StatefulWidget {
     required this.clipboard,
     this.journal,
     this.clearMessageCache,
+    this.lastSeen,
     super.key,
   });
+
+  /// Key of the "Last seen & online" choice of [privacy].
+  static ValueKey<String> lastSeenKey(LastSeenPrivacy privacy) =>
+      SettingsChoiceRow.chipKey(privacy);
+
+  /// Who sees the user's last seen time and online status; no row when
+  /// null.
+  final LastSeenPrivacySetting? lastSeen;
 
   /// The page's title, in its header.
   static const String title = 'Settings';
@@ -94,6 +104,7 @@ class SettingsPage extends StatefulWidget {
     required RichClipboard clipboard,
     DiagnosticsJournal? journal,
     Future<void> Function()? clearMessageCache,
+    LastSeenPrivacySetting? lastSeen,
   }) => ChatPageRoute<void>(
     settings: const RouteSettings(name: 'settings'),
     builder: (context) => SettingsPage(
@@ -102,6 +113,7 @@ class SettingsPage extends StatefulWidget {
       clipboard: clipboard,
       journal: journal,
       clearMessageCache: clearMessageCache,
+      lastSeen: lastSeen,
     ),
   );
 
@@ -150,6 +162,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   children: [
                     _messagesSection(),
+                    if (widget.lastSeen case final lastSeen?)
+                      _privacySection(lastSeen),
                     _demosSection(),
                     if (widget.journal != null ||
                         widget.clearMessageCache != null)
@@ -245,6 +259,37 @@ class _SettingsPageState extends State<SettingsPage> {
             ],
           ),
         ),
+    ],
+  );
+
+  Widget _privacySection(LastSeenPrivacySetting setting) => SettingsSection(
+    title: 'Privacy',
+    footer:
+        'Hidden, others see an approximate last seen (recently, within a '
+        'week, within a month) instead of the time and whether you are '
+        'online.',
+    rows: [
+      ValueListenableBuilder<LastSeenPrivacy>(
+        valueListenable: setting.value,
+        builder: (context, privacy, _) => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SettingsRow(
+              title: 'Last seen & online',
+              detail: 'Who can see when you were last online',
+            ),
+            SettingsChoiceRow<LastSeenPrivacy>(
+              choices: LastSeenPrivacy.values,
+              selected: privacy,
+              labelOf: (choice) => switch (choice) {
+                LastSeenPrivacy.everybody => 'Everybody',
+                LastSeenPrivacy.nobody => 'Nobody',
+              },
+              onSelected: (choice) => unawaited(setting.set(choice)),
+            ),
+          ],
+        ),
+      ),
     ],
   );
 

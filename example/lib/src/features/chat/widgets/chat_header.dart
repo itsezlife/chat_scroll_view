@@ -80,6 +80,7 @@ class ChatHeader extends StatefulWidget {
     required this.chat,
     this.avatarVersion,
     this.subtitle,
+    this.subtitleBuilder,
     this.onBack,
     this.backInChat = true,
     this.onSearch,
@@ -105,6 +106,7 @@ class ChatHeader extends StatefulWidget {
     required this.chat,
     this.avatarVersion,
     this.subtitle,
+    this.subtitleBuilder,
     super.key,
   }) : preview = true,
        onTitleTap = null,
@@ -161,6 +163,10 @@ class ChatHeader extends StatefulWidget {
   /// What the chat says under its name while online (members, presence);
   /// null for none.
   final String? subtitle;
+
+  /// The whole subtitle line in the header's [TextStyle], the connection
+  /// status included (a presence line); over [subtitle] when given.
+  final Widget Function(TextStyle style)? subtitleBuilder;
 
   /// The connection status shown (after the platform's grace).
   final ValueListenable<ConnectionStatus> status;
@@ -439,6 +445,7 @@ class _ChatHeaderState extends State<ChatHeader> with TickerProviderStateMixin {
                     child: _ChatTitle(
                       title: widget.title,
                       subtitle: widget.subtitle,
+                      subtitleBuilder: widget.subtitleBuilder,
                       status: widget.status,
                       chat: widget.chat,
                       avatarVersion: widget.avatarVersion,
@@ -849,6 +856,7 @@ class _ChatTitle extends StatelessWidget {
   const _ChatTitle({
     required this.title,
     required this.subtitle,
+    required this.subtitleBuilder,
     required this.status,
     required this.chat,
     required this.avatarVersion,
@@ -868,6 +876,7 @@ class _ChatTitle extends StatelessWidget {
 
   final String title;
   final String? subtitle;
+  final Widget Function(TextStyle style)? subtitleBuilder;
   final ValueListenable<ConnectionStatus> status;
   final String chat;
   final int? avatarVersion;
@@ -913,20 +922,23 @@ class _ChatTitle extends StatelessWidget {
                     height: 1.2,
                   ),
                 ),
-                ConnectionStatusLine(
-                  status: status,
-                  style: subtitleStyle,
-                  child: switch (subtitle) {
-                    final text? => Text(
-                      text,
-                      maxLines: 1,
-                      softWrap: false,
-                      overflow: TextOverflow.ellipsis,
-                      style: subtitleStyle,
-                    ),
-                    null => const SizedBox.shrink(),
-                  },
-                ),
+                if (subtitleBuilder case final build?)
+                  build(subtitleStyle)
+                else
+                  ConnectionStatusLine(
+                    status: status,
+                    style: subtitleStyle,
+                    child: switch (subtitle) {
+                      final text? => Text(
+                        text,
+                        maxLines: 1,
+                        softWrap: false,
+                        overflow: TextOverflow.ellipsis,
+                        style: subtitleStyle,
+                      ),
+                      null => const SizedBox.shrink(),
+                    },
+                  ),
               ],
             ),
           ),

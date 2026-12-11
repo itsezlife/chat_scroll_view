@@ -273,4 +273,11 @@ final class _Backend implements BackendTransport {
     required void Function(Map<String, dynamic> row) onInsert,
     required void Function({required bool up}) onLink,
   }) => fail('unexpected follow of $table');
+
+  @override
+  void Function() followBroadcast({
+    required String topic,
+    required void Function(String event, Map<String, dynamic> payload) onEvent,
+    required void Function({required bool up}) onLink,
+  }) => fail('unexpected follow of $topic');
 }

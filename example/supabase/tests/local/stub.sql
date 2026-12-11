@@ -4,7 +4,8 @@
 --
 -- Roles anon / authenticated / service_role, auth.users, auth.uid() read
 -- from the request's JWT claims (a test sets request.jwt.claims), the
--- extensions schema, the supabase_realtime publication, and Supabase's
+-- extensions schema, the supabase_realtime publication, the realtime
+-- schema's broadcast table and functions, and Supabase's
 -- default grants (every table and function in public granted to the API
 -- roles; row level security is what keeps rows apart).
 
@@ -75,3 +76,48 @@ begin
   end if;
 end;
 $$;
+
+-- Realtime broadcast from the database, as a Supabase database has it:
+-- realtime.send stores a message on a topic, and a subscriber reads it
+-- through the select policies on realtime.messages; realtime.topic() is the
+-- topic the subscriber joined (a test sets realtime.topic).
+create schema if not exists realtime;
+
+create table if not exists realtime.messages (
+  id bigserial primary key,
+  topic text not null,
+  extension text not null,
+  event text,
+  payload jsonb,
+  private boolean,
+  inserted_at timestamptz not null default now()
+);
+
+alter table realtime.messages enable row level security;
+
+create or replace function realtime.send(
+  payload jsonb,
+  event text,
+  topic text,
+  private boolean default true
+)
+returns void
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into realtime.messages (topic, extension, event, payload, private)
+  values (topic, 'broadcast', event, payload, private);
+$$;
+
+create or replace function realtime.topic()
+returns text
+language sql
+stable
+as $$
+  select nullif(current_setting('realtime.topic', true), '');
+$$;
+
+grant usage on schema realtime to anon, authenticated, service_role;
+grant select, insert on realtime.messages to anon, authenticated, service_role;
+grant execute on all functions in schema realtime to anon, authenticated, service_role;

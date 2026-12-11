@@ -196,6 +196,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         DemoStart.chatList => ChatListScreen(
           chatList: _dependencies.accountSync?.chatList,
           localChanges: _dependencies.accountSync?.localChanges,
+          presence: _dependencies.presence?.chatList,
           unsentStatusOf: _dependencies.outbox.unsentStatusOf,
           unsentTops: () => _dependencies.outbox.unsentTops,
           unsentWasSent: _dependencies.outbox.lastUnsentWasSent,
@@ -213,6 +214,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
           peeks: _dependencies.previews,
           connection: _dependencies.connection.status,
           settings: () => SettingsPage.route(
+            lastSeen: _dependencies.lastSeen,
             largeEmoji: _dependencies.largeEmoji,
             messageCorners: _dependencies.messageCorners,
             clipboard: _dependencies.clipboard,
