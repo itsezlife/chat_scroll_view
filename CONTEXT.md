@@ -581,3 +581,53 @@ _Avoid_: Message selection, selected-fill, Center Band
 **Deferred highlight**:
 A Message highlight whose target row is not yet a loaded Message with a built child. Held until that row exists, or dropped when superseded, the id is absent/error, a host jump does not request highlight, or the user drags. No wall-clock TTL; arm is from layout/data, not a pending ticker.
 _Avoid_: Navigation load-gate, pending jump, pending Center Band, timeout TTL
+
+### Chat list
+
+Decisions: [ADR 055](docs/adr/055-chat-list-engine.md) (the engine),
+[ADR 059](docs/adr/059-chat-list-next.md) (swipe actions, archive, folders,
+counters, badges).
+
+**Chat list scope**:
+What one chat list shows: a **chat folder** (the main list or the archive) or a **chat filter**. One controller shows one scope at a time; each scope keeps its own order and offset.
+_Avoid_: View (that is the widget), folder for both
+
+**Chat folder**:
+Where a chat lives in the account: the main list or the archive, exactly one per chat (`ChatFolder`).
+_Avoid_: Folder for a user's saved filter, tab
+
+**Chat filter**:
+A user's saved rule over the chat list: included kinds (contacts, non-contacts, groups, channels, bots), excluded states (muted, read, archived), chats always or never shown, and its own pinned order. A chat is in as many as match it. Called a *folder* in the UI.
+_Avoid_: Folder in code, dialog filter, label
+
+**Filter tabs**:
+The strip of "All chats" and the user's **chat filters** over the list, each with its unread chats counter, and an indicator that follows the pager.
+_Avoid_: Folder bar, tab bar
+
+**Swipe action**:
+The one command a chat list row offers to a horizontal swipe from its end edge (archive, pin, read, mute, delete, change folder), chosen by the user for every list. It never competes with the folder pager for one drag.
+_Avoid_: Swipe to delete, dismiss
+
+**Spring-back commit**:
+A **swipe action** that runs on release and returns the row to rest (pin, read, mute, delete).
+_Avoid_: Snap back
+
+**Fly-out commit**:
+A **swipe action** that takes the row out of the list, the rows below rising into its place (archive, unarchive).
+_Avoid_: Dismiss, remove animation
+
+**Archive row**:
+The main list's row standing for the archive: the archived chats' titles, the count of unread archived chats in grey, no date.
+_Avoid_: Archive cell, folder row
+
+**Hidden archive**:
+The **archive row** kept above the list's top, shown by an **archive pull** (on touch platforms) or reached from the header's menu (desktop and web).
+_Avoid_: Collapsed archive, archive off
+
+**Archive pull**:
+A pull down past the list's top that, armed past most of the row's height and held, shows the **hidden archive**.
+_Avoid_: Pull to refresh, overscroll reveal
+
+**Reaction badge**:
+The heart at a row's end while someone reacted to the user's messages since the chat was last read: red, grey when muted, never on the saved chat, the archive row or a failed row.
+_Avoid_: Reaction count, like badge
