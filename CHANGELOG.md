@@ -1,5 +1,28 @@
 ## Unreleased
 
+### Chat list: the archive
+- **ADDED**: `ChatListArchiveSummary.of(chats)`: what the archive row
+  shows, without a widget. Its count is the number of unread archived
+  chats (muted ones and chats marked unread included), not the sum of
+  their messages; the count takes the mention style when every unread
+  archived chat has an unread mention; the row has no date (`newest` is
+  for an order); the titles run in order, joined by ", ", until the line
+  passes 150 characters, a chat with unread messages bold. `unread` is
+  what "mark all as read" reads.
+- **ADDED**: the archive row's state on `ChatListController`:
+  `archiveRow` (`ChatListArchiveRow.pinned`, `hidden`, `shown`),
+  `hideArchive`, `pinArchive`, `revealArchive`, `concealArchive`, the
+  typed `addArchiveListener`, and `archiveHidden` at construction (the
+  host keeps the flag across launches).
+- **ADDED**: `ChatListArchivePull`, the hidden archive's pull without a
+  widget: the share of the finger the list follows over the row and past
+  it, arming past a line held long enough (felt on arm and disarm), and
+  the release's outcome (`reveal` or `conceal`, once per pull).
+  `ArchivePullPolicy` holds its numbers: `$Android` (0.85 of the row held
+  220 ms, resistance `0.45 - 0.25k`, a band of 72), `$IOS` (40 points, no
+  wait), `$Web` and `none` (no pull: a hidden archive leaves the list for
+  the host's menu); `forPlatform` picks the web's by its live input and
+  width, never the desktop's.
 ### Chat list badges
 - **ADDED**: `ChatListRow.reacted`, which shows the reaction badge. It
   needs unread reactions and a top message, and the failed mark hides it.

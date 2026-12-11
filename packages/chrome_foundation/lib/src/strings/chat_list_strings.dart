@@ -39,6 +39,7 @@ final class ChatListStrings {
     required this.photos,
     required this.media,
     required this.actions,
+    required this.archive,
     required this.swipe,
   });
 
@@ -147,8 +148,57 @@ final class ChatListStrings {
   /// question, the notices after.
   final ChatListActionStrings actions;
 
+  /// The archive row's menu, its pull and the notices of hiding it.
+  final ChatListArchiveStrings archive;
+
   /// The words under a row swiped aside.
   final ChatListSwipeStrings swipe;
+}
+
+/// Strings of the archive row: its menu, the pull that reveals it while it
+/// is hidden, and the notices of hiding and pinning it.
+final class ChatListArchiveStrings {
+  /// Archive strings with every member given.
+  const ChatListArchiveStrings({
+    required this.markAllAsRead,
+    required this.hide,
+    required this.pin,
+    required this.hidden,
+    required this.hiddenHint,
+    required this.hiddenInMenu,
+    required this.pinned,
+    required this.pullDown,
+    required this.release,
+  });
+
+  /// The menu's row that reads every archived chat ("Mark all as read").
+  final String markAllAsRead;
+
+  /// The menu's row that hides the archive ("Hide above the list").
+  final String hide;
+
+  /// The menu's row that pins it back ("Pin in the list").
+  final String pin;
+
+  /// The notice's title after hiding it ("Archive hidden.").
+  final String hidden;
+
+  /// The notice's line after hiding it where a pull reveals it ("Swipe down
+  /// to see the archive.").
+  final String hiddenHint;
+
+  /// The notice's line after hiding it where it moves to a menu ("You can
+  /// open it from the menu.").
+  final String hiddenInMenu;
+
+  /// The notice after pinning it ("Archive pinned.").
+  final String pinned;
+
+  /// The pull's words before it arms ("Swipe down for archive").
+  final String pullDown;
+
+  /// The pull's words once armed ("Release for archive").
+  final String release;
 }
 
 /// The words under a chat list row swiped aside: its action, short enough

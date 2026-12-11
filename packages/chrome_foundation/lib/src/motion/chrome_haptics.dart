@@ -16,7 +16,8 @@ abstract final class ChromeHaptics {
   };
 
   /// A drag crossed the point past which its release acts (a list row
-  /// swiped past its threshold, either way): the platform's key tap on
+  /// swiped past its threshold, an archive pull arming or disarming, either
+  /// way): the platform's key tap on
   /// Android, a medium impact on iOS, nothing where there is no motor.
   static Future<void> threshold() => switch (defaultTargetPlatform) {
     TargetPlatform.android ||

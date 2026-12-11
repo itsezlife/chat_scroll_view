@@ -18,6 +18,8 @@ import 'chat_floating_header_controller_test.dart'
     as chat_floating_header_controller_test;
 import 'chat_list/chat_list_actions_test.dart'
     as chat_list_chat_list_actions_test;
+import 'chat_list/chat_list_archive_test.dart'
+    as chat_list_chat_list_archive_test;
 import 'chat_list/chat_list_commands_test.dart'
     as chat_list_chat_list_commands_test;
 import 'chat_list/chat_list_controller_test.dart'
@@ -221,6 +223,10 @@ void main() {
   group(
     'chat_list/chat_list_actions_test.dart',
     chat_list_chat_list_actions_test.main,
+  );
+  group(
+    'chat_list/chat_list_archive_test.dart',
+    chat_list_chat_list_archive_test.main,
   );
   group(
     'chat_list/chat_list_commands_test.dart',

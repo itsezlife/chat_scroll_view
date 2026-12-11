@@ -1,0 +1,380 @@
+import 'dart:async';
+
+import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_ui/chat_ui.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/testing.dart';
+import 'package:content_model/content_model.dart';
+import 'package:flutter/material.dart' hide RichText;
+import 'package:flutter_test/flutter_test.dart';
+
+import 'chat_list_support.dart';
+
+void main() {
+  final strings = ChromeStringsPresets.english.chatList;
+
+  // Twenty chats in the main list and three archived, one of them unread.
+  List<ChatSummary> chats({int unreadArchived = 1, int mentions = 0}) => [
+    for (var n = 1; n <= 20; n++) chat(n, ago: n),
+    chat(
+      30,
+      title: 'Old news',
+      folder: ChatFolder.archive,
+      unread: unreadArchived > 0 ? 4 : 0,
+      mentions: mentions,
+    ),
+    chat(
+      31,
+      title: 'Quiet',
+      folder: ChatFolder.archive,
+      ago: 40,
+      unread: unreadArchived > 1 ? 7 : 0,
+    ),
+    chat(32, title: 'Later', folder: ChatFolder.archive, ago: 50),
+  ];
+
+  Future<ChatListRig> pumpList(
+    WidgetTester tester, {
+    List<ChatSummary>? cached,
+    List<ChatSummary> server = const [],
+    bool hidden = false,
+    ArchivePullPolicy pull = ArchivePullPolicy.$Android,
+    ValueChanged<Set<CachedChatId>>? onMarkRead,
+    VoidCallback? onOpenArchive,
+  }) async {
+    final rig = await ChatListRig.create(
+      cached: cached ?? chats(),
+      server: server,
+      onOpenArchive: onOpenArchive ?? () {},
+    );
+    addTearDown(rig.dispose);
+    if (hidden) rig.controller.hideArchive();
+    unawaited(rig.data.load());
+    await tester.pumpWidget(
+      _overlayHost(
+        ChatListView(
+          dataSource: rig.data,
+          controller: rig.controller,
+          now: () => chatListNow,
+          archivePull: pull,
+          onMarkArchiveRead: onMarkRead,
+        ),
+      ),
+    );
+    await tester.pump();
+    await tester.pump();
+    return rig;
+  }
+
+  Finder archiveTitle() =>
+      find.text(strings.archivedChats, skipOffstage: false);
+
+  Finder rowOf(int n) => find.byKey(ValueKey<Object>(chatId(n)));
+
+  // The count's pill reading [text].
+  Finder badge(String text) => find.byWidgetPredicate(
+    (widget) => switch (widget) {
+      ChromeCounterBadge(:final count, :final dot) =>
+        ChromeCounterRoll.textOf(count, dot: dot) == text,
+      _ => false,
+    },
+  );
+
+  Color fillOf(WidgetTester tester, String text) =>
+      tester.widget<ChromeCounterBadge>(badge(text)).fill;
+
+  double extentOf(WidgetTester tester) => tester
+      .getSize(find.byType(ChatListArchiveCell, skipOffstage: false))
+      .height;
+
+  double offsetOf(WidgetTester tester) =>
+      tester.state<ScrollableState>(find.byType(Scrollable)).position.pixels;
+
+  // A finger pulling down from the list's middle by [steps] of [by],
+  // [pause] between them, then held for [hold] with a last small move;
+  // released.
+  Future<void> pull(
+    WidgetTester tester, {
+    int steps = 20,
+    double by = 15,
+    Duration pause = const Duration(milliseconds: 16),
+    Duration hold = Duration.zero,
+  }) async {
+    final finger = await tester.startGesture(const Offset(200, 300));
+    for (var i = 0; i < steps; i++) {
+      await finger.moveBy(Offset(0, by));
+      await tester.pump(pause);
+    }
+    if (hold > Duration.zero) {
+      await tester.pump(hold);
+      await finger.moveBy(const Offset(0, 1));
+      await tester.pump();
+    }
+    await finger.up();
+  }
+
+  group('the row', () {
+    testWidgets('counts unread chats, grey, with no date; unread titles bold', (
+      tester,
+    ) async {
+      await pumpList(tester, cached: chats(unreadArchived: 2));
+      final cell = find.byType(ChatListArchiveCell);
+      expect(cell, findsOneWidget);
+      // Two unread chats (4 and 7 messages): the count is the chats'.
+      expect(badge('2'), findsOneWidget);
+      expect(fillOf(tester, '2'), ChatListTokens.android.badgeMuted);
+      // No date in the row.
+      final cellWidget = tester.widget<ChatListCell>(
+        find.descendant(of: cell, matching: find.byType(ChatListCell)),
+      );
+      expect(cellWidget.date, isNull);
+      expect(
+        find.text('Old news, Quiet, Later', findRichText: true),
+        findsOneWidget,
+      );
+      final line = tester.widget<Text>(
+        find.descendant(of: cell, matching: find.byType(Text)).last,
+      );
+      final spans = (line.textSpan! as TextSpan).children!.cast<TextSpan>();
+      expect(spans[0].style?.fontWeight, FontWeight.w500);
+      expect(spans[1].style?.fontWeight, FontWeight.w500);
+      expect(spans[2].style, isNull);
+      expectChromeText(tester, within: cell);
+    });
+
+    testWidgets('every unread chat mentioning: the mention style', (
+      tester,
+    ) async {
+      await pumpList(tester, cached: chats(mentions: 1));
+      expect(fillOf(tester, '1'), ChatListTokens.android.badge);
+    });
+  });
+
+  group('the menu', () {
+    testWidgets('a long press: mark all as read and hide; hide hides it', (
+      tester,
+    ) async {
+      Set<CachedChatId>? read;
+      final rig = await pumpList(tester, onMarkRead: (chats) => read = chats);
+      await tester.longPress(archiveTitle());
+      await tester.pumpAndSettle();
+      expect(find.text(strings.archive.markAllAsRead), findsOneWidget);
+      expect(find.text(strings.archive.hide), findsOneWidget);
+      expect(find.text(strings.archive.pin), findsNothing);
+
+      await tester.tap(find.text(strings.archive.markAllAsRead));
+      await tester.pumpAndSettle();
+      expect(read, {chatId(30)});
+
+      await tester.longPress(archiveTitle());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text(strings.archive.hide));
+      await tester.pumpAndSettle();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      // The list scrolled the row away.
+      expect(offsetOf(tester), closeTo(extentOf(tester), 0.5));
+    });
+
+    testWidgets('nothing unread: no mark all as read; hidden: pin', (
+      tester,
+    ) async {
+      final rig = await pumpList(
+        tester,
+        cached: chats(unreadArchived: 0),
+        onMarkRead: (_) {},
+        hidden: true,
+      );
+      // Pulled into view, as a pull would.
+      rig.controller
+        ..revealArchive()
+        ..jumpTo(0);
+      await tester.pump();
+      await tester.longPress(archiveTitle());
+      await tester.pumpAndSettle();
+      expect(find.text(strings.archive.markAllAsRead), findsNothing);
+      await tester.tap(find.text(strings.archive.pin));
+      await tester.pumpAndSettle();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.pinned);
+    });
+
+    testWidgets('burst: long presses never stack menus', (tester) async {
+      await pumpList(tester, onMarkRead: (_) {});
+      for (var i = 0; i < 3; i++) {
+        final finger = await tester.startGesture(
+          tester.getCenter(archiveTitle()),
+        );
+        await tester.pump(const Duration(milliseconds: 600));
+        await finger.up();
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(find.text(strings.archive.hide).evaluate().length, lessThan(2));
+        if (i == 0) expect(find.text(strings.archive.hide), findsOneWidget);
+      }
+      await tester.pumpAndSettle();
+      expect(find.text(strings.archive.hide).evaluate().length, lessThan(2));
+    });
+
+    testWidgets('no menu while selecting', (tester) async {
+      final rig = await pumpList(tester, onMarkRead: (_) {});
+      rig.controller.toggle(chatId(1));
+      await tester.pump();
+      await tester.longPress(archiveTitle());
+      await tester.pumpAndSettle();
+      expect(find.text(strings.archive.hide), findsNothing);
+    });
+  });
+
+  group('hidden, with a pull', () {
+    testWidgets('the list starts under the row; to the top stops there', (
+      tester,
+    ) async {
+      final rig = await pumpList(tester, hidden: true);
+      final extent = extentOf(tester);
+      expect(offsetOf(tester), closeTo(extent, 0.5));
+      expect(tester.getTopLeft(find.text('Chat 1')).dy, greaterThan(0));
+      expect(tester.getBottomLeft(archiveTitle()).dy, lessThan(0));
+
+      rig.controller.jumpTo(600);
+      await tester.pump();
+      rig.controller.scrollToTop();
+      await tester.pumpAndSettle();
+      expect(offsetOf(tester), closeTo(extent, 0.5));
+    });
+
+    testWidgets('a fling up stops under the row', (tester) async {
+      final rig = await pumpList(tester, hidden: true);
+      rig.controller.jumpTo(500);
+      await tester.pump();
+      await tester.fling(find.byType(ChatListView), const Offset(0, 400), 3000);
+      await tester.pumpAndSettle();
+      expect(offsetOf(tester), closeTo(extentOf(tester), 0.5));
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+    });
+
+    testWidgets('a pull held past the line reveals the row', (tester) async {
+      final rig = await pumpList(tester, hidden: true);
+      final heard = <ChatListArchiveRow>[];
+      rig.controller.addArchiveListener(heard.add);
+      await pull(tester, hold: const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(heard, [ChatListArchiveRow.shown]);
+      expect(offsetOf(tester), closeTo(0, 0.5));
+      expect(tester.getTopLeft(archiveTitle()).dy, greaterThan(0));
+      expect(find.byType(ChatListArchivePullCover), findsNothing);
+    });
+
+    testWidgets('a short pull sends the row back', (tester) async {
+      final rig = await pumpList(tester, hidden: true);
+      await pull(tester, steps: 6);
+      await tester.pumpAndSettle();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      expect(offsetOf(tester), closeTo(extentOf(tester), 0.5));
+    });
+
+    testWidgets('the cover reads pull, then release once armed', (
+      tester,
+    ) async {
+      await pumpList(tester, hidden: true);
+      final finger = await tester.startGesture(const Offset(200, 300));
+      for (var i = 0; i < 6; i++) {
+        await finger.moveBy(const Offset(0, 15));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      expect(find.byType(ChatListArchivePullCover), findsOneWidget);
+      expect(find.text(strings.archive.pullDown), findsOneWidget);
+      expectChromeText(tester, within: find.byType(ChatListArchivePullCover));
+      for (var i = 0; i < 14; i++) {
+        await finger.moveBy(const Offset(0, 15));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await tester.pump(const Duration(milliseconds: 300));
+      await finger.moveBy(const Offset(0, 1));
+      await tester.pumpAndSettle();
+      expect(find.text(strings.archive.release), findsOneWidget);
+      await finger.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('shown and scrolled fully away: hidden again', (tester) async {
+      final rig = await pumpList(tester, hidden: true);
+      await pull(tester, hold: const Duration(milliseconds: 300));
+      await tester.pumpAndSettle();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.shown);
+      rig.controller.jumpTo(300);
+      await tester.pump();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+    });
+
+    testWidgets('the avatar is blue while hidden, grey while pinned', (
+      tester,
+    ) async {
+      await pumpList(tester, hidden: true);
+      expect(
+        tester
+            .widget<ChatListArchiveAvatar>(
+              find.byType(ChatListArchiveAvatar, skipOffstage: false),
+            )
+            .hidden,
+        isTrue,
+      );
+    });
+  });
+
+  testWidgets('hidden with no pull: the row leaves the list', (tester) async {
+    final rig = await pumpList(tester, pull: ArchivePullPolicy.none);
+    expect(archiveTitle(), findsOneWidget);
+    rig.controller.hideArchive();
+    await tester.pumpAndSettle();
+    expect(archiveTitle(), findsNothing);
+    expect(tester.getTopLeft(rowOf(1)).dy, closeTo(0, 0.5));
+    rig.controller.pinArchive();
+    await tester.pumpAndSettle();
+    expect(archiveTitle(), findsOneWidget);
+  });
+
+  testWidgets('the first archived chat while hidden keeps the row out of '
+      'view', (tester) async {
+    final rig = await pumpList(
+      tester,
+      cached: const [],
+      server: [for (var n = 1; n <= 20; n++) chat(n, ago: n)],
+      hidden: true,
+    );
+    rig.engine.launched();
+    await tester.pumpAndSettle();
+    expect(archiveTitle(), findsNothing);
+    expect(offsetOf(tester), 0);
+    rig.source.append([
+      SyncUpdate.chatSummary(
+        chat(40, title: 'New', folder: ChatFolder.archive),
+      ),
+    ]);
+    await tester.pump();
+    await tester.pump();
+    expect(offsetOf(tester), closeTo(extentOf(tester), 0.5));
+    expect(tester.getTopLeft(rowOf(1)).dy, closeTo(0, 0.5));
+  });
+}
+
+// The chrome's scopes above the navigator, as an app mounts them, so a
+// menu in the root overlay finds them; 400 × 700.
+Widget _overlayHost(Widget child) => MaterialApp(
+  builder: (context, navigator) => ChromeThemeScope(
+    palette: const ChromePalette.light(),
+    child: ChromeStringsScope(
+      strings: ChromeStringsPresets.english,
+      child: MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(size: const Size(400, 700), alwaysUse24HourFormat: true),
+        child: navigator!,
+      ),
+    ),
+  ),
+  home: ChromeTextRoot(
+    child: Align(
+      alignment: Alignment.topLeft,
+      child: SizedBox(width: 400, height: 700, child: child),
+    ),
+  ),
+);

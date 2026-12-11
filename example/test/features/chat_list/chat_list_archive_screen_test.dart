@@ -1,0 +1,171 @@
+/// The archive in the app: the archive row once a chat is archived, the
+/// archive as a page of its own that closes when an unarchive empties it,
+/// the row's menu, and the hidden flag kept on the device.
+///
+/// **Seam:** the app's own initialization with account sync on, the chat
+/// list screen it opens on, and the demo server's update log behind it.
+library;
+
+import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatListArchiveCell;
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/testing.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_test/flutter_test.dart';
+
+import '../../support/fake_soft_keyboard.dart';
+import '../../support/test_dependencies.dart';
+
+void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+
+  group('ArchiveHiddenSetting', () {
+    test('pinned until hidden; the choice is kept', () async {
+      final store = FakeKeyValueStore();
+      final setting = await ArchiveHiddenSetting.load(store);
+      expect(setting.hidden.value, isFalse);
+      await setting.set(hidden: true);
+      setting.dispose();
+      final again = await ArchiveHiddenSetting.load(store);
+      expect(again.hidden.value, isTrue);
+      again.dispose();
+    });
+
+    test('a record of another version leaves it pinned', () async {
+      final store = FakeKeyValueStore();
+      await store.write(
+        ArchiveHiddenSetting.namespace,
+        ArchiveHiddenSetting.key,
+        const StoredValue('hidden', version: 99),
+      );
+      final setting = await ArchiveHiddenSetting.load(store);
+      expect(setting.hidden.value, isFalse);
+      setting.dispose();
+    });
+  });
+
+  group('the archive', () {
+    late Dependencies dependencies;
+
+    Future<void> pumpList(WidgetTester tester) async {
+      final keyboard = FakeSoftKeyboard();
+      addTearDown(keyboard.dispose);
+      dependencies = (await tester.runAsync(
+        () => createTestDependencies(accountSync: true),
+      ))!;
+      addTearDown(dependencies.dispose);
+      await tester.pumpWidget(
+        dependencies.inject(
+          ChatDemoApp(start: DemoStart.chatList, softKeyboard: keyboard),
+        ),
+      );
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 600)),
+      );
+      await _settle(tester);
+    }
+
+    Finder row(String id) => find.byKey(ValueKey<Object>(CachedChatId(id)));
+
+    Finder chromeIcon(ChromeIconId id) => find.byWidgetPredicate(
+      (widget) => widget is ChromeIcon && widget.id == id,
+    );
+
+    ChatListStrings stringsOf(WidgetTester tester) =>
+        ChromeStringsScope.chatListOf(
+          tester.element(find.byType(ChatListScreen).first),
+        );
+
+    // Archives [ids] from the selection's "more" menu.
+    Future<void> archive(WidgetTester tester, List<String> ids) async {
+      await tester.longPress(row(ids.first));
+      await _settle(tester);
+      for (final id in ids.skip(1)) {
+        await tester.tap(row(id));
+        await _settle(tester);
+      }
+      await tester.tap(find.byKey(ChatListScreen.actionKey('more')));
+      await _settle(tester);
+      // The menu's rows are chrome glyphs, never Material icons.
+      expect(chromeIcon(ChromeIconId.archive), findsOneWidget);
+      expect(
+        find.byWidgetPredicate(
+          (widget) =>
+              widget is Icon && widget.icon?.fontFamily == 'MaterialIcons',
+        ),
+        findsNothing,
+      );
+      await tester.tap(find.text(stringsOf(tester).actions.archive));
+      await _settle(tester);
+    }
+
+    final ids = [
+      ChatListScreen.demoEntries[6].id,
+      ChatListScreen.demoEntries[7].id,
+    ];
+
+    testWidgets('archived chats make the row; it opens the archive, which '
+        'closes once unarchived, the Undo on the list', (tester) async {
+      await pumpList(tester);
+      expect(find.byType(ChatListArchiveCell), findsNothing);
+      await archive(tester, ids);
+      expect(find.byType(ChatListArchiveCell), findsOneWidget);
+      expect(row(ids.first), findsNothing);
+
+      await tester.tap(find.byType(ChatListArchiveCell));
+      await _settle(tester);
+      expect(find.byKey(ChatListScreen.archiveBackKey), findsOneWidget);
+      expect(row(ids.first), findsOneWidget);
+      expect(row(ids.last), findsOneWidget);
+      expectChromeText(tester, within: find.byType(ChatListScreen).last);
+
+      // Unarchive both: the archive empties and its page closes.
+      await tester.longPress(row(ids.first));
+      await _settle(tester);
+      await tester.tap(row(ids.last));
+      await _settle(tester);
+      await tester.tap(find.byKey(ChatListScreen.actionKey('more')).last);
+      await _settle(tester);
+      expect(chromeIcon(ChromeIconId.unarchive), findsOneWidget);
+      await tester.tap(find.text(stringsOf(tester).actions.unarchive).last);
+      await _settle(tester);
+      expect(find.byKey(ChatListScreen.archiveBackKey), findsNothing);
+      expect(find.byType(ChatListArchiveCell), findsNothing);
+      expect(row(ids.first), findsOneWidget);
+      // The Undo is on the list.
+      expect(
+        find.text(stringsOf(tester).actions.unarchived(2)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('the row\'s menu hides it, noticed and kept on the device', (
+      tester,
+    ) async {
+      await pumpList(tester);
+      await archive(tester, ids);
+      await tester.longPress(find.byType(ChatListArchiveCell));
+      await _settle(tester);
+      final strings = stringsOf(tester).archive;
+      expect(find.text(strings.hide), findsOneWidget);
+      await tester.tap(find.text(strings.hide));
+      await _settle(tester);
+      expect(dependencies.archiveHidden.hidden.value, isTrue);
+      expect(find.text(strings.hidden), findsOneWidget);
+    });
+  });
+}
+
+// A few frames: the list's moves and the surfaces' opens run to their end.
+// Not pumpAndSettle: the connection's status line animates while the
+// account updates.
+Future<void> _settle(WidgetTester tester) async {
+  for (var i = 0; i < 8; i++) {
+    await tester.pump(const Duration(milliseconds: 100));
+  }
+}

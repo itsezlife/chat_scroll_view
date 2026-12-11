@@ -205,6 +205,49 @@ table. The example adds and removes a contact through chrome surfaces.
 
 Migrations are applied by the user, never by an agent.
 
+### The archive (L3, L4)
+
+| Layer | Piece |
+| --- | --- |
+| root | `ChatListArchiveSummary.of(chats)`: the count is the unread archived chats (muted and marked included; research §2.1, MS:2961-3070), no date (DC:4205; `newest` is for an order), the titles joined by ", " until the line passes 150 characters, a chat with unread messages bold (DC:1152-1210), `unread` for "mark all as read" |
+| root | `ChatListArchiveRow` (`pinned`, `hidden`, `shown`; DA:718-720) on `ChatListController.archiveRow`, with `hideArchive`, `pinArchive`, `revealArchive`, `concealArchive`, `addArchiveListener`, and `archiveHidden` at construction; the archive row's swipe (`ChatSwipeForm.hideArchive` / `pinArchive`, chat null) runs them in `commitSwipe` |
+| root | `ChatListArchivePull` (the pull, headless: the finger's share, arming, the release's outcome once per pull) and `ArchivePullPolicy` |
+| chrome_foundation | `ChatListArchiveStrings` (`ChatListStrings.archive`), tokens `archiveAvatarHidden`, `archivePull` `0xFFC6C9CC`, `archivePullArmed` `0xFF229AF0`, `ChromeArchiveTiming`; the pull's arm and disarm play `ChromeHaptics.threshold` (one haptic for "a drag crossed the line its release acts on") |
+| chat_ui | `ChatListArchiveCell(summary:, hidden:)`, `ChatListArchiveAvatar` (the grey circle grows over the hidden blue, 230 ms ease out quint; DC:4944-4966), `ChatListArchivePullCover`; `ChatListView.archivePull`, `archiveMenuLook`, `onMarkArchiveRead`; the row's menu on a long press or secondary click through the chrome menu family |
+| example | `ArchiveHiddenSetting` (d8 a), the archive page (`ChatListScreen(folder: ChatFolder.archive)`), closing when an unarchive empties it (DA:9097-9124) with the Undo on the list below (dart-flutter §10.3, "feedback carried in the result"), the notices (UV:890-912), the header's archive entry where there is no pull |
+
+Pull presets (research §2.2):
+
+| Preset | Arms | Resistance | Past the row | Back |
+| --- | --- | --- | --- | --- |
+| `$Android` | 0.85 of the row, held over 220 ms from 4 into it (DA:4192-4209, PFD:35-39) | `0.45 − 0.25 k` (DA:4143-4156) | a band of 72: `0.2 (1 − o / 72)` (DA:4221-4227) | `max(100, 350 − 120 o / 72)` ms; 250 ms ease out quint otherwise |
+| `$IOS` | 40 into the row, no wait (ChatListControllerNode.swift:2152-2268) | 0.52 (the edge's rubber band at its start) | the platform's overscroll | as Android |
+| `$Web` / `none` | no pull: a hidden archive leaves the list for the host's menu | | | |
+
+`ArchivePullPolicy.forPlatform` picks the web's by its live input and
+width (a touch device at compact width pulls as Android), never the
+desktop's. A fling or a jump from below stops under a hidden row; only a
+drag pulls it, as the reference's list stops at position 1. A hidden row
+that comes or goes (the first archived chat, the archive emptied) shifts
+the list at layout so the rows stay put; a short list gets room below so
+the row can stay above the top.
+
+Archive notes (deviations):
+
+- **Mention style.** The reference's archive row sets its mention count
+  to 0 (DC:3334-3338), so its "mention style when mentions outnumber"
+  (DC:2149-2165) never fires; summing mentions into the count would count
+  a chat twice. Here the count stays the unread chats and takes the
+  mention style when every unread archived chat has an unread mention.
+- **Glyphs for Lottie.** The pull's arrow is one filled outline turning
+  180°; the avatar is the Lucide archive glyph over the growing grey
+  circle; the release's "out" is a 250 ms fade of the cover. The menu's
+  "Hide above the list" uses `moveUp`, "Pin in the list" `pin`.
+- **One settle owner.** The archive page shares the main list's local
+  changes and action log; only the main list follows the log's answers.
+- **Demo seed.** The demo still starts with no archived chat; the row
+  shows once one is archived (spec §9's three archived chats are left).
+
 ### Deliberate deviations
 
 - **RTL** (d4): the swipe mirrors (from the end edge, the reveal at the

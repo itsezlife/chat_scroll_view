@@ -440,6 +440,17 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
       },
       muteForever: 'Выключить',
     ),
+    archive: const ChatListArchiveStrings(
+      markAllAsRead: 'Прочитать все',
+      hide: 'Скрыть над списком',
+      pin: 'Закрепить в списке',
+      hidden: 'Архив скрыт.',
+      hiddenHint: 'Потяните вниз, чтобы увидеть архив.',
+      hiddenInMenu: 'Архив можно открыть из меню.',
+      pinned: 'Архив закреплён.',
+      pullDown: 'Потяните вниз для архива',
+      release: 'Отпустите для архива',
+    ),
   ),
   presence: PresenceStrings(
     typing: _acting('печатает'),

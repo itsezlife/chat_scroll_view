@@ -286,6 +286,8 @@ import 'features/chat/wallpaper/downloaded_pattern_test.dart'
     as downloaded_pattern_test;
 import 'features/chat/widgets/link_url_dialog_test.dart'
     as widgets_link_url_dialog_test;
+import 'features/chat_list/chat_list_archive_screen_test.dart'
+    as chat_list_archive_screen_test;
 import 'features/chat_list/chat_list_commands_screen_test.dart'
     as chat_list_commands_screen_test;
 import 'features/chat_list/chat_list_preview_screen_test.dart'
@@ -413,6 +415,10 @@ void main() {
   group('widgets/chat_list_held_open_test.dart', chat_list_held_open_test.main);
   group('widgets/chat_preview_expand_test.dart', chat_preview_expand_test.main);
   group('widgets/chat_preview_screen_test.dart', chat_preview_screen_test.main);
+  group(
+    'features/chat_list/chat_list_archive_screen_test.dart',
+    chat_list_archive_screen_test.main,
+  );
   group(
     'features/chat_list/chat_list_commands_screen_test.dart',
     chat_list_commands_screen_test.main,

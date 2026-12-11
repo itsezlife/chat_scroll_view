@@ -37,6 +37,23 @@ void main() {
     expect(ringed, isNot(day));
   });
 
+  test('the archive: hidden blue avatar, the pull grey then blue', () {
+    final day = ChatListTokens.android;
+    expect(day.archiveAvatarHidden, const Color(0xFF229AF0));
+    expect(day.archivePull, const Color(0xFFC6C9CC));
+    expect(day.archivePullArmed, const Color(0xFF229AF0));
+
+    const dark = ChromePalette.dark();
+    final night = ChatListTokens.fromPalette(dark);
+    expect(night.archivePullArmed, dark.accent);
+    expect(night.archivePull, dark.iconIdle);
+    expect(day.copyWith(archivePull: const Color(0xFF010203)), isNot(day));
+    expect(
+      ChatListTokens.lerp(day, night, 1).archivePullArmed,
+      night.archivePullArmed,
+    );
+  });
+
   test('the reaction mark: red, the muted badges grey in a muted chat', () {
     final day = ChatListTokens.android;
     expect(day.reaction, const Color(0xFFEB5E5E));

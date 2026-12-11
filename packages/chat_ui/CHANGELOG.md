@@ -2,6 +2,23 @@
 
 ## [Unreleased]
 
+- The archive row follows `ChatListArchiveSummary`: it counts unread
+  archived chats (grey, or in the mention style), shows no date, and bolds
+  the unread chats' titles. `ChatListArchiveCell` takes the `summary` in
+  place of the chats and moved to its own file; its avatar
+  (`ChatListArchiveAvatar`) is blue while the archive is hidden, under a
+  grey circle that grows over it while pinned. Existing code that passed
+  `chats:` or `dateText:` builds it from `ChatListArchiveSummary.of`.
+- `ChatListView`: a long press (or a secondary click) on the archive row
+  opens its menu (`archiveMenuLook`, glass by default), felt once: "Mark
+  all as read" (`onMarkArchiveRead`) and "Hide above the list" / "Pin in
+  the list". A hidden archive stays above the list's top where
+  `archivePull` pulls: the list starts under it, flings and scrolls to the
+  top stop under it, and a pull into it follows the finger by the pull's
+  share under `ChatListArchivePullCover` (grey, then a blue circle and the
+  arrow turned once armed, "Swipe down for archive" / "Release for
+  archive"); released armed, the row is revealed, and scrolled fully away
+  it is hidden again. With no pull a hidden archive leaves the list.
 - The chat list row's badges are a `ChatListBadgeStrip`. From the end:
   the unread count as a `ChromeCounterBadge` rolling under the row's
   motion, the "@" as the blue mention mark with no pill (muted or not),
