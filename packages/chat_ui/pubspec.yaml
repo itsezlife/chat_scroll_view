@@ -60,6 +60,8 @@ dependencies:
       ref: a881fd85eb34e28e72164039a3ee110279c52bce
 
 dev_dependencies:
+  # The notice banner's controller times its banners on fake time.
+  fake_async: ^1.3.3
   flutter_test:
     sdk: flutter
   # Golden baselines are the CI runner's: compared and regenerated there only.

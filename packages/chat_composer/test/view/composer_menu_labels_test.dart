@@ -201,6 +201,7 @@ void main() {
         connection: russian.connection,
         chatList: russian.chatList,
         presence: russian.presence,
+        notification: russian.notification,
         semantics: russian.semantics,
       );
       await MenuRig.show(tester, size: const Size(900, 700), strings: strings);

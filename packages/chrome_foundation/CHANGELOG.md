@@ -6,6 +6,18 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (notifications)
+
+- `NotificationStrings` (`ChromeStrings.notification`,
+  `ChromeStringsScope.notificationOf`): a notice's words when its preview
+  is hidden, the reply action, the summary over several chats, a group's
+  sender forms, the channel names and the in-app banner's spoken hint;
+  English and Russian in the presets. `ChromeStrings` takes a thirteenth
+  required group: a host building its own `ChromeStrings` adds
+  `notification`.
+- `ChromeNoticeBannerTiming`: the in-app notice banner's slide (400 ms,
+  ease in and out, both ways) and settle back (300 ms).
+
 ### Added (presence)
 
 - `PresenceStrings` (`ChromeStrings.presence`,
