@@ -109,6 +109,15 @@ final class ChatListFilterTabActions {
 /// [ChromeFilterTabsTiming.visibility] (alpha, and a scale from
 /// [ChromeFilterTabsTiming.hiddenScale]), and takes no room once gone.
 ///
+/// ## Over the rows
+///
+/// The rows scroll under the strip. Behind the pill it lays the list's
+/// background as a fade ([ChatListTokens.background]): [fadeSolidAlpha]
+/// from the strip's top down [fadeSolid], then falling to nothing over
+/// [fadeHeight], so a row under the strip is not read above or beside the
+/// pill and the pill's glass still sees the rows through its lower half.
+/// The fade comes and goes with the strip.
+///
 /// Wants a `ChromeThemeScope`, a `ChromeStringsScope` and a
 /// `ChromeTextRoot` above it.
 class ChatListFilterTabs extends StatefulWidget {
@@ -127,6 +136,19 @@ class ChatListFilterTabs extends StatefulWidget {
 
   /// The strip's height.
   static const double height = 50;
+
+  /// How far down the strip the fade behind the pill holds whole.
+  static const double fadeSolid = 7;
+
+  /// How far under [fadeSolid] the fade falls to nothing.
+  static const double fadeHeight = 36;
+
+  /// The fade's alpha where it holds whole (about 91 %); it falls through
+  /// 0xC0 and 0x90 to none, evenly.
+  static const int fadeSolidAlpha = 0xE8;
+
+  /// The key of the fade behind the pill, for a test to find.
+  static const Key fadeKey = ValueKey<String>('chat-list-filter-tabs-fade');
 
   /// How far the glass pill is inset in the strip, every side: the pill
   /// stands [sideMargin] + [pillInset] from the screen's sides.
@@ -687,9 +709,30 @@ class _ChatListFilterTabsState extends State<ChatListFilterTabs>
         if (_shown.value == 0) return const SizedBox.shrink();
         return SizedBox(
           height: ChatListFilterTabs.height,
-          child: Transform.scale(
-            scale: lerpDouble(ChromeFilterTabsTiming.hiddenScale, 1, t),
-            child: Opacity(opacity: t, child: child),
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Positioned(
+                top: 0,
+                left: 0,
+                right: 0,
+                height:
+                    ChatListFilterTabs.fadeSolid +
+                    ChatListFilterTabs.fadeHeight,
+                child: IgnorePointer(
+                  child: Opacity(
+                    opacity: t,
+                    child: _TabsFade(color: tokens.background),
+                  ),
+                ),
+              ),
+              Positioned.fill(
+                child: Transform.scale(
+                  scale: lerpDouble(ChromeFilterTabsTiming.hiddenScale, 1, t),
+                  child: Opacity(opacity: t, child: child),
+                ),
+              ),
+            ],
           ),
         );
       },
@@ -1141,3 +1184,43 @@ bool _isFilter(ChatListScope scope) => switch (scope) {
   ChatListScope$Filter() => true,
   ChatListScope$Folder() => false,
 };
+
+// The list's background behind the pill: whole down the fade's solid part,
+// then falling to nothing.
+final class _TabsFade extends StatelessWidget {
+  const _TabsFade({required this.color});
+
+  final Color color;
+
+  Color _at(int alpha) => color.withValues(alpha: color.a * alpha / 0xFF);
+
+  @override
+  Widget build(BuildContext context) {
+    const whole = ChatListFilterTabs.fadeSolid;
+    const all = whole + ChatListFilterTabs.fadeHeight;
+    const step = ChatListFilterTabs.fadeHeight / 3;
+    return DecoratedBox(
+      key: ChatListFilterTabs.fadeKey,
+      decoration: BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [
+            _at(ChatListFilterTabs.fadeSolidAlpha),
+            _at(ChatListFilterTabs.fadeSolidAlpha),
+            _at(0xC0),
+            _at(0x90),
+            _at(0),
+          ],
+          stops: const [
+            0,
+            whole / all,
+            (whole + step) / all,
+            (whole + step * 2) / all,
+            1,
+          ],
+        ),
+      ),
+    );
+  }
+}

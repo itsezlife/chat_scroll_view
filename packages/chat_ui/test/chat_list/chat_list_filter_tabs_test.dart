@@ -1,3 +1,6 @@
+import 'dart:math' as math;
+import 'dart:ui' show ImageByteFormat;
+
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view/testing.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -5,6 +8,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:swipe_pager/swipe_pager.dart';
@@ -233,6 +237,135 @@ void main() {
         ),
       );
     });
+  });
+
+  group('over the rows', () {
+    // The list scrolled under the strip, its first row (a pinned archive
+    // row, or a chat) reaching up behind the pill; the strip as painted.
+    Future<(ByteData, int, Color, Rect)> paintOver(
+      WidgetTester tester, {
+      required bool archive,
+    }) async {
+      final commands = FakeChatListCommands([
+        for (var n = 1; n <= 12; n++) chat(n, ago: n),
+        if (archive) chat(30, title: 'Old news', folder: ChatFolder.archive),
+      ], filters: _filters());
+      final pages = ChatListPages(
+        create: (scope) =>
+            ChatListController(scope: scope, onOpenArchive: () {}),
+        filters: commands.data.filters,
+      );
+      final pager = SwipePagerController();
+      addTearDown(() {
+        pages.dispose();
+        pager.dispose();
+        commands.data.dispose();
+      });
+      commands.data.addFiltersListener(pages.showFilters);
+      const boundary = Key('painted');
+      await tester.pumpWidget(
+        _host(
+          RepaintBoundary(
+            key: boundary,
+            child: Stack(
+              children: [
+                Positioned.fill(
+                  child: ChatListView(
+                    dataSource: commands.data,
+                    controller: pages.controller,
+                    now: () => chatListNow,
+                    padding: const EdgeInsets.only(
+                      top: ChatListFilterTabs.height,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  top: 0,
+                  left: 0,
+                  right: 0,
+                  child: ChatListFilterTabs(
+                    pages: pages,
+                    pager: pager,
+                    dataSource: commands.data,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await commands.data.load();
+      await tester.pumpAndSettle();
+      // The rows scrolled up: the first one's top past the strip's top.
+      pages.controller.jumpTo(ChatListFilterTabs.height + 10);
+      await tester.pumpAndSettle();
+      final first = archive
+          ? find.byType(ChatListArchiveCell)
+          : find.byKey(ValueKey<Object>(chatId(1)));
+      final rect = tester.getRect(first);
+      final render = tester.renderObject<RenderRepaintBoundary>(
+        find.byKey(boundary),
+      );
+      final image = await tester.runAsync(render.toImage);
+      final bytes = await tester.runAsync(
+        () => image!.toByteData(format: ImageByteFormat.rawRgba),
+      );
+      final background = ChromeThemeScope.chatListOf(
+        tester.element(find.byType(ChatListView)),
+      ).background;
+      final width = image!.width;
+      image.dispose();
+      return (bytes!, width, background, rect);
+    }
+
+    // The largest channel distance from the background over [area].
+    int farthest((ByteData, int, Color, Rect) painted, Rect area) {
+      final (bytes, width, background, _) = painted;
+      final want = [
+        (background.r * 255).round(),
+        (background.g * 255).round(),
+        (background.b * 255).round(),
+      ];
+      var most = 0;
+      for (var y = area.top.ceil(); y < area.bottom.floor(); y++) {
+        for (var x = area.left.ceil(); x < area.right.floor(); x++) {
+          final at = (y * width + x) * 4;
+          for (var c = 0; c < 3; c++) {
+            most = math.max(most, (bytes.getUint8(at + c) - want[c]).abs());
+          }
+        }
+      }
+      return most;
+    }
+
+    for (final archive in [true, false]) {
+      testWidgets('${archive ? 'a pinned archive row' : 'a row'} scrolled '
+          'up: nothing of it read above or beside the pill', (tester) async {
+        final painted = await paintOver(tester, archive: archive);
+        final (_, _, _, row) = painted;
+        // The row is there, behind the whole strip.
+        expect(row.top, lessThan(0));
+        expect(row.bottom, greaterThan(ChatListFilterTabs.height));
+        expect(find.byKey(ChatListFilterTabs.fadeKey), findsOneWidget);
+        const inset =
+            ChatListFilterTabs.sideMargin + ChatListFilterTabs.pillInset;
+        // Above the pill: the list's background, all but whole.
+        expect(
+          farthest(
+            painted,
+            const Rect.fromLTWH(0, 0, _width, ChatListFilterTabs.pillInset),
+          ),
+          lessThanOrEqualTo(26),
+        );
+        // Beside the pill's upper half: mostly the background.
+        for (final side in [
+          const Rect.fromLTWH(0, 0, inset - 1, 20),
+          const Rect.fromLTWH(_width - inset + 1, 0, inset - 1, 20),
+        ]) {
+          expect(farthest(painted, side), lessThanOrEqualTo(70));
+        }
+      });
+    }
   });
 
   group('a tap', () {

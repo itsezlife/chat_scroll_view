@@ -641,6 +641,143 @@ void main() {
       expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
     });
 
+    // A pull past the line, then the same finger flung back up: [moves]
+    // of [by] a frame apart, lifted moving.
+    Future<void> pullThenFlingUp(
+      WidgetTester tester, {
+      required int moves,
+      double by = 45,
+      bool hold = true,
+      Duration step = const Duration(milliseconds: 16),
+      List<double>? offsets,
+    }) async {
+      // The moves carry their times, so the lift has the finger's speed.
+      var at = Duration.zero;
+      const frame = Duration(milliseconds: 16);
+      final finger = await tester.startGesture(const Offset(200, 300));
+      // Held: a slow pull armed past the line; quick: a flick deep into
+      // the band, under the pull's wait.
+      final down = hold ? frame : const Duration(milliseconds: 10);
+      for (var i = 0; i < (hold ? 20 : 12); i++) {
+        at += down;
+        await finger.moveBy(Offset(0, hold ? 15 : 60), timeStamp: at);
+        await tester.pump(down);
+      }
+      if (hold) {
+        at += const Duration(milliseconds: 300);
+        await tester.pump(const Duration(milliseconds: 300));
+        await finger.moveBy(const Offset(0, 1), timeStamp: at);
+        await tester.pump();
+      } else {
+        // A beat at the turn: the lift's speed is the way back's alone.
+        const turn = Duration(milliseconds: 45);
+        at += turn;
+        await tester.pump(turn);
+      }
+      for (var i = 0; i < moves; i++) {
+        at += step;
+        await finger.moveBy(Offset(0, -by), timeStamp: at);
+        await tester.pump(step);
+      }
+      await finger.up(timeStamp: at);
+      for (var i = 0; i < 90; i++) {
+        await tester.pump(const Duration(milliseconds: 16));
+        offsets?.add(offsetOf(tester));
+      }
+      await tester.pumpAndSettle();
+    }
+
+    // Every frame moved on toward the end (no stall, no way back) and no
+    // frame jumped past the fling's own pace.
+    void expectFlungOn(List<double> offsets) {
+      for (var i = 1; i < offsets.length; i++) {
+        expect(offsets[i], greaterThanOrEqualTo(offsets[i - 1] - 0.01));
+        expect(offsets[i] - offsets[i - 1], lessThan(200));
+      }
+    }
+
+    testWidgets('a pull turned back under the line and flung up, the row '
+        'still out: the list flings on, never back to the row', (tester) async {
+      final rig = await pumpList(
+        tester,
+        hidden: true,
+        padding: const EdgeInsets.only(top: 120),
+        collapseExtent: 48,
+      );
+      final top = extentOf(tester);
+      final offsets = <double>[];
+      await pullThenFlingUp(tester, moves: 2, by: 30, offsets: offsets);
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      expect(find.byType(ChatListArchivePullCover), findsNothing);
+      // The fling carried the list well past the row and its header.
+      expect(offsetOf(tester), greaterThan(top + 48 + 100));
+      expectFlungOn(offsets);
+    });
+
+    testWidgets('a quick pull into the band, flung back up at once: the '
+        'band goes as the list flings on', (tester) async {
+      final rig = await pumpList(
+        tester,
+        hidden: true,
+        padding: const EdgeInsets.only(top: 120),
+        collapseExtent: 48,
+      );
+      final top = extentOf(tester);
+      final offsets = <double>[];
+      await pullThenFlingUp(
+        tester,
+        moves: 4,
+        by: 7,
+        hold: false,
+        step: const Duration(milliseconds: 2),
+        offsets: offsets,
+      );
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      expect(find.byType(ChatListArchivePullCover), findsNothing);
+      expect(offsetOf(tester), greaterThan(top));
+      expectFlungOn(offsets);
+    });
+
+    testWidgets('a pull turned back past the row and flung up: the list '
+        'flings on, the header stays collapsed', (tester) async {
+      final scrolled = <double>[];
+      final rig = await pumpList(
+        tester,
+        hidden: true,
+        padding: const EdgeInsets.only(top: 120),
+        onScrolled: scrolled.add,
+        collapseExtent: 48,
+      );
+      final top = extentOf(tester);
+      final offsets = <double>[];
+      await pullThenFlingUp(tester, moves: 8, offsets: offsets);
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      expect(offsetOf(tester), greaterThan(top + 48 + 100));
+      for (var i = 1; i < offsets.length; i++) {
+        expect(offsets[i], greaterThanOrEqualTo(offsets[i - 1] - 0.01));
+      }
+      expect(scrolled.last, greaterThan(48));
+    });
+
+    testWidgets('a pull turned back slowly and lifted at rest: under the '
+        'row, as before', (tester) async {
+      final rig = await pumpList(tester, hidden: true);
+      final finger = await tester.startGesture(const Offset(200, 300));
+      for (var i = 0; i < 20; i++) {
+        await finger.moveBy(const Offset(0, 15));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      for (var i = 0; i < 10; i++) {
+        await finger.moveBy(const Offset(0, -5));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      await tester.pump(const Duration(milliseconds: 200));
+      await finger.up();
+      await tester.pumpAndSettle();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      expect(offsetOf(tester), closeTo(extentOf(tester), 0.5));
+    });
+
     testWidgets('a fling toward the top never pulls the row', (tester) async {
       final rig = await pumpList(tester, hidden: true);
       rig.controller.jumpTo(400);
