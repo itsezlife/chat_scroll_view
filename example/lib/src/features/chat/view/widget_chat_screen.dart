@@ -1643,6 +1643,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       CachedChatId(widget.chatId),
       ChatListLocalChange.readUpTo(upTo, read: read),
     );
+    // The read's notifications go at once too, not when the server's read
+    // comes back.
+    widget.dependencies.notifications?.notifications.readHere(
+      CachedChatId(widget.chatId),
+      upTo,
+    );
   }
 
   // The server ids of the incoming messages among the rows after [from] up

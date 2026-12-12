@@ -71,7 +71,7 @@ enum NotificationOp implements DiagnosticOp {
 /// | any | m in C open and visible | not shown; [NoticeAlert.inChat] when the policy and settings let it |
 /// | any | m silent, or brought by a catch-up | posted with [NoticeAlert.none] |
 /// | any | m edited | nothing: a shown notice keeps its words |
-/// | C shown | read of C up to x (here or elsewhere) | after [NotificationPolicy.readDebounce], notices ≤ x go; C re-posted or removed |
+/// | C shown | read of C up to x (here, told by [readHere] at once, or elsewhere) | after [NotificationPolicy.readDebounce], notices ≤ x go; C re-posted or removed |
 /// | C shown | messages of C deleted | they go; C re-posted or removed |
 /// | C shown | C muted, removed, or its kind turned off | C removed |
 /// | C shown | C becomes visible | nothing: its notices go as its messages are read (the open chat reads what it shows) |
@@ -281,6 +281,16 @@ final class MessageNotifications {
       }
     }
     _publish(arrivals: quiet ? const [] : arrivals);
+  }
+
+  /// The user read [chat] up to [maxId] (a server message id) on this
+  /// device: its notices up to it go now, before the read comes back
+  /// through the sync, after the policy's [NotificationPolicy.readDebounce]
+  /// as any read.
+  void readHere(CachedChatId chat, int maxId) {
+    if (_$disposed) return;
+    _read(chat, maxId);
+    if (policy.readDebounce == Duration.zero) _publish();
   }
 
   /// Takes every notification away and forgets every notice (sign-out).

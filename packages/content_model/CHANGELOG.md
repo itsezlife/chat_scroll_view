@@ -6,6 +6,8 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `MessageNotifications.readHere`: a read on this device takes its notices at once (after the policy's read debounce), before the read comes back through the sync.
+
 - `ChatEventCategory.chatList`: the chat list's archive pull and the
   archive row's state changes, as offsets and states.
 - Chat filters (`src/sync/chat_filter.dart`): `ChatFilterId`,
