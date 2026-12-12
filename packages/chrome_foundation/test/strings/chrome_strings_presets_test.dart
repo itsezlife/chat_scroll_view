@@ -331,4 +331,22 @@ void main() {
       expect(r.membersOnline(21, 2), '21 участник, 2 в сети');
     });
   });
+
+  group('notifications', () {
+    test("the summary follows each language's plural", () {
+      final e = ChromeStringsPresets.english.notification;
+      expect(e.summary(1, 1), '1 new message from 1 chat');
+      expect(e.summary(5, 2), '5 new messages from 2 chats');
+      final r = ChromeStringsPresets.russian.notification;
+      expect(r.summary(1, 1), '1 новое сообщение из 1 чата');
+      expect(r.summary(3, 2), '3 новых сообщения из 2 чатов');
+      expect(r.summary(11, 21), '11 новых сообщений из 21 чата');
+    });
+
+    test('a group names its sender', () {
+      final e = ChromeStringsPresets.english.notification;
+      expect(e.senderInChat('Anna', 'Team'), 'Anna @ Team');
+      expect(e.senderLine('Anna', 'hi'), 'Anna: hi');
+    });
+  });
 }

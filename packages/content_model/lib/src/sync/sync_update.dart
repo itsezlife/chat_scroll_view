@@ -1,4 +1,5 @@
 import 'package:content_model/src/data/message_cache.dart';
+import 'package:content_model/src/notifications/notification_settings.dart';
 import 'package:content_model/src/sync/chat_filter.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
 import 'package:content_model/src/sync/message_preview.dart';
@@ -90,6 +91,11 @@ sealed class SyncUpdate {
   /// (it is small), after any change of one (made, edited, deleted,
   /// reordered, a chat pinned in one).
   const factory SyncUpdate.filters(ChatFilters filters) = SyncUpdate$Filters;
+
+  /// The account's notification settings are now [settings] (changed on
+  /// some device, or reset).
+  const factory SyncUpdate.notifySettings(AccountNotifySettings settings) =
+      SyncUpdate$NotifySettings;
 
   /// A change of a [kind] this build does not know.
   const factory SyncUpdate.unknown(String kind) = SyncUpdate$Unknown;
@@ -424,6 +430,25 @@ final class SyncUpdate$Filters extends SyncUpdate {
 
   @override
   String toString() => 'SyncUpdate.filters(${filters.length})';
+}
+
+/// [SyncUpdate.notifySettings].
+final class SyncUpdate$NotifySettings extends SyncUpdate {
+  /// See [SyncUpdate.notifySettings].
+  const SyncUpdate$NotifySettings(this.settings) : super._();
+
+  /// The settings now, every kind.
+  final AccountNotifySettings settings;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SyncUpdate$NotifySettings && other.settings == settings;
+
+  @override
+  int get hashCode => settings.hashCode;
+
+  @override
+  String toString() => 'SyncUpdate.notifySettings';
 }
 
 /// [SyncUpdate.unknown].

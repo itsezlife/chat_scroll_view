@@ -6,7 +6,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_
 import 'package:chat_ui/chat_ui.dart' show StatusLineMotion;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
-    show ConnectionGrace, PresencePolicy, SyncPolicy;
+    show ConnectionGrace, NotificationPolicy, PresencePolicy, SyncPolicy;
 import 'package:flutter/foundation.dart';
 import 'package:message_media/message_media.dart' show MediaItemAction;
 import 'package:panel_shell/panel_shell.dart';
@@ -147,6 +147,10 @@ sealed class AppPlatformPolicy {
   /// Whether losing focus counts as leaving for presence: a desktop app
   /// and a browser go offline on blur, a phone on leaving the screen.
   bool get presenceBlurHides;
+
+  /// The message notifications' rules: the platform's own preset (a
+  /// browser always the web's, whatever its width or input).
+  NotificationPolicy get notificationPolicy;
 }
 
 /// A phone: a pack sheet is a bottom sheet, removals are done behind Undo
@@ -209,6 +213,10 @@ final class AppPlatformPolicy$Mobile extends AppPlatformPolicy {
 
   @override
   bool get presenceBlurHides => false;
+
+  @override
+  NotificationPolicy get notificationPolicy =>
+      android ? NotificationPolicy.android : NotificationPolicy.ios;
 
   @override
   StatusLineMotion get statusLineMotion =>
@@ -295,6 +303,10 @@ final class AppPlatformPolicy$Desktop extends AppPlatformPolicy {
 
   @override
   bool get presenceBlurHides => true;
+
+  @override
+  NotificationPolicy get notificationPolicy =>
+      web ? NotificationPolicy.web : NotificationPolicy.desktop;
 
   @override
   StatusLineMotion get statusLineMotion => StatusLineMotion.android;

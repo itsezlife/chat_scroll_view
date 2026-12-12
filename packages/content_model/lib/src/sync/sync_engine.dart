@@ -599,6 +599,7 @@ final class SyncEngine
             SyncUpdate$ReadOutbox() ||
             SyncUpdate$PinnedOrder() ||
             SyncUpdate$Draft() ||
+            SyncUpdate$NotifySettings() ||
             SyncUpdate$Unknown():
           break;
         case SyncUpdate$Filters(filters: final next):
@@ -765,6 +766,7 @@ final class SyncEngine
             SyncUpdate$PinnedOrder() ||
             SyncUpdate$Draft() ||
             SyncUpdate$Filters() ||
+            SyncUpdate$NotifySettings() ||
             SyncUpdate$Unknown():
           break;
       }

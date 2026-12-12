@@ -5,7 +5,8 @@
 -- Roles anon / authenticated / service_role, auth.users, auth.uid() read
 -- from the request's JWT claims (a test sets request.jwt.claims), the
 -- extensions schema, the supabase_realtime publication, the realtime
--- schema's broadcast table and functions, and Supabase's
+-- schema's broadcast table and functions, pg_net's request queue and
+-- net.http_post, Vault's create_secret and decrypted_secrets, and Supabase's
 -- default grants (every table and function in public granted to the API
 -- roles; row level security is what keeps rows apart).
 
@@ -121,3 +122,65 @@ $$;
 grant usage on schema realtime to anon, authenticated, service_role;
 grant select, insert on realtime.messages to anon, authenticated, service_role;
 grant execute on all functions in schema realtime to anon, authenticated, service_role;
+
+-- pg_net, as the extension has it: net.http_post queues a request in
+-- net.http_request_queue and answers its id; a background worker sends it
+-- after commit (none here: tests read the queue).
+create schema if not exists net;
+
+create table if not exists net.http_request_queue (
+  id bigserial primary key,
+  method text not null,
+  url text not null,
+  headers jsonb not null,
+  body bytea,
+  timeout_milliseconds int4 not null
+);
+
+create or replace function net.http_post(
+  url text,
+  body jsonb default '{}'::jsonb,
+  params jsonb default '{}'::jsonb,
+  headers jsonb default '{"Content-Type": "application/json"}'::jsonb,
+  timeout_milliseconds int4 default 5000
+)
+returns bigint
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into net.http_request_queue (method, url, headers, body, timeout_milliseconds)
+  values ('POST', url, headers, convert_to(body::text, 'UTF8'), timeout_milliseconds)
+  returning id;
+$$;
+
+-- Vault, as Supabase has it: vault.create_secret stores a named secret and
+-- vault.decrypted_secrets shows it decrypted (kept in the clear here).
+create schema if not exists vault;
+
+create table if not exists vault.secrets (
+  id uuid primary key default gen_random_uuid(),
+  name text unique,
+  description text not null default '',
+  secret text not null
+);
+
+create or replace view vault.decrypted_secrets as
+  select s.id, s.name, s.description, s.secret, s.secret as decrypted_secret
+  from vault.secrets s;
+
+create or replace function vault.create_secret(
+  new_secret text,
+  new_name text default null,
+  new_description text default '',
+  new_key_id uuid default null
+)
+returns uuid
+language sql
+security definer
+set search_path = ''
+as $$
+  insert into vault.secrets (name, description, secret)
+  values (new_name, new_description, new_secret)
+  returning id;
+$$;

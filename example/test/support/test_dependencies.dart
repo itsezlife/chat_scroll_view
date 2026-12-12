@@ -6,8 +6,9 @@ import 'package:chat_scroll_view_example/src/feature/initialization/initializati
 import 'package:chat_scroll_view_example/src/feature/initialization/initialize_dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/platform_notifications.dart';
 import 'package:content_model/content_model.dart'
-    show KeyValueStore, RichClipboard;
+    show KeyValueStore, NoticeStrings, NotificationPolicy, RichClipboard;
 import 'package:content_model/testing.dart';
 import 'package:emoji_data/emoji_data.dart';
 import 'package:flutter/foundation.dart';
@@ -20,6 +21,7 @@ import 'package:mpx/testing.dart' show FakeDeviceSignals;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
 import 'package:mpx_library/testing.dart';
+import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 
 /// The environment of a test: nothing on disk, no process policy touched,
 /// and every platform part a stand-in.
@@ -72,10 +74,13 @@ InitializationEnvironment testEnvironment({
   GlyphCacheStore? glyphCache,
   bool accountSync = false,
   bool presence = false,
+  PlatformNotificationsStarter notifications = _fakeNotifications,
   Future<void> Function()? firstFrame,
 }) => InitializationEnvironment(
   accountSync: accountSync,
   presence: presence,
+  // No plugin channel: a fake sink records what the model draws.
+  notifications: notifications,
   // No frame of the app is pumped: the work for after it runs at once,
   // unless a test holds it.
   firstFrame: firstFrame,
@@ -121,9 +126,11 @@ Future<Dependencies> createTestDependencies({
   MediaSaverStarter startSaver = _fakeSaver,
   MediaLibrary? Function()? mediaLibrary,
   bool accountSync = false,
+  PlatformNotificationsStarter notifications = _fakeNotifications,
 }) => $initializeDependencies(
   environment: testEnvironment(
     accountSync: accountSync,
+    notifications: notifications,
     storage: storage,
     loader: loader,
     startLottie: startLottie,
@@ -136,6 +143,13 @@ Future<Dependencies> createTestDependencies({
     mediaLibrary: mediaLibrary,
   ),
 );
+
+PlatformNotifications _fakeNotifications({
+  required NoticeStrings strings,
+  required NotificationPolicy policy,
+  required KeyValueStore store,
+  TransferEnvelope? envelope,
+}) => HeadlessNotifications(FakeNotificationSink());
 
 MediaSaver _fakeSaver({TrackedTransfers? transfers}) =>
     FakeMediaSaver(transfers: transfers);

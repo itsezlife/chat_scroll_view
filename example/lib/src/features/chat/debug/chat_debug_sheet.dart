@@ -22,6 +22,9 @@ abstract final class ChatDebugToolId {
 
   /// A peer's reaction to the user's message (the demo's unread reactions).
   static const String reaction = 'reaction';
+
+  /// The demo notifications' drives.
+  static const String notifications = 'notifications';
 }
 
 /// One tool of a chat's debug sheet: what it is called, what it is for in

@@ -10,7 +10,7 @@ import 'clocks.dart';
 import 'device_lock.dart';
 import 'gates.dart';
 
-const kPackage = 'com.example.chat_scroll_view_example';
+const kPackage = 'dev.itsezlife.chat';
 
 final class Adb {
   const Adb(this.device);

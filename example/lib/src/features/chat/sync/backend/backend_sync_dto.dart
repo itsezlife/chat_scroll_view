@@ -535,6 +535,7 @@ sealed class BackendPayloadDto {
         'draft' => BackendPayloadDto$Draft.fromJson(json),
         'pinned_order' => BackendPayloadDto$PinnedOrder.fromJson(json),
         'filters' => BackendPayloadDto$Filters.fromJson(json),
+        'notify_settings' => BackendPayloadDto$NotifySettings.fromJson(json),
         final String kind => BackendPayloadDto$Unknown(kind),
         final kind => throw FormatException('A log row of kind $kind'),
       };
@@ -705,6 +706,27 @@ final class BackendPayloadDto$Filters extends BackendPayloadDto {
 
   /// The user's filters now, all of them, in order.
   final List<BackendChatFilterDto> filters;
+}
+
+/// `notify_settings`: the account's notification settings per kind of
+/// chat after a change (no chat). The object is kept as the server wrote
+/// it; its codec reads it.
+final class BackendPayloadDto$NotifySettings extends BackendPayloadDto {
+  /// See the fields.
+  const BackendPayloadDto$NotifySettings({required this.settings});
+
+  /// Decodes the payload: `{"settings": {...}}`.
+  factory BackendPayloadDto$NotifySettings.fromJson(
+    Map<String, dynamic> json,
+  ) => switch (json['settings']) {
+    final Map<String, dynamic> settings => BackendPayloadDto$NotifySettings(
+      settings: settings,
+    ),
+    _ => throw const FormatException('A notify_settings without settings'),
+  };
+
+  /// `{direct, group, channel: {muted_until, preview}}`.
+  final Map<String, Object?> settings;
 }
 
 /// A kind this build does not know.

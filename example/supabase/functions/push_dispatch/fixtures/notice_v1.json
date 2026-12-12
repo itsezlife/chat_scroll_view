@@ -1,0 +1,86 @@
+{
+  "about": "Notice wire v1: p = base64(nonce 12 bytes, ciphertext, tag 16 bytes) of AES-256-GCM over the UTF-8 plaintext, no associated data, standard base64 with padding. Opening wire with key gives plaintext; sealing plaintext with key and nonce gives wire.",
+  "key": "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8=",
+  "key_id": "oKGio6Slpqc=",
+  "cases": [
+    {
+      "nonce": "EBESExQVFhcYGRob",
+      "plaintext": "{\"k\":\"msg\",\"pts\":42,\"chat\":7,\"chat_kind\":1,\"chat_title\":\"Team\",\"msg\":105,\"sender\":\"Anna Lee\",\"sender_id\":3,\"avatar\":\"https://example.invalid/a.png\",\"text\":\"Привет 👋 see you at 5\",\"mention\":true,\"silent\":false,\"date\":1800000000}",
+      "notice": {
+        "k": "msg",
+        "pts": 42,
+        "chat": 7,
+        "chat_kind": 1,
+        "chat_title": "Team",
+        "msg": 105,
+        "sender": "Anna Lee",
+        "sender_id": 3,
+        "avatar": "https://example.invalid/a.png",
+        "text": "Привет 👋 see you at 5",
+        "mention": true,
+        "silent": false,
+        "date": 1800000000
+      },
+      "wire": {
+        "v": "1",
+        "kid": "oKGio6Slpqc=",
+        "p": "EBESExQVFhcYGRobBtzzNHPrV8CtVyQ/fw0ace1kfCI5oT/Qk9vYUHJ2N7MxnQhonMgKzUQHvnPp8HJvTMguB4/ue8ieSl9QnrWISWiLWAFzjzsBQaJGm7aljcwfg7DsCPMzGsyVRT3CppBwEmMrxO3DH7NUOv1RDQuz5jS4yhzK142Lxo3hzFDXgHrws6hDWIuvlRbb77eTqGoPwURKcXStrpja9nCvXGo8qxRvX/9eTUAj24KOKhoYEieMS8/MngDVEN6WlDbR+I4lSrUyIdnN64DHZ5UEIXtn/ubQLWIRzyLXDyT6kBOxnPST3mgMfF6BXxYR0N/wrm8sdNSXIfic0ll1yGd/"
+      }
+    },
+    {
+      "nonce": "ERITFBUWFxgZGhsc",
+      "plaintext": "{\"k\":\"msg\",\"pts\":43,\"chat\":9,\"chat_kind\":0,\"chat_title\":\"Bob\",\"msg\":12,\"sender\":\"Bob\",\"sender_id\":4,\"mention\":false,\"silent\":true,\"date\":1800000060}",
+      "notice": {
+        "k": "msg",
+        "pts": 43,
+        "chat": 9,
+        "chat_kind": 0,
+        "chat_title": "Bob",
+        "msg": 12,
+        "sender": "Bob",
+        "sender_id": 4,
+        "mention": false,
+        "silent": true,
+        "date": 1800000060
+      },
+      "wire": {
+        "v": "1",
+        "kid": "oKGio6Slpqc=",
+        "p": "ERITFBUWFxgZGhscsr+HiwcDK0RCwIoGHP5KgzIwmePlW8zvwHb9GMCMKex/7NOHjIZYkda1KbI7h0zbKZx7o8IVD1bxaAgCuWNPcj1kM0GeLDSF3i8vmAIrwwKU0ABM/pBYjYA7liJvo9b5d//6R1E/bj3AtsVNnl0lMqlLFXSJ6P/VxdxGxqDhoWKGeaXrdbobP5+BdJVO3geXzHMEUi7ZTCIycRWEomadKue9Dd4="
+      }
+    },
+    {
+      "nonce": "EhMUFRYXGBkaGxwd",
+      "plaintext": "{\"k\":\"read\",\"pts\":44,\"chat\":7,\"max_id\":105}",
+      "notice": {
+        "k": "read",
+        "pts": 44,
+        "chat": 7,
+        "max_id": 105
+      },
+      "wire": {
+        "v": "1",
+        "kid": "oKGio6Slpqc=",
+        "p": "EhMUFRYXGBkaGxwdAAbFKiL6sSRnynIJKDUW5XgMeBXuejdXr+ZbwXy3cSXiDQlb+xlRsE6wWIVNXnEYuiQMTnFgW07mZts="
+      }
+    },
+    {
+      "nonce": "ExQVFhcYGRobHB0e",
+      "plaintext": "{\"k\":\"del\",\"pts\":45,\"chat\":7,\"ids\":[104,105]}",
+      "notice": {
+        "k": "del",
+        "pts": 45,
+        "chat": 7,
+        "ids": [
+          104,
+          105
+        ]
+      },
+      "wire": {
+        "v": "1",
+        "kid": "oKGio6Slpqc=",
+        "p": "ExQVFhcYGRobHB0eQeZJB+aG1VD2dg/yXiUBkTZy13LHp9rDYyhKcdVBJ/VBIJyRzAKm+yC8s1B8e1CtVO6KsOoCyTqk0cqzHA=="
+      }
+    }
+  ]
+}

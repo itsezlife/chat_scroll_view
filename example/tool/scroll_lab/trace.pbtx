@@ -16,7 +16,7 @@ data_sources {
       atrace_categories: "input"
       atrace_categories: "sched"
       atrace_categories: "freq"
-      atrace_apps: "com.example.chat_scroll_view_example"
+      atrace_apps: "dev.itsezlife.chat"
       buffer_size_kb: 16384
       drain_period_ms: 250
     }

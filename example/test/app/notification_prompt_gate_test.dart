@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/app/notification_prompt.dart';
 import 'package:chat_scroll_view_example/src/app/notification_prompt_gate.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_access.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/testing.dart';
@@ -28,7 +29,7 @@ void main() {
   );
 
   NotificationPrompt prompt() => NotificationPrompt(
-    envelope: envelope,
+    access: EnvelopeNotificationAccess(envelope),
     store: store,
     now: () => DateTime.utc(2026, 11, 29),
   );

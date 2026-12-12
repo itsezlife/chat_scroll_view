@@ -391,3 +391,43 @@ _Avoid_: Keep-alive, ping (those are the transport's)
 **Peer**:
 The other user of a direct chat, carried by its **chat summary**; null for a group, a channel and the saved chat.
 _Avoid_: Partner, recipient, interlocutor
+
+### Message notifications
+
+Decisions: [ADR 058](../adr/058-message-notifications.md).
+
+**Message notice**:
+One incoming message as the device shows it outside its chat: its chat and message id (its key), sender, chat title and kind, its words or none (preview off), date, and whether it mentions the user or is silent. A push's copy and the sync's are the same notice by key.
+_Avoid_: Notification (that is the platform's drawing of a chat's notices), alert, toast
+
+**Chat notices**:
+One chat's **message notices** on show, oldest first: what one platform notification of the chat draws.
+_Avoid_: Notification group, thread
+
+**Notice board**:
+Every chat's notices on show, newest chat first: the projection of the account's unread, not muted, not visible incoming messages that a platform mirrors. It changes as the account changes (a read anywhere, a delete, a mute) and the platform follows it.
+_Avoid_: Notification list, notification queue, inbox
+
+**Alert**:
+What a notice does when it first appears besides being shown: the platform's sound and vibration, the in-app ones, the in-app banner, the open chat's sound, or nothing (a catch-up, a silent message, another chat's update).
+_Avoid_: Notification (that is the drawing), ring, beep
+
+**Notification sink**:
+The seam a platform implements to draw the **notice board**, alert, set the badge and report the user's taps, replies, marks read and swipes. It decides nothing.
+_Avoid_: Notifier, notification service, presenter
+
+**In-app banner**:
+The card a **message notice** of another chat shows at the top of the window while the app is in front, in place of a system notification (the reference phone's look); one at a time, a newer one replaces it.
+_Avoid_: Toast, bulletin (that is the bottom notice of an action), heads-up (that is the platform's)
+
+**Push wake-up**:
+A push that tells a device the account moved (its cursor) and may carry one **message notice**, a read or a delete, sealed for that device. A running app only hands the cursor to the sync; a stopped one shows or dismisses from it.
+_Avoid_: Push notification (the platform's drawing), silent push
+
+**Push device**:
+One install that can be woken by a push: its own id, its push token, and the key its wake-ups are sealed with, registered for the signed-in user.
+_Avoid_: Push token (that is one field), subscription
+
+**Notification settings**:
+Per kind of chat (private, groups, channels) on or off and preview: the account's, on the server, so the push sender obeys them; in-app sound, vibrate and preview, the open chat's sound and what the badge counts: the device's.
+_Avoid_: Notification preferences, mute settings (a chat's mute is its own)

@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/chat_message_cac
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_dto.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_message_preview.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notify_settings_codec.dart';
 import 'package:content_model/content_model.dart';
 
 /// The demo backend's account sync DTOs as the sync domain, for the user
@@ -137,6 +138,8 @@ final class BackendSyncAdapter {
       BackendPayloadDto$Filters(:final filters) => SyncUpdate.filters(
         filtersOf(filters),
       ),
+      BackendPayloadDto$NotifySettings(:final settings) =>
+        SyncUpdate.notifySettings(const NotifySettingsCodec().decode(settings)),
       BackendPayloadDto$Unknown(:final kind) => SyncUpdate.unknown(kind),
     };
   }
