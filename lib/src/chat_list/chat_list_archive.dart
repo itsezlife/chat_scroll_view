@@ -187,11 +187,15 @@ enum ArchivePullOutcome {
 /// the finger over the row and past it. Presets per platform; open fields
 /// for a host's own.
 ///
-/// | Preset | Arms at | Held | Resistance over the row | Past the row |
-/// | --- | --- | --- | --- | --- |
-/// | [$Android] | 0.85 of the row | over 220 ms, from 4 into the row | `0.45 − 0.25 k` (k: the row's shown fraction) | a band of 72: `0.2 (1 − o / 72)` |
-/// | [$IOS] | 40 into the row | no wait | 0.52, the edge's rubber band | the platform's overscroll |
-/// | [$Web], [none] | no pull: a hidden archive is in the host's menu | | | |
+/// | Preset | Arms at | Held to arm | Held by the release | Resistance over the row | Past the row |
+/// | --- | --- | --- | --- | --- | --- |
+/// | [$Android] | 0.85 of the row | over 220 ms | 200 ms | `0.45 − 0.25 k` (k: the row's shown fraction) | a band of 72: `0.2 (1 − o / 72)` |
+/// | [$IOS] | 40 into the row | no wait | no wait | 0.52, the edge's rubber band | the platform's overscroll |
+/// | [$Web], [none] | no pull: a hidden archive is in the host's menu | | | | |
+///
+/// The hold is one clock from the moment the row is [holdFrom] into view,
+/// past the arm line or not; it stops only once the row is under
+/// [holdFrom] again (see [ChatListArchivePull]).
 @immutable
 final class ArchivePullPolicy {
   /// A policy with every number given.
@@ -200,6 +204,7 @@ final class ArchivePullPolicy {
     this.armFraction = 0,
     this.armDistance = 0,
     this.hold = Duration.zero,
+    this.releaseHold = Duration.zero,
     this.holdFrom = 0,
     this.resistance = 1,
     this.resistanceFall = 0,
@@ -207,11 +212,14 @@ final class ArchivePullPolicy {
     this.bandFactor = 0,
   });
 
-  /// Android's pull: armed past 0.85 of the row held over 220 ms.
+  /// Android's pull: armed past 0.85 of the row once the row has shown
+  /// over 220 ms; a release past the line reveals once it has shown
+  /// 200 ms.
   static const ArchivePullPolicy $Android = ArchivePullPolicy(
     pulls: true,
     armFraction: 0.85,
     hold: Duration(milliseconds: 220),
+    releaseHold: Duration(milliseconds: 200),
     holdFrom: 4,
     resistance: 0.45,
     resistanceFall: 0.25,
@@ -263,8 +271,13 @@ final class ArchivePullPolicy {
   /// [armFraction] of the row counts.
   final double armDistance;
 
-  /// How long the pull holds past the arm line before it arms.
+  /// How long the row has shown, past the arm line, before the pull arms
+  /// while the finger is down: strictly over it. Zero arms at the line.
   final Duration hold;
+
+  /// How long the row has shown by the release for a release past the arm
+  /// line to reveal, armed or not. Zero reveals at the line.
+  final Duration releaseHold;
 
   /// How far into the row the hold's clock starts.
   final double holdFrom;
@@ -296,6 +309,7 @@ final class ArchivePullPolicy {
       other.armFraction == armFraction &&
       other.armDistance == armDistance &&
       other.hold == hold &&
+      other.releaseHold == releaseHold &&
       other.holdFrom == holdFrom &&
       other.resistance == resistance &&
       other.resistanceFall == resistanceFall &&
@@ -308,6 +322,7 @@ final class ArchivePullPolicy {
     armFraction,
     armDistance,
     hold,
+    releaseHold,
     holdFrom,
     resistance,
     resistanceFall,
@@ -320,20 +335,29 @@ final class ArchivePullPolicy {
 }
 
 /// One list's archive pull, headless: it takes how far the hidden row is
-/// shown as the finger pulls ([move], [release]) with the time, and gives
-/// how much of the finger the list follows ([followOf]), whether the pull
-/// is [armed], what it felt, and what the release does. No widget: a skin
-/// feeds it from its scroll physics.
+/// shown as the finger pulls ([move], [release]) and as the list moves on
+/// its own ([drift]), with the time, and gives how much of the finger the
+/// list follows ([followOf]), whether the pull is [armed], what it felt,
+/// and what the release does. No widget: a skin feeds it from its scroll
+/// physics.
+///
+/// One clock times the pull: it starts once the row is
+/// [ArchivePullPolicy.holdFrom] into view and stops only once the row is
+/// under that again. A release that sends the row back leaves it running:
+/// a finger that catches the row on its way back pulls on from the first
+/// pull's time, so quick pulls one after another add up.
 ///
 /// | Phase | Trigger | Then |
 /// | --- | --- | --- |
-/// | idle | [move] into the row | pulling; the hold's clock starts once [ArchivePullPolicy.holdFrom] in |
-/// | pulling | [move] past the arm line, held [ArchivePullPolicy.hold] | armed, felt ([ArchivePullFeel.armed]) |
-/// | armed | [move] back over the line | pulling, felt ([ArchivePullFeel.disarmed]); the clock starts again |
-/// | pulling / armed | [move] out of the row | idle, the clock cleared (disarm felt when armed) |
-/// | armed, or past the line held long enough | [release] | [ArchivePullOutcome.reveal]; idle |
-/// | otherwise | [release] | [ArchivePullOutcome.conceal]; idle |
-/// | any | [cancel] | idle, nothing felt |
+/// | idle | [move] into the row | pulling; the clock starts once [ArchivePullPolicy.holdFrom] in (kept when running) |
+/// | pulling | [move] past the arm line, the clock over [ArchivePullPolicy.hold] | armed, felt ([ArchivePullFeel.armed]) |
+/// | armed | [move] back over the line | pulling, felt ([ArchivePullFeel.disarmed]); the clock runs on, so past the line again arms at once |
+/// | pulling / armed | [move] under [ArchivePullPolicy.holdFrom] | the clock stops |
+/// | pulling / armed | [move] out of the row | idle, the clock stopped (disarm felt when armed) |
+/// | armed, or past the line with the clock at [ArchivePullPolicy.releaseHold] | [release] | [ArchivePullOutcome.reveal]; idle, the clock stopped |
+/// | otherwise | [release] | [ArchivePullOutcome.conceal]; idle, the clock running |
+/// | idle | [drift] under [ArchivePullPolicy.holdFrom] | the clock stops |
+/// | any | [cancel] | idle, the clock stopped, nothing felt |
 ///
 /// A release answers once: a second [release] with no pull since is a
 /// conceal (the row is already on its way).
@@ -346,7 +370,8 @@ final class ChatListArchivePull {
 
   bool _$pulling = false;
   bool _$armed = false;
-  Duration? _$holdSince;
+  Duration? _$since;
+  Duration? _$held;
   double _$shown = 0;
   double _$extent = 0;
 
@@ -356,8 +381,12 @@ final class ChatListArchivePull {
   /// Whether released now the pull reveals the row.
   bool get armed => _$armed;
 
-  /// How far the row is shown, as of the last [move].
+  /// How far the row is shown, as of the last [move] or [drift].
   double get shown => _$shown;
+
+  /// How long the clock had run by the last [release]; null when it was
+  /// not running then.
+  Duration? get held => _$held;
 
   /// The finger's share the list follows with the row [shown] of [extent]:
   /// the policy's resistance over the row, its band past the row's top
@@ -373,8 +402,8 @@ final class ChatListArchivePull {
     return (policy.resistance - policy.resistanceFall * k).clamp(0.0, 1.0);
   }
 
-  /// The row is shown [shown] of [extent] at [at]; what it felt, if
-  /// anything.
+  /// The row is shown [shown] of [extent] under the finger at [at]; what
+  /// it felt, if anything.
   ArchivePullFeel? move(double shown, double extent, {required Duration at}) {
     _$shown = shown;
     _$extent = extent;
@@ -384,48 +413,59 @@ final class ChatListArchivePull {
       return was ? ArchivePullFeel.disarmed : null;
     }
     _$pulling = true;
-    final past = shown >= policy.armAt(extent);
-    if (!past) {
-      if (shown >= policy.holdFrom) {
-        _$holdSince ??= at;
-      } else {
-        _$holdSince = null;
-      }
-      if (_$armed) {
-        _$armed = false;
-        // Back under the line: the hold starts over.
-        _$holdSince = shown >= policy.holdFrom ? at : null;
-        return ArchivePullFeel.disarmed;
-      }
-      return null;
+    if (shown < policy.holdFrom) {
+      _$since = null;
+    } else {
+      _$since ??= at;
     }
-    _$holdSince ??= at;
-    if (!_$armed && at - _$holdSince! >= policy.hold) {
-      _$armed = true;
-      return ArchivePullFeel.armed;
-    }
-    return null;
+    final arm =
+        shown >= policy.armAt(extent) && _ran(at, policy.hold, strictly: true);
+    if (arm == _$armed) return null;
+    _$armed = arm;
+    return arm ? ArchivePullFeel.armed : ArchivePullFeel.disarmed;
   }
 
-  /// The finger lifted at [at]: reveal when armed, or past the line and
-  /// held long enough by now; else conceal.
+  /// The list moved with no finger on it (a settle, a fling) and the row
+  /// is shown [shown]: under [ArchivePullPolicy.holdFrom] the clock stops.
+  void drift(double shown) {
+    _$shown = shown;
+    if (shown < policy.holdFrom) _$since = null;
+  }
+
+  /// The finger lifted at [at]: reveal when armed, or past the line with
+  /// the clock at [ArchivePullPolicy.releaseHold] by now; else conceal,
+  /// the clock left running while the row is in view.
   ArchivePullOutcome release({required Duration at}) {
-    if (!_$pulling) return ArchivePullOutcome.conceal;
-    final held = switch (_$holdSince) {
-      final since? => at - since >= policy.hold,
-      null => false,
+    _$held = switch (_$since) {
+      final since? => at - since,
+      null => null,
     };
-    final reveal = _$armed || (held && _$shown >= policy.armAt(_$extent));
-    _reset();
+    if (!_$pulling) return ArchivePullOutcome.conceal;
+    final reveal =
+        _$armed ||
+        (_$shown >= policy.armAt(_$extent) &&
+            _ran(at, policy.releaseHold, strictly: false));
+    _$pulling = false;
+    _$armed = false;
+    if (reveal) _$since = null;
     return reveal ? ArchivePullOutcome.reveal : ArchivePullOutcome.conceal;
   }
 
-  /// Ends the pull with no outcome.
+  /// Ends the pull with no outcome; the clock stops.
   void cancel() => _reset();
+
+  // Whether the clock has run [wait] by [at]; no wait needs no clock.
+  bool _ran(Duration at, Duration wait, {required bool strictly}) {
+    if (wait <= Duration.zero) return true;
+    final since = _$since;
+    if (since == null) return false;
+    final ran = at - since;
+    return strictly ? ran > wait : ran >= wait;
+  }
 
   void _reset() {
     _$pulling = false;
     _$armed = false;
-    _$holdSince = null;
+    _$since = null;
   }
 }

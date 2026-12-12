@@ -1,5 +1,18 @@
 ## Unreleased
 
+### Chat list: the archive pull's clock
+- **CHANGED**: `ChatListArchivePull` times a pull with one clock from the
+  moment the row is `holdFrom` into view; it stops only once the row is
+  under that again. Going back over the arm line no longer restarts it,
+  and a release that sends the row back leaves it running, so a finger
+  that catches the row on its way back pulls on from the first pull's
+  time (quick pulls one after another add up). `drift` feeds the row's
+  share while the list moves with no finger on it; `held` is the clock at
+  the last release.
+- **ADDED**: `ArchivePullPolicy.releaseHold`, the clock a release past the
+  line needs to reveal (200 ms on `$Android`, beside the 220 ms `hold`
+  that arms while the finger is down, now strictly over it).
+
 ### Chat list: folder pages and the tabs' edit mode
 - **ADDED**: `ChatListPages`, the pages of a list that pages between
   folders: "All chats", then each of the user's filters in order
