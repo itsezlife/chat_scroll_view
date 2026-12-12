@@ -345,6 +345,17 @@ void main() {
       });
     });
 
+    test('a read here takes its notices at once, before the sync', () {
+      fakeAsync((async) {
+        final h = _Harness(async, foreground: true)
+          ..arrive(1)
+          ..arrive(2);
+        expect(h.sink.shown, isNotEmpty);
+        h.notifications.readHere(_a, 2);
+        expect(h.sink.shown, isEmpty);
+      });
+    });
+
     test('opening a chat keeps its notices: only reads take them', () {
       fakeAsync((async) {
         final h = _Harness(async, foreground: true)
