@@ -174,6 +174,7 @@ class ChatListView extends StatefulWidget {
     this.swipePolicy,
     this.swipeStyle = ChatListSwipeStyle.$Android,
     this.onScrolled,
+    this.collapseExtent = 0,
     super.key,
   });
 
@@ -254,8 +255,21 @@ class ChatListView extends StatefulWidget {
   /// hidden archive row comes or goes above the rows.
   ///
   /// A host's header that collapses with the rows (a search band, a
-  /// shadow once the rows leave the top) follows it.
+  /// shadow once the rows leave the top) follows it. An offset the list's
+  /// new size corrects (rows went from under a scrolled list) is heard
+  /// after the frame, so the header always agrees with the rows.
   final ValueChanged<double>? onScrolled;
+
+  /// How far the host's header collapses with the rows past the list's
+  /// top ([onScrolled]): a search band's height; 0 for a header that does
+  /// not.
+  ///
+  /// | Case | The list |
+  /// | --- | --- |
+  /// | rows shorter than the screen | room under the last row, so the list still scrolls this far past its top, plus the archive row's height while that row is in the list: the header can always collapse whole |
+  /// | a fling toward the top over a hidden archive row | stops this far under the row: the header stays collapsed; a drag opens it, then pulls |
+  /// | a scroll to the top ([ChatListController.scrollToTop]) | runs to the top: the header opens |
+  final double collapseExtent;
 
   /// Whether the main folder shows the archive row when the archive has
   /// chats and the controller opens it (hidden, only where [archivePull]
@@ -315,6 +329,8 @@ class _ChatListViewState extends State<ChatListView>
     onOutcome: _onPullOutcome,
     onFeel: _onPullFeel,
     scale: (duration) => _speed.scale(duration),
+    collapse: () => widget.collapseExtent,
+    onCorrected: _onCorrected,
   );
   ChromeMotionSpeed _speed = ChromeMotionSpeed.normal;
 
@@ -591,7 +607,7 @@ class _ChatListViewState extends State<ChatListView>
   // The row's state changed: hidden from pinned, the list scrolls it away
   // (where there is no pull, it leaves the list and the rows rise).
   void _onArchive(ChatListArchiveRow row) {
-    _report(ChatListArchivePullOp.rowState, from: _archiveRowWas);
+    _report(ChatListArchivePullOp.rowState, row: _archiveRowWas);
     _archiveRowWas = row;
     final oldItems = _items;
     final t = ChatListMotion.curve.transform(_progress.value);
@@ -646,7 +662,9 @@ class _ChatListViewState extends State<ChatListView>
   void _report(
     ChatListArchivePullOp op, {
     String? outcome,
-    ChatListArchiveRow? from,
+    ChatListArchiveRow? row,
+    double? from,
+    double? to,
   }) {
     final diagnostics = ChatDiagnostics.current;
     if (!diagnostics.isEnabled(ChatEventLevel.debug)) return;
@@ -662,15 +680,22 @@ class _ChatListViewState extends State<ChatListView>
           'outcome': ?outcome,
           'offset': ?offset,
           'extent': _rowExtent,
+          'shown': _archiveScroll.pull.shown,
+          'heldMs': ?_archiveScroll.pull.held?.inMilliseconds,
         },
         ChatListArchivePullOp.pullSettled => {
           'offset': ?offset,
           'row': _controller.archiveRow.name,
         },
         ChatListArchivePullOp.rowState => {
-          'from': ?from?.name,
+          'from': ?row?.name,
           'to': _controller.archiveRow.name,
           'offset': ?offset,
+        },
+        ChatListArchivePullOp.offsetCorrected => {
+          'from': ?from,
+          'to': ?to,
+          'scrolled': ?_scrolled,
         },
       },
     );
@@ -1012,11 +1037,22 @@ class _ChatListViewState extends State<ChatListView>
   void _onTop() {
     // A hidden archive row stays above the top.
     if (!_scroll.hasClients || _scroll.offset <= _top) return;
-    _scroll.animateTo(
-      _top,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOutCubic,
+    _archiveScroll.toTop = true;
+    unawaited(
+      _scroll
+          .animateTo(
+            _top,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() => _archiveScroll.toTop = false),
     );
+  }
+
+  // The list's new size moved its offset with no scroll: logged.
+  void _onCorrected(double from, double to) {
+    if (!mounted) return;
+    _report(ChatListArchivePullOp.offsetCorrected, from: from, to: to);
   }
 
   // How far the rows were last heard scrolled past the top.
@@ -1360,16 +1396,20 @@ class _ChatListViewState extends State<ChatListView>
                 ),
                 if (failed && _data.loaded)
                   SliverToBoxAdapter(child: _RetryRow(onRetry: _data.loadMore)),
-                // Room for a hidden archive row to stay above the top of a
-                // list shorter than the screen.
-                if (_rowHidden)
+                // Room under a list shorter than the screen: it still
+                // scrolls past its top by the archive row (in the list,
+                // pinned or hidden) and the header's collapse, so a hidden
+                // row stays above the top and the header can collapse
+                // whole.
+                if (_keys.isNotEmpty)
                   SliverLayoutBuilder(
                     builder: (context, constraints) => SliverToBoxAdapter(
                       child: SizedBox(
                         height: math.max(
                           0,
                           constraints.viewportMainAxisExtent +
-                              extent -
+                              (_archiveInList ? extent : 0) +
+                              widget.collapseExtent -
                               widget.padding.vertical -
                               _keys.length * extent,
                         ),

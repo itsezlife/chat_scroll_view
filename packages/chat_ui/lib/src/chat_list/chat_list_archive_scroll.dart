@@ -13,8 +13,10 @@ import 'package:flutter/widgets.dart';
 /// row is hidden (its height).
 final class ChatListArchiveScroll {
   /// The scroll of a list whose [hidden] says whether its archive row is in
-  /// the list and hidden, [top] the row's height; a pull that ends calls
-  /// [onOutcome], each feel [onFeel].
+  /// the list and hidden, [top] the row's height, [collapse] how far the
+  /// host's header collapses with the rows; a pull that ends calls
+  /// [onOutcome], each feel [onFeel], an offset the list's new size
+  /// corrected [onCorrected].
   ChatListArchiveScroll({
     required this.pull,
     required this.hidden,
@@ -22,7 +24,12 @@ final class ChatListArchiveScroll {
     required this.onOutcome,
     required this.onFeel,
     required this.scale,
+    this.collapse = _none,
+    this.onCorrected = _ignore,
   });
+
+  static double _none() => 0;
+  static void _ignore(double from, double to) {}
 
   /// The pull's rule.
   final ChatListArchivePull pull;
@@ -42,12 +49,29 @@ final class ChatListArchiveScroll {
   /// The motion speed's scale of a duration.
   final Duration Function(Duration duration) scale;
 
+  /// How far the host's header collapses with the rows past the list's
+  /// top: a fling toward the top over a hidden row stops that far under
+  /// it, the header collapsed.
+  final double Function() collapse;
+
+  /// Hears, after the frame, that the list's new size moved its offset
+  /// [from] [to] with no scroll (rows came or went): the listeners heard
+  /// it too.
+  final void Function(double from, double to) onCorrected;
+
+  /// Whether the list runs to its top on its own (a scroll to the top):
+  /// no fling stop holds it under the header's collapse.
+  bool toTop = false;
+
   // The time a pull holds is the frames': the last frame's stamp, which a
   // test's clock drives too.
   Duration get _now => SchedulerBinding.instance.currentSystemFrameTimeStamp;
 
   /// Whether the finger is pulling the hidden row.
   bool tracking = false;
+
+  /// Whether the finger moves the list: no fling stop holds a drag.
+  bool dragging = false;
 
   /// Whether the list is settling after a pull.
   bool settling = false;
@@ -74,9 +98,13 @@ final class ChatListArchiveScroll {
     return shift;
   }
 
-  /// The list stands at [pixels] while the finger pulls: the pull moves.
+  /// The list stands at [pixels]: while the finger pulls, the pull moves;
+  /// otherwise, over a hidden row, the pull's clock hears the drift.
   void moved(double pixels) {
-    if (!tracking) return;
+    if (!tracking) {
+      if (hidden()) pull.drift(top() - pixels);
+      return;
+    }
     final feel = pull.move(top() - pixels, top(), at: _now);
     armed.value = pull.armed;
     if (feel != null) _later(() => onFeel(feel));
@@ -127,7 +155,12 @@ final class ChatListArchiveScroll {
 /// The list's physics over the platform's while its archive row is hidden:
 /// a pull into the row follows the finger by the pull's share, past the
 /// row's top by its band; a release reveals the row or sends it back; a
-/// fling stops under the hidden row.
+/// fling never pulls.
+///
+/// | From | Fling or jump toward the top | Stops at |
+/// | --- | --- | --- |
+/// | at or under the header's collapse ([ChatListArchiveScroll.collapse] under the row) | not a scroll to the top | the collapse: the header collapsed, the first rows under it |
+/// | between the row and the collapse, or a scroll to the top | any | under the hidden row: the header open |
 final class ChatListArchivePhysics extends ScrollPhysics {
   /// The physics of [scroll] over [parent].
   const ChatListArchivePhysics(this.scroll, {super.parent});
@@ -143,6 +176,7 @@ final class ChatListArchivePhysics extends ScrollPhysics {
 
   @override
   double applyPhysicsToUserOffset(ScrollMetrics position, double offset) {
+    scroll.dragging = true;
     if (!_pulls) return super.applyPhysicsToUserOffset(position, offset);
     final top = scroll.top();
     final pixels = position.pixels;
@@ -169,12 +203,19 @@ final class ChatListArchivePhysics extends ScrollPhysics {
   double applyBoundaryConditions(ScrollMetrics position, double value) {
     if (_pulls) {
       final top = scroll.top();
-      // A fling or a jump from below stops under the hidden row.
-      if (!scroll.tracking &&
-          !scroll.settling &&
-          position.pixels >= top &&
-          value < top) {
-        return value - top;
+      if (!scroll.tracking && !scroll.settling) {
+        // A fling from under the header's collapse stops there: the
+        // header stays collapsed; only a drag opens it and pulls.
+        final collapsed = top + scroll.collapse();
+        if (!scroll.toTop &&
+            !scroll.dragging &&
+            collapsed > top &&
+            position.pixels >= collapsed &&
+            value < collapsed) {
+          return value - collapsed;
+        }
+        // Any other from below stops under the hidden row.
+        if (position.pixels >= top && value < top) return value - top;
       }
       final band = scroll.pull.policy.band;
       if ((scroll.tracking || scroll.settling) &&
@@ -192,6 +233,9 @@ final class ChatListArchivePhysics extends ScrollPhysics {
     ScrollMetrics position,
     double velocity,
   ) {
+    // The finger lifted (or the list runs on its own): what follows is no
+    // drag.
+    scroll.dragging = false;
     if (scroll.tracking) {
       final top = scroll.top();
       final reveal = scroll.release() == ArchivePullOutcome.reveal;
@@ -320,18 +364,29 @@ final class _ChatListScrollPosition extends ScrollPositionWithSingleContext {
 
   @override
   bool applyContentDimensions(double minScrollExtent, double maxScrollExtent) {
+    final from = hasPixels ? pixels : null;
     final shift = scroll.takeShift();
     if (shift != 0) {
       // The row above the rows came or went: they stay where they were.
       correctPixels((pixels + shift).clamp(minScrollExtent, maxScrollExtent));
+    }
+    // The platform keeps a list in range when its size drops under the
+    // offset (rows went): a correction too.
+    final applied = super.applyContentDimensions(
+      minScrollExtent,
+      maxScrollExtent,
+    );
+    if (from != null && pixels != from) {
       // A correction tells no one; the listeners (the controller's kept
-      // offset) hear it once the frame is done.
+      // offset, the host's header) hear it once the frame is done.
+      final to = pixels;
       SchedulerBinding.instance.addPostFrameCallback((_) {
-        if (!_$disposed) notifyListeners();
+        if (_$disposed) return;
+        notifyListeners();
+        scroll.onCorrected(from, to);
       });
     }
-    return super.applyContentDimensions(minScrollExtent, maxScrollExtent) &&
-        shift == 0;
+    return applied && shift == 0;
   }
 
   @override

@@ -964,6 +964,10 @@ class _ChatListScreenState extends State<ChatListScreen>
     presence: widget.presence,
     padding: _padding(context, tabs: tabs),
     onScrolled: (scrolled) => _onScrolled(scope, scrolled),
+    // The search band collapses with the rows: a short list still scrolls
+    // it away, and a fling to the top over a hidden archive stops with it
+    // collapsed.
+    collapseExtent: ChatListHeaderMetrics.band,
     emptyBuilder: switch (scope) {
       ChatListScope$Filter() => (_) => const ChatListFilterEmpty(),
       ChatListScope$Folder() => null,

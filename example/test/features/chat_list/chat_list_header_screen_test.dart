@@ -159,6 +159,12 @@ void main() {
 
     // The rows start under the band and the tabs' room.
     expect(tester.widget<ChatListView>(list()).padding.top, _bar + 48 + 45);
+    // The list knows the band collapses with it: short, it still scrolls
+    // the band away.
+    expect(
+      tester.widget<ChatListView>(list()).collapseExtent,
+      ChatListHeaderMetrics.band,
+    );
     expect(shadowOf(tester), 0);
     expect(find.byKey(ChatListScreen.searchKey), findsNothing);
     expectChromeText(tester, within: find.byType(ChatListHeaderBar));

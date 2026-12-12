@@ -6,6 +6,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/gestures.dart' show kTouchSlop;
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -45,6 +46,7 @@ void main() {
     VoidCallback? onOpenArchive,
     EdgeInsets padding = EdgeInsets.zero,
     ValueChanged<double>? onScrolled,
+    double collapseExtent = 0,
   }) async {
     final rig = await ChatListRig.create(
       cached: cached ?? chats(),
@@ -64,6 +66,7 @@ void main() {
           onMarkArchiveRead: onMarkRead,
           padding: padding,
           onScrolled: onScrolled,
+          collapseExtent: collapseExtent,
         ),
       ),
     );
@@ -572,6 +575,309 @@ void main() {
       expect(events[2].fields['from'], 'hidden');
       expect(events[2].fields['to'], 'shown');
       expect(events[3].fields['offset'], 0);
+    });
+  });
+
+  // A quick pull: a flick down and away, the finger never resting.
+  group('quick pulls', () {
+    // A flick from the list's middle: [steps] moves of [by] a frame apart,
+    // lifted at once.
+    Future<void> flick(
+      WidgetTester tester, {
+      int steps = 8,
+      double by = 40,
+    }) async {
+      final finger = await tester.startGesture(const Offset(200, 300));
+      for (var i = 0; i < steps; i++) {
+        await finger.moveBy(Offset(0, by));
+        await tester.pump(const Duration(milliseconds: 16));
+      }
+      await finger.up();
+    }
+
+    testWidgets('one flick past the line, under 200 ms: the row goes back', (
+      tester,
+    ) async {
+      final diagnostics = RecordingDiagnostics.install();
+      final rig = await pumpList(tester, hidden: true);
+      await flick(tester);
+      await tester.pumpAndSettle();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      expect(offsetOf(tester), closeTo(extentOf(tester), 0.5));
+      final released = diagnostics
+          .whereCategory(ChatEventCategory.chatList)
+          .where((event) => event.op == ChatListArchivePullOp.pullReleased)
+          .single;
+      expect(released.fields['outcome'], 'conceal');
+      expect(
+        released.fields['shown']! as double,
+        greaterThan(extentOf(tester) * 0.85),
+      );
+      expect(released.fields['heldMs']! as int, lessThan(200));
+    });
+
+    testWidgets('flicks one after another, each catching the row on its way '
+        'back: the time adds up and the row is revealed', (tester) async {
+      final rig = await pumpList(tester, hidden: true);
+      final heard = <ChatListArchiveRow>[];
+      rig.controller.addArchiveListener(heard.add);
+      await flick(tester);
+      // The row on its way back, still in view.
+      await tester.pump(const Duration(milliseconds: 40));
+      expect(offsetOf(tester), lessThan(extentOf(tester) - 4));
+      await flick(tester, steps: 6);
+      await tester.pumpAndSettle();
+      expect(heard, [ChatListArchiveRow.shown]);
+      expect(offsetOf(tester), closeTo(0, 0.5));
+    });
+
+    testWidgets('a flick after the row has gone: its own clock, the row goes '
+        'back', (tester) async {
+      final rig = await pumpList(tester, hidden: true);
+      await flick(tester);
+      await tester.pumpAndSettle();
+      await flick(tester);
+      await tester.pumpAndSettle();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+    });
+
+    testWidgets('a fling toward the top never pulls the row', (tester) async {
+      final rig = await pumpList(tester, hidden: true);
+      rig.controller.jumpTo(400);
+      await tester.pump();
+      await tester.fling(find.byType(ChatListView), const Offset(0, 600), 6000);
+      await tester.pumpAndSettle();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      expect(find.byType(ChatListArchivePullCover), findsNothing);
+      expect(offsetOf(tester), closeTo(extentOf(tester), 0.5));
+    });
+  });
+
+  // The host's header collapsing with the rows: state × trigger → where
+  // the list stands and what the header hears.
+  group('the header collapse', () {
+    const collapse = 48.0;
+    const padding = EdgeInsets.only(top: 120);
+
+    // A drag of [dy] past the touch slop in [steps] slow moves, lifted at
+    // rest.
+    Future<void> drag(WidgetTester tester, double dy, {int steps = 10}) async {
+      final finger = await tester.startGesture(const Offset(200, 400));
+      await finger.moveBy(Offset(0, dy.sign * kTouchSlop));
+      await tester.pump(const Duration(milliseconds: 50));
+      for (var i = 0; i < steps; i++) {
+        await finger.moveBy(Offset(0, dy / steps));
+        await tester.pump(const Duration(milliseconds: 50));
+      }
+      // At rest before the lift: no fling.
+      await tester.pump(const Duration(milliseconds: 200));
+      await finger.up();
+      await tester.pumpAndSettle();
+    }
+
+    double maxOf(WidgetTester tester) => tester
+        .state<ScrollableState>(find.byType(Scrollable))
+        .position
+        .maxScrollExtent;
+
+    List<ChatSummary> few(int count, {bool archive = true}) => [
+      for (var n = 1; n <= count; n++) chat(n, ago: n),
+      if (archive) chat(30, title: 'Old news', folder: ChatFolder.archive),
+    ];
+
+    testWidgets('a slow drag up and down: the header follows pixel for '
+        'pixel', (tester) async {
+      final scrolled = <double>[];
+      await pumpList(
+        tester,
+        padding: padding,
+        onScrolled: scrolled.add,
+        collapseExtent: collapse,
+      );
+      await drag(tester, -30);
+      final up = offsetOf(tester);
+      expect(up, inInclusiveRange(20, 30));
+      expect(scrolled.last, closeTo(up, 0.5));
+      await drag(tester, 15);
+      expect(offsetOf(tester), lessThan(up));
+      expect(scrolled.last, closeTo(offsetOf(tester), 0.5));
+    });
+
+    testWidgets('released half collapsed: it stays, no snap', (tester) async {
+      final scrolled = <double>[];
+      await pumpList(
+        tester,
+        padding: padding,
+        onScrolled: scrolled.add,
+        collapseExtent: collapse,
+      );
+      await drag(tester, -24);
+      final half = scrolled.last;
+      expect(half, inExclusiveRange(0, collapse));
+      await tester.pump(const Duration(seconds: 1));
+      expect(scrolled.last, half);
+      expect(offsetOf(tester), closeTo(half, 0.5));
+    });
+
+    testWidgets('a fling down: the header collapses with the rows', (
+      tester,
+    ) async {
+      final scrolled = <double>[];
+      await pumpList(
+        tester,
+        padding: padding,
+        onScrolled: scrolled.add,
+        collapseExtent: collapse,
+      );
+      await tester.fling(
+        find.byType(ChatListView),
+        const Offset(0, -300),
+        3000,
+      );
+      await tester.pumpAndSettle();
+      expect(scrolled.last, greaterThan(collapse));
+    });
+
+    testWidgets('hidden row, a fling toward the top: it stops with the '
+        'header collapsed', (tester) async {
+      final scrolled = <double>[];
+      final rig = await pumpList(
+        tester,
+        hidden: true,
+        padding: padding,
+        onScrolled: scrolled.add,
+        collapseExtent: collapse,
+      );
+      rig.controller.jumpTo(600);
+      await tester.pump();
+      await tester.fling(find.byType(ChatListView), const Offset(0, 500), 5000);
+      await tester.pumpAndSettle();
+      expect(offsetOf(tester), closeTo(extentOf(tester) + collapse, 0.5));
+      expect(scrolled.last, closeTo(collapse, 0.5));
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      // A drag then opens the header.
+      await drag(tester, 30);
+      expect(scrolled.last, lessThan(collapse - 10));
+      expect(scrolled.last, closeTo(offsetOf(tester) - extentOf(tester), 0.5));
+    });
+
+    testWidgets('hidden row, a fling from inside the collapse: under the '
+        'row, the header open', (tester) async {
+      final scrolled = <double>[];
+      final rig = await pumpList(
+        tester,
+        hidden: true,
+        padding: padding,
+        onScrolled: scrolled.add,
+        collapseExtent: collapse,
+      );
+      rig.controller.jumpTo(extentOf(tester) + 20);
+      await tester.pump();
+      await tester.fling(find.byType(ChatListView), const Offset(0, 60), 2000);
+      await tester.pumpAndSettle();
+      expect(rig.controller.archiveRow, ChatListArchiveRow.hidden);
+      expect(offsetOf(tester), closeTo(extentOf(tester), 0.5));
+      expect(scrolled.last, 0);
+    });
+
+    testWidgets('hidden row, a scroll to the top: the header opens', (
+      tester,
+    ) async {
+      final scrolled = <double>[];
+      final rig = await pumpList(
+        tester,
+        hidden: true,
+        padding: padding,
+        onScrolled: scrolled.add,
+        collapseExtent: collapse,
+      );
+      rig.controller.jumpTo(800);
+      await tester.pump();
+      rig.controller.scrollToTop();
+      await tester.pumpAndSettle();
+      expect(offsetOf(tester), closeTo(extentOf(tester), 0.5));
+      expect(scrolled.last, 0);
+    });
+
+    testWidgets('pinned row, a fling toward the top: to the top, the header '
+        'open', (tester) async {
+      final scrolled = <double>[];
+      final rig = await pumpList(
+        tester,
+        padding: padding,
+        onScrolled: scrolled.add,
+        collapseExtent: collapse,
+      );
+      rig.controller.jumpTo(600);
+      await tester.pump();
+      await tester.fling(find.byType(ChatListView), const Offset(0, 500), 5000);
+      await tester.pumpAndSettle();
+      expect(offsetOf(tester), 0);
+      expect(scrolled.last, 0);
+    });
+
+    for (final (name, archive, hidden) in [
+      ('no archive', false, false),
+      ('a pinned row', true, false),
+      ('a hidden row', true, true),
+    ]) {
+      testWidgets('a short list with $name: the header collapses whole', (
+        tester,
+      ) async {
+        final scrolled = <double>[];
+        await pumpList(
+          tester,
+          cached: few(3, archive: archive),
+          hidden: hidden,
+          padding: padding,
+          onScrolled: scrolled.add,
+          collapseExtent: collapse,
+        );
+        final row = archive ? extentOf(tester) : 0.0;
+        expect(maxOf(tester), closeTo(row + collapse, 0.5));
+        await drag(tester, -300);
+        expect(scrolled.last, greaterThanOrEqualTo(collapse - 0.5));
+      });
+    }
+
+    testWidgets('rows archived one by one from the bottom of a scrolled '
+        'list: the header always agrees with the rows', (tester) async {
+      final diagnostics = RecordingDiagnostics.install();
+      final scrolled = <double>[];
+      final rig = await pumpList(
+        tester,
+        cached: const [],
+        server: [
+          for (var n = 1; n <= 16; n++) chat(n, ago: n),
+          chat(30, title: 'Old news', folder: ChatFolder.archive),
+        ],
+        padding: padding,
+        onScrolled: scrolled.add,
+        collapseExtent: collapse,
+      );
+      rig.engine.launched();
+      await tester.pumpAndSettle();
+      rig.controller.jumpTo(maxOf(tester));
+      await tester.pump();
+      for (var n = 16; n >= 3; n--) {
+        rig.source.append([
+          SyncUpdate.chatSummary(chat(n, ago: n, folder: ChatFolder.archive)),
+        ]);
+        await tester.pumpAndSettle();
+        // The pinned row is one of the rows: the header hears the offset.
+        expect(scrolled.last, closeTo(offsetOf(tester), 0.5), reason: '$n');
+        expect(offsetOf(tester), lessThanOrEqualTo(maxOf(tester) + 0.5));
+      }
+      // Short now: the list still scrolls the row and the collapse away.
+      expect(maxOf(tester), closeTo(extentOf(tester) + collapse, 0.5));
+      expect(
+        diagnostics
+            .whereCategory(ChatEventCategory.chatList)
+            .where(
+              (event) => event.op == ChatListArchivePullOp.offsetCorrected,
+            ),
+        isNotEmpty,
+      );
     });
   });
 
