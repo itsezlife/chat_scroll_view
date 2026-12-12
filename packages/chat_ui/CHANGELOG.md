@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- The archive pull turned back up: the band, then the row, go with the finger pixel for pixel, then the list scrolls. A lift past the row is the platform's fling (or rest), never a settle back to the row; a lift flung up with the row or band still out and not armed flings the list on while the band goes back, and only a fling too weak to pass the row settles under it. The list used to spring back to the row's height, the header re-opening, the fling lost.
+- `ChatListFilterTabs` lays the list's background behind its pill as a fade (`fadeSolid`, `fadeHeight`, `fadeSolidAlpha`, `fadeKey`): rows scrolled under the strip, a pinned archive row among them, are no longer read above or beside the pill.
 - `ChatListView.collapseExtent`: how far the host's header collapses with the rows. A list shorter than the screen keeps room to scroll that far past its top (plus the archive row's height while that row is in the list, pinned or hidden), so a search band always collapses whole; it used to stop a few pixels short, or not collapse at all. A fling toward the top over a hidden archive row stops with the header collapsed; a drag opens it, then pulls; a scroll to the top runs to the top.
 - `ChatListView.onScrolled` hears an offset the list's new size corrected (rows went from under a scrolled list): the header no longer stays collapsed over rows back at the top, leaving a gap. The `offsetCorrected` diagnostics op logs it; `pullReleased` carries `shown` and `heldMs`.
 - The archive pull keeps its clock across quick pulls that catch the row on its way back, and the band's release needs 200 ms (see `ChatListArchivePull`).

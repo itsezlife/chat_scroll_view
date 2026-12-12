@@ -10,7 +10,8 @@ import 'package:flutter/widgets.dart';
 ///
 /// Unlike a page's header of glass pills (`GlassHeaderBar`), nothing of
 /// the list shows through the bar or the band; the rows scroll under the
-/// tabs' glass only.
+/// tabs, behind the strip's fade of the list's colour and the pill's
+/// glass.
 abstract final class ChatListHeaderMetrics {
   /// The bar's height under the status bar: 56 on a phone held upright,
   /// 48 on a phone on its side, 58 on a large screen.

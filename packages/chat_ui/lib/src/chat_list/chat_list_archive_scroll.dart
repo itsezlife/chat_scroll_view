@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ArchivePullFeel, ArchivePullOutcome, ChatListArchivePull;
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -161,6 +163,16 @@ final class ChatListArchiveScroll {
 /// | --- | --- | --- |
 /// | at or under the header's collapse ([ChatListArchiveScroll.collapse] under the row) | not a scroll to the top | the collapse: the header collapsed, the first rows under it |
 /// | between the row and the collapse, or a scroll to the top | any | under the hidden row: the header open |
+///
+/// A finger turning back up eats the pull pixel for pixel (the band
+/// first, then the row), then scrolls the list. Its lift:
+///
+/// | Where the finger lifts | Speed | What follows |
+/// | --- | --- | --- |
+/// | armed (past the line, held long enough) | any | the row is revealed |
+/// | past the row (the list under it) | any | the platform's fling, or rest: never back to the row |
+/// | the row or the band out, not armed | toward the end, carrying past the row | the platform's fling, the band going back on the way |
+/// | the row or the band out, not armed | none, toward the top, or too weak | the settle under the row |
 final class ChatListArchivePhysics extends ScrollPhysics {
   /// The physics of [scroll] over [parent].
   const ChatListArchivePhysics(this.scroll, {super.parent});
@@ -239,6 +251,22 @@ final class ChatListArchivePhysics extends ScrollPhysics {
     if (scroll.tracking) {
       final top = scroll.top();
       final reveal = scroll.release() == ArchivePullOutcome.reveal;
+      if (!reveal) {
+        // A pull the finger turned back past the row: the list is the
+        // finger's, and flings on (or stays) as any drag's would.
+        if (position.pixels >= top) {
+          return super.createBallisticSimulation(position, velocity);
+        }
+        // Turned back and flung toward the end with the row (or the band)
+        // still out: the list flings on, the band going back on the way,
+        // when the fling carries it past the row; a weaker one settles
+        // under the row.
+        if (velocity > 0) {
+          if (_flingOn(position, velocity, top) case final fling?) {
+            return fling;
+          }
+        }
+      }
       return _settle(position, reveal ? 0.0 : top);
     }
     // Asked again while a pull settles (the list's size changed under it:
@@ -250,6 +278,38 @@ final class ChatListArchivePhysics extends ScrollPhysics {
     }
     return super.createBallisticSimulation(position, velocity);
   }
+
+  // The platform's fling of [velocity] from where the list is, the band
+  // (any offset over the list's start) going back over its own time on
+  // top of it; null when the fling would stop short of the row's [top].
+  Simulation? _flingOn(ScrollMetrics position, double velocity, double top) {
+    final from = position.pixels;
+    final start = math.max(from, position.minScrollExtent);
+    final fling = super.createBallisticSimulation(
+      position.copyWith(pixels: start),
+      velocity,
+    );
+    if (fling == null) return null;
+    var end = 0.0;
+    while (!fling.isDone(end) && end < _flingHorizon) {
+      end += _flingStep;
+    }
+    if (fling.x(end) < top + toleranceFor(position).distance) return null;
+    final band = from - start;
+    if (band == 0) return fling;
+    return ChatListBandFlingSimulation(
+      fling: fling,
+      band: band,
+      duration: scroll.scale(
+        ChromeArchiveTiming.bandBack(-band, scroll.pull.policy.band),
+      ),
+      curve: ChromeArchiveTiming.settle.curve,
+    );
+  }
+
+  // How far, and by what step, a fling is followed to find where it ends.
+  static const double _flingHorizon = 10;
+  static const double _flingStep = 1 / 60;
 
   Simulation? _settle(ScrollMetrics position, double to) {
     final from = position.pixels;
@@ -313,6 +373,52 @@ final class ChatListSettleSimulation extends Simulation {
 
   @override
   bool isDone(double time) => time >= _seconds;
+}
+
+/// A fling from inside the pull's band: [fling] runs from the list's
+/// start while the [band] (the offset over the start, negative) goes back
+/// over [duration] along [curve], so the list leaves the finger with its
+/// speed and the band closes on the way, with no jump.
+final class ChatListBandFlingSimulation extends Simulation {
+  /// The fling and the band going back over it.
+  ChatListBandFlingSimulation({
+    required this.fling,
+    required this.band,
+    required this.duration,
+    required this.curve,
+  }) : super(tolerance: fling.tolerance);
+
+  /// The list's fling from its start.
+  final Simulation fling;
+
+  /// The band's offset when the finger lifted: negative, over the start.
+  final double band;
+
+  /// How long the band takes to go back.
+  final Duration duration;
+
+  /// The band's pace.
+  final Curve curve;
+
+  double get _seconds =>
+      duration.inMicroseconds / Duration.microsecondsPerSecond;
+
+  double _left(double time) => _seconds <= 0
+      ? 0
+      : 1 - curve.transform((time / _seconds).clamp(0.0, 1.0));
+
+  @override
+  double x(double time) => fling.x(time) + band * _left(time);
+
+  @override
+  double dx(double time) {
+    if (_seconds <= 0 || time >= _seconds) return fling.dx(time);
+    const step = 1e-3;
+    return fling.dx(time) + band * (_left(time + step) - _left(time)) / step;
+  }
+
+  @override
+  bool isDone(double time) => time >= _seconds && fling.isDone(time);
 }
 
 /// The chat list's scroll controller: it starts under a hidden archive row
