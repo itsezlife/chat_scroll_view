@@ -1,8 +1,10 @@
 import 'package:content_model/src/collection/collection_contents.dart';
 import 'package:content_model/src/data/message_cache.dart';
+import 'package:content_model/src/sync/chat_filter.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
 import 'package:content_model/src/sync/difference.dart';
 import 'package:content_model/src/sync/sync_state.dart';
+import 'package:content_model/src/sync/sync_update.dart';
 import 'package:content_model/src/sync/update_batch.dart';
 import 'package:content_model/src/value_equality.dart';
 import 'package:meta/meta.dart';
@@ -84,6 +86,11 @@ abstract interface class SyncSource {
   /// The summaries of [ids] the user is in, in no order; an id the user is
   /// not in is left out.
   Future<List<ChatSummary>> chatsById(Iterable<CachedChatId> ids);
+
+  /// The user's chat filters, in order: asked when the device starts with
+  /// no state and after a difference too long, since the log keeps them
+  /// current between ([SyncUpdate.filters]).
+  Future<ChatFilters> filters();
 
   /// Starts the live feed: [onBatch] with each batch of the log as it
   /// arrives, and [onResubscribed] each time the feed is back after a drop

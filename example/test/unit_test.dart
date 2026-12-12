@@ -271,6 +271,8 @@ import 'features/chat/sync/backend_sync_adapter_test.dart'
     as sync_backend_sync_adapter_test;
 import 'features/chat/sync/backend_sync_source_test.dart'
     as sync_backend_sync_source_test;
+import 'features/chat/sync/chat_filter_writer_test.dart'
+    as sync_chat_filter_writer_test;
 import 'features/chat/sync/chat_list_sync_test.dart'
     as sync_chat_list_sync_test;
 import 'features/chat/sync/demo_outbox_sync_test.dart'
@@ -286,15 +288,40 @@ import 'features/chat/wallpaper/downloaded_pattern_test.dart'
     as downloaded_pattern_test;
 import 'features/chat/widgets/link_url_dialog_test.dart'
     as widgets_link_url_dialog_test;
+import 'features/chat_list/chat_list_archive_screen_test.dart'
+    as chat_list_archive_screen_test;
 import 'features/chat_list/chat_list_commands_screen_test.dart'
     as chat_list_commands_screen_test;
+import 'features/chat_list/chat_list_folders_screen_test.dart'
+    as chat_list_folders_screen_test;
+import 'features/chat_list/chat_list_header_screen_test.dart'
+    as chat_list_header_screen_test;
 import 'features/chat_list/chat_list_preview_screen_test.dart'
     as chat_list_preview_screen_test;
+import 'features/chat_list/chat_list_swipe_screen_test.dart'
+    as chat_list_swipe_screen_test;
 import 'features/chat_list/chat_read_on_visible_test.dart'
     as chat_read_on_visible_test;
 import 'features/logs/diagnostics_journal_test.dart'
     as diagnostics_journal_test;
 import 'features/logs/journal_page_test.dart' as journal_page_test;
+import 'features/notifications/account_notifications_test.dart'
+    as notifications_account_notifications_test;
+import 'features/notifications/app_notification_sink_test.dart'
+    as notifications_app_notification_sink_test;
+import 'features/notifications/local_notifications_test.dart'
+    as notifications_local_notifications_test;
+import 'features/notifications/notification_settings_section_test.dart'
+    as notifications_notification_settings_section_test;
+import 'features/notifications/notification_settings_store_test.dart'
+    as notifications_notification_settings_store_test;
+import 'features/notifications/notify_settings_codec_test.dart'
+    as notifications_notify_settings_codec_test;
+import 'features/notifications/push_notices_test.dart'
+    as notifications_push_notices_test;
+import 'features/presence/backend_presence_source_test.dart'
+    as backend_presence_source_test;
+import 'features/presence/demo_presence_test.dart' as demo_presence_test;
 import 'features/streaming/streaming_screen_test.dart' as streaming_screen_test;
 import 'flicker/gif_return_test.dart' as flicker_gif_return_test;
 import 'flicker/hidden_panel_textures_test.dart'
@@ -411,12 +438,28 @@ void main() {
   group('widgets/chat_preview_expand_test.dart', chat_preview_expand_test.main);
   group('widgets/chat_preview_screen_test.dart', chat_preview_screen_test.main);
   group(
+    'features/chat_list/chat_list_archive_screen_test.dart',
+    chat_list_archive_screen_test.main,
+  );
+  group(
     'features/chat_list/chat_list_commands_screen_test.dart',
     chat_list_commands_screen_test.main,
   );
   group(
+    'features/chat_list/chat_list_folders_screen_test.dart',
+    chat_list_folders_screen_test.main,
+  );
+  group(
+    'features/chat_list/chat_list_header_screen_test.dart',
+    chat_list_header_screen_test.main,
+  );
+  group(
     'features/chat_list/chat_list_preview_screen_test.dart',
     chat_list_preview_screen_test.main,
+  );
+  group(
+    'features/chat_list/chat_list_swipe_screen_test.dart',
+    chat_list_swipe_screen_test.main,
   );
   group(
     'features/chat_list/chat_read_on_visible_test.dart',
@@ -436,6 +479,39 @@ void main() {
     diagnostics_journal_test.main,
   );
   group('features/logs/journal_page_test.dart', journal_page_test.main);
+  group(
+    'features/notifications/account_notifications_test.dart',
+    notifications_account_notifications_test.main,
+  );
+  group(
+    'features/notifications/app_notification_sink_test.dart',
+    notifications_app_notification_sink_test.main,
+  );
+  group(
+    'features/notifications/local_notifications_test.dart',
+    notifications_local_notifications_test.main,
+  );
+  group(
+    'features/notifications/notification_settings_section_test.dart',
+    notifications_notification_settings_section_test.main,
+  );
+  group(
+    'features/notifications/notification_settings_store_test.dart',
+    notifications_notification_settings_store_test.main,
+  );
+  group(
+    'features/notifications/notify_settings_codec_test.dart',
+    notifications_notify_settings_codec_test.main,
+  );
+  group(
+    'features/notifications/push_notices_test.dart',
+    notifications_push_notices_test.main,
+  );
+  group(
+    'features/presence/backend_presence_source_test.dart',
+    backend_presence_source_test.main,
+  );
+  group('features/presence/demo_presence_test.dart', demo_presence_test.main);
   group('flicker/gif_return_test.dart', flicker_gif_return_test.main);
   group(
     'flicker/hidden_panel_textures_test.dart',
@@ -728,6 +804,10 @@ void main() {
   group(
     'features/chat/sync/demo_update_log_test.dart',
     sync_demo_update_log_test.main,
+  );
+  group(
+    'features/chat/sync/chat_filter_writer_test.dart',
+    sync_chat_filter_writer_test.main,
   );
   group(
     'features/chat/sync/demo_outbox_sync_test.dart',

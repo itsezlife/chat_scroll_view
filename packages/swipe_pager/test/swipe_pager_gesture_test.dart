@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/gestures.dart';
@@ -58,6 +59,7 @@ void main() {
     WidgetTester tester, {
     TextDirection direction = TextDirection.ltr,
     Set<PointerDeviceKind>? dragDevices,
+    bool swipes = true,
   }) async {
     await tester.pumpWidget(
       Directionality(
@@ -69,6 +71,7 @@ void main() {
             pageCount: 3,
             pageBuilder: (context, index) => page(index),
             dragDevices: dragDevices ?? SwipePager.defaultDragDevices,
+            swipes: swipes,
           ),
         ),
       ),
@@ -98,6 +101,31 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
   }
+
+  group('swipes off', () {
+    testWidgets('a drag along the axis leaves the page where it is', (
+      tester,
+    ) async {
+      await pump(tester, swipes: false);
+      await slowDrag(tester, 0, 400);
+      expect(controller.page, 0);
+      expect(controller.position, 0);
+    });
+
+    testWidgets('animateTo still pages', (tester) async {
+      await pump(tester, swipes: false);
+      unawaited(controller.animateTo(1));
+      await tester.pumpAndSettle();
+      expect(controller.page, 1);
+    });
+
+    testWidgets('turned on again, a drag swipes', (tester) async {
+      await pump(tester, swipes: false);
+      await pump(tester);
+      await slowDrag(tester, 0, 400);
+      expect(controller.page, 1);
+    });
+  });
 
   group('the direction rule', () {
     for (final degrees in [0.0, 10.0, 20.0]) {

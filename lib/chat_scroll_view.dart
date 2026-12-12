@@ -31,13 +31,20 @@ export 'package:flutter_md/flutter_md.dart'
     show Markdown, MarkdownSelection, MarkdownPosition;
 
 export 'src/chat_list/chat_list_actions.dart';
+export 'src/chat_list/chat_list_archive.dart';
 export 'src/chat_list/chat_list_commands.dart';
 export 'src/chat_list/chat_list_controller.dart';
 export 'src/chat_list/chat_list_data_source.dart';
+export 'src/chat_list/chat_list_filter_tabs_editing.dart';
 export 'src/chat_list/chat_list_local_changes.dart';
 export 'src/chat_list/chat_list_motion.dart';
 export 'src/chat_list/chat_list_open_guard.dart';
+export 'src/chat_list/chat_list_pages.dart';
 export 'src/chat_list/chat_list_row.dart';
+export 'src/chat_list/chat_list_scope.dart';
+export 'src/chat_list/chat_list_swipe.dart';
+export 'src/chat_list/chat_list_swipe_policy.dart';
+export 'src/chat_list/chat_swipe_action.dart';
 export 'src/chat_scroll/animate_to_busy_policy.dart';
 export 'src/chat_scroll/animate_to_disposition.dart';
 export 'src/chat_scroll/animate_to_load_policy.dart';
@@ -106,3 +113,7 @@ export 'src/chat_widgets/message_menu/chat_message_menu.dart';
 export 'src/chat_widgets/message_menu/chat_pre_ime_back.dart';
 export 'src/message_cache/cached_chat_history.dart';
 export 'src/message_cache/cached_chat_history_op.dart';
+export 'src/presence/chat_activity_line.dart';
+export 'src/presence/group_status_line.dart';
+export 'src/presence/presence_wording.dart';
+export 'src/presence/status_line.dart';

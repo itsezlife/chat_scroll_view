@@ -237,7 +237,8 @@ void main() {
       await _settle(tester);
       expect(log.pinned.take(2), [second, first]);
 
-      await select(tester, [ChatListScreen.demoEntries[6].id]);
+      // A chat on screen under the folder tabs.
+      await select(tester, [ChatListScreen.demoEntries[0].id]);
       final extent = tester.getSize(row(second)).height;
       final gesture = await tester.startGesture(tester.getCenter(row(second)));
       await tester.pump(PeekTiming.rowHold);

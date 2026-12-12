@@ -58,6 +58,8 @@ ChromeStrings stringsWith({
     media: ChromeStringsPresets.english.media,
     connection: ChromeStringsPresets.english.connection,
     chatList: ChromeStringsPresets.english.chatList,
+    presence: ChromeStringsPresets.english.presence,
+    notification: ChromeStringsPresets.english.notification,
     semantics: SemanticsStrings(
       panelOpened: base.semantics.panelOpened,
       panelClosed: base.semantics.panelClosed,

@@ -20,6 +20,88 @@ void main() {
     expect(tokens.draft, dark.destructive);
   });
 
+  test('presence: the action blue and the green dot in a background ring', () {
+    final day = ChatListTokens.android;
+    expect(day.activity, const Color(0xFF298ACF));
+    expect(day.onlineDot, const Color(0xFF4BCB1C));
+    expect(day.onlineRing, day.background);
+
+    const dark = ChromePalette.dark();
+    final night = ChatListTokens.fromPalette(dark);
+    expect(night.activity, dark.accent);
+    expect(night.onlineDot, const Color(0xFF4BCB1C));
+    expect(night.onlineRing, dark.surface);
+
+    final ringed = day.copyWith(onlineRing: const Color(0xFF010203));
+    expect(ringed.onlineRing, const Color(0xFF010203));
+    expect(ringed, isNot(day));
+  });
+
+  test('the archive: hidden blue avatar, the pull grey then blue', () {
+    final day = ChatListTokens.android;
+    expect(day.archiveAvatarHidden, const Color(0xFF229AF0));
+    expect(day.archivePull, const Color(0xFFC6C9CC));
+    expect(day.archivePullArmed, const Color(0xFF229AF0));
+
+    const dark = ChromePalette.dark();
+    final night = ChatListTokens.fromPalette(dark);
+    expect(night.archivePullArmed, dark.accent);
+    expect(
+      night.archivePull,
+      Color.alphaBlend(
+        dark.iconIdle.withValues(alpha: dark.iconIdle.a * 0.3),
+        dark.surface,
+      ),
+    );
+    // The band covers the row it reveals: opaque on every palette.
+    for (final palette in const [
+      ChromePalette.dark(),
+      ChromePalette.highContrastLight(),
+      ChromePalette.highContrastDark(),
+    ]) {
+      expect(ChatListTokens.fromPalette(palette).archivePull.a, 1);
+    }
+    expect(day.copyWith(archivePull: const Color(0xFF010203)), isNot(day));
+    expect(
+      ChatListTokens.lerp(day, night, 1).archivePullArmed,
+      night.archivePullArmed,
+    );
+  });
+
+  test('the reaction mark: red, the muted badges grey in a muted chat', () {
+    final day = ChatListTokens.android;
+    expect(day.reaction, const Color(0xFFEB5E5E));
+    expect(day.reactionMuted, day.badgeMuted);
+
+    final night = ChatListTokens.fromPalette(const ChromePalette.dark());
+    expect(night.reaction, const Color(0xFFEB5E5E));
+    expect(night.reactionMuted, night.badgeMuted);
+
+    final red = day.copyWith(reaction: const Color(0xFF010203));
+    expect(red.reaction, const Color(0xFF010203));
+    expect(red, isNot(day));
+    expect(
+      ChatListTokens.lerp(day, red, 0.5).reaction,
+      Color.lerp(day.reaction, red.reaction, 0.5),
+    );
+  });
+
+  test('swipe: the day fills under a swiped row, derived at night', () {
+    final day = ChatListTokens.android;
+    expect(day.swipe, const Color(0xFF229AF0));
+    expect(day.swipeReveal, const Color(0xFF9FAAB3));
+    expect(day.swipeDelete, const Color(0xFFE56555));
+    expect(day.onSwipe, const Color(0xFFFFFFFF));
+
+    const dark = ChromePalette.dark();
+    final night = ChatListTokens.fromPalette(dark);
+    expect(night.swipe, dark.accent);
+    expect(night.swipeDelete, dark.destructive);
+    expect(night.swipeReveal, const Color(0xFF9FAAB3));
+    expect(night.onSwipe, const Color(0xFFFFFFFF));
+    expect(day.copyWith(swipe: night.swipe), isNot(day));
+  });
+
   test('an id picks the same gradient pair every time', () {
     final tokens = ChatListTokens.android;
     expect(tokens.avatarOf(0), (

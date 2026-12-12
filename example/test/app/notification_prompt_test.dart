@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/app/notification_prompt.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_access.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -9,7 +10,7 @@ void main() {
   late FakeTransferEnvelope envelope;
   late FakeKeyValueStore store;
   late DateTime now;
-  late List<TransferNotificationAccess> explained;
+  late List<NotificationAccess> explained;
   late bool explainAnswer;
 
   setUp(() {
@@ -20,10 +21,15 @@ void main() {
     explainAnswer = false;
   });
 
-  NotificationPrompt prompt() =>
-      NotificationPrompt(envelope: envelope, store: store, now: () => now);
+  NotificationPrompt prompt({bool explainsRefusals = true}) =>
+      NotificationPrompt(
+        access: EnvelopeNotificationAccess(envelope),
+        store: store,
+        explainsRefusals: explainsRefusals,
+        now: () => now,
+      );
 
-  Future<bool> explain(TransferNotificationAccess access) async {
+  Future<bool> explain(NotificationAccess access) async {
     explained.add(access);
     return explainAnswer;
   }
@@ -34,7 +40,7 @@ void main() {
       TransferNotificationAccess.notRequired,
     ]) {
       envelope.access = access;
-      expect(await prompt().run(explain: explain), access);
+      expect((await prompt().run(explain: explain)).name, access.name);
     }
     expect(envelope.prompts, 0);
     expect(explained, isEmpty);
@@ -43,10 +49,7 @@ void main() {
   test('the first run asks the system, and a grant ends it', () async {
     envelope.access = TransferNotificationAccess.askable;
 
-    expect(
-      await prompt().run(explain: explain),
-      TransferNotificationAccess.granted,
-    );
+    expect(await prompt().run(explain: explain), NotificationAccess.granted);
     expect(envelope.prompts, 1);
     expect(explained, isEmpty);
   });
@@ -69,7 +72,7 @@ void main() {
         ..answerToRequest = TransferNotificationAccess.askable;
 
       await prompt().run(explain: explain);
-      expect(explained, [TransferNotificationAccess.askable]);
+      expect(explained, [NotificationAccess.askable]);
       expect(envelope.prompts, 1);
 
       for (final days in [1, 3, 7, 30, 30]) {
@@ -101,7 +104,7 @@ void main() {
     );
 
     expect(envelope.prompts, 2);
-    expect(access, TransferNotificationAccess.granted);
+    expect(access, NotificationAccess.granted);
     expect(await store.read(NotificationPrompt.namespace, 'schedule'), isNull);
   });
 
@@ -112,8 +115,21 @@ void main() {
     await prompt().run(explain: explain);
 
     expect(envelope.prompts, 0);
-    expect(explained, [TransferNotificationAccess.blocked]);
+    expect(explained, [NotificationAccess.blocked]);
     expect(envelope.settingsOpened, 1);
+  });
+
+  test('where the system asks once, a refusal explains nothing', () async {
+    envelope
+      ..access = TransferNotificationAccess.askable
+      ..answerToRequest = TransferNotificationAccess.blocked;
+
+    final access = await prompt(explainsRefusals: false).run(explain: explain);
+
+    expect(access, NotificationAccess.blocked);
+    expect(envelope.prompts, 1);
+    expect(explained, isEmpty);
+    expect(envelope.settingsOpened, 0);
   });
 
   test('a schedule the store cannot read asks as on a first run', () async {

@@ -1,5 +1,137 @@
 ## Unreleased
 
+### Chat list: the archive pull's clock
+- **CHANGED**: `ChatListArchivePull` times a pull with one clock from the
+  moment the row is `holdFrom` into view; it stops only once the row is
+  under that again. Going back over the arm line no longer restarts it,
+  and a release that sends the row back leaves it running, so a finger
+  that catches the row on its way back pulls on from the first pull's
+  time (quick pulls one after another add up). `drift` feeds the row's
+  share while the list moves with no finger on it; `held` is the clock at
+  the last release.
+- **ADDED**: `ArchivePullPolicy.releaseHold`, the clock a release past the
+  line needs to reveal (200 ms on `$Android`, beside the 220 ms `hold`
+  that arms while the finger is down, now strictly over it).
+
+### Chat list: folder pages and the tabs' edit mode
+- **ADDED**: `ChatListPages`, the pages of a list that pages between
+  folders: "All chats", then each of the user's filters in order
+  (`showFilters`), one `ChatListController` per page made by the host's
+  `create` on the first ask, so each page keeps its own offset, selection
+  and swipe. `select` / `selectAt` show a page and end the selection of the
+  page left; `backStep` / `back` end a selection, then go to the first
+  page, then leave the back to the host. A list whose `first` is not the
+  main list (the archive) has one page. Typed `addCurrentListener` and
+  `addScopesListener`; `swipeAction` sets every page's.
+- **ADDED**: `ChatListFilterTabsEditing`, the folder tabs' edit mode,
+  headless: `enter` the order, `lift` / `moveTo` / `drop` a tab, `sync`
+  with filters changed meanwhile, `finish` (the order when it moved) or
+  `cancel`; `ChatListFilterTabsEdit` is its state, heard on
+  `addEditListener`.
+- **ADDED**: `ChatSwipeActionOf.pagerSwipes`, the pager's side of the swipe
+  table: change folder (or no action) pages everywhere, archive pages in a
+  user folder and swipes rows on "All chats", pin, read, mute and delete
+  swipe rows and leave folders to the tabs. Where the pager takes the drag
+  no row offers a swipe, so the two never compete.
+
+### Chat list: user folders (chat filters)
+- **ADDED**: `ChatListScope`, what one list shows: `ChatListScope.folder`
+  (the main list or the archive) or `ChatListScope.filter` (one of the
+  user's chat filters, a folder tab). `select` gives a scope's chats in
+  its order; a filter's chats carry the filter's own pinned ranks in
+  `pinnedRank`, so a row, a pin form and a lift read its pins as they
+  read a folder's.
+- **ADDED**: `ChatFilterCounter`, a tab's count: unread chats, not
+  messages. "All chats" leaves out archived chats, and muted ones unless
+  they mention the user or `countMuted` is on; a filter counts what it
+  includes.
+- **ADDED**: `ChatListDataSource.filters`, `chatsOf(scope)` and the typed
+  `addFiltersListener`; `chatsIn(folder)` is `chatsOf` of the folder.
+  `SyncChatListDataSource` follows `ChatList.filters`.
+- **ADDED**: `ChatListController.scope`, `showScope` and the typed
+  `addScopeListener`; `showFolder` is its shorthand and the folder
+  listeners hear a change of `folder` (the main list for a filter). A
+  back on a filter shows "All chats" (`ChatListBackStep.allChats`) before
+  it leaves the page. A filter's rows swipe as a filter's
+  (`ChatSwipePlace.filter`).
+- **ADDED**: the filters' commands on `ChatListCommands`: `saveFilter`,
+  `deleteFilter`, `reorderFilters`, `addToFilter`, `removeFromFilter`, and
+  `setPinned` / `reorderPinned` with a `scope` (a filter's own pins, new
+  ones on top, at most `filterChatLimit` less its always shown chats).
+  `ChatListCommandResult.filterLimit` and `filterChatLimit` refuse past
+  the account's limits (`ChatListActionPolicy.filterLimit`, 10, and
+  `filterChatLimit`, 100). `OptimisticChatListCommands.writeFilter` takes
+  one `ChatFilterWrite` per change (`save`, `delete`, `order`, `pin`,
+  `pinnedOrder`); without it the filters' commands change nothing.
+  **Breaking** for an implementation of `ChatListCommands`: it implements
+  the new members, and an exhaustive switch over `ChatListCommandResult`
+  handles the two new results.
+- **ADDED**: `ChatListLocalChanges.putFilters`, `settleFilters`,
+  `applyFilters` and `pendingFilters`: the filters shown before the server
+  has them, kept until every write put is answered, then until the
+  server's filters agree or next change; a refusal shows the server's at
+  once.
+
+### Chat list: the archive
+- **ADDED**: `ChatListArchiveSummary.of(chats)`: what the archive row
+  shows, without a widget. Its count is the number of unread archived
+  chats (muted ones and chats marked unread included), not the sum of
+  their messages; the count takes the mention style when every unread
+  archived chat has an unread mention; the row has no date (`newest` is
+  for an order); the titles run in order, joined by ", ", until the line
+  passes 150 characters, a chat with unread messages bold. `unread` is
+  what "mark all as read" reads.
+- **ADDED**: the archive row's state on `ChatListController`:
+  `archiveRow` (`ChatListArchiveRow.pinned`, `hidden`, `shown`),
+  `hideArchive`, `pinArchive`, `revealArchive`, `concealArchive`, the
+  typed `addArchiveListener`, and `archiveHidden` at construction (the
+  host keeps the flag across launches).
+- **ADDED**: `ChatListArchivePull`, the hidden archive's pull without a
+  widget: the share of the finger the list follows over the row and past
+  it, arming past a line held long enough (felt on arm and disarm), and
+  the release's outcome (`reveal` or `conceal`, once per pull).
+  `ArchivePullPolicy` holds its numbers: `$Android` (0.85 of the row held
+  220 ms, resistance `0.45 - 0.25k`, a band of 72), `$IOS` (40 points, no
+  wait), `$Web` and `none` (no pull: a hidden archive leaves the list for
+  the host's menu); `forPlatform` picks the web's by its live input and
+  width, never the desktop's.
+### Chat list badges
+- **ADDED**: `ChatListRow.reacted`, which shows the reaction badge. It
+  needs unread reactions and a top message, and the failed mark hides it.
+
+### Chat list swipe actions
+- **ADDED**: the rules of a row's swipe action, headless.
+  `ChatSwipeAction` is the user's one action for the list (none, archive,
+  pin, read, mute, delete, change folder). `ChatSwipeActionOf.chat` /
+  `.archiveRow` give what a row offers (`ChatSwipeOffer`: a
+  `ChatSwipeForm` and a `ChatSwipeCommit`, spring back or fly out) from the
+  setting, the row's state and where it is listed (`ChatSwipePlace`): the
+  archive's rows always unarchive, the saved chat and a folder's rows never
+  archive, change folder leaves the drag to the folder pager.
+  `ChatListSwipePolicy` holds the gesture rules (threshold 0.45 of the
+  width, a 3500 px/s fling, trackpad, the mirror in right-to-left text,
+  the default action) with `$Android`, `$IOS`, `$Desktop` (off by default,
+  trackpad), `none` and `$Web` (picked by width and input class).
+  `ChatListSwipe` is one touch's session (`ChatListSwipePhase`,
+  `ChatListSwipeBlock`, `ChatListSwipeEffect`: claim, decline, feel,
+  commit).
+- **ADDED**: `ChatListController` swipes one row at a time:
+  `swipeAction` (null: the policy's default), `swipeActionUnder`,
+  `swipeOf`, `canSwipe`, `swipeBlocks`, `startSwipe`, `reportSwipe`,
+  `commitSwipe` (the host's `onSwipe`), `swipe`, `swiping` and the typed
+  `addSwipeListener` (`ChatListSwipeState`). While a row follows the
+  finger, `hold`, `lift` and `openWith` are refused.
+
+### Presence
+- **ADDED**: widget-free rules for presence lines (`lib/src/presence/`):
+  `ChatActivityLine.of` (none, a direct chat's kind alone, one named
+  member, two, "two and N more"; a channel and a game show none),
+  `SendActionIndicatorKind.of` (dots, record, round, upload, eyes),
+  `StatusLine.of` (online, last seen today / yesterday / on a date / with
+  the year, the four buckets) with `nextChange` for one timer per line, and
+  `GroupStatusLine.of` ("N members, M online" when M > 1). Each puts its
+  line in words through `PresenceWording`, which the host implements.
+
 ### Message selection
 - **FIXED**: a second finger that lands during a press on the chat no
   longer takes it over. The first pointer keeps the press until it lifts:

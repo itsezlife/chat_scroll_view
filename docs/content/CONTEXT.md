@@ -345,7 +345,7 @@ A chat with its own cursor, for a chat too big to write into every member's **up
 _Avoid_: Channel, per-chat log for every chat
 
 **Chat summary**:
-What the chat list holds of one chat: title, kind, top message, unread, mention and reaction counts (the server's, never computed on the device), read inbox and outbox marks, marked unread, pinned rank, folder, draft, muted.
+What the chat list holds of one chat: title, kind, top message, unread, mention and reaction counts (the server's, never computed on the device), read inbox and outbox marks, marked unread, pinned rank, folder, draft, muted, and a direct chat's **peer** (the other user, whose **user status** its row shows).
 _Avoid_: Dialog, chat list entry, conversation row
 
 **Chat order**:
@@ -355,3 +355,79 @@ _Avoid_: Sort index, last activity sort
 **Account cache**:
 The device's disposable copy of the account: the message cache, the **chat summaries** and the **sync state**, dropped together (a failed migration step, a user's clear, a reset), so a cursor never outlives the rows it vouches for. The outbox's journals are never in it.
 _Avoid_: Database, offline storage, message cache (that is one part of it)
+
+### Presence
+
+Decisions: [ADR 057](../adr/057-presence.md).
+
+**Presence**:
+**Chat activities** and **user statuses** together: the ephemeral side of the account, never stored and never in the **update log**. One model per account keeps their lives, expiry and timers; a status the device may have missed is asked again on every show and resubscribe.
+_Avoid_: Online state, realtime state, typing store
+
+**Send action**:
+What a chat member is doing toward a message right now (typing, recording, uploading a photo, choosing a sticker), of a closed set of kinds. It lives a few seconds on the receiver unless refreshed, and ends early by a cancel or by a message from that member arriving.
+_Avoid_: Typing event (typing is one kind), chat action, input activity
+
+**Chat activity**:
+The **send actions** alive in one chat, in the order first heard: what its header and its chat list row show in place of the status line or the preview.
+_Avoid_: Typers, printing users
+
+**User status**:
+Whether a user is online (until a server time), when they were last seen, or, for a user who hides it, a coarse bucket (recently, within a week, within a month, long ago). Online ends at its `until` on the device too, so a client killed while online never reads online for long.
+_Avoid_: Presence (that is both signals), last seen (that is one form)
+
+**Status line**:
+A **user status** as one line at a moment: online, last seen today at, yesterday at, on a date at, or a bucket; with the moment it next reads otherwise (an online's end, midnight). No minute phrases.
+_Avoid_: Subtitle (that is the header's slot), last seen text
+
+**Inferred online**:
+A user who hides their status read as online for a short while after their message or **send action**: they are evidently there.
+_Avoid_: Fake online, optimistic online
+
+**Own presence**:
+The device's heartbeat: its own status (online while shown, again every heartbeat; offline once after it hides) and its own **send actions**, each sent at most once per window per chat and kind.
+_Avoid_: Keep-alive, ping (those are the transport's)
+
+**Peer**:
+The other user of a direct chat, carried by its **chat summary**; null for a group, a channel and the saved chat.
+_Avoid_: Partner, recipient, interlocutor
+
+### Message notifications
+
+Decisions: [ADR 058](../adr/058-message-notifications.md).
+
+**Message notice**:
+One incoming message as the device shows it outside its chat: its chat and message id (its key), sender, chat title and kind, its words or none (preview off), date, and whether it mentions the user or is silent. A push's copy and the sync's are the same notice by key.
+_Avoid_: Notification (that is the platform's drawing of a chat's notices), alert, toast
+
+**Chat notices**:
+One chat's **message notices** on show, oldest first: what one platform notification of the chat draws.
+_Avoid_: Notification group, thread
+
+**Notice board**:
+Every chat's notices on show, newest chat first: the projection of the account's unread, not muted, not visible incoming messages that a platform mirrors. It changes as the account changes (a read anywhere, a delete, a mute) and the platform follows it.
+_Avoid_: Notification list, notification queue, inbox
+
+**Alert**:
+What a notice does when it first appears besides being shown: the platform's sound and vibration, the in-app ones, the in-app banner, the open chat's sound, or nothing (a catch-up, a silent message, another chat's update).
+_Avoid_: Notification (that is the drawing), ring, beep
+
+**Notification sink**:
+The seam a platform implements to draw the **notice board**, alert, set the badge and report the user's taps, replies, marks read and swipes. It decides nothing.
+_Avoid_: Notifier, notification service, presenter
+
+**In-app banner**:
+The card a **message notice** of another chat shows at the top of the window while the app is in front, in place of a system notification (the reference phone's look); one at a time, a newer one replaces it.
+_Avoid_: Toast, bulletin (that is the bottom notice of an action), heads-up (that is the platform's)
+
+**Push wake-up**:
+A push that tells a device the account moved (its cursor) and may carry one **message notice**, a read or a delete, sealed for that device. A running app only hands the cursor to the sync; a stopped one shows or dismisses from it.
+_Avoid_: Push notification (the platform's drawing), silent push
+
+**Push device**:
+One install that can be woken by a push: its own id, its push token, and the key its wake-ups are sealed with, registered for the signed-in user.
+_Avoid_: Push token (that is one field), subscription
+
+**Notification settings**:
+Per kind of chat (private, groups, channels) on or off and preview: the account's, on the server, so the push sender obeys them; in-app sound, vibrate and preview, the open chat's sound and what the badge counts: the device's.
+_Avoid_: Notification preferences, mute settings (a chat's mute is its own)

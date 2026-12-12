@@ -13,7 +13,7 @@ import sys
 
 from perfetto.trace_processor import TraceProcessor
 
-APP = "com.example.chat_scroll_view%"
+APP = "dev.itsezlife.chat%"
 WINDOW_NS = 600e6
 
 tp = TraceProcessor(trace=sys.argv[1])
@@ -35,7 +35,7 @@ if tap is None:
 
 buffer_track = q(
     "select id from counter_track where name like "
-    "'BufferTX - %SurfaceView[com.example.chat_scroll_view%' limit 1"
+    "'BufferTX - %SurfaceView[dev.itsezlife.chat%' limit 1"
 )[0].id
 counter = [(r.ts, r.value) for r in q(
     f"select ts, value from counter where track_id={buffer_track} "

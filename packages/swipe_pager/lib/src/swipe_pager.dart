@@ -468,8 +468,16 @@ class SwipePager extends StatefulWidget {
     this.focusNode,
     this.focusable = false,
     this.clipBehavior = Clip.hardEdge,
+    this.swipes = true,
     super.key,
   });
+
+  /// Whether a drag swipes the pages. False leaves every drag to the pages
+  /// (a row of theirs that swipes on its own): the pager neither claims
+  /// nor catches a drag, while [SwipePagerController.animateTo], the keys
+  /// and the semantics actions still page. A drag already holding the
+  /// pager runs to its end.
+  final bool swipes;
 
   /// The pointers that swipe unless the host chooses: touch, stylus,
   /// inverted stylus, trackpad and unknown; not the mouse.
@@ -668,8 +676,9 @@ class _SwipePagerState extends State<SwipePager> with TickerProviderStateMixin {
       ..physics = widget.physics
       ..devicePixelRatio = devicePixelRatio
       ..canMove = ((dx) =>
+          widget.swipes &&
           controller._canMove(forward: _forward(dx).sign.toInt()))
-      ..catchesOnDown = controller._catchesOnDown
+      ..catchesOnDown = (() => widget.swipes && controller._catchesOnDown())
       ..onStart = controller._dragStart
       ..onUpdate = ((dx) => controller._dragUpdate(_forward(dx)))
       ..onEnd = ((velocity) => controller._dragEnd(

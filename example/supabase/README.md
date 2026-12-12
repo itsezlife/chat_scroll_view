@@ -26,6 +26,7 @@ flutter run --dart-define-from-file=config/development.supabase.json
 6. Enable Realtime for `public.messages`, `public.chat_read_state` and `public.user_updates` if not already published
 7. Turn on anonymous sign-ins (Authentication → Sign In / Providers); `config.toml` does it locally
 8. Schedule `select public.purge_user_updates('30 days')` (pg_cron, daily) beside `purge_message_tombstones`
+9. Pushes: [Notifications → Setup](#setup-by-hand) (Firebase, secrets, pg_net, pg_cron, Vault, `push_dispatch`)
 
 ## Tests
 
@@ -39,7 +40,8 @@ tests/local/run.sh --seed  # … after loading the seeds too
 `tests/local/run.sh` needs only Postgres binaries (`initdb`, `pg_ctl`,
 `psql`; Homebrew's `postgresql@17` is found on its own): it makes a cluster
 in a temporary directory, loads `tests/local/stub.sql` (the roles,
-`auth.uid()` and the Realtime publication a Supabase database has) and
+`auth.uid()`, the Realtime publication and Realtime's broadcast table and
+functions a Supabase database has) and
 `tests/local/pgtap.sql` (the pgTAP assertions the tests use), applies every
 migration, runs each `tests/database/*.test.sql`, then each
 `tests/local/*.check.sh`, and removes the cluster. `--keep` leaves it
@@ -220,6 +222,8 @@ they are and never computes a counter itself.
 | `chat_removed` | the member who left | `{}` |
 | `draft` | the member | `{ draft }`: `{ text, …, date }` or null |
 | `pinned_order` | the member (no `chat_id`) | `{ chat_ids }`, in order |
+| `filters` | the user (no `chat_id`), on any change of their chat filters | `{ filters }`: the whole list, in order (see "Chat filters and contacts") |
+| `notify_settings` | the user (no `chat_id`), on a change of the notification settings | `{ settings }`: as `get_notify_settings` answers ([Notifications](#notifications)) |
 
 `message` is the shape `load_messages` sends; `new_top` the
 `last_message` preview of `load_chats`. A device skips a kind it does not
@@ -232,7 +236,10 @@ A dialog (`load_dialogs`, `get_peer_dialogs`, `chat_summary`): `{ chat_id,
 kind, parent_id, title, peer_id, avatar_url, member_count, top_message: {
 id, sender_id, created_at, kind, flags, content_preview } | null,
 unread_count, unread_mentions, read_inbox_max_id, read_outbox_max_id,
-marked_unread, pinned_rank, folder, muted_until, draft, order_date }`.
+marked_unread, pinned_rank, folder, muted_until, draft, order_date,
+contact, bot }`. `contact`: a direct chat whose other member is one of
+the caller's contacts (the saved chat too); `bot`: one whose other member
+has the `BOT` user flag (`0x0002`).
 A direct chat names its other member (`peer_id`) and, without a title or
 picture of its own, takes theirs. Times are Unix seconds; a top message is
 outgoing when its `sender_id` is the device's user. The list is ordered by `pinned_rank`, then `order_date` (the
@@ -372,6 +379,296 @@ chat not pinned there passed over, the other folder's ranks kept); one
 `pinned_order` update per change. pgTAP:
 `tests/database/reorder_pinned_chats.test.sql`. Not applied anywhere by the
 change that added it: `supabase db push` it.
+
+## Chat filters and contacts
+
+The user's chat filters are the folder tabs over the chat list: a rule
+(the kinds of chat included, the muted, read or archived ones left out,
+chats always or never shown) and the filter's own pinned chats. The
+server keeps the rules; the device decides which chats a filter shows.
+Every change logs one `filters` update carrying the whole list, which a
+device stores as it is; a device with no state, or one answered too long,
+asks `get_chat_filters`.
+
+A filter is `{ id, title, include_kinds, exclude_muted, exclude_read,
+exclude_archived, always, never, pinned }`: `id` 2 to 255 (the client
+picks the lowest free), `title` 1 to 12 characters, `include_kinds` of
+`contacts`, `non_contacts`, `groups`, `channels`, `bots`, the sets chat
+ids (`always` without the pinned ones, `pinned` top first).
+
+Migration `20261212000100_chat_filters.sql` (then
+`20261212000200_update_kinds.sql`, which keeps both its `filters` and the
+push notifications' `notify_settings` in the update log's kinds):
+
+| Object | Role |
+| --- | --- |
+| `chat_filters`, `chat_filter_chats` | the rules and the chats they name (`always`, pinned with a rank, or `never`); RLS: the user reads their own, writes go through the RPCs |
+| `contacts` | each user's contacts; RLS as above |
+| `user_updates.kind` | gains `filters` |
+| `user_dialogs` | replaced: an entry carries `contact` and `bot` |
+| `get_chat_filters()` | the caller's filters, in order |
+| `save_chat_filter(p_filter)` | makes or edits one, whole; a new one goes last; chats the caller is not in are passed over; past 10 filters `filter_limit`, past 100 chats named `filter_chat_limit` (SQLSTATE 22023) |
+| `delete_chat_filter(p_id)` | deletes one; the others keep their order |
+| `reorder_chat_filters(p_ids)` | the unnamed first, then the named in order |
+| `pin_in_filter(p_filter, p_chat_id, p_pinned)` | pins on top of the filter's own pins (shown always), or unpins (out of the filter's named chats); `pinned_limit` past 100 named |
+| `reorder_filter_pinned(p_filter, p_chat_ids)` | the filter's pinned chats in order, as `reorder_pinned_chats` does for a folder |
+| `get_contacts()`, `add_contact(p_user_id)`, `remove_contact(p_user_id)` | the caller's contacts; a change logs a `chat_summary` of each direct chat with that user |
+
+A chat the user leaves leaves their filters (one `filters` update). Each
+write answers the filters as they are after it; a change that changes
+nothing logs nothing. pgTAP: `tests/database/chat_filters.test.sql`. Not
+applied anywhere by the change that added it: `supabase db push` it.
+
+## Presence
+
+Who is online, when someone was last seen, and what a member is doing in a
+chat (typing, recording, uploading, choosing). None of it is in
+`user_updates`: a status or an action is news only while it is fresh, and a
+device that was away asks again. Both reach a user as Realtime broadcasts
+on the private topic `user:<users.id>`.
+
+Migration `20261211000000_presence.sql`:
+
+| Object | Role |
+| --- | --- |
+| `user_status` | per user: `online_until`, `last_seen_at`, `last_seen_privacy` (`everybody` or `nobody`); row level security on, no policies: only the functions below read or write it |
+| `chat_action_sends` | each user's last action time per chat, for the one per second limit; no access |
+| `presence_status(user, viewer)` | a user's status as the viewer may see it (internal) |
+| `presence_audience(user)` | who gets a user's status: the other members of their direct chats and of their groups of at most 200 members, never channels (internal) |
+| `broadcast_status(user)` | sends the status to each of the audience, as each may see it (internal) |
+| policy `presence: own user topic` on `realtime.messages` | a signed-in user receives broadcasts on `user:<their id>` only; no insert policy, clients never send there |
+
+### RPCs
+
+| RPC | Arguments | Answer |
+| --- | --- | --- |
+| `update_status` | `p_offline?` (false) | `{ server_time }` (Unix ms) |
+| `send_chat_action` | `p_chat_id, p_kind?` (null cancels) | whether it was sent |
+| `get_statuses` | `p_user_ids` (at most 200) | an array of statuses |
+| `get_chat_online` | `p_chat_id` | `{ members, online }` |
+| `set_last_seen_privacy` | `p_privacy` (`everybody`, `nobody`) | the stored value |
+| `get_last_seen_privacy` | none | the caller's, `everybody` when never set |
+
+- `update_status`: online is `now() + 70 s` (a client renews it while in the
+  foreground); offline sets `last_seen_at` and ends the window now. The new
+  status goes to the audience.
+- `send_chat_action`: the caller must be a member (`not_chat_member`,
+  SQLSTATE 42501); a channel is refused the same way (members cannot write
+  there). `p_kind` is one of `typing`, `recording_voice`,
+  `recording_round`, `uploading_photo`, `uploading_video`,
+  `uploading_file`, `uploading_audio`, `uploading_round`,
+  `choosing_sticker`, `playing_game`, `choosing_location`,
+  `choosing_contact` (22023 otherwise). It answers false and sends nothing
+  in a chat of more than 200 members, or for an action within a second of
+  the caller's last one in the chat; a cancel always goes and does not
+  count.
+- `get_statuses`: the caller and users sharing any chat with the caller,
+  in the order asked; others are left out. A null id is 22023.
+- `get_chat_online`: `online` counts members online who show it to the
+  caller (privacy `everybody`, or the caller).
+- `set_last_seen_privacy`: the audience gets the status as it may see it
+  now.
+
+### Wire
+
+| Event | Payload |
+| --- | --- |
+| `status` | `{ user_id, kind: "online", until }`, `{ user_id, kind: "offline", last_seen }` or `{ user_id, kind: "long_ago" }`; to a viewer the user hides it from, `{ user_id, kind }` with a bucket: `recently` (up to 3 days), `within_week` (7), `within_month` (30), `long_ago` |
+| `action` | `{ chat_id, user_id, name, kind }`, `kind` null for a cancel |
+
+Times are Unix milliseconds. Last seen is the newer of `last_seen_at` and
+`online_until`; online now counts as age 0 for a bucket. `get_statuses`
+answers the same status objects.
+
+Fan-out: a status goes to co-members of direct chats and of groups up to
+200 members; an action to the other members of chats up to 200 members.
+
+### Setup
+
+1. `supabase db push`
+2. In the project's Realtime settings turn OFF "Allow public access":
+   private channels only. `postgres_changes`, which the update log uses,
+   is unaffected.
+3. Nothing needs adding to the `supabase_realtime` publication, and there
+   is no Edge Function to deploy: the functions above are RPCs.
+
+The client calls `realtime.setAuth` with the session's token, then
+subscribes to the private channel `user:<id>` (`config: { private: true
+}`) and listens for the broadcast events `status` and `action`.
+
+pgTAP: `tests/database/presence.test.sql`; `tests/local/stub.sql` stubs
+`realtime.messages`, `realtime.send` and `realtime.topic()` for the local
+run. Not applied to any hosted project by the change that added it.
+
+## Notifications
+
+Pushes for a message that arrives while the app sleeps, and for a read or
+a delete elsewhere that should clear what a device shows. FCM carries them
+to Android and, through Firebase's APNs link, to iOS. Every push holds a
+notice encrypted for the one device (AES-256-GCM with a key the device
+registered), so Google and Apple never see message text.
+
+Migration `20261212000000_push_notifications.sql`:
+
+| Object | Role |
+| --- | --- |
+| `push_devices` | per install: `user_id`, `device_id` (the install's own id), `platform` (`android`, `ios`), FCM `token` (unique), `key_id` (8 bytes), `key` (32 bytes), `locale`, `app_version`, `last_registered_at`; no client access |
+| `notify_settings` | per user and chat kind (`direct`, `group`, `channel`): `muted_until`, `preview`; no row means on, with preview; no client access |
+| `push_queue` | one row per device and update waiting to go: `kind` (`message`, `read`, `delete`), `chat_id`, `message_id` / `max_id` / `ids`, `mention`, `attempts`, `not_before`; ids only, never text; no client access |
+| trigger `user_updates_enqueue_pushes` | after each insert statement on `user_updates`: queues the pushes (below) and kicks `push_dispatch` once |
+| `push_kick()` | `net.http_post` to Vault's `push_dispatch_url` with `Authorization: Bearer` Vault's `push_dispatch_secret` (internal); without pg_net or either secret it does nothing, and nothing fails |
+| `push_kick_due()` | the pg_cron job (every minute): drops devices not registered for 90 days, kicks when a row is due (internal) |
+| `user_updates` kind `notify_settings` | a change of the settings, so every device of the user follows |
+
+What is queued, for each device of the user the update is for:
+
+| Update | Push | When |
+| --- | --- | --- |
+| `new_message` | `message` | incoming only (never to the sender's devices), and the chat is not muted (`chat_members.muted_until`) and its kind not switched off (`notify_settings.muted_until`); a message that mentions the user (a mention, or a reply to them) goes through either way |
+| `read_inbox` | `read` | always: clears the chat's notices up to `max_id` |
+| `delete_messages` | `delete` | an incoming message above the user's read mark went (one a device may show) |
+
+Edits push nothing. A user without a device queues nothing.
+
+### RPCs
+
+| RPC | Arguments | Answer |
+| --- | --- | --- |
+| `register_push_device` | `p_device_id, p_platform, p_token, p_key_id, p_key, p_locale?, p_app_version?` (key id and key in base64) | none |
+| `unregister_push_device` | `p_token` | whether a device of the caller's was removed |
+| `get_notify_settings` | none | `{ direct, group, channel }`, each `{ muted_until, preview }` |
+| `set_notify_settings` | `p_kind, p_muted_until?` (Unix seconds; null: on), `p_preview?` (true) | the same shape, after the change |
+| `reset_notify_settings` | none | the same shape: every kind on, with preview |
+
+- `register_push_device` is called on every start, token refresh and sign
+  in. It updates the install's row; an install signed in as another user
+  moves to that user (its waiting pushes go); a token another install held
+  moves to this one. A bad platform, length or base64 is 22023.
+- `set_notify_settings` / `reset_notify_settings` append one
+  `notify_settings` update when something changed. Off for good is a far
+  future `muted_until`, as for a chat's mute.
+
+For `push_dispatch` only (granted to `service_role`):
+
+| RPC | Does |
+| --- | --- |
+| `push_claim(p_limit)` | holds up to `p_limit` due rows for 60 s and answers `[{ id, device: { id, platform, token, key_id, key, locale }, notice }]`; a row whose message is gone or read by now is removed instead; rows older than a day or claimed 8 times are given up |
+| `push_done(p_ids)` | removes rows that went, or never can |
+| `push_retry(p_ids, p_after_seconds?)` | due again after 15 s × 2^(claims − 1), at most an hour, or `p_after_seconds` when longer |
+| `push_drop_devices(p_device_ids)` | removes devices whose token FCM no longer knows, with their rows |
+
+### Wire
+
+A push's `data` (every value a string): `{ v: "1", kid, p }`. `kid` is the
+device's key id; `p` is base64 of the 12-byte nonce, the ciphertext and the
+16-byte tag of AES-256-GCM (no associated data) over the UTF-8 JSON notice:
+
+| `k` | Notice |
+| --- | --- |
+| `msg` | `{ k, pts, chat, chat_kind, chat_title, chat_avatar?, msg, sender, sender_id, avatar?, text?, media?, mention, silent, date }` |
+| `read` | `{ k, pts, chat, max_id }` |
+| `del` | `{ k, pts, chat, ids }` |
+
+A key left out is null. `text` (at most 256 characters) and `media`
+(`photo`, `file`) are there only when the chat kind's preview is on.
+`chat_kind` is the chat's `kind` number; `chat_title` of a direct chat is
+the sender's name; `date` is Unix seconds. `pts` is the update's: a device
+asks `get_difference` from its own state as usual.
+`functions/push_dispatch/fixtures/notice_v1.json` holds a key, nonces,
+notices and the wires they make, for a device's decoder to test against.
+
+Per platform (FCM HTTP v1):
+
+- Android: a data message, `android.priority` `HIGH` for `msg`, `NORMAL`
+  for a clear; TTL one day. The app draws the notification itself.
+- iOS (FCM's `apns` block): `msg` is an alert, `apns-push-type: alert`,
+  priority 10, `mutable-content: 1` (the notification service extension
+  decrypts and replaces the text; the alert's own body, "New message" in
+  the device's language, shows if it cannot), `thread-id` = chat id,
+  `category` `r` (direct), `gr` (group), `c` (channel), `sound: default`
+  unless silent. A clear is a background push (`apns-push-type:
+  background`, priority 5, `content-available: 1`), which iOS may delay or
+  drop.
+
+### `push_dispatch`
+
+Deno, `functions/push_dispatch/`. pg_net POSTs to it (no body) with the
+shared secret as the bearer token; anything else is 401. It claims batches
+of 500, seals each notice for its device, sends 20 at a time, and reports:
+sent and refused (400) rows done, `UNREGISTERED` / 404 /
+`SENDER_ID_MISMATCH` drops the device, 429 / 5xx / network errors retry
+(after FCM's `Retry-After` when given), a 401 renews the OAuth token. It
+goes on while a claim comes back full, for up to 40 s. The OAuth token is
+signed from the service account and kept for 55 minutes. Answers `{ sent,
+retried, rejected, dead_devices }`.
+
+Secrets: `FCM_PROJECT_ID`, `FCM_SERVICE_ACCOUNT` (the service account's
+JSON), `PUSH_DISPATCH_SECRET`. `config.toml` sets `verify_jwt = false` for
+it: the secret is the check.
+
+### Setup (by hand)
+
+The app id is `dev.itsezlife.chat` on both platforms (the iOS extension
+`dev.itsezlife.chat.NotificationService`, the App Group
+`group.dev.itsezlife.chat`).
+
+1. **Firebase project** (console.firebase.google.com): add an Android app
+   with package `dev.itsezlife.chat` and download `google-services.json`
+   into `example/android/app/`; add an iOS app with bundle id
+   `dev.itsezlife.chat` and download `GoogleService-Info.plist` into
+   `example/ios/Runner/`. Keep both files out of git.
+2. **APNs key** (developer.apple.com → Certificates, Identifiers &
+   Profiles → Keys → +, Apple Push Notifications service): download the
+   `.p8` (once), note its Key ID and your Team ID. In Firebase: Project
+   settings → Cloud Messaging → Apple app configuration → APNs
+   Authentication Key → upload it with the two ids. The App IDs
+   `dev.itsezlife.chat` (Push Notifications, App Groups) and
+   `dev.itsezlife.chat.NotificationService` (App Groups) need the
+   capabilities on.
+3. **Service account**: Firebase → Project settings → Service accounts →
+   Generate new private key. Keep the JSON out of git.
+4. **Function secrets** (the dispatch secret is any long random string,
+   e.g. `openssl rand -hex 32`):
+
+   ```bash
+   supabase secrets set FCM_PROJECT_ID=<firebase project id> PUSH_DISPATCH_SECRET=<secret>
+   supabase secrets set FCM_SERVICE_ACCOUNT="$(cat service-account.json)"
+   ```
+
+5. **Extensions**: Dashboard → Database → Extensions → enable `pg_net` and
+   `pg_cron` (before the next step, so the migration schedules the job).
+6. **Vault** (SQL editor), the same secret as step 4:
+
+   ```sql
+   select vault.create_secret('https://<project-ref>.supabase.co/functions/v1/push_dispatch', 'push_dispatch_url');
+   select vault.create_secret('<secret>', 'push_dispatch_secret');
+   ```
+
+7. `supabase db push`
+8. `supabase functions deploy push_dispatch --no-verify-jwt`
+9. **Drain job**: `select jobname, schedule from cron.job;` lists
+   `push_dispatch_drain`. If pg_cron was enabled after step 7, schedule it
+   (running it again replaces the job):
+
+   ```sql
+   select cron.schedule('push_dispatch_drain', '* * * * *', 'select public.push_kick_due()');
+   ```
+
+10. **Check**: `select public.push_kick();` answers a request id; a moment
+    later `select status_code, content from net._http_response order by
+    created desc limit 1;` shows `200` and `{"sent":…}`. The function's
+    logs list refused and retried pushes.
+
+To change the dispatch secret, set it in both places:
+`supabase secrets set PUSH_DISPATCH_SECRET=<new>` and `select
+vault.update_secret((select id from vault.secrets where name =
+'push_dispatch_secret'), '<new>');`.
+
+pgTAP: `tests/database/push_notifications.test.sql`; `tests/local/stub.sql`
+stubs pg_net's `net.http_post` and queue, and Vault's `create_secret` and
+`decrypted_secrets`, for the local run. Deno:
+`functions/push_dispatch/push_dispatch_test.ts`. Not applied to any hosted
+project by the change that added it.
 
 ## Keys
 

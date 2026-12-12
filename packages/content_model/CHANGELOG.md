@@ -6,6 +6,83 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `MessageNotifications.readHere`: a read on this device takes its notices at once (after the policy's read debounce), before the read comes back through the sync.
+
+- `ChatEventCategory.chatList`: the chat list's archive pull and the
+  archive row's state changes, as offsets and states.
+- Chat filters (`src/sync/chat_filter.dart`): `ChatFilterId`,
+  `ChatFilterKinds` (contacts, non-contacts, groups, channels, bots, as
+  bits), `ChatFilter` (kinds, exclude muted / read / archived, always and
+  never sets, its own pins; `includes` in a fixed rule order, `select` in
+  its own order, the sets made canonical) and `ChatFilters` (the user's,
+  in order; `put`, `remove`, `reorder`, `nextId`).
+- `ChatSummary.contact` and `bot`: a direct chat's other user is a
+  contact (the saved chat counts as one), a bot. Both are part of
+  equality and `copyWith`.
+- Account sync carries the filters: `SyncUpdate.filters` (the whole
+  list), `SyncSource.filters()` (asked on a start without state and after
+  too long, beside the first page), `SyncStore.readFilters()`,
+  `SyncApplication.filters` and `SyncCommit.filters` (null: unchanged),
+  `ChatList.filters`. **Breaking** for an implementation of `SyncSource`
+  or `SyncStore`, and for an exhaustive switch over `SyncUpdate`.
+  `FakeSyncSource.userFilters` / `filtersRequests`, `FakeSyncStore` and
+  both contracts cover them.
+
+- `MessageNotifications`: opening a chat no longer takes its shown notices; they go as its messages are read, so a chat opened above its new messages keeps them.
+
+- Message notifications (`src/notifications/`, ADR 058): the device's
+  notifications as a projection of the account's unread incoming messages.
+  - Domain: `MessageNotice` (key chat + message id, `NoticeOrigin` sync or
+    push, sender and chat pictures), `ChatNotices`, `NoticeBoard` (newest
+    chat first, `diff`, `take`, `summary`), `NoticeSummary`, `NoticeAlert`
+    (`none`, `system`, `inApp`, `banner`, `inChat`), `NoticeResponse`
+    (`opened`, `replied`, `markedRead`, `swiped`), `PushWakeUp` (`message`,
+    `read`, `deleted`).
+  - Settings: `KindNotifySettings` (mute, preview), `AccountNotifySettings`
+    (per chat kind, the server's), `InAppNotifySettings`, `BadgeSettings`,
+    `NotificationSettings` (both parts).
+  - Seams: `NotificationSink` (post, remove, removeAll, summarize, alert,
+    setBadge, listen) and `PushRegistry` with `PushDevice` (install id,
+    platform, token, 8-byte key id, 32-byte key).
+  - The model `MessageNotifications`: follows `SyncEngine` commits (a
+    catch-up's posts quietly), the visible chat, the lifecycle, the
+    settings; dismissal on read (here or elsewhere), delete, mute, removal,
+    a zero counter, a swipe; one alert per change; the badge; a repeated
+    reply or mark-read within a second acts once.
+  - `NotificationPolicy` presets `android` (= `standard`), `ios`,
+    `desktop`, `web`; `NoticeText` and the host's `NoticeStrings`.
+  - `NoticePayloadCodec`: the push data `{v, kid, p}`, AES-256-GCM per
+    install (adds the `pointycastle` dependency), tested against the
+    server's shared fixture; `UnknownNoticeVersion`.
+  - `FakeNotificationSink`, `NotificationSinkContract`, `FakePushRegistry`,
+    `EnglishNoticeStrings` in `testing.dart`.
+- `SyncUpdate.notifySettings`: the account's notification settings changed.
+  A new variant of the sealed `SyncUpdate`: an exhaustive `switch` over it
+  outside this package no longer compiles until it names the variant.
+- `ChatEventCategory.notifications` (ADR 050 amendment 2026-12-11).
+
+- `ChatEventCategory.presence`: the device's own status heartbeat and send
+  actions, kinds and counts only (ADR 050 amendment 2026-12-11).
+
+- Presence (`src/presence/`): who is in a chat and what they are doing,
+  never stored. `SendActionKind` (twelve kinds, an unknown wire kind reads
+  as typing), `SendAction`, `ChatActivity`, `UserId`, `UserStatus` (online
+  until, offline at, four privacy buckets), `PresenceSignal`, `ChatOnline`;
+  the seam `PresenceSource` (`listen`, `statuses`, `chatOnline`,
+  `setOnline`, `sendAction`) with `PresenceUnreachable`; the model
+  `Presence` (actions alive per chat with their life, statuses with a timer
+  at each online's end, online inferred for a hidden user after their
+  message or action, group counts polled while watched, everything heard
+  cleared on hide and on a resubscribe), `OwnPresence` (the heartbeat) and
+  `SendActionThrottle` (one send per window per chat and kind; a cancel only
+  for a sticker choice or a recording). `PresencePolicy` has one preset per
+  platform: `android` (= `standard`), `ios`, `desktop`, `web`.
+  `FakePresenceSource` and `PresenceSourceContract` in `testing.dart`.
+- `ChatSummary.peer` (`UserId?`): a direct chat's other user. `copyWith`
+  takes it, and it is part of equality: code comparing summaries built
+  with and without a peer now sees them differ. `SyncStoreContract` checks
+  a store keeps it.
+
 - `MessagePreview.of` names the first file of an album of files
   (`fileName`), as of a single one. Before, a message of two or more files
   had no name and its row read "File".

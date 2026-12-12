@@ -29,6 +29,7 @@ void main() {
     ChromeStrings? chromeStrings,
     bool unreachable = false,
     EdgeInsets padding = EdgeInsets.zero,
+    ValueChanged<double>? onScrolled,
   }) async {
     final rig = await ChatListRig.create(
       cached: cached,
@@ -50,6 +51,7 @@ void main() {
           avatarBuilder: avatarBuilder,
           now: () => chatListNow,
           padding: padding,
+          onScrolled: onScrolled,
         ),
         width: width,
         textScale: textScale,
@@ -65,9 +67,21 @@ void main() {
     (widget) => widget is ChromeIcon && widget.id == id,
   );
 
+  // A pill reading [text]: the failed mark's, or the count's ("" a dot).
   Finder badge(String text) => find.byWidgetPredicate(
-    (widget) => widget is ChatListBadge && widget.text == text,
+    (widget) => switch (widget) {
+      ChatListBadge(text: final t) => t == text,
+      ChromeCounterBadge(:final count, :final dot) =>
+        ChromeCounterRoll.textOf(count, dot: dot) == text,
+      _ => false,
+    },
   );
+
+  Color fillOf(WidgetTester tester, String text) =>
+      switch (tester.widget(badge(text))) {
+        ChatListBadge(:final fill) || ChromeCounterBadge(:final fill) => fill,
+        final other => throw StateError('no badge: $other'),
+      };
 
   Finder rowOf(int n) => find.byKey(ValueKey<Object>(chatId(n)));
 
@@ -165,11 +179,15 @@ void main() {
             summary.chat == chatId(5) ? ChatDeliveryMark.failed : null,
       );
       final tokens = ChatListTokens.android;
-      expect(tester.widget<ChatListBadge>(badge('3')).fill, tokens.badge);
-      expect(tester.widget<ChatListBadge>(badge('7')).fill, tokens.badgeMuted);
-      expect(badge('@'), findsOneWidget);
+      expect(fillOf(tester, '3'), tokens.badge);
+      expect(fillOf(tester, '7'), tokens.badgeMuted);
+      expect(mark(ChromeIconId.mention), findsOneWidget);
+      expect(
+        tester.widget<ChromeIcon>(mark(ChromeIconId.mention)).color,
+        tokens.badge,
+      );
       expect(badge(''), findsOneWidget);
-      expect(tester.widget<ChatListBadge>(badge('!')).fill, tokens.failed);
+      expect(fillOf(tester, '!'), tokens.failed);
       expect(mark(ChromeIconId.muted), findsOneWidget);
     });
 
@@ -268,38 +286,39 @@ void main() {
   });
 
   group('folders', () {
-    testWidgets('the archive row sums the archive; a folder switch shows it', (
-      tester,
-    ) async {
-      var archiveOpens = 0;
-      final rig = await pumpList(
-        tester,
-        cached: [
-          chat(1),
-          chat(2, title: 'Old news', folder: ChatFolder.archive, unread: 4),
-          chat(3, title: 'Quiet', folder: ChatFolder.archive, ago: 9),
-        ],
-        onOpenArchive: () => archiveOpens++,
-      );
-      expect(find.text(strings.chatList.archivedChats), findsOneWidget);
-      expect(find.text('Old news, Quiet', findRichText: true), findsOneWidget);
-      expect(
-        tester.widget<ChatListBadge>(badge('4')).fill,
-        ChatListTokens.android.badgeMuted,
-      );
-      expect(find.text('Chat 1'), findsOneWidget);
+    testWidgets(
+      'the archive row counts unread chats; a folder switch shows it',
+      (tester) async {
+        var archiveOpens = 0;
+        final rig = await pumpList(
+          tester,
+          cached: [
+            chat(1),
+            chat(2, title: 'Old news', folder: ChatFolder.archive, unread: 4),
+            chat(3, title: 'Quiet', folder: ChatFolder.archive, ago: 9),
+          ],
+          onOpenArchive: () => archiveOpens++,
+        );
+        expect(find.text(strings.chatList.archivedChats), findsOneWidget);
+        expect(
+          find.text('Old news, Quiet', findRichText: true),
+          findsOneWidget,
+        );
+        expect(fillOf(tester, '1'), ChatListTokens.android.badgeMuted);
+        expect(find.text('Chat 1'), findsOneWidget);
 
-      await tester.tap(find.text(strings.chatList.archivedChats));
-      await tester.pump();
-      expect(archiveOpens, 1);
+        await tester.tap(find.text(strings.chatList.archivedChats));
+        await tester.pump();
+        expect(archiveOpens, 1);
 
-      rig.controller.showFolder(ChatFolder.archive);
-      await tester.pump();
-      expect(find.text('Chat 1'), findsNothing);
-      expect(find.text(strings.chatList.archivedChats), findsNothing);
-      expect(find.text('Old news'), findsOneWidget);
-      expect(find.text('Quiet'), findsOneWidget);
-    });
+        rig.controller.showFolder(ChatFolder.archive);
+        await tester.pump();
+        expect(find.text('Chat 1'), findsNothing);
+        expect(find.text(strings.chatList.archivedChats), findsNothing);
+        expect(find.text('Old news'), findsOneWidget);
+        expect(find.text('Quiet'), findsOneWidget);
+      },
+    );
 
     testWidgets('without an archive opener there is no archive row', (
       tester,
@@ -329,6 +348,30 @@ void main() {
     await tester.drag(find.byType(CustomScrollView), const Offset(0, -40));
     await tester.pumpAndSettle();
     expect(tester.getTopLeft(rowOf(1)).dy, lessThan(56));
+  });
+
+  testWidgets('the list reports how far its rows are scrolled past the top, '
+      'never below 0', (tester) async {
+    final heard = <double>[];
+    await pumpList(
+      tester,
+      cached: [for (var n = 1; n <= 30; n++) chat(n, ago: n)],
+      padding: const EdgeInsets.only(top: 56),
+      onScrolled: heard.add,
+    );
+    await tester.pumpAndSettle();
+    expect(heard, [0], reason: 'after the first layout');
+
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, -40));
+    await tester.pumpAndSettle();
+    expect(heard.last, greaterThan(0));
+    expect(heard.last, 56 - tester.getTopLeft(rowOf(1)).dy);
+
+    // Pulled past the top: still 0, heard once.
+    await tester.drag(find.byType(CustomScrollView), const Offset(0, 300));
+    await tester.pumpAndSettle();
+    expect(heard.last, 0);
+    expect(heard.where((v) => v < 0), isEmpty);
   });
 
   group('paging', () {

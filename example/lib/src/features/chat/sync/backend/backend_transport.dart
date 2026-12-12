@@ -42,6 +42,17 @@ abstract interface class BackendTransport {
     required void Function(Map<String, dynamic> row) onInsert,
     required void Function({required bool up}) onLink,
   });
+
+  /// Follows the broadcast events of the private channel [topic] (the
+  /// server sends them; the channel's policy lets only its user in):
+  /// [onEvent] with each event's name and payload, [onLink] with each
+  /// change of the link, as [followInserts]. The returned function stops
+  /// it; calling it again does nothing.
+  void Function() followBroadcast({
+    required String topic,
+    required void Function(String event, Map<String, dynamic> payload) onEvent,
+    required void Function({required bool up}) onLink,
+  });
 }
 
 /// A backend call that did not reach the server, or that the server could

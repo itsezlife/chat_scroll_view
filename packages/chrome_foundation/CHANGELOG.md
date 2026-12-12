@@ -6,6 +6,137 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (archive pull)
+
+- `ChatListTokens.fromPalette`: `archivePull` is opaque, the idle icon
+  colour at 30 % over the list's colour (the dark palette's idle colour
+  is translucent and let the archive row show through the pull).
+- `ChatListArchiveStrings.help` (required): `ChatListArchiveHelpStrings`,
+  the archive's help sheet. The Russian preset's pull words, hidden and
+  pinned notices are now "Тяните для вывода архива",
+  "Архив скрыт", "Архив закреплен".
+
+### Added (chat list header)
+
+- `ChatListStrings.header` (required): `ChatListHeaderStrings`, the
+  list's title, the search field's hint and the labels of the bar's
+  settings and overflow cells. A host's `ChatListStrings` must now supply
+  them.
+- `ChromeHeaderTiming`: an opaque header bar's cells and search field
+  coming and going (350 ms, ease out quint, from a 0.4 scale), the
+  shadow under it (350 ms), the selection taking it over (200 ms, ease;
+  its cells growing from a tenth of their height) and "Done" (180 ms).
+- `ChromeHeaderShadow`: the 3 dp shadow an opaque header casts on the
+  content scrolled under it, faded by an opacity.
+
+### Added (chat list folder tabs)
+
+- `ChatListStrings.folders` (required): `ChatListFolderStrings`, the folder
+  tabs' words ("All chats" / "All", the tab menu's rows, the delete
+  question, "Done", the remove mark's label), an empty folder's, and the
+  folder notices ("Add to folder", added to, the limits). A host's
+  `ChatListStrings` must now supply them.
+- `ChatListTokens.tabActive` (`0xFF298ACF`), `tabInactive` (`0xFF777C7F`)
+  and `onTabCounter` (white): the tabs' titles, the indicator's tint and
+  the counters. From a palette: the accent, the muted text and on accent.
+- `ChromeFilterTabsTiming`: a tab's tap (320 ms, ease out quint), the strip
+  showing (350 ms, ease out quint, from a 0.98 scale), keeping the shown
+  tab in view (180 ms, 60 past it), the edit mode (180 ms) and its wiggle
+  (840 ms a half, 1.4 degrees, a 0.33 drift).
+
+### Added (chat list swipe wiring)
+
+- `ChatListArchiveStrings.swipeToHide` (required): the line under the
+  first archive's notice where the archive row hides by its swipe
+  ("Hide the archive by swiping left on it."). Code that builds
+  `ChatListArchiveStrings` itself passes it.
+
+### Added (chat list archive)
+
+- `ChatListArchiveStrings` (`ChatListStrings.archive`, required): the
+  archive row menu's rows, the pull's words and the notices of hiding and
+  pinning the archive. Existing `ChatListStrings` constructions add it.
+- `ChatListTokens.archiveAvatarHidden`, `archivePull`, `archivePullArmed`.
+- `ChromeArchiveTiming`: the pull's arm, arrow, words and leaving, the
+  list's settle, the avatar, and `bandBack` (the way back from past the
+  row's top).
+- `ChromeHaptics.threshold` also plays for the archive pull arming and
+  disarming.
+### Added (counter roll)
+
+- `ChromeCounterRoll`: a counter's change, headless. Its text is digits,
+  an empty string for a dot, or null for none (`textOf`). It splits a
+  change into a phase (`ChromeCounterPhase`: rest, appear, disappear,
+  replace) and gives a `ChromeCounterFrame` per time: the pill shown or
+  not, the text slot's width (lerped in a replace), the scale (overshoot
+  in, bump at a replace's middle) and the text layers
+  (`ChromeCounterLayer`). Digits that keep their place stay still; the
+  changed ones roll by the motion's travel, a rise from below.
+- `ChromeCounterMotion`: the roll's timing and rules as a value, with
+  three presets. `dialogRow`: in 220 ms with overshoot, out 150 ms,
+  replace 430 ms, travel 17, a 1.10 bump, no roll within 100 ms of a
+  rebind. `tab`: 250 ms each, travel 15, always up, no bump. `sideControl`:
+  travel 13, clipped to the pill, bumps on a rise only, a jump past 99
+  shown at once, scales in a count it is built with.
+- `ChromeCounterBadge`: the counter pill over the roll. Measuring and
+  drawing go through one `TextPainter` pipeline. The box is the end
+  count's pill and the drawn pill lerps from its `ChromeCounterAnchor`.
+  It stays mounted until its scale out ends. A new `subject` shows its
+  count at once, and instant motion speed shows every change at once.
+- `ChromeIconId.reaction`: a filled heart, one closed outline
+  (`ChromeReactionGlyph`, a mark like the pinned one).
+  `ChromeIconId.mention`: Lucide's `at-sign`, added to the bundled
+  subset.
+- `ChatListTokens.reaction` (#EB5E5E on every palette) and
+  `reactionMuted` (the badges' muted fill unless given).
+- **BREAKING**: `ChatListStrings.reacted` (the spoken "unread
+  reactions"). A host that builds its own strings adds it.
+
+### Added (chat list swipe)
+
+- `ChatListTokens.swipe`, `swipeReveal`, `swipeDelete`, `onSwipe`: the
+  fills under a chat list row swiped aside (day `0xFF229AF0`,
+  `0xFF9FAAB3`, `0xFFE56555`, white; at night the accent and the
+  destructive colour).
+- `ChatListSwipeStrings` (`ChatListStrings.swipe`, required): the words
+  under a swiped row (archive, unarchive, pin, unpin, read, unread, mute,
+  unmute, delete, hide and pin the archive). Hosts building
+  `ChatListStrings` add them.
+- `ChromeSwipeTiming` (spring back 200 ms, fly out 120 ms, the reveal
+  300 ms accelerating, the bounce 170 ms, the corners 150 ms, the
+  fly-out's hold), `AccelerateCurve`, and `ChromeHaptics.threshold`.
+
+### Added (notifications)
+
+- `NotificationStrings` (`ChromeStrings.notification`,
+  `ChromeStringsScope.notificationOf`): a notice's words when its preview
+  is hidden, the reply action, the summary over several chats, a group's
+  sender forms, the channel names and the in-app banner's spoken hint;
+  English and Russian in the presets. `ChromeStrings` takes a thirteenth
+  required group: a host building its own `ChromeStrings` adds
+  `notification`.
+- `ChromeNoticeBannerTiming`: the in-app notice banner's slide (400 ms,
+  ease in and out, both ways) and settle back (300 ms).
+
+### Added (presence)
+
+- `PresenceStrings` (`ChromeStrings.presence`,
+  `ChromeStringsScope.presenceOf`): every send action's words alone and
+  with the actor's name (`SendActionWords`), two and many typers, online,
+  the last seen ladder (at, yesterday at, date at; recently, within a
+  week, within a month, a long time ago), member and online counts, the
+  spoken "Online", and the "last seen" privacy setting's words. English
+  and Russian presets; the snapshot lists them.
+- **BREAKING**: `ChromeStrings` takes `presence`; a host that builds its
+  own strings adds the group.
+- `ChatListTokens.activity` (#298ACF by day, the accent otherwise),
+  `onlineDot` (#4BCB1C on every palette) and `onlineRing` (the row's
+  background unless given).
+- `ChromePresenceTiming` (a status line's swap with its width easing,
+  its slide and fade; a row's preview and send action trading places and
+  the wait for the message that ended one; the online dot) and
+  `ChromeSendActionTiming` (each send action mark's loop).
+
 ### Added (boxes with content)
 
 - `ChromeBox`: the box's face (palette surface, 12 round, shadow) for any

@@ -345,6 +345,7 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     unread: (n) =>
         '$n ${RussianPlural.wordOf(n, 'непрочитанное сообщение', 'непрочитанных сообщения', 'непрочитанных сообщений')}',
     mentioned: 'Упоминание',
+    reacted: 'Непрочитанные реакции',
     markedUnread: 'Отмечен непрочитанным',
     pinned: 'Закреплён',
     muted: 'Без звука',
@@ -365,6 +366,48 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     photos: (n) =>
         '$n ${RussianPlural.wordOf(n, 'фотография', 'фотографии', 'фотографий')}',
     media: (n) => '$n медиа',
+    header: const ChatListHeaderStrings(
+      title: 'Чаты',
+      search: 'Поиск',
+      moreOptions: 'Ещё',
+      settings: 'Настройки',
+    ),
+    folders: ChatListFolderStrings(
+      allChats: 'Все чаты',
+      all: 'Все',
+      reorder: 'Изменить порядок',
+      editFolder: 'Изменить папку',
+      editFolders: 'Настроить папки',
+      muteAll: 'Выключить уведомления',
+      unmuteAll: 'Включить уведомления',
+      markAllAsRead: 'Прочитать все',
+      delete: 'Удалить',
+      deleteTitle: 'Удалить папку',
+      deleteQuestion: 'Вы точно хотите удалить эту папку?',
+      done: 'Готово',
+      remove: 'Удалить папку',
+      emptyTitle: 'Чатов не найдено',
+      emptyMessage: 'В этой папке пока нет чатов.',
+      addToFolder: 'Добавить в папку',
+      addedTo: (count, folder) => count == 1
+          ? 'Чат добавлен в «$folder»'
+          : 'Чатов добавлено в «$folder»: $count',
+      folderLimit: 'Достигнут лимит папок.',
+      chatLimit: 'В эту папку нельзя добавить больше чатов.',
+    ),
+    swipe: const ChatListSwipeStrings(
+      archive: 'В архив',
+      unarchive: 'Из архива',
+      pin: 'Закрепить',
+      unpin: 'Открепить',
+      read: 'Прочитано',
+      unread: 'Не прочитано',
+      mute: 'Без звука',
+      unmute: 'Со звуком',
+      delete: 'Удалить',
+      hideArchive: 'Скрыть',
+      pinArchive: 'Закрепить',
+    ),
     actions: ChatListActionStrings(
       markAsRead: 'Пометить как прочитанное',
       markAsUnread: 'Пометить как непрочитанное',
@@ -426,6 +469,81 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
       },
       muteForever: 'Выключить',
     ),
+    archive: const ChatListArchiveStrings(
+      markAllAsRead: 'Прочитать все',
+      hide: 'Скрыть над списком',
+      pin: 'Закрепить в списке',
+      hidden: 'Архив скрыт',
+      hiddenHint: 'Потяните вниз, чтобы увидеть архив.',
+      hiddenInMenu: 'Архив можно открыть из меню.',
+      pinned: 'Архив закреплен',
+      pullDown: 'Тяните для вывода архива',
+      release: 'Отпустите для вывода архива',
+      swipeToHide: 'Смахните архив влево, чтобы скрыть его.',
+      help: ChatListArchiveHelpStrings(
+        title: 'Это Ваш архив',
+        subtitle:
+            'Архивированные чаты остаются в архиве, когда приходят новые '
+            'сообщения.',
+        archivedTitle: 'Архив чатов',
+        archivedText:
+            'Чат можно перенести в архив и обратно, проведя по нему влево.',
+        hidingTitle: 'Скрытие архива',
+        hidingText:
+            'Архив можно скрыть с главного экрана, проведя по нему влево.',
+        done: 'Понятно',
+      ),
+    ),
+  ),
+  presence: PresenceStrings(
+    typing: _acting('печатает'),
+    recordingVoice: _acting('записывает голосовое сообщение'),
+    recordingRound: _acting('записывает видеосообщение'),
+    uploadingPhoto: _acting('отправляет фото'),
+    uploadingVideo: _acting('отправляет видео'),
+    uploadingFile: _acting('отправляет файл'),
+    uploadingAudio: _acting('отправляет аудио'),
+    uploadingRound: _acting('отправляет видеосообщение'),
+    choosingSticker: _acting('выбирает стикер'),
+    choosingLocation: _acting('выбирает место'),
+    choosingContact: _acting('выбирает контакт'),
+    twoTyping: (first, second) => '$first, $second печатают',
+    manyTyping: (first, second, more) => '$first, $second и ещё $more печатают',
+    online: 'в сети',
+    lastSeenAt: (time) => 'был(а) в $time',
+    lastSeenYesterdayAt: (time) => 'был(а) вчера в $time',
+    lastSeenDateAt: (date, time) => 'был(а) $date в $time',
+    lastSeenRecently: 'был(а) недавно',
+    lastSeenWithinWeek: 'был(а) на этой неделе',
+    lastSeenWithinMonth: 'был(а) в этом месяце',
+    lastSeenLongAgo: 'был(а) давно',
+    members: _members,
+    membersOnline: (count, online) => '${_members(count)}, $online в сети',
+    onlineLabel: 'В сети',
+    lastSeenPrivacyTitle: 'Последняя активность',
+    lastSeenPrivacyQuestion: 'Кто видит время моего последнего входа?',
+    lastSeenEverybody: 'Все',
+    lastSeenMyContacts: 'Мои контакты',
+    lastSeenNobody: 'Никто',
+    lastSeenPrivacyInfo:
+        'Вы не будете видеть время последнего входа и статус «в сети» тех, '
+        'с кем не делитесь своим. Вместо этого будет показано примерное '
+        'время (недавно, на этой неделе, в этом месяце).',
+  ),
+  notification: NotificationStrings(
+    newMessage: 'Новое сообщение',
+    reply: 'Ответить',
+    summary: (messages, chats) =>
+        '$messages ${RussianPlural.wordOf(messages, 'новое сообщение', 'новых сообщения', 'новых сообщений')} '
+        'из $chats ${RussianPlural.wordOf(chats, 'чата', 'чатов', 'чатов')}',
+    senderInChat: (sender, chat) => '$sender @ $chat',
+    senderLine: (sender, text) => '$sender: $text',
+    privateChats: 'Личные чаты',
+    groups: 'Группы',
+    channels: 'Каналы',
+    inApp: 'Уведомления в приложении',
+    other: 'Другое',
+    bannerHint: 'Открывает чат',
   ),
   semantics: SemanticsStrings(
     panelOpened: 'Панель открыта',
@@ -557,3 +675,14 @@ abstract final class DemoOutgoingStrings {
 }
 
 String _two(int n) => n.toString().padLeft(2, '0');
+
+// A send action's words: alone in a direct chat, after the actor's name in a
+// group («Анна печатает»).
+SendActionWords _acting(String words) =>
+    (name) => switch (name) {
+      final name? => '$name $words',
+      null => words,
+    };
+
+String _members(int n) =>
+    '$n ${RussianPlural.wordOf(n, 'участник', 'участника', 'участников')}';

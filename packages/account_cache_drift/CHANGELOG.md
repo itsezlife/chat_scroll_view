@@ -7,6 +7,22 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- `chat_summaries.contact` and `.bot` (each `NOT NULL DEFAULT FALSE`, at
+  the table's end) and the `chat_filters` table (one row per filter, its
+  chat sets as JSON arrays; the generated table class is
+  `ChatFilterTable`). `DriftSyncStore.readFilters` reads them in order;
+  `apply` replaces them whole when the application carries them, in the
+  same transaction; `reset` empties them. `AccountCacheMigration`'s group
+  takes `chat_filters`. A host adds the two columns and creates the table
+  in its next version's step inside `AccountCacheMigration.step`; a failed
+  step drops the group.
+
+- `chat_summaries.peer_user_id` (nullable, the table's last column):
+  `ChatSummary.peer` stored and read back. A host whose database already
+  has the table adds the column in its next version's step, inside
+  `AccountCacheMigration.step`; a row stored before it reads a null peer.
+  A host that has no step for it rebuilds the cache group.
+
 - A stored top message is version 3: each thumb carries its descriptor
   (`ContentDescriptorCodec`'s form), so the chat list draws it from the
   device's copy before its chat opens. Versions 2 (thumbs by key alone) and

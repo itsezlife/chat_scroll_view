@@ -495,3 +495,28 @@ rows inside the list's clip (`ChatActivity.java:16609-16656`,
 | The baseline the chat opens with | sent as a read mark | never sent: only a move past it (rows seen) is a read |
 | A chat whose mark is unknown | read whole | reads nothing it has not shown |
 | The read gate opening (expand, the app shown) | reads up to the baseline | reads the rows on screen as an open does |
+
+## Amendment (2026-12-11): typing and online (S10)
+
+S10 ("typing and online") is decided in [ADR 057](057-presence.md), not
+here. What it changes of this ADR:
+
+| Item | Before | Now |
+| --- | --- | --- |
+| Ephemeral signals (rule 1) | "not in the log", no home | `Presence` (`content_model`, `src/presence/`) over its own seam `PresenceSource`; never in the update log, the account cache or the sync engine |
+| `ChatSummary` | no user for a direct chat | `peer` (`UserId?`): the other member of a direct chat, stored in `chat_summaries.peer_user_id` (nullable; an old row reads null, the next page fills it) |
+| The sync engine | | unchanged: the host tells presence of each committed incoming message (`Presence.heardMessage`), the engine does not know presence |
+| Resubscribe | the log's difference | presence also asks every watched status again (Realtime replays nothing, the same reason as rule 5) |
+
+## Amendment (2026-12-11): notifications (S11)
+
+S11 ("notifications") is decided in [ADR 058](058-message-notifications.md).
+What it changes of this ADR:
+
+| Item | Before | Now |
+| --- | --- | --- |
+| Rule 11 (notifications after a catch-up) | a rule, no home | `MessageNotifications` (`content_model`, `src/notifications/`) follows `followCommits`; a commit heard while the engine catches up posts its notices without an alert; reads (here or elsewhere), deletes, mutes and removals take them away |
+| Update kinds | | `notify_settings` (`SyncUpdate.notifySettings(AccountNotifySettings)`): the account's per-kind notification settings, whole; the engine and the chat list ignore it, the host's settings store follows it; an older client skips it as unknown and still moves its cursor |
+| D8 (a push is a sync trigger) | `pushed(pts)` | a running app's push goes through `MessageNotifications.pushed`, which only calls `engine.pushed(pts)` (an unreadable one: `pushed()`); the sync shows what the push said, by the same key |
+| The sync engine | | unchanged: it does not know notifications |
+

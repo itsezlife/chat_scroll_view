@@ -2,6 +2,179 @@
 
 ## [Unreleased]
 
+- The archive pull turned back up: the band, then the row, go with the finger pixel for pixel, then the list scrolls. A lift past the row is the platform's fling (or rest), never a settle back to the row; a lift flung up with the row or band still out and not armed flings the list on while the band goes back, and only a fling too weak to pass the row settles under it. The list used to spring back to the row's height, the header re-opening, the fling lost.
+- `ChatListFilterTabs` lays the list's background behind its pill as a fade (`fadeSolid`, `fadeHeight`, `fadeSolidAlpha`, `fadeKey`): rows scrolled under the strip, a pinned archive row among them, are no longer read above or beside the pill.
+- `ChatListView.collapseExtent`: how far the host's header collapses with the rows. A list shorter than the screen keeps room to scroll that far past its top (plus the archive row's height while that row is in the list, pinned or hidden), so a search band always collapses whole; it used to stop a few pixels short, or not collapse at all. A fling toward the top over a hidden archive row stops with the header collapsed; a drag opens it, then pulls; a scroll to the top runs to the top.
+- `ChatListView.onScrolled` hears an offset the list's new size corrected (rows went from under a scrolled list): the header no longer stays collapsed over rows back at the top, leaving a gap. The `offsetCorrected` diagnostics op logs it; `pullReleased` carries `shown` and `heldMs`.
+- The archive pull keeps its clock across quick pulls that catch the row on its way back, and the band's release needs 200 ms (see `ChatListArchivePull`).
+
+- `ChatReadGate`: a change made while the frame builds (the route back on top) notifies after that frame, so the read it moves can update other screens; it threw "setState during build" in the chat list and the read was lost.
+
+- The archive pull, fixed against a device run: a hidden or pulled-in
+  archive row draws only below the list's top padding (nothing of it
+  shows under a host's header at rest); the pull's band
+  (`ChatListArchivePullCover`) is one opaque layer over the list at its
+  top padding, as tall as the row's visible share plus the pull past its
+  top, with a pill track, the arrow's circle 17 over its bottom and the
+  words centred (its `shown` and `style` are gone: it takes its parent's
+  height); a release's settle survives a change of the list's size under
+  it (an armed release no longer folds back); `onScrolled` counts from
+  under the archive row while it is hidden or shown, so neither the
+  reveal nor the conceal moves a host's header; a shown row is concealed
+  only once the settle is over.
+- `ChatListArchivePullOp`: the pull's `chatList` diagnostics events
+  (armed, disarmed, released, settled, the row's state).
+- `ChatListArchiveHelp`: the archive's help sheet (`show`), on a
+  `ChromeSheetRoute` with pull-to-close, "Got it" closing it once.
+
+- `ChatListFilterTabs`: the glass pill now stands 10.666 in from the
+  screen's sides (the strip's 4 plus the pill's 6.666 inset), as it
+  already did top and bottom; it ran 4 from the edges before. The tabs
+  still start 15.5 in.
+- `ChatListView.onScrolled`: how far the rows are scrolled past the
+  list's top (the first chat under a hidden archive row), never below 0,
+  heard as the list moves, after its first layout and when the archive
+  row's state moves the top. A host's header that collapses with the
+  rows follows it.
+- `ChatListFilterTabs`: the folder tabs over the list. A glass strip 50
+  tall with "All chats" and each folder, each with its count of unread
+  chats (`ChromeCounterBadge`, the `tab` roll) after a bold 14 title; the
+  titles blend between the active and inactive colours and a 28 tall pill
+  under them moves and stretches by the pager's continuous position. A tap
+  shows the folder (refused while the pager slides: one switch per slide),
+  a tap on the tab shown scrolls its list to the top. A long press or a
+  secondary click opens its menu through the chrome menu family, one at a
+  time and never while chats are selected: Reorder, Edit folder / Edit
+  folders, Mute all / Unmute all, Mark all as read, Delete (after a
+  `ChromeAlert`), each the host's (`ChatListFilterTabActions`). Reorder
+  starts the edit mode: the folders wiggle, a remove mark replaces their
+  counters, a held tab moves among the others. The strip shows while
+  there is a folder and takes no room otherwise.
+- `ChatListFilterPager`: one `ChatListView` per page of `ChatListPages` in
+  a `SwipePager` (the two most recent kept), following the pages both
+  ways; the horizontal drag is the pager's only where
+  `ChatSwipeActionOf.pagerSwipes` gives it, never in the tabs' edit mode.
+  On desktop (and the web with a mouse) Ctrl (Cmd) with 1 to 8 shows that
+  page, with 9 the last, with Shift and an arrow the previous or next.
+- `ChatListFilterEmpty`: an empty folder's words.
+- `ChatListView` reads the swipe with the account's folders and the
+  place: with folders, change folder no longer reads as archive (the rows
+  give the drag to the pager), and a read in a folder that leaves read
+  chats out flies the row out. Existing lists without filters swipe as
+  before.
+- Depends on `swipe_pager`.
+
+- `ChatListView` shows the controller's scope (`ChatListController.scope`):
+  a filter's chats in its own order with its own pins, the archive row
+  only on the main list, a lift among the scope's pins; the rows move when
+  the filters change under a filter.
+- `ChatListSwipePreview`: a row held still part way aside over what its
+  swipe offer draws (the fill, the glyph, the words), for a setting that
+  picks the list's swipe action. No offer shows the row at rest.
+
+- The archive row follows `ChatListArchiveSummary`: it counts unread
+  archived chats (grey, or in the mention style), shows no date, and bolds
+  the unread chats' titles. `ChatListArchiveCell` takes the `summary` in
+  place of the chats and moved to its own file; its avatar
+  (`ChatListArchiveAvatar`) is blue while the archive is hidden, under a
+  grey circle that grows over it while pinned. Existing code that passed
+  `chats:` or `dateText:` builds it from `ChatListArchiveSummary.of`.
+- `ChatListView`: a long press (or a secondary click) on the archive row
+  opens its menu (`archiveMenuLook`, glass by default), felt once: "Mark
+  all as read" (`onMarkArchiveRead`) and "Hide above the list" / "Pin in
+  the list". A hidden archive stays above the list's top where
+  `archivePull` pulls: the list starts under it, flings and scrolls to the
+  top stop under it, and a pull into it follows the finger by the pull's
+  share under `ChatListArchivePullCover` (grey, then a blue circle and the
+  arrow turned once armed, "Swipe down for archive" / "Release for
+  archive"); released armed, the row is revealed, and scrolled fully away
+  it is hidden again. With no pull a hidden archive leaves the list.
+- The chat list row's badges are a `ChatListBadgeStrip`. From the end:
+  the unread count as a `ChromeCounterBadge` rolling under the row's
+  motion, the "@" as the blue mention mark with no pill (muted or not),
+  and the reaction heart (`ChatListBadges.reacted`). The heart is red,
+  grey when muted, and scales in with overshoot and out. The badges sit
+  the badge gap apart. The strip keeps its room until the last badge has
+  scaled out. `ChatListCell.subject` (the row's chat) shows a new chat's
+  count at once instead of rolling to it. `ChatListRowCell` leaves the
+  heart off the saved chat and reads "unread reactions" to assistive
+  technology.
+- Tests that found the count or the "@" as a `ChatListBadge` now find a
+  `ChromeCounterBadge` and the `ChromeIconId.mention` mark. The failed
+  mark is still a `ChatListBadge`.
+
+- `ChatListSwipeCell`: a chat list row swiped aside from its end edge to
+  show the list's one swipe action under it. The row follows the finger;
+  under it the action's fill, its glyph (a stock chrome icon, 36 box
+  centred 43 from the edge) and its words (13, or 11 when they wrap).
+  Past 0.45 of the width a circle of the reveal colour grows from the
+  glyph over 300 ms, the glyph bounces 170 ms and the crossing is felt
+  (`ChromeHaptics.threshold`); the row's trailing corners round to 8. A
+  release past it (or a fling) commits through the controller: pin,
+  read, mute and delete run at once and the row springs back (200 ms)
+  still showing what it ran; archive and unarchive fly the row out
+  (120 ms) and run when it is out. One row at a time, never while chats
+  are selected, a preview is up, an open runs or the rows slide; mirrored
+  in right-to-left text. `ChatListSwipeStyle` holds the geometry.
+- `ChatListView` swipes its rows (`swipePolicy`: null takes the
+  platform's `ChatListSwipePolicy`, the web's by width and input class;
+  `swipeStyle`). A row flown out keeps its slot empty while the rows below
+  rise into it, and comes back if its action left it listed.
+
+- The in-app notice banner (ADR 058): `InAppNoticeController` (headless:
+  one banner at a time, a newer one replaces it, five seconds untouched, a
+  drag holds the time and a let-go gives it whole again, a tap or pull opens
+  the chat once, its chat becoming visible takes it away),
+  `InAppNoticeHost` (above the navigator, inside the top inset: slides in
+  and out, swipe up dismisses, pull down opens, a short drag settles back;
+  a live region), `InAppNoticeBanner` (the glass card: the chat's picture,
+  a one-line title, two lines of words) in `InAppNoticeBannerMetrics.ios`.
+  `NotificationStringsWords` words the notification rules from the chrome
+  strings.
+
+- `ChatListPresence`: the host's presence beside the chat list's rows (a
+  chat's send actions, a direct chat's user status, a watch while the row
+  is on screen); `ChatListView.presence` shows each row's action in its
+  preview's place and the online dot, rebuilding that row alone.
+  `ChatListPresenceRow` is the one row over it.
+
+- `PresenceStringsWording`: the root package's presence rules
+  (`ChatActivityLine`, `StatusLine`, `GroupStatusLine`) read in the chrome
+  strings (`PresenceStrings` for the lines, `ChatListStrings` for times and
+  dates); `labelOf(line)` gives the `ChatActivityLabel` a header or row
+  draws, `animationOf` maps the rules' indicator kind to
+  `SendActionAnimation`.
+
+- Presence on screen, on plain inputs (words, a mark, a flag):
+  - `SendActionIndicator`: the looping mark before a send action's words,
+    one per `SendActionAnimation` (typing dots, recording arcs, upload
+    chevrons, the round video dot, sticker eyes), each shape one path of
+    its own; `SendActionPainter` paints any moment of a loop.
+  - `ChatActivityText` (`ChatActivityLabel`): the mark and the words, in a
+    header (mark centred, 4 before the words) or a row (18 slot at the
+    line's top, 3 before the words).
+  - `ChatStatusSubtitle` (`ChatSubtitle`): a chat header's subtitle, the
+    connection status over a send action or a user's status; only the
+    connection status is a live region.
+  - `StatusLineSwitcher` and `StatusLineMotion`: how a header's status
+    line changes. `android` (the default) swaps the words at once and
+    eases the line's width over 380 ms (ease out quint); `ios` slides 4
+    and fades over 200 ms; `crossfade` is the former look.
+  - `ChatListPreviewSwap`, used by `ChatListCell.activity`: the preview
+    gives way to a send action (fade and 14 shift, 200 ms linear; up and
+    from below when typing starts, back down when it ends alone, pushed
+    up when a new top message ends it, waiting 100 ms for that message).
+  - `ChatListOnlineDot`, used by `ChatListCell.online`: a dot of 5 in a
+    ring of 7 cut out of the avatar, 6 in from its end and 8 up from its
+    bottom, scaling over 150 ms.
+  - `ChatListRowCell.activity` and `online`: the row reads the send action
+    in place of the preview, and "Online" after the title.
+- **BREAKING**: `ConnectionStatusLine` changes by a `StatusLineMotion`
+  (`motion`), the same as a chat's subtitle; its default no longer
+  cross-fades but swaps at once with the line's width easing. Pass
+  `StatusLineMotion.crossfade` for the former look.
+  `ConnectionStatusLine.switchDuration` is gone (`ChromePresenceTiming`).
+
 - A dropped pinned row glides from where the finger left it into its
   slot over 250 ms (`ChatListView.dropSettle`, `dropSettleCurve`: slow at
   both ends) instead of snapping; no row lifts until it is home.

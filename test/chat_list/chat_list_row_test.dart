@@ -187,6 +187,33 @@ void main() {
       expect(ChatListRow.of(chat(1, unread: 1, mentions: 1)).mentioned, true);
     });
 
+    test('unread reactions: the heart, unless failed or with no message', () {
+      ChatSummary reacted({bool noTop = false, bool outgoing = false}) => chat(
+        1,
+        noTop: noTop,
+        outgoing: outgoing,
+      ).copyWith(unreadReactions: 2);
+      final table = <String, (ChatListRow, bool)>{
+        'reactions': (ChatListRow.of(reacted()), true),
+        'none': (ChatListRow.of(chat(1)), false),
+        'no message': (ChatListRow.of(reacted(noTop: true)), false),
+        'failed': (
+          ChatListRow.of(
+            reacted(outgoing: true),
+            delivery: ChatDeliveryMark.failed,
+          ),
+          false,
+        ),
+        'muted keeps it (grey)': (
+          ChatListRow.of(reacted().copyWith(muted: true)),
+          true,
+        ),
+      };
+      for (final MapEntry(key: name, value: (row, shown)) in table.entries) {
+        expect(row.reacted, shown, reason: name);
+      }
+    });
+
     test('failed replaces every badge', () {
       final row = ChatListRow.of(
         chat(1, outgoing: true, unread: 4, mentions: 1),

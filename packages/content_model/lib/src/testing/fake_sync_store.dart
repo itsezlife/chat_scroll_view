@@ -34,6 +34,7 @@ final class FakeSyncStore implements SyncStore {
 
   SyncState? _$state;
   final Map<CachedChatId, ChatSummary> _$chats = {};
+  ChatFilters _$filters = ChatFilters.empty;
 
   @override
   Future<SyncState?> readState() async {
@@ -45,6 +46,12 @@ final class FakeSyncStore implements SyncStore {
   Future<List<ChatSummary>> readChats() async {
     _fail();
     return [..._$chats.values]..sort(ChatSummary.compare);
+  }
+
+  @override
+  Future<ChatFilters> readFilters() async {
+    _fail();
+    return _$filters;
   }
 
   @override
@@ -64,6 +71,7 @@ final class FakeSyncStore implements SyncStore {
     for (final summary in application.chats) {
       _$chats[summary.chat] = summary;
     }
+    if (application.filters case final filters?) _$filters = filters;
     _$state = application.state;
     applied.add(application);
   }
@@ -74,6 +82,7 @@ final class FakeSyncStore implements SyncStore {
     _fail();
     _$state = null;
     _$chats.clear();
+    _$filters = ChatFilters.empty;
     await messages.clear();
     resetCount++;
   }

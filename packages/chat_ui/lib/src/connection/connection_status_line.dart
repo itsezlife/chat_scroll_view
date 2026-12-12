@@ -1,3 +1,4 @@
+import 'package:chat_ui/src/presence/status_line_switcher.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show ConnectionStatus;
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -10,7 +11,8 @@ import 'package:flutter/widgets.dart';
 /// Put in place of a chat's subtitle, or of a chat list's title. [status]
 /// is the shown status (`ShownConnectionStatus`, through a
 /// `ValueListenableBridge`): its grace is applied before it gets here, so
-/// the line switches as soon as the status does, with a short crossfade.
+/// the line switches as soon as the status does, by [motion] (the same
+/// motion a chat's subtitle changes by, [StatusLineSwitcher]).
 /// The status text is a live region, so assistive technology reads it as
 /// it changes.
 ///
@@ -22,6 +24,7 @@ class ConnectionStatusLine extends StatelessWidget {
     required this.status,
     required this.child,
     this.style,
+    this.motion = StatusLineMotion.android,
     super.key,
   });
 
@@ -36,9 +39,9 @@ class ConnectionStatusLine extends StatelessWidget {
   /// ([ChromeTypography.of]); the child keeps its own.
   final TextStyle? style;
 
-  /// How long the crossfade between the child and a status takes, before
-  /// the chrome's motion speed.
-  static const Duration switchDuration = Duration(milliseconds: 200);
+  /// How the line changes between the child and a status
+  /// ([StatusLineMotion.android] by default: at once, its width easing).
+  final StatusLineMotion motion;
 
   /// The words for [status] in [strings]; null for online.
   static String? labelOf(ConnectionStrings strings, ConnectionStatus status) =>
@@ -52,15 +55,10 @@ class ConnectionStatusLine extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final strings = ChromeStringsScope.connectionOf(context);
-    final duration = ChromeMotionScope.of(context).speed.scale(switchDuration);
     return ValueListenableBuilder<ConnectionStatus>(
       valueListenable: status,
-      builder: (context, status, child) => AnimatedSwitcher(
-        duration: duration,
-        layoutBuilder: (current, previous) => Stack(
-          alignment: AlignmentDirectional.centerStart,
-          children: [...previous, ?current],
-        ),
+      builder: (context, status, child) => StatusLineSwitcher(
+        motion: motion,
         child: switch (labelOf(strings, status)) {
           final label? => Semantics(
             key: ValueKey(status),

@@ -1,4 +1,4 @@
-package com.example.chat_scroll_view_example
+package dev.itsezlife.chat
 
 import android.content.BroadcastReceiver
 import android.content.Context

@@ -25,9 +25,10 @@ final class ChromeIconRegistry {
   /// which this package bundles. Being font glyphs, any two of them morph
   /// into each other (the emoji and keyboard toggle among them) as filled
   /// outlines: a contour without a partner shrinks to a point within the
-  /// morph, so nothing of the old icon outlives it. Two marks Lucide has
-  /// no filled glyph for, the pinned mark and the reorder handle, are
-  /// filled outlines of their own ([ChromeIconId.markIds]).
+  /// morph, so nothing of the old icon outlives it. The marks Lucide has
+  /// no filled glyph for, the pinned mark, the reorder handle and the
+  /// reaction heart, are filled outlines of their own
+  /// ([ChromeIconId.markIds]).
   static const ChromeIconRegistry stock = ChromeIconRegistry({
     ChromeIconId.emoji: ChromeIconPainter.font(LucideIcons.smile),
     ChromeIconId.keyboard: ChromeIconPainter.font(LucideIcons.keyboard),
@@ -92,9 +93,11 @@ final class ChromeIconRegistry {
     ChromeIconId.sent: ChromeIconPainter.font(LucideIcons.check),
     ChromeIconId.read: ChromeIconPainter.font(LucideIcons.checkCheck),
     ChromeIconId.muted: ChromeIconPainter.font(LucideIcons.volumeX),
+    ChromeIconId.mention: ChromeIconPainter.font(LucideIcons.atSign),
     // Filled marks Lucide has no glyph for; they cross-fade, never morph.
     ChromeIconId.pinned: ChromeIconPainter.paint(ChromePinnedGlyph.paint),
     ChromeIconId.reorder: ChromeIconPainter.paint(ChromeReorderGlyph.paint),
+    ChromeIconId.reaction: ChromeIconPainter.paint(ChromeReactionGlyph.paint),
   });
 
   final Map<ChromeIconId, ChromeIconPainter> _painters;

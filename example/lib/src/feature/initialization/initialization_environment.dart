@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_p
 import 'package:chat_scroll_view_example/src/features/chat/data/giphy_client.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/platform_notifications.dart';
 import 'package:content_model/content_model.dart'
     show KeyValueStore, RichClipboard;
 import 'package:emoji_data/emoji_data.dart' show EmojiAssetLoader;
@@ -57,6 +58,8 @@ final class InitializationEnvironment {
     this.outboxTransfers,
     this.peerReadDelay = DemoChatServer.peerReadDelay,
     this.accountSync = true,
+    this.presence = true,
+    this.notifications = PlatformNotifications.platform,
     this.startSaver = ChatSaveWiring.platform,
     this.fileOpener,
     this.mediaLibrary,
@@ -150,6 +153,18 @@ final class InitializationEnvironment {
   /// directly and the connection acts its catch-up, as before account
   /// sync; a test that does not exercise sync leaves it off.
   final bool accountSync;
+
+  /// Whether presence runs beside account sync: the peers' send actions
+  /// and statuses, the device's own heartbeat. Off, the chat header keeps
+  /// its fixed subtitle and the rows show no typing or dot; a test that
+  /// does not exercise presence leaves it off, so no status timer (an
+  /// online peer's grant) outlives it.
+  final bool presence;
+
+  /// Makes the platform's message notifications (the plugin on a device,
+  /// the browser's on the web); a test passes headless ones over a fake
+  /// sink, so no plugin channel is reached.
+  final PlatformNotificationsStarter notifications;
 
   /// Makes the media saver over the engine's tracked transfers (none when
   /// [outboxTransfers] stands in for the engine).

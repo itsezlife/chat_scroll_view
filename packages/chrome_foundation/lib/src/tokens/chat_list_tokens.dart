@@ -4,7 +4,8 @@ import 'package:chrome_foundation/src/palette/chrome_palette.dart';
 import 'package:meta/meta.dart';
 
 /// Colours of the **chat list**: its rows (title, preview, date, delivery
-/// marks), their badges and the avatar placeholders.
+/// marks), their badges, the avatar placeholders, and presence (a send
+/// action's words and indicator, the online dot).
 ///
 /// The row's geometry and typography belong to the chat list's cell style,
 /// not to this group.
@@ -41,7 +42,24 @@ final class ChatListTokens {
     this.savedAvatarBottom = defaultSavedAvatarBottom,
     this.selectedCheck = defaultSelectedCheck,
     this.onSelectedCheck = const Color(0xFFFFFFFF),
-  }) : avatarTops = List.unmodifiable(avatarTops),
+    this.activity = defaultActivity,
+    this.onlineDot = defaultOnlineDot,
+    this.archiveAvatarHidden = defaultArchiveAvatarHidden,
+    this.archivePull = defaultArchivePull,
+    this.archivePullArmed = defaultArchivePullArmed,
+    Color? onlineRing,
+    this.reaction = defaultReaction,
+    Color? reactionMuted,
+    this.swipe = defaultSwipe,
+    this.swipeReveal = defaultSwipeReveal,
+    this.swipeDelete = defaultSwipeDelete,
+    this.onSwipe = const Color(0xFFFFFFFF),
+    this.tabActive = defaultTabActive,
+    this.tabInactive = defaultTabInactive,
+    this.onTabCounter = const Color(0xFFFFFFFF),
+  }) : onlineRing = onlineRing ?? background,
+       reactionMuted = reactionMuted ?? badgeMuted,
+       avatarTops = List.unmodifiable(avatarTops),
        avatarBottoms = List.unmodifiable(avatarBottoms) {
     if (avatarTops.isEmpty || avatarTops.length != avatarBottoms.length) {
       throw ArgumentError.value(
@@ -83,6 +101,18 @@ final class ChatListTokens {
           archiveAvatar: palette.iconIdle,
           selectedCheck: palette.accent,
           onSelectedCheck: palette.onAccent,
+          activity: palette.accent,
+          archiveAvatarHidden: palette.accent,
+          archivePull: Color.alphaBlend(
+            palette.iconIdle.withValues(alpha: palette.iconIdle.a * 0.3),
+            palette.surface,
+          ),
+          archivePullArmed: palette.accent,
+          swipe: palette.accent,
+          swipeDelete: palette.destructive,
+          tabActive: palette.accent,
+          tabInactive: palette.onSurfaceMuted,
+          onTabCounter: palette.onAccent,
         );
 
   /// The day colours of the Android chat list.
@@ -213,11 +243,103 @@ final class ChatListTokens {
   /// The tick in [selectedCheck].
   final Color onSelectedCheck;
 
+  /// A send action in place of the preview, its indicator and words, and
+  /// the header's subtitle while the peer is online or acting.
+  final Color activity;
+
+  /// The online dot on a direct chat's avatar.
+  final Color onlineDot;
+
+  /// The ring around [onlineDot], cut out of the avatar: the row's
+  /// [background] unless given.
+  final Color onlineRing;
+
+  /// The activity colour by default: the day blue of a row's action line.
+  static const Color defaultActivity = Color(0xFF298ACF);
+
+  /// The archive row's avatar fill while the archive is hidden, under the
+  /// pinned grey's circle.
+  final Color archiveAvatarHidden;
+
+  /// The fill of the hidden archive's row as a pull reveals it, before it
+  /// arms. Opaque: the band covers the row it reveals. Derived from a
+  /// palette, the idle icon colour at 30 % over the list's colour.
+  final Color archivePull;
+
+  /// The pull's fill once armed, growing from its arrow.
+  final Color archivePullArmed;
+
+  /// [archiveAvatarHidden] by default: the day blue.
+  static const Color defaultArchiveAvatarHidden = Color(0xFF229AF0);
+
+  /// [archivePull] by default: a light grey.
+  static const Color defaultArchivePull = Color(0xFFC6C9CC);
+
+  /// [archivePullArmed] by default: the day blue.
+  static const Color defaultArchivePullArmed = Color(0xFF229AF0);
+
+  /// The online dot by default: green, on every palette.
+  static const Color defaultOnlineDot = Color(0xFF4BCB1C);
+
+  /// The reaction mark of a row whose chat has unread reactions.
+  final Color reaction;
+
+  /// The reaction mark in a muted chat: the badges' muted fill unless
+  /// given.
+  final Color reactionMuted;
+
+  /// The reaction mark by default: red, on every palette.
+  static const Color defaultReaction = Color(0xFFEB5E5E);
+
   /// The selected check's fill by default: green.
   static const Color defaultSelectedCheck = Color(0xFF5EC245);
 
   /// The bottom of the saved chat's avatar gradient.
   final Color savedAvatarBottom;
+
+  /// Under a row swiped aside: the fill of its swipe action (archive, pin,
+  /// read, mute, hide the archive), and the reveal past the threshold of
+  /// the archive's own rows (unarchive, pin the archive).
+  final Color swipe;
+
+  /// Under a row swiped aside: the reveal past the threshold of [swipe]'s
+  /// actions, and the fill of the archive's own rows.
+  final Color swipeReveal;
+
+  /// Under a row swiped aside: the fill of a delete.
+  final Color swipeDelete;
+
+  /// The swipe action's glyph and words over [swipe], [swipeReveal] and
+  /// [swipeDelete].
+  final Color onSwipe;
+
+  /// The folder tabs over the list: the shown tab's title, the
+  /// indicator's tint (at about 12 %), and its counter's fill. The tabs
+  /// between two blend [tabActive] and [tabInactive] by the pager's
+  /// position.
+  final Color tabActive;
+
+  /// The folder tabs over the list: the other tabs' titles and their
+  /// counters' fill.
+  final Color tabInactive;
+
+  /// The digits of a tab's counter, and the remove mark of the edit mode.
+  final Color onTabCounter;
+
+  /// The shown tab's title by default: the day blue of the tabs.
+  static const Color defaultTabActive = Color(0xFF298ACF);
+
+  /// The other tabs' titles by default: grey.
+  static const Color defaultTabInactive = Color(0xFF777C7F);
+
+  /// The swipe fill by default: the day blue.
+  static const Color defaultSwipe = Color(0xFF229AF0);
+
+  /// The swipe reveal by default: grey blue, on every palette.
+  static const Color defaultSwipeReveal = Color(0xFF9FAAB3);
+
+  /// The delete's swipe fill by default: red.
+  static const Color defaultSwipeDelete = Color(0xFFE56555);
 
   /// The saved chat's gradient on every palette by default: light blue at
   /// the top.
@@ -262,6 +384,21 @@ final class ChatListTokens {
     Color? savedAvatarBottom,
     Color? selectedCheck,
     Color? onSelectedCheck,
+    Color? activity,
+    Color? onlineDot,
+    Color? onlineRing,
+    Color? archiveAvatarHidden,
+    Color? archivePull,
+    Color? archivePullArmed,
+    Color? reaction,
+    Color? reactionMuted,
+    Color? swipe,
+    Color? swipeReveal,
+    Color? swipeDelete,
+    Color? onSwipe,
+    Color? tabActive,
+    Color? tabInactive,
+    Color? onTabCounter,
   }) => ChatListTokens(
     background: background ?? this.background,
     title: title ?? this.title,
@@ -290,6 +427,21 @@ final class ChatListTokens {
     savedAvatarBottom: savedAvatarBottom ?? this.savedAvatarBottom,
     selectedCheck: selectedCheck ?? this.selectedCheck,
     onSelectedCheck: onSelectedCheck ?? this.onSelectedCheck,
+    activity: activity ?? this.activity,
+    onlineDot: onlineDot ?? this.onlineDot,
+    onlineRing: onlineRing ?? this.onlineRing,
+    archiveAvatarHidden: archiveAvatarHidden ?? this.archiveAvatarHidden,
+    archivePull: archivePull ?? this.archivePull,
+    archivePullArmed: archivePullArmed ?? this.archivePullArmed,
+    reaction: reaction ?? this.reaction,
+    reactionMuted: reactionMuted ?? this.reactionMuted,
+    swipe: swipe ?? this.swipe,
+    swipeReveal: swipeReveal ?? this.swipeReveal,
+    swipeDelete: swipeDelete ?? this.swipeDelete,
+    onSwipe: onSwipe ?? this.onSwipe,
+    tabActive: tabActive ?? this.tabActive,
+    tabInactive: tabInactive ?? this.tabInactive,
+    onTabCounter: onTabCounter ?? this.onTabCounter,
   );
 
   /// Interpolates every field between [a] and [b]; the avatar gradients
@@ -329,6 +481,21 @@ final class ChatListTokens {
       savedAvatarBottom: c(a.savedAvatarBottom, b.savedAvatarBottom),
       selectedCheck: c(a.selectedCheck, b.selectedCheck),
       onSelectedCheck: c(a.onSelectedCheck, b.onSelectedCheck),
+      activity: c(a.activity, b.activity),
+      onlineDot: c(a.onlineDot, b.onlineDot),
+      onlineRing: c(a.onlineRing, b.onlineRing),
+      archiveAvatarHidden: c(a.archiveAvatarHidden, b.archiveAvatarHidden),
+      archivePull: c(a.archivePull, b.archivePull),
+      archivePullArmed: c(a.archivePullArmed, b.archivePullArmed),
+      reaction: c(a.reaction, b.reaction),
+      reactionMuted: c(a.reactionMuted, b.reactionMuted),
+      swipe: c(a.swipe, b.swipe),
+      swipeReveal: c(a.swipeReveal, b.swipeReveal),
+      swipeDelete: c(a.swipeDelete, b.swipeDelete),
+      onSwipe: c(a.onSwipe, b.onSwipe),
+      tabActive: c(a.tabActive, b.tabActive),
+      tabInactive: c(a.tabInactive, b.tabInactive),
+      onTabCounter: c(a.onTabCounter, b.onTabCounter),
     );
   }
 
@@ -360,6 +527,21 @@ final class ChatListTokens {
     savedAvatarBottom,
     selectedCheck,
     onSelectedCheck,
+    activity,
+    onlineDot,
+    onlineRing,
+    archiveAvatarHidden,
+    archivePull,
+    archivePullArmed,
+    reaction,
+    reactionMuted,
+    swipe,
+    swipeReveal,
+    swipeDelete,
+    onSwipe,
+    tabActive,
+    tabInactive,
+    onTabCounter,
   ];
 
   @override

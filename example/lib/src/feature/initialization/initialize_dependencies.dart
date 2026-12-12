@@ -3,7 +3,11 @@ import 'dart:collection' show UnmodifiableMapView;
 
 import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftMessageCache, DriftSyncStore;
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatListLocalChange;
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/app/notification_prompt.dart';
 import 'package:chat_scroll_view_example/src/app/scrolling_surfaces.dart';
 import 'package:chat_scroll_view_example/src/app/system_reduced_motion.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
@@ -45,6 +49,7 @@ import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_cache_owner.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_session.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
@@ -54,9 +59,18 @@ import 'package:chat_scroll_view_example/src/features/chat/sync/demo_update_log.
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/widget_chat_screen.dart';
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
+import 'package:chat_scroll_view_example/src/features/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/journal_store.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/account_notifications.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_settings_store.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notify_settings_server.dart';
+import 'package:chat_scroll_view_example/src/features/presence/account_presence.dart';
+import 'package:chat_scroll_view_example/src/features/presence/backend_presence_source.dart';
+import 'package:chat_scroll_view_example/src/features/presence/demo_presence.dart';
+import 'package:chat_ui/chat_ui.dart' show NotificationStringsWords;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart'
     as summary
@@ -383,6 +397,10 @@ _dependencySteps = <String, _InitializationStep>{
       ..dockWidths = stores.dockWidths
       ..largeEmoji = stores.largeEmoji
       ..messageCorners = stores.messageCorners
+      ..lastSeen = stores.lastSeen
+      ..archiveHidden = stores.archiveHidden
+      ..archiveHint = stores.archiveHint
+      ..swipeAction = stores.swipeAction
       ..centerBands = stores.centerBands
       ..drafts = stores.drafts
       ..clipboard = context.environment.clipboard;
@@ -556,9 +574,9 @@ _dependencySteps = <String, _InitializationStep>{
     dependencies
       ..outbox = outbox.outbox
       ..transfers = outbox.transfers
-      ..uploadTransport = outbox.uploadTransport
-      ..notificationPrompt = outbox.notificationPrompt;
+      ..uploadTransport = outbox.uploadTransport;
     context
+      ..envelope = outbox.envelope
       ..networkCut = outbox.networkCut
       ..sentFiles = outbox.sentFiles;
   },
@@ -599,7 +617,11 @@ _dependencySteps = <String, _InitializationStep>{
     if (!context.environment.accountSync) {
       dependencies
         ..accountSync = null
-        ..backendSync = null;
+        ..backendSync = null
+        ..chatFilters = null
+        ..contacts = null
+        ..presence = null
+        ..demoPresence = null;
       return;
     }
     final store = DriftSyncStore(dependencies.database);
@@ -615,6 +637,90 @@ _dependencySteps = <String, _InitializationStep>{
     // The launch's count cutoff: the larger one on a network the user does
     // not pay for by the byte.
     sync.start(onWifi: context.signals.network.value == NetworkClass.unmetered);
+    // Presence beside it, shown from the start when the app is in front:
+    // its first heartbeat and requests go out behind the first frame.
+    dependencies.presence?.start();
+  },
+  // The message notifications beside the account's sync and presence. The
+  // platform's plugin, its channels and the backend's settings read are
+  // started, not awaited; the tap that launched the app and the answers
+  // given while it was not running are read after the first frame. Only
+  // the settings store's read is awaited: it decides what the first
+  // commits notify, and it is one key-value read.
+  'Show the notifications': (dependencies, context) async {
+    final teardowns = context.teardowns;
+    final policy = AppPlatformPolicy.current().notificationPolicy;
+    final platform = context.environment.notifications(
+      strings: NotificationStringsWords.of(demoChromeStrings),
+      policy: policy,
+      store: dependencies.keyValueStore,
+      envelope: context.envelope,
+    );
+    dependencies
+      ..notificationAccess = platform.access
+      ..notificationPrompt = switch (platform.access) {
+        final access? when platform.asksAtStart => NotificationPrompt(
+          access: access,
+          store: dependencies.keyValueStore,
+          explainsRefusals: platform.explainsRefusals,
+        ),
+        _ => null,
+      };
+    unawaited(context.start('the notifications plugin', platform.start));
+    unawaited(
+      context.start(
+        'the notification launch',
+        afterFirstFrame: true,
+        platform.afterFirstFrame,
+      ),
+    );
+    final sync = dependencies.accountSync;
+    if (sync == null) {
+      teardowns.add(platform.dispose);
+      dependencies
+        ..notificationSettings = null
+        ..notifications = null;
+      return;
+    }
+    final settings = teardowns.own<NotificationSettingsStore>(
+      await NotificationSettingsStore.load(
+        dependencies.keyValueStore,
+        defaults: policy.defaults,
+      ),
+      (settings) => settings.dispose(),
+    );
+    dependencies.notificationSettings = settings;
+    if (switch ((sync.log, dependencies.backendSync)) {
+          (final log?, _) => DemoNotifySettingsServer(log),
+          (null, final backend?) => BackendNotifySettingsServer(
+            backend.transport,
+          ),
+          (null, null) => null,
+        }
+        case final server?) {
+      settings.connect(server);
+    }
+    final outbox = dependencies.outbox;
+    final notifications = teardowns.own<AccountNotifications>(
+      AccountNotifications(
+        platform: platform,
+        policy: policy,
+        settings: settings,
+        engine: sync.engine,
+        chats: () => sync.chatList.value,
+        opens: dependencies.chatOpens,
+        reply: (chat, text) => outbox.chat(chat.value).sendText(text),
+        // The list shows the read at once (its counter drops before the
+        // server answers), as a read in the open chat does.
+        read: (chat, upTo) {
+          outbox.chat(chat.value).markRead(upTo);
+          sync.localChanges.put(chat, ChatListLocalChange.readUpTo(upTo));
+        },
+      ),
+      (notifications) => notifications.dispose(),
+    );
+    dependencies.notifications = notifications;
+    notifications.start();
   },
   // Its budgets follow the memory the platform grants the app (the
   // chat's preset: a quarter of a phone's memory class for stills), read
@@ -937,7 +1043,12 @@ Future<AccountSync> _demoSync(
   final now = DateTime.now().toUtc();
   final chats = <DemoSyncChat>[];
   final drafts = <String, summary.ChatDraft>{};
-  for (final (index, entry) in ChatListScreen.demoEntries.indexed) {
+  // The archived ones after the others, older: the archive starts with
+  // them (the demo's seed), one unread.
+  for (final (index, entry) in [
+    ...ChatListScreen.demoEntries,
+    ...ChatListScreen.archivedDemoEntries,
+  ].indexed) {
     final shipped = CommentsDataSource.demoChat(
       manifest,
       DemoChatHistory.of(entry.id, user: user),
@@ -953,6 +1064,13 @@ Future<AccountSync> _demoSync(
           ChatKind.group => summary.ChatKind.group,
           ChatKind.channel => summary.ChatKind.channel,
         },
+        // The demo's peers are users of their own, one per direct chat.
+        peer: switch (entry.kind) {
+          ChatKind.privateChat => UserId(DemoSyncChat.firstPeer + index),
+          _ => null,
+        },
+        contact: ChatListScreen.demoContacts.contains(entry.id),
+        bot: ChatListScreen.demoBots.contains(entry.id),
         shippedCount: shipped.shippedCount,
         newest: shipped.shippedNewest,
         // The entries' own order, newest first.
@@ -977,6 +1095,10 @@ Future<AccountSync> _demoSync(
       chats: chats,
       user: user,
       drafts: drafts,
+      seedArchived: {
+        for (final entry in ChatListScreen.archivedDemoEntries) entry.id,
+      },
+      seedUnread: const {ChatListScreen.archivedUnreadDemoEntry},
       reachable: dependencies.connection.serverReachable,
       store: dependencies.keyValueStore,
     ),
@@ -997,10 +1119,23 @@ Future<AccountSync> _demoSync(
     cut: () => outbox.serverCut,
     latency: outbox.editLatency,
   );
+  // The user's chat filters (folder tabs) go to the same log.
+  dependencies.chatFilters = DemoLogChatFilterWriter(
+    log,
+    cut: () => outbox.serverCut,
+  );
+  // And the user's contacts.
+  dependencies.contacts = DemoLogContactWriter(
+    log,
+    cut: () => outbox.serverCut,
+  );
   // The composer's draft of a demo chat is the account's draft of it: the
   // row shows it, dates the chat by it, and a send clears it.
   final byKey = {
-    for (final entry in ChatListScreen.demoEntries)
+    for (final entry in [
+      ...ChatListScreen.demoEntries,
+      ...ChatListScreen.archivedDemoEntries,
+    ])
       WidgetChatScreen.demoChatKey(entry.id): entry.id,
   };
   dependencies.drafts.onWrite = (key, draft) {
@@ -1013,7 +1148,7 @@ Future<AccountSync> _demoSync(
     }
   };
   context.teardowns.add(() => dependencies.drafts.onWrite = null);
-  return context.teardowns.own<AccountSync>(
+  final sync = context.teardowns.own<AccountSync>(
     AccountSync(
       source: log,
       log: log,
@@ -1023,6 +1158,71 @@ Future<AccountSync> _demoSync(
       policy: AppPlatformPolicy.current().syncPolicy,
     ),
     (sync) => sync.dispose(),
+  );
+  if (!context.environment.presence) {
+    dependencies
+      ..presence = null
+      ..demoPresence = null;
+    return sync;
+  }
+  // The demo's presence: its peers type before they post, come and go as
+  // the debug sheet drives them, and see the user as the privacy says.
+  final presence = context.teardowns.own(
+    DemoPresence(
+      log: log,
+      server: context.chatServer,
+      self: DemoPresence.user,
+      reachable: dependencies.connection.serverReachable,
+    ),
+    (presence) => presence.dispose(),
+  );
+  dependencies
+    ..demoPresence = presence
+    ..lastSeen.publishTo(presence.setPrivacy);
+  dependencies.presence = _accountPresence(
+    dependencies,
+    context,
+    sync,
+    source: presence,
+    self: DemoPresence.user,
+    senderOf: (chat, sender) =>
+        sender == user ? null : presence.userOf(chat, sender),
+  );
+  return sync;
+}
+
+// The account's presence over [source], beside [sync]: its chat list
+// gives a chat's kind and peer, its engine the messages heard, and the
+// outbox's uploads are the user's upload actions.
+AccountPresence _accountPresence(
+  Dependencies dependencies,
+  InitializationContext context,
+  AccountSync sync, {
+  required PresenceSource source,
+  required UserId self,
+  required UserId? Function(CachedChatId chat, String sender) senderOf,
+}) {
+  final platform = AppPlatformPolicy.current();
+  return context.teardowns.own(
+    AccountPresence(
+      source: source,
+      self: self,
+      policy: platform.presencePolicy,
+      blurHides: platform.presenceBlurHides,
+      engine: sync.engine,
+      isSaved: ChatListScreen.isSavedChat,
+      summaryOf: (chat) {
+        for (final summary in sync.chatList.value) {
+          if (summary.chat == chat) return summary;
+        }
+        return null;
+      },
+      senderOf: senderOf,
+    ),
+    (presence) => presence.dispose(),
+  )..followUploads(
+    dependencies.outbox.unsentChanges,
+    () => dependencies.outbox.uploadingKinds,
   );
 }
 
@@ -1058,18 +1258,18 @@ Future<AccountSync> _backendSync(
   // The chat list's commands and the list's read marks are the signed-in
   // user's RPCs.
   dependencies.outbox.chatStateWriter = BackendChatStateWriter(transport);
+  dependencies.chatFilters = BackendChatFilterWriter(transport);
+  dependencies.contacts = BackendContactWriter(transport);
   final source = dependencies.backendSync = context.teardowns
       .own<BackendSyncSource>(
         BackendSyncSource(transport: transport, session: session),
         (source) => source.dispose(),
       );
+  final storedUser = await session.storedUserId();
   await AccountCacheOwner.claim(
     dependencies.keyValueStore,
     store,
-    AccountCacheOwner(
-      'backend:${DemoConfig.supabaseUrl}',
-      user: await session.storedUserId(),
-    ),
+    AccountCacheOwner('backend:${DemoConfig.supabaseUrl}', user: storedUser),
   );
   final sync = context.teardowns.own<AccountSync>(
     AccountSync(
@@ -1093,6 +1293,33 @@ Future<AccountSync> _backendSync(
     (sync) => sync.dispose(),
   );
   context.teardowns.add(dependencies.connection.followLink(source.live));
+  // Presence over the user's private broadcast channel and RPCs.
+  dependencies.demoPresence = null;
+  if (!context.environment.presence) {
+    dependencies.presence = null;
+    return sync;
+  }
+  final presence = BackendPresenceSource(
+    transport: transport,
+    session: session,
+  );
+  dependencies.lastSeen.publishTo(presence.setPrivacy);
+  dependencies.presence = _accountPresence(
+    dependencies,
+    context,
+    sync,
+    source: presence,
+    // The user's own actions never come back to them; before the first
+    // join the id is unknown and nothing is the user's.
+    self: UserId(session.knownUserId ?? storedUser ?? -1),
+    senderOf: (chat, sender) => switch (sender.startsWith('user')) {
+      true => switch (int.tryParse(sender.substring(4))) {
+        final id? => UserId(id),
+        null => null,
+      },
+      false => null,
+    },
+  );
   return sync;
 }
 

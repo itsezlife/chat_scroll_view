@@ -28,6 +28,7 @@ final _directory = [
   DemoSyncChat(
     id: 'ada',
     title: 'Ada',
+    peer: const UserId(DemoSyncChat.firstPeer),
     shippedCount: _shipped,
     newest: _shippedNewest('Ada', 'Sent a sticker'),
     date: DateTime.utc(2026),
@@ -170,6 +171,23 @@ void main() {
       );
       expect(summary.unreadCount, 1);
       expect(summary.topMessage?.preview, MessagePreview.text('two'));
+    });
+
+    test("a direct chat's summary names its peer", () async {
+      final (_, log) = await _logOver();
+
+      final chats = await log.chatsById([
+        const CachedChatId('ada'),
+        const CachedChatId('grace'),
+      ]);
+
+      expect(
+        {for (final chat in chats) chat.chat: chat.peer},
+        {
+          const CachedChatId('ada'): const UserId(DemoSyncChat.firstPeer),
+          const CachedChatId('grace'): null,
+        },
+      );
     });
 
     test('a chat with no stored message shows its shipped newest', () async {
@@ -393,6 +411,90 @@ void main() {
       expect(second.isArchived('grace'), isTrue);
     });
 
+    test('the seed goes in once: a later unarchive outlives the run', () async {
+      final store = FakeKeyValueStore();
+      final server = DemoChatServer(peerDelay: Duration.zero);
+      addTearDown(server.dispose);
+      Future<DemoUpdateLog> load() async {
+        final log = await DemoUpdateLog.load(
+          server: server,
+          chats: _directory,
+          user: _user,
+          store: store,
+          latency: Duration.zero,
+          seedArchived: const {'grace'},
+          seedUnread: const {'grace'},
+        );
+        addTearDown(log.dispose);
+        return log;
+      }
+
+      final first = await load();
+      expect(first.isArchived('grace'), isTrue);
+      expect(first.isMarkedUnread('grace'), isTrue);
+      expect(first.isArchived('ada'), isFalse);
+      first.setArchived('grace', archived: false);
+      await pumpEventQueue();
+      final second = await load();
+      expect(second.isArchived('grace'), isFalse);
+    });
+
+    test('a store kept from before the seed takes it, with the seeded '
+        "chats' summaries in the log", () async {
+      final store = FakeKeyValueStore();
+      final (server, log) = await _logOver(store: store);
+      log.setMuted('ada', muted: true);
+      await pumpEventQueue();
+      final before = log.pts;
+      final seeded = await DemoUpdateLog.load(
+        server: server,
+        chats: _directory,
+        user: _user,
+        store: store,
+        latency: Duration.zero,
+        seedArchived: const {'grace'},
+      );
+      addTearDown(seeded.dispose);
+      expect(seeded.isArchived('grace'), isTrue);
+      final difference = await seeded.difference(
+        SyncState(pts: before, date: DateTime.utc(2026)),
+      );
+      final updates = switch (difference) {
+        Difference$Complete(:final updates) ||
+        Difference$Slice(:final updates) => updates,
+        _ => const <SyncUpdate>[],
+      };
+      expect(updates, [
+        isA<SyncUpdate$ChatSummary>().having(
+          (update) => update.summary.chat,
+          'chat',
+          const CachedChatId('grace'),
+        ),
+      ]);
+    });
+
+    test('a reaction is one more unread reaction in the summary; seeing '
+        'them clears it, once', () async {
+      final (_, log) = await _logOver();
+      final updates = await updatesOf(log, () {
+        log
+          ..addUnreadReaction('ada')
+          ..addUnreadReaction('ada')
+          ..readReactions('ada')
+          ..readReactions('ada')
+          ..addUnreadReaction('nobody');
+      });
+      expect(
+        [
+          for (final update in updates)
+            if (update case SyncUpdate$ChatSummary(:final summary))
+              summary.unreadReactions,
+        ],
+        [1, 2, 0],
+      );
+      expect(log.unreadReactionsOf('ada'), 0);
+    });
+
     test('deleted for me: removed, out of the list until a new '
         'message', () async {
       final (_, log) = await _logOver();
@@ -432,6 +534,90 @@ void main() {
       await pumpEventQueue();
       expect(server.history('ada'), isEmpty);
       expect(log.isGone('ada'), isTrue);
+    });
+  });
+
+  group('chat filters and contacts', () {
+    test('a first run starts with the demo filters, a filters update in '
+        'the log; a kept run with its own', () async {
+      final store = FakeKeyValueStore();
+      final (server, first) = await _logOver(store: store);
+      expect(first.chatFilters, DemoUpdateLog.demoFilters);
+      expect(await first.filters(), DemoUpdateLog.demoFilters);
+      final difference = await first.difference(
+        SyncState(pts: 0, date: DateTime.utc(2026)),
+      );
+      expect((difference as Difference$Complete).updates, [
+        SyncUpdate.filters(DemoUpdateLog.demoFilters),
+      ]);
+
+      first.deleteFilter(const ChatFilterId(3));
+      await pumpEventQueue();
+      final second = await DemoUpdateLog.load(
+        server: server,
+        chats: _directory,
+        user: _user,
+        store: store,
+        latency: Duration.zero,
+      );
+      addTearDown(second.dispose);
+      expect(second.chatFilters.ids, [const ChatFilterId(2)]);
+      expect(second.pts, first.pts, reason: 'no first-run update again');
+    });
+
+    test('each change is the whole list once; none for no change', () async {
+      final (_, log) = await _logOver();
+      final heard = <SyncUpdate>[];
+      final stop = log.listen(
+        onBatch: (batch) => heard.addAll(batch.updates),
+        onResubscribed: () {},
+      );
+      addTearDown(stop);
+      final filter = ChatFilter(id: const ChatFilterId(4), title: 'Four');
+
+      log
+        ..saveFilter(filter)
+        ..saveFilter(filter)
+        ..pinInFilter(filter.id, 'ada', pinned: true)
+        ..pinInFilter(filter.id, 'grace', pinned: true)
+        ..reorderFilterPinned(filter.id, ['grace'])
+        // The ones a reorder does not name go first.
+        ..reorderFilters([const ChatFilterId(2)]);
+      await pumpEventQueue();
+
+      expect(heard, hasLength(5));
+      expect(heard.last, SyncUpdate.filters(log.chatFilters));
+      expect(log.chatFilters.ids, [
+        const ChatFilterId(3),
+        filter.id,
+        const ChatFilterId(2),
+      ]);
+      expect(log.chatFilters.byId(filter.id)?.pinned, [
+        const CachedChatId('ada'),
+        const CachedChatId('grace'),
+      ]);
+    });
+
+    test('a contact added or removed is the chat\'s summary again', () async {
+      final (_, log) = await _logOver();
+      final heard = <SyncUpdate>[];
+      final stop = log.listen(
+        onBatch: (batch) => heard.addAll(batch.updates),
+        onResubscribed: () {},
+      );
+      addTearDown(stop);
+
+      log
+        ..setContact('ada', contact: true)
+        ..setContact('ada', contact: true);
+      await pumpEventQueue();
+      expect(heard, hasLength(1));
+      expect((heard.single as SyncUpdate$ChatSummary).summary.contact, isTrue);
+
+      log.setContact('ada', contact: false);
+      await pumpEventQueue();
+      final [summary] = await log.chatsById([const CachedChatId('ada')]);
+      expect(summary.contact, isFalse);
     });
   });
 }

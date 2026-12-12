@@ -1,19 +1,39 @@
 import 'dart:async';
 
 import 'package:bulletins/bulletins.dart'
-    show Bulletin, BulletinAction, BulletinScope, BulletinSurface;
+    show
+        Bulletin,
+        BulletinAction,
+        BulletinLeading,
+        BulletinScope,
+        BulletinSurface;
 import 'package:chat_outbox/chat_outbox.dart'
     show OutgoingStatus, OutgoingStatus$Failed;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
+        ArchivePullPolicy,
         ChatDeliveryMark,
+        ChatFilterCounter,
         ChatListActionPolicy,
         ChatListActions,
+        ChatListArchiveRow,
+        ChatListBackStep,
         ChatListCommandResult$Done,
+        ChatListCommandResult$FilterChatLimit,
+        ChatListCommandResult$FilterLimit,
         ChatListCommandResult$PinLimit,
         ChatListCommands,
         ChatListController,
+        ChatListFilterTabsEditing,
         ChatListLocalChanges,
+        ChatListPages,
+        ChatListScope,
+        ChatListScope$Filter,
+        ChatListScope$Folder,
+        ChatListSwipePolicy,
+        ChatListSwipeState,
+        ChatSwipeActionOf,
+        ChatSwipeForm,
         OptimisticChatListCommands,
         SyncChatListDataSource;
 import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
@@ -21,13 +41,30 @@ import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hint_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_list_action_log.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/swipe_action_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_folders_page.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/widgets/chat_list_tile.dart';
+import 'package:chat_scroll_view_example/src/features/contacts/data/contact_writer.dart';
+import 'package:chat_scroll_view_example/src/features/contacts/view/contacts_page.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/chat_open_requests.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_access.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_suggestion.dart';
 import 'package:chat_ui/chat_ui.dart'
     show
         ChatDeleteDialog,
         ChatDeletePrompt,
         ChatIdentityScope,
+        ChatListArchiveHelp,
+        ChatListFilterEmpty,
+        ChatListFilterPager,
+        ChatListFilterTabActions,
+        ChatListFilterTabs,
+        ChatListPresence,
         ChatListPreview,
         ChatListView,
         ChatPreviewAction,
@@ -37,18 +74,23 @@ import 'package:chat_ui/chat_ui.dart'
         HeldOpen;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:collection/collection.dart';
-import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:content_model/content_model.dart'
     show
         CachedChatId,
+        ChatFilter,
+        ChatFilterId,
+        ChatFilters,
+        ChatFolder,
         ChatList,
         ChatMute,
         ChatSummary,
         ChatTopMessage,
         ConnectionStatus;
+import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:flutter/foundation.dart'
-    show TargetPlatform, ValueListenable, defaultTargetPlatform;
+    show TargetPlatform, ValueListenable, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:swipe_pager/swipe_pager.dart' show SwipePagerController;
 
 /// The page a chat is opened from: a list of chats, each pushing [chat] with
 /// a [ChatPageRoute].
@@ -93,6 +135,40 @@ import 'package:flutter/material.dart';
 /// unread, pin, mute, delete; archive too on iOS). A row closes the card
 /// and then does its command, with its notice on the list; a tap on the
 /// card opens the same chat fully, as it is.
+///
+/// The archive row heads the list while the archive has chats; a tap opens
+/// the archive as a page of its own (this screen over [ChatFolder.archive]:
+/// a back, the archive's title, no archive row, the same commands, preview
+/// and selection), which closes once an unarchive empties it, the Undo then
+/// on this list. A long press on the row offers "mark all as read" and
+/// "hide above the list" / "pin in the list"; the choice is kept on the
+/// device ([archiveHidden]) and noticed on the list. Hidden, the archive
+/// comes back with a pull on Android and iOS (and on the web on a touch
+/// device at a compact width); on desktop and the web otherwise it moves to
+/// the header's menu.
+///
+/// A row swipes aside from its end edge to run the list's one swipe action,
+/// the user's choice kept on the device ([swipeAction], the settings' "Swipe
+/// left in chat list"): archive (unarchive on the archive page) with an
+/// Undo, pin or unpin (refused past the pin limit, with a notice), read or
+/// unread, mute for good or unmute (with a notice), or delete (the delete's
+/// question, then an Undo). The archive row's own swipe hides it or pins it
+/// back. The first archive on the device ([archiveHint]) shows a notice
+/// without Undo that tells how the archive row hides instead, and the
+/// archive page, the first time it opens on a non-empty archive, its help
+/// sheet ([ChatListArchiveHelp]).
+///
+/// With the user's folders (chat filters), the main page pages between
+/// "All chats" and each folder ([ChatListPages] under a
+/// [ChatListFilterPager]), with the folder tabs over the list
+/// ([ChatListFilterTabs]): each folder its own list and offset, a back on
+/// a folder goes to "All chats", a swipe pages where the swipe action
+/// gives the drag to the pager (change folder anywhere, archive in a
+/// folder). A tab's menu edits the folder (its name) or the folders (the
+/// settings' folders page), mutes or reads all its chats, deletes it after
+/// a question, or starts the tabs' edit mode, ended by "Done" in the
+/// header or a back, which sends a changed order. The selection's "more"
+/// adds the chats to a folder. An empty folder says so.
 class ChatListScreen extends StatefulWidget {
   /// Lists [entries]; a tap pushes [chat].
   const ChatListScreen({
@@ -108,8 +184,74 @@ class ChatListScreen extends StatefulWidget {
     this.actionLog,
     this.localChanges,
     this.peeks,
+    this.presence,
+    this.archiveHidden,
+    this.archiveHint,
+    this.swipeAction,
+    this.archivedEntries = archivedDemoEntries,
+    this.folder = ChatFolder.main,
+    this.filterWriter,
+    this.contacts,
+    this.opens,
+    this.notificationSuggestion,
     super.key,
   });
+
+  /// Chats to open from outside the list (a tapped notification, the
+  /// in-app banner): each opens as its row does, over the list.
+  final ChatOpenRequests? opens;
+
+  /// The notification permission a suggestion row at the list's foot asks
+  /// for from a click (the web); null shows no row.
+  final NotificationAccessPort? notificationSuggestion;
+
+  /// Where the user's contacts are added and removed; null leaves the
+  /// contacts page out.
+  final ContactWriter? contacts;
+
+  /// Key of the header's "Done", which ends the tabs' edit mode.
+  static const ValueKey<String> doneKey = ValueKey<String>(
+    'chat-list-tabs-done',
+  );
+
+  /// Where the user's chat filters (folder tabs) are written; null keeps
+  /// the filter commands off.
+  final ChatFilterWriter? filterWriter;
+
+  /// Whether the archive's one-time hints were shown on this device (the
+  /// first archive's notice, the archive page's help sheet); null shows the
+  /// notice on this screen's first archive and never the sheet.
+  final ArchiveHintSetting? archiveHint;
+
+  /// The user's one swipe action, kept on the device; null takes the
+  /// platform's default for this screen's life.
+  final SwipeActionSetting? swipeAction;
+
+  /// The demo's archived rows: what a row of an archived chat opens.
+  final List<ChatListEntry> archivedEntries;
+
+  /// Whether the user hid the archive row, kept on the device; null keeps
+  /// it pinned for this screen's life.
+  final ArchiveHiddenSetting? archiveHidden;
+
+  /// The folder the page lists: the main list, or the archive as its own
+  /// page.
+  final ChatFolder folder;
+
+  /// Key of the header's menu button, shown while a hidden archive is in
+  /// it (desktop and the web).
+  static const ValueKey<String> headerMenuKey = ValueKey<String>(
+    'chat-list-header-menu',
+  );
+
+  /// Key of the archive page's back button.
+  static const ValueKey<String> archiveBackKey = ValueKey<String>(
+    'chat-list-archive-back',
+  );
+
+  /// Who types in each chat and whether a direct chat's user is online,
+  /// for the rows on screen; null shows neither.
+  final ChatListPresence? presence;
 
   /// The user's changes to [chatList] the server has not confirmed, shared
   /// with the chats it opens (each puts the reads it makes); null keeps
@@ -158,13 +300,28 @@ class ChatListScreen extends StatefulWidget {
     'chat-list-settings',
   );
 
+  /// Key of the search field in the band under the bar.
+  static const ValueKey<String> searchFieldKey = ValueKey<String>(
+    'chat-list-search-field',
+  );
+
+  /// Key of the bar's search cell, shown once the field has collapsed.
+  static const ValueKey<String> searchKey = ValueKey<String>(
+    'chat-list-search',
+  );
+
+  /// Key of the shadow under the header.
+  static const ValueKey<String> shadowKey = ValueKey<String>(
+    'chat-list-header-shadow',
+  );
+
   /// The connection status the title gives way to while the app is not
   /// online; the title stays without one.
   final ValueListenable<ConnectionStatus>? connection;
 
-  /// Makes the settings page the header's settings button opens; no button
-  /// when null.
-  final Route<void> Function()? settings;
+  /// Makes the settings page the header's settings button opens, with the
+  /// pages it links to ([ChatListSettingsLinks]); no button when null.
+  final Route<void> Function(ChatListSettingsLinks links)? settings;
 
   /// Builds the chat a row opens, for the row's entry.
   final Widget Function(BuildContext context, ChatListEntry entry) chat;
@@ -239,22 +396,81 @@ class ChatListScreen extends StatefulWidget {
       time: 'Mon',
       kind: ChatKind.channel,
     ),
+    ChatListEntry(
+      id: 'helper-bot',
+      title: 'Helper Bot',
+      preview: 'Send /help to see what I can do',
+      time: 'Sun',
+      kind: ChatKind.privateChat,
+    ),
   ];
+
+  /// The demo chats whose other user is a contact (the saved chat counts
+  /// as one), for the chat filters' kinds.
+  static const Set<String> demoContacts = {'ada', 'saved'};
+
+  /// The demo chats whose other user is a bot.
+  static const Set<String> demoBots = {'helper-bot'};
+
+  /// The demo's chats that start in the archive (with account sync), older
+  /// than [demoEntries]; [archivedUnreadDemoEntry] starts marked unread.
+  static const List<ChatListEntry> archivedDemoEntries = [
+    ChatListEntry(
+      id: 'weekly-digest',
+      title: 'Weekly digest',
+      preview: 'Issue 42: scroll physics, from fling to settle',
+      time: 'Sun',
+      kind: ChatKind.channel,
+    ),
+    ChatListEntry(
+      id: 'old-project',
+      title: 'Old project',
+      preview: 'Wrapping up, thanks everyone',
+      time: 'Sat',
+    ),
+    ChatListEntry(
+      id: 'linus',
+      title: 'Linus',
+      preview: 'Talk next week',
+      time: 'Fri',
+      kind: ChatKind.privateChat,
+    ),
+  ];
+
+  /// The id of the archived demo chat that starts unread.
+  static const String archivedUnreadDemoEntry = 'weekly-digest';
 
   @override
   State<ChatListScreen> createState() => _ChatListScreenState();
 }
 
-class _ChatListScreenState extends State<ChatListScreen> {
+class _ChatListScreenState extends State<ChatListScreen>
+    with TickerProviderStateMixin {
   /// The chats this list opens, one at a time.
   final HeldOpen _opens = HeldOpen();
 
   /// One page from the header at a time.
   final HeaderTapGuard _guard = HeaderTapGuard();
 
-  /// The chat list's data and controller, with account sync.
+  /// The header's band, shadow, selection and edit mode over time.
+  late final ChatListHeaderMotion _header = ChatListHeaderMotion(vsync: this);
+
+  /// How far each page's rows are scrolled past its top: the band follows
+  /// the page shown.
+  final Map<ChatListScope, double> _scrolledOf = {};
+
+  /// The chat list's data and its pages, a controller each, with account
+  /// sync: "All chats" and each folder on the main page, the archive alone
+  /// on its own.
   SyncChatListDataSource? _data;
-  ChatListController? _controller;
+  ChatListPages? _pages;
+
+  /// The controller of the page shown.
+  ChatListController? get _controller => _pages?.controller;
+
+  /// The pager between the folders, and the tabs' edit mode.
+  final SwipePagerController _pager = SwipePagerController();
+  final ChatListFilterTabsEditing _editing = ChatListFilterTabsEditing();
 
   /// The user's changes shown before the server has them: the account's
   /// (an open chat's reads among them), else the list's own.
@@ -276,28 +492,56 @@ class _ChatListScreenState extends State<ChatListScreen> {
   /// The chat preview from a row's avatar; with account sync only.
   ChatListPreview? _preview;
 
+  /// Whether this page is the archive's.
+  bool get _isArchive => widget.folder == ChatFolder.archive;
+
+  /// The archive row's state as last heard, for its notices.
+  ChatListArchiveRow _archiveRow = ChatListArchiveRow.pinned;
+
+  /// The chats an unarchive on this archive page took out, closing it
+  /// once the archive is empty.
+  Set<CachedChatId>? _closeWhenEmpty;
+
+  /// Under the list's notices: where a notice the screen raises by itself
+  /// (the archive hidden or pinned) shows.
+  final GlobalKey _surfaceKey = GlobalKey();
+  void Function()? _stopOpens;
+
   @override
   void initState() {
     super.initState();
     if (widget.chatList case final list?) {
-      final data = _data = SyncChatListDataSource(list, local: _local);
-      _controller = ChatListController(
-        onOpen: (summary) {
-          // Opened, a chat marked unread is not any more.
-          _commands?.clearUnreadMark(summary.chat);
-          return _open(_entryOf(summary));
-        },
-        onReorderPinned: (order) => _commands?.reorderPinned(order),
-      )..addSelectionListener(_onSelection);
+      final data = _data = SyncChatListDataSource(list, local: _local)
+        ..addChatsListener(_onChats);
+      _archiveRow = (widget.archiveHidden?.hidden.value ?? false)
+          ? ChatListArchiveRow.hidden
+          : ChatListArchiveRow.pinned;
+      _pages =
+          ChatListPages(
+              create: _newController,
+              first: _isArchive ? ChatListScope.archive : ChatListScope.main,
+              filters: data.filters,
+            )
+            ..addCurrentListener(_onPage)
+            ..addScopesListener(_onPages);
+      data.addFiltersListener(_onFilters);
+      _editing.addEditListener(_onEdit);
       if (widget.actionLog case final log?) {
         _commands = OptimisticChatListCommands(
           data: data,
           local: _local,
           write: log.write,
           writePinnedOrder: log.writePinnedOrder,
+          writeFilter: switch (widget.filterWriter) {
+            final writer? => ChatFilterWriter.settling(writer, _local),
+            null => null,
+          },
           policy: _policy,
         );
-        _stopSettling = log.follow(_local);
+        // The archive page shares the main list's local changes, which the
+        // main list under it settles; following them twice would settle
+        // each answer twice.
+        if (!_isArchive) _stopSettling = log.follow(_local);
       }
       _preview = ChatListPreview(
         peeks: widget.peeks ?? (_ownPeeks = PeekController()),
@@ -313,10 +557,68 @@ class _ChatListScreenState extends State<ChatListScreen> {
           ).push(ChatPageRoute<void>.expanded(builder: (_) => screen));
         },
       );
+      widget.swipeAction?.action.addListener(_onSwipeAction);
       unawaited(data.load());
       widget.unsentChanges?.addListener(_syncOutgoing);
       _syncOutgoing();
     }
+    _stopOpens = widget.opens?.listen(_openRequested);
+  }
+
+  // A chat a notification opens: over the list, whatever was over it
+  // closed first, so back returns to the list.
+  void _openRequested(CachedChatId chat) {
+    if (!mounted) return;
+    Navigator.of(context).popUntil((route) => route.isFirst);
+    final summary = widget.chatList?.value.firstWhereOrNull(
+      (summary) => summary.chat == chat,
+    );
+    final entry = switch (summary) {
+      final summary? => _entryOf(summary),
+      null => widget.entries.firstWhereOrNull(
+        (entry) => entry.id == chat.value,
+      ),
+    };
+    if (entry == null) return;
+    if (summary != null) _commands?.clearUnreadMark(summary.chat);
+    unawaited(_open(entry));
+  }
+
+  bool _helpAsked = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (_isArchive && !_helpAsked) {
+      _helpAsked = true;
+      _helpOnceShown();
+    }
+  }
+
+  // The archive page, once fully shown the first time on the device over a
+  // non-empty archive: the help sheet says what the archive is.
+  void _helpOnceShown() {
+    final animation = ModalRoute.of(context)?.animation;
+    void show() {
+      final hint = widget.archiveHint;
+      final data = _data;
+      if (!mounted || hint == null || hint.helpShown || data == null) return;
+      if (data.chatsIn(ChatFolder.archive).isEmpty) return;
+      unawaited(hint.markHelpShown());
+      unawaited(ChatListArchiveHelp.show(context));
+    }
+
+    if (animation == null || animation.isCompleted) {
+      WidgetsBinding.instance.addPostFrameCallback((_) => show());
+      return;
+    }
+    void onStatus(AnimationStatus status) {
+      if (status != AnimationStatus.completed) return;
+      animation.removeStatusListener(onStatus);
+      show();
+    }
+
+    animation.addStatusListener(onStatus);
   }
 
   /// The chats whose message on its way shows as their top message.
@@ -348,17 +650,278 @@ class _ChatListScreenState extends State<ChatListScreen> {
     isSaved: (summary) => ChatIdentityScope.isSavedIn(context, summary.chat),
   );
 
-  void _onSelection(Set<CachedChatId> _) => setState(() {});
+  void _onSelection(Set<CachedChatId> _) {
+    _header.selecting = _controller?.selecting ?? false;
+    setState(() {});
+  }
+
+  // A page's rows scrolled: the band follows the page shown.
+  void _onScrolled(ChatListScope scope, double scrolled) {
+    _scrolledOf[scope] = scrolled;
+    if (scope == _pages?.current) _header.scrolled(scrolled);
+  }
+
+  // A page's controller: every page opens, swipes and reorders alike, for
+  // its own scope; only the main list has the archive row.
+  ChatListController _newController(ChatListScope scope) {
+    final main = scope == ChatListScope.main;
+    final controller = ChatListController(
+      scope: scope,
+      archiveHidden: main && _archiveRow.isHidden,
+      swipeAction: widget.swipeAction?.action.value,
+      onSwipe: _onSwipe,
+      onOpen: (summary) {
+        // Opened, a chat marked unread is not any more.
+        _commands?.clearUnreadMark(summary.chat);
+        return _open(_entryOf(summary));
+      },
+      onOpenArchive: main ? _openArchive : null,
+      onReorderPinned: (order) => _commands?.reorderPinned(order, scope: scope),
+    )..addSelectionListener(_onSelection);
+    if (main) controller.addArchiveListener(_onArchiveRow);
+    return controller;
+  }
+
+  // The folders changed: their pages follow (the tabs show or hide).
+  void _onFilters(ChatFilters filters) {
+    _pages?.showFilters(filters);
+    if (mounted) setState(() {});
+  }
+
+  void _onPage(ChatListScope scope) {
+    _header
+      ..scrolled(_scrolledOf[scope] ?? 0)
+      ..selecting = _controller?.selecting ?? false;
+    if (mounted) setState(() {});
+  }
+
+  void _onPages(List<ChatListScope> _) {
+    if (mounted) setState(() {});
+  }
+
+  void _onEdit(Object? _) {
+    _header.editing = _editing.editing;
+    if (mounted) setState(() {});
+  }
+
+  // Ends the tabs' edit mode; a changed order goes to the server.
+  void _endEditing() {
+    if (_editing.finish() case final order?) {
+      _commands?.reorderFilters(order);
+    }
+  }
+
+  // The system's back: the edit mode ends first, then a folder goes back to
+  // "All chats"; a selection is the list's own.
+  void _onBack() {
+    if (_editing.editing) {
+      _endEditing();
+      return;
+    }
+    final pages = _pages;
+    if (pages == null || pages.controller.selecting) return;
+    pages.back();
+  }
+
+  bool get _canPop =>
+      !_editing.editing &&
+      (_pages?.backStep ?? ChatListBackStep.leave) != ChatListBackStep.allChats;
+
+  // The chats changed: the header's archive entry follows them, and an
+  // archive page emptied by the user's unarchive closes.
+  void _onChats(List<ChatSummary> _) {
+    if (!mounted) return;
+    if (_closeIfEmptied()) return;
+    setState(() {});
+  }
+
+  // Closes the archive page once the user's unarchive left it empty,
+  // handing the unarchived chats to the list below for its Undo.
+  bool _closeIfEmptied() {
+    final unarchived = _closeWhenEmpty;
+    final data = _data;
+    if (unarchived == null ||
+        data == null ||
+        data.chatsIn(ChatFolder.archive).isNotEmpty) {
+      return false;
+    }
+    _closeWhenEmpty = null;
+    // This page, once: a close already under way leaves it inactive.
+    final page = ModalRoute.of(context);
+    if (page == null || !page.isActive) return true;
+    if (page.isCurrent) {
+      Navigator.of(context).pop(unarchived);
+    } else {
+      Navigator.of(context).removeRoute(page, unarchived);
+    }
+    return true;
+  }
+
+  // Opens the archive as a page of its own over the same chats and
+  // commands; an unarchive that emptied it shows its Undo here.
+  Future<void> _openArchive() async {
+    final unarchived = await Navigator.of(context).push(
+      ChatPageRoute<Set<CachedChatId>>(
+        settings: const RouteSettings(name: 'archive'),
+        builder: (context) => ChatListScreen(
+          folder: ChatFolder.archive,
+          chat: widget.chat,
+          entries: widget.entries,
+          archivedEntries: widget.archivedEntries,
+          archiveHint: widget.archiveHint,
+          swipeAction: widget.swipeAction,
+          connection: widget.connection,
+          chatList: widget.chatList,
+          unsentStatusOf: widget.unsentStatusOf,
+          unsentTops: widget.unsentTops,
+          unsentWasSent: widget.unsentWasSent,
+          unsentChanges: widget.unsentChanges,
+          actionLog: widget.actionLog,
+          filterWriter: widget.filterWriter,
+          localChanges: _local,
+          peeks: widget.peeks ?? _ownPeeks,
+          presence: widget.presence,
+        ),
+      ),
+    );
+    final commands = _commands;
+    final surface = _surfaceKey.currentContext;
+    if (unarchived == null || commands == null || surface == null) return;
+    if (!mounted || !surface.mounted) return;
+    _archiveNotice(surface, commands, unarchived, archive: false);
+  }
+
+  // The archive row hidden or pinned (its menu, a pull): kept on the
+  // device, and noticed on the list.
+  void _onArchiveRow(ChatListArchiveRow row) {
+    final was = _archiveRow;
+    _archiveRow = row;
+    unawaited(widget.archiveHidden?.set(hidden: row.isHidden));
+    final surface = _surfaceKey.currentContext;
+    if (surface != null) {
+      final strings = ChromeStringsScope.chatListOf(surface).archive;
+      final bulletins = BulletinScope.of(surface);
+      if (was == ChatListArchiveRow.pinned &&
+          row == ChatListArchiveRow.hidden) {
+        bulletins.show(
+          Bulletin(
+            title: strings.hidden,
+            message: _pullOf(surface).pulls
+                ? strings.hiddenHint
+                : strings.hiddenInMenu,
+            leading: const BulletinLeading.icon(ChromeIconId.archive),
+          ),
+        );
+      } else if (was.isHidden && row == ChatListArchiveRow.pinned) {
+        bulletins.show(
+          Bulletin(
+            message: strings.pinned,
+            leading: const BulletinLeading.icon(ChatBulletins.infoIcon),
+          ),
+        );
+      }
+    }
+    setState(() {});
+  }
+
+  // How a hidden archive comes back here: Android's pull, iOS's reveal,
+  // none on desktop; the web by its live input and width.
+  ArchivePullPolicy _pullOf(BuildContext context) =>
+      ArchivePullPolicy.forPlatform(
+        defaultTargetPlatform,
+        isWeb: kIsWeb,
+        touch: ChromeInputClass.of(context).isTouch,
+        compact: ChromeWidthClass.of(context).isCompact,
+      );
+
+  // The user picked another swipe action: the next touch takes it, and the
+  // pager takes the drag or gives it up by it.
+  void _onSwipeAction() {
+    _pages?.swipeAction = widget.swipeAction?.action.value;
+    if (mounted) setState(() {});
+  }
+
+  // How rows swipe here: by the platform, on the web by its live input and
+  // width (the list's own rule, given to it so the notices agree).
+  ChatListSwipePolicy _swipePolicyOf(BuildContext context) =>
+      ChatListSwipePolicy.forPlatform(
+        defaultTargetPlatform,
+        web: kIsWeb,
+        compact: ChromeWidthClass.of(context).isCompact,
+        touch: ChromeInputClass.of(context).isTouch,
+      );
+
+  // A row's committed swipe: its command, with the notice the selection's
+  // command gives, on this list. The archive row's own swipe (hide, pin)
+  // the controller ran already; its listener notices it.
+  void _onSwipe(ChatListSwipeState swipe) {
+    final commands = _commands;
+    final surface = _surfaceKey.currentContext;
+    final summary = switch (swipe.chat) {
+      final chat? => _data?.chatOf(chat),
+      null => null,
+    };
+    if (commands == null || surface == null || summary == null || !mounted) {
+      return;
+    }
+    final strings = ChromeStringsScope.chatListOf(surface).actions;
+    final bulletins = BulletinScope.of(surface);
+    final chats = {summary.chat};
+    switch (swipe.offer.form) {
+      case ChatSwipeForm.archive || ChatSwipeForm.unarchive:
+        _archive(
+          surface,
+          commands,
+          chats,
+          archive: swipe.offer.form == ChatSwipeForm.archive,
+        );
+      case ChatSwipeForm.pin || ChatSwipeForm.unpin:
+        final pin = swipe.offer.form == ChatSwipeForm.pin;
+        // Only the limit's refusal is noticed: the row shows the pin.
+        if (commands.setPinned(chats, pinned: pin)
+            case ChatListCommandResult$PinLimit()) {
+          bulletins.show(ChatBulletins.notice(strings.pinLimitReached));
+        }
+      case ChatSwipeForm.read:
+        commands.markRead(chats);
+      case ChatSwipeForm.unread:
+        commands.markUnread(chats);
+      case ChatSwipeForm.mute || ChatSwipeForm.unmute:
+        // A swipe mutes for good, without asking for how long.
+        final mute = swipe.offer.form == ChatSwipeForm.mute;
+        commands.setMuted(
+          chats,
+          mute ? ChatMute.forever : const ChatMute.off(),
+        );
+        bulletins.show(
+          ChatBulletins.notice(
+            mute ? strings.notificationsMuted : strings.notificationsUnmuted,
+          ),
+        );
+      case ChatSwipeForm.delete:
+        unawaited(_delete(surface, commands, [summary]));
+      case ChatSwipeForm.hideArchive || ChatSwipeForm.pinArchive:
+        break;
+    }
+  }
 
   @override
   void dispose() {
+    widget.swipeAction?.action.removeListener(_onSwipeAction);
+    _stopOpens?.call();
     widget.unsentChanges?.removeListener(_syncOutgoing);
     _stopSettling?.call();
+    _data
+      ?..removeChatsListener(_onChats)
+      ..removeFiltersListener(_onFilters);
     _ownPeeks?.dispose();
-    _controller?.dispose();
+    _editing.dispose();
+    _pages?.dispose();
+    _pager.dispose();
     _data?.dispose();
     _ownLocal?.dispose();
     _opens.dispose();
+    _header.dispose();
     super.dispose();
   }
 
@@ -369,152 +932,408 @@ class _ChatListScreenState extends State<ChatListScreen> {
 
   // The demo entry of [summary]'s chat, or one made from the summary.
   ChatListEntry _entryOf(ChatSummary summary) =>
-      widget.entries.firstWhereOrNull(
-        (entry) => entry.id == summary.chat.value,
-      ) ??
+      [
+        ...widget.entries,
+        ...widget.archivedEntries,
+      ].firstWhereOrNull((entry) => entry.id == summary.chat.value) ??
       ChatListEntry.ofSummary(summary);
 
-  EdgeInsets _padding(BuildContext context) => EdgeInsets.only(
-    top: MediaQuery.viewPaddingOf(context).top + GlassHeaderMetrics.barHeight,
-    bottom: MediaQuery.viewPaddingOf(context).bottom,
-  );
+  EdgeInsets _padding(BuildContext context, {bool tabs = false}) =>
+      EdgeInsets.only(
+        top:
+            MediaQuery.viewPaddingOf(context).top +
+            ChatListHeaderMetrics.barHeightOf(context) +
+            ChatListHeaderMetrics.band +
+            (tabs ? ChatListHeaderMetrics.tabsRoom : 0),
+        bottom: MediaQuery.viewPaddingOf(context).bottom,
+      );
 
-  Widget _entries(BuildContext context) => ListView.builder(
-    padding: _padding(context),
-    itemCount: widget.entries.length,
-    itemBuilder: (context, index) => ChatListTile(
-      key: ChatListScreen.tileKey(index),
-      entry: widget.entries[index],
-      onTap: () => unawaited(_open(widget.entries[index])),
-    ),
-  );
+  Widget _entries(BuildContext context) =>
+      NotificationListener<ScrollUpdateNotification>(
+        onNotification: (notification) {
+          if (notification.depth == 0) {
+            _header.scrolled(notification.metrics.pixels);
+          }
+          return false;
+        },
+        child: ListView.builder(
+          padding: _padding(context),
+          itemCount: widget.entries.length,
+          itemBuilder: (context, index) => ChatListTile(
+            key: ChatListScreen.tileKey(index),
+            entry: widget.entries[index],
+            onTap: () => unawaited(_open(widget.entries[index])),
+          ),
+        ),
+      );
 
   Widget _synced(
     BuildContext context,
     SyncChatListDataSource data,
-    ChatListController controller,
+    ChatListPages pages,
   ) => ListenableBuilder(
     listenable: widget.unsentChanges ?? const _Silent(),
-    builder: (context, _) => ChatListView(
-      dataSource: data,
-      controller: controller,
-      padding: _padding(context),
-      preview: _commands == null ? null : _preview,
-      actionPolicy: _policy,
-      deliveryOf: switch (widget.unsentStatusOf) {
-        final unsentOf? => (summary) => switch (unsentOf(summary.chat.value)) {
-          OutgoingStatus$Failed() => ChatDeliveryMark.failed,
-          null => null,
-          _ => ChatDeliveryMark.sending,
-        },
+    builder: (context, _) => pages.paged
+        ? ChatListFilterPager(
+            pages: pages,
+            controller: _pager,
+            editing: _editing,
+            swipePolicy: _swipePolicyOf(context),
+            pageBuilder: (context, scope, controller) =>
+                _listOf(context, data, scope, controller, tabs: true),
+          )
+        : _listOf(context, data, pages.first, pages.controller),
+  );
+
+  // One page's list: [scope]'s chats under [controller].
+  Widget _listOf(
+    BuildContext context,
+    SyncChatListDataSource data,
+    ChatListScope scope,
+    ChatListController controller, {
+    bool tabs = false,
+  }) => ChatListView(
+    key: ValueKey<ChatListScope>(scope),
+    dataSource: data,
+    controller: controller,
+    presence: widget.presence,
+    padding: _padding(context, tabs: tabs),
+    onScrolled: (scrolled) => _onScrolled(scope, scrolled),
+    // The search band collapses with the rows: a short list still scrolls
+    // it away, and a fling to the top over a hidden archive stops with it
+    // collapsed.
+    collapseExtent: ChatListHeaderMetrics.band,
+    emptyBuilder: switch (scope) {
+      ChatListScope$Filter() => (_) => const ChatListFilterEmpty(),
+      ChatListScope$Folder() => null,
+    },
+    preview: _commands == null ? null : _preview,
+    actionPolicy: _policy,
+    swipePolicy: _swipePolicyOf(context),
+    archivePull: _pullOf(context),
+    onMarkArchiveRead: switch (_commands) {
+      final commands? => commands.markRead,
+      null => null,
+    },
+    deliveryOf: switch (widget.unsentStatusOf) {
+      final unsentOf? => (summary) => switch (unsentOf(summary.chat.value)) {
+        OutgoingStatus$Failed() => ChatDeliveryMark.failed,
         null => null,
+        _ => ChatDeliveryMark.sending,
       },
-    ),
+      null => null,
+    },
   );
 
   @override
+  @override
   Widget build(BuildContext context) {
-    final palette = ChromeThemeScope.paletteOf(context);
-    final base = ChromeTypography.of(context);
-    final titleStyle = base.copyWith(
-      fontSize: 17.5,
-      fontWeight: FontWeight.w600,
-      color: palette.onSurface,
-    );
-    const title = Text('Chats');
-    return Scaffold(
-      // The list's own notices (a delete's Undo, a mute), over the list.
-      body: BulletinSurface(
-        child: ChromeTextRoot(
-          child: Stack(
-            children: [
-              Positioned.fill(
-                child: switch ((_data, _controller)) {
-                  (final data?, final controller?) => _synced(
-                    context,
-                    data,
-                    controller,
-                  ),
-                  _ => _entries(context),
-                },
-              ),
-              Positioned(
-                top: 0,
-                left: 0,
-                right: 0,
-                child: switch (_controller) {
-                  final controller? when controller.selecting => _selectionBar(
-                    controller,
-                    titleStyle,
-                  ),
-                  _ => _titleBar(titleStyle, title),
-                },
-              ),
-            ],
+    final pages = _pages;
+    final data = _data;
+    final list = switch ((data, pages)) {
+      (final data?, final pages?) => _synced(context, data, pages),
+      _ => _entries(context),
+    };
+    final tabs = switch ((data, pages)) {
+      (final data?, final pages?) when !_isArchive => _tabsOf(
+        context,
+        data,
+        pages,
+      ),
+      _ => null,
+    };
+    return PopScope<Object?>(
+      canPop: _canPop,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) _onBack();
+      },
+      child: Scaffold(
+        // The list's own notices (a delete's Undo, a mute), over the list.
+        body: BulletinSurface(
+          child: ChromeTextRoot(
+            key: _surfaceKey,
+            child: ListenableBuilder(
+              listenable: _header,
+              builder: (context, list) => _layers(context, list!, tabs),
+              child: list,
+            ),
           ),
         ),
       ),
     );
   }
 
+  // The list under the header's parts, laid out by the header's motion:
+  // the band (its colour, the search field) collapsing with the rows, the
+  // tabs riding on its bottom, the bar over all of it, and the shadow
+  // under the bar once the rows have scrolled away.
+  Widget _layers(BuildContext context, Widget list, Widget? tabs) {
+    final header = _header;
+    final top =
+        MediaQuery.viewPaddingOf(context).top +
+        ChatListHeaderMetrics.barHeightOf(context);
+    final background = ChromeThemeScope.chatListOf(context).background;
+    final field = header.fieldOpacity;
+    // The header's words stay within a bar's height at the largest text
+    // sizes; the rows keep the app's scale.
+    Widget clamped(Widget child) => MediaQuery.withClampedTextScaling(
+      maxScaleFactor: GlassHeaderMetrics.maxTextScale,
+      child: child,
+    );
+    return Stack(
+      children: [
+        // The rows rise with the band as the selection takes the bar
+        // over; the list grows by as much, so its bottom stays.
+        Positioned(
+          top: -header.listShift,
+          left: 0,
+          right: 0,
+          bottom: 0,
+          child: list,
+        ),
+        // The band: the list's colour from the top to its bottom, so the
+        // rows never show under it.
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          height: top + header.bandShown,
+          child: ColoredBox(color: background),
+        ),
+        if (field > 0)
+          Positioned(
+            top: top + ChatListHeaderMetrics.fieldTop - header.fieldShift,
+            left: ChatListHeaderMetrics.fieldSide,
+            right: ChatListHeaderMetrics.fieldSide,
+            height: ChatListHeaderMetrics.fieldHeight,
+            child: IgnorePointer(
+              // A field mostly faded takes no taps.
+              ignoring: field < 0.25,
+              child: Opacity(
+                opacity: field,
+                child: clamped(
+                  ChatListSearchField(
+                    key: ChatListScreen.searchFieldKey,
+                    hint: ChromeStringsScope.chatListOf(context).header.search,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        if (tabs != null)
+          Positioned(top: top + header.tabsTop, left: 0, right: 0, child: tabs),
+        Positioned(
+          top: 0,
+          left: 0,
+          right: 0,
+          child: ColoredBox(color: background, child: clamped(_bar(context))),
+        ),
+        Positioned(
+          top: top + header.bandShown,
+          left: 0,
+          right: 0,
+          child: ChromeHeaderShadow(
+            key: ChatListScreen.shadowKey,
+            opacity: header.shadow,
+          ),
+        ),
+        if (widget.notificationSuggestion case final access?)
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: NotificationSuggestion(access: access),
+          ),
+      ],
+    );
+  }
+
+  // The bar: the selection's while chats are selected, the title's
+  // fading back in as the selection ends.
+  Widget _bar(BuildContext context) {
+    final selection = _header.selection;
+    final titleBar = _titleBar(context);
+    return switch (_controller) {
+      final controller? when controller.selecting => Stack(
+        children: [
+          if (selection < 1)
+            IgnorePointer(
+              child: Opacity(opacity: 1 - selection, child: titleBar),
+            ),
+          Opacity(opacity: selection, child: _selectionBar(controller)),
+        ],
+      ),
+      _ => Opacity(opacity: 1 - selection, child: titleBar),
+    };
+  }
+
+  // The folder tabs over the list, their menu on the commands.
+  Widget _tabsOf(
+    BuildContext context,
+    SyncChatListDataSource data,
+    ChatListPages pages,
+  ) {
+    final commands = _commands;
+    return ChatListFilterTabs(
+      pages: pages,
+      pager: _pager,
+      dataSource: data,
+      counter: const ChatFilterCounter(),
+      editing: commands == null ? null : _editing,
+      actions: switch (commands) {
+        final commands? => ChatListFilterTabActions(
+          onEdit: (id) => _editFolder(data, commands, id),
+          onMuteAll: (chats, {required mute}) {
+            commands.setMuted({
+              for (final chat in chats) chat.chat,
+            }, mute ? ChatMute.forever : const ChatMute.off());
+            final strings = ChromeStringsScope.chatListOf(context).actions;
+            if (_surfaceKey.currentContext case final surface?) {
+              BulletinScope.of(surface).show(
+                ChatBulletins.notice(
+                  mute
+                      ? strings.notificationsMuted
+                      : strings.notificationsUnmuted,
+                ),
+              );
+            }
+          },
+          onMarkRead: (scope) => commands.markRead({
+            for (final chat in data.chatsOf(scope))
+              if (ChatFilterCounter.isUnread(chat)) chat.chat,
+          }),
+          onDelete: commands.deleteFilter,
+        ),
+        null => const ChatListFilterTabActions(),
+      },
+    );
+  }
+
+  // A tab's "Edit folder" (its name) or "All chats"' "Edit folders" (the
+  // folders' page).
+  void _editFolder(
+    SyncChatListDataSource data,
+    ChatListCommands commands,
+    ChatFilterId? id,
+  ) {
+    final filter = switch (id) {
+      final id? => data.filters.byId(id),
+      null => null,
+    };
+    _guard.run(
+      () => Navigator.of(context).push(switch (filter) {
+        final filter? => ChatPageRoute<void>(
+          settings: const RouteSettings(name: 'folder-name'),
+          builder: (context) =>
+              ChatFolderNamePage(filter: filter, commands: commands),
+        ),
+        null => _foldersRoute(data, commands),
+      }),
+    );
+  }
+
+  Route<void> _foldersRoute(
+    SyncChatListDataSource data,
+    ChatListCommands commands,
+  ) => ChatFoldersPage.route(
+    data: data,
+    commands: commands,
+    contactsPage: _contactsPage(data),
+  );
+
+  Route<void> Function()? _contactsPage(SyncChatListDataSource data) =>
+      switch (widget.contacts) {
+        final writer? => () => ContactsPage.route(data: data, writer: writer),
+        null => null,
+      };
+
+  // What the settings link to: the folders' page with the commands, the
+  // contacts.
+  ChatListSettingsLinks _settingsLinks() {
+    final data = _data;
+    final commands = _commands;
+    return ChatListSettingsLinks(
+      folders: !(data?.filters.isEmpty ?? true),
+      foldersPage: switch ((data, commands)) {
+        (final data?, final commands?) when widget.filterWriter != null =>
+          () => _foldersRoute(data, commands),
+        _ => null,
+      },
+      contactsPage: switch (data) {
+        final data? => _contactsPage(data),
+        null => null,
+      },
+    );
+  }
+
   // The header while chats are selected: the close, their count, and the
   // commands on them in the form that applies to all of them
   // ([ChatListActions]).
-  Widget _selectionBar(ChatListController controller, TextStyle titleStyle) {
+  Widget _selectionBar(ChatListController controller) {
     final selected = controller.selected;
     final strings = ChromeStringsScope.chatListOf(context).actions;
+    final header = ChromeStringsScope.chatListOf(context).header;
     final commands = _commands;
     final summaries = _selectedSummaries(controller);
     final actions = ChatListActions.of(summaries, policy: _policy);
+    // The commands grow in from a tenth of their height as the selection
+    // starts.
+    Widget grown(Widget cell) => Transform(
+      alignment: Alignment.center,
+      transform: Matrix4.diagonal3Values(1, _header.selectionCells, 1),
+      child: cell,
+    );
     return Builder(
-      builder: (context) => GlassHeaderBar(
-        leading: GlassHeaderButton(
+      builder: (context) => ChatListHeaderBar(
+        leading: ChatListHeaderCell(
           label: strings.clearSelection,
           icon: const ChromeIcon(ChromeIconId.close),
+          extent: ChatListHeaderMetrics.backExtent,
           // The same as the system's back: the list's back ends the
           // selection.
           onPressed: controller.back,
         ),
-        title: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          // The count rolls digit by digit as it changes, down as it grows
-          // and up as it shrinks; it shows still as the selection starts
-          // (this bar is built anew then).
-          child: ChromeNumberText(
-            key: ChatListScreen.selectedCountKey,
-            number: selected.length,
-            style: titleStyle,
-          ),
+        // The count rolls digit by digit as it changes, down as it grows
+        // and up as it shrinks; it shows still as the selection starts
+        // (this bar is built anew then).
+        title: ChromeNumberText(
+          key: ChatListScreen.selectedCountKey,
+          number: selected.length,
+          style: _titleStyle(context, ChatListHeaderMetrics.countSize),
         ),
         actions: [
           if (commands != null) ...[
-            GlassHeaderButton(
-              key: ChatListScreen.actionKey('pin'),
-              label: actions.pin ? strings.pin : strings.unpin,
-              icon: const ChromeIcon(ChromeIconId.pin),
-              onPressed: () => _pin(context, commands, controller, actions),
-            ),
-            GlassHeaderButton(
-              key: ChatListScreen.actionKey('mute'),
-              label: actions.mute ? strings.mute : strings.unmute,
-              icon: Icon(
-                actions.mute
-                    ? Icons.notifications_off_outlined
-                    : Icons.notifications_outlined,
+            grown(
+              ChatListHeaderCell(
+                key: ChatListScreen.actionKey('pin'),
+                label: actions.pin ? strings.pin : strings.unpin,
+                icon: const ChromeIcon(ChromeIconId.pin),
+                onPressed: () => _pin(context, commands, controller, actions),
               ),
-              onPressed: () =>
-                  unawaited(_mute(context, commands, controller, actions)),
             ),
-            GlassHeaderButton(
-              key: ChatListScreen.actionKey('delete'),
-              label: strings.delete,
-              icon: const ChromeIcon(ChromeIconId.delete),
-              onPressed: () => unawaited(
-                _delete(
-                  context,
-                  commands,
-                  summaries,
-                  onConfirmed: controller.clearSelection,
+            grown(
+              ChatListHeaderCell(
+                key: ChatListScreen.actionKey('mute'),
+                label: actions.mute ? strings.mute : strings.unmute,
+                icon: ChromeIcon(
+                  actions.mute ? ChromeIconId.mute : ChromeIconId.unmute,
+                ),
+                onPressed: () =>
+                    unawaited(_mute(context, commands, controller, actions)),
+              ),
+            ),
+            grown(
+              ChatListHeaderCell(
+                key: ChatListScreen.actionKey('delete'),
+                label: strings.delete,
+                icon: const ChromeIcon(ChromeIconId.delete),
+                onPressed: () => unawaited(
+                  _delete(
+                    context,
+                    commands,
+                    summaries,
+                    onConfirmed: controller.clearSelection,
+                  ),
                 ),
               ),
             ),
@@ -524,10 +1343,8 @@ class _ChatListScreenState extends State<ChatListScreen> {
                 if (actions.archive case final archive?)
                   ChromeMenuEntry.action(
                     id: 'archive',
-                    icon: Icon(
-                      archive
-                          ? Icons.archive_outlined
-                          : Icons.unarchive_outlined,
+                    icon: ChromeIcon(
+                      archive ? ChromeIconId.archive : ChromeIconId.unarchive,
                     ),
                     label: archive ? strings.archive : strings.unarchive,
                     onSelected: () {
@@ -536,12 +1353,13 @@ class _ChatListScreenState extends State<ChatListScreen> {
                       _archive(context, commands, chats, archive: archive);
                     },
                   ),
+                ?_addToFolder(context, commands, controller),
                 ChromeMenuEntry.action(
                   id: 'read',
-                  icon: Icon(
+                  icon: ChromeIcon(
                     actions.markRead
-                        ? Icons.mark_chat_read_outlined
-                        : Icons.mark_chat_unread_outlined,
+                        ? ChromeIconId.markRead
+                        : ChromeIconId.markUnread,
                   ),
                   label: actions.markRead
                       ? strings.markAsRead
@@ -559,12 +1377,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
               ],
               child: ChromeMenuTrigger(
                 child: Builder(
-                  builder: (context) => GlassHeaderButton(
-                    key: ChatListScreen.actionKey('more'),
-                    label: 'More options',
-                    icon: const ChromeIcon(ChromeIconId.more),
-                    onPressed: () =>
-                        unawaited(ChromeMenuAnchor.of(context).open()),
+                  builder: (context) => grown(
+                    ChatListHeaderCell(
+                      key: ChatListScreen.actionKey('more'),
+                      label: header.moreOptions,
+                      icon: const ChromeIcon(ChromeIconId.more),
+                      onPressed: () =>
+                          unawaited(ChromeMenuAnchor.of(context).open()),
+                    ),
                   ),
                 ),
               ),
@@ -572,6 +1392,48 @@ class _ChatListScreenState extends State<ChatListScreen> {
           ],
         ],
       ),
+    );
+  }
+
+  // "Add to folder": a page of the user's folders; the chats go into the
+  // one picked, with a notice (or the limit's). None without folders.
+  ChromeMenuEntry? _addToFolder(
+    BuildContext context,
+    ChatListCommands commands,
+    ChatListController controller,
+  ) {
+    final filters = _data?.filters ?? ChatFilters.empty;
+    if (filters.isEmpty || widget.filterWriter == null) return null;
+    final strings = ChromeStringsScope.chatListOf(context);
+    return ChromeMenuEntry.page(
+      id: 'add-to-folder',
+      icon: const ChromeIcon(ChromeIconId.folder),
+      label: strings.folders.addToFolder,
+      backLabel: 'Back',
+      entries: [
+        for (final ChatFilter(:id, :title) in filters.all)
+          ChromeMenuEntry.action(
+            id: 'folder-${id.value}',
+            label: title,
+            onSelected: () {
+              final chats = {...controller.selected};
+              final notice = switch (commands.addToFilter(chats, id)) {
+                ChatListCommandResult$Done() => strings.folders.addedTo(
+                  chats.length,
+                  title,
+                ),
+                ChatListCommandResult$FilterChatLimit() =>
+                  strings.folders.chatLimit,
+                ChatListCommandResult$FilterLimit() =>
+                  strings.folders.folderLimit,
+                ChatListCommandResult$PinLimit() =>
+                  strings.actions.pinLimitReached,
+              };
+              controller.clearSelection();
+              BulletinScope.of(context).show(ChatBulletins.notice(notice));
+            },
+          ),
+      ],
     );
   }
 
@@ -595,8 +1457,14 @@ class _ChatListScreenState extends State<ChatListScreen> {
       case ChatPreviewAction.pin || ChatPreviewAction.unpin:
         final pin = action == ChatPreviewAction.pin;
         bulletins.show(
-          ChatBulletins.notice(switch (commands.setPinned(chats, pinned: pin)) {
-            ChatListCommandResult$PinLimit() => strings.pinLimitReached,
+          ChatBulletins.notice(switch (commands.setPinned(
+            chats,
+            pinned: pin,
+            scope: _controller?.scope,
+          )) {
+            ChatListCommandResult$PinLimit() ||
+            ChatListCommandResult$FilterLimit() ||
+            ChatListCommandResult$FilterChatLimit() => strings.pinLimitReached,
             ChatListCommandResult$Done() =>
               pin ? strings.pinned(1) : strings.unpinned(1),
           }),
@@ -636,9 +1504,15 @@ class _ChatListScreenState extends State<ChatListScreen> {
     ChatListController controller,
     ChatListActions actions,
   ) {
-    final result = commands.setPinned(controller.selected, pinned: actions.pin);
+    final result = commands.setPinned(
+      controller.selected,
+      pinned: actions.pin,
+      scope: controller.scope,
+    );
     switch (result) {
-      case ChatListCommandResult$PinLimit():
+      case ChatListCommandResult$PinLimit() ||
+          ChatListCommandResult$FilterLimit() ||
+          ChatListCommandResult$FilterChatLimit():
         BulletinScope.of(context).show(
           ChatBulletins.notice(
             ChromeStringsScope.chatListOf(context).actions.pinLimitReached,
@@ -691,15 +1565,50 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
-  // Archives or unarchives [chats], with an Undo.
+  // Archives or unarchives [chats], with an Undo. On the archive page an
+  // unarchive that empties it closes it, the Undo then on the list below.
   void _archive(
     BuildContext context,
     ChatListCommands commands,
     Set<CachedChatId> chats, {
     required bool archive,
   }) {
-    final strings = ChromeStringsScope.chatListOf(context).actions;
+    // Named before the command: the list follows it at once, and its
+    // listener closes an emptied page with every chat taken out.
+    if (_isArchive && !archive) {
+      _closeWhenEmpty = {...?_closeWhenEmpty, ...chats};
+    }
     commands.setArchived(chats, archived: archive);
+    if (_isArchive && !archive) {
+      if (_closeWhenEmpty == null || _closeIfEmptied()) return;
+    }
+    _archiveNotice(context, commands, chats, archive: archive);
+  }
+
+  // The notice of an archive or unarchive of [chats], with its Undo; the
+  // first archive on the device, while the archive row is not hidden, the
+  // hint instead.
+  void _archiveNotice(
+    BuildContext context,
+    ChatListCommands commands,
+    Set<CachedChatId> chats, {
+    required bool archive,
+  }) {
+    final strings = ChromeStringsScope.chatListOf(context).actions;
+    if (archive && _takeArchiveHint()) {
+      final archived = strings.archived(chats.length);
+      BulletinScope.of(context).show(
+        _archiveRowSwipes(context)
+            ? Bulletin(
+                title: archived,
+                message: ChromeStringsScope.chatListOf(
+                  context,
+                ).archive.swipeToHide,
+              )
+            : Bulletin(message: archived),
+      );
+      return;
+    }
     BulletinScope.of(context).show(
       Bulletin(
         message: archive
@@ -710,6 +1619,31 @@ class _ChatListScreenState extends State<ChatListScreen> {
         ),
       ),
     );
+  }
+
+  // Whether the first archive's hint is due: never shown on the device and
+  // the archive row not hidden already. Due, it is marked shown.
+  bool _takeArchiveHint() {
+    final hint = widget.archiveHint;
+    if (hint == null || hint.shown || _archiveRow.isHidden) return false;
+    unawaited(hint.markShown());
+    return true;
+  }
+
+  // Whether the archive row hides by its swipe here: the hint's line says
+  // so only then (no folders yet: the account's folders would page).
+  bool _archiveRowSwipes(BuildContext context) {
+    final controller = _controller;
+    if (controller == null) return false;
+    return ChatSwipeActionOf.archiveRow(
+          action: controller.swipeActionUnder(
+            _swipePolicyOf(context),
+            filters: !(_data?.filters.isEmpty ?? true),
+          ),
+          hidden: false,
+          filters: !(_data?.filters.isEmpty ?? true),
+        ) !=
+        null;
   }
 
   // Asks the delete's question per kind of chat; confirmed, the chats leave
@@ -762,20 +1696,102 @@ class _ChatListScreenState extends State<ChatListScreen> {
     );
   }
 
-  Widget _titleBar(TextStyle titleStyle, Widget title) => Builder(
-    builder: (context) => ChatListTitleTap(
-      onTap: _controller?.scrollToTop,
-      child: GlassHeaderBar(
-        title: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+  // The header's menu while a hidden archive has moved into it (no pull
+  // here): the archive, with its unread chats.
+  Widget? _headerMenu() {
+    final controller = _pages?.controllerOf(ChatListScope.main);
+    final data = _data;
+    if (_isArchive ||
+        controller == null ||
+        data == null ||
+        !controller.archiveRow.isHidden ||
+        _pullOf(context).pulls) {
+      return null;
+    }
+    final archived = data.chatsIn(ChatFolder.archive);
+    if (archived.isEmpty) return null;
+    final unread = archived
+        .where((chat) => chat.unreadCount > 0 || chat.markedUnread)
+        .length;
+    final strings = ChromeStringsScope.chatListOf(context);
+    return ChromeMenuAnchor(
+      look: const GlassMenuLook(),
+      entries: () => [
+        ChromeMenuEntry.action(
+          id: 'archive',
+          icon: const ChromeIcon(ChromeIconId.archive),
+          label: strings.archivedChats,
+          detail: unread > 0 ? '$unread' : null,
+          onSelected: controller.openArchive,
+        ),
+        ChromeMenuEntry.action(
+          id: 'archive-pin',
+          icon: const ChromeIcon(ChromeIconId.pin),
+          label: strings.archive.pin,
+          onSelected: controller.pinArchive,
+        ),
+      ],
+      child: ChromeMenuTrigger(
+        child: Builder(
+          builder: (context) => ChatListHeaderCell(
+            key: ChatListScreen.headerMenuKey,
+            label: strings.header.moreOptions,
+            icon: const ChromeIcon(ChromeIconId.more),
+            shown: _header.cells,
+            onPressed: () => unawaited(ChromeMenuAnchor.of(context).open()),
+          ),
+        ),
+      ),
+    );
+  }
+
+  // The title's words: 20 medium (the selection's count 18) in the text
+  // colour.
+  TextStyle _titleStyle(BuildContext context, double size) =>
+      ChromeTypography.of(context).copyWith(
+        fontSize: size,
+        fontWeight: FontWeight.w500,
+        color: ChromeThemeScope.paletteOf(context).onSurface,
+      );
+
+  // The bar with the title: a back on the archive's page, the title (or
+  // the connection's state in its place), a tap on it scrolling the list
+  // to the top; at the end the search cell once the field has gone, the
+  // hidden archive's menu and the settings. The tabs' edit mode trades
+  // them for "Done".
+  Widget _titleBar(BuildContext context) {
+    final strings = ChromeStringsScope.chatListOf(context);
+    final style = _titleStyle(context, ChatListHeaderMetrics.titleSize);
+    final title = Text(
+      _isArchive ? strings.archivedChats : strings.header.title,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+    );
+    final header = _header;
+    final menu = header.cells > 0 ? _headerMenu() : null;
+    return Builder(
+      builder: (context) => ChatListHeaderBar(
+        leading: _isArchive
+            ? ChatListHeaderCell(
+                key: ChatListScreen.archiveBackKey,
+                label: 'Back',
+                icon: const HeaderBackArrow(),
+                extent: ChatListHeaderMetrics.backExtent,
+                onPressed: () => _guard.run(
+                  () => Navigator.of(context).maybePop(),
+                  leaves: true,
+                ),
+              )
+            : null,
+        title: ChatListTitleTap(
+          onTap: _controller?.scrollToTop,
           child: DefaultTextStyle.merge(
-            style: titleStyle,
+            style: style,
             child: switch (widget.connection) {
               final status? => ConnectionStatusLine(
                 status: status,
-                // The title's style, for the status as for the
-                // title.
-                style: titleStyle,
+                // The title's style, for the status as for the title.
+                style: style,
                 child: title,
               ),
               null => title,
@@ -783,19 +1799,40 @@ class _ChatListScreenState extends State<ChatListScreen> {
           ),
         ),
         actions: [
-          if (widget.settings case final settings?)
-            GlassHeaderButton(
-              key: ChatListScreen.settingsKey,
-              label: 'Settings',
-              lone: true,
-              icon: const ChromeIcon(ChromeIconId.settings),
-              onPressed: () =>
-                  _guard.run(() => Navigator.of(context).push(settings())),
+          if (header.searchCell > 0)
+            ChatListHeaderCell(
+              key: ChatListScreen.searchKey,
+              label: strings.header.search,
+              icon: const ChromeIcon(ChromeIconId.search),
+              shown: header.searchCell,
+              // No chat search yet: the cell holds its place, inert.
+              onPressed: null,
             ),
+          if (widget.settings case final settings?
+              when !_isArchive && header.cells > 0)
+            ChatListHeaderCell(
+              key: ChatListScreen.settingsKey,
+              label: strings.header.settings,
+              icon: const ChromeIcon(ChromeIconId.settings),
+              shown: header.cells,
+              onPressed: () => _guard.run(
+                () => Navigator.of(context).push(settings(_settingsLinks())),
+              ),
+            ),
+          // The overflow is the bar's last cell.
+          ?menu,
         ],
+        overlay: header.done > 0
+            ? ChatListHeaderDone(
+                key: ChatListScreen.doneKey,
+                label: strings.folders.done,
+                opacity: header.done,
+                onPressed: _endEditing,
+              )
+            : null,
       ),
-    ),
-  );
+    );
+  }
 }
 
 /// A tap on the header's title, which scrolls the chat list to the top.
@@ -826,4 +1863,26 @@ final class _Silent implements Listenable {
 
   @override
   void removeListener(VoidCallback listener) {}
+}
+
+/// What the settings page links to from the chat list: whether the account
+/// has folders (the swipe's "change folder"), the folders' page and the
+/// contacts' page (null: not offered).
+@immutable
+final class ChatListSettingsLinks {
+  /// The links.
+  const ChatListSettingsLinks({
+    this.folders = false,
+    this.foldersPage,
+    this.contactsPage,
+  });
+
+  /// Whether the account has folders.
+  final bool folders;
+
+  /// Makes the folders' page; null without the folder commands.
+  final Route<void> Function()? foldersPage;
+
+  /// Makes the contacts' page; null without a contacts writer.
+  final Route<void> Function()? contactsPage;
 }

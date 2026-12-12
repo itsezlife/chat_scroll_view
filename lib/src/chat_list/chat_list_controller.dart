@@ -1,6 +1,12 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view/src/chat_list/chat_list_actions.dart';
+import 'package:chat_scroll_view/src/chat_list/chat_list_archive.dart';
 import 'package:chat_scroll_view/src/chat_list/chat_list_open_guard.dart';
+import 'package:chat_scroll_view/src/chat_list/chat_list_scope.dart';
+import 'package:chat_scroll_view/src/chat_list/chat_list_swipe.dart';
+import 'package:chat_scroll_view/src/chat_list/chat_list_swipe_policy.dart';
+import 'package:chat_scroll_view/src/chat_list/chat_swipe_action.dart';
 import 'package:content_model/content_model.dart'
     show CachedChatId, ChatFolder, ChatSummary;
 import 'package:flutter/foundation.dart'
@@ -55,6 +61,10 @@ enum ChatListBackStep {
   /// page stays.
   endSelection,
 
+  /// Shows "All chats" ([ChatListScope.main]) in place of a filter: a back
+  /// on a folder tab other than the first goes to the first.
+  allChats,
+
   /// Nothing of the list's: the back goes on to the page.
   leave,
 }
@@ -74,10 +84,20 @@ enum ChatListTapOutcome {
   ignored,
 }
 
-/// The host's handle on a chat list view: which folder it shows, which chat
+/// The host's handle on a chat list view: what it shows (its scope: a
+/// folder or a chat filter), which chat
 /// opens on a tap, which chats are selected, and where the list is
 /// scrolled. The chat list's counterpart of `ChatScrollController`; the
 /// chats themselves are the `ChatListDataSource`'s.
+///
+/// ## Scope
+///
+/// [scope] is what the list shows: a folder ([ChatListScope.folder], the
+/// main list or the archive) or one of the user's chat filters
+/// ([ChatListScope.filter], a folder tab). [showScope] changes it;
+/// [showFolder] is its shorthand for a folder. [folder] is the scope's
+/// folder, the main list for a filter (a filter's chats come from every
+/// folder, and its rows behave as the main list's).
 ///
 /// ## Opening
 ///
@@ -88,6 +108,22 @@ enum ChatListTapOutcome {
 /// frame). [openWith] opens a chat another way under the same guard (a
 /// preview expanding). [openArchive] opens the archive through [onOpenArchive] under the
 /// same guard.
+///
+/// ## The archive row
+///
+/// [archiveRow] is where the main list's archive row stands
+/// ([ChatListArchiveRow]): [hideArchive] keeps it above the list's top,
+/// [pinArchive] puts it back on top; the view's archive pull
+/// [revealArchive]s a hidden row and [concealArchive]s it again once it is
+/// scrolled fully away. The host keeps whether the archive is hidden
+/// ([ChatListArchiveRow.isHidden]) across launches and gives it back as
+/// `archiveHidden`.
+///
+/// | From | [hideArchive] | [pinArchive] | [revealArchive] | [concealArchive] |
+/// | --- | --- | --- | --- | --- |
+/// | pinned | hidden | — | — | — |
+/// | hidden | — | pinned | shown | — |
+/// | shown | hidden | pinned | — | hidden |
 ///
 /// ## Selection
 ///
@@ -114,10 +150,23 @@ enum ChatListTapOutcome {
 /// | [cancelLift] | none; the order as it was | kept |
 /// | [clearSelection], [back] | dropped where it is first | ended |
 ///
+/// ## Swiping a row
+///
+/// [swipeAction] is the user's one swipe action for the whole list (null:
+/// the policy's default). [swipeOf] is what a row offers
+/// ([ChatSwipeActionOf]) and [canSwipe] whether it may swipe now: rows
+/// swipe one at a time, never while chats are selected or an open runs.
+/// The view runs each touch's [ChatListSwipe] session and reports it here:
+/// [startSwipe] as the row takes the drag (refused while another swipe
+/// runs), [reportSwipe] at each phase, [commitSwipe] when the action is
+/// to run (the host's [onSwipe]), and [reportSwipe] with
+/// [ChatListSwipePhase.settled] at the end. While a row follows the finger
+/// a long press neither selects, lifts nor previews.
+///
 /// ## Back
 ///
 /// [backStep] is what a back does: with selection on it ends the
-/// selection, else it is the page's. [back] carries it out; a host's page
+/// selection; on a filter it shows "All chats"; else it is the page's. [back] carries it out; a host's page
 /// asks it before it pops (the system's back and the selection's close
 /// alike).
 ///
@@ -139,27 +188,44 @@ enum ChatListTapOutcome {
 /// | Channel | Payload | When |
 /// | --- | --- | --- |
 /// | [addOpenListener] | the chat | an open starts |
-/// | [addFolderListener] | the folder | [showFolder] changed it |
+/// | [addFolderListener] | the folder | [showFolder] or [showScope] changed [folder] |
+/// | [addScopeListener] | the scope | [showScope] or [showFolder] changed it |
 /// | [addSelectionListener] | the selected chats | the selection changed |
 /// | [addJumpListener] | the offset | [jumpTo] to another offset |
 /// | [addScrollToTopListener] | nothing | [scrollToTop] away from the top |
 /// | [addScrollingListener] | whether the list moves | [reportScrolling] changed it |
 /// | [addReorderListener] | the lifted chat and the order, or null | [lift], [moveLifted] to another place, [drop], [cancelLift] |
+/// | [addArchiveListener] | the archive row's state | [hideArchive], [pinArchive], [revealArchive], [concealArchive] changed it |
+/// | [addSwipeListener] | the row's swipe, or null | [startSwipe], [reportSwipe] of another phase, its end |
 ///
 /// A call that changes nothing (the folder shown, a jump to [offset], an
 /// empty selection cleared) notifies no one. After [dispose] every call is
 /// a silent no-op.
 final class ChatListController {
-  /// A controller showing [folder], opening chats with [onOpen] and the
-  /// archive with [onOpenArchive], starting scrolled to [initialOffset].
+  /// A controller showing [folder] (or [scope], which wins when given),
+  /// opening chats with [onOpen] and the archive with [onOpenArchive],
+  /// starting scrolled to [initialOffset], with the archive row hidden when
+  /// [archiveHidden].
   ChatListController({
     this.onOpen,
     this.onOpenArchive,
     this.onReorderPinned,
+    this.onSwipe,
     ChatFolder folder = ChatFolder.main,
+    ChatListScope? scope,
     double initialOffset = 0,
-  }) : _$folder = folder,
-       _$offset = initialOffset;
+    bool archiveHidden = false,
+    ChatSwipeAction? swipeAction,
+  }) : _$scope = scope ?? ChatListScope.folder(folder),
+       _$offset = initialOffset,
+       _$archiveRow = archiveHidden
+           ? ChatListArchiveRow.hidden
+           : ChatListArchiveRow.pinned,
+       _$swipeAction = swipeAction;
+
+  /// Runs a row's committed swipe: its chat (null for the archive row) and
+  /// what it does. Null runs nothing (the swipe listeners still hear it).
+  final void Function(ChatListSwipeState swipe)? onSwipe;
 
   /// Takes a dropped chat's new pinned order (the whole folder's pinned
   /// chats); null for a list whose pinned chats do not move.
@@ -173,7 +239,8 @@ final class ChatListController {
   final FutureOr<void> Function()? onOpenArchive;
 
   final ChatListOpenGuard _$guard = ChatListOpenGuard();
-  ChatFolder _$folder;
+  ChatListScope _$scope;
+  final List<ValueChanged<ChatListScope>> _$scopeListeners = [];
   Set<CachedChatId> _$selected = const {};
   double _$offset;
   bool _$scrolling = false;
@@ -187,21 +254,48 @@ final class ChatListController {
   final List<ValueChanged<double>> _$jumpListeners = [];
   final List<VoidCallback> _$topListeners = [];
   final List<ValueChanged<bool>> _$scrollingListeners = [];
+  ChatListArchiveRow _$archiveRow;
+  final List<ValueChanged<ChatListArchiveRow>> _$archiveListeners = [];
+  ChatSwipeAction? _$swipeAction;
+  ChatListSwipeState? _$swipe;
+  final List<ValueChanged<ChatListSwipeState?>> _$swipeListeners = [];
 
   /// Whether [dispose] ran.
   bool get isDisposed => _$disposed;
 
-  // --- Folder ---------------------------------------------------------------
+  // --- Scope ----------------------------------------------------------------
 
-  /// The folder shown.
-  ChatFolder get folder => _$folder;
+  /// What the list shows.
+  ChatListScope get scope => _$scope;
+
+  /// The scope's folder: the main list for a filter.
+  ChatFolder get folder => _folderOf(_$scope);
+
+  static ChatFolder _folderOf(ChatListScope scope) => switch (scope) {
+    ChatListScope$Folder(:final folder) => folder,
+    ChatListScope$Filter() => ChatFolder.main,
+  };
 
   /// Shows [folder]; a folder already shown changes nothing.
-  void showFolder(ChatFolder folder) {
-    if (_$disposed || folder == _$folder) return;
-    _$folder = folder;
-    _notify(_$folderListeners, folder);
+  void showFolder(ChatFolder folder) => showScope(ChatListScope.folder(folder));
+
+  /// Shows [scope]; the scope already shown changes nothing. The folder
+  /// listeners hear it too when [folder] changes.
+  void showScope(ChatListScope scope) {
+    if (_$disposed || scope == _$scope) return;
+    final before = folder;
+    _$scope = scope;
+    _notify(_$scopeListeners, scope);
+    if (folder != before) _notify(_$folderListeners, folder);
   }
+
+  /// Hears each change of [scope].
+  void addScopeListener(ValueChanged<ChatListScope> listener) =>
+      _add(_$scopeListeners, listener);
+
+  /// Stops [listener] hearing [scope].
+  void removeScopeListener(ValueChanged<ChatListScope> listener) =>
+      _$scopeListeners.remove(listener);
 
   // --- Opening --------------------------------------------------------------
 
@@ -232,7 +326,9 @@ final class ChatListController {
     ChatSummary chat,
     FutureOr<void> Function() open,
   ) {
-    if (_$disposed || selecting) return ChatListTapOutcome.ignored;
+    if (_$disposed || selecting || swiping) {
+      return ChatListTapOutcome.ignored;
+    }
     final ran = _$guard.run(() {
       _notify(_$openListeners, chat);
       return open();
@@ -248,6 +344,56 @@ final class ChatListController {
     return _$guard.run(open);
   }
 
+  // --- Archive row ----------------------------------------------------------
+
+  /// Where the archive row stands.
+  ChatListArchiveRow get archiveRow => _$archiveRow;
+
+  /// Keeps the archive row above the list's top; true when it was pinned
+  /// or shown.
+  bool hideArchive() => _setArchiveRow(
+    ChatListArchiveRow.hidden,
+    from: const {ChatListArchiveRow.pinned, ChatListArchiveRow.shown},
+  );
+
+  /// Puts the archive row back on top of the list; true when it was hidden
+  /// or shown.
+  bool pinArchive() => _setArchiveRow(
+    ChatListArchiveRow.pinned,
+    from: const {ChatListArchiveRow.hidden, ChatListArchiveRow.shown},
+  );
+
+  /// A pull revealed the hidden row; true when it was hidden.
+  bool revealArchive() => _setArchiveRow(
+    ChatListArchiveRow.shown,
+    from: const {ChatListArchiveRow.hidden},
+  );
+
+  /// The shown row went fully out of view: hidden again; true when it was
+  /// shown.
+  bool concealArchive() => _setArchiveRow(
+    ChatListArchiveRow.hidden,
+    from: const {ChatListArchiveRow.shown},
+  );
+
+  bool _setArchiveRow(
+    ChatListArchiveRow next, {
+    required Set<ChatListArchiveRow> from,
+  }) {
+    if (_$disposed || !from.contains(_$archiveRow)) return false;
+    _$archiveRow = next;
+    _notify(_$archiveListeners, next);
+    return true;
+  }
+
+  /// Hears each change of [archiveRow].
+  void addArchiveListener(ValueChanged<ChatListArchiveRow> listener) =>
+      _add(_$archiveListeners, listener);
+
+  /// Stops [listener] hearing [archiveRow].
+  void removeArchiveListener(ValueChanged<ChatListArchiveRow> listener) =>
+      _$archiveListeners.remove(listener);
+
   // --- Selection ------------------------------------------------------------
 
   /// The selected chats.
@@ -260,7 +406,7 @@ final class ChatListController {
   /// while selection is on, flips it. True when the selection changed (the
   /// view plays the long press's feedback then); false after [dispose].
   bool hold(ChatSummary chat) {
-    if (_$disposed) return false;
+    if (_$disposed || swiping) return false;
     toggle(chat.chat);
     return true;
   }
@@ -302,6 +448,7 @@ final class ChatListController {
   bool lift(CachedChatId chat, List<CachedChatId> pinned) {
     if (_$disposed ||
         !selecting ||
+        swiping ||
         _$reorder != null ||
         opening ||
         !pinned.contains(chat)) {
@@ -362,11 +509,154 @@ final class ChatListController {
   void removeReorderListener(ValueChanged<ChatListReorder?> listener) =>
       _$reorderListeners.remove(listener);
 
+  // --- Swiping a row -------------------------------------------------------
+
+  /// The user's swipe action for the list; null for the policy's default.
+  ChatSwipeAction? get swipeAction => _$swipeAction;
+
+  /// Sets the user's swipe action (the host's setting); a row's swipe
+  /// already running keeps what it offered.
+  set swipeAction(ChatSwipeAction? action) {
+    if (_$disposed) return;
+    _$swipeAction = action;
+  }
+
+  /// The action the list takes under [policy]: the user's, else the
+  /// policy's default for an account with or without [filters].
+  ChatSwipeAction swipeActionUnder(
+    ChatListSwipePolicy policy, {
+    bool filters = false,
+  }) {
+    if (!policy.swipes) return ChatSwipeAction.none;
+    return _$swipeAction ?? policy.defaultAction(filters: filters);
+  }
+
+  /// What [chat]'s row offers a swipe under [policy] ([ChatSwipeActionOf]);
+  /// [place] defaults to the [folder] shown, [filters] says the account has
+  /// folders, [actionPolicy] names the saved chat. Null: it does not swipe.
+  ChatSwipeOffer? swipeOf(
+    ChatSummary chat, {
+    required ChatListSwipePolicy policy,
+    ChatSwipePlace? place,
+    bool filters = false,
+    ChatListActionPolicy actionPolicy = const ChatListActionPolicy(),
+  }) => ChatSwipeActionOf.chat(
+    chat,
+    action: swipeActionUnder(policy, filters: filters),
+    place:
+        place ??
+        switch (_$scope) {
+          ChatListScope$Filter() => ChatSwipePlace.filter,
+          ChatListScope$Folder(folder: ChatFolder.archive) =>
+            ChatSwipePlace.archive,
+          ChatListScope$Folder() => ChatSwipePlace.main,
+        },
+    filters: filters,
+    policy: actionPolicy,
+  );
+
+  /// Why no row may start a swipe now, as far as the controller knows:
+  /// chats selected, an open running, a swipe still running.
+  Set<ChatListSwipeBlock> get swipeBlocks => {
+    if (selecting || _$reorder != null) ChatListSwipeBlock.selecting,
+    if (opening) ChatListSwipeBlock.opening,
+    if (_$swipe != null) ChatListSwipeBlock.swipeBusy,
+  };
+
+  /// Whether [chat]'s row may start a swipe now: it offers one and nothing
+  /// blocks it (see [swipeOf] for the arguments).
+  bool canSwipe(
+    ChatSummary chat, {
+    required ChatListSwipePolicy policy,
+    ChatSwipePlace? place,
+    bool filters = false,
+    ChatListActionPolicy actionPolicy = const ChatListActionPolicy(),
+  }) =>
+      !_$disposed &&
+      swipeBlocks.isEmpty &&
+      swipeOf(
+            chat,
+            policy: policy,
+            place: place,
+            filters: filters,
+            actionPolicy: actionPolicy,
+          ) !=
+          null;
+
+  /// The row's swipe running, or null.
+  ChatListSwipeState? get swipe => _$swipe;
+
+  /// Whether a row follows the finger.
+  bool get swiping => switch (_$swipe?.phase) {
+    ChatListSwipePhase.tracking || ChatListSwipePhase.armed => true,
+    _ => false,
+  };
+
+  /// [chat]'s row (null: the archive row) took the drag, offering
+  /// [offer]: the swipe runs from now, one at a time. False when refused
+  /// ([swipeBlocks] not empty); the view then lets the row rest.
+  bool startSwipe(CachedChatId? chat, ChatSwipeOffer offer) {
+    if (_$disposed || swipeBlocks.isNotEmpty) return false;
+    _setSwipe(
+      ChatListSwipeState(
+        chat: chat,
+        offer: offer,
+        phase: ChatListSwipePhase.tracking,
+      ),
+    );
+    return true;
+  }
+
+  /// The view's report of the running swipe's [phase];
+  /// [ChatListSwipePhase.settled] ends it. Nothing without a swipe.
+  void reportSwipe(ChatListSwipePhase phase) {
+    final swipe = _$swipe;
+    if (_$disposed || swipe == null || swipe.phase == phase) return;
+    _setSwipe(phase == ChatListSwipePhase.settled ? null : swipe.at(phase));
+  }
+
+  /// The running swipe's action is to run: hands it to [onSwipe]. The
+  /// archive row's own forms run here first ([hideArchive],
+  /// [pinArchive]): the row's state is the controller's. Answers whether
+  /// there was a swipe to commit.
+  bool commitSwipe() {
+    final swipe = _$swipe;
+    if (_$disposed || swipe == null) return false;
+    if (swipe.chat == null) {
+      switch (swipe.offer.form) {
+        case ChatSwipeForm.hideArchive:
+          hideArchive();
+        case ChatSwipeForm.pinArchive:
+          pinArchive();
+        default:
+          break;
+      }
+    }
+    onSwipe?.call(swipe);
+    return true;
+  }
+
+  void _setSwipe(ChatListSwipeState? next) {
+    _$swipe = next;
+    _notify(_$swipeListeners, next);
+  }
+
+  /// Hears each change of [swipe].
+  void addSwipeListener(ValueChanged<ChatListSwipeState?> listener) =>
+      _add(_$swipeListeners, listener);
+
+  /// Stops [listener] hearing [swipe].
+  void removeSwipeListener(ValueChanged<ChatListSwipeState?> listener) =>
+      _$swipeListeners.remove(listener);
+
   // --- Back -----------------------------------------------------------------
 
   /// What a back does now.
-  ChatListBackStep get backStep =>
-      selecting ? ChatListBackStep.endSelection : ChatListBackStep.leave;
+  ChatListBackStep get backStep => switch (_$scope) {
+    _ when selecting => ChatListBackStep.endSelection,
+    ChatListScope$Filter() => ChatListBackStep.allChats,
+    ChatListScope$Folder() => ChatListBackStep.leave,
+  };
 
   /// Takes a back: carries out [backStep] and answers whether the list
   /// took it (false: the page's to handle).
@@ -375,6 +665,9 @@ final class ChatListController {
     switch (backStep) {
       case ChatListBackStep.endSelection:
         clearSelection();
+        return true;
+      case ChatListBackStep.allChats:
+        showScope(ChatListScope.main);
         return true;
       case ChatListBackStep.leave:
         return false;
@@ -493,11 +786,15 @@ final class ChatListController {
     _$disposed = true;
     _$openListeners.clear();
     _$folderListeners.clear();
+    _$scopeListeners.clear();
     _$selectionListeners.clear();
     _$jumpListeners.clear();
     _$topListeners.clear();
     _$scrollingListeners.clear();
     _$reorderListeners.clear();
+    _$archiveListeners.clear();
+    _$swipeListeners.clear();
     _$reorder = null;
+    _$swipe = null;
   }
 }

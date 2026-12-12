@@ -134,6 +134,10 @@ dependencies:
     path: ../packages/panel_shell
   rich_clipboard:
     path: ../packages/rich_clipboard
+  # The chat list's folder pager's controller, shared with its tabs (and
+  # the pager whose off-screen pages a flicker test switches).
+  swipe_pager:
+    path: ../packages/swipe_pager
   viewport_scroll:
     path: ../packages/viewport_scroll
   flutter_md:
@@ -157,6 +161,15 @@ dependencies:
   freezed_annotation: ^3.1.0
   # The backend's account sync answers decoded into DTOs (json_serializable).
   json_annotation: ^4.12.0
+  # The message notifications on a device and a desktop: conversations,
+  # channels, actions, launch details (lib/src/features/notifications).
+  flutter_local_notifications: ^22.3.3
+  # The app's badge on iOS and macOS (the plugin above sets it only with a
+  # notification). 1.3.5, not 1.4: 1.4's Android build script does not
+  # evaluate under the app's Gradle.
+  app_badge_plus: 1.3.5
+  # The browser's Notification and app badge, for the web's notices.
+  web: ^1.1.1
 
 dev_dependencies:
   # Golden baselines are the CI runner's: compared and regenerated there only.
@@ -177,9 +190,6 @@ dev_dependencies:
     sdk: flutter
   # The traced pass collects the VM timeline in chunks.
   vm_service: ^15.0.0
-  # The pager whose off-screen pages a flicker test switches.
-  swipe_pager:
-    path: ../packages/swipe_pager
   freezed: ^3.2.5
   # Generates the backend's account sync DTO decoders.
   json_serializable: ^6.14.1

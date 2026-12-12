@@ -1,4 +1,5 @@
 import 'package:content_model/src/data/message_cache.dart';
+import 'package:content_model/src/sync/chat_filter.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
 import 'package:content_model/src/sync/sync_state.dart';
 import 'package:meta/meta.dart';
@@ -13,8 +14,9 @@ import 'package:meta/meta.dart';
 @immutable
 final class SyncApplication {
   /// Brings the device to [state]: [puts] stored and [deletes] tombstoned
-  /// in each chat's message cache, [chats] upserted in the chat list, and
-  /// [removedChats] dropped from it with everything cached of them. The
+  /// in each chat's message cache, [chats] upserted in the chat list,
+  /// [removedChats] dropped from it with everything cached of them, and the
+  /// user's chat [filters] replaced as a whole (null: kept). The
   /// collections are copied and then unmodifiable.
   ///
   /// Throws an [ArgumentError] when a message id is both put and deleted in
@@ -26,6 +28,7 @@ final class SyncApplication {
     Map<CachedChatId, Set<int>> deletes = const {},
     List<ChatSummary> chats = const [],
     Set<CachedChatId> removedChats = const {},
+    this.filters,
   }) : puts = Map.unmodifiable({
          for (final MapEntry(:key, :value) in puts.entries)
            if (value.isNotEmpty) key: List<CachedMessage>.unmodifiable(value),
@@ -82,17 +85,23 @@ final class SyncApplication {
   /// of them.
   final Set<CachedChatId> removedChats;
 
+  /// The user's chat filters, all of them, in order; null when the write
+  /// leaves them as they are.
+  final ChatFilters? filters;
+
   @override
   String toString() =>
       'SyncApplication(to ${state.pts}: '
       '${puts.values.fold(0, (n, list) => n + list.length)} put, '
       '${deletes.values.fold(0, (n, set) => n + set.length)} deleted, '
-      '${chats.length} chats, ${removedChats.length} removed)';
+      '${chats.length} chats, ${removedChats.length} removed'
+      '${filters == null ? '' : ', ${filters!.length} filters'})';
 }
 
 /// The device side of account sync: the **account cache**. Its sync state,
-/// its chat list and its message cache ([messages]) are one disposable
-/// group over one storage, written together and dropped together.
+/// its chat list, the user's chat filters and its message cache
+/// ([messages]) are one disposable group over one storage, written together
+/// and dropped together.
 ///
 /// ## One transaction
 ///
@@ -124,9 +133,13 @@ abstract interface class SyncStore {
   /// The chat list kept, in [ChatSummary.order].
   Future<List<ChatSummary>> readChats();
 
+  /// The user's chat filters kept, in order; empty when there are none, or
+  /// none were stored yet.
+  Future<ChatFilters> readFilters();
+
   /// Writes [application] in one transaction (see the class doc).
   Future<void> apply(SyncApplication application);
 
-  /// Drops the state, the chat list and the messages together.
+  /// Drops the state, the chat list, the filters and the messages together.
   Future<void> reset();
 }

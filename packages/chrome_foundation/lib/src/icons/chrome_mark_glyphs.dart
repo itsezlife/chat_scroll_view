@@ -99,3 +99,44 @@ abstract final class ChromeReorderGlyph {
       ..restore();
   }
 }
+
+/// The reaction mark: a filled heart, one closed outline, so no part of it
+/// overlaps another into a darker spot.
+///
+/// A mark rather than an action: it sits on a list row's badge line, where
+/// an outlined heart reads as thin lines. On its 24 grid the heart is 18.6
+/// wide and 16.3 tall, centred, its point rounded.
+abstract final class ChromeReactionGlyph {
+  static const double _grid = 24;
+
+  static Path? _outline;
+
+  // From the point's left shoulder, up the left lobe, into the cleft, over
+  // the right lobe and down to the point's right shoulder.
+  static Path _build() => Path()
+    ..moveTo(11.1, 19.55)
+    ..cubicTo(6.9, 16.1, 2.7, 12.7, 2.7, 8.55)
+    ..cubicTo(2.7, 5.75, 4.9, 3.6, 7.65, 3.6)
+    ..cubicTo(9.45, 3.6, 11.05, 4.55, 12, 6)
+    ..cubicTo(12.95, 4.55, 14.55, 3.6, 16.35, 3.6)
+    ..cubicTo(19.1, 3.6, 21.3, 5.75, 21.3, 8.55)
+    ..cubicTo(21.3, 12.7, 17.1, 16.1, 12.9, 19.55)
+    ..cubicTo(12.4, 19.95, 11.6, 19.95, 11.1, 19.55)
+    ..close();
+
+  /// Paints the heart in [color], its grid filling `Offset.zero & size`'s
+  /// square.
+  static void paint(Canvas canvas, Size size, Color color) {
+    final outline = _outline ??= _build();
+    final scale = size.shortestSide / _grid;
+    canvas
+      ..save()
+      ..translate(
+        (size.width - _grid * scale) / 2,
+        (size.height - _grid * scale) / 2,
+      )
+      ..scale(scale)
+      ..drawPath(outline, Paint()..color = color)
+      ..restore();
+  }
+}

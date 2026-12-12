@@ -943,4 +943,80 @@ void main() {
       });
     });
   });
+
+  group('SyncEngine chat filters', () {
+    ChatFilters filters(String title) => ChatFilters([
+      ChatFilter(
+        id: const ChatFilterId(1),
+        title: title,
+        kinds: ChatFilterKinds.groups,
+        pinned: const [_b],
+      ),
+    ]);
+
+    test('a start with no state takes the server\'s filters', () {
+      fakeAsync((async) {
+        final h = _H(async);
+        h.source.userFilters = filters('Work');
+        h.synced();
+        expect(h.source.filtersRequests, 1);
+        expect(h.store.applied.single.filters, filters('Work'));
+        expect(h.commits.single.filters, filters('Work'));
+      });
+    });
+
+    test('a filters update is stored with its state and heard', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+        h.source.append([SyncUpdate.filters(filters('Home'))]);
+        h.flush();
+        expect(h.store.applied.last.filters, filters('Home'));
+        expect(h.store.applied.last.state.pts, 1);
+        expect(h.commits.last.filters, filters('Home'));
+      });
+    });
+
+    test('the last filters update of a write wins', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+        h.source.append([
+          SyncUpdate.filters(filters('One')),
+          _read(1),
+          SyncUpdate.filters(filters('Two')),
+        ]);
+        h.flush();
+        expect(h.store.applied.last.filters, filters('Two'));
+      });
+    });
+
+    test('a write without a filters update leaves them', () {
+      fakeAsync((async) {
+        final h = _H(async)..synced();
+        h.source.append([_read(1)]);
+        h.flush();
+        expect(h.store.applied.last.filters, isNull);
+        expect(h.commits.last.filters, isNull);
+      });
+    });
+
+    test('too long asks the filters again', () {
+      fakeAsync((async) {
+        final h = _H(async)..stored(missed: 1001);
+        h.source.userFilters = filters('Late');
+        h.engine.launched();
+        h.flush();
+        expect(h.source.filtersRequests, 1);
+        expect(h.store.applied.last.filters, filters('Late'));
+      });
+    });
+
+    test('a difference that lists the changes does not ask them', () {
+      fakeAsync((async) {
+        final h = _H(async)..stored(missed: 2);
+        h.engine.launched();
+        h.flush();
+        expect(h.source.filtersRequests, 0);
+      });
+    });
+  });
 }

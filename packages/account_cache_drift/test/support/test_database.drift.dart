@@ -14,6 +14,7 @@ abstract class $TestDatabase extends i0.GeneratedDatabase {
   late final i2.CatchUpCursors catchUpCursors = i2.CatchUpCursors(this);
   late final i2.SyncStateTable syncStateTable = i2.SyncStateTable(this);
   late final i2.ChatSummaries chatSummaries = i2.ChatSummaries(this);
+  late final i2.ChatFilterTable chatFilterTable = i2.ChatFilterTable(this);
   @override
   Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
       allSchemaEntities.whereType<i0.TableInfo<i0.Table, Object?>>();
@@ -27,6 +28,7 @@ abstract class $TestDatabase extends i0.GeneratedDatabase {
     catchUpCursors,
     syncStateTable,
     chatSummaries,
+    chatFilterTable,
   ];
 }
 
@@ -47,4 +49,6 @@ class $TestDatabaseManager {
       i2.$SyncStateTableTableManager(_db, _db.syncStateTable);
   i2.$ChatSummariesTableManager get chatSummaries =>
       i2.$ChatSummariesTableManager(_db, _db.chatSummaries);
+  i2.$ChatFilterTableTableManager get chatFilterTable =>
+      i2.$ChatFilterTableTableManager(_db, _db.chatFilterTable);
 }

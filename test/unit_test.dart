@@ -18,19 +18,27 @@ import 'chat_floating_header_controller_test.dart'
     as chat_floating_header_controller_test;
 import 'chat_list/chat_list_actions_test.dart'
     as chat_list_chat_list_actions_test;
+import 'chat_list/chat_list_archive_test.dart'
+    as chat_list_chat_list_archive_test;
 import 'chat_list/chat_list_commands_test.dart'
     as chat_list_chat_list_commands_test;
 import 'chat_list/chat_list_controller_test.dart'
     as chat_list_chat_list_controller_test;
 import 'chat_list/chat_list_data_source_test.dart'
     as chat_list_chat_list_data_source_test;
+import 'chat_list/chat_list_filters_test.dart'
+    as chat_list_chat_list_filters_test;
 import 'chat_list/chat_list_local_changes_test.dart'
     as chat_list_chat_list_local_changes_test;
 import 'chat_list/chat_list_motion_test.dart'
     as chat_list_chat_list_motion_test;
+import 'chat_list/chat_list_pages_test.dart' as chat_list_chat_list_pages_test;
 import 'chat_list/chat_list_reorder_test.dart'
     as chat_list_chat_list_reorder_test;
 import 'chat_list/chat_list_row_test.dart' as chat_list_chat_list_row_test;
+import 'chat_list/chat_list_swipe_test.dart' as chat_list_chat_list_swipe_test;
+import 'chat_list/chat_swipe_action_test.dart'
+    as chat_list_chat_swipe_action_test;
 import 'chat_message_menu_placement_test.dart'
     as chat_message_menu_placement_test;
 import 'chat_mutations_test.dart' as chat_mutations_test;
@@ -61,6 +69,7 @@ import 'goldens/chat_markdown_emoji_golden_test.dart'
 import 'goldens/inline_layer_golden_test.dart' as inline_layer_golden_test;
 import 'message_cache/cached_chat_history_test.dart'
     as message_cache_cached_chat_history_test;
+import 'presence/presence_lines_test.dart' as presence_lines_test;
 import 'viewport_never_detects_test.dart' as viewport_never_detects_test;
 import 'widgets/chat_absent_build_test.dart' as chat_absent_build_test;
 import 'widgets/chat_animate_by_test.dart' as chat_animate_by_test;
@@ -219,6 +228,10 @@ void main() {
     chat_list_chat_list_actions_test.main,
   );
   group(
+    'chat_list/chat_list_archive_test.dart',
+    chat_list_chat_list_archive_test.main,
+  );
+  group(
     'chat_list/chat_list_commands_test.dart',
     chat_list_chat_list_commands_test.main,
   );
@@ -231,6 +244,10 @@ void main() {
     chat_list_chat_list_data_source_test.main,
   );
   group(
+    'chat_list/chat_list_filters_test.dart',
+    chat_list_chat_list_filters_test.main,
+  );
+  group(
     'chat_list/chat_list_local_changes_test.dart',
     chat_list_chat_list_local_changes_test.main,
   );
@@ -239,10 +256,22 @@ void main() {
     chat_list_chat_list_motion_test.main,
   );
   group(
+    'chat_list/chat_list_pages_test.dart',
+    chat_list_chat_list_pages_test.main,
+  );
+  group(
     'chat_list/chat_list_reorder_test.dart',
     chat_list_chat_list_reorder_test.main,
   );
   group('chat_list/chat_list_row_test.dart', chat_list_chat_list_row_test.main);
+  group(
+    'chat_list/chat_list_swipe_test.dart',
+    chat_list_chat_list_swipe_test.main,
+  );
+  group(
+    'chat_list/chat_swipe_action_test.dart',
+    chat_list_chat_swipe_action_test.main,
+  );
   group('chat_chrome_delegate_test.dart', chat_chrome_delegate_test.main);
   group(
     'chat_chunk_fetch_scheduler_test.dart',
@@ -301,6 +330,7 @@ void main() {
     'message_cache/cached_chat_history_test.dart',
     message_cache_cached_chat_history_test.main,
   );
+  group('presence/presence_lines_test.dart', presence_lines_test.main);
   group('viewport_never_detects_test.dart', viewport_never_detects_test.main);
   group('widgets/chat_absent_build_test.dart', chat_absent_build_test.main);
   group('widgets/chat_animate_by_test.dart', chat_animate_by_test.main);

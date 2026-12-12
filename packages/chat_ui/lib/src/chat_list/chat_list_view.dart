@@ -1,9 +1,16 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
+        ArchivePullFeel,
+        ArchivePullOutcome,
+        ArchivePullPolicy,
         ChatDeliveryMark,
         ChatListActionPolicy,
+        ChatListArchivePull,
+        ChatListArchiveRow,
+        ChatListArchiveSummary,
         ChatListController,
         ChatListDataSource,
         ChatListMotion,
@@ -11,17 +18,32 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatListPaging$Failed,
         ChatListReorder,
         ChatListRow,
-        ChatListTapOutcome;
+        ChatListScope,
+        ChatListScope$Filter,
+        ChatListScope$Folder,
+        ChatListSwipeBlock,
+        ChatListSwipePolicy,
+        ChatListTapOutcome,
+        ChatSwipeActionOf,
+        ChatSwipePlace;
 import 'package:chat_ui/src/chat_list/chat_avatar.dart';
+import 'package:chat_ui/src/chat_list/chat_list_archive_cell.dart';
+import 'package:chat_ui/src/chat_list/chat_list_archive_pull.dart';
+import 'package:chat_ui/src/chat_list/chat_list_archive_pull_op.dart';
+import 'package:chat_ui/src/chat_list/chat_list_archive_scroll.dart';
 import 'package:chat_ui/src/chat_list/chat_list_cell_style.dart';
 import 'package:chat_ui/src/chat_list/chat_list_date.dart';
 import 'package:chat_ui/src/chat_list/chat_list_media_warmup.dart';
+import 'package:chat_ui/src/chat_list/chat_list_presence.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview.dart';
 import 'package:chat_ui/src/chat_list/chat_list_preview_text.dart';
 import 'package:chat_ui/src/chat_list/chat_list_row_cell.dart';
+import 'package:chat_ui/src/chat_list/chat_list_swipe_cell.dart';
+import 'package:chat_ui/src/presence/chat_activity_text.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/gestures.dart' show LongPressGestureRecognizer;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/scheduler.dart' show Ticker;
@@ -73,9 +95,37 @@ typedef ChatDeliveryOf = ChatDeliveryMark? Function(ChatSummary summary);
 /// `onReorderPinned` takes the new order). Only pinned chats lift, and
 /// only among their folder's pinned chats.
 ///
+/// A row swipes aside from its end edge to show the list's one swipe
+/// action ([ChatListSwipeCell]: the controller's
+/// [ChatListController.swipeAction], the row's offer from
+/// [ChatListController.swipeOf]), under [swipePolicy] (null: the platform's
+/// preset; on the web by the window's width class and the input class). A
+/// row flown out keeps its slot empty while the rows below rise into it.
+/// A row does not swipe while chats are selected, a preview is up, an
+/// open runs, the rows slide, or another row swipes.
+///
 /// One row is pressed at a time: a finger that comes down while another
 /// is on a row presses nothing (no tap, no long press, no preview), and
 /// no row takes a press while the rows slide to a new order.
+///
+/// The archive row ([ChatListArchiveCell]) heads the main folder while the
+/// archive has chats and the controller opens it; a tap opens the archive
+/// ([ChatListController.openArchive]), a long press (or a secondary
+/// click) opens its menu in [archiveMenuLook], felt once: "mark all as
+/// read" while an archived chat is unread ([onMarkArchiveRead]), and "hide
+/// above the list" or "pin in the list" ([ChatListController.hideArchive],
+/// [ChatListController.pinArchive]). Hidden, the row stays above the
+/// list's top where [archivePull] pulls: the list starts under it, a fling
+/// and a scroll to the top stop under it, and a pull down into it follows
+/// the finger by the pull's share ([ChatListArchivePull]) under an opaque
+/// band at the top padding ([ChatListArchivePullCover]) that arms and,
+/// released armed, reveals the row ([ChatListController.revealArchive]);
+/// scrolled fully away it is hidden again
+/// ([ChatListController.concealArchive]). Hidden or shown, the row draws
+/// only below the top padding, never under a host's header there, and
+/// [onScrolled] counts from under it. Where the policy
+/// has no pull a hidden archive leaves the list: the host offers it in its
+/// own menu.
 ///
 /// A back ([ChatListController.back]) with chats selected ends the
 /// selection (each check runs its way out) and the page stays; with none
@@ -117,8 +167,40 @@ class ChatListView extends StatefulWidget {
     this.preview,
     this.actionPolicy = const ChatListActionPolicy(),
     this.warmMedia = ChatListMediaWarmup.defaultCount,
+    this.presence,
+    this.archivePull = ArchivePullPolicy.$Android,
+    this.archiveMenuLook = const GlassMenuLook(),
+    this.onMarkArchiveRead,
+    this.swipePolicy,
+    this.swipeStyle = ChatListSwipeStyle.$Android,
+    this.onScrolled,
+    this.collapseExtent = 0,
     super.key,
   });
+
+  /// How rows swipe; null for the platform's preset
+  /// ([ChatListSwipePolicy.forPlatform], on the web by the window's width
+  /// class and the input class).
+  final ChatListSwipePolicy? swipePolicy;
+
+  /// What a row swiped aside shows under it.
+  final ChatListSwipeStyle swipeStyle;
+
+  /// How a hidden archive row comes back: a pull and its numbers, or none
+  /// (the host's menu).
+  final ArchivePullPolicy archivePull;
+
+  /// The look of the archive row's menu.
+  final ChromeMenuLook archiveMenuLook;
+
+  /// Reads the unread archived chats (the archive row menu's "mark all as
+  /// read"); null leaves the row out of the menu.
+  final ValueChanged<Set<CachedChatId>>? onMarkArchiveRead;
+
+  /// Who is typing in each chat and whether a direct chat's user is
+  /// online: the row's send action in its preview's place and the online
+  /// dot. Read for the rows on screen only; null shows neither.
+  final ChatListPresence? presence;
 
   /// How many chats from the top of the folder have their top message's
   /// media warmed ([ChatListMediaWarmup]); 0 for none.
@@ -166,8 +248,32 @@ class ChatListView extends StatefulWidget {
   /// header and the safe insets, which the rows scroll under.
   final EdgeInsets padding;
 
+  /// Hears how far the rows are scrolled past the list's top, never below
+  /// 0: the first chat's row under an archive row that is hidden or shown
+  /// by a pull (so neither the reveal nor the conceal moves it), else the
+  /// first row. Heard as the list moves, after its first layout, and when a
+  /// hidden archive row comes or goes above the rows.
+  ///
+  /// A host's header that collapses with the rows (a search band, a
+  /// shadow once the rows leave the top) follows it. An offset the list's
+  /// new size corrects (rows went from under a scrolled list) is heard
+  /// after the frame, so the header always agrees with the rows.
+  final ValueChanged<double>? onScrolled;
+
+  /// How far the host's header collapses with the rows past the list's
+  /// top ([onScrolled]): a search band's height; 0 for a header that does
+  /// not.
+  ///
+  /// | Case | The list |
+  /// | --- | --- |
+  /// | rows shorter than the screen | room under the last row, so the list still scrolls this far past its top, plus the archive row's height while that row is in the list: the header can always collapse whole |
+  /// | a fling toward the top over a hidden archive row | stops this far under the row: the header stays collapsed; a drag opens it, then pulls |
+  /// | a scroll to the top ([ChatListController.scrollToTop]) | runs to the top: the header opens |
+  final double collapseExtent;
+
   /// Whether the main folder shows the archive row when the archive has
-  /// chats and the controller opens it.
+  /// chats and the controller opens it (hidden, only where [archivePull]
+  /// pulls).
   final bool archiveRow;
 
   /// How long a dropped pinned row takes to glide into its slot: 250 ms.
@@ -187,6 +293,26 @@ final class _ArchiveRowKey {
   const _ArchiveRowKey();
 }
 
+// The archive row's share below the list's top padding: the row heads the
+// list, so the list's offset is how much of it is above the padding.
+final class _ArchiveRowClipper extends CustomClipper<Rect> {
+  _ArchiveRowClipper(this.scroll) : super(reclip: scroll);
+
+  final ScrollController scroll;
+
+  @override
+  Rect getClip(Size size) {
+    final above = scroll.hasClients
+        ? scroll.offset.clamp(0.0, size.height)
+        : 0.0;
+    return Rect.fromLTRB(0, above, size.width, size.height);
+  }
+
+  @override
+  bool shouldReclip(_ArchiveRowClipper oldClipper) =>
+      !identical(oldClipper.scroll, scroll);
+}
+
 class _ChatListViewState extends State<ChatListView>
     with TickerProviderStateMixin {
   late final AnimationController _progress = AnimationController(
@@ -195,10 +321,33 @@ class _ChatListViewState extends State<ChatListView>
     value: 1,
   )..addStatusListener(_onProgressStatus);
   late final ChatListMotion<Object> _motion;
-  late ScrollController _scroll;
+  late ChatListScrollController _scroll;
+  late final ChatListArchiveScroll _archiveScroll = ChatListArchiveScroll(
+    pull: ChatListArchivePull(policy: widget.archivePull),
+    hidden: () => _rowHidden,
+    top: () => _rowExtent,
+    onOutcome: _onPullOutcome,
+    onFeel: _onPullFeel,
+    scale: (duration) => _speed.scale(duration),
+    collapse: () => widget.collapseExtent,
+    onCorrected: _onCorrected,
+  );
+  ChromeMotionSpeed _speed = ChromeMotionSpeed.normal;
+
+  // The rows' height, as the last build measured it.
+  double _rowExtent = 0;
+
+  // Whether the archive row is in the list, as of the last take.
+  bool _archiveInList = false;
+
+  // The archive row's state as last heard, for its change's event.
+  late ChatListArchiveRow _archiveRowWas;
+
+  // The archive row's menu while it is up.
+  ChromeMenuHandle? _archiveMenu;
   late List<Object> _keys;
   late Map<Object, Object> _items;
-  late ChatFolder _folder;
+  late ChatListScope _scope;
   PlaybackClock? _clock;
   bool _pausing = false;
   ChatListMediaWarmup? _warmup;
@@ -208,6 +357,13 @@ class _ChatListViewState extends State<ChatListView>
   late final _RowPointerGate _gate = _RowPointerGate(
     busy: () => _motion.moving,
   );
+
+  // The chats whose rows flew out: their slots stay empty while the rows
+  // below rise into them.
+  final Set<Object> _flown = {};
+
+  // Peeks up from a row's hold.
+  int _peeks = 0;
 
   // The lifted row, while a pinned chat moves.
   _Lift? _lift;
@@ -226,38 +382,56 @@ class _ChatListViewState extends State<ChatListView>
   @override
   void initState() {
     super.initState();
+    _archiveRowWas = _controller.archiveRow;
     _take();
     _motion = ChatListMotion(keys: _keys);
     _scroll = _newScroll();
     _follow(_data, _controller);
+    // The list may start elsewhere than the kept offset (under a hidden
+    // archive row): the controller keeps where it is.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) {
+        _controller.correctOffset(_scroll.offset);
+        _reportScrolled();
+      }
+    });
   }
 
-  ScrollController _newScroll() =>
-      ScrollController(initialScrollOffset: _controller.offset)
-        ..addListener(_onScrolled);
+  ChatListScrollController _newScroll() => ChatListScrollController(
+    scroll: _archiveScroll,
+    // Read at the first layout, the rows' height known by then: a hidden
+    // row starts above the list's top.
+    initialOffsetOf: () => _rowHidden && _controller.offset < _rowExtent
+        ? _rowExtent
+        : _controller.offset,
+  )..addListener(_onScrolled);
 
   void _follow(ChatListDataSource data, ChatListController controller) {
     data
       ..addChatsListener(_onChats)
+      ..addFiltersListener(_onFilters)
       ..addPagingListener(_onPaging);
     controller
-      ..addFolderListener(_onFolder)
+      ..addScopeListener(_onScope)
       ..addSelectionListener(_onSelection)
       ..addJumpListener(_onJump)
       ..addScrollToTopListener(_onTop)
-      ..addReorderListener(_onReorder);
+      ..addReorderListener(_onReorder)
+      ..addArchiveListener(_onArchive);
   }
 
   void _unfollow(ChatListDataSource data, ChatListController controller) {
     data
       ..removeChatsListener(_onChats)
+      ..removeFiltersListener(_onFilters)
       ..removePagingListener(_onPaging);
     controller
-      ..removeFolderListener(_onFolder)
+      ..removeScopeListener(_onScope)
       ..removeSelectionListener(_onSelection)
       ..removeJumpListener(_onJump)
       ..removeScrollToTopListener(_onTop)
-      ..removeReorderListener(_onReorder);
+      ..removeReorderListener(_onReorder)
+      ..removeArchiveListener(_onArchive);
   }
 
   @override
@@ -267,9 +441,11 @@ class _ChatListViewState extends State<ChatListView>
         !identical(oldWidget.dataSource, widget.dataSource)) {
       _unfollow(oldWidget.dataSource, oldWidget.controller);
       _follow(widget.dataSource, widget.controller);
+      _archiveRowWas = widget.controller.archiveRow;
       _take();
       _motion.reset(_keys);
     }
+    _archiveScroll.pull.policy = widget.archivePull;
     if (oldWidget.warmMedia != widget.warmMedia) {
       _syncWarmup(ContentAssetProvider.maybeOf(context));
     } else if (!identical(oldWidget.dataSource, widget.dataSource)) {
@@ -280,9 +456,8 @@ class _ChatListViewState extends State<ChatListView>
   @override
   void didChangeDependencies() {
     super.didChangeDependencies();
-    _progress.duration = ChromeMotionScope.of(
-      context,
-    ).speed.scale(ChatListMotion.duration);
+    _speed = ChromeMotionScope.of(context).speed;
+    _progress.duration = _speed.scale(ChatListMotion.duration);
     final scope = ContentAssetProvider.maybeOf(context);
     final clock = scope?.clock;
     if (!identical(clock, _clock)) {
@@ -314,12 +489,14 @@ class _ChatListViewState extends State<ChatListView>
     _warm();
   }
 
-  void _warm() => _warmup?.update(_data.chatsIn(_folder));
+  void _warm() => _warmup?.update(_data.chatsOf(_scope));
 
   @override
   void dispose() {
     _edgeScroll.dispose();
     _settle.dispose();
+    _archiveMenu?.close();
+    _archiveScroll.dispose();
     _controller.cancelLift();
     _warmup?.dispose();
     _setPausing(paused: false);
@@ -333,14 +510,36 @@ class _ChatListViewState extends State<ChatListView>
   bool get _showsArchive =>
       widget.archiveRow &&
       _controller.onOpenArchive != null &&
-      _controller.folder == ChatFolder.main &&
+      _controller.scope == ChatListScope.main &&
+      (_controller.archiveRow == ChatListArchiveRow.pinned ||
+          widget.archivePull.pulls) &&
       _data.chatsIn(ChatFolder.archive).isNotEmpty;
+
+  // Whether the archive row is in the list and hidden above its top.
+  bool get _rowHidden =>
+      _archiveInList &&
+      widget.archivePull.pulls &&
+      _controller.archiveRow == ChatListArchiveRow.hidden;
+
+  // Where the list's top is: under a hidden archive row.
+  double get _top => _rowHidden ? _rowExtent : 0;
+
+  // Where the list's top is for the host's header: under the archive row
+  // while it is hidden or shown by a pull, so neither the reveal nor the
+  // conceal moves the header; only a pinned row is part of the rows.
+  double get _headerTop =>
+      _archiveInList &&
+          widget.archivePull.pulls &&
+          _controller.archiveRow != ChatListArchiveRow.pinned
+      ? _rowExtent
+      : 0;
 
   // The rows' keys and items: the archive row first when it shows.
   void _take() {
-    _folder = _controller.folder;
-    final chats = _data.chatsIn(_folder);
+    _scope = _controller.scope;
+    final chats = _data.chatsOf(_scope);
     final archive = _showsArchive;
+    _archiveInList = archive;
     _keys = [if (archive) _archiveKey, ..._orderOf(chats)];
     _items = {
       if (archive) _archiveKey: _data.chatsIn(ChatFolder.archive),
@@ -370,9 +569,9 @@ class _ChatListViewState extends State<ChatListView>
     ];
   }
 
-  // The folder's pinned chats in order.
+  // The scope's pinned chats in order (a filter's own pins in a filter).
   List<CachedChatId> get _pinned => [
-    for (final chat in _data.chatsIn(_folder))
+    for (final chat in _data.chatsOf(_scope))
       if (chat.pinnedRank != null) chat.chat,
   ];
 
@@ -385,16 +584,295 @@ class _ChatListViewState extends State<ChatListView>
       _controller.cancelLift();
     }
     final oldItems = _items;
+    final hadArchive = _archiveInList;
     final t = ChatListMotion.curve.transform(_progress.value);
     _take();
-    if (_motion.change(_keys, t, itemOf: (key) => oldItems[key]!)) {
+    if (hadArchive != _archiveInList &&
+        widget.archivePull.pulls &&
+        _controller.archiveRow == ChatListArchiveRow.hidden) {
+      // A hidden row came or went above the rows: they stay put, and the
+      // row stays out of view.
+      _archiveScroll.shiftBy(_archiveInList ? _rowExtent : -_rowExtent);
+      _progress.value = 1;
+      _motion.reset(_keys);
+    } else if (_motion.change(_keys, t, itemOf: (key) => oldItems[key]!)) {
       _progress.forward(from: 0);
     }
     _warm();
     setState(() {});
   }
 
-  void _onFolder(ChatFolder _) {
+  // --- Archive row ----------------------------------------------------------
+
+  // The row's state changed: hidden from pinned, the list scrolls it away
+  // (where there is no pull, it leaves the list and the rows rise).
+  void _onArchive(ChatListArchiveRow row) {
+    _report(ChatListArchivePullOp.rowState, row: _archiveRowWas);
+    _archiveRowWas = row;
+    final oldItems = _items;
+    final t = ChatListMotion.curve.transform(_progress.value);
+    _take();
+    if (_motion.change(_keys, t, itemOf: (key) => oldItems[key]!)) {
+      _progress.forward(from: 0);
+    }
+    if (row == ChatListArchiveRow.hidden &&
+        _rowHidden &&
+        !_archiveScroll.tracking &&
+        !_archiveScroll.settling &&
+        _scroll.hasClients &&
+        _scroll.offset < _rowExtent) {
+      unawaited(
+        _scroll.animateTo(
+          _rowExtent,
+          duration: _speed.scale(ChromeArchiveTiming.settle.duration),
+          curve: ChromeArchiveTiming.settle.curve,
+        ),
+      );
+    }
+    // The list's top moved with the row (hidden or not): the rows' distance
+    // past it changed though nothing scrolled.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _reportScrolled();
+    });
+    setState(() {});
+  }
+
+  void _onPullOutcome(ArchivePullOutcome outcome) {
+    if (!mounted) return;
+    _report(
+      ChatListArchivePullOp.pullReleased,
+      outcome: switch (outcome) {
+        ArchivePullOutcome.reveal => 'reveal',
+        ArchivePullOutcome.conceal => 'conceal',
+      },
+    );
+    if (outcome == ArchivePullOutcome.reveal) _controller.revealArchive();
+  }
+
+  void _onPullFeel(ArchivePullFeel feel) {
+    if (!mounted) return;
+    _report(switch (feel) {
+      ArchivePullFeel.armed => ChatListArchivePullOp.pullArmed,
+      ArchivePullFeel.disarmed => ChatListArchivePullOp.pullDisarmed,
+    });
+    unawaited(ChromeHaptics.threshold());
+  }
+
+  // One pull event: offsets and states, never a title.
+  void _report(
+    ChatListArchivePullOp op, {
+    String? outcome,
+    ChatListArchiveRow? row,
+    double? from,
+    double? to,
+  }) {
+    final diagnostics = ChatDiagnostics.current;
+    if (!diagnostics.isEnabled(ChatEventLevel.debug)) return;
+    final offset = _scroll.hasClients ? _scroll.offset : null;
+    diagnostics.emit(
+      ChatEventLevel.debug,
+      ChatEventCategory.chatList,
+      op,
+      fields: () => switch (op) {
+        ChatListArchivePullOp.pullArmed || ChatListArchivePullOp.pullDisarmed =>
+          {'shown': _archiveScroll.pull.shown, 'extent': _rowExtent},
+        ChatListArchivePullOp.pullReleased => {
+          'outcome': ?outcome,
+          'offset': ?offset,
+          'extent': _rowExtent,
+          'shown': _archiveScroll.pull.shown,
+          'heldMs': ?_archiveScroll.pull.held?.inMilliseconds,
+        },
+        ChatListArchivePullOp.pullSettled => {
+          'offset': ?offset,
+          'row': _controller.archiveRow.name,
+        },
+        ChatListArchivePullOp.rowState => {
+          'from': ?row?.name,
+          'to': _controller.archiveRow.name,
+          'offset': ?offset,
+        },
+        ChatListArchivePullOp.offsetCorrected => {
+          'from': ?from,
+          'to': ?to,
+          'scrolled': ?_scrolled,
+        },
+      },
+    );
+  }
+
+  // A long press on the archive row: its menu, which the finger may slide
+  // over. Refused while selecting, while an open runs, or while one is up.
+  _RowHoldSession? _holdArchive(
+    ChatListArchiveSummary summary,
+    LongPressStartDetails details,
+    double width,
+    double rowTop,
+  ) {
+    final left = details.globalPosition.dx - details.localPosition.dx;
+    final handle = _openArchiveMenu(
+      summary,
+      Rect.fromLTWH(left, rowTop, width, _rowExtent),
+      byHold: true,
+    );
+    return switch (handle) {
+      final handle? => _MenuHold(handle),
+      null => null,
+    };
+  }
+
+  ChromeMenuHandle? _openArchiveMenu(
+    ChatListArchiveSummary summary,
+    Rect anchor, {
+    required bool byHold,
+  }) {
+    if (_archiveMenu != null ||
+        _controller.selecting ||
+        _controller.opening ||
+        !mounted) {
+      return null;
+    }
+    final strings = ChromeStringsScope.chatListOf(context).archive;
+    final hidden = _controller.archiveRow.isHidden;
+    final markRead = widget.onMarkArchiveRead;
+    final handle = _archiveMenu = ChromeMenu.show(
+      context,
+      anchor: anchor,
+      look: widget.archiveMenuLook,
+      byHold: byHold,
+      entries: [
+        if (markRead != null && summary.hasUnread)
+          ChromeMenuEntry.action(
+            id: 'archive-read',
+            icon: const ChromeIcon(ChromeIconId.markRead),
+            label: strings.markAllAsRead,
+            onSelected: () => markRead(summary.unread),
+          ),
+        if (hidden)
+          ChromeMenuEntry.action(
+            id: 'archive-pin',
+            icon: const ChromeIcon(ChromeIconId.pin),
+            label: strings.pin,
+            onSelected: _controller.pinArchive,
+          )
+        else
+          ChromeMenuEntry.action(
+            id: 'archive-hide',
+            icon: const ChromeIcon(ChromeIconId.moveUp),
+            label: strings.hide,
+            onSelected: _controller.hideArchive,
+          ),
+      ],
+    );
+    unawaited(
+      handle.closed.then((_) {
+        if (identical(_archiveMenu, handle)) _archiveMenu = null;
+      }),
+    );
+    return handle;
+  }
+
+  Widget _archiveRowOf(
+    BuildContext context,
+    List<ChatSummary> archived,
+    ChatListLineGrowth growth,
+  ) {
+    final summary = ChatListArchiveSummary.of(archived);
+    final cell = ChatListArchiveCell(
+      summary: summary,
+      style: widget.style,
+      growth: growth,
+      hidden: _controller.archiveRow.isHidden,
+      onTap: _controller.openArchive,
+    );
+    return _ChatListRowHold(
+      gate: _gate,
+      onHold: (details, width, top) =>
+          _holdArchive(summary, details, width, top),
+      child: Builder(
+        builder: (context) => GestureDetector(
+          onSecondaryTapUp: (details) {
+            final box = context.findRenderObject();
+            if (box is! RenderBox || !box.hasSize) return;
+            _openArchiveMenu(
+              summary,
+              box.localToGlobal(Offset.zero) & box.size,
+              byHold: false,
+            );
+          },
+          // Its swipe hides it while pinned and pins it while pulled into
+          // view (the controller runs both).
+          child: ChatListSwipeCell(
+            controller: _controller,
+            chat: null,
+            offer: () => ChatSwipeActionOf.archiveRow(
+              action: _controller.swipeActionUnder(
+                _swipePolicy,
+                filters: !_data.filters.isEmpty,
+              ),
+              hidden: _controller.archiveRow.isHidden,
+              filters: !_data.filters.isEmpty,
+            ),
+            policy: _swipePolicy,
+            style: widget.swipeStyle,
+            blocks: _swipeBlocks,
+            child: cell,
+          ),
+        ),
+      ),
+    );
+  }
+
+  // The archive row as the list draws it: a row that is not pinned draws
+  // only its share below the list's top padding (none at rest), so it
+  // never shows under a host's header there.
+  Widget _clippedArchive(Widget row) => switch (widget.archivePull.pulls &&
+      _controller.archiveRow != ChatListArchiveRow.pinned) {
+    true => ClipRect(clipper: _ArchiveRowClipper(_scroll), child: row),
+    false => row,
+  };
+
+  // The pull's band at the list's top padding while a pull runs or
+  // settles: as tall as the row's visible share plus the pull past its
+  // top, over the row and the gap above it.
+  Widget _pullBand() => ListenableBuilder(
+    listenable: Listenable.merge([
+      _scroll,
+      _archiveScroll.armed,
+      _archiveScroll.revealing,
+    ]),
+    builder: (context, _) {
+      final revealing = _archiveScroll.revealing.value;
+      final pulling = _archiveScroll.tracking || _archiveScroll.settling;
+      final hidden = _controller.archiveRow == ChatListArchiveRow.hidden;
+      if (!_archiveInList ||
+          !_scroll.hasClients ||
+          !pulling ||
+          !(hidden || revealing)) {
+        return const SizedBox.shrink();
+      }
+      final height = _rowExtent - _scroll.offset;
+      if (height <= 0) return const SizedBox.shrink();
+      return IgnorePointer(
+        child: SizedBox(
+          height: height,
+          child: ChatListArchivePullCover(
+            key: const ValueKey<String>('chat-list-archive-pull'),
+            armed: _archiveScroll.armed.value,
+            leaving: revealing,
+          ),
+        ),
+      );
+    },
+  );
+
+  // A filter's rule or pins changed: its rows move as a change of the
+  // chats does. A folder's rows are not the filters'.
+  void _onFilters(ChatFilters _) {
+    if (_scope case ChatListScope$Filter()) _onChats(_data.chats);
+  }
+
+  void _onScope(ChatListScope _) {
     _take();
     _progress.value = 1;
     _motion.reset(_keys);
@@ -557,23 +1035,73 @@ class _ChatListViewState extends State<ChatListView>
   }
 
   void _onTop() {
-    if (!_scroll.hasClients) return;
-    _scroll.animateTo(
-      0,
-      duration: const Duration(milliseconds: 250),
-      curve: Curves.easeOutCubic,
+    // A hidden archive row stays above the top.
+    if (!_scroll.hasClients || _scroll.offset <= _top) return;
+    _archiveScroll.toTop = true;
+    unawaited(
+      _scroll
+          .animateTo(
+            _top,
+            duration: const Duration(milliseconds: 250),
+            curve: Curves.easeOutCubic,
+          )
+          .whenComplete(() => _archiveScroll.toTop = false),
     );
   }
 
-  void _onScrolled() => _controller.correctOffset(_scroll.offset);
+  // The list's new size moved its offset with no scroll: logged.
+  void _onCorrected(double from, double to) {
+    if (!mounted) return;
+    _report(ChatListArchivePullOp.offsetCorrected, from: from, to: to);
+  }
+
+  // How far the rows were last heard scrolled past the top.
+  double? _scrolled;
+
+  void _reportScrolled() {
+    final onScrolled = widget.onScrolled;
+    if (onScrolled == null || !_scroll.hasClients) return;
+    final scrolled = math.max(0, _scroll.offset - _headerTop).toDouble();
+    if (scrolled == _scrolled) return;
+    _scrolled = scrolled;
+    onScrolled(scrolled);
+  }
+
+  void _onScrolled() {
+    final pixels = _scroll.offset;
+    _controller.correctOffset(pixels);
+    _archiveScroll.moved(pixels);
+    _reportScrolled();
+    _concealAway();
+  }
+
+  // A shown archive row scrolled fully away is hidden again; never during
+  // the pull's own settle, which ends at the row's top.
+  void _concealAway() {
+    if (_controller.archiveRow == ChatListArchiveRow.shown &&
+        _archiveInList &&
+        !_archiveScroll.settling &&
+        _scroll.hasClients &&
+        _scroll.offset >= _rowExtent) {
+      _controller.concealArchive();
+    }
+  }
 
   bool _onScrollNotification(ScrollNotification notification) {
     if (notification.depth != 0) return false;
     switch (notification) {
-      case ScrollStartNotification():
+      case ScrollStartNotification(:final dragDetails):
+        if (dragDetails != null) {
+          _archiveScroll
+            ..settling = false
+            ..settleTo = null;
+        }
         _controller.reportScrolling(scrolling: true);
         _setPausing(paused: true);
       case ScrollEndNotification():
+        if (_archiveScroll.settling) _report(ChatListArchivePullOp.pullSettled);
+        _archiveScroll.settled();
+        _concealAway();
         _controller.reportScrolling(scrolling: false);
         _setPausing(paused: false);
       default:
@@ -590,8 +1118,36 @@ class _ChatListViewState extends State<ChatListView>
 
   void _onProgressStatus(AnimationStatus status) {
     if (status != AnimationStatus.completed || !_motion.moving) return;
-    setState(_motion.settle);
+    setState(() {
+      _motion.settle();
+      _flown.removeWhere((key) => !_items.containsKey(key));
+    });
   }
+
+  ChatListSwipePolicy get _swipePolicy =>
+      widget.swipePolicy ??
+      ChatListSwipePolicy.forPlatform(
+        defaultTargetPlatform,
+        web: kIsWeb,
+        compact: ChromeWidthClass.of(context) == ChromeWidthClass.compact,
+        touch: ChromeInputClass.of(context).isTouch,
+      );
+
+  // Where the rows are listed, for the swipe's rules: a filter that leaves
+  // read chats out flies a chat read by its swipe out of it.
+  ChatSwipePlace get _swipePlace => switch (_scope) {
+    ChatListScope$Folder(folder: ChatFolder.archive) => ChatSwipePlace.archive,
+    ChatListScope$Folder() => ChatSwipePlace.main,
+    ChatListScope$Filter(:final id) =>
+      (_data.filters.byId(id)?.excludeRead ?? false)
+          ? ChatSwipePlace.unreadFilter
+          : ChatSwipePlace.filter,
+  };
+
+  Set<ChatListSwipeBlock> _swipeBlocks() => {
+    if (_motion.moving) ChatListSwipeBlock.rowsMoving,
+    if (_peeks > 0) ChatListSwipeBlock.peeking,
+  };
 
   void _askMore(int index, int count) {
     if (index < count - widget.loadAhead || !_data.hasMore) return;
@@ -631,7 +1187,10 @@ class _ChatListViewState extends State<ChatListView>
       return null;
     }
     final pinned = _data
-        .chatsIn(chat.folder)
+        .chatsOf(switch (_scope) {
+          ChatListScope$Filter() => _scope,
+          ChatListScope$Folder() => ChatListScope.folder(chat.folder),
+        })
         .where((other) => other.pinnedRank != null)
         .length;
     // The view's own context, not the row's: the menu's work runs after
@@ -649,7 +1208,7 @@ class _ChatListViewState extends State<ChatListView>
           _controller.openWith(chat, open) == ChatListTapOutcome.opened,
     );
     return switch (peek) {
-      final peek? => _PeekHold(peek),
+      final peek? => _PeekHold(peek, this),
       null => null,
     };
   }
@@ -668,39 +1227,65 @@ class _ChatListViewState extends State<ChatListView>
           drafts: widget.style.drafts,
         );
         void onTap() => _controller.activate(chat);
-        final cell = ChatListRowCell(
-          row: row,
-          now: now,
-          style: widget.style,
-          growth: growth,
-          dateText: widget.dateText,
-          avatarBuilder: widget.avatarBuilder,
-          selected: _controller.selected.contains(chat.chat),
-          reordering: _controller.selecting,
-          saved: widget.actionPolicy.isSaved(chat),
-          onTap: onTap,
-        );
-        return _ChatListRowHold(
-          gate: _gate,
-          onHold: (details, width, top) =>
-              _hold(context, chat, details, width, top),
-          child: switch (widget.cellBuilder) {
-            final build? => build(context, row, onTap, cell),
-            null => cell,
-          },
-        );
-      case final List<ChatSummary> archived:
-        return _RowPointerGateScope(
-          gate: _gate,
-          child: ChatListArchiveCell(
-            chats: archived,
+        final saved = widget.actionPolicy.isSaved(chat);
+        Widget cellOf(
+          BuildContext context, {
+          required ChatActivityLabel? activity,
+          required bool? online,
+        }) {
+          final cell = ChatListRowCell(
+            row: row,
             now: now,
             style: widget.style,
             growth: growth,
             dateText: widget.dateText,
-            onTap: _controller.openArchive,
+            avatarBuilder: widget.avatarBuilder,
+            selected: _controller.selected.contains(chat.chat),
+            reordering: _controller.selecting,
+            saved: saved,
+            activity: activity,
+            online: online,
+            onTap: onTap,
+          );
+          return switch (widget.cellBuilder) {
+            final build? => build(context, row, onTap, cell),
+            null => cell,
+          };
+        }
+
+        final policy = _swipePolicy;
+        return _ChatListRowHold(
+          gate: _gate,
+          onHold: (details, width, top) =>
+              _hold(context, chat, details, width, top),
+          child: ChatListSwipeCell(
+            controller: _controller,
+            chat: chat.chat,
+            offer: () => _controller.swipeOf(
+              chat,
+              policy: policy,
+              place: _swipePlace,
+              filters: !_data.filters.isEmpty,
+              actionPolicy: widget.actionPolicy,
+            ),
+            policy: policy,
+            style: widget.swipeStyle,
+            blocks: _swipeBlocks,
+            onFlownOut: () => _flown.add(chat.chat),
+            onReturned: () => _flown.remove(chat.chat),
+            child: switch (widget.presence) {
+              final presence? => ChatListPresenceRow(
+                presence: presence,
+                chat: chat,
+                saved: saved,
+                builder: cellOf,
+              ),
+              null => cellOf(context, activity: null, online: null),
+            },
           ),
         );
+      case final List<ChatSummary> archived:
+        return _clippedArchive(_archiveRowOf(context, archived, growth));
       default:
         throw StateError('A chat list row of ${item.runtimeType}');
     }
@@ -718,6 +1303,7 @@ class _ChatListViewState extends State<ChatListView>
       ChromeTypography.of(context),
     );
     final extent = widget.style.extentWith(growth);
+    _rowExtent = extent;
     final now = widget.now();
     if (_data.loaded && _keys.isEmpty && !_motion.moving && !failed) {
       if (widget.emptyBuilder case final empty?) {
@@ -737,6 +1323,7 @@ class _ChatListViewState extends State<ChatListView>
             final slots = _motion.slotsFor(_keys.length);
             return CustomScrollView(
               controller: _scroll,
+              physics: ChatListArchivePhysics(_archiveScroll),
               slivers: [
                 SliverPadding(
                   padding: widget.padding.copyWith(bottom: 0),
@@ -755,22 +1342,25 @@ class _ChatListViewState extends State<ChatListView>
                           clipBehavior: Clip.none,
                           children: [
                             for (final ghost in ghosts)
-                              Positioned(
-                                left: 0,
-                                right: 0,
-                                top: (ghost.slot - index) * extent,
-                                height: extent,
-                                child: IgnorePointer(
-                                  child: ExcludeSemantics(
-                                    child: _rowOf(
-                                      context,
-                                      ghost.item,
-                                      now,
-                                      growth,
+                              // A row flown out stays out while the rows
+                              // below rise into its slot.
+                              if (!_flown.contains(ghost.key))
+                                Positioned(
+                                  left: 0,
+                                  right: 0,
+                                  top: (ghost.slot - index) * extent,
+                                  height: extent,
+                                  child: IgnorePointer(
+                                    child: ExcludeSemantics(
+                                      child: _rowOf(
+                                        context,
+                                        ghost.item,
+                                        now,
+                                        growth,
+                                      ),
                                     ),
                                   ),
                                 ),
-                              ),
                             if (key != null)
                               Positioned.fill(
                                 child: Transform.translate(
@@ -806,6 +1396,26 @@ class _ChatListViewState extends State<ChatListView>
                 ),
                 if (failed && _data.loaded)
                   SliverToBoxAdapter(child: _RetryRow(onRetry: _data.loadMore)),
+                // Room under a list shorter than the screen: it still
+                // scrolls past its top by the archive row (in the list,
+                // pinned or hidden) and the header's collapse, so a hidden
+                // row stays above the top and the header can collapse
+                // whole.
+                if (_keys.isNotEmpty)
+                  SliverLayoutBuilder(
+                    builder: (context, constraints) => SliverToBoxAdapter(
+                      child: SizedBox(
+                        height: math.max(
+                          0,
+                          constraints.viewportMainAxisExtent +
+                              (_archiveInList ? extent : 0) +
+                              widget.collapseExtent -
+                              widget.padding.vertical -
+                              _keys.length * extent,
+                        ),
+                      ),
+                    ),
+                  ),
                 SliverToBoxAdapter(
                   child: SizedBox(height: widget.padding.bottom),
                 ),
@@ -823,6 +1433,13 @@ class _ChatListViewState extends State<ChatListView>
       child: Stack(
         children: [
           Positioned.fill(child: list),
+          if (widget.archivePull.pulls)
+            Positioned(
+              top: widget.padding.top,
+              left: 0,
+              right: 0,
+              child: _pullBand(),
+            ),
           if (lift != null)
             AnimatedBuilder(
               animation: _settle,
@@ -909,16 +1526,38 @@ abstract interface class _RowHoldSession {
   void end();
 }
 
+final class _MenuHold implements _RowHoldSession {
+  _MenuHold(this.menu);
+
+  final ChromeMenuHandle menu;
+
+  @override
+  void update(Offset global) => menu.track(global);
+
+  @override
+  void end() => menu.release();
+}
+
 final class _PeekHold implements _RowHoldSession {
-  _PeekHold(this.peek);
+  _PeekHold(this.peek, this.view) {
+    view._peeks++;
+  }
 
   final PeekSession<Object> peek;
+  final _ChatListViewState view;
+  bool _ended = false;
 
   @override
   void update(Offset global) => peek.update(global);
 
   @override
-  void end() => peek.end();
+  void end() {
+    if (!_ended) {
+      _ended = true;
+      view._peeks--;
+    }
+    peek.end();
+  }
 }
 
 final class _LiftSession implements _RowHoldSession {

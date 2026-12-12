@@ -244,3 +244,50 @@ host's start.
 | Operation | Level | Fields | Correlation |
 | --------- | ----- | ------ | ----------- |
 | `startedWorkFailed` | warning | `work` (the started work's fixed name), the error and its stack | none |
+
+## Amendment (2026-12-11): the `presence` category
+
+Presence ([ADR 057](057-presence.md)) sends the device's own status
+heartbeat and send actions; a device check must see the throttle work
+(how many actions left, of which kinds) without a server log. The example
+emits them under a new category with its closed enum `PresenceOp`. No
+content: kinds and counts only, never a name or text.
+
+| Operation | Level | Fields | Correlation |
+| --------- | ----- | ------ | ----------- |
+| `sendAction` | debug | `kind` (the wire kind, or `cancel`) | chat |
+| `heartbeat` | debug | `online` (`true`, `false`) | none |
+
+## Amendment (2026-12-11): the `notifications` category
+
+Message notifications ([ADR 058](058-message-notifications.md)) decide in
+a model what a platform draws; a device check must see why a notice showed,
+alerted or did not, without reading any message. The model emits under a
+new category with its closed enum `NotificationOp`. No content: chat ids,
+counts, kinds and reasons, never a message's words or a sender's name.
+
+| Operation | Level | Fields | Correlation |
+| --------- | ----- | ------ | ----------- |
+| `posted` | debug | `chat`, `notices`, `alert` (`none`, `system`, `inApp`, `banner`, `inChat`) | none |
+| `removed` | debug | `chat` | none |
+| `alerted` | debug | `chat`, `alert` | none |
+| `suppressed` | trace | `chat`, `reason` (`muted`, `kindOff`, `read`, `dismissed`) | none |
+| `pushed` | debug | `kind` (`msg`, `read`, `del`, `unread`), `pts` | none |
+| `responded` | debug | `kind` (`opened`, `replied`, `markedRead`, `swiped`), `chat`, `repeated` when the guard dropped it | none |
+| `failed` | warning | `call` (the sink call), the error and its stack | none |
+
+## Amendment (2026-12-12): the `chatList` category
+
+The chat list's archive pull ([ADR 059](059-chat-list-next.md)) misbehaved
+on a device in ways a screen recording could not explain (a reveal that
+folded back). `chat_ui` emits the pull's decisions under a new category
+with its closed enum `ChatListArchivePullOp`. Offsets and states only,
+never a chat's title.
+
+| Operation | Level | Fields | Correlation |
+| --------- | ----- | ------ | ----------- |
+| `pullArmed` | debug | `shown`, `extent` | none |
+| `pullDisarmed` | debug | `shown`, `extent` | none |
+| `pullReleased` | debug | `outcome` (`reveal`, `conceal`), `offset`, `extent` | none |
+| `pullSettled` | debug | `offset`, `row` (`pinned`, `hidden`, `shown`) | none |
+| `rowState` | debug | `from`, `to`, `offset` | none |

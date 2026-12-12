@@ -5,6 +5,10 @@ import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_sett
 import 'package:chat_scroll_view_example/src/features/chat/data/message_corner_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hint_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/swipe_action_setting.dart';
+import 'package:chat_scroll_view_example/src/features/presence/last_seen_privacy.dart';
 import 'package:content_model/content_model.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 
@@ -17,6 +21,10 @@ typedef LoadedStores = ({
   DockWidthStore dockWidths,
   LargeEmojiSetting largeEmoji,
   MessageCornerSetting messageCorners,
+  LastSeenPrivacySetting lastSeen,
+  ArchiveHiddenSetting archiveHidden,
+  ArchiveHintSetting archiveHint,
+  SwipeActionSetting swipeAction,
   ChatCenterBandStore centerBands,
   ChatDraftStore drafts,
   ShippedPacksSeed packSeed,
@@ -59,6 +67,17 @@ abstract final class AppStores {
     TeardownStack teardowns, {
     Duration? peerReadDelay,
   }) async {
+    // Beside the others; a record waits on nine at most.
+    final lastSeenLoad = LastSeenPrivacySetting.load(
+      storage,
+    ).then((setting) => teardowns.own(setting, (setting) => setting.dispose()));
+    final archiveHiddenLoad = ArchiveHiddenSetting.load(
+      storage,
+    ).then((setting) => teardowns.own(setting, (setting) => setting.dispose()));
+    final archiveHintLoad = ArchiveHintSetting.load(storage);
+    final swipeActionLoad = SwipeActionSetting.load(
+      storage,
+    ).then((setting) => teardowns.own(setting, (setting) => setting.dispose()));
     final (
       recents,
       library,
@@ -101,6 +120,10 @@ abstract final class AppStores {
         readDelay: peerReadDelay,
       ).then((server) => teardowns.own(server, (server) => server.dispose())),
     ).wait;
+    final lastSeen = await lastSeenLoad;
+    final archiveHidden = await archiveHiddenLoad;
+    final archiveHint = await archiveHintLoad;
+    final swipeAction = await swipeActionLoad;
     return (
       recents: recents,
       library: library,
@@ -109,6 +132,10 @@ abstract final class AppStores {
       dockWidths: dockWidths,
       largeEmoji: largeEmoji,
       messageCorners: messageCorners,
+      lastSeen: lastSeen,
+      archiveHidden: archiveHidden,
+      archiveHint: archiveHint,
+      swipeAction: swipeAction,
       centerBands: ChatCenterBandStore(storage),
       drafts: ChatDraftStore(storage),
       packSeed: packSeed,

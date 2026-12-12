@@ -14,6 +14,7 @@ abstract class $Database extends i0.GeneratedDatabase {
   late final i1.CatchUpCursors catchUpCursors = i1.CatchUpCursors(this);
   late final i1.SyncStateTable syncStateTable = i1.SyncStateTable(this);
   late final i1.ChatSummaries chatSummaries = i1.ChatSummaries(this);
+  late final i1.ChatFilterTable chatFilterTable = i1.ChatFilterTable(this);
   late final i2.Kv kv = i2.Kv(this);
   @override
   Iterable<i0.TableInfo<i0.Table, Object?>> get allTables =>
@@ -27,6 +28,7 @@ abstract class $Database extends i0.GeneratedDatabase {
     catchUpCursors,
     syncStateTable,
     chatSummaries,
+    chatFilterTable,
     kv,
     i2.kvMetaUpdatedAtTrig,
   ];
@@ -58,5 +60,7 @@ class $DatabaseManager {
       i1.$SyncStateTableTableManager(_db, _db.syncStateTable);
   i1.$ChatSummariesTableManager get chatSummaries =>
       i1.$ChatSummariesTableManager(_db, _db.chatSummaries);
+  i1.$ChatFilterTableTableManager get chatFilterTable =>
+      i1.$ChatFilterTableTableManager(_db, _db.chatFilterTable);
   i2.$KvTableManager get kv => i2.$KvTableManager(_db, _db.kv);
 }

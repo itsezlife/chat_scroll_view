@@ -1,5 +1,5 @@
 import 'package:content_model/content_model.dart'
-    show CachedChatId, ChatFolder, ChatSummary, ChatTopMessage;
+    show CachedChatId, ChatFilters, ChatFolder, ChatSummary, ChatTopMessage;
 import 'package:flutter/foundation.dart'
     show ChangeNotifier, listEquals, setEquals;
 import 'package:meta/meta.dart';
@@ -311,11 +311,12 @@ final class ChatListLocalChange$Removed extends ChatListLocalChange {
 /// A pinned chat goes on top of the server's pinned ones, the newest pin
 /// first.
 ///
-/// Two more changes belong to no chat's slot:
+/// Three more changes belong to no chat's slot:
 ///
 /// | Change | Shown | Gone |
 /// | --- | --- | --- |
 /// | a folder's pinned order ([putPinnedOrder]) | the folder's pinned chats in that order, a chat pinned since and not in it above them; the ranks they held dealt out again, so other folders keep theirs | [settlePinnedOrder]: refused, at once; applied, when the server's order agrees, else when it next changes; a newer order replaces it |
+/// | the user's chat filters ([putFilters]: a filter saved, deleted, reordered, pinned in) | [applyFilters]: these filters in place of the server's | [settleFilters], once every write put is answered: refused, at once; applied, when the server's filters equal them, else when the server's next change; a newer put replaces them |
 /// | a message on its way ([putOutgoing]) | as the chat's top message while it is not older than the server's, so the chat is dated by it | [settleOutgoing] (sent): when the server's top message is the user's and as new, or the server's summary next changes, so the server's copy takes its place with no flicker back; [withdrawOutgoing] (cancelled): at once |
 ///
 /// Notifies its listeners on every change of what [apply] answers.
@@ -323,12 +324,20 @@ final class ChatListLocalChanges extends ChangeNotifier {
   final Map<(CachedChatId, ChatListLocalSlot), _Entry> _$entries = {};
   final Map<ChatFolder, _OrderEntry> _$orders = {};
   final Map<CachedChatId, _OutgoingEntry> _$outgoing = {};
+  _FiltersEntry? _$filters;
+  ChatFilters _$serverFilters = ChatFilters.empty;
   Map<CachedChatId, ChatSummary> _$server = const {};
   int _$sequence = 0;
 
   /// Whether no change is pending.
   bool get isEmpty =>
-      _$entries.isEmpty && _$orders.isEmpty && _$outgoing.isEmpty;
+      _$entries.isEmpty &&
+      _$orders.isEmpty &&
+      _$outgoing.isEmpty &&
+      _$filters == null;
+
+  /// The chat filters shown in place of the server's, or null.
+  ChatFilters? get pendingFilters => _$filters?.filters;
 
   /// The pending pinned order of [folder], or null.
   List<CachedChatId>? pinnedOrderOf(ChatFolder folder) =>
@@ -404,6 +413,51 @@ final class ChatListLocalChanges extends ChangeNotifier {
       return;
     }
     entry.settledOver = server;
+  }
+
+  // --- Chat filters ----------------------------------------------------------
+
+  /// Shows [filters] in place of the server's chat filters from now on, in
+  /// place of filters put before; one more write is on its way.
+  void putFilters(ChatFilters filters) {
+    final writes = (_$filters?.writes ?? 0) + 1;
+    _$filters = _FiltersEntry(filters, writes);
+    notifyListeners();
+  }
+
+  /// The server answered one write of the filters: [applied], or refused
+  /// (or dropped). See the class table.
+  void settleFilters({required bool applied}) {
+    final entry = _$filters;
+    if (entry == null) return;
+    if (!applied) {
+      _$filters = null;
+      notifyListeners();
+      return;
+    }
+    entry.writes = entry.writes > 0 ? entry.writes - 1 : 0;
+    if (entry.writes > 0) return;
+    if (entry.filters == _$serverFilters) {
+      _$filters = null;
+      notifyListeners();
+      return;
+    }
+    entry.settledOver = _$serverFilters;
+  }
+
+  /// The chat filters to show over the server's [server]: the ones put, or
+  /// [server]. Remembers [server] for [settleFilters], and lets go of
+  /// filters settled that the server's moved past.
+  ChatFilters applyFilters(ChatFilters server) {
+    _$serverFilters = server;
+    final entry = _$filters;
+    if (entry == null) return server;
+    if (entry.settledOver case final settled?
+        when entry.filters == server || settled != server) {
+      _$filters = null;
+      return server;
+    }
+    return entry.filters;
   }
 
   // --- Messages on their way -------------------------------------------------
@@ -625,6 +679,19 @@ final class _OrderEntry {
         if (kept.contains(chat)) chat,
     ]);
   }
+}
+
+final class _FiltersEntry {
+  _FiltersEntry(this.filters, this.writes);
+
+  final ChatFilters filters;
+
+  /// The writes put and not answered yet.
+  int writes;
+
+  /// The server's filters when the last write was applied, or null while
+  /// one is on its way.
+  ChatFilters? settledOver;
 }
 
 final class _OutgoingEntry {

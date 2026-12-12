@@ -2,9 +2,9 @@ import 'dart:async';
 
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/app/notification_prompt.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_access.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:mpx_transfer/mpx_transfer.dart';
 
 /// The first screen, which runs [prompt] once it shows: the system's
 /// notification prompt, and after a refusal the explanation as a chrome
@@ -41,13 +41,13 @@ class _NotificationPromptGateState extends State<NotificationPromptGate> {
     });
   }
 
-  Future<bool> _explain(TransferNotificationAccess access) async {
+  Future<bool> _explain(NotificationAccess access) async {
     if (!mounted) return false;
     final answer = await ChromeAlert.show(
       context,
       title: DemoNotificationStrings.title,
       message: DemoNotificationStrings.message,
-      confirm: access == TransferNotificationAccess.blocked
+      confirm: access == NotificationAccess.blocked
           ? DemoNotificationStrings.settings
           : DemoNotificationStrings.proceed,
       cancel: DemoNotificationStrings.later,

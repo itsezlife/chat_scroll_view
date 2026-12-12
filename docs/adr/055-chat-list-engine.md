@@ -12,6 +12,8 @@ value (`MessagePreview`, `content_model`), put in words by the skin.
 
 **Status**: Proposed (2026-12-09, chat list engine)  
 **Date**: 2026-12-09  
+**Amended by**: [ADR 059](059-chat-list-next.md) (the scope a list
+shows)  
 **Amends**: [ADR 053](053-account-sync.md) ("The chat list (S5, S7)": the
 `control`-based `ChatListController` in `chat_ui` is gone; `ChatTopMessage.preview`
 is a `MessagePreview`, not a line of text)  
@@ -243,6 +245,28 @@ from the list stays over it. It goes when the server's mark reaches
 when the server's summary next moves; an older read mark's answer does not
 settle a newer read (the example's action log checks the mark). The chat
 flushes its held read mark when the app hides.
+
+### What a list shows: a scope, not only a folder (amended 2026-12-11)
+
+[ADR 059](059-chat-list-next.md) adds user folders, which are chat
+filters: saved predicates with their own pins, and a chat is in many at
+once. `ChatFolder` keeps its one meaning, the main list or the archive.
+What one list shows becomes sealed: `ChatListScope$Folder(ChatFolder)`
+or `ChatListScope$Filter(ChatFilterId)`. Here is how each part changes:
+
+- **`ChatListDataSource.chatsIn`** caches per scope. A filter's order is
+  its own pins, then `ChatSummary.order` without the main list's pinned
+  ranks.
+- **`ChatListController`**: `showFolder` / `addFolderListener` keep their
+  names and meaning for `ChatFolder`. A filter is shown beside them
+  through `showScope` / `addScopeListener`. A host that only ever shows
+  folders changes nothing.
+- **Pin, unpin and reorder** in a filter scope go through
+  `ChatListCommands` to the filter's own pins.
+
+The row model gains `ChatListRow.reacted`: the reaction badge, unless the
+row is failed or the chat has no message. The skin leaves the saved chat
+out.
 
 ## Consequences
 

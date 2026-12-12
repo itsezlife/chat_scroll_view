@@ -23,7 +23,19 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_a
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hint_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/chat_filter_writer.dart';
+import 'package:chat_scroll_view_example/src/features/chat_list/data/swipe_action_setting.dart';
+import 'package:chat_scroll_view_example/src/features/contacts/data/contact_writer.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/account_notifications.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/chat_open_requests.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_access.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notification_settings_store.dart';
+import 'package:chat_scroll_view_example/src/features/presence/account_presence.dart';
+import 'package:chat_scroll_view_example/src/features/presence/demo_presence.dart';
+import 'package:chat_scroll_view_example/src/features/presence/last_seen_privacy.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:emoji_data/emoji_data.dart';
@@ -142,8 +154,36 @@ class Dependencies {
   /// off.
   late final AccountSync? accountSync;
 
+  /// Where the user's chat filters (folder tabs) are written: the demo
+  /// log's or the backend's; null where account sync is off.
+  late final ChatFilterWriter? chatFilters;
+
+  /// Where the user's contacts are added and removed: the demo log's or
+  /// the backend's; null where account sync is off.
+  late final ContactWriter? contacts;
+
+  /// The account's presence (who types, who is online, the device's own
+  /// status), beside [accountSync]; null where account sync is off.
+  late final AccountPresence? presence;
+
+  /// The demo server's presence, for the debug sheet's drives; null over
+  /// the backend and without account sync.
+  late final DemoPresence? demoPresence;
+
+  /// Who sees the user's last seen time and online status.
+  late final LastSeenPrivacySetting lastSeen;
+
   /// Whether an emoji-only message is shown large and without a bubble.
   late final LargeEmojiSetting largeEmoji;
+
+  /// Whether the user hid the archive row above the chat list.
+  late final ArchiveHiddenSetting archiveHidden;
+
+  /// Whether the first archive's hint was shown on this device.
+  late final ArchiveHintSetting archiveHint;
+
+  /// The user's one swipe action for the chat list.
+  late final SwipeActionSetting swipeAction;
 
   /// How round the message bubbles' corners are.
   late final MessageCornerSetting messageCorners;
@@ -310,11 +350,30 @@ class Dependencies {
   /// panel's switches; null when the environment gave the outbox a fake.
   late final DemoUploadTransport? uploadTransport;
 
-  /// The ask for the notification permission the transfer envelope's
-  /// notification needs, run when the first screen shows
-  /// (`NotificationPromptGate`); null without an envelope (desktop, the
-  /// web, a fake outbox).
+  /// The ask for the notification permission (the message notices', and
+  /// on Android the transfer envelope's too), run when the chat list first
+  /// shows (`NotificationPromptGate`); null where nothing is asked at the
+  /// start (a desktop without a permission, the web, a test).
   late final NotificationPrompt? notificationPrompt;
+
+  // --- Notifications ---
+
+  /// The notification permission as the platform asks for it: the
+  /// settings' row and the web's suggestion row ask through it; null where
+  /// there is none to ask.
+  late final NotificationAccessPort? notificationAccess;
+
+  /// Chats a tapped notification or banner opens; the chat list opens
+  /// them as a row does.
+  final ChatOpenRequests chatOpens = ChatOpenRequests();
+
+  /// The notification settings (per kind of chat on the server, in-app and
+  /// badge on the device); null without account sync.
+  late final NotificationSettingsStore? notificationSettings;
+
+  /// The account's message notifications beside [accountSync]: the board,
+  /// the banner, the chat being read; null without account sync.
+  late final AccountNotifications? notifications;
 
   /// The one media saver: the chat's menus, the viewer and the debug panel
   /// save through it.

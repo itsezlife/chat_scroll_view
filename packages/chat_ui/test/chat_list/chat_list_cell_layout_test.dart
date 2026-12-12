@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_ui/chat_ui.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter_md/flutter_md.dart';
@@ -31,6 +32,11 @@ void main() {
         (
           name: 'the mention',
           apply: (chat) => chat.copyWith(unreadCount: 2, unreadMentions: 1),
+          delivery: null,
+        ),
+        (
+          name: 'the reaction heart',
+          apply: (chat) => chat.copyWith(unreadCount: 2, unreadReactions: 1),
           delivery: null,
         ),
         (
@@ -120,7 +126,7 @@ void main() {
       final cut = tester.getSize(find.byType(ChatListPreviewText)).width;
       expect(cut, lessThan(free));
       // The badge keeps its own top, beside the line.
-      final badge = tester.getRect(find.byType(ChatListBadge));
+      final badge = tester.getRect(find.byType(ChromeCounterBadge));
       final line = tester.getRect(find.byType(ChatListPreviewText));
       expect(badge.left, greaterThan(line.right));
       expect(badge.center.dy, closeTo(line.center.dy, 2));

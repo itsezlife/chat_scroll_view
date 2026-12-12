@@ -88,6 +88,7 @@ final class ChatRowSender$Named extends ChatRowSender {
 /// | Delivery | the user's top message with no draft shown: read when the others read up to it (always in a channel), else sent; a host's mark ([of]'s `delivery`) wins |
 /// | Unread badge | the count; a dot when the user marked the chat unread and nothing is unread; grey when muted |
 /// | Mention badge | "@" while an unread message mentions the user |
+/// | Reaction badge | a heart while someone reacted to the user's messages since the chat was last read; none for a chat with no message (the user's own saved chat is the skin's to leave out: the row does not know it) |
 /// | Failed | replaces the badges |
 @immutable
 final class ChatListRow {
@@ -213,6 +214,11 @@ final class ChatListRow {
 
   /// Whether the "@" badge shows.
   bool get mentioned => !failed && summary.unreadMentions > 0;
+
+  /// Whether the reaction badge shows: unread reactions, a message to react
+  /// to, and no failed mark in the badges' place.
+  bool get reacted =>
+      !failed && summary.topMessage != null && summary.unreadReactions > 0;
 
   /// Whether the chat is muted: its badges are grey.
   bool get muted => summary.muted;

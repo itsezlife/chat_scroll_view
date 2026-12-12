@@ -8,7 +8,7 @@ set -euo pipefail
 
 LAB_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 EXAMPLE_DIR="$(cd "$LAB_DIR/../.." && pwd)"
-PKG=com.example.chat_scroll_view_example
+PKG=dev.itsezlife.chat
 DEVICE="${DEVICE:-$(adb devices | awk 'NR > 1 && $2 == "device" { print $1; exit }')}"
 [[ -n "$DEVICE" ]] || { echo "no adb device attached" >&2; exit 1; }
 DEVICE_TRACE=/data/misc/perfetto-traces/lab.pftrace

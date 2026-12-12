@@ -209,6 +209,15 @@ void main() {
       expect(after.topMessage, before.topMessage);
       expect(after.order.date, at(1));
     });
+
+    test('sets and clears the peer, which takes part in equality', () {
+      final before = summary('a');
+      final direct = before.copyWith(peer: () => const UserId(7));
+      expect(direct.peer, const UserId(7));
+      expect(direct, isNot(before));
+      expect(direct.copyWith().peer, const UserId(7));
+      expect(direct.copyWith(peer: () => null), before);
+    });
   });
 
   group('ChatMute', () {

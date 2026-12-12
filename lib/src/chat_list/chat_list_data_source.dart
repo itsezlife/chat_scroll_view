@@ -1,8 +1,9 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/src/chat_list/chat_list_local_changes.dart';
+import 'package:chat_scroll_view/src/chat_list/chat_list_scope.dart';
 import 'package:content_model/content_model.dart'
-    show CachedChatId, ChatFolder, ChatList, ChatSummary;
+    show CachedChatId, ChatFilters, ChatFolder, ChatList, ChatSummary;
 import 'package:flutter/foundation.dart' show ValueChanged, listEquals;
 import 'package:meta/meta.dart';
 
@@ -71,8 +72,9 @@ final class ChatListPaging$Failed extends ChatListPaging {
 }
 
 /// The chat list's data for a list view: every chat's summary in
-/// [ChatSummary.order], the views of one folder, and how far the server's
-/// list has been read. The chat list's counterpart of the chat's
+/// [ChatSummary.order], the user's chat filters, the chats of one scope (a
+/// folder or a filter, [chatsOf]), and how far the server's list has been
+/// read. The chat list's counterpart of the chat's
 /// `ChatDataSource`: the data, its fetch contract and its notifications;
 /// navigation, selection and opening are the `ChatListController`'s.
 ///
@@ -84,8 +86,8 @@ final class ChatListPaging$Failed extends ChatListPaging {
 /// | [readPage] | reads the server's next page, [putChats] what it brings, answers whether the server may have more |
 ///
 /// A subclass that is told of changes by someone else (an account sync
-/// engine) [putChats] them as they come; the order, the folder views and the
-/// notifications are this class's.
+/// engine) [putChats] and [putFilters] them as they come; the order, the
+/// scopes' views and the notifications are this class's.
 ///
 /// ## Reading
 ///
@@ -105,12 +107,15 @@ final class ChatListPaging$Failed extends ChatListPaging {
 /// | --- | --- | --- |
 /// | [addChatsListener] | every chat, in order | the list changed (an equal list does not notify) |
 /// | [addPagingListener] | the new [ChatListPaging] | the read state changed |
+/// | [addFiltersListener] | the user's chat filters | the filters changed (equal filters do not notify) |
 ///
 /// After [dispose] every mutation is a silent no-op and the listeners are
 /// gone.
 abstract class ChatListDataSource {
   List<ChatSummary> _$chats = const [];
-  final Map<ChatFolder, List<ChatSummary>> _$folders = {};
+  final Map<ChatListScope, List<ChatSummary>> _$scopes = {};
+  ChatFilters _$filters = ChatFilters.empty;
+  final List<ValueChanged<ChatFilters>> _$filtersListeners = [];
   ChatListPaging _$paging = const ChatListPaging.idle();
   bool _$loaded = false;
   bool _$hasMore = true;
@@ -138,13 +143,19 @@ abstract class ChatListDataSource {
   List<ChatSummary> get chats => _$chats;
 
   /// The chats of [folder], in order.
-  List<ChatSummary> chatsIn(ChatFolder folder) => _$folders.putIfAbsent(
-    folder,
-    () => List.unmodifiable([
-      for (final chat in _$chats)
-        if (chat.folder == folder) chat,
-    ]),
+  List<ChatSummary> chatsIn(ChatFolder folder) =>
+      chatsOf(ChatListScope.folder(folder));
+
+  /// The chats [scope] shows, in its order ([ChatListScope.select]: a
+  /// filter's chats carry its own pinned ranks). Cached until [chats] or
+  /// [filters] change.
+  List<ChatSummary> chatsOf(ChatListScope scope) => _$scopes.putIfAbsent(
+    scope,
+    () => List.unmodifiable(scope.select(_$chats, _$filters)),
   );
+
+  /// The user's chat filters, in the order of their tabs.
+  ChatFilters get filters => _$filters;
 
   /// The summary of [chat], or null when the list does not have it.
   ChatSummary? chatOf(CachedChatId chat) {
@@ -177,8 +188,25 @@ abstract class ChatListDataSource {
     final next = List<ChatSummary>.unmodifiable(sorted);
     if (listEquals(next, _$chats)) return;
     _$chats = next;
-    _$folders.clear();
+    _$scopes.clear();
     for (final listener in List.of(_$chatsListeners, growable: false)) {
+      listener(next);
+    }
+  }
+
+  /// Replaces the user's chat filters with [next]. Notifies the filters
+  /// listeners unless they equal the current ones. Silent after [dispose].
+  @protected
+  void putFilters(ChatFilters next) {
+    if (_$disposed || next == _$filters) return;
+    _$filters = next;
+    _$scopes.removeWhere(
+      (scope, _) => switch (scope) {
+        ChatListScope$Filter() => true,
+        ChatListScope$Folder() => false,
+      },
+    );
+    for (final listener in List.of(_$filtersListeners, growable: false)) {
       listener(next);
     }
   }
@@ -265,6 +293,17 @@ abstract class ChatListDataSource {
   void removePagingListener(ValueChanged<ChatListPaging> listener) =>
       _$pagingListeners.remove(listener);
 
+  /// Hears every change of [filters]. Adding the same callback twice is a
+  /// no-op.
+  void addFiltersListener(ValueChanged<ChatFilters> listener) {
+    if (_$disposed || _$filtersListeners.contains(listener)) return;
+    _$filtersListeners.add(listener);
+  }
+
+  /// Stops [listener] hearing [filters].
+  void removeFiltersListener(ValueChanged<ChatFilters> listener) =>
+      _$filtersListeners.remove(listener);
+
   /// Drops the listeners; every later mutation is a silent no-op.
   /// Idempotent. A subclass releases what it follows and calls this.
   @mustCallSuper
@@ -273,6 +312,7 @@ abstract class ChatListDataSource {
     _$disposed = true;
     _$chatsListeners.clear();
     _$pagingListeners.clear();
+    _$filtersListeners.clear();
   }
 }
 
@@ -285,7 +325,9 @@ abstract class ChatListDataSource {
 ///
 /// With [local], the user's changes the server has not confirmed yet show
 /// over the list's summaries (`ChatListLocalChanges.apply`): a chat read,
-/// pinned or deleted moves at once.
+/// pinned or deleted moves at once; and over its chat filters
+/// (`ChatListLocalChanges.applyFilters`): a filter saved, deleted, reordered
+/// or pinned in shows at once.
 ///
 /// It owns neither the [ChatList] nor [local]: the host disposes them after
 /// this.
@@ -293,6 +335,7 @@ final class SyncChatListDataSource extends ChatListDataSource {
   /// The data source of [list], with [local]'s changes over it.
   SyncChatListDataSource(this.list, {this.local}) {
     list.addListener(_follow);
+    list.filters.addListener(_show);
     local?.addListener(_show);
     _show();
   }
@@ -308,10 +351,16 @@ final class SyncChatListDataSource extends ChatListDataSource {
     _show();
   }
 
-  void _show() => putChats(switch (local) {
-    final local? => local.apply(list.value),
-    null => list.value,
-  });
+  void _show() {
+    putFilters(switch (local) {
+      final local? => local.applyFilters(list.filters.value),
+      null => list.filters.value,
+    });
+    putChats(switch (local) {
+      final local? => local.apply(list.value),
+      null => list.value,
+    });
+  }
 
   @override
   @protected
@@ -328,6 +377,7 @@ final class SyncChatListDataSource extends ChatListDataSource {
   void dispose() {
     if (isDisposed) return;
     list.removeListener(_follow);
+    list.filters.removeListener(_show);
     local?.removeListener(_show);
     super.dispose();
   }

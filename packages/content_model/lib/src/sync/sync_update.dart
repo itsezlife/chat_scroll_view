@@ -1,4 +1,6 @@
 import 'package:content_model/src/data/message_cache.dart';
+import 'package:content_model/src/notifications/notification_settings.dart';
+import 'package:content_model/src/sync/chat_filter.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
 import 'package:content_model/src/sync/message_preview.dart';
 import 'package:content_model/src/value_equality.dart';
@@ -84,6 +86,16 @@ sealed class SyncUpdate {
   /// (a chat box).
   const factory SyncUpdate.chatTooLong(CachedChatId chat) =
       SyncUpdate$ChatTooLong;
+
+  /// The user's chat filters are now [filters], in order: the whole list
+  /// (it is small), after any change of one (made, edited, deleted,
+  /// reordered, a chat pinned in one).
+  const factory SyncUpdate.filters(ChatFilters filters) = SyncUpdate$Filters;
+
+  /// The account's notification settings are now [settings] (changed on
+  /// some device, or reset).
+  const factory SyncUpdate.notifySettings(AccountNotifySettings settings) =
+      SyncUpdate$NotifySettings;
 
   /// A change of a [kind] this build does not know.
   const factory SyncUpdate.unknown(String kind) = SyncUpdate$Unknown;
@@ -399,6 +411,44 @@ final class SyncUpdate$ChatTooLong extends SyncUpdate {
 
   @override
   String toString() => 'SyncUpdate.chatTooLong($chat)';
+}
+
+/// [SyncUpdate.filters].
+final class SyncUpdate$Filters extends SyncUpdate {
+  /// See [SyncUpdate.filters].
+  const SyncUpdate$Filters(this.filters) : super._();
+
+  /// The filters now, in order.
+  final ChatFilters filters;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SyncUpdate$Filters && other.filters == filters;
+
+  @override
+  int get hashCode => filters.hashCode;
+
+  @override
+  String toString() => 'SyncUpdate.filters(${filters.length})';
+}
+
+/// [SyncUpdate.notifySettings].
+final class SyncUpdate$NotifySettings extends SyncUpdate {
+  /// See [SyncUpdate.notifySettings].
+  const SyncUpdate$NotifySettings(this.settings) : super._();
+
+  /// The settings now, every kind.
+  final AccountNotifySettings settings;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SyncUpdate$NotifySettings && other.settings == settings;
+
+  @override
+  int get hashCode => settings.hashCode;
+
+  @override
+  String toString() => 'SyncUpdate.notifySettings';
 }
 
 /// [SyncUpdate.unknown].

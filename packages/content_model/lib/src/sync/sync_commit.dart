@@ -1,4 +1,5 @@
 import 'package:content_model/src/data/message_cache.dart';
+import 'package:content_model/src/sync/chat_filter.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
 import 'package:content_model/src/sync/sync_state.dart';
 import 'package:content_model/src/sync/sync_update.dart';
@@ -11,12 +12,14 @@ import 'package:meta/meta.dart';
 final class SyncCommit {
   /// The write that brought the device to [state]: the [updates] applied,
   /// in log order, the [chats] whose summary was stored (changed, added,
-  /// fetched or paged in) and the [removedChats]. Copied and unmodifiable.
+  /// fetched or paged in), the [removedChats] and the user's chat
+  /// [filters] when they were written. Copied and unmodifiable.
   SyncCommit({
     required this.state,
     List<SyncUpdate> updates = const [],
     List<ChatSummary> chats = const [],
     Set<CachedChatId> removedChats = const {},
+    this.filters,
   }) : updates = List.unmodifiable(updates),
        chats = List.unmodifiable(chats),
        removedChats = Set.unmodifiable(removedChats);
@@ -33,6 +36,10 @@ final class SyncCommit {
   /// The chats taken out of the list.
   final Set<CachedChatId> removedChats;
 
+  /// The user's chat filters as stored now, all of them; null when the
+  /// write left them as they were.
+  final ChatFilters? filters;
+
   @override
   bool operator ==(Object other) =>
       other is SyncCommit &&
@@ -40,7 +47,8 @@ final class SyncCommit {
       ValueEquality.lists(other.updates, updates) &&
       ValueEquality.lists(other.chats, chats) &&
       other.removedChats.length == removedChats.length &&
-      other.removedChats.containsAll(removedChats);
+      other.removedChats.containsAll(removedChats) &&
+      other.filters == filters;
 
   @override
   int get hashCode => Object.hash(
@@ -48,6 +56,7 @@ final class SyncCommit {
     Object.hashAll(updates),
     Object.hashAll(chats),
     Object.hashAllUnordered(removedChats),
+    filters,
   );
 
   @override

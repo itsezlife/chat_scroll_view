@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The message notifications' small icon: a speech bubble in one path,
+     white on transparent (the status bar and the notification tint it). -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="24dp"
+    android:height="24dp"
+    android:viewportWidth="24"
+    android:viewportHeight="24">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:pathData="M12,3C6.48,3 2,6.94 2,11.8c0,2.48 1.17,4.72 3.05,6.32L4.2,21.4c-0.1,0.4 0.32,0.73 0.69,0.54l3.66,-1.9C9.62,20.34 10.79,20.5 12,20.5c5.52,0 10,-3.94 10,-8.7S17.52,3 12,3z" />
+</vector>

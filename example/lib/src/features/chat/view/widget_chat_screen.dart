@@ -44,6 +44,7 @@ import 'package:chat_scroll_view_example/src/features/chat/input/chat_confirm_bo
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_pack_sheets.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/media_panel_pages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_server_script_sheet.dart';
@@ -97,9 +98,17 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/side_controls
 import 'package:chat_scroll_view_example/src/features/chat/widgets/unread_separator.dart';
 import 'package:chat_scroll_view_example/src/features/logs/model/journal_view.dart';
 import 'package:chat_scroll_view_example/src/features/logs/view/journal_page.dart';
+import 'package:chat_scroll_view_example/src/features/notifications/notifications_debug_sheet.dart';
+import 'package:chat_scroll_view_example/src/features/presence/chat_presence_feed.dart';
+import 'package:chat_scroll_view_example/src/features/presence/chat_presence_subtitle.dart';
+import 'package:chat_scroll_view_example/src/features/presence/demo_presence.dart';
+import 'package:chat_scroll_view_example/src/features/presence/presence_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart'
+    as model
+    show ChatKind, RichText;
 import 'package:content_model/content_model.dart'
     show
         AppliedEdit,
@@ -125,7 +134,6 @@ import 'package:content_model/content_model.dart'
         PackLookup$Found,
         PastedMedia,
         SemanticKind;
-import 'package:content_model/content_model.dart' as model show RichText;
 import 'package:control/control.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -322,6 +330,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// the view) and disposed with the screen.
   ChatInputSet? _inputSet;
 
+  /// The user's send actions here (typing, a sticker choice), told to the
+  /// account's presence; null without one.
+  ChatPresenceFeed? _presenceFeed;
+
   /// Logs the panel's signals when `PANEL_TRACE` is defined.
   PanelTrace? _trace;
 
@@ -509,6 +521,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       systemConfirmsCopy().then((confirms) => _systemConfirmsCopy = confirms),
     );
     _controller = ChatScrollController();
+    // Opening the chat shows its reactions: the list's heart goes.
+    widget.dependencies.accountSync?.log?.readReactions(widget.chatId);
     // The texture pool creates nothing while the list moves.
     _stopScrollReport = widget.dependencies.scrolling.followChat(_controller);
     if (DemoConfig.scrollLab) ScrollLab.watch(_controller);
@@ -653,6 +667,27 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     } else {
       _stages = ValueNotifier(stages);
     }
+    // Made with the input set: the composer's text and the sticker page
+    // are the user's send actions here.
+    if (fresh) {
+      if (widget.dependencies.presence case final presence?) {
+        bool stickersShown() =>
+            input.presentation.state.value.isVisible &&
+            input.shell.selectedPageId.value == MediaPanelPages.stickersId;
+        _presenceFeed = ChatPresenceFeed(
+          presence: presence,
+          chat: CachedChatId(widget.chatId),
+          text: input.composer.text,
+          hasText: () => !input.composer.richText.isEmpty,
+          editing: input.editing,
+          panel: Listenable.merge([
+            input.presentation.state,
+            input.shell.selectedPageId,
+          ]),
+          stickersShown: stickersShown,
+        );
+      }
+    }
     // Made with the input set: the chat's embeds hold while its popup panel
     // is over the chat.
     if (fresh) {
@@ -722,6 +757,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _readGate
       ..previewing = preview
       ..routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
+    _reportVisible();
     if (_previewing.value != previewing) {
       _previewing.value = previewing;
       // No message selection in a preview: the span gesture finds no row.
@@ -766,6 +802,20 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   // preview expanded): what shows now is seen.
   void _onReadGateChanged() {
     if (_readGate.value) _onPillBaselineChanged();
+    _reportVisible();
+  }
+
+  // The chat being read is the one no notice shows for: told to the
+  // account's notifications as the gate opens and closes.
+  void _reportVisible() {
+    final visible = widget.dependencies.notifications?.visibleChat;
+    if (visible == null) return;
+    final chat = CachedChatId(widget.chatId);
+    if (_readGate.value) {
+      visible.shown(chat);
+    } else {
+      visible.hidden(chat);
+    }
   }
 
   void _onSelectionInteraction(ChatSelectionInteraction interaction) {
@@ -1173,6 +1223,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       _outboxChat?.flushActions();
     }
     _pillLastSeenBaseline.dispose();
+    widget.dependencies.notifications?.visibleChat.hidden(
+      CachedChatId(widget.chatId),
+    );
     _readGate
       ..removeListener(_onReadGateChanged)
       ..dispose();
@@ -1207,6 +1260,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _mediaState.dispose();
     _http.close();
     _trace?.dispose();
+    _presenceFeed?.dispose();
     _inputSet?.dispose();
     _outboxChat?.detach();
     _disposeOwnSource();
@@ -1589,6 +1643,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       CachedChatId(widget.chatId),
       ChatListLocalChange.readUpTo(upTo, read: read),
     );
+    // The read's notifications go at once too, not when the server's read
+    // comes back.
+    widget.dependencies.notifications?.notifications.readHere(
+      CachedChatId(widget.chatId),
+      upTo,
+    );
   }
 
   // The server ids of the incoming messages among the rows after [from] up
@@ -1737,6 +1797,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   // boundary of the open it was sent from.
   void _sent(bool accepted) {
     if (!accepted) return;
+    _presenceFeed?.messageSent();
     _rights.startInterval();
     _unreadBoundary?.clear();
   }
@@ -2564,12 +2625,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                   ? ChatHeader.preview(
                       title: widget.title,
                       subtitle: _headerSubtitle,
+                      subtitleBuilder: _presenceSubtitle(),
                       status: widget.dependencies.connection.status,
                       chat: widget.chatId,
                     )
                   : ChatHeader(
                       title: widget.title,
                       subtitle: _headerSubtitle,
+                      subtitleBuilder: _presenceSubtitle(),
                       status: widget.dependencies.connection.status,
                       chat: widget.chatId,
                       onBack: _headerBack,
@@ -2656,9 +2719,38 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   String? get _headerSubtitle => switch (widget.kind) {
     ChatKind.privateChat => 'last seen recently',
     ChatKind.savedMessages => null,
-    ChatKind.group => '${widget.chatId.length * 7 + 3} members',
+    ChatKind.group => '${DemoPresence.membersOf(widget.chatId)} members',
     ChatKind.channel => '${widget.chatId.length * 113 + 9} subscribers',
   };
+
+  /// The header's subtitle over the account's presence: a send action, the
+  /// peer's status, the group's members online; null without presence.
+  Widget Function(TextStyle style)? _presenceSubtitle() {
+    final presence = widget.dependencies.presence;
+    if (presence == null) return null;
+    final chat = CachedChatId(widget.chatId);
+    final kind = switch (widget.kind) {
+      ChatKind.privateChat || ChatKind.savedMessages => model.ChatKind.direct,
+      ChatKind.group => model.ChatKind.group,
+      ChatKind.channel => model.ChatKind.channel,
+    };
+    return (style) => ChatPresenceSubtitle(
+      presence: presence.presence,
+      chat: chat,
+      kind: kind,
+      peer: presence.peerOf(chat),
+      saved: widget.kind == ChatKind.savedMessages,
+      // A direct chat whose peer is not known yet says nothing rather
+      // than a guess.
+      fallback: switch (widget.kind) {
+        ChatKind.privateChat => null,
+        _ => _headerSubtitle,
+      },
+      connection: widget.dependencies.connection.status,
+      motion: AppPlatformPolicy.current().statusLineMotion,
+      style: style,
+    );
+  }
 
   /// The rows of the header's more-options menu.
   List<ChromeMenuEntry> _headerMenu() {
@@ -2679,6 +2771,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         onSelected: () => unawaited(
           Navigator.of(context).push(
             SettingsPage.route(
+              lastSeen: dependencies.lastSeen,
               largeEmoji: dependencies.largeEmoji,
               messageCorners: dependencies.messageCorners,
               clipboard: dependencies.clipboard,
@@ -2735,6 +2828,30 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             ),
           ),
         ),
+      if (dependencies.demoPresence case final presence?)
+        ChatDebugTool(
+          id: ChatDebugToolId.presence,
+          icon: Icons.person_pin_circle_outlined,
+          title: 'Presence',
+          description:
+              'Peers type, upload, choose stickers, come online and leave; '
+              "the user's own heartbeat and actions as the server heard them.",
+          open: () => PresenceDebugSheet.show(
+            context,
+            presence: presence,
+            chatId: widget.chatId,
+          ),
+        ),
+      if (dependencies.accountSync?.log case final log?)
+        ChatDebugTool(
+          id: ChatDebugToolId.reaction,
+          icon: Icons.favorite_border,
+          title: 'React to my last message',
+          description:
+              "A peer reacts to your message: the chat's row in the list "
+              'shows the reaction heart until the chat is opened again.',
+          open: () async => log.addUnreadReaction(widget.chatId),
+        ),
       if (kDebugMode)
         ChatDebugTool(
           id: ChatDebugToolId.chatRights,
@@ -2745,6 +2862,26 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               'slow mode.',
           open: () =>
               CapabilitiesSwitcherSheet.show(context, switcher: _switcher),
+        ),
+      if ((dependencies.notifications, dependencies.accountSync?.log) case (
+        final notifications?,
+        final log?,
+      ))
+        ChatDebugTool(
+          id: ChatDebugToolId.notifications,
+          icon: Icons.notifications_none_outlined,
+          title: 'Notifications',
+          description:
+              'A peer writes in 5 s, a read or delete on another device, a '
+              'mute elsewhere, a mention in a muted chat, a simulated push; '
+              'the notices on show.',
+          open: () => NotificationsDebugSheet.show(
+            context,
+            notifications: notifications,
+            log: log,
+            server: dependencies.outbox.server,
+            chatId: widget.chatId,
+          ),
         ),
       if (dependencies.saveDebug case final saveDebug?)
         ChatDebugTool(

@@ -1,4 +1,5 @@
 import 'package:content_model/src/data/message_cache.dart';
+import 'package:content_model/src/presence/user_status.dart';
 import 'package:content_model/src/rich_text/rich_text.dart';
 import 'package:content_model/src/sync/message_preview.dart';
 import 'package:meta/meta.dart';
@@ -172,6 +173,7 @@ final class ChatSummary {
     required this.chat,
     required this.title,
     this.kind = ChatKind.direct,
+    this.peer,
     this.avatarVersion,
     this.topMessage,
     this.unreadCount = 0,
@@ -184,6 +186,8 @@ final class ChatSummary {
     this.folder = ChatFolder.main,
     this.draft,
     this.muted = false,
+    this.contact = false,
+    this.bot = false,
   }) : order = ChatOrder._(
          pinnedRank: pinnedRank,
          date: _latest(topMessage?.date, draft?.date),
@@ -212,6 +216,11 @@ final class ChatSummary {
 
   /// What kind of chat it is.
   final ChatKind kind;
+
+  /// The other user of a direct chat: whose status its row and header
+  /// show. Null for a group, a channel and the user's own saved chat, and
+  /// for a summary stored before the server sent it.
+  final UserId? peer;
 
   /// Changes whenever the chat's picture changes; null when it has none.
   final int? avatarVersion;
@@ -250,6 +259,15 @@ final class ChatSummary {
   /// Whether the user muted it.
   final bool muted;
 
+  /// Whether a direct chat's other user is in the user's contacts (the
+  /// user's own saved chat counts as one); false for a group and a
+  /// channel. Chat filters include by it.
+  final bool contact;
+
+  /// Whether a direct chat's other user is a bot; false for a group and a
+  /// channel.
+  final bool bot;
+
   /// Its place in the chat list.
   final ChatOrder order;
 
@@ -259,6 +277,7 @@ final class ChatSummary {
   ChatSummary copyWith({
     String? title,
     ChatKind? kind,
+    UserId? Function()? peer,
     int? Function()? avatarVersion,
     ChatTopMessage? Function()? topMessage,
     int? unreadCount,
@@ -271,10 +290,13 @@ final class ChatSummary {
     ChatFolder? folder,
     ChatDraft? Function()? draft,
     bool? muted,
+    bool? contact,
+    bool? bot,
   }) => ChatSummary(
     chat: chat,
     title: title ?? this.title,
     kind: kind ?? this.kind,
+    peer: peer == null ? this.peer : peer(),
     avatarVersion: avatarVersion == null ? this.avatarVersion : avatarVersion(),
     topMessage: topMessage == null ? this.topMessage : topMessage(),
     unreadCount: unreadCount ?? this.unreadCount,
@@ -287,6 +309,8 @@ final class ChatSummary {
     folder: folder ?? this.folder,
     draft: draft == null ? this.draft : draft(),
     muted: muted ?? this.muted,
+    contact: contact ?? this.contact,
+    bot: bot ?? this.bot,
   );
 
   static DateTime? _latest(DateTime? a, DateTime? b) => switch ((a, b)) {
@@ -301,6 +325,7 @@ final class ChatSummary {
       other.chat == chat &&
       other.title == title &&
       other.kind == kind &&
+      other.peer == peer &&
       other.avatarVersion == avatarVersion &&
       other.topMessage == topMessage &&
       other.unreadCount == unreadCount &&
@@ -312,13 +337,16 @@ final class ChatSummary {
       other.pinnedRank == pinnedRank &&
       other.folder == folder &&
       other.draft == draft &&
-      other.muted == muted;
+      other.muted == muted &&
+      other.contact == contact &&
+      other.bot == bot;
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     chat,
     title,
     kind,
+    peer,
     avatarVersion,
     topMessage,
     unreadCount,
@@ -331,7 +359,9 @@ final class ChatSummary {
     folder,
     draft,
     muted,
-  );
+    contact,
+    bot,
+  ]);
 
   // The title is user content: it stays out of logs.
   @override

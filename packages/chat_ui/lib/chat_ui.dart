@@ -10,6 +10,15 @@
 /// A header shows the connection's status in place of its subtitle or title
 /// while the app is not online (`ConnectionStatusLine`).
 ///
+/// Presence on screen: a send action's looping mark
+/// (`SendActionIndicator`) before its words (`ChatActivityText`); a chat
+/// header's subtitle (`ChatStatusSubtitle`: the connection status, a send
+/// action or a user's status), changing through one status line
+/// (`StatusLineSwitcher`, in a `StatusLineMotion`) that the connection
+/// line shares; a row's preview giving way to a send action
+/// (`ChatListPreviewSwap`) and the online dot on its avatar
+/// (`ChatListOnlineDot`).
+///
 /// A chat's source serves its history from the device's message cache first
 /// and refreshes it from the server behind (`CachedChatHistory`).
 ///
@@ -38,6 +47,12 @@
 /// (`ChatListPreview`, on the peek core), its menu of the chat's actions
 /// under it; opening it fully keeps the same screen.
 ///
+/// A message from another chat while the app is in front shows as the
+/// in-app notice banner at the top of the window (`InAppNoticeHost`, over
+/// the headless `InAppNoticeController`, the look `InAppNoticeBanner`); the
+/// notification rules read the chrome strings through
+/// `NotificationStringsWords`.
+///
 /// The chat list's actions on whole chats ask before a delete
 /// (`ChatDeleteDialog`, per kind of chat) and offer the mute durations
 /// (`ChatMuteChoices`).
@@ -46,17 +61,28 @@ library;
 export 'src/chat_list/chat_avatar.dart';
 export 'src/chat_list/chat_delete_dialog.dart';
 export 'src/chat_list/chat_identity_scope.dart';
+export 'src/chat_list/chat_list_archive_cell.dart';
+export 'src/chat_list/chat_list_archive_help.dart';
+export 'src/chat_list/chat_list_archive_pull.dart';
+export 'src/chat_list/chat_list_archive_pull_op.dart';
+export 'src/chat_list/chat_list_badge_strip.dart';
 export 'src/chat_list/chat_list_cell.dart';
 export 'src/chat_list/chat_list_cell_style.dart';
 export 'src/chat_list/chat_list_check.dart';
 export 'src/chat_list/chat_list_date.dart';
+export 'src/chat_list/chat_list_filter_pager.dart';
+export 'src/chat_list/chat_list_filter_tabs.dart';
 export 'src/chat_list/chat_list_marks.dart';
 export 'src/chat_list/chat_list_media_warmup.dart';
+export 'src/chat_list/chat_list_online_dot.dart';
+export 'src/chat_list/chat_list_presence.dart';
 export 'src/chat_list/chat_list_preview.dart';
 export 'src/chat_list/chat_list_preview_line.dart';
 export 'src/chat_list/chat_list_preview_markdown.dart';
+export 'src/chat_list/chat_list_preview_swap.dart';
 export 'src/chat_list/chat_list_preview_text.dart';
 export 'src/chat_list/chat_list_row_cell.dart';
+export 'src/chat_list/chat_list_swipe_cell.dart';
 export 'src/chat_list/chat_list_view.dart';
 export 'src/chat_list/chat_mute_choices.dart';
 export 'src/connection/connection_status_line.dart';
@@ -71,7 +97,16 @@ export 'src/media_viewer/chat_viewer_chrome.dart';
 export 'src/media_viewer/chat_viewer_icons.dart';
 export 'src/media_viewer/chat_viewer_menu.dart';
 export 'src/media_viewer/scanning_chat_media_history.dart';
+export 'src/notice/in_app_notice_banner.dart';
+export 'src/notice/in_app_notice_controller.dart';
+export 'src/notice/in_app_notice_host.dart';
+export 'src/notice/notification_strings_words.dart';
 export 'src/open/chat_preview.dart';
 export 'src/open/chat_read_gate.dart';
 export 'src/open/held_open.dart';
 export 'src/open/held_open_policy.dart';
+export 'src/presence/chat_activity_text.dart';
+export 'src/presence/chat_status_subtitle.dart';
+export 'src/presence/presence_strings_wording.dart';
+export 'src/presence/send_action_indicator.dart';
+export 'src/presence/status_line_switcher.dart';

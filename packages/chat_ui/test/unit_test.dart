@@ -11,19 +11,33 @@ import 'package:flutter_test/flutter_test.dart';
 import 'chat_list/chat_avatar_test.dart' as chat_list_chat_avatar_test;
 import 'chat_list/chat_delete_dialog_test.dart'
     as chat_list_chat_delete_dialog_test;
+import 'chat_list/chat_list_archive_help_test.dart'
+    as chat_list_chat_list_archive_help_test;
+import 'chat_list/chat_list_archive_test.dart'
+    as chat_list_chat_list_archive_test;
+import 'chat_list/chat_list_badge_strip_test.dart'
+    as chat_list_chat_list_badge_strip_test;
 import 'chat_list/chat_list_cell_layout_test.dart'
     as chat_list_chat_list_cell_layout_test;
 import 'chat_list/chat_list_date_test.dart' as chat_list_chat_list_date_test;
+import 'chat_list/chat_list_filter_tabs_test.dart'
+    as chat_list_chat_list_filter_tabs_test;
 import 'chat_list/chat_list_gestures_test.dart'
     as chat_list_chat_list_gestures_test;
 import 'chat_list/chat_list_media_warmup_test.dart'
     as chat_list_chat_list_media_warmup_test;
+import 'chat_list/chat_list_presence_row_test.dart'
+    as chat_list_chat_list_presence_row_test;
+import 'chat_list/chat_list_presence_test.dart'
+    as chat_list_chat_list_presence_test;
 import 'chat_list/chat_list_preview_line_test.dart'
     as chat_list_chat_list_preview_line_test;
 import 'chat_list/chat_list_preview_test.dart'
     as chat_list_chat_list_preview_test;
 import 'chat_list/chat_list_preview_text_test.dart'
     as chat_list_chat_list_preview_text_test;
+import 'chat_list/chat_list_swipe_cell_test.dart'
+    as chat_list_chat_list_swipe_cell_test;
 import 'chat_list/chat_list_view_test.dart' as chat_list_chat_list_view_test;
 import 'connection/connection_status_line_test.dart'
     as connection_connection_status_line_test;
@@ -43,21 +57,49 @@ import 'media_viewer/chat_viewer_menu_test.dart'
     as media_viewer_chat_viewer_menu_test;
 import 'media_viewer/scanning_chat_media_history_test.dart'
     as media_viewer_scanning_chat_media_history_test;
+import 'notice/in_app_notice_test.dart' as notice_in_app_notice_test;
 import 'open/chat_preview_test.dart' as open_chat_preview_test;
 import 'open/held_open_policy_test.dart' as open_held_open_policy_test;
 import 'open/held_open_test.dart' as open_held_open_test;
+import 'presence/chat_status_subtitle_test.dart'
+    as presence_chat_status_subtitle_test;
+import 'presence/presence_golden_test.dart' as presence_presence_golden_test;
+import 'presence/presence_strings_wording_test.dart'
+    as presence_presence_strings_wording_test;
+import 'presence/send_action_indicator_test.dart'
+    as presence_send_action_indicator_test;
 
 void main() {
   group('chat_list_chat_avatar_test', chat_list_chat_avatar_test.main);
+  group(
+    'chat_list_chat_list_archive_help_test',
+    chat_list_chat_list_archive_help_test.main,
+  );
+  group(
+    'chat_list_chat_list_archive_test',
+    chat_list_chat_list_archive_test.main,
+  );
   group(
     'chat_list_chat_delete_dialog_test',
     chat_list_chat_delete_dialog_test.main,
   );
   group(
+    'chat_list_chat_list_badge_strip_test',
+    chat_list_chat_list_badge_strip_test.main,
+  );
+  group(
     'chat_list_chat_list_cell_layout_test',
     chat_list_chat_list_cell_layout_test.main,
   );
+  group(
+    'chat_list_chat_list_swipe_cell_test',
+    chat_list_chat_list_swipe_cell_test.main,
+  );
   group('chat_list_chat_list_date_test', chat_list_chat_list_date_test.main);
+  group(
+    'chat_list_chat_list_filter_tabs_test',
+    chat_list_chat_list_filter_tabs_test.main,
+  );
   group(
     'chat_list_chat_list_gestures_test',
     chat_list_chat_list_gestures_test.main,
@@ -77,6 +119,14 @@ void main() {
   group(
     'chat_list_chat_list_preview_text_test',
     chat_list_chat_list_preview_text_test.main,
+  );
+  group(
+    'chat_list_chat_list_presence_row_test',
+    chat_list_chat_list_presence_row_test.main,
+  );
+  group(
+    'chat_list_chat_list_presence_test',
+    chat_list_chat_list_presence_test.main,
   );
   group('chat_list_chat_list_view_test', chat_list_chat_list_view_test.main);
   group(
@@ -115,7 +165,21 @@ void main() {
     'media_viewer_scanning_chat_media_history_test',
     media_viewer_scanning_chat_media_history_test.main,
   );
+  group('notice_in_app_notice_test', notice_in_app_notice_test.main);
   group('open_held_open_policy_test', open_held_open_policy_test.main);
   group('open_chat_preview_test', open_chat_preview_test.main);
   group('open_held_open_test', open_held_open_test.main);
+  group(
+    'presence_chat_status_subtitle_test',
+    presence_chat_status_subtitle_test.main,
+  );
+  group('presence_presence_golden_test', presence_presence_golden_test.main);
+  group(
+    'presence_presence_strings_wording_test',
+    presence_presence_strings_wording_test.main,
+  );
+  group(
+    'presence_send_action_indicator_test',
+    presence_send_action_indicator_test.main,
+  );
 }

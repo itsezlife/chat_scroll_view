@@ -158,7 +158,7 @@ class GlassHeaderButton extends StatelessWidget {
     required this.onPressed,
     this.label = 'Back',
     super.key,
-  }) : icon = const _BackArrow(),
+  }) : icon = const HeaderBackArrow(),
        lone = true;
 
   /// What the button is called to assistive technology.
@@ -210,9 +210,11 @@ class GlassHeaderButton extends StatelessWidget {
 }
 
 /// The back arrow, the back glyph settled: the same arrow the chat header's
-/// back turns into its X from.
-class _BackArrow extends StatelessWidget {
-  const _BackArrow();
+/// back turns into its X from, mirrored right to left. It takes the
+/// [IconTheme]'s colour and fills its box.
+class HeaderBackArrow extends StatelessWidget {
+  /// The arrow.
+  const HeaderBackArrow({super.key});
 
   @override
   Widget build(BuildContext context) => CustomPaint(

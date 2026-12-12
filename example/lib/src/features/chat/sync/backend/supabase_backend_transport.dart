@@ -190,6 +190,56 @@ final class SupabaseBackendTransport implements BackendTransport {
     };
   }
 
+  @override
+  void Function() followBroadcast({
+    required String topic,
+    required void Function(String event, Map<String, dynamic> payload) onEvent,
+    required void Function({required bool up}) onLink,
+  }) {
+    var stopped = false;
+    // The database sends the events (`realtime.send`); the client only
+    // listens, on a private channel the server lets the topic's user into.
+    var channel = client.channel(
+      topic,
+      opts: const RealtimeChannelConfig(private: true),
+    );
+    void heard(String event, Map<String, dynamic> message) {
+      if (stopped) return;
+      // A broadcast arrives as `{type, event, payload}`; the event's own
+      // fields are its payload.
+      onEvent(event, switch (message['payload']) {
+        final Map<String, dynamic> payload => payload,
+        final Map<Object?, Object?> payload => Map<String, dynamic>.from(
+          payload,
+        ),
+        _ => message,
+      });
+    }
+
+    for (final event in const ['action', 'status']) {
+      channel = channel.onBroadcast(
+        event: event,
+        callback: (message) => heard(event, message),
+      );
+    }
+    channel.subscribe((status, _) {
+      if (stopped) return;
+      switch (status) {
+        case RealtimeSubscribeStatus.subscribed:
+          onLink(up: true);
+        case RealtimeSubscribeStatus.channelError ||
+            RealtimeSubscribeStatus.closed ||
+            RealtimeSubscribeStatus.timedOut:
+          onLink(up: false);
+      }
+    });
+    return () {
+      if (stopped) return;
+      stopped = true;
+      unawaited(client.removeChannel(channel));
+    };
+  }
+
   // A structured error of an Edge Function: its slug, transient or not.
   static Exception _failureOf(Map<String, dynamic> failure) =>
       switch (failure['slug']) {
