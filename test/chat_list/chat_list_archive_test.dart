@@ -166,7 +166,7 @@ void main() {
     });
 
     // State × trigger → state, feel, outcome (Android).
-    test('arms past the line only once held 220 ms', () {
+    test('arms past the line only once the row has shown over 220 ms', () {
       final pull = ChatListArchivePull();
       expect(pull.move(2, extent, at: _ms(0)), isNull);
       expect(pull.pulling, isTrue);
@@ -174,22 +174,30 @@ void main() {
       expect(pull.move(60, extent, at: _ms(100)), isNull);
       expect(pull.armed, isFalse);
       // The clock started at 4 into the row (t = 50).
-      expect(pull.move(62, extent, at: _ms(269)), isNull);
-      expect(pull.move(62, extent, at: _ms(270)), ArchivePullFeel.armed);
+      expect(pull.move(62, extent, at: _ms(270)), isNull);
+      expect(pull.move(62, extent, at: _ms(271)), ArchivePullFeel.armed);
       expect(pull.armed, isTrue);
       expect(pull.move(65, extent, at: _ms(400)), isNull);
     });
 
-    test('back over the line disarms, felt; the hold starts over', () {
+    test('back over the line disarms, felt; the clock runs on', () {
       final pull = ChatListArchivePull()
         ..move(10, extent, at: _ms(0))
         ..move(65, extent, at: _ms(300));
       expect(pull.armed, isTrue);
       expect(pull.move(40, extent, at: _ms(320)), ArchivePullFeel.disarmed);
       expect(pull.armed, isFalse);
-      expect(pull.move(65, extent, at: _ms(400)), isNull);
-      expect(pull.move(65, extent, at: _ms(539)), isNull);
-      expect(pull.move(65, extent, at: _ms(540)), ArchivePullFeel.armed);
+      // Past the line again: the clock is long over, armed at once.
+      expect(pull.move(65, extent, at: _ms(330)), ArchivePullFeel.armed);
+    });
+
+    test('under 4 into the row the clock stops', () {
+      final pull = ChatListArchivePull()
+        ..move(10, extent, at: _ms(0))
+        ..move(2, extent, at: _ms(100));
+      expect(pull.move(65, extent, at: _ms(250)), isNull);
+      expect(pull.move(65, extent, at: _ms(470)), isNull);
+      expect(pull.move(65, extent, at: _ms(471)), ArchivePullFeel.armed);
     });
 
     test('out of the row ends the pull, disarm felt when armed', () {
@@ -225,6 +233,46 @@ void main() {
       expect(pull.release(at: _ms(400)), ArchivePullOutcome.reveal);
     });
 
+    test('a quick pull: under 200 ms by the release conceals, at 200 '
+        'reveals', () {
+      final quick = ChatListArchivePull()
+        ..move(10, extent, at: _ms(0))
+        ..move(80, extent, at: _ms(120));
+      expect(quick.release(at: _ms(199)), ArchivePullOutcome.conceal);
+      expect(quick.held, _ms(199));
+
+      final enough = ChatListArchivePull()
+        ..move(10, extent, at: _ms(0))
+        ..move(80, extent, at: _ms(120));
+      expect(enough.armed, isFalse);
+      expect(enough.release(at: _ms(200)), ArchivePullOutcome.reveal);
+      expect(enough.held, _ms(200));
+    });
+
+    test('quick pulls one after another: the clock runs on while the row '
+        'is in view', () {
+      final pull = ChatListArchivePull()
+        ..move(10, extent, at: _ms(0))
+        ..move(80, extent, at: _ms(100));
+      expect(pull.release(at: _ms(120)), ArchivePullOutcome.conceal);
+      // The row on its way back, still in view.
+      pull.drift(30);
+      // Caught again: the first pull's time counts.
+      expect(pull.move(80, extent, at: _ms(240)), ArchivePullFeel.armed);
+      expect(pull.release(at: _ms(250)), ArchivePullOutcome.reveal);
+    });
+
+    test('the row gone back under 4: the next pull starts its own clock', () {
+      final pull = ChatListArchivePull()
+        ..move(10, extent, at: _ms(0))
+        ..move(80, extent, at: _ms(100));
+      expect(pull.release(at: _ms(120)), ArchivePullOutcome.conceal);
+      pull.drift(2);
+      pull.move(80, extent, at: _ms(300));
+      expect(pull.armed, isFalse);
+      expect(pull.release(at: _ms(400)), ArchivePullOutcome.conceal);
+    });
+
     test('iOS: 40 into the row reveals with no wait', () {
       final pull = ChatListArchivePull(policy: ArchivePullPolicy.$IOS);
       expect(pull.move(41, extent, at: _ms(0)), ArchivePullFeel.armed);
@@ -253,6 +301,9 @@ void main() {
         ..cancel();
       expect(pull.armed, isFalse);
       expect(pull.release(at: _ms(310)), ArchivePullOutcome.conceal);
+      // The clock stopped with it.
+      pull.move(80, extent, at: _ms(400));
+      expect(pull.release(at: _ms(450)), ArchivePullOutcome.conceal);
     });
   });
 

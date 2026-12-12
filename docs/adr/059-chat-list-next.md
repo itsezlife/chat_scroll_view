@@ -333,6 +333,10 @@ from the code):
 | rest, hidden | none | the list stands at position 1, the archive cell above the list's top padding (which includes the tabs, DA:2075-2088); the cell draws only its share below the padding top (`clipRect(0, h (1 − k), w, h)`, DC:3857-3876), and `k` is 0 at rest, so nothing of it shows under the tabs | padding = bar + search 48 + tabs 36 + 14 − 5 | offset = the row's height; a row that is not pinned draws only below the list's top padding |
 | pulling, under the line | drag down at the top | the list follows the finger (`0.45 − 0.25 k`, past the row `0.2 (1 − o / 72)`); the cell is covered by the pull band, opaque `chats_archivePullDownBackground`, which also fills the gap above the cell past its top (`drawOverScroll`, DA:1785-1797); the header does not move | band: pill track white at 40 %, 18 wide at x 28, from 8 under the band's top to 8 over its bottom, radius 9; white circle r 9 at (37, bottom − 17) with the down arrow in the band's colour; words bold 16 white, centred across the width, their bottom 11 over the band's bottom; dark band `#3D5060` on `#1A2530` in the recording | an opaque band over the list at its top padding, as tall as the row's visible share plus the overscroll; the header's "scrolled" stays 0 |
 | armed | `k > 0.85`, held 220 ms from 4 in (DA:4192-4220) | haptic; a circle of `chats_archivePullDownBackgroundActive` grows from the arrow over the band (230 ms), the arrow turns up (250 ms), "release" replaces "pull" (170 ms) | blue `#5DA1DD` in the dark recording | as the reference |
+| the pull's clock | the cell's bottom ≥ 4 past the padding top in `scrollVerticallyBy` | `startArchivePullingTime` set once (DA:4192-4195) and cleared only when the cell's bottom is under 4 (DA:4232-4234), never at a release or at the line: going back under 0.85 drops `canShowHiddenArchive` but not the clock, so past the line again arms at once | | one clock (`ChatListArchivePull`): started at 4 in, stopped under 4 (by the finger's `move` or the list's own `drift`), kept across a conceal |
+| quick pull (flick down and lift) | ACTION_UP | after `super.onTouchEvent` (which starts the fling), `diff < 0.85 × row` or `now − startArchivePullingTime < minPullingTime` (200 ms, PFD:39) sends the cell back with `smoothScrollBy(diff)`; else revealed, haptic and colour if not armed yet (DA:2243-2275). A flick under 200 ms from 4 in is sent back, however far it went | arm while dragging `> 220` (`minPullingTime + 20`, DA:4208-4209), release `≥ 200` | release reveals past the line at 200 ms (`releaseHold`), arms while dragging over 220 ms (`hold`, strict) |
+| quick pulls, one after another | a new ACTION_DOWN while the cell goes back | the touch stops the `smoothScrollBy`; the cell is still ≥ 4 in, so the clock from the first pull runs on: the second flick arms (and reveals) as soon as it passes 0.85, its time added to the first's | | as the reference: the conceal keeps the clock while the row is in view; the settle's moves `drift` it, so it stops only once the row is under 4 |
+| fling after the lift | momentum toward the top | `!isDragging` in `scrollVerticallyBy` caps `dy` at the hidden cell (DA:4120-4140): momentum never moves the cell into view, never arms; the pull branch (DA:4142) needs `isDragging` | | a fling never pulls: it stops under the row (or under the header's collapse, see the band's table) |
 | released armed | finger up | `smoothScrollBy` to the cell's top (ease out quint), the overscroll back in `max(100, 350 − 120 o / 72)` ms, `disableActionBarScrolling` (the header frozen), state SHOWED, the cell's out animation (DA:2243-2296) | | settle to 0 over the same timing, the header frozen; the settle survives a change of the list's size during it (see below) |
 | released under the line | finger up | `smoothScrollBy(diff)` hides the cell, header frozen, state HIDDEN | | settle back to the row's height |
 | shown, scrolled away | the cell's bottom under 4 past the padding top | state HIDDEN, nothing animates (DA:4232-4246) | | conceal at offset ≥ the row's height, never during the pull's own settle |
@@ -372,8 +376,10 @@ Causes and fixes of the four faults:
 
 Diagnostics: the pull emits under the `chatList` category (ADR 050
 amendment 2026-12-12) with `ChatListArchivePullOp`: `pullArmed` /
-`pullDisarmed` (shown, row height), `pullReleased` (outcome, offset),
-`pullSettled` (offset, row state), `rowState` (from, to, why). Offsets in
+`pullDisarmed` (shown, row height), `pullReleased` (outcome, offset,
+shown, `heldMs`: the clock at the lift), `pullSettled` (offset, row
+state), `rowState` (from, to, why), `offsetCorrected` (from, to, what the
+header last heard). Offsets in
 logical pixels; no chat content.
 
 Deviations: the header's band starts to collapse only once a shown row
@@ -381,6 +387,43 @@ has scrolled away (the reference counts every pixel); the release's "out"
 stays a 250 ms fade, not the circle closing onto the avatar; the help
 sheet has no stories section and no "tap to change" link (no archive
 settings page here).
+
+#### The search band and the list's room (device fix, 2026-12-13)
+
+A second device run showed: quick pulls never opening the archive (the
+clock rows above), and, with the archive pinned and chats archived one by
+one from the bottom, the band collapsed over rows back at the list's top
+(a gap of up to 48 under the tabs, which stayed), and with 9–10 chats a
+few pixels of the field left under the bar with the list at its end.
+
+The reference (DA, DAd = `Adapters/DialogsAdapter.java`):
+
+| State | Trigger | Reference | Here |
+| --- | --- | --- | --- |
+| any | the list moves (drag, fling, a size change) | the band does not follow scroll deltas any more (`applyScrollY = false`, DA:4491); each draw reads the first row under a hidden archive (position 1, else 0) and sets the band to `clamp(paddingTop − row.y, 0, 48)`, fully collapsed when that row is not laid out (DA:956-1002): the band always agrees with the rows | `onScrolled` reports `offset − top` (top: the hidden or shown row's height, else 0) on every move, and now also after the frame when the list's new size corrected the offset (`offsetCorrected`) |
+| slow drag up / down | drag | the band follows pixel for pixel, 0..48 | as the reference |
+| released half collapsed | finger up at rest | stays: no snap on idle (`onScrollStateChanged` IDLE snaps nothing, DA:4392-4418) | as the reference |
+| fling down | momentum | the band collapses with the rows | as the reference |
+| fling toward the top, hidden archive | momentum (`!isDragging`) | capped at `pTop − row.top − 48` (DA:4120-4134): the fling stops with the first chat 48 over the padding top, the band collapsed; a drag then opens the band, then pulls | stops `collapseExtent` under the hidden row (`ChatListArchivePhysics`) |
+| fling toward the top from inside the band, hidden archive | momentum | the cap is negative: the list is pushed back down to the band collapsed in one frame | deviation: it stops under the row, the band open (no jump) |
+| fling toward the top, pinned or no archive | momentum | no cap: to the top, the band opens with the rows | as the reference |
+| scroll to the top (tab tap) | `scroller` running | the cap adds the 48 back (DA:4135-4137): to the first chat's top, the band open | `scrollToTop` runs to the top (the physics' `toTop` lifts the stop) |
+| list shorter than the screen | any | the last item (`LastEmptyView`, DAd:1498-1592) fills so the content is at least the screen + 48 (the band, part of the list's top padding, DA:2065-2088) + the archive cell's height when there is an archive, pinned or hidden: a short list can always scroll the band (and the archive cell) away | the room under the rows: viewport + `collapseExtent` + the archive row's height while it is in the list; it was only the hidden row's height, and none with a pinned row |
+| rows go from under a scrolled list | archive / delete | the band follows the first row at the next draw | the platform keeps the offset in range by a silent correction (`RangeMaintainingScrollPhysics`, `correctPixels`), which told no listener: the header kept its last value over rows back at the top. The scroll position now notifies after the frame on any correction |
+
+Causes: (1) the header heard the offset only from scroll notifications, and
+the in-range correction of a shrinking list is silent; (2) the room under
+a short list was kept for a hidden row only, so a pinned archive with few
+chats could not scroll the band away, and a list a little longer than the
+screen stopped a few pixels short of the band's 48 (the sliver under the
+bar).
+
+Other things seen in the recording: rows scrolling under the tabs show in
+the 6.666 margin between the bar and the tabs' pill (the reference's list
+draws there too, under its tabs frame); the bar's search cell fades over
+350 ms as the band comes back, briefly beside the field (as the
+reference's `animatorSearchButtonVisible`); no fault seen in the Undo
+bulletins over the rows.
 
 ### Swipe wiring (L7)
 

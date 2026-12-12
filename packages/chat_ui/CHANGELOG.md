@@ -2,6 +2,10 @@
 
 ## [Unreleased]
 
+- `ChatListView.collapseExtent`: how far the host's header collapses with the rows. A list shorter than the screen keeps room to scroll that far past its top (plus the archive row's height while that row is in the list, pinned or hidden), so a search band always collapses whole; it used to stop a few pixels short, or not collapse at all. A fling toward the top over a hidden archive row stops with the header collapsed; a drag opens it, then pulls; a scroll to the top runs to the top.
+- `ChatListView.onScrolled` hears an offset the list's new size corrected (rows went from under a scrolled list): the header no longer stays collapsed over rows back at the top, leaving a gap. The `offsetCorrected` diagnostics op logs it; `pullReleased` carries `shown` and `heldMs`.
+- The archive pull keeps its clock across quick pulls that catch the row on its way back, and the band's release needs 200 ms (see `ChatListArchivePull`).
+
 - `ChatReadGate`: a change made while the frame builds (the route back on top) notifies after that frame, so the read it moves can update other screens; it threw "setState during build" in the chat list and the read was lost.
 
 - The archive pull, fixed against a device run: a hidden or pulled-in
