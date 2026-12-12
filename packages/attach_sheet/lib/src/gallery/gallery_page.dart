@@ -7,6 +7,7 @@ import 'package:attach_sheet/src/debug/attach_log.dart';
 import 'package:attach_sheet/src/files/attach_library_labels.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
 import 'package:attach_sheet/src/gallery/attach_picker_selection.dart';
+import 'package:attach_sheet/src/gallery/gallery_access_state.dart';
 import 'package:attach_sheet/src/gallery/gallery_captures.dart';
 import 'package:attach_sheet/src/gallery/gallery_fast_scroll.dart';
 import 'package:attach_sheet/src/gallery/gallery_shot_save.dart';
@@ -26,6 +27,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show RichText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Theme;
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:mpx_capture/mpx_capture.dart';
@@ -353,6 +355,7 @@ class _GalleryViewState extends State<GalleryView> {
   @override
   void initState() {
     super.initState();
+    widget.library.access.addListener(_accessChanged);
     widget.panel.hostSelectionPreview(present: true);
     if (widget.camera case final camera? when _kinds != null) {
       unawaited(_openCamera(camera));
@@ -383,8 +386,27 @@ class _GalleryViewState extends State<GalleryView> {
     }
   }
 
+  // The library's access, as the page last drew it.
+  late LibraryAccess _access = widget.library.access.value;
+
+  // Access moves on the platform's answer, which may come while the
+  // picker builds (its first show asks): the page follows after the frame.
+  void _accessChanged() {
+    void follow() {
+      if (mounted) setState(() => _access = widget.library.access.value);
+    }
+
+    if (SchedulerBinding.instance.schedulerPhase ==
+        SchedulerPhase.persistentCallbacks) {
+      SchedulerBinding.instance.addPostFrameCallback((_) => follow());
+    } else {
+      follow();
+    }
+  }
+
   @override
   void dispose() {
+    widget.library.access.removeListener(_accessChanged);
     _$previewController?.dispose();
     _$switcher.dispose();
     _restFocus.dispose();
@@ -1042,13 +1064,48 @@ class _GalleryViewState extends State<GalleryView> {
       chromeOverGrid: EdgeInsets.only(top: _pinnedOverGrid),
       active: active,
     );
-    return switch (widget.active) {
+    Widget shown() => switch (widget.active) {
       final active? => ValueListenableBuilder<bool>(
         valueListenable: active,
         builder: (context, shown, _) => picker(active: shown && !previewing),
       ),
       null => picker(active: !previewing),
     };
+    // A library the page cannot read shows the page's own state, laid out
+    // where the sheet at rest shows it and scrolling with the sheet; the
+    // picker comes back once access does.
+    return switch (_access) {
+      LibraryAccess.denied when _mediaAllowed => GalleryAccessState.denied(
+        key: const ValueKey('attach-gallery-denied-access'),
+        title: strings.libraryDeniedTitle,
+        text: strings.libraryNoAccess,
+        access: android
+            ? strings.libraryAllowAccess
+            : strings.libraryOpenSettings,
+        onAccess: android ? _requestAccess : widget.library.openSettings,
+        camera: strings.libraryCamera,
+        onCamera: camera == null ? null : () => unawaited(_systemCamera()),
+        cameraTile: !android,
+        controller: controller,
+      ),
+      LibraryAccess.restricted when _mediaAllowed =>
+        GalleryAccessState.restricted(
+          key: const ValueKey('attach-gallery-restricted-access'),
+          text: strings.libraryRestricted,
+          controller: controller,
+        ),
+      _ => shown(),
+    };
+  }
+
+  // The system prompt where the platform still shows it; a library still
+  // denied after it opens the app's settings, where access is granted.
+  Future<void> _requestAccess() async {
+    final library = widget.library;
+    await library.requestAccess();
+    if (library.access.value == LibraryAccess.denied) {
+      await library.openSettings();
+    }
   }
 }
 

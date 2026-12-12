@@ -432,86 +432,102 @@ class _AttachSendButtonState extends State<AttachSendButton>
     return Semantics(
       button: true,
       label: strings.sendAction,
+      // The long press and the secondary click open the send menu; the
+      // press itself shows the chrome's ink and sends on a tap.
       child: GestureDetector(
-        key: const ValueKey('attach-send'),
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          widget.beforeSend?.call();
-          widget.controller.send();
-        },
         onLongPress: _openMenu,
         onSecondaryTap: _openMenu,
-        child: SizedBox(
-          width: size,
-          height: size,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Positioned.fill(
-                child: DecoratedBox(
-                  decoration: BoxDecoration(
-                    color: palette.accent,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    Icons.arrow_upward_rounded,
-                    color: palette.onAccent,
-                    size: size * 0.5,
-                  ),
-                ),
-              ),
-              // The count sits on the button's top-start corner, its top on
-              // the button's top, its centre on the button's start edge. It
-              // stays while it rolls away to nothing.
-              PositionedDirectional(
-                start: 0,
-                top: 0,
-                child: FractionalTranslation(
-                  translation: Offset(
-                    Directionality.of(context) == TextDirection.rtl
-                        ? 0.5
-                        : -0.5,
-                    0,
-                  ),
-                  child: AnimatedBuilder(
-                    animation: Listenable.merge([_$bounce, _$roll]),
-                    builder: (context, _) {
-                      // Eased by its own animation (ease out quint).
-                      final t = _$roll.value;
-                      final old = _from == 0 ? '' : '$_from';
-                      final text = _count == 0 ? '' : '$_count';
-                      // Shown while either end has text, scaled by it.
-                      final shown =
-                          (old.isEmpty ? 0.0 : 1 - t) +
-                          (text.isEmpty ? 0.0 : t);
-                      if (shown <= 0 || !widget.showsCount) {
-                        return const SizedBox.shrink();
-                      }
-                      final badge = AttachCountBadge(from: old, to: text, t: t);
-                      return Transform.scale(
-                        key: const ValueKey('attach-send-bounce'),
-                        scale: _$bounce.value * shown,
-                        // Where the policy opens the preview from the
-                        // count, a tap on it opens the selected-items
-                        // preview (and closes it), not a send.
-                        child:
-                            widget.controller.policy.selectionHeader.opensFrom(
-                                  AttachPreviewEntry.sendCount,
-                                ) &&
-                                widget.controller.header.previewHosted
-                            ? GestureDetector(
-                                key: const ValueKey('attach-send-count-tap'),
-                                behavior: HitTestBehavior.opaque,
-                                onTap: widget.controller.header.togglePreview,
-                                child: badge,
-                              )
-                            : badge,
-                      );
-                    },
+        child: ChromeInk(
+          key: const ValueKey('attach-send'),
+          color: ChromeButtonInks.pressOnAccentOf(palette),
+          hoverColor: ChromeButtonInks.hoverOnAccentOf(palette),
+          circleRadius: size / 2,
+          onTap: () {
+            widget.beforeSend?.call();
+            widget.controller.send();
+          },
+          child: SizedBox(
+            width: size,
+            height: size,
+            child: Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Positioned.fill(
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      color: palette.accent,
+                      shape: BoxShape.circle,
+                    ),
+                    child: Icon(
+                      Icons.arrow_upward_rounded,
+                      color: palette.onAccent,
+                      size: size * 0.5,
+                    ),
                   ),
                 ),
-              ),
-            ],
+                // The count sits on the button's top-start corner, its top on
+                // the button's top, its centre on the button's start edge. It
+                // stays while it rolls away to nothing.
+                PositionedDirectional(
+                  start: 0,
+                  top: 0,
+                  child: FractionalTranslation(
+                    translation: Offset(
+                      Directionality.of(context) == TextDirection.rtl
+                          ? 0.5
+                          : -0.5,
+                      0,
+                    ),
+                    child: AnimatedBuilder(
+                      animation: Listenable.merge([_$bounce, _$roll]),
+                      builder: (context, _) {
+                        // Eased by its own animation (ease out quint).
+                        final t = _$roll.value;
+                        final old = _from == 0 ? '' : '$_from';
+                        final text = _count == 0 ? '' : '$_count';
+                        // Shown while either end has text, scaled by it.
+                        final shown =
+                            (old.isEmpty ? 0.0 : 1 - t) +
+                            (text.isEmpty ? 0.0 : t);
+                        if (shown <= 0 || !widget.showsCount) {
+                          return const SizedBox.shrink();
+                        }
+                        final badge = AttachCountBadge(
+                          from: old,
+                          to: text,
+                          t: t,
+                        );
+                        return Transform.scale(
+                          key: const ValueKey('attach-send-bounce'),
+                          scale: _$bounce.value * shown,
+                          // Where the policy opens the preview from the
+                          // count, a tap on it opens the selected-items
+                          // preview (and closes it), not a send.
+                          child:
+                              widget.controller.policy.selectionHeader
+                                      .opensFrom(
+                                        AttachPreviewEntry.sendCount,
+                                      ) &&
+                                  widget.controller.header.previewHosted
+                              ? ChromeInk(
+                                  key: const ValueKey('attach-send-count-tap'),
+                                  color: ChromeButtonInks.pressOnAccentOf(
+                                    palette,
+                                  ),
+                                  borderRadius: BorderRadius.circular(
+                                    AttachCountBadge.diameter,
+                                  ),
+                                  onTap: widget.controller.header.togglePreview,
+                                  child: badge,
+                                )
+                              : badge,
+                        );
+                      },
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -659,9 +675,11 @@ class AttachOverflowButton extends StatelessWidget {
     return Semantics(
       button: true,
       label: strings.moreOptions,
-      child: GestureDetector(
+      child: ChromeInk(
         key: const ValueKey('attach-overflow'),
-        behavior: HitTestBehavior.opaque,
+        color: ChromeButtonInks.pressOf(palette),
+        hoverColor: ChromeButtonInks.hoverOf(palette),
+        circleRadius: 20,
         onTap: () {
           final box = context.findRenderObject()! as RenderBox;
           final anchor = box.localToGlobal(Offset.zero) & box.size;

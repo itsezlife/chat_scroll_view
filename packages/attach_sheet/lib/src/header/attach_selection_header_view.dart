@@ -458,9 +458,11 @@ class AttachPinnedBar extends StatelessWidget {
             Semantics(
               button: true,
               label: strings.closeSheet,
-              child: GestureDetector(
+              child: ChromeInk(
                 key: const ValueKey('attach-pinned-close'),
-                behavior: HitTestBehavior.opaque,
+                color: ChromeButtonInks.pressOf(palette),
+                hoverColor: ChromeButtonInks.hoverOf(palette),
+                circleRadius: 20,
                 onTap: onClose,
                 child: SizedBox(
                   width: 54,

@@ -183,6 +183,8 @@ void main() {
     final header = find.byKey(const ValueKey('attach-selection-header'));
     expect(find.descendant(of: pinnedBar, matching: overflow), findsOneWidget);
     expect(find.descendant(of: header, matching: overflow), findsOneWidget);
+    // It presses with the chrome's ink.
+    expect(tester.widget(overflow.first), isA<ChromeInk>());
     // Nothing selected: the header's is not there to tap.
     expect(
       find.descendant(of: header, matching: overflow).hitTestable(),
@@ -196,25 +198,161 @@ void main() {
     );
   });
 
-  testWidgets('without access the page offers it; denied opens settings', (
-    tester,
-  ) async {
-    final denied = FakeMediaLibrary(access: LibraryAccess.denied);
-    addTearDown(denied.dispose);
-    await open(tester, source: denied);
-    expect(find.text('Access to media'), findsOneWidget);
-    // The page is laid out at the sheet's full height: at its top the
-    // button is clear of the tab bar.
-    unawaited(
-      AttachSheetController.of(
-        tester.element(find.text('Access to media')),
-      ).expand(),
-    );
-    await tester.pumpAndSettle();
+  group('without access', () {
+    final allow = find.byKey(const ValueKey('attach-gallery-allow-access'));
+    final openCamera = find.byKey(const ValueKey('attach-gallery-open-camera'));
+    final bar = find.byKey(const ValueKey('attach-sheet-bar'));
+    final state = find.byKey(const ValueKey('attach-gallery-access'));
+    final title = find.text('Access to media');
 
-    await tester.tap(find.byKey(const ValueKey('mpx-denied-access')));
-    await tester.pump();
-    expect(denied.openSettingsCalls, 1);
+    GalleryCamera camera() => GalleryCamera(
+      sessions: FakeCameraSessions(),
+      outputDirectory: '/tmp',
+      cache: CaptureCache(store: MemoryBytesCache()),
+    );
+
+    Future<(PagesRig, FakeMediaLibrary)> deniedOpen(
+      WidgetTester tester, {
+      Size size = const Size(400, 800),
+      double textScale = 1,
+      LibraryAccess access = LibraryAccess.denied,
+      AttachSheetPolicy policy = const AttachSheetPolicy.android(),
+    }) async {
+      final denied = FakeMediaLibrary(access: access);
+      addTearDown(denied.dispose);
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final rig = await open(
+        tester,
+        source: denied,
+        size: size,
+        policy: policy,
+        camera: camera(),
+      );
+      return (rig, denied);
+    }
+
+    // [target] stands whole on the screen above the tab bar, and takes a
+    // tap there.
+    void expectClearOfBar(WidgetTester tester, Finder target) {
+      final rect = tester.getRect(target);
+      expect(rect.top, greaterThanOrEqualTo(0));
+      expect(rect.bottom, lessThanOrEqualTo(tester.getRect(bar).top));
+      expect(target.hitTestable(), findsOneWidget);
+    }
+
+    testWidgets('the state stands at the top of the sheet at rest: its '
+        'title, text and buttons clear of the tab bar', (tester) async {
+      await deniedOpen(tester);
+      expect(AttachSheetController.of(tester.element(state)).isExpanded, false);
+      expectClearOfBar(tester, title);
+      expectClearOfBar(tester, allow);
+      expectClearOfBar(tester, openCamera);
+      expectChromeText(tester, within: state);
+    });
+
+    testWidgets('the access button asks for access, then opens the settings '
+        'while still denied', (tester) async {
+      final (_, denied) = await deniedOpen(tester);
+      await tester.tap(allow);
+      await tester.pumpAndSettle();
+      expect(denied.requestAccessCalls, 1);
+      expect(denied.openSettingsCalls, 1);
+    });
+
+    testWidgets('access granted shows the grid', (tester) async {
+      final (_, denied) = await deniedOpen(tester);
+      denied.setAccess(LibraryAccess.full);
+      await tester.pumpAndSettle();
+      expect(state, findsNothing);
+      expect(find.byType(LibraryPicker), findsOneWidget);
+    });
+
+    testWidgets('the buttons share the widest width and press with the '
+        "chrome's ink", (tester) async {
+      await deniedOpen(tester);
+      expect(tester.getSize(allow).width, tester.getSize(openCamera).width);
+      for (final button in [allow, openCamera]) {
+        expect(
+          find.descendant(of: button, matching: find.byType(ChromeInk)),
+          findsOneWidget,
+        );
+      }
+    });
+
+    for (final (name, size, scale) in [
+      ('a short screen', const Size(360, 480), 1.0),
+      ('large text', const Size(400, 800), 2.0),
+      ('a short screen and large text', const Size(360, 480), 2.0),
+    ]) {
+      testWidgets('on $name a drag on the state brings the buttons clear of '
+          'the tab bar, and they tap', (tester) async {
+        final (_, denied) = await deniedOpen(
+          tester,
+          size: size,
+          textScale: scale,
+        );
+        for (var i = 0; i < 12; i++) {
+          if (tester.getRect(openCamera).bottom <= tester.getRect(bar).top) {
+            break;
+          }
+          await tester.dragFrom(tester.getCenter(state), const Offset(0, -80));
+          await tester.pumpAndSettle();
+        }
+        expectClearOfBar(tester, allow);
+        expectClearOfBar(tester, openCamera);
+        await tester.tap(allow);
+        await tester.pumpAndSettle();
+        expect(denied.requestAccessCalls, 1);
+      });
+    }
+
+    testWidgets('a drag up on the state raises the sheet, as on the grid', (
+      tester,
+    ) async {
+      await deniedOpen(tester);
+      final controller = AttachSheetController.of(tester.element(state));
+      final rest = controller.top.value;
+      await tester.drag(title, const Offset(0, -100));
+      await tester.pumpAndSettle();
+      expect(controller.top.value, lessThan(rest));
+    });
+
+    testWidgets('a pull down on the state closes the sheet', (tester) async {
+      final (rig, _) = await deniedOpen(tester);
+      await tester.drag(title, const Offset(0, 300));
+      await tester.pumpAndSettle();
+      expect(rig.outcome, const AttachOutcome.cancelled());
+      expect(state, findsNothing);
+    });
+
+    testWidgets('a restricted library shows its text at the top, clear of '
+        'the tab bar, with no buttons', (tester) async {
+      await deniedOpen(tester, access: LibraryAccess.restricted);
+      expectClearOfBar(
+        tester,
+        find.byKey(const ValueKey('attach-gallery-access-text')),
+      );
+      expect(allow, findsNothing);
+      expect(openCamera, findsNothing);
+      expectChromeText(tester, within: state);
+    });
+
+    testWidgets('on iOS the button opens the settings, and the camera is a '
+        'tile that presses with ink', (tester) async {
+      final (_, denied) = await deniedOpen(
+        tester,
+        policy: const AttachSheetPolicy.ios(),
+      );
+      final tile = find.byKey(const ValueKey('attach-gallery-camera-tile'));
+      expect(tester.widget(tile), isA<ChromeInk>());
+      expect(openCamera, findsNothing);
+      expectClearOfBar(tester, allow);
+      await tester.tap(allow);
+      await tester.pumpAndSettle();
+      expect(denied.requestAccessCalls, 0);
+      expect(denied.openSettingsCalls, 1);
+    });
   });
 
   testWidgets('a library not yet asked is asked on open', (tester) async {

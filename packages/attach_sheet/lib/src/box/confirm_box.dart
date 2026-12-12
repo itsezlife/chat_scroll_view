@@ -348,9 +348,11 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
           ),
         ),
         if (_style.options == ConfirmBoxOptions.moreMenu)
-          GestureDetector(
+          ChromeInk(
             key: const ValueKey('confirm-box-more'),
-            behavior: HitTestBehavior.opaque,
+            color: ChromeButtonInks.pressOf(palette),
+            hoverColor: ChromeButtonInks.hoverOf(palette),
+            circleRadius: 20,
             onTap: () => _openMore(strings),
             child: Padding(
               padding: const EdgeInsets.all(8),
@@ -493,8 +495,10 @@ class _Check extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Semantics(
     checked: value,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
+    child: ChromeInk(
+      color: ChromeButtonInks.pressOf(palette),
+      hoverColor: ChromeButtonInks.hoverOf(palette),
+      borderRadius: BorderRadius.circular(4),
       onTap: () => onChanged(!value),
       child: Padding(
         padding: const EdgeInsets.symmetric(vertical: 6),
@@ -540,8 +544,10 @@ class _TextButton extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
+  Widget build(BuildContext context) => ChromeInk(
+    color: ChromeButtonInks.pressOf(palette),
+    hoverColor: ChromeButtonInks.hoverOf(palette),
+    borderRadius: BorderRadius.circular(4),
     onTap: onTap,
     child: Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 20, 14),
@@ -923,8 +929,10 @@ class _PillButton extends StatelessWidget {
   static const double width = 24;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
+  Widget build(BuildContext context) => ChromeInk(
+    color: const Color(0x33FFFFFF),
+    hoverColor: const Color(0x1FFFFFFF),
+    borderRadius: BorderRadius.circular(13),
     onTap: onTap,
     child: SizedBox(
       width: width,

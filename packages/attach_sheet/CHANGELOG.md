@@ -6,6 +6,24 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (the Gallery page's states)
+
+- The Gallery page draws its own state while the device library cannot be
+  read (denied: title, text, the access button and the camera button;
+  restricted: the text), in place of the library picker's centred one. The
+  content stands at the page's top, where the sheet at rest shows it, not
+  in the middle of the page's full height (under the tab bar); it scrolls
+  on the page's controller with the bar's height as bottom room, so a drag
+  on it raises, lowers or closes the sheet and content taller than the
+  sheet shows (a short screen, large text) scrolls up clear of the bar. The
+  buttons are 44 high pills of one width (the widest label's, 40 at either
+  side), the access button filled; on iOS the access button opens the
+  settings and the camera is a tile at the top-start corner. A burst of
+  taps on the access button asks once while the request is open.
+- Every tappable of the sheet's own presses with the chrome's ink: the send
+  button and its count, the overflow button, the pinned bar's close, and
+  the confirm box's buttons, check rows and item pills.
+
 ### Fixed (the confirm box)
 
 - `ConfirmBox.show` opens nothing when every file was refused. Before, an
