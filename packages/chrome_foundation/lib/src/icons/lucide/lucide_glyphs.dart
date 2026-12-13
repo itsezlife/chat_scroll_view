@@ -51,6 +51,11 @@ abstract final class LucideGlyphs {
     'M17 3C18.105 3 19 3.895 19 5L19 20C19 20.356 18.81 20.686 18.502 20.865C18.194 21.043 17.813 21.045 17.504 20.868L12.992 18.29C12.377 17.939 11.623 17.939 11.008 18.29L6.496 20.868C6.187 21.045 5.806 21.043 5.498 20.865C5.19 20.686 5 20.356 5 20L5 5C5 3.895 5.895 3 7 3Z',
   );
 
+  /// Lucide `camera`.
+  static const ChromeStrokeGlyph camera = ChromeStrokeGlyph.pathData(
+    'M13.997 4C14.732 4 15.408 4.403 15.757 5.05L16.243 5.95C16.592 6.597 17.268 7 18.003 7L20 7C21.105 7 22 7.895 22 9L22 18C22 19.105 21.105 20 20 20L4 20C2.895 20 2 19.105 2 18L2 9C2 7.895 2.895 7 4 7L5.997 7C6.731 7 7.406 6.598 7.756 5.952L8.245 5.048C8.595 4.402 9.27 4 10.004 4ZM15 13C15 14.657 13.657 16 12 16C10.343 16 9 14.657 9 13C9 11.343 10.343 10 12 10C13.657 10 15 11.343 15 13Z',
+  );
+
   /// Lucide `check`.
   static const ChromeStrokeGlyph check = ChromeStrokeGlyph.pathData(
     'M20 6L9 17L4 12',
@@ -59,6 +64,16 @@ abstract final class LucideGlyphs {
   /// Lucide `check-check`.
   static const ChromeStrokeGlyph checkCheck = ChromeStrokeGlyph.pathData(
     'M18 6L7 17L2 12M22 10L14.5 17.5L13 16',
+  );
+
+  /// Lucide `chevron-left`.
+  static const ChromeStrokeGlyph chevronLeft = ChromeStrokeGlyph.pathData(
+    'M15 18L9 12L15 6',
+  );
+
+  /// Lucide `chevron-right`.
+  static const ChromeStrokeGlyph chevronRight = ChromeStrokeGlyph.pathData(
+    'M9 18L15 12L9 6',
   );
 
   /// Lucide `circle`.
@@ -104,6 +119,16 @@ abstract final class LucideGlyphs {
   /// Lucide `ellipsis-vertical`.
   static const ChromeStrokeGlyph ellipsisVertical = ChromeStrokeGlyph.pathData(
     'M13 12C13 12.552 12.552 13 12 13C11.448 13 11 12.552 11 12C11 11.448 11.448 11 12 11C12.552 11 13 11.448 13 12ZM13 5C13 5.552 12.552 6 12 6C11.448 6 11 5.552 11 5C11 4.448 11.448 4 12 4C12.552 4 13 4.448 13 5ZM13 19C13 19.552 12.552 20 12 20C11.448 20 11 19.552 11 19C11 18.448 11.448 18 12 18C12.552 18 13 18.448 13 19Z',
+  );
+
+  /// Lucide `file`.
+  static const ChromeStrokeGlyph file = ChromeStrokeGlyph.pathData(
+    'M6 22C4.895 22 4 21.105 4 20L4 4C4 2.895 4.895 2 6 2L14 2C14.639 1.999 15.253 2.253 15.704 2.706L19.292 6.294C19.746 6.745 20.001 7.36 20 8L20 20C20 21.105 19.105 22 18 22ZM14 2L14 7C14 7.552 14.448 8 15 8L20 8',
+  );
+
+  /// Lucide `film`.
+  static const ChromeStrokeGlyph film = ChromeStrokeGlyph.pathData(
+    'M5 3L19 3C20.105 3 21 3.895 21 5L21 19C21 20.105 20.105 21 19 21L5 21C3.895 21 3 20.105 3 19L3 5C3 3.895 3.895 3 5 3ZM7 3L7 21M3 7.5L7 7.5M3 12L21 12M3 16.5L7 16.5M17 3L17 21M17 7.5L21 7.5M17 16.5L21 16.5',
   );
 
   /// Lucide `folder-open`.
@@ -182,6 +207,11 @@ abstract final class LucideGlyphs {
     'M14 10L21 3M20 10L14 10L14 4M3 21L10 14M4 14L10 14L10 20',
   );
 
+  /// Lucide `music`.
+  static const ChromeStrokeGlyph music = ChromeStrokeGlyph.pathData(
+    'M21 16L21 3C21 2.685 20.852 2.389 20.6 2.2C20.348 2.011 20.022 1.952 19.72 2.04L9.72 4.957C9.293 5.081 9 5.473 9 5.917L9 19M21 16C21 17.657 19.657 19 18 19C16.343 19 15 17.657 15 16C15 14.343 16.343 13 18 13C19.657 13 21 14.343 21 16ZM9 19C9 20.657 7.657 22 6 22C4.343 22 3 20.657 3 19C3 17.343 4.343 16 6 16C7.657 16 9 17.343 9 19Z',
+  );
+
   /// Lucide `paperclip`.
   static const ChromeStrokeGlyph paperclip = ChromeStrokeGlyph.pathData(
     'M16 6L7.586 14.586C6.805 15.367 6.805 16.634 7.586 17.415C8.367 18.196 9.634 18.196 10.415 17.415L18.829 8.829C20.391 7.267 20.391 4.734 18.829 3.172C17.267 1.61 14.734 1.61 13.172 3.172L4.793 11.723C3.257 13.235 2.649 15.454 3.201 17.537C3.753 19.621 5.38 21.248 7.464 21.8C9.547 22.352 11.766 21.744 13.278 20.208L21.657 11.657',
@@ -255,6 +285,11 @@ abstract final class LucideGlyphs {
   /// Lucide `smile`.
   static const ChromeStrokeGlyph smile = ChromeStrokeGlyph.pathData(
     'M15 10L15 9M16.472 15C15.334 16.272 13.708 16.999 12.001 16.999C10.293 16.999 8.667 16.272 7.529 15M9 10L9 9M22 12C22 17.523 17.523 22 12 22C6.477 22 2 17.523 2 12C2 6.477 6.477 2 12 2C17.523 2 22 6.477 22 12Z',
+  );
+
+  /// Lucide `sparkles`.
+  static const ChromeStrokeGlyph sparkles = ChromeStrokeGlyph.pathData(
+    'M11.017 2.814C11.105 2.341 11.519 1.998 12 1.998C12.481 1.998 12.895 2.341 12.983 2.814L14.034 8.372C14.187 9.181 14.819 9.813 15.628 9.966L21.186 11.017C21.659 11.105 22.002 11.519 22.002 12C22.002 12.481 21.659 12.895 21.186 12.983L15.628 14.034C14.819 14.187 14.187 14.819 14.034 15.628L12.983 21.186C12.895 21.659 12.481 22.002 12 22.002C11.519 22.002 11.105 21.659 11.017 21.186L9.966 15.628C9.813 14.819 9.181 14.187 8.372 14.034L2.814 12.983C2.341 12.895 1.998 12.481 1.998 12C1.998 11.519 2.341 11.105 2.814 11.017L8.372 9.966C9.181 9.813 9.813 9.181 9.966 8.372ZM20 2L20 6M22 4L18 4M6 20C6 21.105 5.105 22 4 22C2.895 22 2 21.105 2 20C2 18.895 2.895 18 4 18C5.105 18 6 18.895 6 20Z',
   );
 
   /// Lucide `star`.

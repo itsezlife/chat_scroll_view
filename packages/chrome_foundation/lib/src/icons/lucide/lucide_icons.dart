@@ -70,6 +70,13 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `camera`.
+  static const IconData camera = IconData(
+    0xe064,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `check`.
   static const IconData check = IconData(
     0xe06c,
@@ -80,6 +87,20 @@ abstract final class LucideIcons {
   /// Lucide `check-check`.
   static const IconData checkCheck = IconData(
     0xe38e,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `chevron-left`.
+  static const IconData chevronLeft = IconData(
+    0xe06e,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `chevron-right`.
+  static const IconData chevronRight = IconData(
+    0xe06f,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );
@@ -143,6 +164,20 @@ abstract final class LucideIcons {
   /// Lucide `ellipsis-vertical`.
   static const IconData ellipsisVertical = IconData(
     0xe0b7,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `file`.
+  static const IconData file = IconData(
+    0xe0c0,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `film`.
+  static const IconData film = IconData(
+    0xe0d0,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );
@@ -252,6 +287,13 @@ abstract final class LucideIcons {
     fontPackage: 'chrome_foundation',
   );
 
+  /// Lucide `music`.
+  static const IconData music = IconData(
+    0xe122,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
   /// Lucide `paperclip`.
   static const IconData paperclip = IconData(
     0xe12d,
@@ -353,6 +395,13 @@ abstract final class LucideIcons {
   /// Lucide `smile`.
   static const IconData smile = IconData(
     0xe164,
+    fontFamily: 'Lucide',
+    fontPackage: 'chrome_foundation',
+  );
+
+  /// Lucide `sparkles`.
+  static const IconData sparkles = IconData(
+    0xe412,
     fontFamily: 'Lucide',
     fontPackage: 'chrome_foundation',
   );

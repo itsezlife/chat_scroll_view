@@ -260,11 +260,14 @@ void main() {
       expect(denied.openSettingsCalls, 1);
     });
 
-    testWidgets('access granted shows the grid', (tester) async {
+    testWidgets('access granted shows the picker', (tester) async {
       final (_, denied) = await deniedOpen(tester);
       denied.setAccess(LibraryAccess.full);
       await tester.pumpAndSettle();
-      expect(state, findsNothing);
+      expect(
+        find.byKey(const ValueKey('attach-gallery-denied-access')),
+        findsNothing,
+      );
       expect(find.byType(LibraryPicker), findsOneWidget);
     });
 
@@ -353,6 +356,136 @@ void main() {
       expect(denied.requestAccessCalls, 0);
       expect(denied.openSettingsCalls, 1);
     });
+  });
+
+  group('an empty library', () {
+    final bar = find.byKey(const ValueKey('attach-sheet-bar'));
+    final state = find.byKey(const ValueKey('attach-gallery-access'));
+    final text = find.text('No photos or videos');
+    final tile = find.byKey(const ValueKey('attach-gallery-camera-tile'));
+
+    Future<PagesRig> emptyOpen(
+      WidgetTester tester, {
+      Size size = const Size(400, 800),
+      double textScale = 1,
+      bool withCamera = true,
+    }) async {
+      final empty = FakeMediaLibrary(assets: 0);
+      addTearDown(empty.dispose);
+      tester.platformDispatcher.textScaleFactorTestValue = textScale;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      return open(
+        tester,
+        source: empty,
+        size: size,
+        camera: withCamera
+            ? GalleryCamera(
+                sessions: FakeCameraSessions(),
+                outputDirectory: '/tmp',
+                cache: CaptureCache(store: MemoryBytesCache()),
+              )
+            : null,
+      );
+    }
+
+    testWidgets('the page draws it: its text centred in what the sheet at '
+        'rest shows, clear of the tab bar', (tester) async {
+      await emptyOpen(tester);
+      expect(state, findsOneWidget);
+      expect(AttachSheetController.of(tester.element(state)).isExpanded, false);
+      final rect = tester.getRect(text);
+      final barTop = tester.getRect(bar).top;
+      expect(rect.bottom, lessThanOrEqualTo(barTop));
+      expect(text.hitTestable(), findsOneWidget);
+      // Centred between the camera tile and the bar, give or take a
+      // pixel: not at the page's full height.
+      final above = rect.top - tester.getRect(tile).bottom;
+      final below = barTop - rect.bottom;
+      expect(above, greaterThan(0));
+      expect((above - below).abs(), lessThanOrEqualTo(48));
+      expectChromeText(tester, within: state);
+    });
+
+    testWidgets('the camera tile shows the camera icon and presses with '
+        "the chrome's ink", (tester) async {
+      await emptyOpen(tester);
+      expect(tester.widget(tile), isA<ChromeInk>());
+      expect(
+        find.descendant(
+          of: tile,
+          matching: find.byWidgetPredicate(
+            (w) => w is ChromeIcon && w.id == ChromeIconId.camera,
+          ),
+        ),
+        findsOneWidget,
+      );
+      final rect = tester.getRect(tile);
+      expect(rect.bottom, lessThanOrEqualTo(tester.getRect(bar).top));
+    });
+
+    testWidgets('without a camera there is no tile', (tester) async {
+      await emptyOpen(tester, withCamera: false);
+      expect(tile, findsNothing);
+      expect(text, findsOneWidget);
+    });
+
+    testWidgets('on a short screen with large text a drag brings the text '
+        'clear of the tab bar', (tester) async {
+      await emptyOpen(tester, size: const Size(360, 480), textScale: 2);
+      for (var i = 0; i < 12; i++) {
+        if (tester.getRect(text).bottom <= tester.getRect(bar).top) break;
+        await tester.dragFrom(tester.getCenter(state), const Offset(0, -80));
+        await tester.pumpAndSettle();
+      }
+      expect(
+        tester.getRect(text).bottom,
+        lessThanOrEqualTo(tester.getRect(bar).top),
+      );
+    });
+
+    testWidgets('a drag up on it raises the sheet, as on the grid', (
+      tester,
+    ) async {
+      await emptyOpen(tester);
+      final controller = AttachSheetController.of(tester.element(state));
+      final rest = controller.top.value;
+      await tester.drag(text, const Offset(0, -100));
+      await tester.pumpAndSettle();
+      expect(controller.top.value, lessThan(rest));
+    });
+
+    testWidgets('a pull down on it closes the sheet', (tester) async {
+      final rig = await emptyOpen(tester);
+      await tester.drag(text, const Offset(0, 300));
+      await tester.pumpAndSettle();
+      expect(rig.outcome, const AttachOutcome.cancelled());
+      expect(state, findsNothing);
+    });
+  });
+
+  testWidgets("the denied state's camera button shows the camera icon", (
+    tester,
+  ) async {
+    final denied = FakeMediaLibrary(access: LibraryAccess.denied);
+    addTearDown(denied.dispose);
+    await open(
+      tester,
+      source: denied,
+      camera: GalleryCamera(
+        sessions: FakeCameraSessions(),
+        outputDirectory: '/tmp',
+        cache: CaptureCache(store: MemoryBytesCache()),
+      ),
+    );
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('attach-gallery-open-camera')),
+        matching: find.byWidgetPredicate(
+          (w) => w is ChromeIcon && w.id == ChromeIconId.camera,
+        ),
+      ),
+      findsOneWidget,
+    );
   });
 
   testWidgets('a library not yet asked is asked on open', (tester) async {

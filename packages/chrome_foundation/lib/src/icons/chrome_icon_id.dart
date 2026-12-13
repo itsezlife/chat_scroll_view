@@ -195,6 +195,31 @@ extension type const ChromeIconId._(String value) {
   /// (a chat's in its list): a filled heart. A favourite is [favourite].
   static const ChromeIconId reaction = ChromeIconId('reaction');
 
+  /// A camera, such as a button that opens one.
+  static const ChromeIconId camera = ChromeIconId('camera');
+
+  /// A video, such as a video file's kind.
+  static const ChromeIconId video = ChromeIconId('video');
+
+  /// Audio, such as an audio file's kind.
+  static const ChromeIconId audio = ChromeIconId('audio');
+
+  /// A file, such as a document's kind.
+  static const ChromeIconId file = ChromeIconId('file');
+
+  /// Hide under a spoiler, such as media before it is sent.
+  static const ChromeIconId spoiler = ChromeIconId('spoiler');
+
+  /// On to what follows, such as a row that opens a further page: a
+  /// chevron pointing to the right. A right-to-left surface shows
+  /// [previous] in its place.
+  static const ChromeIconId next = ChromeIconId('next');
+
+  /// Back to what came before, such as a title that leaves a further page:
+  /// a chevron pointing to the left. A right-to-left surface shows [next]
+  /// in its place.
+  static const ChromeIconId previous = ChromeIconId('previous');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -257,6 +282,13 @@ extension type const ChromeIconId._(String value) {
     reorder,
     mention,
     reaction,
+    camera,
+    video,
+    audio,
+    file,
+    spoiler,
+    next,
+    previous,
   ];
 
   /// The stock ids painted as filled outlines rather than font glyphs:

@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (media and paging icons)
+
+- Stock icon ids `camera`, `video`, `audio`, `file`, `spoiler`, `next` and
+  `previous`, painted by the Lucide glyphs `camera`, `film`, `music`,
+  `file`, `sparkles`, `chevron-right` and `chevron-left`. The bundled font
+  is subset again with them, the stroke glyphs and font icons regenerated,
+  and the licence notice lists the ones from Feather.
+
 ### Added (attach file browser)
 
 - `AttachStrings.files` (required): `AttachFilesStrings`, the words of the

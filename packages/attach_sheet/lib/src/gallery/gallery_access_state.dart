@@ -1,16 +1,20 @@
 import 'dart:async';
+import 'dart:math' as math;
 
+import 'package:attach_sheet/src/sheet/attach_sheet.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
 /// The Gallery page while the device library cannot be read: denied (a
 /// title, a line of text, the access button and the camera button) or
-/// restricted by the system (the host's text alone).
+/// restricted by the system (the host's text alone); or while the album
+/// holds nothing (the text, under the camera tile).
 ///
 /// The content stands at the page's top, where the sheet at rest shows it,
 /// never centred in the page's full height (the sheet lays the page out at
-/// its full height and only moves it). It scrolls on [controller] (the
+/// its full height and only moves it). The empty album's text stands
+/// centred in the part the sheet at rest shows, above the bar. It scrolls on [controller] (the
 /// page's) with the bar's height as its bottom room, so a drag on it moves
 /// the sheet as a drag on the grid does (raise, pull down, close), and
 /// content taller than the sheet shows scrolls up clear of the bar.
@@ -30,7 +34,7 @@ class GalleryAccessState extends StatefulWidget {
     this.cameraTile = false,
     this.controller,
     super.key,
-  });
+  }) : centred = false;
 
   /// The restricted state: [text] alone.
   const GalleryAccessState.restricted({
@@ -42,7 +46,23 @@ class GalleryAccessState extends StatefulWidget {
        onAccess = null,
        camera = '',
        onCamera = null,
-       cameraTile = false;
+       cameraTile = false,
+       centred = false;
+
+  /// The empty album: [text] centred in what the sheet at rest shows and,
+  /// with [onCamera], the [camera] tile at the top-start corner, where the
+  /// grid's camera cell stands.
+  const GalleryAccessState.empty({
+    required this.text,
+    required this.camera,
+    this.onCamera,
+    this.controller,
+    super.key,
+  }) : title = null,
+       access = null,
+       onAccess = null,
+       cameraTile = true,
+       centred = true;
 
   /// The title; null in the restricted state.
   final String? title;
@@ -68,6 +88,10 @@ class GalleryAccessState extends StatefulWidget {
   /// The page's scroll controller.
   final ScrollController? controller;
 
+  /// Whether the text stands centred in the part of the page the sheet at
+  /// rest shows (the empty album), rather than at its top.
+  final bool centred;
+
   /// The room around the content: the page's gutters, and below the
   /// sheet's top (its grabber).
   static const EdgeInsets padding = EdgeInsets.fromLTRB(24, 36, 24, 24);
@@ -91,11 +115,17 @@ class GalleryAccessState extends StatefulWidget {
   /// The size of the camera tile.
   static const double tileSize = 120;
 
+  /// The camera's icon size, on the tile and on the button.
+  static const double cameraIconSize = 24;
+
   @override
   State<GalleryAccessState> createState() => _GalleryAccessStateState();
 }
 
 class _GalleryAccessStateState extends State<GalleryAccessState> {
+  // The camera tile's height with the room under it.
+  static const double _tileExtent = GalleryAccessState.tileSize + 24;
+
   // A request in flight: further taps on the access button do nothing
   // until it is answered.
   bool _asking = false;
@@ -143,14 +173,27 @@ class _GalleryAccessStateState extends State<GalleryAccessState> {
           onPressed: camera,
           padding: GalleryAccessState.buttonPadding,
           height: GalleryAccessState.buttonHeight,
-          child: Text(
-            widget.camera,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: base.copyWith(
-              color: palette.accent,
-              fontSize: GalleryAccessState.textSize,
-            ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              ChromeIcon(
+                ChromeIconId.camera,
+                size: GalleryAccessState.cameraIconSize,
+                color: palette.accent,
+              ),
+              const SizedBox(width: 8),
+              Flexible(
+                child: Text(
+                  widget.camera,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: base.copyWith(
+                    color: palette.accent,
+                    fontSize: GalleryAccessState.textSize,
+                  ),
+                ),
+              ),
+            ],
           ),
         ),
     ];
@@ -206,54 +249,105 @@ class _GalleryAccessStateState extends State<GalleryAccessState> {
       ],
     );
     final bottom = MediaQuery.paddingOf(context).bottom;
-    return ColoredBox(
-      color: ChromeThemeScope.attachOf(context).background,
-      child: SingleChildScrollView(
-        key: const ValueKey('attach-gallery-access'),
-        controller: widget.controller,
-        // Scrolls (and so moves the sheet) whether or not it overflows.
-        physics: const AlwaysScrollableScrollPhysics(),
-        padding: GalleryAccessState.padding + EdgeInsets.only(bottom: bottom),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            if (camera != null && widget.cameraTile)
-              Align(
-                alignment: AlignmentDirectional.topStart,
-                child: Padding(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  child: Semantics(
-                    button: true,
-                    label: widget.camera,
-                    excludeSemantics: true,
-                    child: ChromeInk(
-                      key: const ValueKey('attach-gallery-camera-tile'),
-                      color: ChromeButtonInks.pressOf(palette),
-                      hoverColor: ChromeButtonInks.hoverOf(palette),
+    final padding =
+        GalleryAccessState.padding + EdgeInsets.only(bottom: bottom);
+    // The sheet lays the page out at its top's height and moves it down to
+    // rest: at rest the page shows that much less of its height.
+    final hidden = switch (AttachSheetController.maybeOf(context)) {
+      final sheet? => math.max<double>(
+        0,
+        sheet.topOf(expanded: false) - sheet.topOf(expanded: true),
+      ),
+      null => 0.0,
+    };
+    final tile = camera != null && widget.cameraTile
+        ? Align(
+            alignment: AlignmentDirectional.topStart,
+            child: Padding(
+              padding: const EdgeInsets.only(
+                bottom: _tileExtent - GalleryAccessState.tileSize,
+              ),
+              child: Semantics(
+                button: true,
+                label: widget.camera,
+                excludeSemantics: true,
+                child: ChromeInk(
+                  key: const ValueKey('attach-gallery-camera-tile'),
+                  color: ChromeButtonInks.pressOf(palette),
+                  hoverColor: ChromeButtonInks.hoverOf(palette),
+                  borderRadius: BorderRadius.circular(8),
+                  onTap: camera,
+                  child: Container(
+                    width: GalleryAccessState.tileSize,
+                    height: GalleryAccessState.tileSize,
+                    alignment: Alignment.center,
+                    decoration: BoxDecoration(
+                      color: palette.surfaceDim,
                       borderRadius: BorderRadius.circular(8),
-                      onTap: camera,
-                      child: Container(
-                        width: GalleryAccessState.tileSize,
-                        height: GalleryAccessState.tileSize,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: palette.surfaceDim,
-                          borderRadius: BorderRadius.circular(8),
+                    ),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        ChromeIcon(
+                          ChromeIconId.camera,
+                          size: GalleryAccessState.cameraIconSize,
+                          color: palette.onSurface,
                         ),
-                        child: Text(
+                        const SizedBox(height: 6),
+                        Text(
                           widget.camera,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
                           style: base.copyWith(
                             color: palette.onSurface,
                             fontSize: GalleryAccessState.textSize,
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),
               ),
-            Center(child: content),
-          ],
+            ),
+          )
+        : null;
+    return ColoredBox(
+      color: ChromeThemeScope.attachOf(context).background,
+      child: LayoutBuilder(
+        builder: (context, viewport) => SingleChildScrollView(
+          key: const ValueKey('attach-gallery-access'),
+          controller: widget.controller,
+          // Scrolls (and so moves the sheet) whether or not it overflows.
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: padding,
+          child: widget.centred
+              // The text centred in what the sheet at rest shows above the
+              // bar, below the tile; lower down when it is taller.
+              ? Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ?tile,
+                    ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minHeight: math.max(
+                          0,
+                          viewport.maxHeight -
+                              hidden -
+                              padding.vertical -
+                              (tile == null ? 0 : _tileExtent),
+                        ),
+                      ),
+                      child: Center(child: content),
+                    ),
+                  ],
+                )
+              : Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    ?tile,
+                    Center(child: content),
+                  ],
+                ),
         ),
       ),
     );

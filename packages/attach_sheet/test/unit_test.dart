@@ -39,6 +39,7 @@ import 'sheet/attach_sheet_close_input_test.dart'
     as attach_sheet_close_input_test;
 import 'sheet/attach_sheet_glass_test.dart' as attach_sheet_glass_test;
 import 'sheet/attach_sheet_golden_test.dart' as attach_sheet_golden_test;
+import 'sheet/attach_sheet_icons_test.dart' as attach_sheet_icons_test;
 import 'sheet/attach_sheet_ios_test.dart' as attach_sheet_ios_test;
 import 'sheet/attach_sheet_morph_test.dart' as attach_sheet_morph_test;
 import 'sheet/attach_sheet_text_test.dart' as attach_sheet_text_test;
@@ -94,6 +95,7 @@ void main() {
   );
   group('sheet/attach_sheet_glass_test.dart', attach_sheet_glass_test.main);
   group('sheet/attach_sheet_golden_test.dart', attach_sheet_golden_test.main);
+  group('sheet/attach_sheet_icons_test.dart', attach_sheet_icons_test.main);
   group('sheet/attach_sheet_ios_test.dart', attach_sheet_ios_test.main);
   group('sheet/attach_sheet_morph_test.dart', attach_sheet_morph_test.main);
   group('sheet/attach_sheet_text_test.dart', attach_sheet_text_test.main);

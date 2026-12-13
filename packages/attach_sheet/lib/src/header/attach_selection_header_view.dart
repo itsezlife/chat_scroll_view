@@ -5,7 +5,6 @@ import 'package:attach_sheet/src/header/attach_selection_header.dart';
 import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
 import 'package:attach_sheet/src/sheet/attach_sheet.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:flutter/material.dart' show Icons;
 import 'package:flutter/physics.dart';
 import 'package:flutter/widgets.dart';
 
@@ -300,10 +299,10 @@ class _AttachSelectionHeaderState extends State<AttachSelectionHeader>
                                                 start: 4,
                                                 top: 1,
                                               ),
-                                          child: Icon(
+                                          child: ChromeIcon(
                                             rtl
-                                                ? Icons.chevron_left_rounded
-                                                : Icons.chevron_right_rounded,
+                                                ? ChromeIconId.previous
+                                                : ChromeIconId.next,
                                             size: 20,
                                             color: palette.onSurface,
                                           ),
@@ -327,10 +326,10 @@ class _AttachSelectionHeaderState extends State<AttachSelectionHeader>
                                               top: 1,
                                               end: 4,
                                             ),
-                                        child: Icon(
+                                        child: ChromeIcon(
                                           rtl
-                                              ? Icons.chevron_right_rounded
-                                              : Icons.chevron_left_rounded,
+                                              ? ChromeIconId.next
+                                              : ChromeIconId.previous,
                                           size: 20,
                                           color: palette.onSurface,
                                         ),
@@ -467,11 +466,14 @@ class AttachPinnedBar extends StatelessWidget {
                 child: SizedBox(
                   width: 54,
                   height: style.pinnedBarHeight,
-                  child: Icon(
-                    rtl
-                        ? Icons.arrow_forward_rounded
-                        : Icons.arrow_back_rounded,
-                    color: palette.onSurface,
+                  // The back arrow points the way back: to the right in a
+                  // right-to-left layout.
+                  child: Transform.flip(
+                    flipX: rtl,
+                    child: ChromeIcon(
+                      ChromeIconId.back,
+                      color: palette.onSurface,
+                    ),
                   ),
                 ),
               ),

@@ -458,8 +458,8 @@ class _AttachSendButtonState extends State<AttachSendButton>
                       color: palette.accent,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      Icons.arrow_upward_rounded,
+                    child: ChromeIcon(
+                      ChromeIconId.send,
                       color: palette.onAccent,
                       size: size * 0.5,
                     ),
@@ -721,7 +721,7 @@ class AttachOverflowButton extends StatelessWidget {
         child: SizedBox(
           width: 44,
           height: 44,
-          child: Icon(Icons.more_vert, color: palette.iconIdle),
+          child: ChromeIcon(ChromeIconId.more, color: palette.iconIdle),
         ),
       ),
     );

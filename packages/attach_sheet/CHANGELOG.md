@@ -8,6 +8,19 @@ package is pre-1.0.
 
 ### Fixed (the Gallery page's states)
 
+- An empty album is the Gallery page's own state too, drawn through the
+  library picker's `statusBuilder` like the no-access state: its text
+  stands centred in what the sheet at rest shows above the tab bar (not in
+  the middle of the page's full height), under a camera tile at the
+  top-start corner where the grid's camera cell stands, which opens the
+  camera. It scrolls on the sheet's controller, so a drag on it raises,
+  lowers or closes the sheet, and text taller than the room scrolls up
+  clear of the bar.
+- Every icon is a chrome icon: the confirm box's more button, check rows,
+  item pills (spoiler, delete) and item kinds, the send button, the
+  overflow button, the selection header's chevrons and the pinned bar's
+  back arrow. The no-access state's camera button and tile show the camera
+  icon.
 - The Gallery page draws its own state while the device library cannot be
   read (denied: title, text, the access button and the camera button;
   restricted: the text), in place of the library picker's centred one. The

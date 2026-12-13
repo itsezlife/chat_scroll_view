@@ -1059,6 +1059,24 @@ class _GalleryViewState extends State<GalleryView> {
         child: grid,
       ),
       headerBuilder: _header,
+      // An empty album is the page's own state, as a library it cannot
+      // read is: laid out where the sheet at rest shows it, scrolling with
+      // the sheet; the camera tile stands where the grid's camera cell
+      // would.
+      statusBuilder: (context, status) => switch (status) {
+        LibraryPickerEmpty() => GalleryAccessState.empty(
+          key: const ValueKey('attach-gallery-empty'),
+          text: strings.libraryEmpty,
+          camera: strings.libraryCamera,
+          onCamera: camera == null || _kinds == null
+              ? null
+              : () => unawaited(_openCaptureSurface()),
+          controller: controller,
+        ),
+        LibraryPickerDenied() ||
+        LibraryPickerRestricted() ||
+        LibraryPickerNotAllowed() => null,
+      },
       // The bar pinned over the grid's top covers the viewer's flight as it
       // covers the cells (the bars over its bottom come as its padding).
       chromeOverGrid: EdgeInsets.only(top: _pinnedOverGrid),

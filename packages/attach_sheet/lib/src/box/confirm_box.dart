@@ -356,7 +356,7 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
             onTap: () => _openMore(strings),
             child: Padding(
               padding: const EdgeInsets.all(8),
-              child: Icon(Icons.more_vert, color: palette.iconIdle),
+              child: ChromeIcon(ChromeIconId.more, color: palette.iconIdle),
             ),
           ),
       ],
@@ -514,7 +514,11 @@ class _Check extends StatelessWidget {
                 border: Border.all(color: palette.accent, width: 1.5),
               ),
               child: value
-                  ? Icon(Icons.check, size: 14, color: palette.onAccent)
+                  ? ChromeIcon(
+                      ChromeIconId.confirm,
+                      size: 14,
+                      color: palette.onAccent,
+                    )
                   : null,
             ),
             const SizedBox(width: 10),
@@ -644,11 +648,11 @@ Widget _thumb(
   return ColoredBox(
     color: palette.surfaceDim,
     child: Center(
-      child: Icon(switch (item.kind) {
-        AttachKind.photo => Icons.image_outlined,
-        AttachKind.video || AttachKind.animation => Icons.movie_outlined,
-        AttachKind.audio => Icons.music_note_outlined,
-        AttachKind.file => Icons.insert_drive_file_outlined,
+      child: ChromeIcon(switch (item.kind) {
+        AttachKind.photo => ChromeIconId.image,
+        AttachKind.video || AttachKind.animation => ChromeIconId.video,
+        AttachKind.audio => ChromeIconId.audio,
+        AttachKind.file => ChromeIconId.file,
       }, color: palette.iconIdle),
     ),
   );
@@ -896,7 +900,7 @@ class _ItemFrameState extends State<_ItemFrame> {
                             key: ValueKey(
                               'confirm-box-spoiler-${widget.item.id}',
                             ),
-                            icon: Icons.blur_on,
+                            icon: ChromeIconId.spoiler,
                             onTap: () => _box.selection.update(
                               widget.item.id,
                               (i) => i.copyWith(spoiler: !i.spoiler),
@@ -904,7 +908,7 @@ class _ItemFrameState extends State<_ItemFrame> {
                           ),
                         _PillButton(
                           key: ValueKey('confirm-box-delete-${widget.item.id}'),
-                          icon: Icons.delete_outline,
+                          icon: ChromeIconId.delete,
                           onTap: _delete,
                         ),
                       ],
@@ -922,7 +926,7 @@ class _ItemFrameState extends State<_ItemFrame> {
 class _PillButton extends StatelessWidget {
   const _PillButton({required this.icon, required this.onTap, super.key});
 
-  final IconData icon;
+  final ChromeIconId icon;
   final VoidCallback onTap;
 
   /// The button's width in the pill.
@@ -937,7 +941,7 @@ class _PillButton extends StatelessWidget {
     child: SizedBox(
       width: width,
       height: 26,
-      child: Icon(icon, size: 16, color: const Color(0xFFFFFFFF)),
+      child: ChromeIcon(icon, size: 16, color: const Color(0xFFFFFFFF)),
     ),
   );
 }
