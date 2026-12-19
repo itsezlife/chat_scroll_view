@@ -16,7 +16,8 @@ is pre-1.0.
   `heading2`, `heading3`, `horizontalRule` (not in `standard` or `all`: a
   document host lists them), selection menu items, and
   `ComposerTextController.toggleHeading`, `insertHorizontalRule`,
-  `canInsertHorizontalRule`. A raw block is painted as code and kept by
+  `canInsertHorizontalRule`, and `isCaretIn` (is the caret inside a style or a
+  link span, which `isActive` says no to). A raw block is painted as code and kept by
   Clear formatting. `FormattingStrings` gains `headingAction` and
   `horizontalRuleAction`.
 - `ComposerView.shareTextActions`: wraps the app's platform messenger so the text processing actions query reaches the platform once per app run for every text field, the stock ones too (a panel page's search field asked on every mount, a UI thread freeze of 50 to 180 ms on Android after a page switch). A host returns it from its binding's `createBinaryMessenger`; the composer's prefetch is then the one query.

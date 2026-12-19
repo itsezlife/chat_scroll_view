@@ -670,6 +670,16 @@ class ComposerTextController extends TextEditingController {
     return TextFormatting.isActive(richText, from, to, kind);
   }
 
+  /// Whether the caret is inside a [kind] span: a style, or a link of any
+  /// target. False for a range selection. For a toolbar, whose buttons show
+  /// the style the caret is in (a menu over a selection asks [isActive], which
+  /// is false for a caret).
+  bool isCaretIn(EntityKind kind) {
+    final selection = value.selection;
+    if (!selection.isValid || !selection.isCollapsed) return false;
+    return TextFormatting.caretIn(richText, selection.baseOffset, kind);
+  }
+
   /// The target of the first link the selection touches, or null when it
   /// touches none; what an edit-link prompt starts from.
   String? get selectedLinkUrl {

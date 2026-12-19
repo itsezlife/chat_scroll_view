@@ -28,7 +28,10 @@ void main() {
 
       controller.toggleHeading(2);
 
-      expect(controller.richText, RichText('one\ntwo', const [Entity(4, 3, h2)]));
+      expect(
+        controller.richText,
+        RichText('one\ntwo', const [Entity(4, 3, h2)]),
+      );
       expect(controller.isActive(h2), isTrue);
       expect(controller.isActive(h1), isFalse);
     });
@@ -93,7 +96,10 @@ void main() {
       load(RichText('---', const [Entity(0, 3, EntityKind.rawBlock())]), 1);
       expect(controller.canApply(h1), isFalse);
       controller.toggleHeading(1);
-      expect(controller.richText.entities.single.kind, const EntityKind.rawBlock());
+      expect(
+        controller.richText.entities.single.kind,
+        const EntityKind.rawBlock(),
+      );
     });
 
     test('Enter at the end of a heading starts a plain line', () {
@@ -101,7 +107,10 @@ void main() {
 
       controller.insert(const RichText.plain('\nbody'));
 
-      expect(controller.richText, RichText('Title\nbody', const [Entity(0, 5, h1)]));
+      expect(
+        controller.richText,
+        RichText('Title\nbody', const [Entity(0, 5, h1)]),
+      );
     });
 
     test(
@@ -133,7 +142,9 @@ void main() {
 
       expect(
         controller.richText,
-        RichText('one\n\n---\n\ntwo', const [Entity(5, 3, EntityKind.rawBlock())]),
+        RichText('one\n\n---\n\ntwo', const [
+          Entity(5, 3, EntityKind.rawBlock()),
+        ]),
       );
       expect(
         controller.value.selection,
@@ -177,6 +188,31 @@ void main() {
         const Entity(0, 5, h1),
         const Entity(7, 3, EntityKind.rawBlock()),
       ]);
+    });
+  });
+
+  group('isCaretIn', () {
+    test('a caret inside or at the end of bold is in it, at its start not', () {
+      load(RichText('a bold b', [const Entity(2, 4, EntityKind.bold)]), 4);
+      expect(controller.isCaretIn(EntityKind.bold), isTrue);
+      expect(controller.isActive(EntityKind.bold), isFalse);
+
+      load(RichText('a bold b', [const Entity(2, 4, EntityKind.bold)]), 6);
+      expect(controller.isCaretIn(EntityKind.bold), isTrue);
+
+      load(RichText('a bold b', [const Entity(2, 4, EntityKind.bold)]), 2);
+      expect(controller.isCaretIn(EntityKind.bold), isFalse);
+    });
+
+    test('a link of any target, and never over a range', () {
+      final text = RichText('see x', [
+        const Entity(4, 1, EntityKind.link('u')),
+      ]);
+      load(text, 5);
+      expect(controller.isCaretIn(const EntityKind.link('other')), isTrue);
+
+      load(text, 3, 5);
+      expect(controller.isCaretIn(const EntityKind.link('u')), isFalse);
     });
   });
 }

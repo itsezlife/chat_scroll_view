@@ -53,7 +53,8 @@ abstract final class TextFormatting {
   }
 
   /// Whether the range is entirely in [kind]; for a link, whether it touches
-  /// one (the question a menu asks is whether there is a link to edit).
+  /// one (the question a menu asks is whether there is a link to edit). A
+
   ///
   /// A line kind is judged on every non-empty line the range touches, a text
   /// style on what applying it would change: nothing, when it is all there.
@@ -85,6 +86,20 @@ abstract final class TextFormatting {
         return false;
     }
   }
+
+  /// Whether a caret at [at] is inside an entity of [kind] (a link of any
+  /// target): after its first unit up to its end, as editors show a caret that
+  /// sits in or at the end of bold text as in bold. [isActive] says no for a
+  /// caret, which a menu over a selection relies on.
+  static bool caretIn(RichText text, int at, EntityKind kind) =>
+      text.entities.any(
+        (entity) =>
+            (kind is EntityKind$Link
+                ? entity.kind is EntityKind$Link
+                : entity.kind == kind) &&
+            entity.offset < at &&
+            at <= entity.end,
+      );
 
   /// The target of the first link the range touches, or null when it touches
   /// none.
