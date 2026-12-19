@@ -33,7 +33,8 @@ abstract final class CanonicalEntities {
   ///
   /// 1. Each entity is checked against the text (range, surrogate pairs,
   ///    payload, line breaks in atomic spans).
-  /// 2. A quote or a code block widens to whole lines; every other non-atomic
+  /// 2. A quote, a code block or a raw block widens to whole lines; a heading
+  ///    splits at line breaks and widens to its line; every other non-atomic
   ///    entity splits at line breaks, because markup cannot carry a span
   ///    across one.
   /// 3. A text style (bold, italic, underline, strike, spoiler) gives up the
@@ -43,8 +44,9 @@ abstract final class CanonicalEntities {
   ///    is the exception: items are never merged.
   /// 5. What yields is dropped, never reported: a detected username or
   ///    hashtag where it overlaps a link, a mention, inline content, code, a
-  ///    code block or an earlier username or hashtag; a list item where it
-  ///    shares a line with a quote, a code block or an item written before it.
+  ///    code block, a raw block or an earlier username or hashtag; a list item
+  ///    or heading where it shares a line with a quote, a code block, a raw
+  ///    block or an item or heading written before it.
   /// 6. The list is ordered by offset, longer first, then by kind.
   /// 7. The combination is checked: see [RichText] for the exclusivity rules.
   static List<Entity> of(String plain, Iterable<Entity> input) {
@@ -57,6 +59,9 @@ abstract final class CanonicalEntities {
         textStyles.add(entity);
       } else if (entity.kind is EntityKind$List) {
         items.add(entity);
+      } else if (entity.kind is EntityKind$Heading) {
+        // One line each: a heading never holds a line break.
+        _splitAtLineBreaks(plain, entity, items);
       } else {
         _shape(plain, entity, shaped);
       }
@@ -150,6 +155,14 @@ void _check(String plain, Entity entity) {
       );
     case EntityKind$List():
       break;
+    case EntityKind$Heading(:final level)
+        when level < 1 || level > EntityKind$Heading.maxLevel:
+      throw EntityFitException(
+        'A heading is level 1 to ${EntityKind$Heading.maxLevel}.',
+        entity,
+      );
+    case EntityKind$Heading() || EntityKind$RawBlock():
+      break;
     case EntityKind$InlineContent(:final key):
       if (_hasLineBreak(key.encoded)) {
         throw EntityFitException(
@@ -188,14 +201,16 @@ void _shape(String plain, Entity entity, List<Entity> out) {
   switch (kind) {
     case EntityKind$Mention() || EntityKind$InlineContent():
       out.add(entity);
-    case EntityKind$Style(style: EntityStyle.quote) || EntityKind$CodeBlock():
+    case EntityKind$Style(style: EntityStyle.quote) ||
+        EntityKind$CodeBlock() ||
+        EntityKind$RawBlock():
       out.add(_widenToLines(plain, entity));
     case EntityKind$Style(style: EntityStyle.code) ||
         EntityKind$Link() ||
         EntityKind$Username() ||
         EntityKind$Hashtag():
       _splitAtLineBreaks(plain, entity, out);
-    case EntityKind$Style() || EntityKind$List():
+    case EntityKind$Style() || EntityKind$List() || EntityKind$Heading():
       throw StateError('Shaped separately: $entity');
   }
 }
@@ -321,7 +336,9 @@ int _rank(EntityKind kind) => switch (kind) {
   EntityKind$Mention() => 13,
   EntityKind$InlineContent() => 14,
   EntityKind$CodeBlock() => 15,
-  EntityKind$Style(:final style) => 20 + style.index,
+  EntityKind$RawBlock() => 16,
+  EntityKind$Heading(:final level) => 17 + level,
+  EntityKind$Style(:final style) => 30 + style.index,
 };
 
 /// The entities of [merged] without the detected usernames and hashtags that
@@ -364,9 +381,13 @@ bool _outranksDetected(EntityKind kind) => switch (kind) {
   EntityKind$Link() ||
   EntityKind$Mention() ||
   EntityKind$InlineContent() ||
-  EntityKind$CodeBlock() => true,
+  EntityKind$CodeBlock() ||
+  EntityKind$RawBlock() => true,
   EntityKind$Style(:final style) => style == EntityStyle.code,
-  EntityKind$Username() || EntityKind$Hashtag() || EntityKind$List() => false,
+  EntityKind$Username() ||
+  EntityKind$Hashtag() ||
+  EntityKind$List() ||
+  EntityKind$Heading() => false,
 };
 
 /// The list [items] widened to whole lines, minus those that yield: first the
@@ -383,7 +404,8 @@ List<Entity> _listItems(String plain, List<Entity> items, List<Entity> others) {
   final blocks = _Spans([
     for (final entity in others)
       if (entity.kind == EntityKind.quote ||
-          entity.kind is EntityKind$CodeBlock)
+          entity.kind is EntityKind$CodeBlock ||
+          entity.kind is EntityKind$RawBlock)
         entity,
   ], touching: true);
   final ordered =
@@ -463,7 +485,8 @@ void _checkOverlap(Entity a, Entity b) {
   final aKind = a.kind;
   final bKind = b.kind;
   if ((aKind, bKind)
-      case (EntityKind$CodeBlock(), _) || (_, EntityKind$CodeBlock())) {
+      case (EntityKind$CodeBlock() || EntityKind$RawBlock(), _) ||
+          (_, EntityKind$CodeBlock() || EntityKind$RawBlock())) {
     throw EntityFitException('A code block holds nothing else: $a and $b.');
   }
   if (aKind.isAtomic || bKind.isAtomic) {

@@ -204,12 +204,13 @@ abstract final class TypedMarkdown {
   static bool _blocks(EntityKind kind) => switch (kind) {
     EntityKind$Link() ||
     EntityKind$CodeBlock() ||
+    EntityKind$RawBlock() ||
     EntityKind$Mention() ||
     EntityKind$InlineContent() ||
     EntityKind$Username() ||
     EntityKind$Hashtag() => true,
     EntityKind$Style() => kind == EntityKind.code,
-    EntityKind$List() => false,
+    EntityKind$List() || EntityKind$Heading() => false,
   };
 
   static bool _touchesAny(List<Entity> entities, int start, int end) =>
