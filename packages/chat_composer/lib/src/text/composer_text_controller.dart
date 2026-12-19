@@ -486,6 +486,8 @@ class ComposerTextController extends TextEditingController {
   ) {
     bool isBlock(Entity entity) =>
         entity.kind is EntityKind$CodeBlock ||
+        entity.kind is EntityKind$RawBlock ||
+        entity.kind is EntityKind$Heading ||
         entity.kind is EntityKind$List ||
         entity.kind == EntityKind.quote;
     int? tried;
@@ -536,6 +538,65 @@ class ComposerTextController extends TextEditingController {
   /// carry (letters, digits and `+ # . _ -` only) is refused.
   void toggleCodeBlock({String? language}) =>
       _toggle(EntityKind.codeBlock(language: language));
+
+  /// Turns the lines the selection touches (a caret's line included) into
+  /// headings of [level] (1 to 6), or back into plain lines when they all are
+  /// of that level already.
+  ///
+  /// A heading is one line, takes the line away from a quote, a code block or
+  /// a list item, and is refused over a raw block (a table, a rule) and on an
+  /// empty line, which has no text to be one.
+  void toggleHeading(int level) => _toggle(EntityKind.heading(level: level));
+
+  /// Whether [insertHorizontalRule] can put a rule after the selection: false
+  /// inside a code block or a raw block, and while the input method composes.
+  bool get canInsertHorizontalRule => _ruleEdit() != null;
+
+  /// Puts a horizontal rule (`---`, a raw block) on its own paragraph after
+  /// the line the selection ends in, a blank line either side, and leaves the
+  /// caret on the empty line after it.
+  void insertHorizontalRule() {
+    if (_ruleEdit() case (final next, final caret)?) {
+      _commit(
+        next,
+        TextEditingValue(
+          text: next.plain,
+          selection: TextSelection.collapsed(offset: caret),
+        ),
+      );
+    }
+  }
+
+  // The text with the rule in and the caret after it; null where the line
+  // cannot be followed by one.
+  (RichText, int)? _ruleEdit() {
+    if (_composing) return null;
+    final rich = richText;
+    final (_, to) = _selectedRange(rich);
+    final (start, end) = TextFormatting.linesOf(rich.plain, to, to);
+    final inBlock = rich.entities.any(
+      (entity) =>
+          (entity.kind is EntityKind$CodeBlock ||
+              entity.kind is EntityKind$RawBlock) &&
+          entity.offset <= end &&
+          entity.end >= start,
+    );
+    if (inBlock) return null;
+    // The rule is a paragraph of its own: a blank line before it unless the
+    // line it follows is blank already, and one after it.
+    final plain = rich.plain;
+    final before = start != end
+        ? '\n\n'
+        : start == 0 || (start == 1 || plain.codeUnitAt(start - 2) == 0x0A)
+        ? ''
+        : '\n';
+    final rule = RichText('$before---\n', [
+      Entity(before.length, 3, const EntityKind.rawBlock()),
+    ]);
+    final next = _fitted(rich, end, end, rule);
+    if (next == null) return null;
+    return (next, end + before.length + 4);
+  }
 
   /// Links the selection to [url], replacing any link in it; at a caret,
   /// inserts [url] as linked text.
@@ -1054,6 +1115,19 @@ class ComposerTextController extends TextEditingController {
     return TextSpan(style: style, children: children);
   }
 
+  // Without a size in the host's style the field reads at the platform's body
+  // size, which is what Flutter's default text style is.
+  static const double _bodyFontSize = 14;
+
+  // How much larger than body text a heading of [level] is: one step per level
+  // for the first three, the deeper ones are bold body text.
+  static double _headingScale(int level) => switch (level) {
+    1 => 1.5,
+    2 => 1.25,
+    3 => 1.125,
+    _ => 1,
+  };
+
   TextStyle _styleOf(List<Entity> active, TextStyle base) {
     if (active.isEmpty) return base;
     final decorations = <TextDecoration>[];
@@ -1096,10 +1170,20 @@ class ComposerTextController extends TextEditingController {
             EntityKind$Hashtag():
           result = result.merge(TextStyle(color: _entityStyles.mention));
         // A block of code reads as inline code does, line by line.
-        case EntityKind$CodeBlock():
+        case EntityKind$CodeBlock() || EntityKind$RawBlock():
           result = ChromeMonospace.style(
             result,
           ).copyWith(backgroundColor: _entityStyles.codeBackground);
+        // A heading is bold and larger by its level (the hosts' base style is
+        // body text, so the steps are relative to it).
+        case EntityKind$Heading(:final level):
+          result = result.merge(
+            TextStyle(
+              fontWeight: FontWeight.bold,
+              fontSize:
+                  (result.fontSize ?? _bodyFontSize) * _headingScale(level),
+            ),
+          );
         // The marker of a list item is not text: the field's gutter paints it.
         case EntityKind$InlineContent() || EntityKind$List():
           break;

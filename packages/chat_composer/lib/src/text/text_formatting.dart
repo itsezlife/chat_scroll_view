@@ -17,14 +17,20 @@ abstract final class TextFormatting {
   static bool isLineKind(EntityKind kind) => switch (kind) {
     EntityKind$Style(style: EntityStyle.quote) ||
     EntityKind$CodeBlock() ||
+    EntityKind$RawBlock() ||
+    EntityKind$Heading() ||
     EntityKind$List() => true,
     _ => false,
   };
 
   /// Whether a command toggles [kind] over a selection: the styles, the code
-  /// block and the list kinds. A link is applied, never toggled.
+  /// block, the headings and the list kinds. A link is applied, never toggled,
+  /// and a raw block is kept as it was read, never made or taken off here.
   static bool isToggled(EntityKind kind) => switch (kind) {
-    EntityKind$Style() || EntityKind$CodeBlock() || EntityKind$List() => true,
+    EntityKind$Style() ||
+    EntityKind$CodeBlock() ||
+    EntityKind$Heading() ||
+    EntityKind$List() => true,
     _ => false,
   };
 
@@ -63,6 +69,7 @@ abstract final class TextFormatting {
             );
       case EntityKind$Style(style: EntityStyle.quote) ||
           EntityKind$CodeBlock() ||
+          EntityKind$Heading() ||
           EntityKind$List():
         return _coversLines(text, from, to, kind);
       case EntityKind$Style():
@@ -101,10 +108,12 @@ abstract final class TextFormatting {
   ///   nothing else). It is refused over an atom or a code block.
   /// - A link replaces the links it overlaps. It is refused over code or a
   ///   mention.
-  /// - A quote, a code block and a list item widen to the lines the range
-  ///   touches. A quote is refused where it would drop a list item; a code
-  ///   block takes the line away from every other entity but atoms, which it
-  ///   refuses. A list item takes over the items the lines touch (their
+  /// - A quote, a code block, a heading and a list item widen to the lines the
+  ///   range touches. A quote is refused where it would drop a list item or a
+  ///   heading; a code block takes the line away from every other entity but
+  ///   atoms, which it refuses; a heading takes the line away from the other
+  ///   line kinds (a list item becomes the heading). Any of them is refused
+  ///   over a raw block, which is kept as it was read. A list item takes over the items the lines touch (their
   ///   extent and depth stay, the kind changes) and makes one item of every
   ///   other non-empty line.
   static RichText? applied(RichText text, int from, int to, EntityKind kind) {
@@ -112,6 +121,7 @@ abstract final class TextFormatting {
       case EntityKind$Style(style: EntityStyle.quote):
         final (start, end) = linesOf(text.plain, from, to);
         if (start == end || _overlapsItems(text, start, end)) return null;
+        if (_overlapsRaw(text, start, end)) return null;
         return _rebuild(text, [
           ...text.entities,
           Entity(start, end - start, kind),
@@ -144,7 +154,7 @@ abstract final class TextFormatting {
         ]);
       case EntityKind$CodeBlock():
         final (start, end) = linesOf(text.plain, from, to);
-        if (start == end) return null;
+        if (start == end || _overlapsRaw(text, start, end)) return null;
         return _rebuild(text, [
           for (final entity in text.entities)
             if (entity.kind.isAtomic)
@@ -155,9 +165,21 @@ abstract final class TextFormatting {
               ..._cutInline(entity, start, end),
           Entity(start, end - start, kind),
         ]);
+      case EntityKind$Heading():
+        final (start, end) = linesOf(text.plain, from, to);
+        if (start == end || _overlapsRaw(text, start, end)) return null;
+        return _rebuild(text, [
+          for (final entity in text.entities)
+            if (isLineKind(entity.kind))
+              ..._cutLines(entity, start, end)
+            else
+              entity,
+          for (final (lineStart, lineEnd) in _lines(text.plain, start, end))
+            Entity(lineStart, lineEnd - lineStart, kind),
+        ]);
       case EntityKind$List(:final listKind):
         final (start, end) = linesOf(text.plain, from, to);
-        if (start == end) return null;
+        if (start == end || _overlapsRaw(text, start, end)) return null;
         // An item the lines touch keeps its extent and depth and takes the
         // kind: a soft break inside it is not a reason to split it. A line
         // that is no item yet becomes one.
@@ -169,7 +191,9 @@ abstract final class TextFormatting {
         );
         return _rebuild(text, [
           for (final entity in text.entities)
-            if (entity.kind case EntityKind$List(
+            if (entity.kind is EntityKind$Heading)
+              ..._cutLines(entity, start, end)
+            else if (entity.kind case EntityKind$List(
               :final depth,
             ) when entity.offset <= end && entity.end >= start)
               Entity(
@@ -227,7 +251,9 @@ abstract final class TextFormatting {
     final (start, end) = linesOf(text.plain, from, to);
     return _rebuild(text, [
       for (final entity in text.entities)
-        if (isLineKind(entity.kind))
+        if (entity.kind is EntityKind$RawBlock)
+          entity
+        else if (isLineKind(entity.kind))
           ..._cutLines(entity, start, end)
         else if (entity.kind is EntityKind$Style ||
             entity.kind is EntityKind$Link)
@@ -248,6 +274,11 @@ abstract final class TextFormatting {
           language == null || language == actual,
         (EntityKind$Link(), EntityKind$Link()) => true,
         (
+          EntityKind$Heading(:final level),
+          EntityKind$Heading(level: final actual),
+        ) =>
+          level == actual,
+        (
           EntityKind$List(:final listKind),
           EntityKind$List(listKind: final actual),
         ) =>
@@ -261,9 +292,18 @@ abstract final class TextFormatting {
   static bool _overlapsItems(RichText text, int start, int end) =>
       text.entities.any(
         (entity) =>
-            entity.kind is EntityKind$List &&
+            (entity.kind is EntityKind$List ||
+                entity.kind is EntityKind$Heading) &&
             entity.offset < end &&
             entity.end > start,
+      );
+
+  static bool _overlapsRaw(RichText text, int start, int end) =>
+      text.entities.any(
+        (entity) =>
+            entity.kind is EntityKind$RawBlock &&
+            entity.offset <= end &&
+            entity.end >= start,
       );
 
   // The non-empty lines of start..end, as start..end pairs.

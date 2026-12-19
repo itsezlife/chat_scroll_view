@@ -80,6 +80,8 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     editLinkAction: 'Изменить ссылку',
     removeLinkAction: 'Удалить ссылку',
     codeBlockAction: 'Блок кода',
+    headingAction: (level) => 'Заголовок $level',
+    horizontalRuleAction: 'Разделитель',
     bulletListAction: 'Маркированный список',
     numberedListAction: 'Нумерованный список',
     clearFormattingAction: 'Очистить форматирование',

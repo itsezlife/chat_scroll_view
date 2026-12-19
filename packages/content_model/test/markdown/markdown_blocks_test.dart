@@ -42,7 +42,7 @@ void main() {
       expect(
         text.entities,
         containsAll([
-          Entity(0, 8, EntityKind.heading(level: 2)),
+          const Entity(0, 8, EntityKind.heading(level: 2)),
           const Entity(2, 4, EntityKind.bold),
           const Entity(7, 1, EntityKind.link('https://a.b')),
         ]),
@@ -51,13 +51,13 @@ void main() {
 
     test('are written with their marks, a heading of text that ends in # '
         'keeps it', () {
-      final text = RichText('Title\n\nC #', [
+      final text = RichText('Title\n\nC #', const [
         Entity(0, 5, EntityKind.heading(level: 1)),
         Entity(7, 3, EntityKind.heading(level: 3)),
       ]);
       expect(
         encode(text),
-        r'# Title'
+        '# Title'
         '\n\n'
         r'### C \#',
       );
@@ -66,12 +66,12 @@ void main() {
 
     test('round trip with other blocks around', () {
       expectRoundTrip(
-        RichText('Title\nbody\nsub\nitem\nquote', [
+        RichText('Title\nbody\nsub\nitem\nquote', const [
           Entity(0, 5, EntityKind.heading(level: 1)),
           Entity(11, 3, EntityKind.heading(level: 2)),
-          const Entity(15, 4, EntityKind.list(listKind: EntityListKind.bullet)),
-          const Entity(20, 5, EntityKind.quote),
-          const Entity(6, 4, EntityKind.bold),
+          Entity(15, 4, EntityKind.list(listKind: EntityListKind.bullet)),
+          Entity(20, 5, EntityKind.quote),
+          Entity(6, 4, EntityKind.bold),
         ]),
       );
     });
@@ -83,23 +83,23 @@ void main() {
     });
 
     test('are one line: a span over two lines is two headings', () {
-      final text = RichText('a\nb', [
+      final text = RichText('a\nb', const [
         Entity(0, 3, EntityKind.heading(level: 2)),
       ]);
       expect(text.entities, [
-        Entity(0, 1, EntityKind.heading(level: 2)),
-        Entity(2, 1, EntityKind.heading(level: 2)),
+        const Entity(0, 1, EntityKind.heading(level: 2)),
+        const Entity(2, 1, EntityKind.heading(level: 2)),
       ]);
     });
 
     test('yield a line to a quote, and to an item written before them', () {
-      final quoted = RichText('x', [
-        const Entity(0, 1, EntityKind.quote),
+      final quoted = RichText('x', const [
+        Entity(0, 1, EntityKind.quote),
         Entity(0, 1, EntityKind.heading(level: 1)),
       ]);
       expect(quoted.entities, [const Entity(0, 1, EntityKind.quote)]);
-      final listed = RichText('x', [
-        const Entity(0, 1, EntityKind.list(listKind: EntityListKind.bullet)),
+      final listed = RichText('x', const [
+        Entity(0, 1, EntityKind.list(listKind: EntityListKind.bullet)),
         Entity(0, 1, EntityKind.heading(level: 1)),
       ]);
       expect(listed.entities.single.kind, isA<EntityKind$List>());
@@ -111,7 +111,7 @@ void main() {
     });
 
     test('json round trip, and a bad level is refused', () {
-      final entity = Entity(0, 3, EntityKind.heading(level: 3));
+      const entity = Entity(0, 3, EntityKind.heading(level: 3));
       expect(Entity.fromJson(entity.toJson()), entity);
       expect(
         () => Entity.fromJson({
@@ -151,7 +151,7 @@ void main() {
         '| Name | Age |\n'
         '| :--- | ---: |\n'
         '| Ann *x* | 3 |\n'
-        '| B \\| C | `4` |';
+        r'| B \| C | `4` |';
 
     test('are one raw block that keeps every byte', () {
       final text = decode('Intro\n\n$table\n\nOutro');
@@ -168,7 +168,7 @@ void main() {
       final tail = edited.replaceRange(
         edited.length - 5,
         edited.length,
-        RichText('The end', [const Entity(0, 7, EntityKind.bold)]),
+        RichText('The end', const [Entity(0, 7, EntityKind.bold)]),
       );
       expect(encode(tail), 'A new intro\n\n$table\n\n**The end**');
     });

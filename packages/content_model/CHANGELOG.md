@@ -8,6 +8,10 @@ package is pre-1.0.
 
 ### Added
 
+- `EntityKind.heading` (level 1 to 6, one line, `#` marks in markdown) and
+  `EntityKind.rawBlock` (whole lines kept as read: a thematic break, a GFM
+  table). `RichTextMarkdown` reads and writes both; a table or a rule read from
+  markdown is written back byte for byte.
 - Packs and the content library ([ADR 044](../../docs/adr/044-content-library-packs-and-preview.md)):
   `Pack`, `PackId`, `PackKind`; `ContentDescriptor.pack`, the pack a content
   belongs to; the `PackSource` seam with `CachingPackSource` (memory tier and
