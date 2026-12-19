@@ -57,7 +57,10 @@ MD$Style? _styleOf(EntityKind kind) => switch (kind) {
   EntityKind$Username() ||
   EntityKind$Hashtag() => MD$Style.mention,
   EntityKind$InlineContent() => MD$Style.image,
-  EntityKind$CodeBlock() || EntityKind$List() => null,
+  EntityKind$CodeBlock() ||
+  EntityKind$RawBlock() ||
+  EntityKind$Heading() ||
+  EntityKind$List() => null,
 };
 
 /// The `extra` entries a kind's span must carry.

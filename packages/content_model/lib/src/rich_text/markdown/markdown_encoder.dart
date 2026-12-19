@@ -12,15 +12,18 @@ abstract final class MarkdownEncoder {
     final quotes = <Entity>[];
     final blocks = <Entity>[];
     final items = <Entity>[];
+    final headings = <Entity>[];
     final inline = <Entity>[];
     for (final entity in text.entities) {
       switch (entity.kind) {
         case EntityKind$Style(style: EntityStyle.quote):
           quotes.add(entity);
-        case EntityKind$CodeBlock():
+        case EntityKind$CodeBlock() || EntityKind$RawBlock():
           blocks.add(entity);
         case EntityKind$List():
           items.add(entity);
+        case EntityKind$Heading():
+          headings.add(entity);
         case _:
           inline.add(entity);
       }
@@ -44,12 +47,30 @@ abstract final class MarkdownEncoder {
       }
       // A code block starts a line and is written whole, as a fence.
       if (_blockAt(blocks, start) case final block?) {
-        _writeFence(out, plain.substring(block.offset, block.end), block.kind);
+        final code = plain.substring(block.offset, block.end);
+        // A raw block is markdown already: nothing is fenced or escaped.
+        if (block.kind is EntityKind$RawBlock) {
+          out.raw(code);
+        } else {
+          _writeFence(out, code, block.kind);
+        }
         numbers.endRun();
         previousQuote = null;
         first = false;
         if (block.end >= plain.length) break;
         start = block.end + 1;
+        continue;
+      }
+      if (_blockAt(headings, start) case final heading?) {
+        final line = _Out();
+        _writeLine(line, plain, start, end, inline, escapes);
+        final level = (heading.kind as EntityKind$Heading).level;
+        out.raw('${'#' * level} ${_headingText(line.finish())}');
+        numbers.endRun();
+        previousQuote = null;
+        first = false;
+        if (lineBreak == -1) break;
+        start = lineBreak + 1;
         continue;
       }
       if (_itemOfLine(items, start) case final item?) {
@@ -84,6 +105,16 @@ abstract final class MarkdownEncoder {
     }
     return out.finish();
   }
+}
+
+/// [written] as the text of a heading line. A run of `#` that ends it after a
+/// space would read as the heading's closing sequence, so its first `#` is
+/// backslash-escaped.
+String _headingText(String written) {
+  final trailing = RegExp(r'(^|[ \t])(#+)$').firstMatch(written);
+  if (trailing == null) return written;
+  final run = trailing.start + trailing.group(1)!.length;
+  return '${written.substring(0, run)}\\${written.substring(run)}';
 }
 
 /// An item covers the lines that start within its span, its end included, as
@@ -225,7 +256,11 @@ void _writeLine(
           target = '${MarkdownSyntax.hashtagScheme}$tag';
         // Written as fences, and as the markers of the line loop, never
         // inline.
-        case EntityKind$Style() || EntityKind$CodeBlock() || EntityKind$List():
+        case EntityKind$Style() ||
+            EntityKind$CodeBlock() ||
+            EntityKind$RawBlock() ||
+            EntityKind$List() ||
+            EntityKind$Heading():
           break;
       }
     }
@@ -447,7 +482,11 @@ final class _Escapes {
           return true;
         // A code span is written raw, with no escapes to begin with; the other
         // kinds are never in the inline list or write no bracket.
-        case EntityKind$Style() || EntityKind$CodeBlock() || EntityKind$List():
+        case EntityKind$Style() ||
+            EntityKind$CodeBlock() ||
+            EntityKind$RawBlock() ||
+            EntityKind$List() ||
+            EntityKind$Heading():
           break;
       }
     }

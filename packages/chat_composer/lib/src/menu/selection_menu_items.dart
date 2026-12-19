@@ -49,6 +49,18 @@ enum SelectionMenuItemKind {
   /// Fenced code block.
   codeBlock,
 
+  /// Heading of level 1.
+  heading1,
+
+  /// Heading of level 2.
+  heading2,
+
+  /// Heading of level 3.
+  heading3,
+
+  /// Horizontal rule.
+  horizontalRule,
+
   /// Create a link.
   createLink,
 
@@ -285,6 +297,31 @@ abstract final class SelectionMenuItems {
             strings.quoteAction,
           );
 
+    SelectionMenuItem? heading(
+      ComposerFormattingOption option,
+      SelectionMenuItemKind kind,
+      int level,
+    ) {
+      if (!offered(option)) return null;
+      final entity = EntityKind.heading(level: level);
+      return SelectionMenuItem(
+        kind: kind,
+        label: strings.headingAction(level),
+        selected: text.isActive(entity),
+        enabled: text.canApply(entity),
+        onSelected: () => text.toggleHeading(level),
+      );
+    }
+
+    final rule = offered(ComposerFormattingOption.horizontalRule)
+        ? SelectionMenuItem(
+            kind: SelectionMenuItemKind.horizontalRule,
+            label: strings.horizontalRuleAction,
+            enabled: text.canInsertHorizontalRule,
+            onSelected: text.insertHorizontalRule,
+          )
+        : null;
+
     final code = offered(ComposerFormattingOption.codeBlock)
         ? SelectionMenuItem(
             kind: SelectionMenuItemKind.codeBlock,
@@ -351,8 +388,24 @@ abstract final class SelectionMenuItems {
         EntityStyle.spoiler,
         strings.spoilerAction,
       ),
+      ?heading(
+        ComposerFormattingOption.heading1,
+        SelectionMenuItemKind.heading1,
+        1,
+      ),
+      ?heading(
+        ComposerFormattingOption.heading2,
+        SelectionMenuItemKind.heading2,
+        2,
+      ),
+      ?heading(
+        ComposerFormattingOption.heading3,
+        SelectionMenuItemKind.heading3,
+        3,
+      ),
       ?quote,
       ?code,
+      ?rule,
       ...link,
       ?list(
         ComposerFormattingOption.bulletList,

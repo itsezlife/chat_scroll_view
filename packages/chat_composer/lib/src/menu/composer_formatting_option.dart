@@ -6,6 +6,9 @@
 /// apply is drawn disabled, and Quote is left out over a selection that is
 /// quoted already). The order here is the More page's order: the inline styles,
 /// then the line kinds, then the link, the lists and clear formatting.
+///
+/// [standard] and [all] are the chat's: the headings and the rule belong to
+/// documents (an article), whose host lists them itself.
 enum ComposerFormattingOption {
   /// Bold.
   bold,
@@ -25,12 +28,24 @@ enum ComposerFormattingOption {
   /// Hides the selection behind a spoiler.
   spoiler,
 
+  /// Turns the selected lines into headings of level 1.
+  heading1,
+
+  /// Turns the selected lines into headings of level 2.
+  heading2,
+
+  /// Turns the selected lines into headings of level 3.
+  heading3,
+
   /// Turns the selected lines into a quote. Left out when the selection is
   /// quoted already.
   quote,
 
   /// A fenced code block over the selected lines.
   codeBlock,
+
+  /// A horizontal rule after the selected lines, on a paragraph of its own.
+  horizontalRule,
 
   /// One Link item, to create the link or, while the selection touches one, to
   /// edit it, and Remove link while it does. Needs `ComposerSpec.linkPrompt`.

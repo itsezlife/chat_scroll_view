@@ -224,7 +224,10 @@ final class _Encoder {
 
   // How deep an element sits among elements over one range.
   static int _depthOf(Entity entity) => switch (entity.kind) {
-    EntityKind$Style(style: EntityStyle.quote) || EntityKind$CodeBlock() => 0,
+    EntityKind$Style(style: EntityStyle.quote) ||
+    EntityKind$CodeBlock() ||
+    EntityKind$RawBlock() ||
+    EntityKind$Heading() => 0,
     EntityKind$Link() || EntityKind$Username() || EntityKind$Hashtag() => 1,
     EntityKind$Style(style: EntityStyle.code) => 3,
     EntityKind$Style() => 2,
@@ -262,7 +265,8 @@ final class _Encoder {
     },
     EntityKind$Link() || EntityKind$Username() || EntityKind$Hashtag() => 'a',
     EntityKind$Mention() || EntityKind$InlineContent() => 'span',
-    EntityKind$CodeBlock() => 'pre',
+    EntityKind$CodeBlock() || EntityKind$RawBlock() => 'pre',
+    EntityKind$Heading(:final level) => 'h$level',
     EntityKind$List() => throw StateError('Lists are written by _OpenLists.'),
   };
 
@@ -280,6 +284,8 @@ final class _Encoder {
     EntityKind$CodeBlock(:final language?) =>
       '<pre lang="${_escapeAttribute(language)}">',
     EntityKind$CodeBlock() ||
+    EntityKind$RawBlock() ||
+    EntityKind$Heading() ||
     EntityKind$Style() ||
     EntityKind$List() => '<${_tagOf(entity)}>',
   };
