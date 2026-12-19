@@ -193,20 +193,20 @@ void main() {
 
   group('isCaretIn', () {
     test('a caret inside or at the end of bold is in it, at its start not', () {
-      load(RichText('a bold b', [const Entity(2, 4, EntityKind.bold)]), 4);
+      load(RichText('a bold b', const [Entity(2, 4, EntityKind.bold)]), 4);
       expect(controller.isCaretIn(EntityKind.bold), isTrue);
       expect(controller.isActive(EntityKind.bold), isFalse);
 
-      load(RichText('a bold b', [const Entity(2, 4, EntityKind.bold)]), 6);
+      load(RichText('a bold b', const [Entity(2, 4, EntityKind.bold)]), 6);
       expect(controller.isCaretIn(EntityKind.bold), isTrue);
 
-      load(RichText('a bold b', [const Entity(2, 4, EntityKind.bold)]), 2);
+      load(RichText('a bold b', const [Entity(2, 4, EntityKind.bold)]), 2);
       expect(controller.isCaretIn(EntityKind.bold), isFalse);
     });
 
     test('a link of any target, and never over a range', () {
-      final text = RichText('see x', [
-        const Entity(4, 1, EntityKind.link('u')),
+      final text = RichText('see x', const [
+        Entity(4, 1, EntityKind.link('u')),
       ]);
       load(text, 5);
       expect(controller.isCaretIn(const EntityKind.link('other')), isTrue);
