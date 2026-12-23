@@ -6,6 +6,24 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (press nesting)
+
+- `ChromeInk` presses nest. While a press target inside its child is
+  pressed, a `ChromeInk` draws no ripple or highlight, does not scale,
+  hides its hover fill and reports no `onHighlightChanged`: only the
+  innermost pressed target answers. Before, a `ChromeInk` around another
+  one showed its own feedback under every press on the inner one, unless
+  the outer was given a `pressableAt` that excluded the inner one's box.
+  Which target's tap fires is unchanged (the gesture arena's decision): a
+  target inside that `yieldsTap` still leaves the tap to the one around it,
+  which now takes it without feedback.
+- `ChromePressParent`, `ChromePressScope` and the `ChromePressNesting`
+  mixin are the contract behind it. A host's press target with feedback of
+  its own (a fade, a scale) mixes `ChromePressNesting` in to cede to chrome
+  targets inside it and to be ceded to by chrome targets around it.
+- A `ChromeInk` removed from the tree while pressed no longer looks up its
+  motion scope from a deactivated element.
+
 ### Changed (archive pull)
 
 - `ChatListTokens.fromPalette`: `archivePull` is opaque, the idle icon

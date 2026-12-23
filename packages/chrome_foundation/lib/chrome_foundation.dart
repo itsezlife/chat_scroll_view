@@ -88,6 +88,7 @@ export 'src/motion/chrome_motion_scope.dart';
 export 'src/motion/chrome_motion_speed.dart';
 export 'src/motion/chrome_notice_banner_timing.dart';
 export 'src/motion/chrome_presence_timing.dart';
+export 'src/motion/chrome_press_nesting.dart';
 export 'src/motion/chrome_sheet_timing.dart';
 export 'src/motion/chrome_source_spring_timing.dart';
 export 'src/motion/chrome_spinner.dart';

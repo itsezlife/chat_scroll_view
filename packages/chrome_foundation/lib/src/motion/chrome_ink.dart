@@ -2,9 +2,11 @@ import 'dart:math' as math;
 
 import 'package:chrome_foundation/src/motion/chrome_ink_scale.dart';
 import 'package:chrome_foundation/src/motion/chrome_motion_scope.dart';
+import 'package:chrome_foundation/src/motion/chrome_press_nesting.dart';
 import 'package:chrome_foundation/src/motion/pointer_menu_motion.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/gestures.dart';
+import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 
 /// The **press feedback** of a chrome button or menu row, one per platform
@@ -91,6 +93,13 @@ abstract final class ChromeInkTiming {
 /// [ChromeInkKind] says), a scroll or a drag that takes the pointer, or a
 /// cancelled pointer ends the feedback as a release does, and no tap
 /// follows.
+///
+/// Presses nest: while a press target inside [child] is pressed (another
+/// [ChromeInk], or a host target that joins through [ChromePressNesting]),
+/// this one draws no feedback, does not scale, hides its hover fill and
+/// reports no highlight. Only the innermost pressed target answers. The tap
+/// is not part of it: the gesture arena decides that, so a target inside
+/// that [yieldsTap] still leaves the tap to this one.
 class ChromeInk extends StatefulWidget {
   /// A pressable [child].
   const ChromeInk({
@@ -184,7 +193,8 @@ class ChromeInk extends StatefulWidget {
   State<ChromeInk> createState() => _ChromeInkState();
 }
 
-class _ChromeInkState extends State<ChromeInk> with TickerProviderStateMixin {
+class _ChromeInkState extends State<ChromeInk>
+    with TickerProviderStateMixin, ChromePressNesting<ChromeInk> {
   // How far the ripple has grown, 0 to 1.
   late final AnimationController _grow = AnimationController(vsync: this);
   // The ripple's or the highlight's alpha, 0 to 1.
@@ -199,16 +209,28 @@ class _ChromeInkState extends State<ChromeInk> with TickerProviderStateMixin {
   var _hovered = false;
   // A press is down; for a highlight it may be away from the target.
   var _pressed = false;
-  // The feedback shows: the press is over the target.
+  // The press is over the target.
   var _shown = false;
+  // A target inside took this press: it is followed, and nothing is drawn
+  // for it. Decided when the press starts and kept until the next one,
+  // since a press ceded halfway must not come back as a fade of feedback
+  // that never showed.
+  var _ceded = false;
 
   ChromeInkKind get _kind =>
       widget.kind ?? ChromeInkKind.forPlatform(defaultTargetPlatform);
 
-  bool get _instant =>
-      (ChromeMotionScope.maybeOf(context) ?? ChromeMotionData.standard)
-          .speed
-          .isInstant;
+  // Read when the scope changes, not at use: a press can end while the
+  // target is being removed, when its ancestors can no longer be looked up.
+  var _instant = false;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _instant = (ChromeMotionScope.maybeOf(context) ?? ChromeMotionData.standard)
+        .speed
+        .isInstant;
+  }
 
   @override
   void dispose() {
@@ -221,13 +243,41 @@ class _ChromeInkState extends State<ChromeInk> with TickerProviderStateMixin {
   void _setShown(bool shown) {
     if (_shown == shown) return;
     _shown = shown;
-    widget.onHighlightChanged?.call(shown);
+    if (!_ceded) widget.onHighlightChanged?.call(shown);
+  }
+
+  // A target inside is pressed while this one shows its own press (a second
+  // finger): the feedback stops at once, without a fade.
+  void _cede() {
+    if (!_pressed || _ceded) return;
+    if (_shown) widget.onHighlightChanged?.call(false);
+    _scaleUp();
+    _ceded = true;
+    _alpha
+      ..stop()
+      ..value = 0;
+  }
+
+  @override
+  void didChangeDescendantPressed() {
+    if (hasPressedDescendant) _cede();
+    // The hover fill follows the press inside. A target inside may be
+    // reporting from its deactivation, with the tree locked.
+    if (!_hovered || !mounted) return;
+    final binding = SchedulerBinding.instance;
+    if (binding.schedulerPhase == SchedulerPhase.persistentCallbacks) {
+      binding.addPostFrameCallback((_) {
+        if (mounted) setState(() {});
+      });
+    } else {
+      setState(() {});
+    }
   }
 
   void _scaleDown() {
     final scale = widget.scale;
     final width = context.size?.width;
-    if (scale == null || width == null || _instant) return;
+    if (scale == null || width == null || _instant || _ceded) return;
     _scale
         .animateTo(
           scale.pressedScale(width),
@@ -239,7 +289,7 @@ class _ChromeInkState extends State<ChromeInk> with TickerProviderStateMixin {
 
   void _scaleUp() {
     final scale = widget.scale;
-    if (scale == null) return;
+    if (scale == null || _ceded) return;
     if (_instant) {
       _scale
         ..stop()
@@ -260,7 +310,12 @@ class _ChromeInkState extends State<ChromeInk> with TickerProviderStateMixin {
   void _down(Offset position) {
     if (!_enabled) return;
     _pressed = true;
+    // The deepest target under the pointer is told of the down first, so a
+    // press inside has already reported here.
+    _ceded = hasPressedDescendant;
     _setShown(true);
+    setOwnPressed(pressed: true);
+    if (_ceded) return;
     _scaleDown();
     setState(() => _origin = position);
     if (_instant) {
@@ -307,7 +362,7 @@ class _ChromeInkState extends State<ChromeInk> with TickerProviderStateMixin {
       case ChromeInkKind.highlight:
         _setShown(over);
         if (over) {
-          _alpha.value = 1;
+          if (!_ceded) _alpha.value = 1;
         } else {
           _fade();
         }
@@ -329,8 +384,9 @@ class _ChromeInkState extends State<ChromeInk> with TickerProviderStateMixin {
     if (!_pressed) return;
     _pressed = false;
     _scaleUp();
-    if (_shown) _fade();
+    if (_shown && !_ceded) _fade();
     _setShown(false);
+    setOwnPressed(pressed: false);
   }
 
   void _fade() {
@@ -366,7 +422,7 @@ class _ChromeInkState extends State<ChromeInk> with TickerProviderStateMixin {
       kind: _kind,
       origin: _origin,
       color: widget.color,
-      hover: enabled && _hovered ? hover : null,
+      hover: enabled && _hovered && !hasPressedDescendant ? hover : null,
       radius: widget.borderRadius.resolve(Directionality.maybeOf(context)),
       circleRadius: widget.circleRadius,
     );
@@ -405,7 +461,7 @@ class _ChromeInkState extends State<ChromeInk> with TickerProviderStateMixin {
             CustomPaint(
               painter: widget.behindChild ? ink : null,
               foregroundPainter: widget.behindChild ? null : ink,
-              child: widget.child,
+              child: ChromePressScope(parent: this, child: widget.child),
             ),
           ),
         ),

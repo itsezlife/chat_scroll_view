@@ -63,6 +63,7 @@ import 'motion/appear_motion_test.dart' as appear_motion_test;
 import 'motion/bulletin_motion_test.dart' as bulletin_motion_test;
 import 'motion/chrome_archive_timing_test.dart' as chrome_archive_timing_test;
 import 'motion/chrome_header_timing_test.dart' as chrome_header_timing_test;
+import 'motion/chrome_ink_nesting_test.dart' as chrome_ink_nesting_test;
 import 'motion/chrome_ink_scale_test.dart' as chrome_ink_scale_test;
 import 'motion/chrome_ink_test.dart' as chrome_ink_test;
 import 'motion/chrome_ink_yield_test.dart' as chrome_ink_yield_test;
@@ -195,6 +196,7 @@ void main() {
   );
   group('motion/bulletin_motion_test.dart', bulletin_motion_test.main);
   group('motion/chrome_ink_scale_test.dart', chrome_ink_scale_test.main);
+  group('motion/chrome_ink_nesting_test.dart', chrome_ink_nesting_test.main);
   group('motion/chrome_ink_test.dart', chrome_ink_test.main);
   group('motion/chrome_ink_yield_test.dart', chrome_ink_yield_test.main);
   group('motion/chrome_motion_scope_test.dart', chrome_motion_scope_test.main);
