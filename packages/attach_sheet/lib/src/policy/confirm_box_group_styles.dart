@@ -2,6 +2,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
+import 'package:flutter/services.dart';
 
 /// A media group of a confirm box and how its pictures are moved by hand.
 @immutable
@@ -18,6 +19,7 @@ final class ConfirmBoxGroupStyle {
     required this.settle,
     required this.scrollEdge,
     required this.scrollSpeed,
+    required this.heldCursor,
   });
 
   /// Outer corners of 6. A picture is moved as soon as the mouse moves: all
@@ -35,6 +37,13 @@ final class ConfirmBoxGroupStyle {
     settle: MotionSpec(Duration(milliseconds: 200), Curves.linear),
     scrollEdge: 24,
     scrollSpeed: 600,
+    heldCursor: SystemMouseCursors.move,
+  );
+
+  /// [$Desktop] with a closed hand on a held picture: macOS has no cursor of its
+  /// own for moving.
+  static final ConfirmBoxGroupStyle $MacOS = $Desktop.copyWith(
+    heldCursor: SystemMouseCursors.grabbing,
   );
 
   /// Square corners, nothing moves.
@@ -49,6 +58,7 @@ final class ConfirmBoxGroupStyle {
     settle: MotionSpec(Duration.zero, Curves.linear),
     scrollEdge: 0,
     scrollSpeed: 0,
+    heldCursor: MouseCursor.defer,
   );
 
   /// The corners of the group; those between its pictures are square.
@@ -90,6 +100,9 @@ final class ConfirmBoxGroupStyle {
   /// pointer only comes near. Zero for a list that stays.
   final double scrollSpeed;
 
+  /// The pointer while it holds a picture.
+  final MouseCursor heldCursor;
+
   /// This with its motion run at [speed]. The list scrolls as fast at any.
   ConfirmBoxGroupStyle withSpeed(ChromeMotionSpeed speed) => copyWith(
     lift: lift.withSpeed(speed),
@@ -109,6 +122,7 @@ final class ConfirmBoxGroupStyle {
     MotionSpec? settle,
     double? scrollEdge,
     double? scrollSpeed,
+    MouseCursor? heldCursor,
   }) => ConfirmBoxGroupStyle(
     radius: radius ?? this.radius,
     reorders: reorders ?? this.reorders,
@@ -120,6 +134,7 @@ final class ConfirmBoxGroupStyle {
     settle: settle ?? this.settle,
     scrollEdge: scrollEdge ?? this.scrollEdge,
     scrollSpeed: scrollSpeed ?? this.scrollSpeed,
+    heldCursor: heldCursor ?? this.heldCursor,
   );
 
   @override
@@ -134,7 +149,8 @@ final class ConfirmBoxGroupStyle {
       other.neighbours == neighbours &&
       other.settle == settle &&
       other.scrollEdge == scrollEdge &&
-      other.scrollSpeed == scrollSpeed;
+      other.scrollSpeed == scrollSpeed &&
+      other.heldCursor == heldCursor;
 
   @override
   int get hashCode => Object.hash(
@@ -148,6 +164,7 @@ final class ConfirmBoxGroupStyle {
     settle,
     scrollEdge,
     scrollSpeed,
+    heldCursor,
   );
 }
 

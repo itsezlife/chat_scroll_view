@@ -138,7 +138,7 @@ final class ConfirmBoxAlbum with ChangeNotifier {
       motion,
       _double,
     );
-    if (_held != null) _makeRoom();
+    _makeRoom();
   }
 
   /// Takes [id] at [point]; nothing while another is held.
@@ -182,12 +182,12 @@ final class ConfirmBoxAlbum with ChangeNotifier {
   void release() {
     if (_held == null) return;
     // Read before the hand lets go: they settle from here.
-    final rects = {for (final id in _ids) id: rectOf(id)};
+    final rects = [for (final id in _ids) rectOf(id)];
     _held = null;
     for (final (index, id) in _ids.indexed) {
-      _pictures[id]!
-        ..way = _Way(
-          rects[id]!,
+      _pictures[id]
+        ?..way = _Way(
+          rects[index],
           _group.places[index],
           _now,
           style.settle,
@@ -219,8 +219,10 @@ final class ConfirmBoxAlbum with ChangeNotifier {
   // --- The gap ---
 
   void _makeRoom() {
-    final from = _ids.indexOf(_held!);
-    _gap = _gapFor(rectOf(_held!).center, from: from);
+    final held = _held;
+    if (held == null) return;
+    final from = _ids.indexOf(held);
+    _gap = _gapFor(rectOf(held).center, from: from);
     final aside = _gap == from ? Offset.zero : _asideAt(_gap, from: from);
     // The one that stands where the held one goes, and the one on the other
     // side of the gap.
@@ -232,8 +234,8 @@ final class ConfirmBoxAlbum with ChangeNotifier {
         _ when index == beside => -aside,
         _ => Offset.zero,
       };
-      final picture = _pictures[id]!;
-      if (picture.aside.end == to) continue;
+      final picture = _pictures[id];
+      if (picture == null || picture.aside.end == to) continue;
       picture.aside = _Way(
         picture.aside.valueAt(_now),
         to,

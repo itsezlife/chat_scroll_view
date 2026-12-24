@@ -291,7 +291,15 @@ of focus) are its policy's, the stacking of claims is the host's.
 - **A press on a checkbox shows on the box and its words**, not in a circle around
   the box: both are pressed.
 - **A video says how long it is** in the box, which the reference does not.
-- **On macOS a held picture has the closed hand.** The four arrows of the other
-  desktops do not exist there.
+- **On macOS a held picture has the closed hand** (`AttachSheetPolicy.macOS`). The
+  four arrows of the other desktops do not exist there.
+- **A click on a picture shows no press**, as in the reference: the cursor tells
+  that it opens the editor. The buttons over it show theirs, also when a finger
+  lands beside one.
+- **What arrives while the box prepares a send is refused aloud.** The reference
+  takes such files along, as its send waits for them. Ours is fixed at the
+  press, and preparing one can take long.
+- **The box is a box of the chrome's layer** (`ChromeBoxLayer`), with a transition,
+  a barrier curve and a time out of its own.
 - Not built: keys held during a drop, folders and archives, the caption above the
   picture (a message of ours has no such place).

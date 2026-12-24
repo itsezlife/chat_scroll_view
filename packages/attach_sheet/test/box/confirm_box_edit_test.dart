@@ -115,6 +115,23 @@ void main() {
     expect(_key('confirm-box-cover-$id'), findsNothing);
   });
 
+  testWidgets('the name of a file reaches to the one button beside it', (
+    tester,
+  ) async {
+    final rig = await ConfirmBoxRig.open(
+      tester,
+      isReplacing: true,
+      limits: _limits,
+      files: [ConfirmBoxRig.doc('${'long ' * 40}.pdf')],
+    );
+    final id = rig.box.selection.items.single.id;
+    final gap = rig.box.style.row.buttons?.gap ?? 0;
+    expect(
+      tester.getRect(_key('confirm-box-name-$id')).right,
+      moreOrLessEquals(tester.getRect(_menuButton).left - gap, epsilon: 9),
+    );
+  });
+
   testWidgets('an item in an album has no document switch', (tester) async {
     await _open(
       tester,

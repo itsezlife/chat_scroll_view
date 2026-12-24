@@ -19,7 +19,7 @@ Decisions: [ADR 046](../../docs/adr/046-media-picker.md).
 | `AttachPageScope` | A page's hooks: `isActive` (its `onShow` / `onHide`), `scrollController`, `requestExpansion`, `panEnabled`, `topOffset`, `headerItems`, `dismissGuard`, `onScrollToTop`, `mainButton` (`AttachMainButton`), `panelHidden`, `finish(payload)`. |
 | `AttachTabBarStyle`, `AttachTabStyle`, `AttachTabColors`, `AttachTabIndicator`, `AttachTabRipple`, `AttachTabPopIn`, `AttachTabSwitch` | The tab bar's geometry, glass, colours (the theme's `AttachTokens` by default), tab layout and mark, hide motion, pop-in and badge rule, and the page switch motion, per policy; a policy subclass restyles it with `super.tabBar.copyWith(...)`. A page's `selectedIcon` is worn while it is shown. |
 | `AttachSheetController` | `AttachSheetController.of(context)` below the sheet: `top`, `isExpanded`, `expand`, `collapse`, `requestDismiss` (asks first with a selection), `close`, `dismissesOnTapAbove`, `panEnabled`. |
-| `AttachSheetPolicy` (`$Android`, `$IOS`) | Geometry, motion, release rule, snap, discard wording, keyboard rules; `forPlatform` / `current`. Not sealed: extend a stock family to change a value. `release` is a pure function of `AttachSheetReleaseInput`. |
+| `AttachSheetPolicy` (`$Android`, `$IOS`, `$Desktop`, `$MacOS`, `$Web`) | Geometry, motion, release rule, snap, discard wording, keyboard rules; `forPlatform` / `current`. Not sealed: extend a stock family to change a value. `release` is a pure function of `AttachSheetReleaseInput`. |
 | `AttachSheetMotion`, `AttachSheetMorph` | `spring(SpringDescription)` or `timed(MotionSpec)`; the morph's channels out of and back into the attach button. |
 | `AttachSheetHost`, `AttachSheetOpening` | What the sheet tells its host (`opened`, `closed`, `restoreKeyboard`) and asks (`confirmDiscard`); the opening carries whether the keyboard was up and the attach button's rect. |
 | `AttachDiscardQuestion` | The stock question in the policy's `AttachDiscardWording`. |
@@ -130,7 +130,7 @@ AttachDropTargets<CachedChatId>(
   policy: policy,
   // Another wait, or DropTargetsPolicy.none for no drops on rows.
   targets: policy.dropTargets.copyWith(
-    opensAfter: const Duration(milliseconds: 600),
+    opensAfter: () => const Duration(milliseconds: 600),
   ),
   targetAt: rowAt,
   takes: mayGetFiles,

@@ -30,6 +30,11 @@ import '../edit/attach_edit_driver.dart';
 
 import 'confirm_box_driver.dart';
 
+Finder _icon(ChromeIconId id) =>
+    find.byWidgetPredicate((widget) => widget is ChromeIcon && widget.id == id);
+
+final PaintPattern _paintsPress = paints..circle();
+
 void main() {
   group('titles', () {
     testWidgets('desktop', (tester) async {
@@ -148,7 +153,7 @@ void main() {
       ]);
       await tester.pump();
       expect(drawn(tester), {keyOf(0), keyOf(1)});
-      expect(find.byIcon(Icons.insert_drive_file_outlined), findsOneWidget);
+      expect(_icon(ChromeIconId.file), findsOneWidget);
 
       rig.box.asFiles = true;
       await tester.pump();
@@ -456,7 +461,17 @@ void main() {
         find.byKey(const ValueKey('confirm-box-menu-file:/p/a.jpg')),
       );
       expect(button.size, const Size(24, 26));
-      await tester.tapAt(button.bottomLeft + const Offset(-19, 12), kind: kind);
+      final beside = button.bottomLeft + const Offset(-19, 12);
+      // The button shows the press that lands beside it.
+      final press = await tester.startGesture(beside, kind: kind);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 120));
+      final ink = find.descendant(
+        of: find.byKey(const ValueKey('confirm-box-menu-file:/p/a.jpg')),
+        matching: find.byType(ChromeInk),
+      );
+      expect(ink, isTouch ? _paintsPress : isNot(_paintsPress));
+      await press.up();
       await tester.pumpAndSettle();
       expect(
         find.text(ChromeStringsPresets.english.attach.replaceItem),

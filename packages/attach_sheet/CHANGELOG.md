@@ -29,7 +29,22 @@ package is pre-1.0.
   scrolling at the edge of the list and the drop into the selection.
 - Breaking: `DropTargetsPolicy.copyWith(opensAfter:)` takes a getter, so that
   `() => null` clears it.
-- Breaking: the full constructor of `ConfirmBoxStyle` takes `shortcuts`.
+- Breaking: the full constructor of `ConfirmBoxStyle` takes `shortcuts`, that of
+  `ConfirmBoxGroupStyle` `heldCursor`, that of `ConfirmBoxColors` `selection`.
+
+### Changed (the parts of the box)
+
+- `AttachSheetPolicy.macOS`, which `forPlatform` picks there: the closed hand on a
+  held picture is its `ConfirmBoxGroupStyle.heldCursor`. A host that extends
+  `AttachSheetPolicy$Desktop` for macOS too extends `AttachSheetPolicy$MacOS` to
+  keep it.
+- The box is a box of a `ChromeBoxLayer`.
+- A finger that lands beside a button over a picture sees the button's press.
+- The icons are the chrome's (`ChromeIconId.image`, `video`, `music`, `file`,
+  `timer`, `spoiler`, `delete`), so a host's registry changes them.
+- The room beside a file's name follows the buttons there are: the box of an
+  edited message has one.
+- The web's options menu opens at its button, not at the corner of the window.
 
 ### Changed (what the send box knows, and its numbers)
 

@@ -101,10 +101,7 @@ final class DropZoneLayout {
   }
 
   static bool _isMedia(IntakeFile file) =>
-      switch (IntakeKind.classify(mimeType: file.mimeType, name: file.name)) {
-        IntakeKind.photo || IntakeKind.video || IntakeKind.animation => true,
-        IntakeKind.audio || IntakeKind.file => false,
-      };
+      IntakeKind.classify(mimeType: file.mimeType, name: file.name).isMedia;
 
   @override
   bool operator ==(Object other) =>

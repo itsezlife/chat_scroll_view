@@ -35,9 +35,10 @@ final class ConfirmBoxEditHint {
   Future<void> _read() async {
     final stored = await _store.read(namespace, key);
     if (_isDisposed) return;
-    final opened = stored?.version == _version
-        ? int.tryParse(stored!.value) ?? 0
-        : 0;
+    final opened = switch (stored) {
+      StoredValue(version: _version, :final value) => int.tryParse(value) ?? 0,
+      _ => 0,
+    };
     _opened = opened;
     _isShown.value = opened < times;
   }

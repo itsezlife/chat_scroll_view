@@ -29,7 +29,10 @@ class ConfirmBoxScope extends InheritedWidget {
 
   /// The scope over [context].
   static ConfirmBoxScope of(BuildContext context) =>
-      context.dependOnInheritedWidgetOfExactType<ConfirmBoxScope>()!;
+      switch (context.dependOnInheritedWidgetOfExactType<ConfirmBoxScope>()) {
+        final scope? => scope,
+        null => throw StateError('No confirm box over $context.'),
+      };
 
   /// Shows a menu of the box, which has the keys while it is up.
   static Future<void> menu(
@@ -74,10 +77,10 @@ class ConfirmBoxScope extends InheritedWidget {
 /// The rect of the widget [context] belongs to, on the screen.
 extension ConfirmBoxAnchor on BuildContext {
   /// Where a menu of this widget opens from.
-  Rect get globalRect {
-    final box = findRenderObject()! as RenderBox;
-    return box.localToGlobal(Offset.zero) & box.size;
-  }
+  Rect get globalRect => switch (findRenderObject()) {
+    final RenderBox box => box.localToGlobal(Offset.zero) & box.size,
+    _ => Rect.zero,
+  };
 }
 
 /// The checkboxes under the previews.
@@ -327,6 +330,7 @@ class _ConfirmBoxFieldState extends State<ConfirmBoxField> {
                 label: strings.captionPlaceholder,
                 child: _AccentCaret(
                   color: colors.accent,
+                  selection: colors.selection,
                   child: ComposerFormField(
                     key: const ValueKey('attach-caption'),
                     controller: caption,
@@ -732,7 +736,10 @@ class _ConfirmBoxListState extends State<ConfirmBoxList> {
         opaque: false,
         hitTestBehavior: HitTestBehavior.translucent,
         onHover: (event) {
-          final isOver = event.localPosition.dx >= context.size!.width - zone;
+          final isOver = switch (context.size) {
+            final size? => event.localPosition.dx >= size.width - zone,
+            null => false,
+          };
           if (isOver != _isOverBar) setState(() => _isOverBar = isOver);
         },
         onExit: (_) => setState(() => _isOverBar = false),
@@ -753,7 +760,7 @@ class _ConfirmBoxListState extends State<ConfirmBoxList> {
             thumbColor: Color.lerp(colors.bar, colors.barHover, t),
             trackColor: Color.lerp(colors.track, colors.trackHover, t),
             trackBorderColor: const Color(0x00000000),
-            child: child!,
+            child: child ?? const SizedBox.shrink(),
           ),
         ),
       );
@@ -805,16 +812,21 @@ class _ConfirmBoxListState extends State<ConfirmBoxList> {
 /// The caret, the selection and its handles of the fields in [child] in
 /// the accent, whatever the app's theme gives them.
 class _AccentCaret extends StatelessWidget {
-  const _AccentCaret({required this.color, required this.child});
+  const _AccentCaret({
+    required this.color,
+    required this.selection,
+    required this.child,
+  });
 
   final Color color;
+  final Color selection;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => TextSelectionTheme(
     data: TextSelectionThemeData(
       cursorColor: color,
-      selectionColor: color.withValues(alpha: .4),
+      selectionColor: selection,
       selectionHandleColor: color,
     ),
     child: child,

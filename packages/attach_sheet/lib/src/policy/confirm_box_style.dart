@@ -60,6 +60,7 @@ final class ConfirmBoxColors {
     required this.muted,
     required this.accent,
     required this.onAccent,
+    required this.selection,
     required this.icon,
     required this.line,
     required this.edge,
@@ -88,6 +89,7 @@ final class ConfirmBoxColors {
         muted: palette.onSurfaceMuted,
         accent: palette.accent,
         onAccent: palette.onAccent,
+        selection: palette.accent.withValues(alpha: 0.4),
         icon: palette.iconIdle,
         line: palette.onSurfaceMuted.withValues(alpha: 0.5),
         edge: palette.onSurface.withAlpha(0x18),
@@ -131,6 +133,9 @@ final class ConfirmBoxColors {
 
   /// The tick, and the glyph on a disc.
   final Color onAccent;
+
+  /// What is selected of the caption.
+  final Color selection;
 
   /// The glyphs of the buttons at rest.
   final Color icon;
@@ -191,6 +196,7 @@ final class ConfirmBoxColors {
     Color? muted,
     Color? accent,
     Color? onAccent,
+    Color? selection,
     Color? icon,
     Color? line,
     Color? edge,
@@ -215,6 +221,7 @@ final class ConfirmBoxColors {
     muted: muted ?? this.muted,
     accent: accent ?? this.accent,
     onAccent: onAccent ?? this.onAccent,
+    selection: selection ?? this.selection,
     icon: icon ?? this.icon,
     line: line ?? this.line,
     edge: edge ?? this.edge,
@@ -243,6 +250,7 @@ final class ConfirmBoxColors {
       other.muted == muted &&
       other.accent == accent &&
       other.onAccent == onAccent &&
+      other.selection == selection &&
       other.icon == icon &&
       other.line == line &&
       other.edge == edge &&
@@ -269,6 +277,7 @@ final class ConfirmBoxColors {
     muted,
     accent,
     onAccent,
+    selection,
     icon,
     line,
     edge,
@@ -292,7 +301,7 @@ final class ConfirmBoxColors {
 /// The **confirm box** of one platform family: the modal every intake route
 /// leads to on desktop and web, as plain values the sheet policy carries.
 ///
-/// [$Desktop] and [$Web] are the stock ones. A host changes a part in its own
+/// [$Desktop], [$MacOS] and [$Web] are the stock ones. A host changes a part in its own
 /// policy:
 ///
 /// ```dart
@@ -400,6 +409,11 @@ final class ConfirmBoxStyle {
     shortcuts: ConfirmBoxShortcut.standard,
     printableKeyFocusesCaption: false,
     analysedAtOnce: 10,
+  );
+
+  /// [$Desktop] as macOS has it: another cursor on a held picture.
+  static final ConfirmBoxStyle $MacOS = $Desktop.copyWith(
+    group: ConfirmBoxGroupStyle.$MacOS,
   );
 
   /// 420 wide with previews of 384, radius 40 on a scrim of 30 %, a rise of 48

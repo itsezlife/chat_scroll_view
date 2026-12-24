@@ -43,7 +43,7 @@ final class DropTargetsSession<T extends Object> extends ValueNotifier<T?> {
   void moveTo(Offset position) {
     if (position == _position) return;
     _position = position;
-    _look();
+    _look(position);
   }
 
   /// The drag is gone.
@@ -55,8 +55,8 @@ final class DropTargetsSession<T extends Object> extends ValueNotifier<T?> {
     value = null;
   }
 
-  void _look() {
-    final target = targetAt(_position!);
+  void _look(Offset position) {
+    final target = targetAt(position);
     value = target != null && takes(target) ? target : null;
     if (value != _opened) _opened = null;
     _timer?.cancel();
@@ -73,7 +73,7 @@ final class DropTargetsSession<T extends Object> extends ValueNotifier<T?> {
   // lit instead, and gets its own time.
   void _rested() {
     final rested = value;
-    _look();
+    if (_position case final position?) _look(position);
     if (rested == null || value != rested) return;
     _timer?.cancel();
     _timer = null;

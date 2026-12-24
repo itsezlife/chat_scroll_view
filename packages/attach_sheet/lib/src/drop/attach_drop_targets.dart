@@ -143,8 +143,10 @@ class _AttachDropTargetsState<T extends Object>
   }
 
   void _hovered(DropHover? hover) {
-    if (hover?.position case final position?
-        when _contentOf(hover!.offer) != DropContent.none) {
+    if (hover case DropHover(
+      :final position?,
+      :final offer,
+    ) when _contentOf(offer) != DropContent.none) {
       _session.moveTo(position);
     } else {
       _session.end();

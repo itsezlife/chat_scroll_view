@@ -517,7 +517,8 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
 
   // The options of the send: the desktop's send menu, or the web's own.
   void _openMenu(BuildContext button, AttachStrings strings) {
-    if (_style.options == ConfirmBoxOptions.moreMenu) return _openMore(strings);
+    if (_style.options == ConfirmBoxOptions.moreMenu)
+      return _openMore(button, strings);
     unawaited(
       ConfirmBoxScope.menu(
         button,
@@ -527,7 +528,7 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
     );
   }
 
-  void _openMore(AttachStrings strings) {
+  void _openMore(BuildContext button, AttachStrings strings) {
     final box = _box;
     final options = box.panel.options.value;
     final shown = box.visibility;
@@ -539,13 +540,10 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
         !box.selection.items.any(
           (i) => i.effectiveKind == AttachKind.animation,
         );
-    final anchor =
-        (context.findRenderObject()! as RenderBox).localToGlobal(Offset.zero) &
-        const Size(1, 1);
     unawaited(
       AttachMenu.show(
         context,
-        anchor: anchor.translate(_style.width - 8, 40),
+        anchor: button.globalRect,
         entries: [
           AttachMenuEntry(
             id: 'more-add',

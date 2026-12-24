@@ -161,15 +161,7 @@ base class DropZonePolicy$Web extends DropZonePolicy {
     if (content == DropContent.none) return const [];
     final items = offer.items;
     final hasMedia =
-        items == null ||
-        items.any(
-          (item) => switch (item.kind) {
-            IntakeKind.photo ||
-            IntakeKind.video ||
-            IntakeKind.animation => true,
-            IntakeKind.audio || IntakeKind.file || null => false,
-          },
-        );
+        items == null || items.any((item) => item.kind?.isMedia ?? false);
     return [
       if (content != DropContent.bitmap)
         DropZone(

@@ -45,7 +45,7 @@ enum DropContent {
     final kinds = {for (final item in items) item.kind};
     if (kinds.contains(null)) return unknown;
     if (kinds.every((kind) => kind == IntakeKind.photo)) return photos;
-    if (kinds.every(_isMedia)) return media;
+    if (kinds.every((kind) => kind?.isMedia ?? false)) return media;
     return items.length > 1 ? files : file;
   }
 
@@ -59,9 +59,4 @@ enum DropContent {
         ? DropRefusal.tooLarge
         : DropRefusal.notAFile;
   }
-
-  static bool _isMedia(IntakeKind? kind) => switch (kind) {
-    IntakeKind.photo || IntakeKind.video || IntakeKind.animation => true,
-    IntakeKind.audio || IntakeKind.file || null => false,
-  };
 }

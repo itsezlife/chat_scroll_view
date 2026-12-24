@@ -238,11 +238,14 @@ abstract base class AttachSheetPolicy {
   /// The desktop family; see [AttachSheetPolicy$Desktop].
   const factory AttachSheetPolicy.desktop() = AttachSheetPolicy$Desktop;
 
+  /// The desktop family on macOS; see [AttachSheetPolicy$MacOS].
+  const factory AttachSheetPolicy.macOS() = AttachSheetPolicy$MacOS;
+
   /// The web family; see [AttachSheetPolicy$Web].
   const factory AttachSheetPolicy.web() = AttachSheetPolicy$Web;
 
-  /// The family of [platform]: Android and iOS their own, every other system
-  /// the desktop family, and a browser ([isWeb] wins) the web family on
+  /// The family of [platform]: Android, iOS and macOS their own, every other
+  /// system the desktop family, and a browser ([isWeb] wins) the web family on
   /// every device.
   factory AttachSheetPolicy.forPlatform(
     TargetPlatform platform, {
@@ -252,7 +255,7 @@ abstract base class AttachSheetPolicy {
     return switch (platform) {
       TargetPlatform.android => const AttachSheetPolicy.android(),
       TargetPlatform.iOS => const AttachSheetPolicy.ios(),
-      TargetPlatform.macOS ||
+      TargetPlatform.macOS => const AttachSheetPolicy.macOS(),
       TargetPlatform.windows ||
       TargetPlatform.linux ||
       TargetPlatform.fuchsia => const AttachSheetPolicy.desktop(),
@@ -1138,6 +1141,17 @@ base class AttachSheetPolicy$Desktop extends AttachSheetPolicy$Android {
   /// Rows light up, open after a second and take drops.
   @override
   DropTargetsPolicy get dropTargets => DropTargetsPolicy.$Desktop;
+}
+
+/// The desktop family on macOS: [AttachSheetPolicy$Desktop] with the system's
+/// own cursor on a held picture.
+base class AttachSheetPolicy$MacOS extends AttachSheetPolicy$Desktop {
+  /// The desktop family on macOS.
+  const AttachSheetPolicy$MacOS();
+
+  /// [ConfirmBoxStyle.$MacOS].
+  @override
+  ConfirmBoxStyle? get confirmBox => ConfirmBoxStyle.$MacOS;
 }
 
 /// The web family: no sheet; the file input, a drop and a paste all lead to

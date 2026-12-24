@@ -148,11 +148,14 @@ class _CaptionState extends State<_Caption> {
 
   KeyEventResult _key(FocusNode _, KeyEvent event) {
     final composing = _caption.text.value.composing;
-    if (event is! KeyDownEvent ||
-        HardwareKeyboard.instance.isShiftPressed ||
-        (composing.isValid && !composing.isCollapsed) ||
-        (event.logicalKey != LogicalKeyboardKey.enter &&
-            event.logicalKey != LogicalKeyboardKey.numpadEnter)) {
+    final isEnter = switch (event) {
+      KeyDownEvent(
+        logicalKey: LogicalKeyboardKey.enter || LogicalKeyboardKey.numpadEnter,
+      ) =>
+        !HardwareKeyboard.instance.isShiftPressed,
+      _ => false,
+    };
+    if (!isEnter || (composing.isValid && !composing.isCollapsed)) {
       return KeyEventResult.ignored;
     }
     _answer(true);
