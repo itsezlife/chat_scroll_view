@@ -21,8 +21,8 @@ reactions), [ADR 016](016-cross-platform-message-menu.md) (a **message menu
 reaction** is a **reaction**, and choosing one reports its slot's rectangle)  
 **Relates to**: [ADR 059](059-chat-list-next.md) (the reaction badge and
 the counter roll), [ADR 054](054-chrome-menu-family.md) (the reactors page
-and popup), [ADR 020](020-package-topology.md) (no new package, no new
-edge), [ADR 030](030-testing-policy.md) (fakes and contracts),
+and popup), [ADR 020](020-package-topology.md) (no new package; three
+new edges from `chat_ui`, see Layers), [ADR 030](030-testing-policy.md) (fakes and contracts),
 [ADR 031](031-localization-accessibility-and-input.md) (words, RTL,
 semantics)
 
@@ -131,7 +131,8 @@ where it leaves its reference.
 host (example)      reaction set and its content, backend adapter, demo log, settings
                     (quick reaction, double press action), the join of menu, policy,
                     action log and flight
-chat_ui             ReactionChips (row), ReactionFlight (session + overlay), the swarm,
+chat_ui             ChatReactions (overlay, choice, how it ends), ReactionChips (row),
+                    ReactionFlight (session + overlay), the swarm,
                     ReactionPicker, ReactorsList (page, popup), UnreadReactionsControl,
                     QuickReactionControl (pointer)
 root package        the menu strip over Reaction; the double press event and its
@@ -149,6 +150,10 @@ content_model       Reaction, MessageReactions, EffectiveReactions.of, ReactionT
 `ReactionPicker` is a page of the panel packages, so `chat_ui` depends on
 `panel_shell`, `panel_pages` and `panel_catalog` ([ADR 020](020-package-topology.md),
 amendment of 2026-12-25).
+
+The menu's pages turn by two mechanisms: `ChatMessageMenuPages` in the root
+package and `ChromeMenuPager` in `chrome_foundation`, since the root package
+cannot depend on `chrome_foundation`.
 
 `ReactionChipLayout` sits in the root package because the bubble's layout
 needs the row's size before anything is drawn, and `message_media`'s bubble
@@ -169,7 +174,7 @@ composition already reads `reactionsBelow`.
 
 ### Behaviour (state × trigger × family)
 
-Deviations are marked D1 to D10 and explained under the table.
+Deviations are marked D1 to D11 and explained under the table.
 
 | State | Trigger | Phone | Desktop |
 | --- | --- | --- | --- |
@@ -194,7 +199,7 @@ Deviations are marked D1 to D10 and explained under the table.
 | Pending choice shown | another picture arrives | overlay applied over it (D3) | the same (D3) |
 | Pending choice shown | the server refuses | the overlay goes, chips show the server's picture (D3) | the same (D3) |
 | Visible message | time passes | nothing asked (D4) | nothing asked (D4) |
-| Unread reaction, chips row comes into view | visibility | read; effect once on the chip | the same |
+| Unread reaction, chips row comes into view | visibility | read; one effect, of the newest unread reactor's reaction (D11) | read; one effect on each chip with an unread reactor |
 | Unread reactions control | press | scroll to the oldest unread (D5) | the same |
 | Unread reactions control | long press / secondary click | menu of one entry, read all | the same |
 | Flight running | the chat scrolls | the landing place follows | the same |
@@ -237,6 +242,12 @@ Deviations are marked D1 to D10 and explained under the table.
   waits (`:260-264`); its other check, against the first up (`:419`), can then
   never fail. So a first press held 150 ms leaves 70 ms for the second, and
   one held past 220 ms is a single press as it lifts.
+- **D11.** Also from the spec, which says "on each chip that had an unread
+  reactor". The Android client plays one effect a message, of one recent
+  reactor (`CA:16767-16773`, `MessageObject.java:722-727`),
+  and has one overlay at a time, so a phone's chat runs one: of several
+  messages read together the last one started is seen. The desktop client's
+  runs belong to their chips.
 
 ### Motion and metrics
 
