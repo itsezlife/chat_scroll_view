@@ -34,6 +34,18 @@ placeholder. Frames are kept in memory only on the web.
 What has and has not run in a browser: see "Not run" under Web in
 [host integration](../docs/host-integration.md).
 
+## Pictures made in the editor
+
+- **Settings, Профиль**: a photo for the profile, with the whole editor or the
+  crop alone.
+- **Settings, Оформление**: a photo behind every chat, or the usual wallpaper
+  again. A build with `WALLPAPER=none` shows neither.
+- **The stickers page's button at the bottom**: a photo cut out by a tap, or by
+  hand where the system finds no objects, sent as a sticker. It lives on this
+  device, so the backend's chats do not offer it.
+
+They stay across launches (`KeptEdits`); the files are in the edits' folder.
+
 ## Stickers and GIFs in the panel
 
 The panel lists only real content:

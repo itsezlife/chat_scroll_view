@@ -377,9 +377,17 @@ final class DemoOutbox {
         _known(item).toMediaItem(id: id, localKey: localKeyOf(item.mediaKey)),
   ];
 
+  // An item the server has. No job reads the edit of its video any more, so
+  // it is known by its cover alone and the other files may go.
   static DemoOutgoingItem? _storedItem(Map<String, Object?> stored) {
     try {
-      return const DemoOutgoingItemCodec().decode(stored);
+      final item = const DemoOutgoingItemCodec().decode(stored);
+      return switch (item.source) {
+        DemoOutgoingSource$Edited(:final cover) => item.withSource(
+          DemoOutgoingSource.edited(cover: cover, files: const []),
+        ),
+        _ => item,
+      };
     } on FormatException {
       return null;
     }

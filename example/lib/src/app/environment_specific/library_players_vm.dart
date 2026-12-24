@@ -15,8 +15,8 @@ _LibraryPlayers? _$made;
 /// Whether [$libraryPlayers] can make players here.
 bool get $hasLibraryPlayers => NativeRangedReaders.isAvailable;
 
-/// The platform's players for [library]'s videos (null has none), the camera's and the
-/// chat's: a library key plays its file in place
+/// The platform's players for [library]'s videos (null has none), the
+/// camera's and the chat's: a library key plays its file in place
 /// (`LibraryPlayerSources.of`), a capture's local key its ranged resource in
 /// [captures] (the capture cache's store, read natively), a chat clip of the
 /// demo's bundle its copied file ([DemoVideoSources]); every other key has no

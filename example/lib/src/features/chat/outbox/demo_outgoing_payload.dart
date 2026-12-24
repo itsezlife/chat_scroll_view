@@ -195,7 +195,17 @@ final class DemoOutgoingItem {
   final Uint8List? preview;
 
   /// This item with [preview] as its small preview (none for null).
-  DemoOutgoingItem withPreview(Uint8List? preview) => DemoOutgoingItem(
+  DemoOutgoingItem withPreview(Uint8List? preview) =>
+      _with(source: source, preview: preview);
+
+  /// This item with [source] as its source.
+  DemoOutgoingItem withSource(DemoOutgoingSource source) =>
+      _with(source: source, preview: preview);
+
+  DemoOutgoingItem _with({
+    required DemoOutgoingSource? source,
+    required Uint8List? preview,
+  }) => DemoOutgoingItem(
     mediaKey: mediaKey,
     kind: kind,
     width: width,

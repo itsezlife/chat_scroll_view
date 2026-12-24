@@ -18,6 +18,8 @@ import 'package:chat_scroll_view_example/src/features/chat/data/lottie_sticker_p
 import 'package:chat_scroll_view_example/src/features/chat/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/created_stickers.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/kept_edits.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/services.dart' show rootBundle;
 import 'package:http/http.dart' as http;
@@ -113,13 +115,15 @@ abstract final class PacksSetup {
     required ShippedPacksSeed seed,
     required CorpusStickerPack corpus,
     required GiphyContent? giphy,
+    required KeptEdits kept,
     required CollectionSource emojiSource,
   }) async {
-    // What a key is, for the recents: the bundled packs, the corpus and the
-    // Giphy clips this session listed.
+    // What a key is, for the recents: the bundled packs, the corpus, the
+    // stickers the user made and the Giphy clips this session listed.
     ContentDescriptor? describe(ContentKey key) =>
         BundledPacks.describe(key) ??
         corpus.of(key)?.descriptor ??
+        CreatedStickers.describe(kept.value, key) ??
         giphy?.descriptorOf(key);
     // A pack by the id a sticker's or custom emoji's descriptor names: the
     // bundled packs and the corpus, all in memory, so the fetch never fails

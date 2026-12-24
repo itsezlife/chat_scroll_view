@@ -1282,6 +1282,13 @@ depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
    shows `derived.thumbnailKey`; its content is the file the job made, never
    the source. `sent` names every file of a job, not only the cover.
 
+A picture edited for the app itself (a profile picture, a wallpaper, a sticker)
+goes through `MediaEditor.open` with its `EditScenario`. Give it a hold of the
+same folder (`AttachEditFiles.hold`), store the result's `stillFile` in a record
+of yours, dispose the hold after that, and let `sent` answer the record's files
+too. As a wallpaper it is a `ChatWallpaper.picture`, whose image
+`ChatWallpaperPictures` holds.
+
 ### Saving media
 
 A host that saves photos, videos, GIFs and files to the device adds mpx's

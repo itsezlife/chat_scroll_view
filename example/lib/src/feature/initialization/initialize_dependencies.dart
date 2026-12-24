@@ -43,6 +43,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_so
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/attach_edits.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/demo_pictures.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_sent_edits.dart';
@@ -404,6 +405,7 @@ _dependencySteps = <String, _InitializationStep>{
       ..archiveHidden = stores.archiveHidden
       ..archiveHint = stores.archiveHint
       ..swipeAction = stores.swipeAction
+      ..keptEdits = stores.keptEdits
       ..centerBands = stores.centerBands
       ..drafts = stores.drafts
       ..clipboard = context.environment.clipboard;
@@ -560,6 +562,7 @@ _dependencySteps = <String, _InitializationStep>{
       giphy: dependencies.giphy,
       corpus: dependencies.corpus,
       edits: context.editFiles,
+      created: dependencies.keptEdits.value.stickers,
     );
     dependencies
       ..sentDocuments = media.sentDocuments
@@ -604,7 +607,8 @@ _dependencySteps = <String, _InitializationStep>{
       ..sentFiles = outbox.sentFiles
       ..trackedTransfers = outbox.tracked;
   },
-  // Beside the outbox: what was sent names its files too. The sweep of the
+  // Beside the outbox: what was sent names its files too, and so do the
+  // pictures the app keeps for itself. The sweep of the
   // files nothing names is started after the first frame, as nothing waits
   // for it: it lists a folder and, only when that holds something, reads the
   // drafts and the journal.
@@ -614,11 +618,18 @@ _dependencySteps = <String, _InitializationStep>{
       storage: dependencies.keyValueStore,
       directory: context.editFiles,
       isAvailable: context.keepsEdits,
-      sent: DemoSentEdits(
-        transfers: context.outboxTransfers,
-        server: outbox.server,
-        media: outbox.media,
-      ).files,
+      sent: () async => {
+        ...await DemoSentEdits(
+          transfers: context.outboxTransfers,
+          server: outbox.server,
+          media: outbox.media,
+        ).files(),
+        ...await dependencies.keptEdits.files(),
+      },
+    );
+    dependencies.pictures = context.teardowns.own(
+      DemoPictures(dependencies),
+      (pictures) => pictures.dispose(),
     );
     outbox.onEditFilesLetGo = (files) => unawaited(edits.files.letGo(files));
     unawaited(
@@ -949,6 +960,7 @@ _dependencySteps = <String, _InitializationStep>{
       seed: context.packSeed,
       corpus: dependencies.corpus,
       giphy: dependencies.giphy,
+      kept: dependencies.keptEdits,
       emojiSource: dependencies.emojiSource,
     );
     final previews = teardowns.own(

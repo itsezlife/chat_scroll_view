@@ -13,6 +13,7 @@ import 'dart:io';
 import 'package:attach_model/attach_model.dart' hide EditFiles;
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
@@ -53,6 +54,7 @@ void main() {
   late FakeTranscoder transcoder;
   late DemoOutgoingMedia media;
   late DemoSentFiles sentFiles;
+  late GeneratedChatDataSource source;
   late ContentFetcher route;
   late DemoSendProgress progress;
   StreamSubscription<void>? watching;
@@ -100,7 +102,8 @@ void main() {
       media: media,
     );
     final bound = made.chat(_chat);
-    await bound.attach(GeneratedChatDataSource(messageCount: 3));
+    source = GeneratedChatDataSource(messageCount: 3);
+    await bound.attach(source);
     return bound;
   }
 
@@ -337,6 +340,33 @@ void main() {
     await untilSent();
     final row = server.history(_chat).lastWhere((m) => m.media.isNotEmpty);
     expect(jsonEncode(row.media), contains('animation'));
+  });
+
+  test('brought by an edit of a sent message, its job makes it too, and its '
+      'files are named until the server has it', () async {
+    final bound = await boot();
+    source.upsertMessage((await source.messagesBetween(2, 2)).single);
+    final item = edited();
+    final outcome = bound.replaceMedia(
+      2,
+      item,
+      replacing:
+          (source.getMessage(2)! as UserChatMessage).media.firstOrNull?.id,
+      source: PublishSource.prepare(
+        preparation().inputOf(item)!,
+        AttachPreparation.intentOf(item, const SendOptions()),
+      ),
+    );
+    expect(outcome, isNotNull);
+    expect(await named(), {_cover.value, _overlay.value});
+    await until(() => !bound.isEditPendingAt(2));
+
+    expect(transcoder.requests.single.edits!.overlay, _overlay);
+    expect(transcoder.plans.single.duration, const Duration(seconds: 5));
+    // What the next start reads: the message shows the cover alone.
+    await close();
+    await boot();
+    expect(await named(), {_cover.value});
   });
 
   test('its source reads back as it was written, and nothing else does', () {

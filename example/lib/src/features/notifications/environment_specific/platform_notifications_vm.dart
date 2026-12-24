@@ -138,6 +138,8 @@ final class LocalNotifications
       _replyAction,
       strings.reply,
       buttonTitle: strings.reply,
+      // The macOS plugin crashes without one.
+      placeholder: '',
     );
     final read = DarwinNotificationAction.plain(
       _readAction,

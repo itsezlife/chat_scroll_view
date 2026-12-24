@@ -631,6 +631,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       onPackRequested: _openPack,
       onPackEditRequested: _editPack,
       onLibraryEdited: _onLibraryEdited,
+      onCreateSticker: _canCreateStickers ? _createSticker : null,
       // The composer's length follows the chat's limits.
       messageLengthLimit: null,
       capabilities: _rights.capabilities,
@@ -2755,6 +2756,18 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     );
   }
 
+  // A created sticker is on this device alone, so it is offered where the
+  // messages are too: not in the backend's chats, whose people would get a
+  // sticker they cannot see.
+  bool get _canCreateStickers => widget.dependencies.backendSync == null;
+
+  // Makes a sticker from a photo and sends it, as a pick of it does.
+  Future<void> _createSticker() async {
+    final key = await widget.dependencies.pictures.createSticker(context);
+    if (key == null || !mounted) return;
+    _inputSet?.pickContent(key, kind: SemanticKind.sticker);
+  }
+
   /// The rows of the header's more-options menu.
   List<ChromeMenuEntry> _headerMenu() {
     final tools = _debugTools();
@@ -2778,6 +2791,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               largeEmoji: dependencies.largeEmoji,
               messageCorners: dependencies.messageCorners,
               clipboard: dependencies.clipboard,
+              pictures: dependencies.pictures,
               journal: dependencies.journal,
             ),
           ),

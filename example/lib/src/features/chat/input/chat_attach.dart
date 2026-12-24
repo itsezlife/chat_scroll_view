@@ -293,7 +293,10 @@ final class ChatAttach extends AttachSheetHost {
             )
           : null,
       skin: DemoEditorSkin.russian,
-      slots: EditSlots(pickEntity: content.pick),
+      slots: EditSlots(
+        pickEntity: content.pick,
+        confirmDiscard: DemoEditorSkin.confirmDiscard,
+      ),
       entityPicture: content.picture,
       memory: edits.memory,
     );

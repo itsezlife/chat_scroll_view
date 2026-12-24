@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/kept_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/downloaded_pattern.dart';
 import 'package:chat_wallpaper/chat_wallpaper.dart';
 import 'package:flutter/services.dart';
@@ -78,6 +79,17 @@ abstract final class DemoWallpaper {
     ),
     _ => dark,
   };
+
+  /// The wallpaper with the user's own [picture], when they chose one. A
+  /// build configured with none shows none, whatever was chosen.
+  static ChatWallpaper? of(KeptPicture? picture) =>
+      switch ((configured, picture)) {
+        (_?, KeptPicture(:final file, :final color?)) => ChatWallpaper.picture(
+          file.name,
+          color,
+        ),
+        (final configured, _) => configured,
+      };
 }
 
 /// The wallpaper scopes of the app, above the navigator as a product mounts
@@ -94,11 +106,15 @@ class DemoWallpaperScope extends StatelessWidget {
     required this.child,
     this.wallpaper,
     this.artwork = DemoWallpaper.artwork,
+    this.pictures = const {},
     super.key,
   });
 
   /// The patterns' artwork by slug.
   final Map<String, BytesLoader> artwork;
+
+  /// The user's pictures by id.
+  final Map<String, ImageProvider> pictures;
 
   /// The wallpaper the chats below show; none when `null`.
   final ChatWallpaper? wallpaper;
@@ -111,9 +127,12 @@ class DemoWallpaperScope extends StatelessWidget {
     child: switch (wallpaper) {
       final wallpaper? => ChatWallpaperPatterns(
         artwork: artwork,
-        child: ChatWallpaperTheme(
-          wallpaper: wallpaper,
-          child: ChatWallpaperWarmUp(wallpapers: [wallpaper], child: child),
+        child: ChatWallpaperPictures(
+          pictures: pictures,
+          child: ChatWallpaperTheme(
+            wallpaper: wallpaper,
+            child: ChatWallpaperWarmUp(wallpapers: [wallpaper], child: child),
+          ),
         ),
       ),
       null => child,

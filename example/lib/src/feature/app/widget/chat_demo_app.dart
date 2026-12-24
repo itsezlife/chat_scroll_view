@@ -161,9 +161,17 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
         child: AppChrome(
           dependencies: _dependencies,
           child: _inAppNotices(
-            DemoWallpaperScope(
-              wallpaper: DemoWallpaper.configured,
-              artwork: _dependencies.wallpaperArtwork,
+            ValueListenableBuilder(
+              valueListenable: _dependencies.keptEdits,
+              builder: (context, kept, child) => DemoWallpaperScope(
+                wallpaper: DemoWallpaper.of(kept.wallpaper),
+                artwork: _dependencies.wallpaperArtwork,
+                pictures: {
+                  if (kept.wallpaper case final picture?)
+                    picture.file.name: _dependencies.pictures.imageOf(picture),
+                },
+                child: child!,
+              ),
               child: DemoMarkdownTheme(child: DemoChatTheme(child: child!)),
             ),
           ),
@@ -234,6 +242,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             messageCorners: _dependencies.messageCorners,
             swipeAction: _dependencies.swipeAction,
             clipboard: _dependencies.clipboard,
+            pictures: _dependencies.pictures,
             journal: _dependencies.journal,
             // The whole account cache goes together: messages, chat list
             // and sync state.

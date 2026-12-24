@@ -1,4 +1,8 @@
-import 'package:mpx_core/mpx_core.dart' show TypefaceKey, VideoOutput;
+import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show ChromeAlert;
+import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:mpx_core/mpx_core.dart'
+    show MediaDimensions, TypefaceKey, VideoOutput;
 import 'package:mpx_editor/mpx_editor.dart';
 
 /// The media editor in the app's words: its own look, with every label in
@@ -12,6 +16,21 @@ abstract final class DemoEditorSkin {
       draw: EditorDrawLook(labels: _draw),
     ),
   );
+
+  /// Asks before changes are dropped, in the app's own alert over the editor
+  /// ([EditSlots.confirmDiscard]).
+  static Future<bool> confirmDiscard(
+    BuildContext context,
+    EditDiscardReason reason,
+  ) async =>
+      await ChromeAlert.show(
+        context,
+        title: _labels.discardTitle,
+        message: _labels.discardText,
+        confirm: _labels.discard,
+        cancel: _labels.cancel,
+      ) ??
+      false;
 
   static const EditorLabels _labels = EditorLabels(
     done: 'Готово',
@@ -78,7 +97,7 @@ abstract final class DemoEditorSkin {
     cover: 'Обложка',
     muted: 'Видео отправится без звука',
     unmuted: 'Видео отправится со звуком',
-    qualityFixed: 'Видео слишком маленькое, чтобы менять качество',
+    qualityFixed: 'Видео слишком маленькое для выбора качества',
     qualityLow: 'Низкое',
     qualityHigh: 'Высокое',
     setCover: 'Выбрать обложку',
@@ -86,16 +105,27 @@ abstract final class DemoEditorSkin {
     trimStart: 'Начало',
     trimEnd: 'Конец',
     position: 'Позиция',
-    describeVideo: _describeVideo,
+    describeVideo: _videoLine,
     cutout: 'Вырезать',
     cutoutHint: 'Нажмите на объект, чтобы вырезать его',
-    undoCut: 'Отменить вырезание',
+    undoCut: 'Вернуть фон',
     erase: 'Стереть',
     restore: 'Восстановить',
     outline: 'Контур',
     brushSize: 'Размер',
     notCutOut: 'Не удалось вырезать объект',
   );
+
+  // `1280x720, 0:08, ~2,3 МБ`: the lengths and sizes of the app's strings.
+  static String _videoLine(VideoOutput output) {
+    final MediaDimensions(:width, :height) = output.compression.size;
+    final media = demoChromeStrings.media;
+    return [
+      '${width}x$height',
+      media.duration(output.duration),
+      if (output.estimatedBytes case final bytes?) '~${media.size(bytes)}',
+    ].join(', ');
+  }
 
   static const ColorLabels _colours = ColorLabels(
     grid: 'Сетка',
@@ -159,8 +189,4 @@ abstract final class DemoEditorSkin {
     bringForward: 'На передний план',
     duplicate: 'Дублировать',
   );
-
-  static String _describeVideo(VideoOutput output) => EditorLabels.videoLine(
-    output,
-  ).replaceFirst('KB', 'КБ').replaceFirst('MB', 'МБ').replaceFirst('GB', 'ГБ');
 }

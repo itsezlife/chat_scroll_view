@@ -170,6 +170,7 @@ final class ChatInputSet {
   /// or else opens the [draftOptions] (of [draftOptionsPolicy], the
   /// platform's by default), whose live preview [draftBubble] draws and
   /// whose size row follows [mediaPolicy]'s size rule, on [draftOptionsClock].
+  /// With [onCreateSticker] the stickers page has the button that calls it.
   factory ChatInputSet({
     required Dependencies dependencies,
     required FlutterView view,
@@ -183,6 +184,7 @@ final class ChatInputSet {
     Future<void> Function(PackId id)? onPackRequested,
     ValueChanged<LibraryPackEdit>? onPackEditRequested,
     ValueChanged<AppliedEdit>? onLibraryEdited,
+    Future<void> Function()? onCreateSticker,
     int? messageLengthLimit = DemoConfig.messageLengthMax,
     listen.ValueListenable<ChatCapabilities>? capabilities,
     CapabilityFeedback capabilityFeedback = CapabilityFeedback.none,
@@ -273,7 +275,10 @@ final class ChatInputSet {
             ),
             // Type tabs in the order of the panel: emoji, GIFs, stickers.
             MediaPanelPages.gif(dependencies: dependencies),
-            MediaPanelPages.stickers(dependencies: dependencies),
+            MediaPanelPages.stickers(
+              dependencies: dependencies,
+              creates: onCreateSticker != null,
+            ),
           ],
           preferences: dependencies.preferences,
         ),
@@ -352,6 +357,7 @@ final class ChatInputSet {
         onPackRequested: onPackRequested,
         onPackEditRequested: onPackEditRequested,
         onLibraryEdited: onLibraryEdited,
+        onCreateSticker: onCreateSticker,
         selection: selection,
         messageLengthLimit: messageLengthLimit,
         capabilities: capabilities,
@@ -402,6 +408,7 @@ final class ChatInputSet {
     required Future<void> Function(PackId id)? onPackRequested,
     required ValueChanged<LibraryPackEdit>? onPackEditRequested,
     required ValueChanged<AppliedEdit>? onLibraryEdited,
+    required Future<void> Function()? onCreateSticker,
     required ChatSelectionController? selection,
     required int? messageLengthLimit,
     required this.capabilities,
@@ -441,6 +448,7 @@ final class ChatInputSet {
        _onPackRequested = onPackRequested,
        _onPackEditRequested = onPackEditRequested,
        _onLibraryEdited = onLibraryEdited,
+       _onCreateSticker = onCreateSticker,
        _selection = selection,
        _window = window,
        _text = text,
@@ -626,6 +634,7 @@ final class ChatInputSet {
   // Where an edit the user asked for (a favourite, a saved GIF, a recent
   // forgotten) is reported once the library took it: the host's bulletin.
   final ValueChanged<AppliedEdit>? _onLibraryEdited;
+  final Future<void> Function()? _onCreateSticker;
 
   // The chat's selection, which back clears before the panel.
   final ChatSelectionController? _selection;
@@ -1226,6 +1235,8 @@ final class ChatInputSet {
         // The search field's keyboard goes with its focus; the composer takes
         // it back, still with no keyboard of its own while the panel is up.
         if (isPanelVisible) composer.requestFocus();
+      case ActionInvoked(actionId: MediaPanelPages.createStickerId):
+        unawaited(_onCreateSticker?.call());
       // A try on a dimmed page is the page availability's to report.
       case ActionInvoked() || PageChanged() || PageDenied() || SearchOpened():
         break;

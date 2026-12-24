@@ -8,6 +8,8 @@ import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.da
 import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/giphy_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/created_stickers.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/kept_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -34,7 +36,8 @@ abstract final class MediaPipelineSetup {
   ///
   /// [bytesClient] is the bytes store's HTTP client when Giphy made one; the
   /// captures read through it, or through one made here. Every descriptor of
-  /// the bundled packs and of [corpus] is told to the pipeline now, so it
+  /// the bundled packs, of [corpus] and of the user's own stickers
+  /// ([created]) is told to the pipeline now, so it
   /// needs no content resolver for them. [edits] holds the edited photos.
   static ({
     AssetPipeline pipeline,
@@ -49,6 +52,7 @@ abstract final class MediaPipelineSetup {
     required DecoderRegistry decoders,
     required GiphyContent? giphy,
     required CorpusStickerPack corpus,
+    required List<KeptPicture> created,
     required EditFiles edits,
   }) {
     // The camera's captures are kept in the bytes store under local keys:
@@ -93,7 +97,10 @@ abstract final class MediaPipelineSetup {
                 store: bytes,
                 client: captureClient,
                 otherwise: sentDocuments.route(
-                  _contentFetcher(giphy, corpus, rootBundle),
+                  CreatedStickers.fetcher(
+                    edits,
+                    otherwise: _contentFetcher(giphy, corpus, rootBundle),
+                  ),
                 ),
               ),
             ),
@@ -120,6 +127,7 @@ abstract final class MediaPipelineSetup {
 
     BundledPacks.descriptors.forEach(know);
     corpus.descriptors.forEach(know);
+    created.map(CreatedStickers.descriptorOf).forEach(know);
     return (
       pipeline: pipeline,
       sentDocuments: sentDocuments,

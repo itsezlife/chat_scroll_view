@@ -15,12 +15,16 @@ import 'package:flutter/painting.dart';
 /// | [ChatWallpaper$Linear] | `rrggbb-rrggbb?rotation=N` |
 /// | [ChatWallpaper$Freeform] | `rrggbb~rrggbb~rrggbb`, or four colours |
 /// | [ChatWallpaper$Patterned] | `slug?intensity=I&bg_color=C`, then `&rotation=N` over a linear fill |
+/// | [ChatWallpaper$Picture] | `id?picture_color=rrggbb` |
 ///
 /// `rrggbb` is a colour's RGB in hex. `N` is the clockwise rotation in
 /// degrees ([WallpaperRotation.degrees]). In the pattern form, `slug` is
 /// [WallpaperPattern.slug], `C` is the fill's colours written as in its own
 /// form, and `I` is [WallpaperPattern.intensity], negated for
-/// [WallpaperPatternBlend.mask].
+/// [WallpaperPatternBlend.mask]. In the picture form, `id` is
+/// [ChatWallpaper$Picture.id] and the colour is the picture's average. The
+/// form is this package's own: such a picture is on one device, so its string
+/// is for that device's storage and never for a link.
 ///
 /// ## Encoding
 ///
@@ -31,8 +35,9 @@ import 'package:flutter/painting.dart';
 /// colours (the model's expectation) round-trip exactly.
 ///
 /// A slug outside letters, digits, `_` and `-`, an intensity outside
-/// `[0, 100]`, or a mask at intensity 0 throws an [ArgumentError] rather
-/// than producing a string that would not decode to the same wallpaper.
+/// `[0, 100]`, a mask at intensity 0, or a picture id outside letters,
+/// digits, `.`, `_` and `-` throws an [ArgumentError] rather than producing a
+/// string that would not decode to the same wallpaper.
 ///
 /// ## Decoding
 ///
@@ -46,8 +51,8 @@ import 'package:flutter/painting.dart';
 /// - a pattern without `intensity`, read as
 ///   [WallpaperPattern.defaultIntensity] soft light, and `-0` read as `0`.
 ///
-/// Colours decode opaque. A query holding `intensity` or `bg_color` selects
-/// the pattern form; otherwise the text before `?` is the colour form, and
+/// Colours decode opaque. A query holding `picture_color` selects the picture
+/// form, one holding `intensity` or `bg_color` the pattern form; otherwise the text before `?` is the colour form, and
 /// its colour count selects the kind: one is solid, two linear, three or
 /// four freeform.
 ///
@@ -55,7 +60,7 @@ import 'package:flutter/painting.dart';
 /// source: empty input, a token that isn't six hex digits (including the
 /// empty token left by a leading or trailing separator), five or more
 /// colours, a non-integer rotation or intensity, an intensity outside
-/// `[-100, 100]`, a malformed slug, a pattern without `bg_color`, a
+/// `[-100, 100]`, a malformed slug or picture id, a pattern without `bg_color`, a
 /// parameter that is repeated, empty, unknown or not `key=value`, and a
 /// rotation on a solid or freeform fill. That last parameter is rejected
 /// rather than ignored, because no canonical string carries it.
@@ -75,6 +80,7 @@ abstract final class _Param {
   static const String rotation = 'rotation';
   static const String intensity = 'intensity';
   static const String bgColor = 'bg_color';
+  static const String pictureColor = 'picture_color';
 }
 
 /// Syntax of [WallpaperPattern.slug]: the characters a background link path
@@ -83,6 +89,12 @@ final RegExp _$slug = RegExp(r'^[A-Za-z0-9_-]+$');
 
 /// [_$slug] in words, for errors.
 const String _$slugSyntax = 'letters, digits, "_" or "-"';
+
+/// Syntax of [ChatWallpaper$Picture.id]: a file's name.
+final RegExp _$pictureId = RegExp(r'^[A-Za-z0-9._-]+$');
+
+/// [_$pictureId] in words, for errors.
+const String _$pictureIdSyntax = 'letters, digits, ".", "_" or "-"';
 
 final class _ChatWallpaperEncoder extends Converter<ChatWallpaper, String> {
   const _ChatWallpaperEncoder();
@@ -94,6 +106,8 @@ final class _ChatWallpaperEncoder extends Converter<ChatWallpaper, String> {
     ChatWallpaper$Patterned(:final fill, :final pattern) =>
       '${_slug(pattern.slug)}?${_Param.intensity}=${_signedIntensity(pattern)}'
           '&${_Param.bgColor}=${_colors(fill)}${_rotation(fill, separator: '&')}',
+    ChatWallpaper$Picture(:final id, :final color) =>
+      '${_pictureId(id)}?${_Param.pictureColor}=${_hex(color)}',
   };
 
   static String _colors(ChatWallpaper$ColorFill fill) => switch (fill) {
@@ -137,6 +151,10 @@ final class _ChatWallpaperEncoder extends Converter<ChatWallpaper, String> {
       ? slug
       : throw ArgumentError.value(slug, 'slug', 'Expected ${_$slugSyntax}');
 
+  static String _pictureId(String id) => _$pictureId.hasMatch(id)
+      ? id
+      : throw ArgumentError.value(id, 'id', 'Expected ${_$pictureIdSyntax}');
+
   static String _hex(Color color) =>
       (color.toARGB32() & 0xFFFFFF).toRadixString(16).padLeft(6, '0');
 }
@@ -166,12 +184,30 @@ final class _ChatWallpaperDecoder extends Converter<String, ChatWallpaper> {
       final query? => _params(query, input),
       null => const <String, String>{},
     };
+    if (params[_Param.pictureColor] case final color?) {
+      _expectOnly(const {_Param.pictureColor}, params, input);
+      return _picture(path, color, input);
+    }
     if (params.containsKey(_Param.intensity) ||
         params.containsKey(_Param.bgColor)) {
       return _patterned(path, params, input);
     }
     _expectOnly(_colorFormParams, params, input);
     return _fill(path, params[_Param.rotation], input);
+  }
+
+  static ChatWallpaper$Picture _picture(
+    String id,
+    String color,
+    String source,
+  ) {
+    if (!_$pictureId.hasMatch(id)) {
+      throw FormatException(
+        'Expected a picture id of ${_$pictureIdSyntax}, got "$id"',
+        source,
+      );
+    }
+    return ChatWallpaper$Picture(id, _color(color, source));
   }
 
   static ChatWallpaper$Patterned _patterned(

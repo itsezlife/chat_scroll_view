@@ -68,6 +68,21 @@ void main() {
     });
   }
 
+  test('what a video goes out as is in Russian', () {
+    final output = VideoOutput.of(
+      const SourceVideo(
+        dimensions: MediaDimensions(1280, 720),
+        duration: Duration(seconds: 8),
+        codec: SourceCodec.h264,
+      ),
+      sourceBytes: 2411724,
+    );
+    expect(
+      DemoEditorSkin.russian.look.labels.describeVideo(output),
+      '1280x720, 0:08, ~2,3 МБ',
+    );
+  });
+
   test('every typeface is named', () {
     final names = DemoEditorSkin.russian.look.draw.labels.typefaces;
     expect(names.keys, const EditorDrawLabels().typefaces.keys);
@@ -86,7 +101,7 @@ void main() {
     );
     expect(
       DemoEditorSkin.russian.look.labels.describeVideo(output),
-      matches(RegExp(r'^\d+x\d+, 0:08, ~[\d.]+ МБ$')),
+      matches(RegExp(r'^\d+x\d+, 0:08, ~[\d,]+ МБ$')),
     );
   });
 }
