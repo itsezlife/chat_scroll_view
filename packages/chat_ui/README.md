@@ -116,6 +116,8 @@ itself.
 | Runs `ReactionTap` on a press and puts the set in its action log | Reports every press, unguarded, and a long press with the chip's rectangle |
 | Passes no `onPressed` while messages are being selected | Leaves the press to the message |
 | Places a row outside a bubble with `ReactionChipsGeometry` | Has the same size and chip rectangles |
+| Puts the row last in the message's content (`ChatMessageBody`) | Says where its last line ends, for the time to pack after |
+| Draws a reaction elsewhere (the menu's strip) with `ReactionPicture` | |
 
 ## Opening a page with its content
 
