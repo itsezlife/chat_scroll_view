@@ -15,6 +15,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/ime_sample_feed.dart';
 import 'package:chat_scroll_view_example/src/common/lab_media_trace.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_panel_availability.dart';
@@ -57,6 +58,10 @@ typedef ChatBodySender = Future<void> Function(ChatOutgoingMessage message);
 /// Saves the edited [body] of message [id].
 typedef ChatBodyEditor = Future<void> Function(int id, String body);
 
+/// Asks whether the edit of message [id] may be saved now, and tells the user
+/// why when it may not.
+typedef ChatEditGate = bool Function(int id);
+
 /// Asks the user whether to clear the recent content of [kind]; true when
 /// they agreed.
 typedef ClearRecentsConfirm = Future<bool> Function(SemanticKind kind);
@@ -70,6 +75,7 @@ final class ChatEditTarget {
     required this.id,
     required this.preview,
     this.caption = false,
+    this.item,
   });
 
   /// The message id.
@@ -82,6 +88,10 @@ final class ChatEditTarget {
   /// an empty edit is saved. Text alone keeps some text.
   final bool caption;
 
+  /// The album item the edit was opened on, whose media may be changed; null
+  /// for the message's one, or its first.
+  final MediaItemId? item;
+
   /// Whether [text] may be saved as the edit: any text, or none for a
   /// caption.
   bool accepts(String text) => caption || text.trim().isNotEmpty;
@@ -91,10 +101,11 @@ final class ChatEditTarget {
       other is ChatEditTarget &&
       other.id == id &&
       other.preview == preview &&
-      other.caption == caption;
+      other.caption == caption &&
+      other.item == item;
 
   @override
-  int get hashCode => Object.hash(id, preview, caption);
+  int get hashCode => Object.hash(id, preview, caption, item);
 }
 
 /// The per-chat controller set: everything one chat screen creates, wires to
@@ -136,9 +147,11 @@ final class ChatEditTarget {
 ///   resolve, detects URLs, names and tags, and encodes ([submit]); an edit
 ///   loads with the detected entities stripped ([beginEdit]); a text over
 ///   [messageLengthLimit] is refused, never cut. An edit whose message is
-///   deleted ends, its text with it ([bindMessages]).
+///   deleted ends, its text with it ([bindMessages]); one that changed
+///   nothing ends without a save.
 /// - **Drafts.** [bindDrafts] restores the chat's unsent text, edit mode
-///   included, and keeps it saved while the user types.
+///   included, and keeps it saved while the user types. An edit stands over
+///   the text typed before it, which comes back however the edit ends.
 /// - **Soft keyboard.** While a keyboard-replacement panel is on screen the
 ///   composer declares no soft keyboard; every other time it does. A raised
 ///   keyboard is asked to lower when the panel takes its place, and is asked
@@ -157,7 +170,7 @@ final class ChatInputSet {
   ///
   /// [view] is the screen's view (the atlas bakes on its frames), [keyboard]
   /// the soft keyboard's readings and commands. [send] and [edit] take the
-  /// markdown body of a message. [policy] defaults to the one of the platform.
+  /// markdown body of a message; [maySaveEdit] is asked before an [edit]. [policy] defaults to the one of the platform.
   /// [selection] is the chat's: back clears it before it closes the panel.
   /// [capabilities] are the chat's rights, read by the composer, whose
   /// denials go to [capabilityFeedback] under [chatId]; with them the
@@ -177,6 +190,7 @@ final class ChatInputSet {
     required ChatBodySender send,
     required ChatBodyEditor edit,
     required ClearRecentsConfirm confirmClearRecents,
+    ChatEditGate? maySaveEdit,
     SoftKeyboardPort keyboard = const PlatformSoftKeyboard(),
     PanelPresentationPolicy? policy,
     ChatSelectionController? selection,
@@ -353,6 +367,7 @@ final class ChatInputSet {
         keyboardPort: keyboard,
         send: send,
         edit: edit,
+        maySaveEdit: maySaveEdit,
         confirmClearRecents: confirmClearRecents,
         onPackRequested: onPackRequested,
         onPackEditRequested: onPackEditRequested,
@@ -404,6 +419,7 @@ final class ChatInputSet {
     required SoftKeyboardPort keyboardPort,
     required ChatBodySender send,
     required ChatBodyEditor edit,
+    required ChatEditGate? maySaveEdit,
     required ClearRecentsConfirm confirmClearRecents,
     required Future<void> Function(PackId id)? onPackRequested,
     required ValueChanged<LibraryPackEdit>? onPackEditRequested,
@@ -444,6 +460,7 @@ final class ChatInputSet {
        _keyboardPort = keyboardPort,
        _send = send,
        _edit = edit,
+       _maySaveEdit = maySaveEdit,
        _confirmClearRecents = confirmClearRecents,
        _onPackRequested = onPackRequested,
        _onPackEditRequested = onPackEditRequested,
@@ -624,6 +641,7 @@ final class ChatInputSet {
   final SoftKeyboardPort _keyboardPort;
   final ChatBodySender _send;
   final ChatBodyEditor _edit;
+  final ChatEditGate? _maySaveEdit;
   final ClearRecentsConfirm _confirmClearRecents;
 
   // Where "View pack" goes: the host's pack sheet, once there is one. The
@@ -643,6 +661,8 @@ final class ChatInputSet {
 
   final ValueNotifier<ChatEditTarget?> _editing =
       ValueNotifier<ChatEditTarget?>(null);
+  // What the field held when the edit began.
+  ChatDraft? _beneath;
   final ValueNotifier<bool> _busy = ValueNotifier<bool>(false);
   final ValueNotifier<ChatFormatOffer?> _formatOffer =
       ValueNotifier<ChatFormatOffer?>(null);
@@ -795,8 +815,20 @@ final class ChatInputSet {
   /// Does nothing for a body that is a sticker or a GIF
   /// ([MessageEditability]): this is the one door every way into edit mode
   /// goes through, so the rule holds for a door added later too.
-  void beginEdit(int id, String body, {bool caption = false}) {
+  ///
+  /// [item] is the album item the user opened the edit on. The text in the
+  /// field is kept beneath the edit, and comes back when it ends.
+  void beginEdit(
+    int id,
+    String body, {
+    bool caption = false,
+    MediaItemId? item,
+  }) {
     if (_disposed || !MessageEditability.canEditBody(body)) return;
+    if (_editing.value == null) {
+      _beneath = _fieldDraft();
+      linkPreview.sent();
+    }
     final text = ChatBodyMarkdown.decodeForEdit(body);
     composer.restore(
       text,
@@ -806,6 +838,7 @@ final class ChatInputSet {
       id: id,
       preview: text.plain,
       caption: caption,
+      item: item,
     );
     composer.requestFocus();
     _raiseKeyboardForEdit();
@@ -869,7 +902,10 @@ final class ChatInputSet {
       chatKey: chatKey,
       composer: composer,
       editing: _editing,
-      editingId: () => _editing.value?.id,
+      editOf: () => switch (_editing.value) {
+        final target? => (id: target.id, item: target.item, beneath: _beneath),
+        null => null,
+      },
       linkPreview: linkPreview,
       saved: stored,
     );
@@ -877,8 +913,8 @@ final class ChatInputSet {
 
   /// Follows the messages of [source]: when the message being edited is
   /// deleted there (by the user, or by a change that arrives), the edit ends
-  /// and the composer is emptied, as [cancelEdit] does. A source bound
-  /// earlier is let go; [dispose] lets go of the last.
+  /// as [cancelEdit] ends it. A source bound earlier is let go; [dispose] lets
+  /// go of the last.
   void bindMessages(ChatDataSource source) {
     if (_disposed || identical(source, _messages)) return;
     _messages?.removeMutationListener(_onMessages);
@@ -906,6 +942,7 @@ final class ChatInputSet {
       selection: TextSelection.collapsed(offset: text.length),
     );
     if (draft.editing case final id?) {
+      _beneath = draft.beneath;
       _editing.value = ChatEditTarget(
         id: id,
         preview: text.plain,
@@ -913,24 +950,69 @@ final class ChatInputSet {
           final message? => MessageEditability.editsCaption(message),
           null => false,
         },
+        item: draft.editingItem,
       );
     }
     // After the text: its arrival is an edit the dismissal would read.
     if (!draft.linkPreview.isEmpty) linkPreview.restore(draft.linkPreview);
   }
 
-  /// Leaves edit mode and empties the composer.
+  // The new message in the field, or null when it is empty.
+  ChatDraft? _fieldDraft() => switch (composer.richText) {
+    final text when text.isEmpty => null,
+    final text => ChatDraft(
+      markdown: ChatBodyMarkdown.encodeDraft(text),
+      linkPreview: linkPreview.draft,
+    ),
+  };
+
+  /// Leaves edit mode: the text typed before the edit comes back, or the
+  /// composer is emptied.
   void cancelEdit() {
     if (_disposed || _editing.value == null) return;
-    _editing.value = null;
-    composer.clear();
+    _leaveEdit();
   }
 
+  void _leaveEdit() {
+    final beneath = _beneath;
+    _beneath = null;
+    _editing.value = null;
+    linkPreview.sent();
+    composer.clear();
+    if (beneath != null) _restoreDraft(beneath);
+  }
+
+  /// Ends the edit of message [id], which was saved with its text by other
+  /// means than [submit] (new media, or a new message): as [submit] ends it.
+  /// Nothing when another edit, or none, is under way.
+  void endEdit(int id) {
+    if (_disposed || _editing.value?.id != id) return;
+    _draftSync?.discard();
+    _leaveEdit();
+  }
+
+  /// Puts [text], changed on a surface over the chat, back into the edit of
+  /// message [id]; nothing when that edit has ended meanwhile.
+  void returnEditText(int id, RichText text) {
+    if (_disposed || _editing.value?.id != id) return;
+    if (text != composer.richText) composer.restore(text);
+  }
+
+  // Whether [body] is what the message has already, as the composer would
+  // save it.
+  bool _isUnchanged(int id, String body) =>
+      switch (_messages?.getMessage(id)?.text) {
+        final text? =>
+          body == ChatBodyMarkdown.send(ChatBodyMarkdown.decodeForEdit(text)),
+        null => false,
+      };
+
   /// Sends what the composer holds, or saves the edit; keeps the text when
-  /// that fails. Does nothing for a blank composer (but for an edit of a
-  /// caption, which may be cleared: [ChatEditTarget.accepts]), one over the
-  /// [messageLengthLimit] (nothing is cut to fit) or while a send is in
-  /// flight.
+  /// that fails, or when the edit may not be saved any more. An edit that
+  /// changed nothing just ends. Does nothing for a blank composer (but for an
+  /// edit of a caption, which may be cleared: [ChatEditTarget.accepts]), one
+  /// over the [messageLengthLimit] (nothing is cut to fit) or while a send is
+  /// in flight.
   ///
   /// The body is the composer's text with the mentions the host did not
   /// resolve downgraded to usernames, then detected and encoded
@@ -947,6 +1029,10 @@ final class ChatInputSet {
     final limit = messageLengthLimit;
     if (limit != null && composer.length > limit) return;
     final body = ChatBodyMarkdown.send(rich);
+    if (target != null) {
+      if (_isUnchanged(target.id, body)) return endEdit(target.id);
+      if (!(_maySaveEdit?.call(target.id) ?? true)) return;
+    }
     _busy.value = true;
     try {
       if (target != null) {
@@ -961,12 +1047,12 @@ final class ChatInputSet {
         );
       }
       if (_disposed) return;
+      if (target != null) return endEdit(target.id);
       // The draft is a message now: drop its record before the emptied
       // composer would be written as one.
       _draftSync?.discard();
       linkPreview.sent();
       composer.clear();
-      _editing.value = null;
     } finally {
       if (!_disposed) _busy.value = false;
     }

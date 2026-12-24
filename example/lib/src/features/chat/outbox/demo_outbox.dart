@@ -23,7 +23,7 @@ import 'package:content_assets/content_assets.dart'
     show ContentKeyMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart'
-    show Listenable, ValueListenable, ValueNotifier, listEquals;
+    show Listenable, ValueListenable, ValueNotifier, VoidCallback, listEquals;
 import 'package:l/l.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:mpx/mpx.dart' show NetworkClass;
@@ -179,9 +179,30 @@ final class DemoOutbox {
   /// the app's edits are open.
   void Function(Set<EditFile> files)? onEditFilesLetGo;
 
+  final Set<Object> _$fileHolds = {};
+  final List<EditLetGo<DemoMessageEdit>> _$heldLetGos = [];
+
+  /// Keeps the files of every message as they are, a version an edit replaced
+  /// included, until the callback returned is called: for a surface that
+  /// shows or edits a message's media over the chat, whose file an edit
+  /// applied meanwhile would delete. Calling it again does nothing.
+  VoidCallback holdFiles() {
+    final hold = Object();
+    _$fileHolds.add(hold);
+    return () {
+      if (!_$fileHolds.remove(hold) || _$fileHolds.isNotEmpty) return;
+      final held = [..._$heldLetGos];
+      _$heldLetGos.clear();
+      held.forEach(_letGoOf);
+    };
+  }
+
+  void _onEditLetGo(EditLetGo<DemoMessageEdit> letGo) =>
+      _$fileHolds.isEmpty ? _letGoOf(letGo) : _$heldLetGos.add(letGo);
+
   // Takes the user's items that only the version let go showed out of the
   // registry, and their files with them.
-  void _onEditLetGo(EditLetGo<DemoMessageEdit> letGo) {
+  void _letGoOf(EditLetGo<DemoMessageEdit> letGo) {
     final inUse = {for (final version in letGo.inUse) ...version.outgoingKeys};
     final keys = letGo.content.outgoingKeys.difference(inUse);
     if (keys.isEmpty) return;
@@ -1355,6 +1376,10 @@ final class DemoOutboxChat {
     }
     return mapped;
   }
+
+  /// Whether this chat's messages take new media ([replaceMedia]): the
+  /// backend stores text alone.
+  bool get takesMedia => _$backend == null;
 
   /// Edits the message at [id]: its text becomes [body]; its media and
   /// payload stay. The row shows the edit at once, marked edited, with the

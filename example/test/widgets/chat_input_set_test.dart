@@ -11,9 +11,11 @@ import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatSelectionPolicy;
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/lottie_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/static_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
@@ -1921,6 +1923,44 @@ void main() {
       expect(rig.set.editing.value, isNull);
       expect(rig.set.composer.text.text, isEmpty);
       expect(find.byType(ComposerView), findsNothing);
+    });
+  });
+
+  group('saving an edit', () {
+    testWidgets('that changed nothing saves nothing and ends the edit', (
+      tester,
+    ) async {
+      final rig = await _mobileRig(tester);
+      final messages = GeneratedChatDataSource(messageCount: 40);
+      addTearDown(messages.dispose);
+      messages.upsertMessages(await messages.messagesBetween(17, 17));
+      rig.set.bindMessages(messages);
+      rig.set.beginEdit(17, messages.getMessage(17)!.text!);
+      await tester.pump();
+
+      await rig.set.submit();
+      expect(rig.edited, isEmpty);
+      expect(rig.set.editing.value, isNull);
+
+      rig.set.beginEdit(17, messages.getMessage(17)!.text!);
+      rig.set.composer.insertText('!');
+      await rig.set.submit();
+      expect(rig.edited, hasLength(1));
+    });
+
+    testWidgets('that may not be saved any more keeps the edit and its text', (
+      tester,
+    ) async {
+      final rig = await _mobileRig(tester);
+      rig
+        ..maySave = false
+        ..set.beginEdit(7, 'hello');
+      await tester.pump();
+
+      await rig.set.submit();
+      expect(rig.edited, isEmpty);
+      expect(rig.set.editing.value?.id, 7);
+      expect(rig.set.composer.text.text, 'hello');
     });
   });
 

@@ -64,6 +64,9 @@ final class InputRig {
   /// Edits saved, as `id:body`.
   final List<String> edited = <String>[];
 
+  /// Whether an edit may be saved; asked before each.
+  bool maySave = true;
+
   /// Kinds the user was asked to clear and agreed to.
   final List<SemanticKind> clearAsked = <SemanticKind>[];
 
@@ -249,6 +252,7 @@ class _ScreenState extends State<_Screen> {
         _rig.messages.add(message);
       },
       edit: (id, body) async => _rig.edited.add('$id:$body'),
+      maySaveEdit: (_) => _rig.maySave,
       confirmClearRecents: (kind) async {
         _rig.clearAsked.add(kind);
         return _rig.clearAnswer?.future ?? Future.value(true);

@@ -221,6 +221,26 @@ void main() {
     expect(filesLetGo, ['b.jpg'], reason: 'the replaced item');
   });
 
+  test('a replaced file stays while a surface over the chat holds the files, '
+      'and goes once the last hold is let go', () async {
+    final bound = await album();
+    final viewer = demo.holdFiles();
+    final editor = demo.holdFiles();
+
+    replace(bound, 1, 'x');
+    await pumpEventQueue();
+    await uploaded();
+    expect(storedFiles(bound), ['a.jpg', 'x.jpg', 'c.jpg']);
+    expect(filesLetGo, isEmpty);
+
+    editor();
+    editor();
+    expect(filesLetGo, isEmpty, reason: 'the viewer still holds them');
+    viewer();
+    expect(filesLetGo, ['b.jpg']);
+    expect(letGo, hasLength(1));
+  });
+
   for (final (name, end, told) in [
     (
       'a failed upload',

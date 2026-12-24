@@ -192,6 +192,54 @@ void main() {
       expect(_drafts(), isEmpty);
     });
 
+    testWidgets('the text typed before an edit comes back however the edit '
+        'ends', (tester) async {
+      await boot(tester);
+      final rig = await _open(tester);
+      final messages = GeneratedChatDataSource(messageCount: 40);
+      addTearDown(messages.dispose);
+      rig.set.bindMessages(messages);
+
+      for (final (name, end) in <(String, Future<void> Function())>[
+        ('cancelled', () async => rig.set.cancelEdit()),
+        ('saved', rig.set.submit),
+        ('saved with new media', () async => rig.set.endEdit(17)),
+        ('its message deleted', () async => messages.removeMessages([17])),
+      ]) {
+        rig.set.composer.restore(_loud);
+        rig.set.beginEdit(17, 'an old text');
+        // Another message edited instead: still the same draft beneath.
+        rig.set.beginEdit(16, 'another');
+        rig.set.beginEdit(17, 'an old text');
+        expect(rig.set.composer.richText.plain, 'an old text');
+        await end();
+        await tester.pump(_debounce);
+
+        expect(rig.set.editing.value, isNull, reason: name);
+        expect(rig.set.composer.richText, _loud, reason: name);
+        expect((await _stored())?.editing, isNull, reason: name);
+        expect((await _stored())?.markdown, 'make it **loud**', reason: name);
+      }
+    });
+
+    testWidgets('an edit left and reopened keeps its item and the draft '
+        'beneath it', (tester) async {
+      await boot(tester);
+      var rig = await _open(tester);
+      rig.set.composer.restore(_loud);
+      rig.set.beginEdit(17, 'a caption', item: const MediaItemId('second'));
+      await tester.pump();
+
+      await _leave(tester);
+      rig = await _open(tester);
+      expect(rig.set.editing.value?.id, 17);
+      expect(rig.set.editing.value?.item, const MediaItemId('second'));
+      expect(rig.set.composer.richText.plain, 'a caption');
+
+      rig.set.cancelEdit();
+      expect(rig.set.composer.richText, _loud);
+    });
+
     testWidgets('the message being edited deleted ends the edit, empties the '
         'composer and leaves no edit draft', (tester) async {
       await boot(tester);

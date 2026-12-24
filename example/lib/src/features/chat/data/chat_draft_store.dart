@@ -14,8 +14,8 @@ enum ChatDraftOp implements DiagnosticOp {
 }
 
 /// The unsent state of one chat's composer: the markdown the wire would
-/// carry, the message being edited when the composer was in edit mode, and
-/// the link preview fields.
+/// carry, the message being edited when the composer was in edit mode (with
+/// the draft it stands over), and the link preview fields.
 @immutable
 final class ChatDraft {
   /// A draft of [markdown], for editing message [editing] when it is not
@@ -23,14 +23,26 @@ final class ChatDraft {
   const ChatDraft({
     required this.markdown,
     this.editing,
+    this.editingItem,
+    this.beneath,
     this.linkPreview = ChatLinkPreviewDraft.empty,
-  });
+  }) : assert(
+         editing != null || (editingItem == null && beneath == null),
+         'Only an edit has an item and a draft beneath it.',
+       );
 
   /// The composer's text as markdown, with the blanks the user left in it.
   final String markdown;
 
   /// The id of the message the draft edits, or null for a new message.
   final int? editing;
+
+  /// The album item the edit was opened on, or null for none.
+  final MediaItemId? editingItem;
+
+  /// The new message's draft the edit stands over: it comes back once the
+  /// edit ends.
+  final ChatDraft? beneath;
 
   /// The link preview's options, the message's `invertMedia` and the
   /// dismissal state.
@@ -41,10 +53,13 @@ final class ChatDraft {
       other is ChatDraft &&
       other.markdown == markdown &&
       other.editing == editing &&
+      other.editingItem == editingItem &&
+      other.beneath == beneath &&
       other.linkPreview == linkPreview;
 
   @override
-  int get hashCode => Object.hash(markdown, editing, linkPreview);
+  int get hashCode =>
+      Object.hash(markdown, editing, editingItem, beneath, linkPreview);
 
   @override
   String toString() => 'ChatDraft(editing: $editing, ${markdown.length} chars)';
@@ -101,7 +116,8 @@ final class ChatLinkPreviewDraft {
 /// the id of another. The record is a JSON object (version 2):
 ///
 /// ```text
-/// { body: markdown, editing?: id, linkPreview?: { url, media, removed },
+/// { body: markdown, editing?: id, editingItem?: item id,
+///   beneath?: a record of the draft under the edit, linkPreview?: { url, media, removed },
 ///   invertMedia?: true, dismissal?: { policy, dismissed?, urls? } }
 /// ```
 ///
@@ -173,7 +189,15 @@ final class ChatDraftStore {
 
   static Map<String, Object?> _encode(ChatDraft draft) {
     final ChatDraft(:markdown, :editing, :linkPreview) = draft;
-    final record = <String, Object?>{'body': markdown, 'editing': ?editing};
+    final record = <String, Object?>{
+      'body': markdown,
+      'editing': ?editing,
+      'editingItem': ?draft.editingItem?.toString(),
+      'beneath': ?switch (draft.beneath) {
+        final beneath? => _encode(beneath),
+        null => null,
+      },
+    };
     LinkPreviewWire.write(
       record,
       linkPreview: switch (linkPreview.options) {
@@ -199,20 +223,7 @@ final class ChatDraftStore {
     switch (json) {
       case final Map<String, Object?> record:
         if (record['body'] case final String body) {
-          return ChatDraft(
-            markdown: body,
-            editing: switch (record['editing']) {
-              final int id => id,
-              _ => null,
-            },
-            linkPreview: ChatLinkPreviewDraft(
-              options: LinkPreviewWire.readLinkPreview(record)?.options,
-              invertMedia: LinkPreviewWire.readInvertMedia(record),
-              dismissal: LinkPreviewDismissalState.fromJson(
-                record['dismissal'],
-              ),
-            ),
-          );
+          return _draftOf(record, body);
         }
         ChatDiagnostics.current.emit(
           ChatEventLevel.warning,
@@ -228,6 +239,32 @@ final class ChatDraftStore {
         // JSON that is no record (a number, a list) is still text.
         return ChatDraft(markdown: value);
     }
+  }
+
+  static ChatDraft _draftOf(Map<String, Object?> record, String body) {
+    final editing = switch (record['editing']) {
+      final int id => id,
+      _ => null,
+    };
+    return ChatDraft(
+      markdown: body,
+      editing: editing,
+      editingItem: switch (record['editingItem']) {
+        final String item when editing != null => MediaItemId.tryParse(item),
+        _ => null,
+      },
+      beneath: switch (record['beneath']) {
+        {'body': final String body} && final Map<String, Object?> beneath
+            when editing != null && !beneath.containsKey('editing') =>
+          _draftOf(beneath, body),
+        _ => null,
+      },
+      linkPreview: ChatLinkPreviewDraft(
+        options: LinkPreviewWire.readLinkPreview(record)?.options,
+        invertMedia: LinkPreviewWire.readInvertMedia(record),
+        dismissal: LinkPreviewDismissalState.fromJson(record['dismissal']),
+      ),
+    );
   }
 
   static ChatDraft? _decodeLegacy(String record) {
