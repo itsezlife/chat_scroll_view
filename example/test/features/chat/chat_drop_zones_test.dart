@@ -30,7 +30,7 @@ void main() {
     expect(zones(all, isEditing: true), isA<DropZonePolicy$Edit>());
     expect(
       zones(all, isBoxOpen: true, family: const AttachSheetPolicy.web()),
-      const DropZonePolicy.openBoxWeb(),
+      const DropZonePolicy.none(),
     );
   });
 

@@ -29,7 +29,9 @@ import 'package:flutter/widgets.dart' hide RichText;
 /// and goes back in `AttachOutcome.cancelled`. The options start from the
 /// [store] (when given) and are written back on send.
 final class AttachSendController {
-  /// A controller over [selection] for [policy].
+  /// A controller over [selection] for [policy]. The caption copies and
+  /// pastes through [clipboard], and hands media pasted into it to
+  /// [onPastedMedia].
   AttachSendController({
     required this.selection,
     required this.policy,
@@ -40,6 +42,8 @@ final class AttachSendController {
     this.store,
     this.editor,
     AttachCapabilities? capabilities,
+    RichClipboard? clipboard,
+    Future<bool> Function(List<PastedMedia> media)? onPastedMedia,
   }) : options = ValueNotifier(initialOptions),
        capabilities = switch (capabilities) {
          final given? => AttachCapabilityGate(given, selection: selection),
@@ -49,6 +53,8 @@ final class AttachSendController {
     caption = ComposerController(
       text: _captionText,
       focusNode: _CaptionFocusNode(),
+      clipboard: clipboard,
+      onPastedMedia: onPastedMedia,
     );
     AttachLog.log(
       AttachLog.caption,

@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (captions of files on the desktop)
+
+- `ItemCaptions.files`, the desktop family's rule now: the box's field is the
+  last item's caption, the other items that go as files keep their own.
+  **Breaking**: a `switch` over `ItemCaptions` gains the case.
+- `AttachFacts.renamed`: the same facts under another name.
+
 ### Changed (a draft that cannot be read)
 
 - `AttachDraftStore` no longer takes a record of another version or with

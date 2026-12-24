@@ -1,8 +1,11 @@
 import 'dart:async';
 
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/src/box/confirm_box_edit_hint.dart';
+import 'package:attach_sheet/src/box/confirm_box_pictures.dart';
 import 'package:attach_sheet/src/edit/attach_editor.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
+import 'package:attach_sheet/src/host/attach_caption_popup.dart';
 import 'package:attach_sheet/src/host/attach_sheet_host.dart';
 import 'package:attach_sheet/src/limits/attach_capabilities.dart';
 import 'package:attach_sheet/src/panel/attach_interaction.dart';
@@ -37,6 +40,9 @@ final class ConfirmBoxController {
     IntakeItems? items,
     AttachCapabilities? capabilities,
     AttachEditor? editor,
+    this.dropSource,
+    this.onDropRefused,
+    KeyValueStore? hintStore,
   }) : items = items ?? IntakeItems(),
        style =
            policy.confirmBox ?? const AttachSheetPolicy.desktop().confirmBox! {
@@ -49,7 +55,16 @@ final class ConfirmBoxController {
       onSend: (request) => _$onSend?.call(request),
       capabilities: capabilities,
       editor: editor,
+      clipboard: host.captionClipboard,
+      onPastedMedia: _pasted,
     );
+    editHint = switch ((style.hint, hintStore)) {
+      (final hint?, final store?) => ConfirmBoxEditHint(
+        store,
+        times: hint.times,
+      ),
+      _ => null,
+    };
     _$initial = panel.options.value;
     if (store case final store?) {
       unawaited(
@@ -97,8 +112,36 @@ final class ConfirmBoxController {
   /// The intake files behind the items.
   final IntakeItems items;
 
+  /// The drags over the box: a source of its own, not the one the chat under
+  /// it hears; null for a box nothing is dropped on.
+  final DropSource? dropSource;
+
+  /// Called for each thing a drop on the box did not take, with why.
+  final void Function(DropRefusal reason, IntakeFile? file)? onDropRefused;
+
+  /// The items' pictures and their sizes.
+  late final ConfirmBoxPictures pictures = ConfirmBoxPictures(items);
+
+  /// The host's emoji panel over the box; null for none, and for a footer
+  /// without the button.
+  late final AttachCaptionPopup? popup = _makePopup();
+  bool _popupMade = false;
+  AttachCaptionPopup? _makePopup() {
+    _popupMade = true;
+    // The island footer brings its own ways to an emoji.
+    return style.footer == ConfirmBoxFooter.line
+        ? host.createCaptionPopup(panel.caption)
+        : null;
+  }
+
+  /// Whether to tell that a click on a photo edits it; null where the style
+  /// has no such line or nothing keeps the count.
+  late final ConfirmBoxEditHint? editHint;
+
   /// The caption, options and send.
   late final AttachSendController panel;
+
+  bool _isDisposed = false;
 
   SendOptions _$initial = const SendOptions();
   ValueChanged<SendRequest>? _$onSend;
@@ -127,6 +170,8 @@ final class ConfirmBoxController {
   /// size and modified time) is skipped. A box that takes one item takes the
   /// first of [files], and one that takes no media takes a picture as a file.
   void addFiles(Iterable<IntakeFile> files) {
+    // A dialog or a read may end after the box has gone, or while it sends.
+    if (_isDisposed || preparing.value != null) return;
     final limits = selection.limits;
     for (final file in limits.singleSelect ? files.take(1) : files) {
       if (style.dedupesByFacts && _holds(file)) continue;
@@ -160,6 +205,7 @@ final class ConfirmBoxController {
   /// cannot be opened is raised to the host.
   Future<void> edit(BuildContext context, AttachItem item) async {
     if (!canEdit(item)) return;
+    if (item.effectiveKind == AttachKind.photo) editHint?.editorOpened();
     final opened = await panel.editor?.open(context, item) ?? true;
     if (!opened) host.interaction(const AttachInteraction.editNotOpened());
   }
@@ -174,17 +220,73 @@ final class ConfirmBoxController {
     }
   }
 
-  /// Opens the file dialog and adds what comes back.
-  Future<void> pickAndAdd() async => addFiles(
-    await intake.pickFiles(multiple: !selection.limits.singleSelect),
+  /// Whether [item] goes as a file: it has a name and, where the policy's
+  /// captions are the files' own, a caption.
+  bool isFile(AttachItem item) =>
+      panel.options.value.asFiles || !item.effectiveKind.isMedia;
+
+  /// Whether [item] may be given a caption of its own.
+  bool canCaption(AttachItem item) =>
+      isFile(item) &&
+      !isReplacing &&
+      selection.policy.itemCaptions == ItemCaptions.files;
+
+  /// The name of [item] without its ending, and the ending with its dot.
+  static ({String stem, String ending}) nameOf(AttachItem item) {
+    final name = item.facts.name ?? '';
+    final dot = name.lastIndexOf('.');
+    return dot <= 0
+        ? (stem: name, ending: '')
+        : (stem: name.substring(0, dot), ending: name.substring(dot));
+  }
+
+  /// Names the item [id] [stem], its ending kept. False for a name that is
+  /// empty or, with the ending, over [ConfirmBoxStyle.nameLimit].
+  bool rename(AttachItemId id, String stem) {
+    final next = stem.trim();
+    if (next.isEmpty) return false;
+    for (final item in selection.items) {
+      if (item.id != id) continue;
+      final name = '$next${nameOf(item).ending}';
+      if (name.length > style.nameLimit) return false;
+      selection.update(id, (i) => i.copyWith(facts: i.facts.renamed(name)));
+    }
+    return true;
+  }
+
+  /// Opens the file dialog and adds what comes back; one dialog at a time.
+  Future<void> pickAndAdd() => _pick(
+    () async => addFiles(
+      await intake.pickFiles(multiple: !selection.limits.singleSelect),
+    ),
   );
+
+  bool _picking = false;
+  Future<void> _pick(Future<void> Function() pick) async {
+    if (_picking) return;
+    _picking = true;
+    try {
+      await pick();
+    } finally {
+      _picking = false;
+    }
+  }
+
+  Future<bool> _pasted(List<PastedMedia> media) async {
+    final files = await host.filesOfPasted(media);
+    if (_isDisposed || files.isEmpty) return false;
+    addFiles(files);
+    return true;
+  }
 
   /// Reads the clipboard's files and adds them.
   Future<void> paste(ClipboardReader reader) async =>
       addFiles(await reader.readFiles());
 
   /// Replaces the item [id] with one file from the dialog, in its place.
-  Future<void> replace(AttachItemId id) async {
+  Future<void> replace(AttachItemId id) => _pick(() => _replace(id));
+
+  Future<void> _replace(AttachItemId id) async {
     final picked = await intake.pickFiles(multiple: false);
     if (picked.isEmpty) return;
     final file = items.itemOf(picked.first, asMedia: _takesMedia);
@@ -229,6 +331,11 @@ final class ConfirmBoxController {
 
   /// Releases the panel.
   void dispose() {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    if (_popupMade) popup?.dispose();
+    editHint?.dispose();
+    pictures.dispose();
     panel.dispose();
     remember.dispose();
     preparing.dispose();

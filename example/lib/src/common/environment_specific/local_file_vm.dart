@@ -29,3 +29,10 @@ Future<int> $localFileSize(String path) async {
 Future<void> $copyLocalFile(String from, String to) async {
   await File(from).copy(to);
 }
+
+/// The VM hook: no handle of [bytes] in memory; they go to a file.
+Object? $fileHandle(
+  Uint8List bytes, {
+  required String name,
+  required String mimeType,
+}) => null;

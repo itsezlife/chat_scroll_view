@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the send box)
+
+- `AttachStrings.box` (required): `AttachBoxStrings`, the words of the confirm
+  box's own controls: one document, rename, a file's caption, the edit hint.
+
 ### Changed (drop cards)
 
 - `AttachStrings.drop` (required): `AttachDropStrings`, the titles and second

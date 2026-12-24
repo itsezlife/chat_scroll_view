@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/features/chat/edit/chat_edit_string
 import 'package:chat_scroll_view_example/src/features/chat/edit/sent_media_skin.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/pasted_files.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
@@ -21,7 +22,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:mpx_core/mpx_core.dart' show PreparedMedia, TrackedTransfers;
-import 'package:mpx_library/mpx_library.dart' show IntakeFile, IntakeSource;
+import 'package:mpx_library/mpx_library.dart' show IntakeFile;
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 
 /// What the bar of an edit offers beside the text now.
@@ -338,7 +339,7 @@ final class ChatMediaEdit {
       _tell(strings.onlyOneFile);
       return true;
     }
-    final file = await _fileOf(media.first);
+    final file = await PastedFiles.of(media.first);
     if (file == null) {
       _tell(strings.notReplaced);
       return true;
@@ -735,7 +736,7 @@ final class ChatMediaEdit {
     }
     final bytes = await transfers.readBytes(key);
     if (bytes == null) return null;
-    final path = await _written(bytes, _nameOf(media));
+    final path = await PastedFiles.write(bytes, _nameOf(media));
     return switch (path) {
       final path? => (path: path, release: () => _delete(path)),
       null => null,
@@ -744,26 +745,11 @@ final class ChatMediaEdit {
 
   static void _delete(String path) => unawaited($deleteLocalFile(path));
 
-  // Bytes without a file of their own, in the attach folder: a cache, whose
-  // files the system may take once nothing reads them.
-  static Future<String?> _written(Uint8List bytes, String name) async {
-    final path = await _newPath(name);
-    if (path != null) await $writeLocalFile(path, bytes);
-    return path;
-  }
-
   // The file at [from] once more, in the attach folder.
   static Future<String?> _copied(String from, String name) async {
-    final path = await _newPath(name);
+    final path = await PastedFiles.newPath(name);
     if (path != null) await $copyLocalFile(from, path);
     return path;
-  }
-
-  static Future<String?> _newPath(String name) async {
-    final folder = await ChatAttach.workDirectory();
-    if (folder.isEmpty) return null;
-    final stamp = DateTime.now().microsecondsSinceEpoch;
-    return '$folder/edit-$stamp-${AttachWorkFiles.nameOf(name)}';
   }
 
   static String _nameOf(MediaItem media) =>
@@ -797,31 +783,6 @@ final class ChatMediaEdit {
         },
       ),
     );
-  }
-
-  static Future<IntakeFile?> _fileOf(PastedMedia media) async {
-    switch (media) {
-      case PastedMedia$File(:final path, :final mimeType):
-        final name = AttachWorkFiles.nameOf(path);
-        return IntakeFile(
-          source: IntakeSource.path(path),
-          name: name,
-          size: await $localFileSize(path),
-          mimeType: mimeType,
-        );
-      case PastedMedia$Bytes(:final bytes, :final mimeType):
-        final name =
-            media.name ?? 'pasted.${mimeType.split('/').last.split('+').first}';
-        final path = await _written(bytes, name);
-        return path == null
-            ? null
-            : IntakeFile(
-                source: IntakeSource.path(path),
-                name: name,
-                size: bytes.length,
-                mimeType: mimeType,
-              );
-    }
   }
 
   // --- Telling --------------------------------------------------------------

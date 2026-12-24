@@ -24,12 +24,47 @@ void main() {
   }
 
   test('the stock families: Android the first item, iOS forced, desktop '
-      'and web shared only', () {
+      'the files, web shared only', () {
     expect(const AttachPolicy.android().itemCaptions, ItemCaptions.firstItem);
     expect(const AttachPolicy.ios().itemCaptions, ItemCaptions.forced);
-    expect(const AttachPolicy.desktop().itemCaptions, ItemCaptions.sharedOnly);
+    expect(const AttachPolicy.desktop().itemCaptions, ItemCaptions.files);
     expect(const AttachPolicy.web().itemCaptions, ItemCaptions.sharedOnly);
   });
+
+  group(
+    'desktop: the field is the last item\'s, other files have their own',
+    () {
+      const policy = AttachPolicy.desktop();
+      final f = AttachItems.file('f');
+      final g = AttachItems.file('g');
+
+      test('each keeps its own; the last edits the field', () {
+        final s = of(policy, [f, g])
+          ..setCaptionOf(f, _t('eff'))
+          ..setCaptionOf(g, _t('gee'));
+        expect(s.caption, _t('gee'));
+        expect(s.captionOf(f.id), _t('eff'));
+        expect(s.captionOf(g.id), _t('gee'));
+      });
+
+      test('the last removed, an empty field takes the caption of the one '
+          'before it', () {
+        final s = of(policy, [f, g])
+          ..setCaptionOf(f, _t('eff'))
+          ..remove(g.id);
+        expect(s.caption, _t('eff'));
+        expect(s.ownCaptionOf(f.id), isNull);
+      });
+
+      test('a text in the field stays', () {
+        final s = of(policy, [f, g])
+          ..setCaptionOf(f, _t('eff'))
+          ..caption = _t('field')
+          ..remove(g.id);
+        expect(s.caption, _t('field'));
+      });
+    },
+  );
 
   group('Android: the shared caption is the first item\'s', () {
     const policy = AttachPolicy.android();

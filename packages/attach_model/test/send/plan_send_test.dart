@@ -293,7 +293,7 @@ void main() {
               _desktop,
               own: ['G(p0,p1)', 'S(v)', 'G(q0,q1)'],
               shared: ['G(p0,p1)', 'S(v)', 'G(q0*,q1)'],
-              file: 'FG(p0,p1,v,q0,q1)',
+              file: 'FG(p0,p1,v"own",q0,q1)',
             ),
             (
               _web,
@@ -442,6 +442,22 @@ void main() {
           own('b', 'bee'),
         ], options: const SendOptions(asFiles: true)),
         ['FG(a"aye",b"bee")'],
+      );
+    });
+
+    test('desktop: each file its own, the last the shared one; media none', () {
+      final items = [
+        AttachItems.photo('p').copyWith(caption: const RichText.plain('pic')),
+        AttachItems.file('f').copyWith(caption: const RichText.plain('eff')),
+        AttachItems.file('g').copyWith(caption: const RichText.plain('gee')),
+      ];
+      expect(_plan(_desktop, items, caption: const RichText.plain('all')), [
+        'S(p)',
+        'FG(f"eff",g*)',
+      ]);
+      expect(
+        _plan(_desktop, items, options: const SendOptions(asFiles: true)),
+        ['FG(p"pic",f"eff",g"gee")'],
       );
     });
 

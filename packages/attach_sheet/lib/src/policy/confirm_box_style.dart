@@ -1,4 +1,6 @@
+import 'package:attach_sheet/src/policy/confirm_box_part_styles.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 
 /// How the confirm box offers the send options.
@@ -14,7 +16,8 @@ enum ConfirmBoxOptions {
 
 /// How per-item actions show on a preview.
 enum ConfirmBoxItemActions {
-  /// An edit / delete pill on every thumb, and a right-click menu.
+  /// A pill on every picture, the item's menu and delete, and the menu under
+  /// a right click.
   pillAndMenu,
 
   /// A pill on hover (always on a touch screen).
@@ -23,8 +26,8 @@ enum ConfirmBoxItemActions {
 
 /// How the title names what the box sends.
 enum ConfirmBoxTitles {
-  /// "N photos selected" / "N files selected"; one item: "Send photo",
-  /// "Send video", "Send file".
+  /// "N photos selected" for photos alone, "N files selected" for anything
+  /// else; one item: "Send photo", "Send video", "Send file".
   selected,
 
   /// "Send N Photos" / "Send N Videos" / "Send N Files" (mixed or
@@ -32,52 +35,384 @@ enum ConfirmBoxTitles {
   sendCount,
 }
 
+/// What stands under the previews.
+enum ConfirmBoxFooter {
+  /// The caption on a line with an emoji button, then add, cancel and send as
+  /// words.
+  line,
+
+  /// The chat's composer island with the round send button.
+  island,
+}
+
+/// The colours of a confirm box, made from the theme by
+/// [ConfirmBoxStyle.colors].
+@immutable
+final class ConfirmBoxColors {
+  /// Every value given.
+  const ConfirmBoxColors({
+    required this.surface,
+    required this.shadow,
+    required this.title,
+    required this.muted,
+    required this.accent,
+    required this.onAccent,
+    required this.icon,
+    required this.line,
+    required this.edge,
+    required this.strip,
+    required this.pill,
+    required this.onPill,
+    required this.press,
+    required this.accentPress,
+    required this.accentHover,
+    required this.bar,
+    required this.barHover,
+    required this.over,
+  });
+
+  /// The desktop box: on the base surface, the roles of [palette].
+  factory ConfirmBoxColors.desktop(ChromePalette palette, AttachTokens _) =>
+      ConfirmBoxColors(
+        surface: palette.surface,
+        shadow: palette.shadow,
+        title: palette.onSurface,
+        muted: palette.onSurfaceMuted,
+        accent: palette.accent,
+        onAccent: palette.onAccent,
+        icon: palette.iconIdle,
+        line: palette.onSurfaceMuted.withValues(alpha: 0.5),
+        edge: palette.onSurface.withAlpha(0x18),
+        strip: palette.surfaceDim,
+        pill: const Color(0x8F000000),
+        onPill: const Color(0xFFFFFFFF),
+        press: ChromeButtonInks.pressOf(palette),
+        accentPress: palette.accent.withAlpha(0x29),
+        accentHover: palette.accent.withAlpha(0x14),
+        bar: palette.onSurface.withAlpha(0x1A),
+        barHover: palette.onSurface.withAlpha(0x2C),
+        over: palette.destructive,
+      );
+
+  /// The web box: on the surface of the attach sheet.
+  factory ConfirmBoxColors.web(ChromePalette palette, AttachTokens tokens) =>
+      ConfirmBoxColors.desktop(
+        palette,
+        tokens,
+      ).copyWith(surface: tokens.background, pill: palette.shadow);
+
+  /// The box.
+  final Color surface;
+
+  /// Its shadow.
+  final Color shadow;
+
+  /// The title and the words in the box.
+  final Color title;
+
+  /// The size of a file, the hint of the field, the line about editing.
+  final Color muted;
+
+  /// What acts, is ticked or has the focus.
+  final Color accent;
+
+  /// The tick, and the glyph on a disc.
+  final Color onAccent;
+
+  /// The glyphs of the buttons at rest.
+  final Color icon;
+
+  /// The line of a checkbox and of the field at rest.
+  final Color line;
+
+  /// The line at the edges of the previews.
+  final Color edge;
+
+  /// Beside a picture that does not fill its place.
+  final Color strip;
+
+  /// The pill over a picture.
+  final Color pill;
+
+  /// Its glyphs.
+  final Color onPill;
+
+  /// The press of a button that is not in the accent.
+  final Color press;
+
+  /// The press of what is in the accent.
+  final Color accentPress;
+
+  /// Its wash under the pointer.
+  final Color accentHover;
+
+  /// The scrollbar.
+  final Color bar;
+
+  /// The scrollbar under the pointer.
+  final Color barHover;
+
+  /// How far the caption is over its limit.
+  final Color over;
+
+  /// This with some values changed.
+  ConfirmBoxColors copyWith({
+    Color? surface,
+    Color? shadow,
+    Color? title,
+    Color? muted,
+    Color? accent,
+    Color? onAccent,
+    Color? icon,
+    Color? line,
+    Color? edge,
+    Color? strip,
+    Color? pill,
+    Color? onPill,
+    Color? press,
+    Color? accentPress,
+    Color? accentHover,
+    Color? bar,
+    Color? barHover,
+    Color? over,
+  }) => ConfirmBoxColors(
+    surface: surface ?? this.surface,
+    shadow: shadow ?? this.shadow,
+    title: title ?? this.title,
+    muted: muted ?? this.muted,
+    accent: accent ?? this.accent,
+    onAccent: onAccent ?? this.onAccent,
+    icon: icon ?? this.icon,
+    line: line ?? this.line,
+    edge: edge ?? this.edge,
+    strip: strip ?? this.strip,
+    pill: pill ?? this.pill,
+    onPill: onPill ?? this.onPill,
+    press: press ?? this.press,
+    accentPress: accentPress ?? this.accentPress,
+    accentHover: accentHover ?? this.accentHover,
+    bar: bar ?? this.bar,
+    barHover: barHover ?? this.barHover,
+    over: over ?? this.over,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ConfirmBoxColors &&
+      other.surface == surface &&
+      other.shadow == shadow &&
+      other.title == title &&
+      other.muted == muted &&
+      other.accent == accent &&
+      other.onAccent == onAccent &&
+      other.icon == icon &&
+      other.line == line &&
+      other.edge == edge &&
+      other.strip == strip &&
+      other.pill == pill &&
+      other.onPill == onPill &&
+      other.press == press &&
+      other.accentPress == accentPress &&
+      other.accentHover == accentHover &&
+      other.bar == bar &&
+      other.barHover == barHover &&
+      other.over == over;
+
+  @override
+  int get hashCode => Object.hash(
+    surface,
+    shadow,
+    title,
+    muted,
+    accent,
+    onAccent,
+    icon,
+    line,
+    edge,
+    strip,
+    pill,
+    onPill,
+    press,
+    accentPress,
+    accentHover,
+    bar,
+    barHover,
+    over,
+  );
+}
+
 /// The **confirm box** of one platform family: the modal every intake route
 /// leads to on desktop and web, as plain values the sheet policy carries.
+///
+/// [$Desktop] and [$Web] are the stock ones. A host changes a part in its own
+/// policy:
+///
+/// ```dart
+/// base class MyDesktop extends AttachSheetPolicy$Desktop {
+///   const MyDesktop();
+///
+///   @override
+///   ConfirmBoxStyle get confirmBox => ConfirmBoxStyle.$Desktop.copyWith(
+///     radius: 12,
+///     check: ConfirmBoxCheckStyle.$Desktop.copyWith(side: 20),
+///   );
+/// }
+/// ```
 @immutable
 final class ConfirmBoxStyle {
-  /// A confirm box style.
+  /// Every value given.
   const ConfirmBoxStyle({
     required this.width,
     required this.previewWidth,
     required this.blockSpacing,
     required this.maxHeight,
+    required this.windowInset,
+    required this.windowSide,
     required this.radius,
+    required this.shadowBlur,
+    required this.shadowOffset,
     required this.dimOpacity,
+    required this.dimCurve,
     required this.open,
     required this.close,
     required this.rise,
     required this.dismissesOnOutsideTap,
+    required this.colors,
+    required this.header,
+    required this.list,
     required this.options,
     required this.itemActions,
     required this.titles,
+    required this.footer,
     required this.reorders,
-    required this.singleMediaMaxHeight,
-    required this.fileRowHeight,
-    required this.fileThumb,
+    required this.single,
+    required this.row,
+    required this.pill,
+    required this.check,
+    required this.field,
+    required this.buttons,
+    required this.progress,
+    required this.hint,
+    required this.nameLimit,
     required this.dedupesByFacts,
     required this.printableKeyFocusesCaption,
     required this.analysedAtOnce,
   });
 
+  /// 364 wide with previews of 308, radius 8 on a scrim of a half, 200 ms in
+  /// and out; checkboxes, a pill of the menu and delete, a caption on a line
+  /// over text buttons.
+  static const ConfirmBoxStyle $Desktop = ConfirmBoxStyle(
+    width: 364,
+    previewWidth: 308,
+    blockSpacing: 10,
+    maxHeight: 1280,
+    windowInset: 10,
+    windowSide: 8,
+    radius: 8,
+    shadowBlur: 8,
+    shadowOffset: Offset(0, 1),
+    dimOpacity: 0.5,
+    dimCurve: EaseOutCirc(),
+    open: MotionSpec(Duration(milliseconds: 200), Curves.linear),
+    close: MotionSpec(Duration(milliseconds: 200), Curves.linear),
+    rise: 0,
+    dismissesOnOutsideTap: false,
+    colors: ConfirmBoxColors.desktop,
+    header: ConfirmBoxHeaderStyle.$Desktop,
+    list: ConfirmBoxListStyle.$Desktop,
+    options: ConfirmBoxOptions.checkboxes,
+    itemActions: ConfirmBoxItemActions.pillAndMenu,
+    titles: ConfirmBoxTitles.selected,
+    footer: ConfirmBoxFooter.line,
+    reorders: true,
+    single: ConfirmBoxSingleStyle.$Desktop,
+    row: ConfirmBoxRowStyle.$Desktop,
+    pill: ConfirmBoxPillStyle.$Desktop,
+    check: ConfirmBoxCheckStyle.$Desktop,
+    field: ConfirmBoxFieldStyle.$Desktop,
+    buttons: ConfirmBoxButtonsStyle.$Desktop,
+    progress: 2,
+    hint: ConfirmBoxHintStyle.$Desktop,
+    nameLimit: 64,
+    dedupesByFacts: false,
+    printableKeyFocusesCaption: false,
+    analysedAtOnce: 10,
+  );
+
+  /// 420 wide with previews of 384, radius 40 on a scrim of 30 %, a rise of 48
+  /// over 150 ms; a More menu, a pill under the pointer, the composer island.
+  static const ConfirmBoxStyle $Web = ConfirmBoxStyle(
+    width: 420,
+    previewWidth: 384,
+    blockSpacing: 8,
+    maxHeight: null,
+    windowInset: 24,
+    windowSide: 8,
+    radius: 40,
+    shadowBlur: 24,
+    shadowOffset: Offset.zero,
+    dimOpacity: 0.3,
+    dimCurve: Curves.ease,
+    open: MotionSpec(Duration(milliseconds: 150), Cubic(0.4, 0, 0.2, 1)),
+    close: MotionSpec(Duration(milliseconds: 150), Cubic(0.4, 0, 0.2, 1)),
+    rise: 48,
+    dismissesOnOutsideTap: true,
+    colors: ConfirmBoxColors.web,
+    header: ConfirmBoxHeaderStyle.$Web,
+    list: ConfirmBoxListStyle.$None,
+    options: ConfirmBoxOptions.moreMenu,
+    itemActions: ConfirmBoxItemActions.hoverPill,
+    titles: ConfirmBoxTitles.sendCount,
+    footer: ConfirmBoxFooter.island,
+    reorders: false,
+    single: ConfirmBoxSingleStyle.$Web,
+    row: ConfirmBoxRowStyle.$Web,
+    pill: ConfirmBoxPillStyle.$Desktop,
+    check: ConfirmBoxCheckStyle.$Desktop,
+    field: ConfirmBoxFieldStyle.$Desktop,
+    buttons: ConfirmBoxButtonsStyle.$Desktop,
+    progress: 2,
+    hint: null,
+    nameLimit: 64,
+    dedupesByFacts: true,
+    printableKeyFocusesCaption: true,
+    analysedAtOnce: 10,
+  );
+
   /// The box's width.
   final double width;
 
-  /// The width of its previews.
+  /// The width of its previews and its field.
   final double previewWidth;
 
   /// The space between preview blocks.
   final double blockSpacing;
 
-  /// The tallest the box grows before it scrolls; null for the window less
-  /// its margins.
+  /// The tallest the box grows before its previews scroll; null for the window
+  /// less [windowInset].
   final double? maxHeight;
+
+  /// The least space to the edges of the window above and below.
+  final double windowInset;
+
+  /// The least space to its sides.
+  final double windowSide;
 
   /// The box's corner radius.
   final double radius;
 
+  /// How soft its shadow is.
+  final double shadowBlur;
+
+  /// Where its shadow falls.
+  final Offset shadowOffset;
+
   /// How dark the scrim behind it gets.
   final double dimOpacity;
+
+  /// How the scrim comes and goes, over the time of [open] and [close].
+  final Curve dimCurve;
 
   /// The box coming in.
   final MotionSpec open;
@@ -91,6 +426,16 @@ final class ConfirmBoxStyle {
   /// Whether a click outside the box closes it.
   final bool dismissesOnOutsideTap;
 
+  /// Its colours, by the roles of the theme.
+  final ConfirmBoxColors Function(ChromePalette palette, AttachTokens tokens)
+  colors;
+
+  /// The title and the options button.
+  final ConfirmBoxHeaderStyle header;
+
+  /// The edges of the scrolling previews.
+  final ConfirmBoxListStyle list;
+
   /// Where the send options are.
   final ConfirmBoxOptions options;
 
@@ -100,21 +445,41 @@ final class ConfirmBoxStyle {
   /// The title rule.
   final ConfirmBoxTitles titles;
 
+  /// What stands under the previews.
+  final ConfirmBoxFooter footer;
+
   /// Whether thumbs of a media group reorder by drag.
   final bool reorders;
 
-  /// The tallest a single media preview is, as a share of its width, and at
-  /// most this many pixels: `min(widthShare * width, cap)`.
-  final ({double widthShare, double cap}) singleMediaMaxHeight;
+  /// A photo or a video on its own.
+  final ConfirmBoxSingleStyle single;
 
-  /// The height of a file or audio row.
-  final double fileRowHeight;
+  /// A file row.
+  final ConfirmBoxRowStyle row;
 
-  /// The size of a file row's thumbnail.
-  final double fileThumb;
+  /// The buttons over a picture.
+  final ConfirmBoxPillStyle pill;
 
-  /// Whether an item already in the box (same name, size and modified
-  /// time) is not added twice.
+  /// A checkbox.
+  final ConfirmBoxCheckStyle check;
+
+  /// The caption of [ConfirmBoxFooter.line].
+  final ConfirmBoxFieldStyle field;
+
+  /// The buttons of [ConfirmBoxFooter.line].
+  final ConfirmBoxButtonsStyle buttons;
+
+  /// How thick the line is that tells how much of a send is prepared.
+  final double progress;
+
+  /// The line about editing a photo; null for none.
+  final ConfirmBoxHintStyle? hint;
+
+  /// The longest name a file is given, its ending included.
+  final int nameLimit;
+
+  /// Whether an item already in the box (same name, size and modified time) is
+  /// not added twice.
   final bool dedupesByFacts;
 
   /// Whether a printable key pressed outside the caption focuses it.
@@ -122,6 +487,161 @@ final class ConfirmBoxStyle {
 
   /// How many items are analysed at once before the rest stream in.
   final int analysedAtOnce;
+
+  /// This with some values changed.
+  ConfirmBoxStyle copyWith({
+    double? width,
+    double? previewWidth,
+    double? blockSpacing,
+    ValueGetter<double?>? maxHeight,
+    double? windowInset,
+    double? windowSide,
+    double? radius,
+    double? shadowBlur,
+    Offset? shadowOffset,
+    double? dimOpacity,
+    Curve? dimCurve,
+    MotionSpec? open,
+    MotionSpec? close,
+    double? rise,
+    bool? dismissesOnOutsideTap,
+    ConfirmBoxColors Function(ChromePalette palette, AttachTokens tokens)?
+    colors,
+    ConfirmBoxHeaderStyle? header,
+    ConfirmBoxListStyle? list,
+    ConfirmBoxOptions? options,
+    ConfirmBoxItemActions? itemActions,
+    ConfirmBoxTitles? titles,
+    ConfirmBoxFooter? footer,
+    bool? reorders,
+    ConfirmBoxSingleStyle? single,
+    ConfirmBoxRowStyle? row,
+    ConfirmBoxPillStyle? pill,
+    ConfirmBoxCheckStyle? check,
+    ConfirmBoxFieldStyle? field,
+    ConfirmBoxButtonsStyle? buttons,
+    double? progress,
+    ValueGetter<ConfirmBoxHintStyle?>? hint,
+    int? nameLimit,
+    bool? dedupesByFacts,
+    bool? printableKeyFocusesCaption,
+    int? analysedAtOnce,
+  }) => ConfirmBoxStyle(
+    width: width ?? this.width,
+    previewWidth: previewWidth ?? this.previewWidth,
+    blockSpacing: blockSpacing ?? this.blockSpacing,
+    maxHeight: maxHeight == null ? this.maxHeight : maxHeight(),
+    windowInset: windowInset ?? this.windowInset,
+    windowSide: windowSide ?? this.windowSide,
+    radius: radius ?? this.radius,
+    shadowBlur: shadowBlur ?? this.shadowBlur,
+    shadowOffset: shadowOffset ?? this.shadowOffset,
+    dimOpacity: dimOpacity ?? this.dimOpacity,
+    dimCurve: dimCurve ?? this.dimCurve,
+    open: open ?? this.open,
+    close: close ?? this.close,
+    rise: rise ?? this.rise,
+    dismissesOnOutsideTap: dismissesOnOutsideTap ?? this.dismissesOnOutsideTap,
+    colors: colors ?? this.colors,
+    header: header ?? this.header,
+    list: list ?? this.list,
+    options: options ?? this.options,
+    itemActions: itemActions ?? this.itemActions,
+    titles: titles ?? this.titles,
+    footer: footer ?? this.footer,
+    reorders: reorders ?? this.reorders,
+    single: single ?? this.single,
+    row: row ?? this.row,
+    pill: pill ?? this.pill,
+    check: check ?? this.check,
+    field: field ?? this.field,
+    buttons: buttons ?? this.buttons,
+    progress: progress ?? this.progress,
+    hint: hint == null ? this.hint : hint(),
+    nameLimit: nameLimit ?? this.nameLimit,
+    dedupesByFacts: dedupesByFacts ?? this.dedupesByFacts,
+    printableKeyFocusesCaption:
+        printableKeyFocusesCaption ?? this.printableKeyFocusesCaption,
+    analysedAtOnce: analysedAtOnce ?? this.analysedAtOnce,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ConfirmBoxStyle &&
+      other.width == width &&
+      other.previewWidth == previewWidth &&
+      other.blockSpacing == blockSpacing &&
+      other.maxHeight == maxHeight &&
+      other.windowInset == windowInset &&
+      other.windowSide == windowSide &&
+      other.radius == radius &&
+      other.shadowBlur == shadowBlur &&
+      other.shadowOffset == shadowOffset &&
+      other.dimOpacity == dimOpacity &&
+      other.dimCurve == dimCurve &&
+      other.open == open &&
+      other.close == close &&
+      other.rise == rise &&
+      other.dismissesOnOutsideTap == dismissesOnOutsideTap &&
+      other.colors == colors &&
+      other.header == header &&
+      other.list == list &&
+      other.options == options &&
+      other.itemActions == itemActions &&
+      other.titles == titles &&
+      other.footer == footer &&
+      other.reorders == reorders &&
+      other.single == single &&
+      other.row == row &&
+      other.pill == pill &&
+      other.check == check &&
+      other.field == field &&
+      other.buttons == buttons &&
+      other.progress == progress &&
+      other.hint == hint &&
+      other.nameLimit == nameLimit &&
+      other.dedupesByFacts == dedupesByFacts &&
+      other.printableKeyFocusesCaption == printableKeyFocusesCaption &&
+      other.analysedAtOnce == analysedAtOnce;
+
+  @override
+  int get hashCode => Object.hashAll([
+    width,
+    previewWidth,
+    blockSpacing,
+    maxHeight,
+    windowInset,
+    windowSide,
+    radius,
+    shadowBlur,
+    shadowOffset,
+    dimOpacity,
+    dimCurve,
+    open,
+    close,
+    rise,
+    dismissesOnOutsideTap,
+    colors,
+    header,
+    list,
+    options,
+    itemActions,
+    titles,
+    footer,
+    reorders,
+    single,
+    row,
+    pill,
+    check,
+    field,
+    buttons,
+    progress,
+    hint,
+    nameLimit,
+    dedupesByFacts,
+    printableKeyFocusesCaption,
+    analysedAtOnce,
+  ]);
 }
 
 /// How a thumb in a reordering media group moves.

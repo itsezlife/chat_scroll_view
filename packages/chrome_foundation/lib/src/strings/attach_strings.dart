@@ -1,3 +1,4 @@
+import 'package:chrome_foundation/src/strings/attach_box_strings.dart';
 import 'package:chrome_foundation/src/strings/attach_drop_strings.dart';
 
 /// Strings of the attach sheet's own chrome: the questions asked before a
@@ -69,6 +70,7 @@ final class AttachStrings {
     required this.sendAsMedia,
     required this.groupAll,
     required this.ungroupAll,
+    required this.box,
     required this.drop,
     required this.photosSelected,
     required this.filesSelected,
@@ -291,6 +293,9 @@ final class AttachStrings {
 
   /// The More menu entry that sends each item on its own.
   final String ungroupAll;
+
+  /// The words of the confirm box's own controls.
+  final AttachBoxStrings box;
 
   /// The words on the cards files are dropped on.
   final AttachDropStrings drop;

@@ -17,11 +17,15 @@ import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.d
 import 'package:chat_scroll_view_example/src/features/chat/edit/attach_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_emoji_panel.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/box_emoji_popup.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_caption_dock.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/pasted_files.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_drop_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/document_embed.dart';
-import 'package:content_model/content_model.dart' show RichText;
+import 'package:content_model/content_model.dart'
+    show PastedMedia, RichClipboard, RichText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:mpx_capture/mpx_capture.dart';
@@ -199,7 +203,14 @@ final class ChatAttach extends AttachSheetHost {
     this.allowsCover = false,
     this.encoder = const PlatformPixelEncoder(),
     this.transcoder = const PlatformTranscoder(),
-  });
+    DropSource? Function()? drops,
+  }) : _drops = drops ?? _platformDrops;
+
+  // Makes a source of dragged files, one for each surface that takes them: the
+  // platform's, which a test replaces.
+  final DropSource? Function() _drops;
+  static DropSource? _platformDrops() =>
+      PlatformIntake.dropSource(directory: workDirectory);
 
   /// Whether a video sent to this chat may have a cover the user chooses.
   final bool allowsCover;
@@ -625,7 +636,10 @@ final class ChatAttach extends AttachSheetHost {
   /// The platform's drop source, on a family that picks through the box.
   late final DropSource? dropSource = policy.confirmBox == null
       ? null
-      : PlatformIntake.dropSource(directory: workDirectory);
+      : _drops();
+
+  // The open box's own: a drag is told to the region over the others.
+  late final DropSource? _$boxDrops = _drops();
 
   /// The attach work folder, where prepared items and camera shots are
   /// written, made when it is not there; empty where there are no files
@@ -779,6 +793,7 @@ final class ChatAttach extends AttachSheetHost {
     bool? asFiles,
     AttachReplacement? replacing,
   }) async {
+    _$context = context;
     if (_$box case final box? when box.isOpen) {
       box.addFiles(files);
       return;
@@ -820,6 +835,11 @@ final class ChatAttach extends AttachSheetHost {
       items: _$items,
       isReplacing: replacing != null,
       preparation: _preparation(directory, null),
+      dropSource: _$boxDrops,
+      onDropRefused: (reason, _) => bulletins.show(
+        ChatDropBulletins.refused(reason, ChatDropStrings.demo),
+      ),
+      hintStore: dependencies.keyValueStore,
     )..addFiles(joining);
     boxOpen.value = true;
     final outcome = await ConfirmBox.show(
@@ -1082,6 +1102,31 @@ final class ChatAttach extends AttachSheetHost {
   ComposerTextController? createCaptionText() => ComposerTextController(
     inlineContentBuilder: ContentViewSpans.builder(scope: dependencies.assets),
   );
+
+  @override
+  RichClipboard get captionClipboard => dependencies.clipboard;
+
+  @override
+  Future<List<IntakeFile>> filesOfPasted(List<PastedMedia> media) async {
+    final files = await PastedFiles.ofAll(media);
+    if (files.length < media.length) {
+      bulletins.show(
+        ChatDropBulletins.refused(DropRefusal.unreadable, ChatDropStrings.demo),
+      );
+    }
+    return files;
+  }
+
+  @override
+  AttachCaptionPopup? createCaptionPopup(ComposerController caption) =>
+      switch (_$context) {
+        final context? when context.mounted => BoxEmojiPopup(
+          dependencies: dependencies,
+          caption: caption,
+          view: View.of(context),
+        ),
+        _ => null,
+      };
 
   @override
   void restoreKeyboard() {

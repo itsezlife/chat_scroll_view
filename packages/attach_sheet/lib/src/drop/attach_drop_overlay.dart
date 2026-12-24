@@ -160,30 +160,33 @@ class _AttachDropOverlayState extends State<AttachDropOverlay> {
       reason == DropRefusal.notHere ? _refusal ?? reason : reason,
       file,
     ),
-    builder: (context, hover) => LayoutBuilder(
-      builder: (context, constraints) {
-        _size = constraints.biggest;
-        if (hover != null) _endedInDrop = false;
-        final layout = hover == null ? null : _layoutOf(hover.offer);
-        return Stack(
-          children: [
-            widget.child,
-            Positioned.fill(
-              child: IgnorePointer(
-                child: _DropCards(
-                  zones: layout?.zones ?? const [],
-                  target: layout?.zoneAt(hover?.position)?.id,
-                  isReleased: _endedInDrop,
-                  size: _size,
-                  style: _style,
-                  cardBuilder: widget.cardBuilder,
-                ),
-              ),
+    builder: (context, hover) {
+      if (hover != null) _endedInDrop = false;
+      return Stack(
+        children: [
+          widget.child,
+          Positioned.fill(
+            // The cards fill the child, whatever room it was given.
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                _size = constraints.biggest;
+                final layout = hover == null ? null : _layoutOf(hover.offer);
+                return IgnorePointer(
+                  child: _DropCards(
+                    zones: layout?.zones ?? const [],
+                    target: layout?.zoneAt(hover?.position)?.id,
+                    isReleased: _endedInDrop,
+                    size: _size,
+                    style: _style,
+                    cardBuilder: widget.cardBuilder,
+                  ),
+                );
+              },
             ),
-          ],
-        );
-      },
-    ),
+          ),
+        ],
+      );
+    },
   );
 }
 

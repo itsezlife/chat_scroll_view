@@ -221,6 +221,16 @@ final class AttachFacts {
   /// When the source was last modified.
   final DateTime? modified;
 
+  /// The same facts under another [name].
+  AttachFacts renamed(String name) => AttachFacts(
+    byteSize: byteSize,
+    dimensions: dimensions,
+    duration: duration,
+    mimeType: mimeType,
+    name: name,
+    modified: modified,
+  );
+
   @override
   bool operator ==(Object other) =>
       other is AttachFacts &&

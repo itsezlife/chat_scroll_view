@@ -183,6 +183,7 @@ final class _Rig {
     input.set.bindMessages(rig.source);
     rig.attach = ChatAttach(
       dependencies: dependencies,
+      drops: () => null,
       composer: input.set.composer,
       bulletins: surfaces,
       send: (_) async {},

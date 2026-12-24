@@ -32,9 +32,9 @@ abstract final class ChatDropZones {
     required bool isBoxOpen,
   }) {
     if (!capabilities.writeAccess.canWrite) return const DropZonePolicy.none();
-    // A box is a route over the chat, so on the desktop no drag gets here
-    // while one is open; a browser tells its drags to the page.
-    if (isBoxOpen) return family.boxDropZones(sendsMedia: true);
+    // An open box takes its own drops; a browser tells a drag to the page
+    // under it too, which must not take it a second time.
+    if (isBoxOpen) return const DropZonePolicy.none();
     if (isEditing) return DropZonePolicy.edit(family.dropZones);
     return takesFiles(capabilities)
         ? family.dropZones

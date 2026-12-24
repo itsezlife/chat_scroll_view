@@ -2221,13 +2221,19 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     apply();
   }
 
-  // The demo sends no media: it shows what it would send, as a composer
-  // shows pasted media before sending it. Cancelling pastes the text
-  // that came with the media, if any.
+  // Where files go through the send box, pasted media opens it. Elsewhere the
+  // demo sends no pasted media: it shows what it would send. Cancelling pastes
+  // the text that came with the media, if any.
   Future<bool> _onPastedMedia(List<PastedMedia> media) async {
     if (!mounted) return false;
     // While a message is edited the media goes into it.
     if (await _mediaEdit.takePasted(context, media) || !mounted) return true;
+    if (_attach.policy.confirmBox != null) {
+      final files = await _attach.filesOfPasted(media);
+      if (!mounted || files.isEmpty) return files.isNotEmpty;
+      unawaited(_attach.openBox(context, files));
+      return true;
+    }
     final send = await showPastedMediaSheet(context, media);
     if (send) {
       _showNotice(
@@ -2303,7 +2309,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         maxFileBytes: _rights.value.limits.fileSize,
         onDrop: (files, zone) =>
             unawaited(_onDrop(context, files, asFiles: zone.meaning.asFiles)),
-        onRefused: (reason, _) => _onDropRefused(reason),
+        onRefused: _attach.boxOpen.value
+            ? null
+            : (reason, _) => _onDropRefused(reason),
         // Files let go on the chat's row open the box as the user last sent.
         child: ChatDroppedFilesReceiver(
           onFiles: (context, files) =>

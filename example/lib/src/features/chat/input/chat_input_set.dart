@@ -261,7 +261,7 @@ final class ChatInputSet {
       );
       final popup = owned(
         AnchoredPopupStrategy(
-          style: _popupStyle,
+          style: popupStyle,
           composerFocus: composer.focusNode,
         ),
         (strategy) => strategy.dispose(),
@@ -541,7 +541,8 @@ final class ChatInputSet {
 
   // The desktop popup: 345 wide, nine columns of 37, a solid panel with
   // corners of 8 over a shadow of 5 blur, 1 down, black at 0.25.
-  static const AnchoredPopupStyle _popupStyle = AnchoredPopupStyle(
+  /// How a panel in a popup looks, over the chat and over a surface of its own.
+  static const AnchoredPopupStyle popupStyle = AnchoredPopupStyle(
     width: 345,
     cornerRadius: 8,
     // The room between the popup and the composer corner it floats over.

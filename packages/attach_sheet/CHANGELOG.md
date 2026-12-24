@@ -6,6 +6,42 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (the send box on the desktop)
+
+- Files dropped on the open box and media pasted into its caption are added to
+  it (`ConfirmBoxController.dropSource`, `onDropRefused`,
+  `AttachSheetHost.captionClipboard`, `filesOfPasted`).
+- The footer is a line field with Add, Cancel and Send. `footer:
+  ConfirmBoxFooter.island` brings the island back; the web keeps it.
+- A photo or video on its own keeps its ratio. A file shows its size and own
+  caption; a click on its name renames it.
+- An item has a menu (its button or a right click): replace, edit, rename,
+  caption, spoiler, timer, delete, and a host's own entries. A click on a photo
+  or video edits it.
+- The dots at the top and a right click on Send open the send menu.
+- The title counts photos only when all are photos; else it counts files.
+- `AttachSheetHost.createCaptionPopup` gives the caption an emoji panel.
+- `hintStore` counts how often the editor was opened: the hint that a photo can
+  be edited goes after a few times.
+
+### Changed (the style of the box)
+
+- `ConfirmBoxStyle` holds every size, colour, text style and motion of the box,
+  in parts (`ConfirmBoxHeaderStyle`, `ConfirmBoxRowStyle`,
+  `ConfirmBoxFieldStyle` and others), each with `copyWith` and a `$Desktop`
+  preset.
+- Breaking: its `singleMediaMaxHeight` is `single.maxHeight`; `fileRowHeight`
+  and `fileThumb` are in `row`.
+- Breaking: `ConfirmBox.show` takes `slots: ConfirmBoxSlots(...)` in place of
+  `groupPreview` and `thumbnail`. `groupLayout` gives the places of a group's
+  pictures; the box draws them.
+- `AttachMenuEntry.checked` puts a tick on an entry.
+
+### Fixed (drops)
+
+- `AttachDropOverlay` lays its cards over its child, not over all the room the
+  child was offered.
+
 ### Changed (the drop cards)
 
 - `AttachDropOverlay` shows the cards that fit what is dragged: two for photos

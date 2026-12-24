@@ -260,6 +260,14 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     sendAsMedia: 'Отправить как медиа',
     groupAll: 'Группировать все',
     ungroupAll: 'Разгруппировать все',
+    box: const AttachBoxStrings(
+      sendAsDocument: 'Отправить как документ',
+      renameFile: 'Переименовать',
+      renameTitle: 'Переименовать файл',
+      editCaption: 'Изменить подпись',
+      save: 'Сохранить',
+      editHint: 'Нажмите на фото, чтобы изменить его.',
+    ),
     drop: AttachDropStrings(
       imagesHere: 'Перетащите сюда изображения',
       photosHere: 'Перетащите сюда фото',

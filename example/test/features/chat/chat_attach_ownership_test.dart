@@ -53,6 +53,7 @@ final class _Chat {
     addTearDown(composer.dispose);
     attach = ChatAttach(
       dependencies: dependencies,
+      drops: () => null,
       composer: composer,
       bulletins: BulletinSurfaces()..register(bulletins),
       send: (text) async => sent.add(text),

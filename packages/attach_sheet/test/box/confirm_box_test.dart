@@ -28,127 +28,41 @@ import 'package:mpx_library/testing.dart';
 
 import '../edit/attach_edit_driver.dart';
 
-IntakeFile _photo(String name) => IntakeFile(
-  source: IntakeSource.path('/p/$name'),
-  name: name,
-  size: 900,
-  mimeType: 'image/jpeg',
-);
-IntakeFile _video(String name) => IntakeFile(
-  source: IntakeSource.path('/v/$name'),
-  name: name,
-  size: 900,
-  mimeType: 'video/mp4',
-);
-IntakeFile _doc(String name) => IntakeFile(
-  source: IntakeSource.path('/d/$name'),
-  name: name,
-  size: 900,
-  mimeType: 'application/pdf',
-);
-
-final class _Rig {
-  _Rig(this.tester, this.box);
-
-  final WidgetTester tester;
-  final ConfirmBoxController box;
-  AttachOutcome? outcome;
-
-  String get title => tester
-      .widget<Text>(find.byKey(const ValueKey('confirm-box-title')))
-      .data!;
-
-  static Future<_Rig> open(
-    WidgetTester tester, {
-    AttachSheetPolicy policy = const AttachSheetPolicy.desktop(),
-    AttachPolicy attachPolicy = const AttachPolicy.desktop(),
-    AttachLimits limits = const AttachLimits(),
-    List<IntakeFile> files = const [],
-    FileIntake? intake,
-    SendOptionStore? store,
-    content.RichText caption = content.RichText.empty,
-    GroupPreviewBuilder? groupPreview,
-    AttachPreparation? preparation,
-    AttachSelection? selection,
-    AttachEditor? editor,
-    AttachSheetHost host = const AttachSheetHost(),
-    IntakeItems? items,
-    bool isReplacing = false,
-    Widget Function(Widget app)? wrap,
-  }) async {
-    tester.view
-      ..physicalSize = const Size(1200, 1600)
-      ..devicePixelRatio = 1;
-    addTearDown(tester.view.reset);
-    final box = ConfirmBoxController(
-      policy: policy,
-      selection:
-          selection ?? AttachSelection(policy: attachPolicy, limits: limits),
-      editor: editor,
-      host: host,
-      intake: intake ?? FakeFileIntake(),
-      store: store,
-      preparation: preparation,
-      items: items,
-      isReplacing: isReplacing,
-      initialCaption: caption,
-    )..addFiles(files);
-    addTearDown(box.dispose);
-    final rig = _Rig(tester, box);
-    await tester.pumpWidget(
-      MaterialApp(
-        builder: (context, child) => ChromeThemeScope(
-          palette: const ChromePalette.light(),
-          child: ChromeStringsScope(
-            strings: ChromeStringsPresets.english,
-            child: wrap == null ? child! : wrap(child!),
-          ),
-        ),
-        home: Builder(
-          builder: (context) => Center(
-            child: GestureDetector(
-              key: const ValueKey('open'),
-              behavior: HitTestBehavior.opaque,
-              onTap: () async => rig.outcome = await ConfirmBox.show(
-                context,
-                controller: box,
-                groupPreview: groupPreview,
-              ),
-              child: const SizedBox(width: 40, height: 40),
-            ),
-          ),
-        ),
-      ),
-    );
-    await tester.tap(find.byKey(const ValueKey('open')));
-    await tester.pumpAndSettle();
-    return rig;
-  }
-}
+import 'confirm_box_driver.dart';
 
 void main() {
   group('titles', () {
     testWidgets('desktop', (tester) async {
-      final rig = await _Rig.open(tester, files: [_photo('a.jpg')]);
+      final rig = await ConfirmBoxRig.open(
+        tester,
+        files: [ConfirmBoxRig.photo('a.jpg')],
+      );
       expect(rig.title, 'Send photo');
       expectChromeText(tester, within: find.byType(ConfirmBoxView));
-      rig.box.addFiles([_photo('b.jpg'), _photo('c.jpg')]);
+      rig.box.addFiles([
+        ConfirmBoxRig.photo('b.jpg'),
+        ConfirmBoxRig.photo('c.jpg'),
+      ]);
       await tester.pump();
       expect(rig.title, '3 photos selected');
-      rig.box.addFiles([_doc('d.pdf')]);
+      rig.box.addFiles([ConfirmBoxRig.doc('d.pdf')]);
       await tester.pump();
       expect(rig.title, '4 files selected');
     });
 
     testWidgets('web', (tester) async {
-      final rig = await _Rig.open(
+      final rig = await ConfirmBoxRig.open(
         tester,
         policy: const AttachSheetPolicy.web(),
         attachPolicy: const AttachPolicy.web(),
-        files: [_photo('a.jpg'), _photo('b.jpg'), _photo('c.jpg')],
+        files: [
+          ConfirmBoxRig.photo('a.jpg'),
+          ConfirmBoxRig.photo('b.jpg'),
+          ConfirmBoxRig.photo('c.jpg'),
+        ],
       );
       expect(rig.title, 'Send 3 Photos');
-      rig.box.addFiles([_video('v.mp4')]);
+      rig.box.addFiles([ConfirmBoxRig.video('v.mp4')]);
       await tester.pump();
       expect(rig.title, 'Send 4 Files');
     });
@@ -161,11 +75,11 @@ void main() {
       mimeType: 'image/gif',
     );
     final table = [
-      (_photo('a.jpg'), false, 'Replace with photo'),
-      (_video('v.mp4'), false, 'Replace with video'),
+      (ConfirmBoxRig.photo('a.jpg'), false, 'Replace with photo'),
+      (ConfirmBoxRig.video('v.mp4'), false, 'Replace with video'),
       (gif, false, 'Replace with GIF'),
-      (_doc('d.pdf'), false, 'Replace with file'),
-      (_photo('a.jpg'), true, 'Replace with file'),
+      (ConfirmBoxRig.doc('d.pdf'), false, 'Replace with file'),
+      (ConfirmBoxRig.photo('a.jpg'), true, 'Replace with file'),
     ];
     for (final (policy, attachPolicy) in const [
       (AttachSheetPolicy.desktop(), AttachPolicy.desktop()),
@@ -174,7 +88,7 @@ void main() {
       for (final (file, asFiles, title) in table) {
         testWidgets('replacing with ${file.name}, as a file: $asFiles, '
             '${policy.confirmBox!.titles.name}', (tester) async {
-          final rig = await _Rig.open(
+          final rig = await ConfirmBoxRig.open(
             tester,
             policy: policy,
             attachPolicy: attachPolicy,
@@ -191,7 +105,10 @@ void main() {
   });
 
   group('pictures', () {
-    Future<_Rig> openRouted(WidgetTester tester, List<IntakeFile> files) {
+    Future<ConfirmBoxRig> openRouted(
+      WidgetTester tester,
+      List<IntakeFile> files,
+    ) {
       final clock = PlaybackClock(ticks: ManualPlaybackTickSource());
       final scope = AssetCacheScope(
         producer: FakeAssetProducer(),
@@ -201,7 +118,7 @@ void main() {
         scope.dispose();
         clock.dispose();
       });
-      return _Rig.open(
+      return ConfirmBoxRig.open(
         tester,
         files: files,
         items: IntakeItems()..route(FakeFetcher()),
@@ -218,14 +135,17 @@ void main() {
         'picked, alone, in a group and as files; a document has its icon', (
       tester,
     ) async {
-      final rig = await openRouted(tester, [_photo('a.jpg')]);
+      final rig = await openRouted(tester, [ConfirmBoxRig.photo('a.jpg')]);
       final items = rig.box.items;
       Object keyOf(int i) =>
           items.pictureOf(rig.box.selection.items.elementAt(i))!.key;
       expect(drawn(tester), {keyOf(0)});
       expect(find.byKey(const ValueKey('confirm-box-edited')), findsNothing);
 
-      rig.box.addFiles([_video('b.mp4'), _doc('c.pdf')]);
+      rig.box.addFiles([
+        ConfirmBoxRig.video('b.mp4'),
+        ConfirmBoxRig.doc('c.pdf'),
+      ]);
       await tester.pump();
       expect(drawn(tester), {keyOf(0), keyOf(1)});
       expect(find.byIcon(Icons.insert_drive_file_outlined), findsOneWidget);
@@ -240,18 +160,37 @@ void main() {
     testWidgets('a media group goes to the host layout, files to rows', (
       tester,
     ) async {
-      final groups = <List<AttachItem>>[];
-      await _Rig.open(
+      const places = [
+        Rect.fromLTWH(0, 0, 200, 90),
+        Rect.fromLTWH(202, 0, 40, 90),
+      ];
+      await ConfirmBoxRig.open(
         tester,
-        files: [_photo('a.jpg'), _video('b.mp4'), _doc('c.pdf')],
-        groupPreview: (context, items, width) {
-          groups.add(items);
-          expect(width, 308);
-          return const SizedBox(key: ValueKey('mosaic'), height: 100);
-        },
+        files: [
+          ConfirmBoxRig.photo('a.jpg'),
+          ConfirmBoxRig.video('b.mp4'),
+          ConfirmBoxRig.doc('c.pdf'),
+        ],
+        slots: ConfirmBoxSlots(
+          groupLayout: (sizes, width) {
+            expect(sizes, [null, null]);
+            expect(width, 308);
+            return const ConfirmBoxGroup(places: places, height: 90);
+          },
+        ),
       );
-      expect(find.byKey(const ValueKey('mosaic')), findsOneWidget);
-      expect(groups.last.map((i) => i.facts.name), ['a.jpg', 'b.mp4']);
+      final group = tester.getRect(
+        find.byKey(const ValueKey('confirm-box-strip')),
+      );
+      expect(group.height, 90);
+      for (final (index, id) in ['file:/p/a.jpg', 'file:/v/b.mp4'].indexed) {
+        expect(
+          tester.getRect(find.byKey(ValueKey('confirm-box-thumb-$id'))),
+          places[index].shift(group.topLeft),
+        );
+        // The box keeps its buttons on every picture.
+        expect(find.byKey(ValueKey('confirm-box-menu-$id')), findsOneWidget);
+      }
       expect(
         find.byKey(const ValueKey('confirm-box-row-file:/d/c.pdf')),
         findsOneWidget,
@@ -259,7 +198,10 @@ void main() {
     });
 
     testWidgets('without a layout, a strip of thumbs', (tester) async {
-      await _Rig.open(tester, files: [_photo('a.jpg'), _photo('b.jpg')]);
+      await ConfirmBoxRig.open(
+        tester,
+        files: [ConfirmBoxRig.photo('a.jpg'), ConfirmBoxRig.photo('b.jpg')],
+      );
       expect(find.byKey(const ValueKey('confirm-box-strip')), findsOneWidget);
       expect(
         tester.getSize(find.byKey(const ValueKey('confirm-box'))).width,
@@ -272,13 +214,16 @@ void main() {
     testWidgets('Group items needs two; Remember shows after a change', (
       tester,
     ) async {
-      final rig = await _Rig.open(tester, files: [_photo('a.jpg')]);
+      final rig = await ConfirmBoxRig.open(
+        tester,
+        files: [ConfirmBoxRig.photo('a.jpg')],
+      );
       expect(find.byKey(const ValueKey('confirm-box-group')), findsNothing);
       expect(
         find.byKey(const ValueKey('confirm-box-as-documents')),
         findsOneWidget,
       );
-      rig.box.addFiles([_photo('b.jpg')]);
+      rig.box.addFiles([ConfirmBoxRig.photo('b.jpg')]);
       await tester.pump();
       expect(find.byKey(const ValueKey('confirm-box-group')), findsOneWidget);
       expect(find.byKey(const ValueKey('confirm-box-remember')), findsNothing);
@@ -300,10 +245,10 @@ void main() {
         storage,
         policy: const AttachPolicy.desktop(),
       );
-      final rig = await _Rig.open(
+      final rig = await ConfirmBoxRig.open(
         tester,
         store: store,
-        files: [_photo('a.jpg'), _photo('b.jpg')],
+        files: [ConfirmBoxRig.photo('a.jpg'), ConfirmBoxRig.photo('b.jpg')],
       );
       await tester.tap(find.byKey(const ValueKey('confirm-box-group')));
       await tester.pump();
@@ -328,7 +273,7 @@ void main() {
         ),
         host: const AttachSheetHost(),
         intake: FakeFileIntake(),
-      )..addFiles([_photo('a.jpg')]);
+      )..addFiles([ConfirmBoxRig.photo('a.jpg')]);
       var gone = 0;
       late BuildContext home;
       final palette = ValueNotifier(const ChromePalette.light());
@@ -379,10 +324,10 @@ void main() {
     });
 
     testWidgets('a choice the rights forbid reverts', (tester) async {
-      final rig = await _Rig.open(
+      final rig = await ConfirmBoxRig.open(
         tester,
         limits: const AttachLimits(sendAsFileAllowed: false),
-        files: [_photo('a.jpg')],
+        files: [ConfirmBoxRig.photo('a.jpg')],
       );
       rig.box.asFiles = true;
       expect(rig.box.panel.options.value.asFiles, isFalse);
@@ -391,32 +336,39 @@ void main() {
 
   testWidgets('a box of one item takes the first of the files, and the next '
       'one in its place', (tester) async {
-    final rig = await _Rig.open(
+    final rig = await ConfirmBoxRig.open(
       tester,
       limits: const AttachLimits(singleSelect: true),
-      files: [_photo('a.jpg'), _photo('b.jpg')],
+      files: [ConfirmBoxRig.photo('a.jpg'), ConfirmBoxRig.photo('b.jpg')],
     );
     String? only() => rig.box.selection.items.single.facts.name;
     expect(only(), 'a.jpg');
-    rig.box.addFiles([_photo('c.jpg'), _photo('d.jpg')]);
+    rig.box.addFiles([
+      ConfirmBoxRig.photo('c.jpg'),
+      ConfirmBoxRig.photo('d.jpg'),
+    ]);
     expect(only(), 'c.jpg');
   });
 
   testWidgets('a box that takes no media takes a photo as a file', (
     tester,
   ) async {
-    final rig = await _Rig.open(
+    final rig = await ConfirmBoxRig.open(
       tester,
       limits: const AttachLimits(allowedKinds: {AttachKind.file}),
-      files: [_photo('a.jpg')],
+      files: [ConfirmBoxRig.photo('a.jpg')],
     );
     expect(rig.box.selection.items.single.kind, AttachKind.file);
   });
 
   testWidgets('dragging a thumb reorders the selection', (tester) async {
-    final rig = await _Rig.open(
+    final rig = await ConfirmBoxRig.open(
       tester,
-      files: [_photo('a.jpg'), _photo('b.jpg'), _photo('c.jpg')],
+      files: [
+        ConfirmBoxRig.photo('a.jpg'),
+        ConfirmBoxRig.photo('b.jpg'),
+        ConfirmBoxRig.photo('c.jpg'),
+      ],
     );
     final first = find.byKey(const ValueKey('confirm-box-thumb-file:/p/a.jpg'));
     final width = tester.getSize(first).width;
@@ -432,10 +384,10 @@ void main() {
   testWidgets('delete removes an item; the last one closes with the caption', (
     tester,
   ) async {
-    final rig = await _Rig.open(
+    final rig = await ConfirmBoxRig.open(
       tester,
       caption: const content.RichText.plain('draft'),
-      files: [_doc('a.pdf'), _doc('b.pdf')],
+      files: [ConfirmBoxRig.doc('a.pdf'), ConfirmBoxRig.doc('b.pdf')],
     );
     await tester.tap(
       find.byKey(const ValueKey('confirm-box-delete-file:/d/a.pdf')),
@@ -456,7 +408,7 @@ void main() {
     tester,
   ) async {
     final host = _Refusals();
-    final rig = await _Rig.open(
+    final rig = await ConfirmBoxRig.open(
       tester,
       host: host,
       limits: const AttachLimits(fileSizeLimit: 1000),
@@ -469,7 +421,7 @@ void main() {
             mimeType: 'application/pdf',
           ),
         ]),
-      files: [_doc('a.pdf')],
+      files: [ConfirmBoxRig.doc('a.pdf')],
     );
     await rig.box.replace(rig.box.selection.items.single.id);
     await tester.pumpAndSettle();
@@ -488,37 +440,44 @@ void main() {
         '${isTouch ? 'under a finger' : 'and with a mouse only their own'}', (
       tester,
     ) async {
-      final rig = await _Rig.open(
+      final rig = await ConfirmBoxRig.open(
         tester,
-        files: [_photo('a.jpg')],
+        files: [ConfirmBoxRig.photo('a.jpg')],
         wrap: (app) => ChromeInputClassScope(child: app),
       );
       final kind = isTouch ? PointerDeviceKind.touch : PointerDeviceKind.mouse;
       await tester.tapAt(Offset.zero, kind: kind);
       await tester.pumpAndSettle();
       final button = tester.getRect(
-        find.byKey(const ValueKey('confirm-box-delete-file:/p/a.jpg')),
+        find.byKey(const ValueKey('confirm-box-menu-file:/p/a.jpg')),
       );
       expect(button.size, const Size(24, 26));
       await tester.tapAt(button.bottomLeft + const Offset(-19, 12), kind: kind);
       await tester.pumpAndSettle();
-      expect(rig.box.selection.length, isTouch ? 0 : 1);
+      expect(
+        find.text(ChromeStringsPresets.english.attach.replaceItem),
+        isTouch ? findsOneWidget : findsNothing,
+      );
+      expect(rig.box.selection.length, 1);
     });
   }
 
   group('keys', () {
     testWidgets('Enter sends', (tester) async {
-      final rig = await _Rig.open(tester, files: [_photo('a.jpg')]);
+      final rig = await ConfirmBoxRig.open(
+        tester,
+        files: [ConfirmBoxRig.photo('a.jpg')],
+      );
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(rig.outcome, isA<AttachOutcome$Send>());
     });
 
     testWidgets('Escape cancels and returns the caption', (tester) async {
-      final rig = await _Rig.open(
+      final rig = await ConfirmBoxRig.open(
         tester,
         caption: const content.RichText.plain('hi'),
-        files: [_photo('a.jpg')],
+        files: [ConfirmBoxRig.photo('a.jpg')],
       );
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
@@ -531,7 +490,10 @@ void main() {
     testWidgets('Enter does nothing while an input method composes', (
       tester,
     ) async {
-      final rig = await _Rig.open(tester, files: [_photo('a.jpg')]);
+      final rig = await ConfirmBoxRig.open(
+        tester,
+        files: [ConfirmBoxRig.photo('a.jpg')],
+      );
       rig.box.panel.caption.text.value = const TextEditingValue(
         text: 'ni',
         selection: TextSelection.collapsed(offset: 2),
@@ -543,11 +505,12 @@ void main() {
     });
 
     testWidgets('Ctrl+O adds from the file dialog', (tester) async {
-      final intake = FakeFileIntake()..enqueuePick([_doc('more.pdf')]);
-      final rig = await _Rig.open(
+      final intake = FakeFileIntake()
+        ..enqueuePick([ConfirmBoxRig.doc('more.pdf')]);
+      final rig = await ConfirmBoxRig.open(
         tester,
         intake: intake,
-        files: [_photo('a.jpg')],
+        files: [ConfirmBoxRig.photo('a.jpg')],
       );
       await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
       await tester.sendKeyEvent(LogicalKeyboardKey.keyO);
@@ -559,19 +522,24 @@ void main() {
 
   group('adding', () {
     testWidgets('every route adds to the open box', (tester) async {
-      final rig = await _Rig.open(tester, files: [_photo('a.jpg')]);
-      await rig.box.paste(FakeClipboardReader([_photo('pasted.png')]));
+      final rig = await ConfirmBoxRig.open(
+        tester,
+        files: [ConfirmBoxRig.photo('a.jpg')],
+      );
+      await rig.box.paste(
+        FakeClipboardReader([ConfirmBoxRig.photo('pasted.png')]),
+      );
       await tester.pump();
       expect(rig.box.selection.length, 2);
       expect(rig.box.isOpen, isTrue);
     });
 
     testWidgets('the web skips an item already in the box', (tester) async {
-      final rig = await _Rig.open(
+      final rig = await ConfirmBoxRig.open(
         tester,
         policy: const AttachSheetPolicy.web(),
         attachPolicy: const AttachPolicy.web(),
-        files: [_photo('a.jpg')],
+        files: [ConfirmBoxRig.photo('a.jpg')],
       );
       rig.box.addFiles([
         const IntakeFile(
@@ -585,9 +553,9 @@ void main() {
     });
 
     testWidgets('150 items are taken, and plan into 15 groups', (tester) async {
-      final rig = await _Rig.open(
+      final rig = await ConfirmBoxRig.open(
         tester,
-        files: [for (var i = 0; i < 150; i++) _photo('$i.jpg')],
+        files: [for (var i = 0; i < 150; i++) ConfirmBoxRig.photo('$i.jpg')],
       );
       expect(rig.box.selection.length, 150);
       final plan = planSend(
@@ -635,10 +603,10 @@ void main() {
         return done.future;
       },
     );
-    final rig = await _Rig.open(
+    final rig = await ConfirmBoxRig.open(
       tester,
       preparation: preparation,
-      files: [for (var i = 0; i < 12; i++) _photo('$i.jpg')],
+      files: [for (var i = 0; i < 12; i++) ConfirmBoxRig.photo('$i.jpg')],
     );
     await tester.tap(find.byKey(const ValueKey('attach-send')));
     await tester.pump();
@@ -671,7 +639,7 @@ void main() {
   testWidgets('Send waits for the photos and leaves an edited video to its '
       'job', (tester) async {
     final read = <String>[];
-    final rig = await _Rig.open(
+    final rig = await ConfirmBoxRig.open(
       tester,
       preparation: AttachPreparation(
         prepare: (input, _) async {
@@ -685,7 +653,7 @@ void main() {
         },
       ),
       files: [
-        _photo('0.jpg'),
+        ConfirmBoxRig.photo('0.jpg'),
         const IntakeFile(
           source: IntakeSource.path('/p/v.mp4'),
           name: 'v.mp4',
@@ -712,7 +680,7 @@ void main() {
   });
 
   group('editing', () {
-    Future<(AttachEditDriver, AttachEditor, _Rig, _Refusals)> openWith(
+    Future<(AttachEditDriver, AttachEditor, ConfirmBoxRig, _Refusals)> openWith(
       WidgetTester tester,
     ) async {
       final d = await AttachEditDriver.create(tester);
@@ -727,7 +695,7 @@ void main() {
         scope.dispose();
         clock.dispose();
       });
-      final rig = await _Rig.open(
+      final rig = await ConfirmBoxRig.open(
         tester,
         selection: d.selection,
         editor: editor,
@@ -740,14 +708,14 @@ void main() {
             size: 900,
             mimeType: 'image/png',
           ),
-          _doc('a.pdf'),
+          ConfirmBoxRig.doc('a.pdf'),
         ],
       );
       return (d, editor, rig, host);
     }
 
     Finder edit(AttachItem item) =>
-        find.byKey(ValueKey('confirm-box-edit-${item.id}'));
+        find.byKey(ValueKey('confirm-box-single-${item.id}'));
 
     testWidgets('a photo has the entry and a document has none; a burst opens '
         'one editor; what comes back is drawn and sent', (tester) async {

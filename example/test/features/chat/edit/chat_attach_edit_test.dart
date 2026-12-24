@@ -147,6 +147,7 @@ final class _App {
     addTearDown(bulletins.dispose);
     attach = ChatAttach(
       dependencies: booted,
+      drops: () => null,
       composer: text,
       bulletins: BulletinSurfaces()..register(bulletins),
       send: (_) async {},
@@ -383,6 +384,7 @@ void main() {
     );
     app.attach = ChatAttach(
       dependencies: app.dependencies,
+      drops: () => null,
       composer: app.composer,
       bulletins: app.attach.bulletins,
       send: (_) async {},

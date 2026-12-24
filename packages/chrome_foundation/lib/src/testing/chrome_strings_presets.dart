@@ -1,3 +1,4 @@
+import 'package:chrome_foundation/src/strings/attach_box_strings.dart';
 import 'package:chrome_foundation/src/strings/attach_drop_strings.dart';
 import 'package:chrome_foundation/src/strings/attach_strings.dart';
 import 'package:chrome_foundation/src/strings/bulletin_strings.dart';
@@ -278,6 +279,14 @@ abstract final class ChromeStringsPresets {
       sendAsMedia: 'Send as media',
       groupAll: 'Group all media',
       ungroupAll: 'Ungroup all media',
+      box: const AttachBoxStrings(
+        sendAsDocument: 'Send as a document',
+        renameFile: 'Rename',
+        renameTitle: 'Rename file',
+        editCaption: 'Edit caption',
+        save: 'Save',
+        editHint: 'Click the photo to edit it.',
+      ),
       drop: AttachDropStrings(
         imagesHere: 'Drop images here',
         photosHere: 'Drop photos here',
@@ -860,6 +869,14 @@ abstract final class ChromeStringsPresets {
       sendAsMedia: 'Отправить как медиа',
       groupAll: 'Группировать все',
       ungroupAll: 'Разгруппировать все',
+      box: const AttachBoxStrings(
+        sendAsDocument: 'Отправить как документ',
+        renameFile: 'Переименовать',
+        renameTitle: 'Переименовать файл',
+        editCaption: 'Изменить подпись',
+        save: 'Сохранить',
+        editHint: 'Нажмите на фото, чтобы изменить его.',
+      ),
       drop: AttachDropStrings(
         imagesHere: 'Перетащите сюда изображения',
         photosHere: 'Перетащите сюда фото',

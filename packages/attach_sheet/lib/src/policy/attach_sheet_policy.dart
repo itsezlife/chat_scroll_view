@@ -1125,33 +1125,9 @@ base class AttachSheetPolicy$Desktop extends AttachSheetPolicy$Android {
     sendButtonSize: 40,
   );
 
-  /// 364 wide, previews 308, blocks 10 apart, at most 1280 tall, a click
-  /// outside does nothing, 200 ms in and out; checkboxes; an edit / delete
-  /// pill and a right-click menu per thumb; single media at most
-  /// min(1.5 w, 245); file rows 64 with 44 thumbs.
+  /// [ConfirmBoxStyle.$Desktop].
   @override
-  ConfirmBoxStyle? get confirmBox => const ConfirmBoxStyle(
-    width: 364,
-    previewWidth: 308,
-    blockSpacing: 10,
-    maxHeight: 1280,
-    radius: 12,
-    dimOpacity: 0.4,
-    open: MotionSpec(Duration(milliseconds: 200), Curves.easeOut),
-    close: MotionSpec(Duration(milliseconds: 200), Curves.easeIn),
-    rise: 0,
-    dismissesOnOutsideTap: false,
-    options: ConfirmBoxOptions.checkboxes,
-    itemActions: ConfirmBoxItemActions.pillAndMenu,
-    titles: ConfirmBoxTitles.selected,
-    reorders: true,
-    singleMediaMaxHeight: (widthShare: 1.5, cap: 245),
-    fileRowHeight: 64,
-    fileThumb: 44,
-    dedupesByFacts: false,
-    printableKeyFocusesCaption: false,
-    analysedAtOnce: 10,
-  );
+  ConfirmBoxStyle? get confirmBox => ConfirmBoxStyle.$Desktop;
 
   /// The dragged thumb shrinks 5 a side over 150 ms, neighbours slide over
   /// 150 ms, the drop settles over 200 ms.
@@ -1207,33 +1183,9 @@ base class AttachSheetPolicy$Web extends AttachSheetPolicy$Android {
     sendButtonSize: 40,
   );
 
-  /// 420 wide, radius 40, previews 384, groups 8 apart, a 30 % overlay that
-  /// closes it, a 3rem rise over 0.15 s (0.4, 0, 0.2, 1); a More menu; a
-  /// hover pill per item; single media fitted into 384 x 320; document rows
-  /// 56 with 48 icons; an item already in the box is not added again.
+  /// [ConfirmBoxStyle.$Web].
   @override
-  ConfirmBoxStyle? get confirmBox => const ConfirmBoxStyle(
-    width: 420,
-    previewWidth: 384,
-    blockSpacing: 8,
-    maxHeight: null,
-    radius: 40,
-    dimOpacity: 0.3,
-    open: MotionSpec(Duration(milliseconds: 150), Cubic(0.4, 0, 0.2, 1)),
-    close: MotionSpec(Duration(milliseconds: 150), Cubic(0.4, 0, 0.2, 1)),
-    rise: 48,
-    dismissesOnOutsideTap: true,
-    options: ConfirmBoxOptions.moreMenu,
-    itemActions: ConfirmBoxItemActions.hoverPill,
-    titles: ConfirmBoxTitles.sendCount,
-    reorders: false,
-    singleMediaMaxHeight: (widthShare: 320 / 384, cap: 320),
-    fileRowHeight: 56,
-    fileThumb: 48,
-    dedupesByFacts: true,
-    printableKeyFocusesCaption: true,
-    analysedAtOnce: 10,
-  );
+  ConfirmBoxStyle? get confirmBox => ConfirmBoxStyle.$Web;
 
   /// "Without compression" and, for a photo or a video, "in a quick way".
   @override

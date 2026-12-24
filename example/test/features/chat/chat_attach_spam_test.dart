@@ -75,6 +75,7 @@ void main() {
     );
     final attach = ChatAttach(
       dependencies: dependencies,
+      drops: () => null,
       composer: composer,
       bulletins: BulletinSurfaces()..register(bulletins),
       send: (_) async {},
