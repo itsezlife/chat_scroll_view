@@ -117,6 +117,8 @@ itself.
 | Runs `ReactionTap` on a press and puts the set in its action log | Reports every press, unguarded, and a long press with the chip's rectangle |
 | Passes no `onPressed` while messages are being selected | Leaves the press to the message |
 | Wraps the text and the row in `ReactionsBelow` | Keeps the platform's distance; the text stays mounted |
+| Keeps the row mounted with no reactions | Lets the first chip appear and the last one leave |
+| Gives its bubble the reactions as `ChatMessageChangeTransition.boundsIdentity` (null unless `ReactionChips.animatesIn`), or sets `resizes` | Takes its final size at once, or goes to it along the change |
 | Puts the row last in the message's content (`ChatMessageBody`), or gives it the `time` | Says where its last line ends, or places the time itself |
 | Places a row outside a bubble with `ReactionChipsGeometry` | Has the same size and chip rectangles |
 | Draws a reaction elsewhere (the menu's strip) with `ReactionPicture` | |

@@ -15,6 +15,11 @@ package is pre-1.0.
 - `SemanticsStrings.reactionChip` (required): a chip's label, from the emoji
   (null for a custom one), the count and whether it is the user's own.
 
+- `ChromeCounterMotion.reactionChip`: the count of a reaction chip.
+- `ChromeCounterBadge.format`: how a count is written (`1.2K`), and
+  `ChromeCounterRoll`'s `change`, the number's change when its texts are not
+  plain digits.
+
 ### Changed (archive pull)
 
 - `ChatListTokens.fromPalette`: `archivePull` is opaque, the idle icon

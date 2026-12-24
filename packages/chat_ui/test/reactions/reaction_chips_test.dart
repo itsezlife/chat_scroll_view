@@ -65,7 +65,7 @@ void main() {
       tester.getTopLeft(chip(thumb)).dx,
       tester.getTopRight(chip(heart)).dx + 4,
     );
-    expect(find.text('12'), findsOneWidget);
+    expect(countOn(tester, heart).count, 12);
     expect(find.text('👍'), findsOneWidget);
     expectChromeText(tester);
   });
@@ -105,12 +105,16 @@ void main() {
         await tester.pumpAndSettle();
         expect(chip(thumb), paints..rrect(color: colors.chosenFill));
         expect(chip(heart), paints..rrect(color: colors.fill));
-        Color? countOf(Reaction reaction) => tester
-            .widget<Text>(
-              find.descendant(of: chip(reaction), matching: find.text('1')),
-            )
-            .style!
-            .color;
+        Color? countOf(Reaction reaction) => switch (family) {
+          'phone' => countOn(tester, reaction).textStyle.color,
+          _ =>
+            tester
+                .widget<Text>(
+                  find.descendant(of: chip(reaction), matching: find.text('1')),
+                )
+                .style!
+                .color,
+        };
         expect(countOf(thumb), colors.chosenText);
         expect(countOf(heart), colors.text);
       }
@@ -216,7 +220,7 @@ void main() {
     );
     const me = ReactionChipPerson.me();
     const peer = ReactionChipPerson.peer();
-    expect(find.text('2'), findsNothing);
+    expect(countOn(tester, thumb).count, 0);
     expect(tester.getSize(chip(thumb)), const Size(71, 26));
     expect(tester.getTopLeft(person(thumb, me).first), const Offset(32, 3));
     expect(tester.getTopLeft(person(thumb, peer).first), const Offset(48, 3));

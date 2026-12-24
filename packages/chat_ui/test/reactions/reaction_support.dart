@@ -42,6 +42,15 @@ Reactor reactor(int user, Reaction reaction, {bool mine = false}) => Reactor(
 
 Finder chip(Reaction reaction) => find.byKey(ReactionChips.chipKey(reaction));
 
+/// The rolling count of [reaction]'s chip on a phone.
+ChromeCounterBadge countOn(WidgetTester tester, Reaction reaction) =>
+    tester.widget(
+      find.descendant(
+        of: chip(reaction),
+        matching: find.byType(ChromeCounterBadge),
+      ),
+    );
+
 /// [child] under the chrome's scopes, at the top left, at most [width] wide.
 Widget reactionHost(
   Widget child, {

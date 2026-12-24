@@ -157,6 +157,10 @@ void main() {
 
   Finder chip(Reaction reaction) => find.byKey(ReactionChips.chipKey(reaction));
 
+  void showReactions(MessageReactions? reactions) => source.updateMessage(
+    (source.getMessage(0)! as UserChatMessage).withReactions(reactions),
+  );
+
   Future<void> peerChooses(WidgetTester tester, List<Reaction> set) async {
     for (final (index, reaction) in set.indexed) {
       server.react(
@@ -171,7 +175,8 @@ void main() {
         server.reactionsOf(_chat, 0),
       ),
     );
-    await tester.pump();
+    // The bubble and its chips come to rest.
+    await tester.pumpAndSettle();
   }
 
   // Lets the log's send and the server's answer through: one runs in the
@@ -279,6 +284,79 @@ void main() {
     }
     expect(tester.takeException(), isNull);
   }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  group('the row of the list goes to its new height along the change, and '
+      'back when the last chip leaves', () {
+    final photo = [
+      MediaItem(
+        id: const MediaItemId('p'),
+        descriptor: const ContentDescriptor(
+          key: ContentKey.document('p'),
+          mimeType: 'image/jpeg',
+          size: ContentSize(400, 300),
+        ),
+        kind: MediaItemKind.photo,
+      ),
+    ];
+    final reactions = MessageReactions(const [ReactionCount(_heart, count: 1)]);
+
+    for (final (name, content, media, body) in [
+      ('a text', 'hello there', const <MediaItem>[], ChatMarkdownBody),
+      ('a photo', '', photo, MessageMediaBubbleLayout),
+      ('a caption', 'a caption', photo, MessageMediaBubbleLayout),
+      ('an emoji', '😀😀', const <MediaItem>[], ChatEmojiBody),
+    ])
+      for (final sender in ['Ann', 'You'])
+        testWidgets('$name of $sender', (tester) async {
+          await show(tester, message(content, media: media, sender: sender));
+          await tester.pumpAndSettle();
+          final bubble = find.byType(DemoMessageBubble);
+          double height() => tester.getSize(bubble).height;
+          final plain = height();
+          final mounted = tester.state(find.byType(body));
+
+          Future<double> change(MessageReactions? to) async {
+            final before = height();
+            showReactions(to);
+            await tester.pump();
+            expect(height(), moreOrLessEquals(before, epsilon: 0.5));
+            await tester.pump();
+            await tester.pump(const Duration(milliseconds: 60));
+            final middle = height();
+            await tester.pumpAndSettle();
+            final after = height();
+            expect(
+              middle,
+              inExclusiveRange(
+                before < after ? before : after,
+                before < after ? after : before,
+              ),
+            );
+            return after;
+          }
+
+          expect(await change(reactions), greaterThan(plain + 20));
+          expect(tester.state(find.byType(body)), same(mounted));
+          expect(await change(null), plain);
+          expect(chip(_heart), findsNothing);
+          expect(tester.state(find.byType(body)), same(mounted));
+          expect(tester.takeException(), isNull);
+        });
+
+    testWidgets(
+      'in one frame on a desktop',
+      (tester) async {
+        await show(tester, message('hello there'));
+        await tester.pumpAndSettle();
+        showReactions(reactions);
+        await tester.pump();
+        final height = tester.getSize(find.byType(DemoMessageBubble)).height;
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byType(DemoMessageBubble)).height, height);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+  });
 
   testWidgets('a burst on a chip changes what it shows at every press and '
       'sends the last set once; the message takes no tap', (tester) async {

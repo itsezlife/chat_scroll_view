@@ -157,7 +157,8 @@ class _RenderBelow extends RenderBox
     if (_chips case final row?) {
       (row.parentData! as _BelowParentData).offset = Offset(
         startOf(chips),
-        body.height + (chips.height == 0 ? 0 : _gap),
+        // A chip that leaves an emptied row stays where it was.
+        body.height + _gap,
       );
     }
   }

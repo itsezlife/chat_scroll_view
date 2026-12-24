@@ -8,7 +8,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_status_mo
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_error_badge.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
-import 'package:chat_ui/chat_ui.dart' show ReactionChipsGeometry;
+import 'package:chat_ui/chat_ui.dart' show ReactionChips, ReactionChipsGeometry;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
@@ -58,6 +58,7 @@ class DemoMediaBubble extends StatefulWidget {
     this.onRetry,
     this.errorBadge = const DemoErrorBadgeStyle.android(),
     this.reactionsBuilder,
+    this.hasReactions = false,
     super.key,
   });
 
@@ -123,12 +124,21 @@ class DemoMediaBubble extends StatefulWidget {
   /// non-text body with it.
   final ChatSelectionController? selection;
 
-  /// Builds the message's reaction chips, for what the message is and with
-  /// the time that goes after them; null for none.
+  /// Whether the message has reactions now.
+  final bool hasReactions;
+
+  /// Builds the row of the message's reaction chips, for what the message is
+  /// and with the time that goes after them; null for a message that cannot
+  /// have any.
   ///
   /// They are under everything else in the bubble, or, for media without a
   /// caption where the platform says so, under the bubble.
-  final Widget Function(ReactionMessageKind kind, Widget? time)?
+  final Widget Function(
+    ReactionMessageKind kind, {
+    Widget? time,
+    EdgeInsetsDirectional padding,
+    bool resizes,
+  })?
   reactionsBuilder;
 
   /// The narrowest the line of the chips and the time is laid out.
@@ -285,13 +295,12 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         (false, null) => ReactionMessageKind.media,
       };
       final inBubble = chipPolicy.inBubble(kind);
-      final reactions = widget.reactionsBuilder;
-      final reactionsInside = inBubble ? reactions : null;
+      final reactionsInside = inBubble && widget.hasReactions;
       final composition = MediaBubbleComposition(
         invertMedia: invertMedia,
         hasCaption: widget.caption != null,
         hasHeader: widget.header != null,
-        reactionsBelow: reactionsInside != null,
+        reactionsBelow: reactionsInside,
       );
       final correlation = ChatCorrelation(
         chatId: widget.host.chatId,
@@ -385,15 +394,32 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         badgeSize: errorBadge.size,
       );
       final caption = switch ((widget.caption, placement)) {
-        (final caption?, MediaBubbleTime.inText) when reactionsInside == null =>
-          Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              caption,
-              Align(alignment: AlignmentDirectional.centerEnd, child: meta),
-            ],
-          ),
+        (final caption?, MediaBubbleTime.inText) => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            caption,
+            // The row of chips has the time while there is one: this line
+            // closes as that one opens.
+            TweenAnimationBuilder<double>(
+              tween: Tween(end: reactionsInside ? 0 : 1),
+              duration: ReactionChips.animatesIn(context)
+                  ? ChatMessageChangeParams.duration
+                  : Duration.zero,
+              curve: ChatMessageChangeParams.curve,
+              builder: (context, shown, meta) => shown == 0
+                  ? const SizedBox.shrink()
+                  : ClipRect(
+                      child: Align(
+                        alignment: AlignmentDirectional.topEnd,
+                        heightFactor: shown,
+                        child: Opacity(opacity: shown, child: meta),
+                      ),
+                    ),
+              child: meta,
+            ),
+          ],
+        ),
         (final caption, _) => caption,
       };
       final content = MessageMediaBubbleLayout(
@@ -481,43 +507,50 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
             ),
           ],
         ),
-        child: switch (placement) {
-          // The last file row keeps room for the time at its end.
-          MediaBubbleTime.inLastFileRow => Stack(
-            children: [
-              content,
-              PositionedDirectional(end: 10, bottom: 8, child: meta),
-            ],
-          ),
-          _ => Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              content,
-              if (reactionsInside case final chips?)
-                SizedBox(
-                  width: math.max(
-                    layout.size.width,
-                    DemoMediaBubble._minReactionsWidth,
-                  ),
-                  child: Padding(
+        // One shape with or without the row, so the media stays mounted as
+        // reactions come and go.
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Stack(
+              children: [
+                content,
+                // The last file row keeps room for the time at its end.
+                if (placement == MediaBubbleTime.inLastFileRow)
+                  PositionedDirectional(end: 10, bottom: 8, child: meta),
+              ],
+            ),
+            if (widget.reactionsBuilder case final chips? when inBubble)
+              SizedBox(
+                width: widget.hasReactions
+                    ? math.max(
+                        layout.size.width,
+                        DemoMediaBubble._minReactionsWidth,
+                      )
+                    : layout.size.width,
+                child: chips(
+                  kind,
+                  time: meta,
+                  resizes: true,
+                  padding: EdgeInsetsDirectional.fromSTEB(
+                    widget.textPadding.left,
                     // The gap counts from the caption, whose own padding is
                     // above the row already.
-                    padding: widget.textPadding.copyWith(
-                      top: math.max(
-                        0,
-                        chipPolicy.gapAbove(kind) -
-                            (kind == ReactionMessageKind.media
-                                ? 0
-                                : widget.textPadding.bottom),
-                      ),
+                    math.max(
+                      0,
+                      chipPolicy.gapAbove(kind) -
+                          (kind == ReactionMessageKind.media
+                              ? 0
+                              : widget.textPadding.bottom),
                     ),
-                    child: chips(kind, meta),
+                    widget.textPadding.right,
+                    widget.textPadding.bottom,
                   ),
                 ),
-            ],
-          ),
-        },
+              ),
+          ],
+        ),
       );
       final surface = switch (widget.selection) {
         final controller? => ChatMessageSurfaceBounds(
@@ -528,8 +561,8 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         ),
         null => bubble,
       };
-      final below = switch (reactions) {
-        final chips? when !inBubble => Column(
+      final below = switch (widget.reactionsBuilder) {
+        final chips? when !inBubble && widget.hasReactions => Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: widget.isOutgoing
               ? CrossAxisAlignment.end
@@ -537,7 +570,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
           children: [
             surface,
             SizedBox(height: chipPolicy.gapAbove(kind)),
-            chips(kind, null),
+            chips(kind),
           ],
         ),
         _ => surface,

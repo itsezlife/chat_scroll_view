@@ -10,8 +10,9 @@ import 'package:flutter/rendering.dart';
 /// the message.
 abstract interface class ChatMessageLastLine {
   /// The right edge of the last line in this box's own coordinates, as of
-  /// its last layout.
-  double get lastLineEnd;
+  /// its last layout; null while it has no line, and the meta packs after
+  /// what comes before it.
+  double? get lastLineEnd;
 }
 
 /// Measured offsets and size for one content + meta layout pass.
@@ -160,7 +161,7 @@ class ChatMessageBodyLayout {
   static double lastLineWidthOf(RenderBox content, {required double fallback}) {
     final RenderParagraph paragraph;
     switch (_findLastLine(content)) {
-      case final RenderBox box && ChatMessageLastLine(:final lastLineEnd):
+      case final RenderBox box && ChatMessageLastLine(:final lastLineEnd?):
         return MatrixUtils.transformPoint(
           box.getTransformTo(content),
           Offset(lastLineEnd, 0),
@@ -208,8 +209,8 @@ class ChatMessageBodyLayout {
 RenderObject? _findLastLine(RenderObject root) {
   RenderObject? last;
   void visit(RenderObject node) {
-    if (node is ChatMessageLastLine) {
-      last = node;
+    if (node case ChatMessageLastLine(:final lastLineEnd)) {
+      if (lastLineEnd != null) last = node;
       return;
     }
     if (node is RenderParagraph) {

@@ -86,6 +86,8 @@ class DemoReactionChips extends StatelessWidget {
     required this.own,
     required this.host,
     this.time,
+    this.padding = EdgeInsetsDirectional.zero,
+    this.resizes = false,
     this.outbox,
     this.selection,
     super.key,
@@ -105,6 +107,13 @@ class DemoReactionChips extends StatelessWidget {
 
   /// The message's time, when the row places it.
   final Widget? time;
+
+  /// The room around the chips while there are any.
+  final EdgeInsetsDirectional padding;
+
+  /// Whether the row's size goes along a change (a bubble that does not
+  /// change with it on its own).
+  final bool resizes;
 
   /// The chat screen's seams: the reaction set and the chat's kind.
   final ChatBodyHost host;
@@ -153,6 +162,8 @@ class DemoReactionChips extends StatelessWidget {
     own: own,
     personBuilder: _person,
     time: time,
+    padding: padding,
+    resizes: resizes,
     onPressed: switch (outbox) {
       final outbox? when pressed => (reaction) => outbox.reactions.react(
         messageId,

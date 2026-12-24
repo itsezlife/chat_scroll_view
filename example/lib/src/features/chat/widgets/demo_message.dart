@@ -22,7 +22,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_row_hover.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_row_frame.dart';
-import 'package:chat_ui/chat_ui.dart' show ReactionsBelow;
+import 'package:chat_ui/chat_ui.dart' show ReactionChips, ReactionsBelow;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTypography;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart'
@@ -325,16 +325,16 @@ class DemoMessageBubble extends StatelessWidget {
       null => null,
     };
     final chips = switch (host) {
-      final host? when !reactions.isEmpty && emojiOnly == null =>
-        DemoReactionChips(
-          messageId: message.id,
-          reactions: reactions,
-          message: ReactionMessageKind.text,
-          own: outgoing,
-          host: host,
-          outbox: outbox,
-          selection: selection,
-        ),
+      // Mounted with none too: the first chip appears, the last one leaves.
+      final host? when emojiOnly == null => DemoReactionChips(
+        messageId: message.id,
+        reactions: reactions,
+        message: ReactionMessageKind.text,
+        own: outgoing,
+        host: host,
+        outbox: outbox,
+        selection: selection,
+      ),
       _ => null,
     };
     final bubble = switch ((emojiOnly, selection, host)) {
@@ -390,6 +390,7 @@ class DemoMessageBubble extends StatelessWidget {
         onRetry: onRetry,
         errorBadge: errorBadge,
         reactions: chips,
+        reactionsShown: reactions,
       ),
     };
     // A media bubble places its own badge (the media answers its hits);
@@ -485,14 +486,22 @@ extension on DemoMessageBubble {
       selection: registersMedia ? selection : null,
       delivery: delivery,
       errorBadge: errorBadge,
+      hasReactions: !reactions.isEmpty,
       reactionsBuilder: switch (this.host) {
-        final host? when !reactions.isEmpty =>
-          (kind, time) => DemoReactionChips(
+        final host? =>
+          (
+            kind, {
+            time,
+            padding = EdgeInsetsDirectional.zero,
+            resizes = false,
+          }) => DemoReactionChips(
             messageId: message.id,
             reactions: reactions,
             message: kind,
             own: outgoing,
             time: time,
+            padding: padding,
+            resizes: resizes,
             host: host,
             outbox: outbox,
             selection: this.selection,
@@ -556,10 +565,15 @@ class _Bubble extends StatelessWidget {
     this.onRetry,
     this.errorBadge = const DemoErrorBadgeStyle.android(),
     this.reactions,
+    this.reactionsShown,
   });
 
-  /// The message's reaction chips, under its text; null for none.
+  /// The row of the message's reaction chips, under its text; null for a
+  /// message that cannot have any.
   final Widget? reactions;
+
+  /// What the row shows: the bubble changes with it.
+  final MessageReactions? reactionsShown;
 
   /// Stable id for body registration and selection.
   final int messageId;
@@ -659,6 +673,7 @@ class _Bubble extends StatelessWidget {
         messageId: messageId,
         shape: RoundedRectangleBorder(borderRadius: radius),
         child: _bubbleChrome(
+          context,
           bg: bg,
           metaColor: metaColor,
           radius: radius,
@@ -669,6 +684,7 @@ class _Bubble extends StatelessWidget {
         ),
       ),
       null => _bubbleChrome(
+        context,
         bg: bg,
         metaColor: metaColor,
         radius: radius,
@@ -680,7 +696,8 @@ class _Bubble extends StatelessWidget {
     };
   }
 
-  Widget _bubbleChrome({
+  Widget _bubbleChrome(
+    BuildContext context, {
     required Color bg,
     required Color metaColor,
     required BorderRadiusGeometry radius,
@@ -690,6 +707,7 @@ class _Bubble extends StatelessWidget {
     required TextScaler bodyScaler,
   }) => ChatMessageChangeTransition(
     contentIdentity: content,
+    boundsIdentity: ReactionChips.animatesIn(context) ? reactionsShown : null,
     outgoing: isOutgoing,
     edited: edited,
     color: bg,

@@ -11,12 +11,16 @@
 - **ADDED**: `ChatMessageMenuReactions.guardWindow`: a press within 300 ms
   of a choice is dropped, whichever slot it lands on.
 - **ADDED**: `ChatMessageLastLine`: a render box in a message's content that
-  says where its last line ends, for the meta to pack after.
+  says where its last line ends, for the meta to pack after; one with no
+  line (null) is passed over.
 - **ADDED**: the rules of a message's reaction chips, without widgets:
   `ReactionChipForm` (a count, or the pictures of who reacted, by the chat's
   kind), `ReactionChipLayout` (each chip's place, the lines, the time) and
   `ReactionChipPolicy` (`$Mobile`, `$Desktop`; the web by width and input
   class).
+- **ADDED**: `ChatMessageChangeTransition.boundsIdentity`: a message that
+  changes size with its text the same (its reactions) moves its bubble and
+  its time to their new place, with no crossfade.
 - **ADDED**: `CachedChatHistory.applyUpdates` refetches the loaded rows of
   `SyncChatChanges.reacted` from the cache.
 
