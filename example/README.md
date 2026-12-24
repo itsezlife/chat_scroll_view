@@ -42,7 +42,9 @@ What has and has not run in a browser: see "Not run" under Web in
   again. A build with `WALLPAPER=none` shows neither.
 - **The stickers page's button at the bottom**: a photo cut out by a tap, or by
   hand where the system finds no objects, sent as a sticker. It lives on this
-  device, so the backend's chats do not offer it.
+  device, so the backend's chats do not offer it. With something moving on it,
+  it is a video sticker where the build has mpx's animation encoder, and a still
+  elsewhere, which the app says.
 
 They stay across launches (`KeptEdits`); the files are in the edits' folder.
 

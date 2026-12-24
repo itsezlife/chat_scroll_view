@@ -1302,6 +1302,16 @@ depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
    to the preparation as `remakeEdited`. On a retry of a lost source call `make`
    first; only for `lost` ask for another photo, saying that the edit is gone,
    and put it in place with `replace`.
+9. **Content that moves**: `entityPicture` answers `HostPicture.animated` for
+   it, drawn by renderers of the editor's own: the chat's playback drops frames
+   that come late, an export needs each. Count the pictures given out and end
+   the renderers when the last one is back, which may be after the editor
+   (`AttachEditor.onDisposed`). A photo it lies over goes as a muted video, an
+   animation in every rule; in the outgoing row it is a video in the form of a
+   GIF (`AttachEditResults.isMadeAsVideo`).
+10. **The emoji of a text**: your panel as `EditSlots.textPanel`, one for each
+    editor, over the same keyboard replacement as under the composer
+    (`KeyboardPanelDock` with the text as its field).
 
 The confirm box of a desktop or the web draws what was picked through the same
 pipeline: one `IntakeItems` for the app, its `route` in the fetcher chain and
@@ -1312,7 +1322,10 @@ goes through `MediaEditor.open` with its `EditScenario`. Give it a hold of the
 same folder (`AttachEditFiles.hold`), store the result's `stillFile` in a record
 of yours, dispose the hold after that, and let `sent` answer the record's files
 too. As a wallpaper it is a `ChatWallpaper.picture`, whose image
-`ChatWallpaperPictures` holds.
+`ChatWallpaperPictures` holds. A sticker that moves needs an
+`animationEncoder`: read `EditResult.kind`, keep `animationFile` beside the
+still, which is its thumbnail, and show `EditResult.motionLoss` yourself, as the
+editor is closed by then.
 
 ### Saving media
 

@@ -242,3 +242,25 @@ wrote (what an open surface holds), and when one of them cannot be read nothing
 goes. The host names paths, and only the file names are compared, since a
 container can move between runs. The drafts are asked first, the jobs next, the
 messages last: whatever moves on meanwhile is named by the next.
+
+## Amendment: content that moves (2026-12-24)
+
+A sticker or an emoji of the chat moves in the editor and in what comes of it.
+
+- **Renderers of the editor's own.** The chat's playback shares frames between
+  cells and drops what comes late; an export asks for every frame in turn. So
+  each open of the editor has its own animation and video engines, started with
+  the first content that needs them and ended with the last picture given back.
+  Where an engine cannot start, that content stands still.
+- **A photo with something moving is an animation.** The kind after the edit
+  decides, as it does for a muted video: the limits, the albums, the confirm
+  box, the bubble and a replacement ask for an animation. It is made by the
+  publish job from the edit's own files, never from the original.
+- **Where an animation has no place, nothing moves.** In an album, in a chat
+  that takes no animations, or on a platform that makes no video, the photo
+  stays a photo with the first frame of what moved, and the user is told. The
+  other way round, the user would lose the edit at Done.
+- **The loops are files of the edit** like its drawing: the draft, the job, the
+  message and the kept edit of what was sent name them, so every sweep does.
+- **A sticker that moves** is written by an encoder the app carries as a library
+  of its own. Without it the sticker is a still, and the user is told.

@@ -17,6 +17,8 @@ package is pre-1.0.
   what moves stands still in the photo.
   `AttachInteraction.motionLost` says so for the confirm box's editor
   (breaking for a host that switches over the interactions).
+- `AttachEditor.onDisposed`: called once the editor is gone with its surfaces,
+  for what the host made for it.
 
 ### Added (a lost edit)
 
