@@ -73,6 +73,9 @@ final class _Site {
   final actions = <(CachedChatId, ChatPreviewAction)>[];
   final expanded = <CachedChatId>[];
   final peeks = PeekController();
+
+  /// Whether the list is there.
+  final shown = ValueNotifier(true);
   late ChatListRig rig;
 
   ChatListPreview preview({ChatPreviewMenu menu = ChatPreviewMenu.$Android}) =>
@@ -255,12 +258,17 @@ void main() {
               child: Builder(
                 builder: (context) {
                   _listContext = context;
-                  return ChatListView(
-                    dataSource: rig.data,
-                    controller: rig.controller,
-                    now: () => chatListNow,
-                    preview: site.preview(),
-                    actionPolicy: policy,
+                  return ValueListenableBuilder(
+                    valueListenable: site.shown,
+                    builder: (context, shown, list) =>
+                        shown ? list! : const SizedBox.shrink(),
+                    child: ChatListView(
+                      dataSource: rig.data,
+                      controller: rig.controller,
+                      now: () => chatListNow,
+                      preview: site.preview(),
+                      actionPolicy: policy,
+                    ),
                   );
                 },
               ),
@@ -315,6 +323,24 @@ void main() {
         expect(find.text(label), findsOneWidget, reason: label);
       }
       expectChromeText(tester);
+    });
+
+    testWidgets('the rows go under a held finger: the card stays, as if the '
+        'finger had lifted', (tester) async {
+      await pump(tester);
+      final gesture = await hold(tester, avatarOf(tester, 1));
+
+      site.shown.value = false;
+      await tester.pump();
+
+      expect(tester.takeException(), isNull);
+      expect(find.text('Screen of Chat 1: 0'), findsOneWidget);
+      expect(site.peeks.isOpen.value, isTrue);
+      await tester.pump();
+      expect(find.text(strings.delete), findsOneWidget);
+      await gesture.up();
+      await settle(tester);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a long press past the avatar selects, with no card', (
