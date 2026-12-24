@@ -19,6 +19,8 @@ package is pre-1.0.
     (the whole picture).
   - Seams `ReactionSet`, `ReactorsSource`, `UnreadReactionsSource`, each
     with a fake and a contract.
+  - `ReactionRole.activate`: what a chosen reaction plays in its chip. A
+    set's `still` is a frame of what its other roles play.
   - `SemanticKind.reaction`: the reactions' own recents list. **Breaking**
     for an exhaustive switch over `SemanticKind`.
 - `ChatListPatch`: a `readInbox` no longer clears

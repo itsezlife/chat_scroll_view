@@ -70,6 +70,22 @@ final class ReactionFlightTarget extends ChangeNotifier
   @override
   ReactionLanding get value => _landing;
 
+  bool _activates = false;
+
+  /// Whether the reaction was chosen since this was last asked: true once,
+  /// as a run lands here or plays in place. The chip's picture then plays
+  /// what the reaction does (`ReactionRole.activate`).
+  bool takeActivation() {
+    final activates = _activates;
+    _activates = false;
+    return activates;
+  }
+
+  void _activate() {
+    _activates = true;
+    notifyListeners();
+  }
+
   void _land(ReactionLanding landing) {
     if (landing == _landing) return;
     _landing = landing;
@@ -143,6 +159,7 @@ final class ReactionFlightRun {
   ReactionFlightTarget? _target;
   Rect? _lastPicture;
   bool _wasMine = false;
+  bool _activated = false;
   Duration? _startedAt;
   Duration? _movedAt;
   Duration? _effectAt;
@@ -279,7 +296,17 @@ final class ReactionFlight extends ChangeNotifier {
       origin: origin,
       policy: policy,
       content: content,
-      swarm: content == null ? ReactionSwarm.of(policy, _random) : null,
+      swarm: content == null
+          ? ReactionSwarm.of(
+              policy,
+              _random,
+              custom: switch (reaction) {
+                Reaction$Custom() => true,
+                Reaction$Emoji() => false,
+              },
+              lead: origin == null ? policy.placeLead : Duration.zero,
+            )
+          : null,
       people: policy.throwsPeople ? List.unmodifiable(people) : const [],
       random: _random,
     );
@@ -411,6 +438,11 @@ final class ReactionFlight extends ChangeNotifier {
     target._land(
       run._lands ? ReactionLanding.flying(run._progress) : ReactionLanding.none,
     );
+    // With the effect in place; as the picture lands, when one flew.
+    if (!run._activated && run._effectAt != null && !run._lands) {
+      run._activated = true;
+      target._activate();
+    }
     run._place;
     return switch (run._effectAt) {
       final at? => now - at < run._effectLasts || run._lands,

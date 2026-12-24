@@ -6,6 +6,12 @@ import 'package:flutter/material.dart';
 const double _kMediumWidth = 600;
 const double _kExpandedWidth = 840;
 
+/// The message colours more than one part of the demo reads.
+abstract final class DemoMessageColors {
+  /// The user's own bubble.
+  static const Color outgoingBubble = Color(0xFF0B81F6);
+}
+
 /// Compact / medium / expanded [ChatScrollThemeData] presets.
 ///
 /// Const so [ChatScrollTheme] can keep the same instance across rebuilds

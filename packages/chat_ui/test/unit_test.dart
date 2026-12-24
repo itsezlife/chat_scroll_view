@@ -73,6 +73,8 @@ import 'reactions/quick_reaction_controller_test.dart'
     as reactions_quick_reaction_controller_test;
 import 'reactions/quick_reaction_layer_test.dart'
     as reactions_quick_reaction_layer_test;
+import 'reactions/reaction_activated_picture_test.dart'
+    as reactions_reaction_activated_picture_test;
 import 'reactions/reaction_chips_golden_test.dart'
     as reactions_reaction_chips_golden_test;
 import 'reactions/reaction_chips_test.dart' as reactions_reaction_chips_test;
@@ -237,6 +239,10 @@ void main() {
     reactions_reaction_flight_session_test.main,
   );
   group('reactions_chat_reactions_test', reactions_chat_reactions_test.main);
+  group(
+    'reactions_reaction_activated_picture_test',
+    reactions_reaction_activated_picture_test.main,
+  );
   group('reactions_reaction_chips_test', reactions_reaction_chips_test.main);
   group(
     'reactions_reaction_chips_transition_test',

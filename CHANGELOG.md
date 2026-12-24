@@ -49,7 +49,9 @@
   `ReactionChipForm` (a count, or the pictures of who reacted, by the chat's
   kind), `ReactionChipLayout` (each chip's place, the lines, the time) and
   `ReactionChipPolicy` (`$Mobile`, `$Desktop`; the web by width and input
-  class).
+  class). A host gives a family other measures
+  (`ReactionChipPolicy.mobile(metrics:)`, `ReactionChipMetrics.copyWith`);
+  a phone's row starts 2 before the text and 5 under it.
 - **ADDED**: `ChatMessageChangeTransition.boundsIdentity`: a message that
   changes size with its text the same (its reactions) moves its bubble and
   its time to their new place, with no crossfade.

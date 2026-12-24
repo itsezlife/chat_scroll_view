@@ -3,7 +3,9 @@ import 'package:content_model/src/reactions/reaction.dart';
 
 /// What a reaction's content is drawn for.
 enum ReactionRole {
-  /// The still picture: a chip, and the picture that flies to one.
+  /// The still picture: a chip, and the picture that flies to one. A frame
+  /// of what the other roles play, where they have content: the surfaces go
+  /// from one to the other in place.
   still,
 
   /// A strip slot coming in, played once.
@@ -11,6 +13,10 @@ enum ReactionRole {
 
   /// A strip slot at rest and under the pointer.
   idle,
+
+  /// What the picture does as the reaction is chosen: played once in its
+  /// chip, and over and over in the large picture beside who chose it.
+  activate,
 
   /// The effect around a chip that was just chosen.
   around,
@@ -31,8 +37,8 @@ abstract interface class ReactionSet {
 
   /// The content [reaction] is drawn with as [role], or null when it has
   /// none: then the surface falls back (the emoji's own glyph for a still,
-  /// a scale for an appearance, the still at rest, a swarm of small copies
-  /// around).
+  /// a scale for an appearance, the still at rest or swelling as it is
+  /// chosen, a swarm of small copies around).
   ///
   /// A custom reaction is its own content in every role but
   /// [ReactionRole.around], for which it has none.

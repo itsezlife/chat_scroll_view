@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_surface_bulletins.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_chat_theme.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/material.dart' show Theme;
@@ -46,6 +47,20 @@ class _AppChromeState extends State<AppChrome> {
   // without a context shows.
   final BulletinSurfaces _surfaces = BulletinSurfaces();
 
+  static final ReactionChipTokens _reactionChip = () {
+    final base = ReactionChipTokens.fromPalette(const ChromePalette.dark());
+    ReactionChipFamilyColors own(ReactionChipFamilyColors family) =>
+        family.copyWith(
+          outgoing: family.outgoing.copyWith(
+            chosenText: DemoMessageColors.outgoingBubble,
+          ),
+          outsideOutgoing: family.outsideOutgoing.copyWith(
+            chosenFill: DemoMessageColors.outgoingBubble,
+          ),
+        );
+    return base.copyWith(phone: own(base.phone), desktop: own(base.desktop));
+  }();
+
   @override
   Widget build(BuildContext context) => ChromeThemeScope(
     palette: const ChromePalette.dark(),
@@ -55,6 +70,8 @@ class _AppChromeState extends State<AppChrome> {
     selectionMenu: SelectionMenuTokens.fromPalette(
       ChromePalette.fromColorScheme(Theme.of(context).colorScheme),
     ),
+    // The text on a white chip is cut to the user's own bubble's colour.
+    reactionChip: _reactionChip,
     // The desktop pointer menu of the composer's field is drawn in the
     // night colours of its own preset.
     pointerMenu: PointerMenuTokens.night,

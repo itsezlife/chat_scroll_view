@@ -103,7 +103,7 @@ void main() {
       expect(chip.waits, isFalse);
       expect(flight.isOut(thumb), isFalse);
 
-      await after(tester, 1029);
+      await after(tester, 1200);
       expect(flight.runs.value, isEmpty);
     });
 
@@ -116,6 +116,53 @@ void main() {
       expect(run().picture, isNull);
       expect(run().effect!.box.center, _place.center);
       expect(effects, 1);
+    });
+
+    flightTest('tells the chip to play what the reaction does once, as the '
+        'picture lands', (tester) async {
+      final chip = _Chip(flight);
+      flight.start(_message, thumb, origin: _slot);
+      await after(tester, 0);
+      await after(tester, 50);
+      await after(tester, 340);
+      expect(run().effect, isNotNull);
+      expect(chip.target.takeActivation(), isFalse);
+      await after(tester, 10);
+      expect(chip.target.takeActivation(), isTrue);
+      expect(chip.target.takeActivation(), isFalse);
+      await after(tester, 100);
+      expect(chip.target.takeActivation(), isFalse);
+    });
+
+    flightTest('in place the chip plays with the effect', (tester) async {
+      final chip = _Chip(flight);
+      flight.start(_message, thumb);
+      expect(chip.target.takeActivation(), isFalse);
+      await after(tester, 0);
+      expect(run().effect, isNotNull);
+      expect(chip.target.takeActivation(), isTrue);
+    });
+
+    flightTest('a run that gives way on its way plays nothing', (tester) async {
+      final chip = _Chip(flight);
+      flight.start(_message, thumb, origin: _slot);
+      await after(tester, 0);
+      await after(tester, 100);
+      flight.cancel(_message);
+      await after(tester, 100);
+      await after(tester, 100);
+      expect(chip.target.takeActivation(), isFalse);
+    });
+
+    flightTest('throws small copies of an emoji, and fewer, larger ones of a '
+        'custom one', (tester) async {
+      _Chip(flight);
+      flight.start(_message, thumb);
+      expect(run().swarm, isA<ReactionSwarm$Burst>());
+      flight
+        ..clear()
+        ..start(_message, custom);
+      expect(run().swarm, isA<ReactionSwarm$Mobile>());
     });
 
     flightTest('waits for a chip that comes late', (tester) async {
@@ -406,7 +453,7 @@ void main() {
   group('a swarm', () {
     test('of a phone rises, falls past the box and is gone', () {
       final swarm = ReactionSwarm.mobile(extent: 80, random: math.Random(3));
-      for (var i = 0; i < ReactionSwarm.count; i++) {
+      for (var i = 0; i < swarm.count; i++) {
         final top = swarm.copyAt(i, const Duration(milliseconds: 309));
         expect(top.center.dy, inInclusiveRange(0, 41));
         expect(top.center.dx, inInclusiveRange(0, 80));
@@ -417,9 +464,48 @@ void main() {
       }
     });
 
+    test('a burst starts in the picture, spreads 22 to each side, and falls '
+        'past the chip, the lowest copy first', () {
+      final swarm = ReactionSwarm.burst(extent: 80, random: math.Random(3));
+      expect(swarm.count, 12);
+      final ends = <int>{};
+      for (var i = 0; i < swarm.count; i++) {
+        final first = swarm.copyAt(i, const Duration(milliseconds: 1));
+        expect((first.center - const Offset(40, 40)).distance, lessThan(1));
+        final top = swarm.copyAt(i, const Duration(milliseconds: 230));
+        expect(top.center.dy, inInclusiveRange(6, 29));
+        expect(top.center.dx, inInclusiveRange(17, 63));
+        expect(top.size, inInclusiveRange(8.8, 13.6));
+        var gone = 230;
+        while (swarm.copyAt(i, Duration(milliseconds: gone)).size > 0) {
+          gone += 10;
+        }
+        ends.add(gone);
+        expect(gone, inInclusiveRange(620, 1200));
+        final last = swarm.copyAt(i, Duration(milliseconds: gone - 10));
+        expect(last.center.dy, inInclusiveRange(64, 70));
+        expect(last.opacity, lessThan(0.2));
+      }
+      expect(ends.length, greaterThan(6));
+    });
+
+    test('a burst in place waits for the chip to come in', () {
+      final swarm = ReactionSwarm.of(
+        const ReactionFlightPolicy.mobile(),
+        math.Random(3),
+        lead: const Duration(milliseconds: 60),
+      );
+      expect(swarm.duration, const Duration(milliseconds: 1260));
+      expect(swarm.copyAt(0, const Duration(milliseconds: 60)).size, 0);
+      expect(
+        swarm.copyAt(0, const Duration(milliseconds: 61)).size,
+        greaterThan(0),
+      );
+    });
+
     test('of a desktop scales in, ends below the chip and is gone', () {
       final swarm = ReactionSwarm.desktop(extent: 64, random: math.Random(3));
-      for (var i = 0; i < ReactionSwarm.count; i++) {
+      for (var i = 0; i < swarm.count; i++) {
         expect(swarm.copyAt(i, Duration.zero).size, 0);
         final whole = swarm.copyAt(i, const Duration(milliseconds: 300));
         expect(whole.size, inInclusiveRange(12, 18));

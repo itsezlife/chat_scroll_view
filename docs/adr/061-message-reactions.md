@@ -10,7 +10,7 @@ unread reactions control. The message menu's strip stays in the root
 package and holds **reactions** instead of strings.
 
 **Status**: Proposed (2026-12-24, message reactions)  
-**Date**: 2026-12-24  
+**Date**: 2026-12-24, amended 2026-12-25 (first device round, see Amendment)  
 **Amends**: [ADR 053](053-account-sync.md) (a new update kind; the
 summary's unread reactions count gets a source),
 [ADR 049](049-chat-capabilities.md) (the reactions group leaves "later
@@ -350,3 +350,38 @@ the rows.
   a failed step drops it.
 - Each new surface (reactors page and popup, picker, the control's menu)
   goes through the chrome's own surfaces with a text root.
+
+## Amendment 2026-12-25: the first device round
+
+Rule 8 and the reactors popup change; the rest stands.
+
+1. **A role `activate`.** The first version left out the content a chip's
+   picture plays as its reaction is chosen. A phone and a desktop now play it
+   once, enlarged, in the chip (`RLB:1240-1310`, `RLB:1590`): it starts as
+   the flight lands, or with the effect in place, and fades into the still
+   in 200 ms. The Android client plays an asset with its own margin in a box
+   twice the picture; a set without such assets swells the picture instead
+   (`ReactionActivationMotion.swell` 1.45, `.framed` for the other).
+   Custom emoji do nothing more.
+2. **One artwork for a reaction.** `still` is a frame of what `appear`,
+   `idle` and `activate` play, as the Android client takes its still from
+   the last frame of the centre animation. A surface asks the set for
+   `still` and falls back to the reaction's own key; it never draws the
+   unicode glyph past the set.
+3. **The effect of a set emoji on a phone** without `around` content is a
+   burst of twelve small copies out of the chip's picture, up in 230 ms and
+   down past the chip by 1.2 s. The seven large copies of rule 8 are the
+   Android client's for custom emoji only; the asset it plays for a set
+   emoji is not ours to ship.
+4. **The reactors popup** has no margin of its own around the list. On a
+   phone the chat behind it is the scrim's blurred still, without a dim
+   (`CA:18753-18765`), with the chip left sharp by a hole in it, and the
+   reaction plays at 140 over the chip or the card (`RLB:552-590`). Where
+   the room above is short the picture is made smaller; the Android client
+   lets it leave the screen. A desktop has neither.
+5. **Measures are a host's.** `ReactionStyle` by its scope holds the
+   policies' measures and times; the reference's are the defaults. The
+   phone's row starts 2 before the text and 5 under it.
+6. **Colours.** On a dark palette a chosen chip in the user's own bubble is
+   white with the text in the bubble's colour, on a desktop too: the desktop
+   client's blue is for a dark blue bubble, not for one in the accent.
