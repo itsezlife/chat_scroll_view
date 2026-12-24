@@ -11,12 +11,38 @@ import 'package:attach_sheet/src/limits/attach_capabilities.dart';
 import 'package:attach_sheet/src/panel/attach_interaction.dart';
 import 'package:attach_sheet/src/panel/attach_send_controller.dart';
 import 'package:attach_sheet/src/policy/attach_sheet_policy.dart';
+import 'package:attach_sheet/src/policy/confirm_box_part_styles.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
 import 'package:attach_sheet/src/prepare/attach_preparation.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show AttachStrings;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:mpx_library/mpx_library.dart';
+
+/// Words of a confirm box in the chrome's language.
+typedef ConfirmBoxWords = String Function(AttachStrings strings);
+
+/// The button that ends a confirm box: Send, or Save for a message being
+/// edited.
+@immutable
+final class ConfirmBoxSubmit {
+  /// A button that says [label] and does [run].
+  const ConfirmBoxSubmit({
+    required this.label,
+    required this.run,
+    this.hasMenu = false,
+  });
+
+  /// What it says.
+  final ConfirmBoxWords label;
+
+  /// What it does.
+  final VoidCallback run;
+
+  /// Whether a right click on it opens the send menu.
+  final bool hasMenu;
+}
 
 /// The state of one **confirm box**: the open's selection, the panel
 /// (caption, options, send), and how files get in.
@@ -36,6 +62,7 @@ final class ConfirmBoxController {
     this.store,
     this.preparation,
     this.isReplacing = false,
+    this.saveDenial,
     bool? asFiles,
     IntakeItems? items,
     AttachCapabilities? capabilities,
@@ -44,8 +71,7 @@ final class ConfirmBoxController {
     this.onDropRefused,
     KeyValueStore? hintStore,
   }) : items = items ?? IntakeItems(),
-       style =
-           policy.confirmBox ?? const AttachSheetPolicy.desktop().confirmBox! {
+       style = _styleOf(policy, isReplacing: isReplacing) {
     panel = AttachSendController(
       selection: selection,
       policy: policy,
@@ -66,6 +92,8 @@ final class ConfirmBoxController {
       _ => null,
     };
     _$initial = panel.options.value;
+    selection.changes.addListener(_forgetError);
+    panel.options.addListener(_forgetError);
     if (store case final store?) {
       unawaited(
         store.restore(_$initial).then((restored) {
@@ -102,6 +130,57 @@ final class ConfirmBoxController {
   /// Whether what is picked takes the place of an item already sent: the title
   /// says so. The [selection]'s limits hold the box to one item.
   final bool isReplacing;
+
+  /// Why a message being edited cannot take an item now, as a file or as
+  /// media; asked at Save, null saves it. The words show in the box, which
+  /// stays open.
+  final ConfirmBoxWords? Function(AttachItem item, {required bool asFile})?
+  saveDenial;
+
+  /// The box of a message being edited, where the style has one: it says Save
+  /// and has no title, no way to take the item out and nothing of a send.
+  ConfirmBoxEditStyle? get editStyle => isReplacing ? style.edit : null;
+
+  static ConfirmBoxStyle _styleOf(
+    AttachSheetPolicy policy, {
+    required bool isReplacing,
+  }) {
+    final style =
+        policy.confirmBox ?? const AttachSheetPolicy.desktop().confirmBox!;
+    return isReplacing ? style.editing : style;
+  }
+
+  /// What is wrong with an edit, under its caption; gone with the next change
+  /// of the item. A host may set it.
+  final ValueNotifier<ConfirmBoxWords?> error = ValueNotifier(null);
+
+  void _forgetError() => error.value = null;
+
+  /// The button that ends the box.
+  late final ConfirmBoxSubmit submit = ConfirmBoxSubmit(
+    label: editStyle == null
+        ? (strings) => strings.sendAction
+        : (strings) => strings.box.save,
+    run: editStyle == null ? panel.send : _save,
+    hasMenu: editStyle == null,
+  );
+
+  void _save() {
+    // Saved already, or on its way: the panel ignores the press.
+    if (panel.sent != null || panel.isWaiting.value) return;
+    final item = selection.items.firstOrNull;
+    if (item == null) return;
+    final denial = saveDenial?.call(item, asFile: panel.options.value.asFiles);
+    if (denial != null) {
+      error.value = denial;
+      return;
+    }
+    panel.send();
+  }
+
+  /// Opens the menu of the edited item; its preview sets it while it is up.
+  @internal
+  VoidCallback? itemMenu;
 
   /// The share of a send prepared so far; null while not preparing.
   final ValueNotifier<double?> preparing = ValueNotifier(null);
@@ -169,9 +248,12 @@ final class ConfirmBoxController {
   /// goes to the host. On the web an item already in the box (same name,
   /// size and modified time) is skipped. A box that takes one item takes the
   /// first of [files], and one that takes no media takes a picture as a file.
+  /// An edit takes one file in the place of its item, whose spoiler it keeps,
+  /// and none of several.
   void addFiles(Iterable<IntakeFile> files) {
     // A dialog or a read may end after the box has gone, or while it sends.
     if (_isDisposed || preparing.value != null) return;
+    if (editStyle != null) return _put(files.toList());
     final limits = selection.limits;
     for (final file in limits.singleSelect ? files.take(1) : files) {
       if (style.dedupesByFacts && _holds(file)) continue;
@@ -182,6 +264,24 @@ final class ConfirmBoxController {
         panel.refused(item, reason, guarded: false);
       }
     }
+  }
+
+  void _put(List<IntakeFile> files) {
+    if (files.length > 1) {
+      error.value = (strings) => strings.box.oneFile;
+      return;
+    }
+    if (files.isEmpty) return;
+    final before = selection.items.firstOrNull;
+    var item = items.itemOf(files.single, asMedia: _takesMedia);
+    if (item.id == before?.id) return;
+    if ((before?.spoiler ?? false) && item.effectiveKind.isMedia) {
+      item = item.copyWith(spoiler: true);
+    }
+    if (selection.toggle(item) case AttachToggle$Refused(:final reason)) {
+      return panel.refused(item, reason, guarded: false);
+    }
+    if (before != null) panel.editor?.drop(before);
   }
 
   bool get _takesMedia =>
@@ -206,6 +306,7 @@ final class ConfirmBoxController {
   Future<void> edit(BuildContext context, AttachItem item) async {
     if (!canEdit(item)) return;
     if (item.effectiveKind == AttachKind.photo) editHint?.editorOpened();
+    _forgetError();
     final opened = await panel.editor?.open(context, item) ?? true;
     if (!opened) host.interaction(const AttachInteraction.editNotOpened());
   }
@@ -289,6 +390,7 @@ final class ConfirmBoxController {
   Future<void> _replace(AttachItemId id) async {
     final picked = await intake.pickFiles(multiple: false);
     if (picked.isEmpty) return;
+    if (editStyle != null) return addFiles(picked);
     final file = items.itemOf(picked.first, asMedia: _takesMedia);
     // The same file again keeps its edit.
     final next = panel.editor?.edited(file) ?? file;
@@ -333,6 +435,8 @@ final class ConfirmBoxController {
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
+    selection.changes.removeListener(_forgetError);
+    error.dispose();
     if (_popupMade) popup?.dispose();
     editHint?.dispose();
     pictures.dispose();

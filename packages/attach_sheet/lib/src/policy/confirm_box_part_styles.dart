@@ -557,6 +557,89 @@ final class ConfirmBoxPillStyle {
   );
 }
 
+/// The box of a message being edited: no title, one round button on the
+/// picture, a line for why it was not saved.
+@immutable
+final class ConfirmBoxEditStyle {
+  /// Every value given.
+  const ConfirmBoxEditStyle({
+    required this.top,
+    required this.pill,
+    required this.checkTop,
+    required this.checkBottom,
+    required this.error,
+    required this.errorTop,
+  });
+
+  /// The item 28 down, a disc of 27 on it, an error of 13 under the field.
+  static const ConfirmBoxEditStyle $Desktop = ConfirmBoxEditStyle(
+    top: 28,
+    pill: ConfirmBoxPillStyle(
+      button: 27,
+      height: 27,
+      standingButton: 27,
+      standingWidth: 27,
+      inset: 5,
+      iconSize: 18,
+      touch: 44,
+    ),
+    checkTop: 15,
+    checkBottom: 15,
+    error: TextStyle(fontSize: 13),
+    errorTop: 5,
+  );
+
+  /// The space above the item, where the title is otherwise.
+  final double top;
+
+  /// The button on a picture, in place of the box's own.
+  final ConfirmBoxPillStyle pill;
+
+  /// The space above the checkbox, in place of [ConfirmBoxCheckStyle.skip].
+  final double checkTop;
+
+  /// The space under it.
+  final double checkBottom;
+
+  /// The error; its colour is the box's `over`.
+  final TextStyle error;
+
+  /// The space above it. Its line is there without an error too, so that the
+  /// buttons stay where they are.
+  final double errorTop;
+
+  /// This with some values changed.
+  ConfirmBoxEditStyle copyWith({
+    double? top,
+    ConfirmBoxPillStyle? pill,
+    double? checkTop,
+    double? checkBottom,
+    TextStyle? error,
+    double? errorTop,
+  }) => ConfirmBoxEditStyle(
+    top: top ?? this.top,
+    pill: pill ?? this.pill,
+    checkTop: checkTop ?? this.checkTop,
+    checkBottom: checkBottom ?? this.checkBottom,
+    error: error ?? this.error,
+    errorTop: errorTop ?? this.errorTop,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ConfirmBoxEditStyle &&
+      other.top == top &&
+      other.pill == pill &&
+      other.checkTop == checkTop &&
+      other.checkBottom == checkBottom &&
+      other.error == error &&
+      other.errorTop == errorTop;
+
+  @override
+  int get hashCode =>
+      Object.hash(top, pill, checkTop, checkBottom, error, errorTop);
+}
+
 /// A checkbox under the previews.
 @immutable
 final class ConfirmBoxCheckStyle {

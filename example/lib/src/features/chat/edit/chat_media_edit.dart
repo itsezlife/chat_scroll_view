@@ -14,6 +14,7 @@ import 'package:chat_scroll_view_example/src/features/chat/edit/sent_media_skin.
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/pasted_files.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_message_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
@@ -33,6 +34,8 @@ final class ChatMediaEditOffer {
     this.holds,
     this.replaces = false,
     this.edits = false,
+    this.item,
+    this.hides = false,
     this.timeLeft,
   });
 
@@ -45,6 +48,13 @@ final class ChatMediaEditOffer {
   /// Whether the media opens in the editor.
   final bool edits;
 
+  /// The media under the edit as it would be saved, its spoiler with it; null
+  /// for a text.
+  final MediaItem? item;
+
+  /// Whether it may go behind a spoiler, or come from behind it.
+  final bool hides;
+
   /// How long the edit can still be saved, where that is shown.
   final Duration? timeLeft;
 
@@ -54,15 +64,18 @@ final class ChatMediaEditOffer {
       other.holds == holds &&
       other.replaces == replaces &&
       other.edits == edits &&
+      other.item == item &&
+      other.hides == hides &&
       other.timeLeft == timeLeft;
 
   @override
-  int get hashCode => Object.hash(holds, replaces, edits, timeLeft);
+  int get hashCode =>
+      Object.hash(holds, replaces, edits, item, hides, timeLeft);
 
   @override
   String toString() =>
       'ChatMediaEditOffer(holds: $holds, replaces: $replaces, edits: $edits, '
-      'timeLeft: $timeLeft)';
+      'item: $item, hides: $hides, timeLeft: $timeLeft)';
 }
 
 /// The **media** half of an edit: which of a sent message's media may change
@@ -139,6 +152,8 @@ final class ChatMediaEdit {
   Timer? _timer;
   bool _isBusy = false;
   bool _isDisposed = false;
+  // The spoiler of the media under the edit where it is not the message's.
+  ({int message, MediaItemId item, bool spoiler})? _hiding;
 
   /// What the bar offers; null while no message is edited.
   ValueListenable<ChatMediaEditOffer?> get offer => _offer;
@@ -221,6 +236,7 @@ final class ChatMediaEdit {
     _timer?.cancel();
     _timer = null;
     final subject = _subject;
+    if (_hiding?.message != subject?.message.id) _hiding = null;
     if (subject == null) {
       _offer.value = null;
       return;
@@ -233,9 +249,52 @@ final class ChatMediaEdit {
       ),
       // One not on the device is offered; the press tells that it is not.
       edits: _mediaEdit(subject, isDownloaded: true).isAllowed,
+      item: switch (subject.item) {
+        final item? => DemoEditItem.hiding(item, spoiler: _isHidden(subject)),
+        null => null,
+      },
+      hides: _mayHide(subject),
       timeLeft: _timeLeft(facts),
     );
   }
+
+  // --- The spoiler ----------------------------------------------------------
+
+  bool _isHidden(_Subject subject) => switch ((subject.item, _hiding)) {
+    (final item?, final hiding?) when hiding.item == item.id => hiding.spoiler,
+    (final item, _) => item?.spoiler ?? false,
+  };
+
+  bool _mayHide(_Subject subject) =>
+      _takesMedia &&
+      const [
+        MediaItemKind.photo,
+        MediaItemKind.video,
+        MediaItemKind.animation,
+      ].contains(subject.item?.kind) &&
+      policy
+          .textEdit(rights.value, factsOf(subject.message, null), now: now())
+          .isAllowed;
+
+  /// Puts the media under the edit behind a spoiler, or takes it from behind
+  /// it. Saved with the text.
+  void toggleSpoiler() {
+    final subject = _subject;
+    if (_isBusy || subject == null || !(_offer.value?.hides ?? false)) return;
+    final item = subject.item!;
+    final spoiler = !_isHidden(subject);
+    _hiding = spoiler == item.spoiler
+        ? null
+        : (message: subject.message.id, item: item.id, spoiler: spoiler);
+    _refresh();
+  }
+
+  /// The spoilers the edit of the message [id] changes, by item; none leaves
+  /// the text alone to save.
+  Map<MediaItemId, bool> spoilersOf(int id) => switch (_hiding) {
+    final hiding? when hiding.message == id => {hiding.item: hiding.spoiler},
+    _ => const {},
+  };
 
   // The time shown, and the next look at it.
   Duration? _timeLeft(EditableMessage facts) {
@@ -349,8 +408,9 @@ final class ChatMediaEdit {
   }
 
   /// Opens the media under the edit in the editor. Done puts the result in
-  /// its place with the field's text; nothing changed makes no edit and
-  /// leaves the bar as it is.
+  /// its place with the field's text, or in the box, where the policy has one
+  /// for edits, whose Save does. Nothing changed makes no edit and leaves the
+  /// bar as it is.
   Future<void> edit(BuildContext context) => _once(() async {
     final subject = _subject;
     if (subject == null || !(_offer.value?.edits ?? false)) return;
@@ -408,7 +468,23 @@ final class ChatMediaEdit {
     (kind) => _replacementReason(subject, kind) is! DenialReason$NotEditable,
   );
 
-  AttachReplacement _replacementOf(_Subject subject) {
+  // Whether a change of the media goes on in the box, which saves it.
+  bool get _editsInBox => attach.policy.confirmBox?.edit != null;
+
+  // Why [kind] cannot be saved in the subject's place now, told by the box.
+  String? _saveDenial(_Subject subject, MediaKind kind) {
+    final current = _again(subject);
+    if (current == null) return strings.messageGone;
+    return switch (_replacementReason(current, kind, moment: EditMoment.save)) {
+      final reason? => _denyInPlace(
+        _NewDenial(_actionOf(reason, kind), reason),
+        CapabilityConsumer.picker,
+      ),
+      null => null,
+    };
+  }
+
+  AttachReplacement _replacementOf(_Subject subject, {VoidCallback? onMade}) {
     final id = subject.message.id;
     ChatCapabilities narrowed(ChatCapabilities chat) {
       final current = _again(subject) ?? subject;
@@ -444,7 +520,7 @@ final class ChatMediaEdit {
         timerAllowed: false,
         scheduleAllowed: false,
         groupingAllowed: false,
-        spoilerAllowed: false,
+        spoilerAllowed: _editsInBox,
         sendAsFileAllowed: _replacementReason(subject, MediaKind.file) == null,
       ),
       offersMedia: _offersMedia(subject),
@@ -453,6 +529,11 @@ final class ChatMediaEdit {
         MediaKind.audio,
       ]),
       caption: input.composer.richText,
+      spoiler: _editsInBox && _isHidden(subject),
+      denial: (item, {required asFile}) => _saveDenial(
+        subject,
+        asFile ? MediaKind.file : item.effectiveKind.mediaKind,
+      ),
       onCancelled: (caption) => input.returnEditText(id, caption),
       commit: (send, {prepared, source}) {
         final caption = send.caption ?? RichText.empty;
@@ -465,6 +546,7 @@ final class ChatMediaEdit {
           source: source,
           consumer: CapabilityConsumer.picker,
         );
+        if (isMade) onMade?.call();
         if (!isMade) input.returnEditText(id, caption);
       },
     );
@@ -511,13 +593,18 @@ final class ChatMediaEdit {
         _deny(_actionOf(reason, kind), reason, consumer);
         return false;
       }
-      final item = await _attachItemOf(media, kind, file!);
+      final item = await _attachItemOf(
+        media,
+        kind,
+        file!,
+        spoiler: _isHidden(subject),
+      );
       if (!context.mounted) return false;
       final finish = SentMediaFinish(
         offersNew: () => _newDenial(kind) is! _NeverNew,
         denyNew: () => switch (_newDenial(kind)) {
           null => null,
-          final denial => _denyInEditor(denial, consumer),
+          final denial => _denyInPlace(denial, consumer),
         },
       );
       await attach.editSent(
@@ -549,7 +636,20 @@ final class ChatMediaEdit {
               caption: caption,
               consumer: consumer,
             );
-          } else if (result.edits != null) {
+          } else if (result.edits == null) {
+            return;
+          } else if (_editsInBox && entry == EditorEntry.bar) {
+            if (!context.mounted) return;
+            await attach.openBox(
+              context,
+              const [],
+              item: result,
+              replacing: _replacementOf(
+                subject,
+                onMade: () => isMade = isRead = true,
+              ),
+            );
+          } else {
             isMade = _commit(
               subject,
               result,
@@ -647,8 +747,8 @@ final class ChatMediaEdit {
     };
   }
 
-  // Reported as every try is, and told by the editor itself.
-  String _denyInEditor(_NewDenial denial, CapabilityConsumer consumer) {
+  // Reported as every try is, and told by the surface that is up itself.
+  String _denyInPlace(_NewDenial denial, CapabilityConsumer consumer) {
     rights.panelFeedback.onDenied(
       denial.action,
       denial.reason,
@@ -763,13 +863,15 @@ final class ChatMediaEdit {
   static Future<AttachItem> _attachItemOf(
     MediaItem media,
     MediaKind kind,
-    _HeldFile file,
-  ) async {
+    _HeldFile file, {
+    required bool spoiler,
+  }) async {
     final descriptor = media.descriptor;
     return AttachItem(
       id: AttachItemId('sent:${media.id}'),
       kind: kind.attachKind!,
       source: AttachSource.file(file.path),
+      spoiler: spoiler,
       facts: AttachFacts(
         name: _nameOf(media),
         mimeType: descriptor.mimeType,

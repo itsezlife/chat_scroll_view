@@ -840,7 +840,7 @@ class _ComposerViewState extends State<ComposerView>
                               if (_shownHeader case final header?)
                                 RevealBox(
                                   progress: _reveal.value,
-                                  extent: ComposerMetrics.headerHeight,
+                                  extent: ComposerHeaderStrip.heightOf(header),
                                   child: ComposerHeaderStrip(header: header),
                                 ),
                               DrivenHeightBox(

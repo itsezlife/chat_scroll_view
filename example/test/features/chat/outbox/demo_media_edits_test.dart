@@ -221,6 +221,35 @@ void main() {
     expect(filesLetGo, ['b.jpg'], reason: 'the replaced item');
   });
 
+  test('a spoiler goes with the text, shows at once and is kept by the '
+      'server, the other items as they were', () async {
+    final bound = await album();
+    final before = row();
+    bound.edit(_history, 'caption', spoilers: {before.media[1].id: true});
+    expect(row().media.map((item) => item.spoiler), [false, true, false]);
+    await pumpEventQueue();
+    expect(bound.isEditPendingAt(_history), isFalse);
+    expect(row().media.map((item) => item.spoiler), [false, true, false]);
+    expect(storedFiles(bound), ['a.jpg', 'b.jpg', 'c.jpg']);
+    expect(
+      server
+          .history(_chat)
+          .last
+          .media
+          .values
+          .map((item) => const DemoOutgoingItemCodec().decode(item).spoiler),
+      [false, true, false],
+    );
+  });
+
+  test('a refused edit takes its spoiler back', () async {
+    final bound = await album();
+    server.script(_chat, DemoServerScript.rejectEdit);
+    bound.edit(_history, 'caption', spoilers: {row().media[1].id: true});
+    await pumpEventQueue();
+    expect(row().media.any((item) => item.spoiler), isFalse);
+  });
+
   test('a replaced file stays while a surface over the chat holds the files, '
       'and goes once the last hold is let go', () async {
     final bound = await album();

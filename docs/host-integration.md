@@ -1256,7 +1256,10 @@ viewer's (`ChatViewerChrome.actionsFor(onEdit:)`), a picker held to one item
 (`AttachLimits.singleSelect`) and what is pasted or dropped while a message is
 edited (`DropZonePolicy.edit`; several files at once are the host's to refuse). Ask `MessageEditPolicy` as each shows and again at Done; hold the
 message's file from the entry until its job has ended; keep the attach draft of
-an ordinary send out of it. "Send as new" is a send, so it asks `sending` and
+an ordinary send out of it. On a desktop give the strip a
+`ComposerEditBarStyle` and the picture, and let the editor's Done open the
+confirm box with the result (`isReplacing`): its Save makes the edit, and
+`saveDenial` says there why it cannot. "Send as new" is a send, so it asks `sending` and
 slow mode, not `editing`.
 
 ### Files dragged to a chat

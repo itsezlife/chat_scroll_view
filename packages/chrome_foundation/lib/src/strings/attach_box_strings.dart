@@ -8,6 +8,7 @@ final class AttachBoxStrings {
     required this.editCaption,
     required this.save,
     required this.editHint,
+    required this.oneFile,
   });
 
   /// The checkbox that sends the one photo or video of the box as a file.
@@ -23,9 +24,12 @@ final class AttachBoxStrings {
   /// over its field.
   final String editCaption;
 
-  /// Keeps what was typed in either field.
+  /// Keeps what was typed in either field, and an edited message.
   final String save;
 
   /// The line that says a click on the photo opens the editor.
   final String editHint;
+
+  /// Said when several files are brought to an edited message, which takes one.
+  final String oneFile;
 }

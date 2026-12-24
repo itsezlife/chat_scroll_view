@@ -20,6 +20,19 @@ package is pre-1.0.
   `ConfirmBoxReorder` are `ConfirmBoxStyle.group` (`ConfirmBoxGroupStyle`).
 - Breaking: `ConfirmBoxGroup.nearest` is gone.
 
+### Changed (the desktop's box of an edited message)
+
+- With `isReplacing` the desktop's box says Save and has no title, no Add, no
+  delete and no send menu; `ConfirmBoxStyle.edit` (required;
+  `ConfirmBoxEditStyle`) holds its values, null keeps the titled box, as on
+  the web.
+- `ConfirmBoxController.saveDenial` is asked at Save: its words show under the
+  caption (`error`) and the box stays open.
+- One file dropped, pasted or picked takes the item's place under the same
+  spoiler; several take none. Ctrl/Cmd+E opens the editor, Ctrl/Cmd+O the
+  item's menu.
+- `ConfirmBoxController.submit` is the button that ends the box, as a value.
+
 ### Changed (the send box on the desktop)
 
 - Files dropped on the open box and media pasted into its caption are added to

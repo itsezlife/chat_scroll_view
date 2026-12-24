@@ -82,7 +82,7 @@ void main() {
       (ConfirmBoxRig.photo('a.jpg'), true, 'Replace with file'),
     ];
     for (final (policy, attachPolicy) in const [
-      (AttachSheetPolicy.desktop(), AttachPolicy.desktop()),
+      (_TitledDesktop(), AttachPolicy.desktop()),
       (AttachSheetPolicy.web(), AttachPolicy.web()),
     ]) {
       for (final (file, asFiles, title) in table) {
@@ -819,4 +819,13 @@ final class _Refusals extends AttachSheetHost {
   @override
   void interaction(AttachInteraction interaction) =>
       interactions.add(interaction);
+}
+
+/// A desktop whose edits keep the title.
+base class _TitledDesktop extends AttachSheetPolicy$Desktop {
+  const _TitledDesktop();
+
+  @override
+  ConfirmBoxStyle get confirmBox =>
+      ConfirmBoxStyle.$Desktop.copyWith(edit: () => null);
 }

@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:typed_data';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
@@ -6,12 +7,15 @@ import 'package:attach_sheet/src/box/confirm_box_marks.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' as content;
+import 'package:content_model/testing.dart' show FakeKeyValueStore;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
+import 'package:mpx_editor/mpx_editor.dart';
+import 'package:mpx_editor/testing.dart';
 
 import 'confirm_box_driver.dart';
 
@@ -257,6 +261,55 @@ void main() {
       expect(request.items.last.spoiler, isTrue);
       expect(request.caption.plain, 'all');
     });
+  });
+
+  testWidgets('a kept draft has the order after a reorder, the spoiler and the '
+      'edit with their pictures', (tester) async {
+    final edits = FakeEditFiles();
+    final still = RecipeAssetId('edit-c.jpg');
+    edits.files[still] = Uint8List(1);
+    final recipe = EditRecipe(
+      source: const RecipeSource(MediaDimensions(80, 60)),
+    );
+    final edited = AttachEditResults.itemResultOf(
+      EditResult(
+        recipe: recipe,
+        encoded: Uint8List.fromList(
+          const EditRecipeBytesCodec().encode(recipe),
+        ),
+        settings: const ExportSettings(),
+        stillFile: still,
+      ),
+    );
+    final files = AttachEditFiles(edits);
+    final storage = FakeKeyValueStore();
+    AttachDraftSession session() => AttachDraftSession(
+      store: AttachDraftStore(storage, files: files.drafts),
+      files: files,
+      chatKey: 'c1',
+    );
+    final rig = await open(tester);
+    final selection = rig.box.selection;
+    session().follow(selection);
+    final [a, b, c] = selection.items.toList();
+    selection
+      ..update(b.id, (item) => item.copyWith(spoiler: true))
+      ..update(
+        c.id,
+        (item) => item.copyWith(edits: edited.edits, derived: edited.derived),
+      );
+    await tester.pumpAndSettle();
+
+    final mouse = await grab(tester, 'c');
+    await mouse.moveBy(const Offset(-60, -100));
+    await mouse.up();
+    await tester.pumpAndSettle();
+    expect(orderOf(rig), 'cab');
+
+    final kept = (await session().read())!.items.toList();
+    expect([for (final item in kept) item.id], [c.id, a.id, b.id]);
+    expect([for (final item in kept) item.isEdited], [true, false, false]);
+    expect([for (final item in kept) item.spoiler], [false, false, true]);
   });
 
   testWidgets('a group settles as the ratio of a picture gets known', (

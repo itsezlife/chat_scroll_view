@@ -119,6 +119,7 @@ class ConfirmBoxView extends StatefulWidget {
 
 class _ConfirmBoxViewState extends State<ConfirmBoxView> {
   final FocusNode _$keys = FocusNode(debugLabel: 'ConfirmBox');
+  final GlobalKey _$scope = GlobalKey();
 
   ConfirmBoxController get _box => widget.controller;
   ConfirmBoxStyle get _style => _box.style;
@@ -204,11 +205,22 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
         !keys.isShiftPressed) {
       // Never while an input method is composing.
       if (_composing) return KeyEventResult.ignored;
-      _box.panel.send();
+      _box.submit.run();
       return KeyEventResult.handled;
     }
-    if (key == LogicalKeyboardKey.keyO &&
-        (keys.isControlPressed || keys.isMetaPressed)) {
+    final isCommand = keys.isControlPressed || keys.isMetaPressed;
+    if (_box.editStyle != null && isCommand) {
+      if (key == LogicalKeyboardKey.keyO) {
+        _box.itemMenu?.call();
+        return KeyEventResult.handled;
+      }
+      if (_box.selection.items.firstOrNull case final item?
+          when key == LogicalKeyboardKey.keyE && _box.canEdit(item)) {
+        unawaited(_edit(item));
+        return KeyEventResult.handled;
+      }
+    }
+    if (key == LogicalKeyboardKey.keyO && isCommand) {
       unawaited(_box.pickAndAdd());
       return KeyEventResult.handled;
     }
@@ -221,6 +233,15 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
     }
     return KeyEventResult.ignored;
   }
+
+  // The parts are under the box's scope, which this state's context is not.
+  Future<void> _edit(AttachItem item) => switch (_$scope.currentContext) {
+    final context? => ConfirmBoxScope.over(
+      context,
+      () => _box.edit(context, item),
+    ),
+    null => Future.value(),
+  };
 
   String _title(AttachStrings strings) {
     final items = _box.selection.items;
@@ -357,12 +378,16 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
     final hasChecks = _style.options == ConfirmBoxOptions.checkboxes;
     final isLine = _style.footer == ConfirmBoxFooter.line;
     return Stack(
+      key: _$scope,
       children: [
         Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _header(context, colors),
+            if (_box.editStyle case final edit?)
+              SizedBox(height: edit.top)
+            else
+              _header(context, colors),
             ?widget.slots.header?.call(context),
             Flexible(
               child: ConfirmBoxList(
@@ -407,6 +432,11 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
                 ),
                 child: const ConfirmBoxField(),
               ),
+              if (_box.editStyle != null)
+                Padding(
+                  padding: EdgeInsets.symmetric(horizontal: sides),
+                  child: const ConfirmBoxError(),
+                ),
               ConfirmBoxButtons(onCancel: _cancel),
             ] else ...[
               _progress(colors),

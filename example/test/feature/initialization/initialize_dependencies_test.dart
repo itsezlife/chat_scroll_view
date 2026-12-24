@@ -1204,6 +1204,12 @@ void main() {
       ];
     }
 
+    // The start does not wait for the sweeps, so neither for a fixed time.
+    Future<void> gone(String name) async {
+      for (var i = 0; i < 250 && (await files()).contains(name); i++) {}
+      expect(await files(), isNot(contains(name)));
+    }
+
     test('keep what was fetched when on', () async {
       final dependencies = await create(diskCache: true);
 
@@ -1242,7 +1248,7 @@ void main() {
 
       await create(diskCache: true);
 
-      expect(await files(), isNot(contains('/attach/kept-1.mp4')));
+      await gone('/attach/kept-1.mp4');
     });
 
     test('lose the excerpts a killed run left', () async {
@@ -1254,7 +1260,7 @@ void main() {
 
       await create(diskCache: true);
 
-      expect(await files(), isNot(contains('/excerpts/excerpt-1.mp4')));
+      await gone('/excerpts/excerpt-1.mp4');
     });
 
     test('keep the message cache in a SQLite file of its folder', () async {

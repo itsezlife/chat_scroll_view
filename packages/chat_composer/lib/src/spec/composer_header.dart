@@ -1,3 +1,4 @@
+import 'package:chat_composer/src/view/composer_edit_bar_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show LinkPreview;
 import 'package:flutter/widgets.dart';
@@ -32,12 +33,20 @@ sealed class ComposerHeader {
   /// thing [preview] then says. The buttons, the lines and the dismiss control
   /// take one tap per `ComposerHeaderStrip.tapGuard` between them. [timeLeft],
   /// where given, counts down at the strip's end.
+  ///
+  /// With a [style] the strip is a bar: [media], the message's picture, stands
+  /// before the lines and is pressed apart from them, and [onMenu] opens the
+  /// host's menu on a secondary click anywhere on the bar. Without a [style]
+  /// both are ignored.
   const factory ComposerHeader.edit({
     required String preview,
     VoidCallback? onDismiss,
     VoidCallback? onOpen,
     List<ComposerHeaderAction> actions,
     Duration? timeLeft,
+    ComposerEditBarStyle? style,
+    ComposerEditMedia? media,
+    ComposerEditMenu? onMenu,
   }) = ComposerHeader$Edit;
 
   /// Forwarding messages: [title] says what, [preview] summarises them.
@@ -148,6 +157,34 @@ final class ComposerHeaderAction {
   final VoidCallback onTap;
 }
 
+/// Opens the menu of an edit's bar at [position], in global coordinates.
+typedef ComposerEditMenu = void Function(Offset position);
+
+/// The picture of the edited message on the bar; see [ComposerHeader.edit].
+@immutable
+final class ComposerEditMedia {
+  /// A picture [builder] draws, under [veil].
+  const ComposerEditMedia({
+    required this.builder,
+    required this.label,
+    this.veil,
+    this.onEdit,
+  });
+
+  /// Draws it, at the side the bar's style says.
+  final WidgetBuilder builder;
+
+  /// What hides it (a spoiler) until the pointer is over it.
+  final WidgetBuilder? veil;
+
+  /// What a press on it does, for assistive technology.
+  final String label;
+
+  /// Edits it. Null leaves a picture that is no button: a press on it is one on
+  /// the bar.
+  final VoidCallback? onEdit;
+}
+
 /// An edit; see [ComposerHeader.edit].
 final class ComposerHeader$Edit extends ComposerHeader {
   /// Creates an edit header.
@@ -156,6 +193,9 @@ final class ComposerHeader$Edit extends ComposerHeader {
     this.onOpen,
     this.actions = const [],
     this.timeLeft,
+    this.style,
+    this.media,
+    this.onMenu,
     super.onDismiss,
   });
 
@@ -170,6 +210,15 @@ final class ComposerHeader$Edit extends ComposerHeader {
 
   /// How long the edit can still be saved; null shows nothing.
   final Duration? timeLeft;
+
+  /// How the strip lies as a bar; null for the strip of buttons and lines.
+  final ComposerEditBarStyle? style;
+
+  /// The message's media on the bar.
+  final ComposerEditMedia? media;
+
+  /// Called by a secondary click on the bar.
+  final ComposerEditMenu? onMenu;
 
   @override
   int get priority => 5;

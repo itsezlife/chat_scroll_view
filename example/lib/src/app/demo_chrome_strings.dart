@@ -267,6 +267,7 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
       editCaption: 'Изменить подпись',
       save: 'Сохранить',
       editHint: 'Нажмите на фото, чтобы изменить его.',
+      oneFile: 'В сообщение можно вставить только один файл.',
     ),
     drop: AttachDropStrings(
       imagesHere: 'Перетащите сюда изображения',
