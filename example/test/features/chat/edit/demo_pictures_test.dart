@@ -18,6 +18,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatSelectionController;
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/demo_pictures.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
@@ -33,6 +34,7 @@ import 'package:chat_scroll_view_example/src/features/settings/widgets/pictures_
 import 'package:chat_wallpaper/chat_wallpaper.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
+import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
@@ -117,6 +119,9 @@ final class _App {
   late Dependencies dependencies;
   late DemoPictures pictures;
 
+  /// Whether the app has the library that writes animated stickers.
+  bool writesAnimations = false;
+
   static Future<_App> create(WidgetTester tester, {bool keeps = true}) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     for (final name in [
@@ -176,6 +181,11 @@ final class _App {
       intake: () async => intake,
       encoder: _PngEncoder(),
       segmenter: segmenter,
+      animationEncoder: () => FakeAnimationEncoder(
+        read: (path) => File(path).readAsBytesSync(),
+        write: (path, bytes) => File(path).writeAsBytesSync(bytes),
+        isAvailable: writesAnimations,
+      ),
     );
     await tester.pumpWidget(
       MaterialApp(
@@ -490,6 +500,76 @@ void main() {
       TargetPlatform.windows,
     }),
   );
+
+  for (final writes in [true, false]) {
+    testWidgets('a sticker with something moving is '
+        '${writes ? 'a video sticker with its still' : 'a still, and it is told'}'
+        ', also after a restart', (tester) async {
+      final app = await _App.create(tester);
+      app
+        ..writesAnimations = writes
+        ..pick();
+      ContentKey? made;
+      app.pictures.createSticker(app.home).then((key) => made = key).ignore();
+      final surface = await app.editor();
+      surface.enter(EditTool.brush);
+      await app.rest();
+      surface.session.entities.add(
+        EntityPick.host(
+          content: HostContentKey(
+            AnimatedEmojiPack.descriptors.first.key.encoded,
+          ),
+          size: SourceSize(1, 1),
+          hint: HostContentHint.emoji,
+          animated: true,
+        ),
+      );
+      await app.rest();
+      surface.accept();
+      await app.rest();
+      await app.done(surface);
+      if (!writes) {
+        await app.until(() => find.byType(ChromeAlert).evaluate().isNotEmpty);
+        expect(find.text('Анимация здесь не проигрывается'), findsOneWidget);
+        expectChromeText(tester);
+        await app.rest();
+        await tester.tap(find.text('Закрыть'));
+      }
+      await app.until(() => made != null);
+
+      final sticker = app.dependencies.keptEdits.value.stickers.single;
+      expect(sticker.animation, writes ? isNotNull : isNull);
+      for (var run = 0; run < 2; run++) {
+        expect(app.files, {for (final file in sticker.files) file.name});
+        final media = app.dependencies.describe(made!)!.mediaDescriptor!;
+        expect(media.kind, writes ? MediaKind.video : MediaKind.still);
+        expect(media.silentLoop, isFalse);
+        Future<String> pathOf(FetchPart part) async {
+          final fetched = await app.dependencies.movingContent.fetcher.fetch(
+            FetchRequest(
+              descriptor: media,
+              part: part,
+              priority: AssetPriority.visible,
+              cancellation: CancellationToken(),
+            ),
+          );
+          return (fetched as FetchedFile).path;
+        }
+
+        expect(
+          await pathOf(FetchPart.content),
+          endsWith((sticker.animation ?? sticker.file).name),
+        );
+        if (writes) {
+          expect(
+            await pathOf(FetchPart.thumbnail),
+            endsWith(sticker.file.name),
+          );
+        }
+        await app.boot();
+      }
+    });
+  }
 
   testWidgets('asked for many times at once, one editor opens; closed, '
       'nothing is kept', (tester) async {

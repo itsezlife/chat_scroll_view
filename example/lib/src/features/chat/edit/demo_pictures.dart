@@ -7,6 +7,7 @@ import 'package:chat_scroll_view_example/src/app/demo_editor_skin.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/created_stickers.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_emoji_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/kept_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/kept_picture_image.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeAlert;
@@ -18,6 +19,8 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_segmentation/mpx_segmentation.dart';
+import 'package:mpx_video_decoder/mpx_video_decoder.dart'
+    show SoftwareAnimationEncoder;
 
 /// The pictures the user makes for the app itself in the media editor: the
 /// profile picture, the wallpaper and stickers. Each starts with a photo
@@ -28,14 +31,17 @@ import 'package:mpx_segmentation/mpx_segmentation.dart';
 final class DemoPictures {
   /// The pictures of [dependencies], picked through [intake], written by
   /// [encoder]. [segmenter] finds what a tap cuts out of a photo; without
-  /// one the system's own models do.
+  /// one the system's own models do. [animationEncoder] writes a sticker that
+  /// moves, made with the first sticker; without one here it is a still.
   DemoPictures(
     this._dependencies, {
     Future<FileIntake> Function() intake = PlatformIntake.fileIntake,
     PixelEncoder encoder = const PlatformPixelEncoder(),
+    AnimationEncoder Function() animationEncoder = SoftwareAnimationEncoder.new,
     SubjectSegmenter? segmenter,
   }) : _openIntake = intake,
        _encoder = encoder,
+       _openAnimationEncoder = animationEncoder,
        _segmenter = segmenter;
 
   /// The longest side of a wallpaper, however large the display.
@@ -44,8 +50,10 @@ final class DemoPictures {
   final Dependencies _dependencies;
   final Future<FileIntake> Function() _openIntake;
   final PixelEncoder _encoder;
+  final AnimationEncoder Function() _openAnimationEncoder;
   final SubjectSegmenter? _segmenter;
 
+  late final AnimationEncoder _$animationEncoder = _openAnimationEncoder();
   late final Future<FileIntake> _$intake = _openIntake();
   PlatformSubjectSegmenter? _$system;
   bool _isBusy = false;
@@ -118,6 +126,7 @@ final class DemoPictures {
         _dependencies.assets.media.know(descriptor.mediaDescriptor!);
         made = descriptor.key;
       },
+      animationEncoder: () => _$animationEncoder,
       segmenter: () => _segmenter ?? (_$system ??= PlatformSubjectSegmenter()),
       policy: (preset) =>
           preset.copyWith(turnedOn: {...preset.turnedOn, EditTool.cutout}),
@@ -132,6 +141,7 @@ final class DemoPictures {
     BuildContext context,
     EditScenario scenario,
     Future<void> Function(KeptPicture picture) keep, {
+    AnimationEncoder Function()? animationEncoder,
     SubjectSegmenter Function()? segmenter,
     EditPolicy Function(EditPolicy preset)? policy,
   }) => _once(() async {
@@ -156,7 +166,9 @@ final class DemoPictures {
     if (source == null) return _tell(context, 'Не удалось открыть фото');
 
     final content = EditorContent(dependencies: _dependencies, intake: intake);
+    final panel = EditorEmojiPanel(_dependencies);
     final files = edits.files.hold();
+    MotionLoss? loss;
     try {
       final result = await MediaEditor.open(
         context,
@@ -164,8 +176,10 @@ final class DemoPictures {
         scenario: scenario,
         files: files,
         encoder: _encoder,
+        animationEncoder: animationEncoder?.call(),
         slots: EditSlots(
           pickEntity: content.pick,
+          textPanel: panel,
           confirmDiscard: DemoEditorSkin.confirmDiscard,
           segmenter: segmenter?.call(),
         ),
@@ -183,12 +197,25 @@ final class DemoPictures {
             file: EditFile(file.value),
             width: size.width,
             height: size.height,
+            animation: switch ((result.kind, result.animationFile)) {
+              (EditResultKind.animation, final moving?) => EditFile(
+                moving.value,
+              ),
+              _ => null,
+            },
           ),
         );
+        loss = result.motionLoss;
       }
     } finally {
+      panel.dispose();
+      content.dispose();
       // The files beside the picture go: it is not opened again.
       await files.dispose();
+    }
+    // Over the page that asked: the editor is closed.
+    if (loss != null && context.mounted) {
+      await _tell(context, DemoEditorSkin.motionLost(loss));
     }
   }, context);
 

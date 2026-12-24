@@ -16,6 +16,7 @@ final class KeptPicture {
     required this.width,
     required this.height,
     this.color,
+    this.animation,
   });
 
   /// Its file in the edits' folder. Every edit writes a file of a new name,
@@ -31,6 +32,13 @@ final class KeptPicture {
   /// Its average colour, for a picture that stands behind something.
   final Color? color;
 
+  /// The file of the animation it is when it moves, a video with transparency
+  /// of the same size; [file] is its still then.
+  final EditFile? animation;
+
+  /// Its files.
+  Iterable<EditFile> get files => [file, ?animation];
+
   @override
   bool operator ==(Object other) =>
       identical(this, other) ||
@@ -38,10 +46,11 @@ final class KeptPicture {
           other.file == file &&
           other.width == width &&
           other.height == height &&
-          other.color == color;
+          other.color == color &&
+          other.animation == animation;
 
   @override
-  int get hashCode => Object.hash(file, width, height, color);
+  int get hashCode => Object.hash(file, width, height, color, animation);
 }
 
 /// What the user made for the app itself: the pictures no message carries.
@@ -65,9 +74,9 @@ final class KeptEditsRecord {
 
   /// The files of every picture.
   Set<EditFile> get files => {
-    ?avatar?.file,
-    ?wallpaper?.file,
-    for (final sticker in stickers) sticker.file,
+    ...?avatar?.files,
+    ...?wallpaper?.files,
+    for (final sticker in stickers) ...sticker.files,
   };
 
   /// This record with another [avatar].
@@ -110,8 +119,8 @@ final class KeptEditsRecord {
 /// | `stickers` | a list of pictures, the newest first |
 ///
 /// A picture is an object of `file` (a name in the edits' folder), `width` and
-/// `height` (whole pixels, at least 1) and, where it has one, `color` (opaque,
-/// `rrggbb`).
+/// `height` (whole pixels, at least 1) and, where it has them, `color` (opaque,
+/// `rrggbb`) and `animation` (the name of the file it moves in).
 ///
 /// Decoding throws a [FormatException] that names the field which is missing
 /// or of another type.
@@ -134,6 +143,7 @@ abstract final class _Key {
   static const String width = 'width';
   static const String height = 'height';
   static const String color = 'color';
+  static const String animation = 'animation';
 }
 
 final class _KeptEditsEncoder extends Converter<KeptEditsRecord, String> {
@@ -155,6 +165,7 @@ final class _KeptEditsEncoder extends Converter<KeptEditsRecord, String> {
       _Key.color: (color.toARGB32() & 0xFFFFFF)
           .toRadixString(16)
           .padLeft(6, '0'),
+    if (picture.animation case final animation?) _Key.animation: animation.name,
   };
 }
 
@@ -199,11 +210,13 @@ final class _KeptEditsDecoder extends Converter<String, KeptEditsRecord> {
       final int side when side > 0 => side,
       _ => throw FormatException('"$field.$key" is no size'),
     };
+    EditFile fileIn(String key) => switch (json[key]) {
+      final String name when name.isNotEmpty => EditFile(name),
+      _ => throw FormatException('"$field.$key" is no name'),
+    };
     return KeptPicture(
-      file: switch (json[_Key.file]) {
-        final String name when name.isNotEmpty => EditFile(name),
-        _ => throw FormatException('"$field.file" is no name'),
-      },
+      file: fileIn(_Key.file),
+      animation: json[_Key.animation] == null ? null : fileIn(_Key.animation),
       width: side(_Key.width),
       height: side(_Key.height),
       color: switch (json[_Key.color]) {

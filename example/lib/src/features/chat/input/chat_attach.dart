@@ -422,7 +422,9 @@ final class ChatAttach extends AttachSheetHost {
   }) async {
     final selection = AttachSelection(policy: attachPolicy, limits: limits)
       ..toggle(item);
-    final editor = await _editorOver(selection, skin: skin);
+    final editor = await _editorOver(selection, skin: skin)
+      ..onMotionLost = (loss) =>
+          interaction(AttachInteraction.motionLost(loss));
     final hold = holdChatPlayback?.call();
     try {
       if (!context.mounted) return;

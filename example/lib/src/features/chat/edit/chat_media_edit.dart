@@ -512,7 +512,18 @@ final class ChatMediaEdit {
       await attach.editSent(
         context,
         item: item,
-        limits: AttachLimits(fileSizeLimit: rights.value.limits.fileSize),
+        limits: AttachLimits(
+          fileSizeLimit: rights.value.limits.fileSize,
+          allowedKinds: {
+            for (final result in AttachKind.values)
+              // A photo with something moving comes back as an animation: where
+              // that has no place, what moves stands still in the photo.
+              if (kind != MediaKind.photo ||
+                  result != AttachKind.animation ||
+                  _replacementReason(subject, MediaKind.animation) == null)
+                result,
+          },
+        ),
         skin: SentMediaSkin(
           DemoEditorSkin.russian,
           finish: finish,

@@ -5,8 +5,9 @@ import 'package:content_model/content_model.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart' show EditFiles, EditSource$File;
 
-/// The stickers the user made in the media editor, as content: a still under
-/// a document key that names its file.
+/// The stickers the user made in the media editor, as content: a still, or a
+/// video sticker with its still as the thumbnail, under a document key that
+/// names its file.
 ///
 /// The demo has no server to give them to: only this device knows them.
 abstract final class CreatedStickers {
@@ -15,9 +16,12 @@ abstract final class CreatedStickers {
   /// The name a sticker is read aloud as, and its message's preview.
   static const String spokenName = 'Стикер';
 
-  /// The content key of the sticker in [file].
-  static ContentKey keyOf(EditFile file) =>
-      ContentKey.document('$_prefix${file.name}');
+  /// The content key of [sticker].
+  static ContentKey keyOf(KeptPicture sticker) =>
+      ContentKey.document('$_prefix${_shownOf(sticker).name}');
+
+  static EditFile _shownOf(KeptPicture sticker) =>
+      sticker.animation ?? sticker.file;
 
   /// Whether [key] is a created sticker's, one that is gone included.
   static bool isKey(ContentKey key) =>
@@ -26,9 +30,15 @@ abstract final class CreatedStickers {
   /// What the app knows of [sticker].
   static ContentDescriptor descriptorOf(KeptPicture sticker) =>
       ContentDescriptor(
-        key: keyOf(sticker.file),
+        key: keyOf(sticker),
         semanticKind: SemanticKind.sticker,
-        mediaForm: MediaForm.still,
+        mediaForm: sticker.animation == null
+            ? MediaForm.still
+            : MediaForm.video,
+        animated: sticker.animation != null,
+        thumbnail: sticker.animation == null
+            ? null
+            : ThumbnailRef(sticker.file.name),
         size: ContentSize(sticker.width, sticker.height),
         spokenName: spokenName,
       );
@@ -37,7 +47,7 @@ abstract final class CreatedStickers {
   static ContentDescriptor? describe(KeptEditsRecord record, ContentKey key) {
     if (!isKey(key)) return null;
     for (final sticker in record.stickers) {
-      if (keyOf(sticker.file) == key) return descriptorOf(sticker);
+      if (keyOf(sticker) == key) return descriptorOf(sticker);
     }
     return null;
   }
@@ -67,8 +77,14 @@ final class _CreatedStickerFetcher implements ContentFetcher {
 
   @override
   Future<FetchedContent> fetch(FetchRequest request) async {
-    final file = CreatedStickers._fileOf(request.descriptor.key);
-    if (file == null) return _otherwise.fetch(request);
+    final shown = CreatedStickers._fileOf(request.descriptor.key);
+    if (shown == null) return _otherwise.fetch(request);
+    final file = switch ((request.part, request.descriptor.thumbnail)) {
+      (FetchPart.thumbnail, MediaThumbnailRef(:final value))
+          when RecipeAssetId.isValid(value) =>
+        RecipeAssetId(value),
+      _ => shown,
+    };
     return switch (_files.sourceOf(file)) {
       EditSource$File(:final path) => FetchedContent.file(path),
       _ => throw FetchFailure.permanent('no file ${file.value}'),

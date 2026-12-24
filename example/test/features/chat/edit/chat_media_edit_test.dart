@@ -23,6 +23,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_capabilities_host.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/chat_edit_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/chat_media_edit.dart';
@@ -351,8 +352,39 @@ final class _Rig {
     await rest();
   }
 
+  /// Puts an emoji of the chat that moves over the picture.
+  Future<void> addMoving() async {
+    surface.enter(EditTool.brush);
+    await rest();
+    surface.session.entities.add(
+      EntityPick.host(
+        content: HostContentKey(
+          AnimatedEmojiPack.descriptors.first.key.encoded,
+        ),
+        size: SourceSize(1, 1),
+        hint: HostContentHint.emoji,
+        animated: true,
+      ),
+    );
+    await rest();
+    surface.accept();
+    await rest();
+  }
+
   Finder get newButton => find.bySemanticsLabel(_strings.sendAsNew);
 }
+
+ChatCapabilities _noAnimations(ChatCapabilities chat) => chat.copyWith(
+  sending: chat.sending.copyWith(
+    media: SendableMedia(
+      allowed: MediaKindSet.of([
+        for (final kind in MediaKind.values)
+          if (kind != MediaKind.animation) kind,
+      ]),
+      denials: const {MediaKind.animation: DenialReason.everyone()},
+    ),
+  ),
+);
 
 final _rigs = <_Rig>[];
 
@@ -716,6 +748,78 @@ void main() {
       await rig.publishAll();
       expect(rig.outbox.isEditPendingAt(_history), isFalse);
       expect(rig.source.newestKnownId, _history);
+    });
+
+    final moving =
+        <
+          ({
+            String name,
+            int photos,
+            ChatCapabilities rights,
+            content.MediaItemKind becomes,
+          })
+        >[
+          (
+            name: 'alone: an animation takes its place',
+            photos: 1,
+            rights: const ChatCapabilities(),
+            becomes: content.MediaItemKind.animation,
+          ),
+          (
+            name: 'in an album, which holds none: a photo, and it is told',
+            photos: 2,
+            rights: const ChatCapabilities(),
+            becomes: content.MediaItemKind.photo,
+          ),
+          (
+            name: 'where the chat takes none: a photo, and it is told',
+            photos: 1,
+            rights: _noAnimations(const ChatCapabilities()),
+            becomes: content.MediaItemKind.photo,
+          ),
+        ];
+    for (final row in moving) {
+      _test('something moving over a photo ${row.name}', (tester) async {
+        final rig = await _Rig.create(tester, rights: row.rights);
+        await rig.sent([
+          for (final name in ['a', 'b'].take(row.photos)) rig.photo(name),
+        ]);
+        rig.begin();
+        await rig.rest(20);
+        rig.media.edit(rig.home).ignore();
+        await rig.editorOpen();
+        await rig.addMoving();
+        rig.surface.done();
+        await rig.until(() => !rig.media.isBusy);
+
+        expect(rig.edits, 1);
+        expect(rig.row().media.first.kind, row.becomes);
+        expect(rig.row().media, hasLength(row.photos));
+        expect(
+          find.text('Анимация здесь не проигрывается'),
+          row.becomes == content.MediaItemKind.photo
+              ? findsOneWidget
+              : findsNothing,
+        );
+        await rig.publishAll();
+      });
+    }
+
+    _test('something moving, and the chat has taken no animations since: '
+        'refused with its reason', (tester) async {
+      final rig = await _Rig.create(tester);
+      await rig.sent([rig.photo('a')]);
+      final before = rig.row();
+      rig.begin();
+      await rig.rest(20);
+      rig.media.edit(rig.home).ignore();
+      await rig.editorOpen();
+      await rig.addMoving();
+      rig.rights.update(_noAnimations);
+      rig.surface.done();
+      await rig.until(() => !rig.media.isBusy);
+      expect(rig.edits, 0);
+      expect(rig.row(), before);
     });
 
     _test('Done with nothing changed makes no edit and leaves the bar', (

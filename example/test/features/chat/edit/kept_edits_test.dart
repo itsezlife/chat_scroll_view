@@ -21,7 +21,12 @@ void main() {
     color: const Color(0xFF00A0FF),
   );
   final sticker = KeptPicture(file: EditFile('s.png'), width: 512, height: 512);
-  final other = KeptPicture(file: EditFile('t.png'), width: 512, height: 512);
+  final other = KeptPicture(
+    file: EditFile('t.png'),
+    width: 512,
+    height: 512,
+    animation: EditFile('t.webm'),
+  );
   const codec = KeptEditsCodec();
 
   group('the record', () {
@@ -58,6 +63,14 @@ void main() {
           'avatar': {...good, 'file': ''},
         },
         'avatar.file',
+      ),
+      (
+        {
+          'stickers': [
+            {...good, 'animation': 3},
+          ],
+        },
+        'stickers.animation',
       ),
       (
         {
@@ -104,7 +117,8 @@ void main() {
     expect(again.value, kept.value);
     expect(again.value.stickers, [other, sticker]);
     expect(await again.files(), {
-      for (final name in ['a.jpg', 'w.jpg', 's.png', 't.png']) EditFile(name),
+      for (final name in ['a.jpg', 'w.jpg', 's.png', 't.png', 't.webm'])
+        EditFile(name),
     });
 
     await again.update((record) => record.withAvatar(null));
