@@ -136,7 +136,7 @@ A chosen reaction flies to its chip through the chat's `ReactionFlight`:
 | --- | --- |
 | Owns one `ReactionFlight` a chat, and wraps the chat in a `ReactionFlightOverlay` | Follows the platform and the motion speed; draws over menus and bubbles |
 | Gives each row the flight and its message's id (`ReactionChips.flight`, `messageId`) | Lands at the chip wherever the chat has scrolled it; leaves out of the chip what is on its way |
-| Calls `start` when a reaction was added, with the picture's rectangle, or without one to play in place | Runs one in a chat on a phone, one on a chip on a desktop; shows the set's `around` content or a `ReactionSwarm`; the chip's picture swells and plays the set's `activate` content once |
+| Calls `start` when a reaction was added, with the picture's rectangle, or without one to play in place | Runs one in a chat on a phone, one on a chip on a desktop; shows the set's `around` content or a `ReactionSwarm`; the chip's picture plays the set's `activate` content once. A `quick` one waits for the message to change first |
 | Wraps the picture chosen from in a `ReactionFlightOrigin` | Leaves it out while it is on its way |
 | Calls `cancelAll` when a message is sent | Fades what runs; nothing stays hidden |
 
@@ -188,8 +188,11 @@ the bubble.
 
 A host changes measures and times by a `ReactionStyleScope` above the chat:
 `ReactionStyle` holds both families' chips, flights and pickers (with the
-menu's strip: `stripOf` is the menu's `stripLayout`), the swell of a chosen
-picture and the reactors popup. The colours are the theme's.
+menu's strip: `stripOf` is the menu's `stripLayout`), how a chosen picture
+plays in its chip (`mobileActivation`, `desktopActivation`) and the reactors
+popup. A phone plays content in a box twice the picture; for content drawn
+without a margin set `ReactionActivationMotion.framed(artwork: 0.5)`. The
+colours are the theme's.
 
 ## Opening a page with its content
 

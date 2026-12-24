@@ -93,18 +93,6 @@ final class ReactionFlightTarget extends ChangeNotifier
   }
 }
 
-/// The effect of a run at one moment.
-@immutable
-final class ReactionFlightEffect {
-  const ReactionFlightEffect._({required this.box, required this.elapsed});
-
-  /// Its box, centred on the chip's picture.
-  final Rect box;
-
-  /// How long it has played.
-  final Duration elapsed;
-}
-
 /// One run of a [ReactionFlight]: a picture on its way to a chip, then the
 /// effect around it; or the effect alone, without an [origin].
 final class ReactionFlightRun {
@@ -113,6 +101,7 @@ final class ReactionFlightRun {
     required this.reaction,
     required this.origin,
     required this.policy,
+    required this.lead,
     required this.content,
     required this.swarm,
     required this.people,
@@ -140,6 +129,9 @@ final class ReactionFlightRun {
 
   /// The family's rules, as they were at the start.
   final ReactionFlightPolicy policy;
+
+  /// From the first frame to the start of what moves or plays.
+  final Duration lead;
 
   /// The effect's content; null for a reaction that has none.
   final ContentKey? content;
@@ -177,38 +169,32 @@ final class ReactionFlightRun {
   // The chip's picture now, or where it last was.
   Rect? get _place => _lastPicture = _target?.picture() ?? _lastPicture;
 
-  /// Where the picture on its way is; null before it leaves and once it has
-  /// landed. Follows the chip: read it after the layout of a frame.
-  Rect? get picture => switch ((origin, _movedAt, _place)) {
-    (final from?, _?, final to?) when _progress < 1 => policy.pictureAt(
-      from,
-      to,
-      _progress,
+  /// All the run draws now; null before the chip was ever there. Follows the
+  /// chip: read it after the layout of a frame.
+  ReactionFlightFrame? get frame => switch (_place) {
+    final to? => policy.frameAt(
+      from: _movedAt == null ? null : origin,
+      to: to,
+      way: _progress,
+      effect: _since(_effectAt),
+      fading: _since(_fadedAt),
     ),
-    _ => null,
+    null => null,
   };
 
-  /// The effect; null before it starts. Follows the chip as [picture] does.
-  ReactionFlightEffect? get effect => switch ((_effectAt, _place)) {
-    (final at?, final place?) => ReactionFlightEffect._(
-      box: Rect.fromCenter(
-        center: place.center,
-        width: policy.effectExtent,
-        height: policy.effectExtent,
-      ),
-      elapsed: _now - at,
-    ),
-    _ => null,
+  /// The [frame]'s picture on its way.
+  Rect? get picture => frame?.picture;
+
+  /// The [frame]'s effect.
+  ReactionFlightEffect? get effect => frame?.effect;
+
+  Duration? _since(Duration? at) => switch (at) {
+    final at? => _now - at,
+    null => null,
   };
 
   /// How much of the run shows: less than 1 once it gives way.
-  double get opacity => switch (_fadedAt) {
-    final at? =>
-      1 -
-          ((_now - at).inMicroseconds / math.max(1, policy.fade.inMicroseconds))
-              .clamp(0.0, 1.0),
-    null => 1,
-  };
+  double get opacity => policy.opacityAt(_since(_fadedAt));
 }
 
 /// The **reaction flight** of one chat: the chosen picture goes from where
@@ -273,13 +259,15 @@ final class ReactionFlight extends ChangeNotifier {
   /// Sends [reaction] to its chip under [message] from [origin], the
   /// picture's rectangle on the screen; without one the effect plays in
   /// place, with the pictures of [people] thrown out where the family does
-  /// so ([ReactionFlightPolicy.throwsPeople]). Call it for a reaction that was
-  /// added, not for one taken away.
+  /// so ([ReactionFlightPolicy.throwsPeople]). A [quick] reaction's effect
+  /// waits for the message to change first ([ReactionFlightPolicy.quickLead]).
+  /// Call it for a reaction that was added, not for one taken away.
   void start(
     int message,
     Reaction reaction, {
     Rect? origin,
     List<UserId> people = const [],
+    bool quick = false,
   }) {
     if (!_animates) return;
     final policy = _policy;
@@ -295,18 +283,13 @@ final class ReactionFlight extends ChangeNotifier {
       reaction: reaction,
       origin: origin,
       policy: policy,
+      lead: switch (origin) {
+        _? => policy.lead,
+        null when quick => policy.quickLead,
+        null => Duration.zero,
+      },
       content: content,
-      swarm: content == null
-          ? ReactionSwarm.of(
-              policy,
-              _random,
-              custom: switch (reaction) {
-                Reaction$Custom() => true,
-                Reaction$Emoji() => false,
-              },
-              lead: origin == null ? policy.placeLead : Duration.zero,
-            )
-          : null,
+      swarm: content == null ? ReactionSwarm.of(policy, _random) : null,
       people: policy.throwsPeople ? List.unmodifiable(people) : const [],
       random: _random,
     );
@@ -426,10 +409,8 @@ final class ReactionFlight extends ChangeNotifier {
     } else if (run._wasMine) {
       return false;
     }
-    if (run.origin != null) {
-      if (now - started < policy.lead) return true;
-      run._movedAt ??= now;
-    }
+    if (now - started < run.lead) return true;
+    if (run.origin != null) run._movedAt ??= now;
     if (run._effectAt == null &&
         (run.origin == null || run._progress >= policy.effectFrom)) {
       run._effectAt = now;

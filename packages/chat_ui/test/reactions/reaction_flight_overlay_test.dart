@@ -304,9 +304,9 @@ void main() {
           )
           .opacity;
 
+      expect(shown(), 1);
       flight.start(_message, thumb, origin: _slot);
       await tester.pump();
-      expect(shown(), 1);
       await tester.pump(const Duration(milliseconds: 60));
       await tester.pump();
       expect(shown(), 0);

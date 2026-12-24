@@ -7,6 +7,8 @@ import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_surface_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_chat_theme.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show ReactionActivationMotion, ReactionStyle, ReactionStyleScope;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:flutter/material.dart' show Theme;
@@ -60,6 +62,12 @@ class _AppChromeState extends State<AppChrome> {
         );
     return base.copyWith(phone: own(base.phone), desktop: own(base.desktop));
   }();
+
+  // The animated pack is drawn to its edges: half the box a chip plays a
+  // reaction in, so it ends on the still picture it fades to.
+  static const ReactionStyle _reactions = ReactionStyle(
+    mobileActivation: ReactionActivationMotion.framed(artwork: 0.5),
+  );
 
   @override
   Widget build(BuildContext context) => ChromeThemeScope(
@@ -116,7 +124,10 @@ class _AppChromeState extends State<AppChrome> {
                   child: ChromeInputClassScope(
                     child: ChatSurfaceBulletins.scope(
                       surfaces: _surfaces,
-                      child: ChromeTextRoot(child: widget.child),
+                      child: ReactionStyleScope(
+                        style: _reactions,
+                        child: ChromeTextRoot(child: widget.child),
+                      ),
                     ),
                   ),
                 ),
