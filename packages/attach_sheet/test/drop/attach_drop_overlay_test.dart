@@ -363,14 +363,23 @@ void main() {
         (Offset(200, 10), false),
         (Offset(200, 590), false),
       ]) {
-        expect(rig.source.accepts(_photos, at), isTaken, reason: '$at');
+        expect(
+          rig.source.answerTo(_photos, at),
+          isTaken ? DropAnswer.take : DropAnswer.ignore,
+          reason: '$at',
+        );
         rig.drops.clear();
         rig.source.drop([_file('a.jpg')], at: at, offer: _photos);
         await tester.pumpAndSettle();
         expect(rig.drops, hasLength(isTaken ? 1 : 0), reason: '$at');
         expect(find.byType(DropZoneCard), findsNothing);
       }
-      expect(rig.source.accepts(_pdf, _inGap), isTrue, reason: 'one card');
+      expect(
+        rig.source.answerTo(_pdf, _inGap),
+        DropAnswer.take,
+        reason: 'one card',
+      );
+      expect(rig.refused, isEmpty, reason: 'a gap is no refusal');
     });
   });
 
@@ -403,18 +412,17 @@ void main() {
       await tester.pumpAndSettle();
     });
 
-    testWidgets('a file too large has no cards when its size is told, else is '
-        'refused at the drop', (tester) async {
+    testWidgets('a file too large has no cards when its size is told; it is '
+        'refused in words either way', (tester) async {
       final rig = _Rig(tester);
       await rig.pump(maxFileBytes: 0);
       await rig.enter(_photos, _onFiles);
       expect(find.byType(DropZoneCard), findsNothing);
-      expect(rig.source.accepts(_photos, _onFiles), isFalse);
-      rig.source
-        ..add(const DropLeave())
-        ..drop([_file('a.jpg')], at: _onFiles);
-      expect(rig.drops, isEmpty);
+      rig.source.drop([_file('a.jpg')], at: _onFiles, offer: _photos);
       expect(rig.refused, [DropRefusal.tooLarge]);
+      rig.source.drop([_file('a.jpg')], at: _onFiles);
+      expect(rig.refused, [DropRefusal.tooLarge, DropRefusal.tooLarge]);
+      expect(rig.drops, isEmpty);
       await tester.pumpAndSettle();
     });
   });
@@ -428,7 +436,10 @@ void main() {
       await rig.enter(_photos, _onFiles);
       await tester.pumpAndSettle();
       expect(find.byType(DropZoneCard), findsNothing);
-      expect(rig.source.accepts(_photos, _onFiles), isFalse);
+      rig.source.drop([_file('a.jpg')], at: _onFiles, offer: _photos);
+      expect(rig.drops, isEmpty);
+      expect(rig.refused, [DropRefusal.notHere]);
+      await rig.enter(_photos, _onFiles);
 
       await rig.pump();
       await tester.pumpAndSettle();

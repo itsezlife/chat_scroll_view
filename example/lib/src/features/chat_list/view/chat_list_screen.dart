@@ -1,12 +1,15 @@
 import 'dart:async';
 
+import 'package:attach_sheet/attach_sheet.dart'
+    show AttachDropTargets, AttachSheetPolicy;
 import 'package:bulletins/bulletins.dart'
     show
         Bulletin,
         BulletinAction,
         BulletinLeading,
         BulletinScope,
-        BulletinSurface;
+        BulletinSurface,
+        BulletinSurfaces;
 import 'package:chat_outbox/chat_outbox.dart'
     show OutgoingStatus, OutgoingStatus$Failed;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
@@ -39,7 +42,11 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_drop_zones.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_dropped_files.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_drop_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hint_setting.dart';
@@ -90,6 +97,8 @@ import 'package:content_model/content_model.dart' as model show ChatKind;
 import 'package:flutter/foundation.dart'
     show TargetPlatform, ValueListenable, defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:mpx_library/mpx_library.dart'
+    show DropRefusal, DropSource, PlatformIntake;
 import 'package:swipe_pager/swipe_pager.dart' show SwipePagerController;
 
 /// The page a chat is opened from: a list of chats, each pushing [chat] with
@@ -158,6 +167,10 @@ import 'package:swipe_pager/swipe_pager.dart' show SwipePagerController;
 /// archive page, the first time it opens on a non-empty archive, its help
 /// sheet ([ChatListArchiveHelp]).
 ///
+/// Files dragged over a row light it up; held there they open the chat, and
+/// let go they open it with its confirm box ([AttachDropTargets]). A chat the
+/// user may not send files to stays dark and says so when they are let go.
+///
 /// With the user's folders (chat filters), the main page pages between
 /// "All chats" and each folder ([ChatListPages] under a
 /// [ChatListFilterPager]), with the folder tabs over the list
@@ -194,8 +207,17 @@ class ChatListScreen extends StatefulWidget {
     this.contacts,
     this.opens,
     this.notificationSuggestion,
+    this.dropSource,
+    this.attachPolicy,
     super.key,
   });
+
+  /// Where files dragged over the rows come from; null for the platform's.
+  final DropSource? dropSource;
+
+  /// Whether the rows take dragged files, and when one opens
+  /// ([AttachSheetPolicy.dropTargets]); null for the platform's.
+  final AttachSheetPolicy? attachPolicy;
 
   /// Chats to open from outside the list (a tapped notification, the
   /// in-app banner): each opens as its row does, over the list.
@@ -925,9 +947,91 @@ class _ChatListScreenState extends State<ChatListScreen>
     super.dispose();
   }
 
-  Future<void>? _open(ChatListEntry entry) => _opens.push(
-    Navigator.of(context),
-    ChatPageRoute<void>(builder: (context) => widget.chat(context, entry)),
+  Future<void>? _open(ChatListEntry entry, {ChatDroppedFiles? dropped}) =>
+      _opens.push(
+        Navigator.of(context),
+        ChatPageRoute<void>(
+          builder: (context) => switch (dropped) {
+            final dropped? => ChatDroppedFilesScope(
+              files: dropped,
+              child: widget.chat(context, entry),
+            ),
+            null => widget.chat(context, entry),
+          },
+        ),
+      );
+
+  // --- Files dragged over the rows ---
+
+  late final AttachSheetPolicy _attachPolicy =
+      widget.attachPolicy ?? AttachSheetPolicy.current();
+
+  // Each list its own: a source tells of the drags over one region.
+  final Map<ChatListScope, DropSource?> _dropSources = {};
+
+  // The way for files into each chat a drag opened, while it is open.
+  final Map<CachedChatId, ChatDroppedFiles> _dropped = {};
+
+  DropSource? _dropSourceOf(ChatListScope scope) =>
+      _attachPolicy.dropTargets.takesDrops
+      ? _dropSources[scope] ??=
+            widget.dropSource ??
+            PlatformIntake.dropSource(directory: ChatAttach.workDirectory)
+      : null;
+
+  bool _takesFiles(CachedChatId chat) => switch (_data?.chatOf(chat)) {
+    final summary? => ChatDropZones.takesFiles(
+      _entryOf(summary).rights.resolve(DateTime.now()),
+    ),
+    null => false,
+  };
+
+  // Opens the chat a drag rests on or was let go on, with the way for its
+  // files. Let go where it rested, the drag still tells of the row under the
+  // chat it opened: that chat takes the files.
+  void _openDropped(CachedChatId chat) {
+    final summary = _data?.chatOf(chat);
+    if (summary == null || !mounted || _dropped.containsKey(chat)) return;
+    final dropped = ChatDroppedFiles();
+    final open = _open(_entryOf(summary), dropped: dropped);
+    if (open == null) return;
+    _commands?.clearUnreadMark(chat);
+    _dropped[chat] = dropped;
+    unawaited(open.whenComplete(() => _dropped.remove(chat)));
+  }
+
+  void _onDropRefused(DropRefusal reason) {
+    final notice = ChatDropBulletins.refused(reason, ChatDropStrings.demo);
+    // The chat may be open by the time a file turns out unreadable.
+    if (BulletinSurfaces.maybeOf(context) case final surfaces?) {
+      surfaces.show(notice);
+    } else if (_surfaceKey.currentContext case final surface?) {
+      BulletinScope.of(surface).show(notice);
+    }
+  }
+
+  Widget _dropTargets(
+    ChatListScope scope,
+    ChatListController controller,
+    Widget list,
+  ) => Builder(
+    key: ValueKey<ChatListScope>(scope),
+    builder: (context) => AttachDropTargets<CachedChatId>(
+      source: _dropSourceOf(scope),
+      policy: _attachPolicy,
+      targetAt: (position) => switch (context.findRenderObject()) {
+        final RenderBox box => controller.chatAt(box.localToGlobal(position)),
+        _ => null,
+      },
+      takes: _takesFiles,
+      onLit: controller.lightDropTarget,
+      onOpen: _openDropped,
+      onRelease: _openDropped,
+      onDrop: (files, chat) => _dropped[chat]?.add(files),
+      maxFileBytes: DemoChatRights.limits.fileSize,
+      onRefused: (reason, _) => _onDropRefused(reason),
+      child: list,
+    ),
   );
 
   // The demo entry of [summary]'s chat, or one made from the summary.
@@ -979,10 +1083,17 @@ class _ChatListScreenState extends State<ChatListScreen>
             controller: _pager,
             editing: _editing,
             swipePolicy: _swipePolicyOf(context),
-            pageBuilder: (context, scope, controller) =>
-                _listOf(context, data, scope, controller, tabs: true),
+            pageBuilder: (context, scope, controller) => _dropTargets(
+              scope,
+              controller,
+              _listOf(context, data, scope, controller, tabs: true),
+            ),
           )
-        : _listOf(context, data, pages.first, pages.controller),
+        : _dropTargets(
+            pages.first,
+            pages.controller,
+            _listOf(context, data, pages.first, pages.controller),
+          ),
   );
 
   // One page's list: [scope]'s chats under [controller].

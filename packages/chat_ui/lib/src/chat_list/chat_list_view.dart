@@ -127,6 +127,10 @@ typedef ChatDeliveryOf = ChatDeliveryMark? Function(ChatSummary summary);
 /// has no pull a hidden archive leaves the list: the host offers it in its
 /// own menu.
 ///
+/// The row files are dragged over is lit while the controller names it
+/// ([ChatListController.dropTarget]); [ChatListController.chatAt] tells which
+/// one that is.
+///
 /// A back ([ChatListController.back]) with chats selected ends the
 /// selection (each check runs its way out) and the page stays; with none
 /// it is the page's.
@@ -417,7 +421,9 @@ class _ChatListViewState extends State<ChatListView>
       ..addJumpListener(_onJump)
       ..addScrollToTopListener(_onTop)
       ..addReorderListener(_onReorder)
-      ..addArchiveListener(_onArchive);
+      ..addArchiveListener(_onArchive)
+      ..addDropTargetListener(_onDropTarget)
+      ..attachRows(_chatAt);
   }
 
   void _unfollow(ChatListDataSource data, ChatListController controller) {
@@ -431,7 +437,9 @@ class _ChatListViewState extends State<ChatListView>
       ..removeJumpListener(_onJump)
       ..removeScrollToTopListener(_onTop)
       ..removeReorderListener(_onReorder)
-      ..removeArchiveListener(_onArchive);
+      ..removeArchiveListener(_onArchive)
+      ..removeDropTargetListener(_onDropTarget)
+      ..detachRows(_chatAt);
   }
 
   @override
@@ -980,6 +988,24 @@ class _ChatListViewState extends State<ChatListView>
     _controller.moveLifted(slot - first);
   }
 
+  void _onDropTarget(CachedChatId? _) => setState(() {});
+
+  // The chat whose row is at [global], as the rows are once they have slid to
+  // their places.
+  CachedChatId? _chatAt(Offset global) {
+    final list = _listKey.currentContext?.findRenderObject();
+    if (list is! RenderBox || !list.hasSize || !_scroll.hasClients) return null;
+    final at = list.globalToLocal(global);
+    if (!widget.padding.deflateRect(Offset.zero & list.size).contains(at)) {
+      return null;
+    }
+    final index = (at.dy - widget.padding.top + _scroll.offset) ~/ _extent;
+    return switch (_keys.elementAtOrNull(index)) {
+      final CachedChatId chat => chat,
+      _ => null,
+    };
+  }
+
   double get _extent => widget.style.extentWith(
     widget.style.growthFor(
       MediaQuery.textScalerOf(context),
@@ -1242,6 +1268,7 @@ class _ChatListViewState extends State<ChatListView>
             avatarBuilder: widget.avatarBuilder,
             selected: _controller.selected.contains(chat.chat),
             reordering: _controller.selecting,
+            dropTarget: _controller.dropTarget == chat.chat,
             saved: saved,
             activity: activity,
             online: online,

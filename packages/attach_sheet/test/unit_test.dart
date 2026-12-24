@@ -11,6 +11,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'box/attach_surface_keyboard_test.dart' as attach_surface_keyboard_test;
 import 'box/confirm_box_test.dart' as confirm_box_test;
 import 'drop/attach_drop_overlay_test.dart' as attach_drop_overlay_test;
+import 'drop/attach_drop_targets_test.dart' as attach_drop_targets_test;
 import 'drop/drop_zone_policy_test.dart' as drop_zone_policy_test;
 import 'edit/attach_draft_session_test.dart' as attach_draft_session_test;
 import 'edit/attach_edit_files_test.dart' as attach_edit_files_test;
@@ -56,6 +57,7 @@ void main() {
   );
   group('box/confirm_box_test.dart', confirm_box_test.main);
   group('drop/attach_drop_overlay_test.dart', attach_drop_overlay_test.main);
+  group('drop/attach_drop_targets_test.dart', attach_drop_targets_test.main);
   group('drop/drop_zone_policy_test.dart', drop_zone_policy_test.main);
   group('edit/attach_draft_session_test.dart', attach_draft_session_test.main);
   group('edit/attach_edit_files_test.dart', attach_edit_files_test.main);

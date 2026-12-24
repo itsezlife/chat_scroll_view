@@ -9,7 +9,7 @@ enum DropContent {
   /// Files, but not told (or not told yet) of which kind.
   unknown,
 
-  /// A picture without a file, as a browser drags one.
+  /// Pictures without a file, as a browser drags one.
   bitmap,
 
   /// One folder.
@@ -33,13 +33,8 @@ enum DropContent {
   factory DropContent.of(DropOffer offer, {int? maxFileBytes}) {
     final items = offer.items ?? const [];
     if (items.isEmpty) return offer.hasFiles ? unknown : none;
-    if (items.any((item) => !item.isLocalFile)) {
-      return items.every(
-            (item) => !item.isLocalFile && item.kind == IntakeKind.photo,
-          )
-          ? bitmap
-          : none;
-    }
+    if (items.any((item) => !item.isTakeable)) return none;
+    if (items.every((item) => item.isBitmap)) return bitmap;
     if (items.any((item) => item.isFolder ?? false)) {
       return items.length == 1 ? folder : none;
     }
@@ -52,6 +47,17 @@ enum DropContent {
     if (kinds.every((kind) => kind == IntakeKind.photo)) return photos;
     if (kinds.every(_isMedia)) return media;
     return items.length > 1 ? files : file;
+  }
+
+  /// Why a drag of [offer] that is [none] cannot be sent, for words once it is
+  /// let go; null for a link or a text, which was never on its way to be.
+  static DropRefusal? refusalOf(DropOffer offer, {int? maxFileBytes}) {
+    final items = offer.items ?? const [];
+    if (!items.any((item) => item.isTakeable)) return null;
+    return maxFileBytes != null &&
+            items.any((item) => (item.size ?? 0) > maxFileBytes)
+        ? DropRefusal.tooLarge
+        : DropRefusal.notAFile;
   }
 
   static bool _isMedia(IntakeKind? kind) => switch (kind) {

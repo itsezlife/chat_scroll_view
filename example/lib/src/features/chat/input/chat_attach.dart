@@ -608,7 +608,7 @@ final class ChatAttach extends AttachSheetHost {
   /// The platform's drop source, on a family that picks through the box.
   late final DropSource? dropSource = policy.confirmBox == null
       ? null
-      : PlatformIntake.dropSource();
+      : PlatformIntake.dropSource(directory: workDirectory);
 
   /// The attach work folder, where prepared items and camera shots are
   /// written, made when it is not there; empty where there are no files

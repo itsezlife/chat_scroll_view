@@ -4,6 +4,7 @@ import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
 import 'package:attach_sheet/src/policy/attach_tab_bar_style.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
+import 'package:attach_sheet/src/policy/drop_targets_policy.dart';
 import 'package:attach_sheet/src/policy/drop_zone_policy.dart';
 import 'package:attach_sheet/src/policy/drop_zone_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -481,6 +482,10 @@ abstract base class AttachSheetPolicy {
 
   /// How the cards look, lie and move.
   DropZoneStyle get dropZoneStyle => const DropZoneStyle.desktop();
+
+  /// Whether the rows of a chat list take files dragged over them, and when
+  /// one opens.
+  DropTargetsPolicy get dropTargets => DropTargetsPolicy.none;
 }
 
 // --- Stock families ---
@@ -1166,6 +1171,10 @@ base class AttachSheetPolicy$Desktop extends AttachSheetPolicy$Android {
   @override
   DropZonePolicy boxDropZones({required bool sendsMedia}) =>
       DropZonePolicy.openBox(sendsMedia: sendsMedia);
+
+  /// Rows light up, open after a second and take drops.
+  @override
+  DropTargetsPolicy get dropTargets => DropTargetsPolicy.$Desktop;
 }
 
 /// The web family: no sheet; the file input, a drop and a paste all lead to

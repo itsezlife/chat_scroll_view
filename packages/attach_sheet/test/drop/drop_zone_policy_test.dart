@@ -42,6 +42,10 @@ const _link = DropOffer(
   items: [DropOfferItem(isLocalFile: false)],
 );
 
+DropOffer _promised(String? name) => DropOffer(
+  items: [DropOfferItem(name: name, isLocalFile: false, isPromised: true)],
+);
+
 void main() {
   group('what a drag carries', () {
     final table = <String, (DropOffer, DropContent)>{
@@ -60,6 +64,25 @@ void main() {
         DropContent.none,
       ),
       'a picture without a file': (_bitmap, DropContent.bitmap),
+      'an animation without a file': (
+        const DropOffer(
+          items: [DropOfferItem(mimeType: 'image/gif', isLocalFile: false)],
+        ),
+        DropContent.bitmap,
+      ),
+      'a picture its source writes later': (
+        _promised('cat.jpg'),
+        DropContent.bitmap,
+      ),
+      'an attachment its source writes later': (
+        _promised('a.pdf'),
+        DropContent.file,
+      ),
+      'a promised file of no told name': (_promised(null), DropContent.unknown),
+      'a picture without a file beside a photo': (
+        DropOffer(items: [..._bitmap.items!, ..._photo.items!]),
+        DropContent.photos,
+      ),
       'one folder': (_oneFolder, DropContent.folder),
       'a folder among others': (
         const DropOffer(
@@ -98,6 +121,25 @@ void main() {
         expect(DropContent.of(offer, maxFileBytes: 100), content);
       });
     }
+
+    test('what cannot be sent has a reason to tell; a link has none', () {
+      const folder = DropOffer(
+        items: [
+          _folder,
+          DropOfferItem(name: 'a.jpg'),
+        ],
+      );
+      const large = DropOffer(items: [DropOfferItem(name: 'a.jpg', size: 101)]);
+      expect(DropContent.refusalOf(_link, maxFileBytes: 100), null);
+      expect(
+        DropContent.refusalOf(folder, maxFileBytes: 100),
+        DropRefusal.notAFile,
+      );
+      expect(
+        DropContent.refusalOf(large, maxFileBytes: 100),
+        DropRefusal.tooLarge,
+      );
+    });
 
     test('without a ceiling no size is too large', () {
       expect(

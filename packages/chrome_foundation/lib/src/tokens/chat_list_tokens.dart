@@ -47,6 +47,7 @@ final class ChatListTokens {
     this.archiveAvatarHidden = defaultArchiveAvatarHidden,
     this.archivePull = defaultArchivePull,
     this.archivePullArmed = defaultArchivePullArmed,
+    Color? dropTarget,
     Color? onlineRing,
     this.reaction = defaultReaction,
     Color? reactionMuted,
@@ -58,6 +59,7 @@ final class ChatListTokens {
     this.tabInactive = defaultTabInactive,
     this.onTabCounter = const Color(0xFFFFFFFF),
   }) : onlineRing = onlineRing ?? background,
+       dropTarget = dropTarget ?? pressed,
        reactionMuted = reactionMuted ?? badgeMuted,
        avatarTops = List.unmodifiable(avatarTops),
        avatarBottoms = List.unmodifiable(avatarBottoms) {
@@ -221,6 +223,9 @@ final class ChatListTokens {
   /// The row's overlay while pressed.
   final Color pressed;
 
+  /// The overlay of the row files are dragged over: [pressed] by default.
+  final Color dropTarget;
+
   /// The top colour of each avatar placeholder gradient.
   final List<Color> avatarTops;
 
@@ -376,6 +381,7 @@ final class ChatListTokens {
     Color? failed,
     Color? separator,
     Color? pressed,
+    Color? dropTarget,
     List<Color>? avatarTops,
     List<Color>? avatarBottoms,
     Color? onAvatar,
@@ -419,6 +425,7 @@ final class ChatListTokens {
     failed: failed ?? this.failed,
     separator: separator ?? this.separator,
     pressed: pressed ?? this.pressed,
+    dropTarget: dropTarget ?? this.dropTarget,
     avatarTops: avatarTops ?? this.avatarTops,
     avatarBottoms: avatarBottoms ?? this.avatarBottoms,
     onAvatar: onAvatar ?? this.onAvatar,
@@ -473,6 +480,7 @@ final class ChatListTokens {
       failed: c(a.failed, b.failed),
       separator: c(a.separator, b.separator),
       pressed: c(a.pressed, b.pressed),
+      dropTarget: c(a.dropTarget, b.dropTarget),
       avatarTops: list(a.avatarTops, b.avatarTops),
       avatarBottoms: list(a.avatarBottoms, b.avatarBottoms),
       onAvatar: c(a.onAvatar, b.onAvatar),
@@ -519,6 +527,7 @@ final class ChatListTokens {
     failed,
     separator,
     pressed,
+    dropTarget,
     ...avatarTops,
     ...avatarBottoms,
     onAvatar,

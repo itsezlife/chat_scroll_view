@@ -13,6 +13,13 @@ abstract final class ChatDropZones {
     MediaKind.audio,
   };
 
+  /// Whether a chat of these [capabilities] takes dropped files at all, for
+  /// its row in the chat list.
+  static bool takesFiles(ChatCapabilities capabilities) {
+    final allowed = capabilities.sending.media.allowed;
+    return capabilities.writeAccess.canWrite && _sent.any(allowed.contains);
+  }
+
   /// The zones of [family] for a chat of these [capabilities].
   ///
   /// None where the user may not write or may send no file at all; one kind
@@ -29,8 +36,7 @@ abstract final class ChatDropZones {
     // while one is open; a browser tells its drags to the page.
     if (isBoxOpen) return family.boxDropZones(sendsMedia: true);
     if (isEditing) return DropZonePolicy.edit(family.dropZones);
-    final allowed = capabilities.sending.media.allowed;
-    return _sent.any(allowed.contains)
+    return takesFiles(capabilities)
         ? family.dropZones
         : const DropZonePolicy.none();
   }

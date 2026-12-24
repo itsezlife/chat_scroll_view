@@ -43,6 +43,7 @@ import 'package:chat_scroll_view_example/src/features/chat/files/chat_file_actio
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_confirm_box.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_drop_zones.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_dropped_files.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_pack_sheets.dart';
@@ -63,6 +64,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_copy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_copy_feedback.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_data_source_extension.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_drop_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_messages_copy_format.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_pack_targets.dart';
@@ -2297,7 +2299,19 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         maxFileBytes: _rights.value.limits.fileSize,
         onDrop: (files, zone) =>
             unawaited(_onDrop(context, files, asFiles: zone.meaning.asFiles)),
-        child: child!,
+        onRefused: (reason, _) => _surfaces.show(
+          ChatDropBulletins.refused(
+            reason,
+            ChatDropStrings.demo,
+            isEditing: _input.editing.value != null,
+          ),
+        ),
+        // Files let go on the chat's row open the box as the user last sent.
+        child: ChatDroppedFilesReceiver(
+          onFiles: (context, files) =>
+              unawaited(_onDrop(context, files, asFiles: null)),
+          child: child!,
+        ),
       ),
       child: chat,
     );

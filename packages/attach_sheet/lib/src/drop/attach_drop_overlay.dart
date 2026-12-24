@@ -1,3 +1,4 @@
+import 'package:attach_sheet/src/drop/drop_content.dart';
 import 'package:attach_sheet/src/drop/drop_zone.dart';
 import 'package:attach_sheet/src/drop/drop_zone_card.dart';
 import 'package:attach_sheet/src/drop/drop_zone_layout.dart';
@@ -75,7 +76,10 @@ class AttachDropOverlay extends StatefulWidget {
   /// where its size is told, else it is refused at the drop.
   final int? maxFileBytes;
 
-  /// Called for each refused file.
+  /// Called for each thing refused, with why: a file on its own, or the whole
+  /// drag where no card takes it ([DropRefusal.notHere] when that is
+  /// [zones]' doing, [DropRefusal.notAFile] for things that do not go
+  /// together). A link or a text is refused by the pointer alone.
   final void Function(DropRefusal reason, IntakeFile? file)? onRefused;
 
   @override
@@ -84,9 +88,11 @@ class AttachDropOverlay extends StatefulWidget {
 
 class _AttachDropOverlayState extends State<AttachDropOverlay> {
   Size _size = Size.zero;
-  // The drag let go last: its files come once they are read, when what is
+  // The drags let go: their files come once they are read, when what is
   // dragged or the cards may be others.
-  ({DropZoneLayout layout, Offset? position})? _released;
+  final Expando<_Release> _released = Expando();
+  // Why no card takes the drag that is over the chat.
+  DropRefusal? _refusal;
   // Whether the last drag ended in a drop, until the next one: the files may
   // be here before the frame that takes the cards away.
   bool _endedInDrop = false;
@@ -103,10 +109,11 @@ class _AttachDropOverlayState extends State<AttachDropOverlay> {
   );
 
   void _dropped(IntakeDrop drop) {
+    final release = drop.release;
     final released =
-        _released ??
-        (
-          layout: _layoutOf(
+        (release == null ? null : _released[release]) ??
+        _Release(
+          _layoutOf(
             DropOffer(
               items: [
                 for (final file in drop.files)
@@ -118,31 +125,45 @@ class _AttachDropOverlayState extends State<AttachDropOverlay> {
               ],
             ),
           ),
-          position: drop.position,
+          drop.position,
         );
-    _released = null;
     final zone = released.layout.zoneOf(released.position, drop.files);
     if (zone != null) widget.onDrop(drop.files, zone);
   }
 
+  DropAnswer _answer(DropHover hover) {
+    final layout = _layoutOf(hover.offer);
+    if (layout.takesAt(hover.position)) return DropAnswer.take;
+    _refusal = layout.zones.isEmpty ? _refusalOf(hover.offer) : null;
+    return _refusal == null || widget.onRefused == null
+        ? DropAnswer.ignore
+        : DropAnswer.refuse;
+  }
+
+  DropRefusal? _refusalOf(DropOffer offer) =>
+      DropContent.of(offer, maxFileBytes: widget.maxFileBytes) ==
+          DropContent.none
+      ? DropContent.refusalOf(offer, maxFileBytes: widget.maxFileBytes)
+      : DropRefusal.notHere;
+
   @override
   Widget build(BuildContext context) => IntakeDropRegion(
     source: widget.source,
-    accepts: (hover) => _layoutOf(hover.offer).takesAt(hover.position),
+    answers: _answer,
     onRelease: (hover) {
       _endedInDrop = true;
-      _released = (layout: _layoutOf(hover.offer), position: hover.position);
+      _released[hover] = _Release(_layoutOf(hover.offer), hover.position);
     },
     onDrop: _dropped,
     maxFileBytes: widget.maxFileBytes,
-    onRefused: widget.onRefused,
+    onRefused: (reason, file) => widget.onRefused?.call(
+      reason == DropRefusal.notHere ? _refusal ?? reason : reason,
+      file,
+    ),
     builder: (context, hover) => LayoutBuilder(
       builder: (context, constraints) {
         _size = constraints.biggest;
-        if (hover != null) {
-          _released = null;
-          _endedInDrop = false;
-        }
+        if (hover != null) _endedInDrop = false;
         final layout = hover == null ? null : _layoutOf(hover.offer);
         return Stack(
           children: [
@@ -164,6 +185,14 @@ class _AttachDropOverlayState extends State<AttachDropOverlay> {
       },
     ),
   );
+}
+
+// The cards a drag was let go on.
+final class _Release {
+  const _Release(this.layout, this.position);
+
+  final DropZoneLayout layout;
+  final Offset? position;
 }
 
 // The cards on their way in and out. They leave with the words they had.
