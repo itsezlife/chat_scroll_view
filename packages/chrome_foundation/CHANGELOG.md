@@ -10,7 +10,8 @@ package is pre-1.0.
 
 - `AttachStrings.files` (required): `AttachFilesStrings`, the words of the
   attach sheet's file browser and the units of a file's size. A host's
-  `AttachStrings` must now supply them.
+  `AttachStrings` must now supply them, `pickedElsewhere`,
+  `searchFailedTitle` and `searchFailedText` among them.
 - `AttachTokens.files` (required): `AttachFilesTokens`, its cards, root discs
   and file badges; `fromPalette` derives them.
 
