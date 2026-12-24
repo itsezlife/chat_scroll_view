@@ -1245,6 +1245,12 @@ The outbox keeps no store, so its lifetime is the app's; the jobs run on in
 the engine after `dispose()`. A chat's data source outlives its screen while a
 publish can still settle a row.
 
+An edit may bring media (`ChatEdits.edit(items: ...)`, from `outbox.edits`):
+the edit's own job prepares and uploads it. The edit's codec then carries the
+message's whole media, so a revert is exact; the server applies text and media
+in one call, idempotent by the request's id; and files go only once `onLetGo`
+says so. Ask the edit policy and `acceptsEditItem` first.
+
 ### Editing picked photos
 
 A host whose attach sheet edits photos ([ADR 060](adr/060-media-editor-wiring.md))
