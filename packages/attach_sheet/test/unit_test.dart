@@ -15,8 +15,10 @@ import 'box/confirm_box_test.dart' as confirm_box_test;
 import 'files/attach_file_selection_test.dart' as attach_file_selection_test;
 import 'files/files_page_test.dart' as files_page_test;
 import 'gallery/gallery_access_state_test.dart' as gallery_access_state_test;
+import 'gallery/gallery_banner_test.dart' as gallery_banner_test;
 import 'gallery/gallery_captures_test.dart' as gallery_captures_test;
 import 'gallery/gallery_page_test.dart' as gallery_page_test;
+import 'gallery/gallery_waiting_test.dart' as gallery_waiting_test;
 import 'header/attach_selection_header_controller_test.dart'
     as attach_selection_header_controller_test;
 import 'header/gallery_selection_header_test.dart'
@@ -62,8 +64,10 @@ void main() {
     'gallery/gallery_access_state_test.dart',
     gallery_access_state_test.main,
   );
+  group('gallery/gallery_banner_test.dart', gallery_banner_test.main);
   group('gallery/gallery_captures_test.dart', gallery_captures_test.main);
   group('gallery/gallery_page_test.dart', gallery_page_test.main);
+  group('gallery/gallery_waiting_test.dart', gallery_waiting_test.main);
   group(
     'header/attach_selection_header_controller_test.dart',
     attach_selection_header_controller_test.main,

@@ -393,7 +393,10 @@ void main() {
       await emptyOpen(tester);
       expect(state, findsOneWidget);
       expect(AttachSheetController.of(tester.element(state)).isExpanded, false);
-      final rect = tester.getRect(text);
+      // The picture and the text as one block.
+      final rect = tester
+          .getRect(find.byKey(const ValueKey('attach-gallery-access-picture')))
+          .expandToInclude(tester.getRect(text));
       final barTop = tester.getRect(bar).top;
       expect(rect.bottom, lessThanOrEqualTo(barTop));
       expect(text.hitTestable(), findsOneWidget);

@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the failed library read)
+
+- `AttachStrings.libraryFailed` and `libraryRetry` (required): the words and
+  the button of a photo library that could not be read.
+
 ### Added (media and paging icons)
 
 - Stock icon ids `camera`, `video`, `audio`, `file`, `spoiler`, `next` and

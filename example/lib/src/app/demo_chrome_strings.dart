@@ -236,6 +236,8 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     libraryNoAccess: 'Разрешите доступ к фото и видео',
     libraryAllowAccess: 'Разрешить',
     libraryEmpty: 'Нет фото и видео',
+    libraryFailed: 'Не удалось загрузить фото и видео',
+    libraryRetry: 'Повторить',
     chooseFromGallery: 'Выбрать из галереи',
     chooseFromFiles: 'Выбрать из файлов',
     recentFiles: 'Недавние файлы',

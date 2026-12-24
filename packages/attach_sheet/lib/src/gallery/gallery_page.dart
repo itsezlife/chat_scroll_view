@@ -4,10 +4,13 @@ import 'dart:math' as math;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_log.dart';
+import 'package:attach_sheet/src/files/attach_file_skin.dart';
 import 'package:attach_sheet/src/files/attach_library_labels.dart';
+import 'package:attach_sheet/src/files/attach_library_skin.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
 import 'package:attach_sheet/src/gallery/attach_picker_selection.dart';
 import 'package:attach_sheet/src/gallery/gallery_access_state.dart';
+import 'package:attach_sheet/src/gallery/gallery_banner.dart';
 import 'package:attach_sheet/src/gallery/gallery_captures.dart';
 import 'package:attach_sheet/src/gallery/gallery_fast_scroll.dart';
 import 'package:attach_sheet/src/gallery/gallery_shot_save.dart';
@@ -109,7 +112,9 @@ abstract final class GalleryPage {
   /// over the grid and [pinnedItemsBuilder] the pinned bar's items (both
   /// from the header's behaviour, the album switcher and the overflow
   /// button), and [previewBuilder] wraps or replaces the selected-items
-  /// preview. Null takes the stock skin for each.
+  /// preview. [statePicture] puts the host's picture over the words of a
+  /// state without a grid (no access, an empty album, a failed read). Null
+  /// takes the stock skin for each.
   static AttachPage create({
     required MediaLibrary library,
     required String label,
@@ -121,6 +126,7 @@ abstract final class GalleryPage {
     GalleryHeaderBuilder? headerBuilder,
     GalleryHeaderBuilder? pinnedItemsBuilder,
     Widget Function(BuildContext context, Widget preview)? previewBuilder,
+    GalleryStatePicture? statePicture,
   }) => AttachPage(
     id: AttachPageId.gallery,
     label: label,
@@ -140,6 +146,7 @@ abstract final class GalleryPage {
         headerBuilder: headerBuilder,
         pinnedItemsBuilder: pinnedItemsBuilder,
         previewBuilder: previewBuilder,
+        statePicture: statePicture,
         pinnedItems: (items) => scope.headerItems = items,
         presence: scope.presence,
       );
@@ -162,6 +169,7 @@ class GalleryView extends StatefulWidget {
     this.headerBuilder,
     this.pinnedItemsBuilder,
     this.previewBuilder,
+    this.statePicture,
     this.pinnedItems,
     this.presence,
     super.key,
@@ -180,6 +188,10 @@ class GalleryView extends StatefulWidget {
 
   /// Wraps or replaces the selected-items preview; null shows it as it is.
   final Widget Function(BuildContext context, Widget preview)? previewBuilder;
+
+  /// The host's picture over a state without a grid; null for the stock
+  /// glyphs.
+  final GalleryStatePicture? statePicture;
 
   /// Where the view puts its pinned bar's items (the page's pinned header);
   /// null for a view on its own, whose header then always carries the album
@@ -355,6 +367,7 @@ class _GalleryViewState extends State<GalleryView> {
   void initState() {
     super.initState();
     widget.panel.hostSelectionPreview(present: true);
+    if (_ownsHeader) _publishPinned();
     if (widget.camera case final camera? when _kinds != null) {
       unawaited(_openCamera(camera));
     }
@@ -387,7 +400,9 @@ class _GalleryViewState extends State<GalleryView> {
   @override
   void dispose() {
     _$previewController?.dispose();
-    _$switcher.dispose();
+    _$albums?.dispose();
+    _camera.dispose();
+    _viewer.dispose();
     _restFocus.dispose();
     widget.panel.hostSelectionPreview(present: false);
     _$lookup.dispose();
@@ -445,8 +460,11 @@ class _GalleryViewState extends State<GalleryView> {
     }
   }
 
-  // The system camera is up, or on its way: one at a time.
-  bool _systemCameraOpen = false;
+  // One camera at a time, whichever way it is asked for: the grid's cell (a
+  // tap, a long press), a state's button or tile.
+  final RequestGuard _camera = RequestGuard();
+  // One viewer over the picks at a time.
+  final RequestGuard _viewer = RequestGuard();
 
   Future<void> _systemCamera() async {
     final intake = widget.camera?.systemCamera;
@@ -454,16 +472,9 @@ class _GalleryViewState extends State<GalleryView> {
     if (intake == null || kinds == null || !intake.canCaptureWithSystemCamera) {
       return;
     }
-    if (_systemCameraOpen) return;
-    _systemCameraOpen = true;
-    final IntakeFile? file;
-    try {
-      file = await intake.captureWithSystemCamera(
-        kinds.photos ? IntakeCaptureKind.photo : IntakeCaptureKind.video,
-      );
-    } finally {
-      _systemCameraOpen = false;
-    }
+    final file = await intake.captureWithSystemCamera(
+      kinds.photos ? IntakeCaptureKind.photo : IntakeCaptureKind.video,
+    );
     if (file == null || !mounted) return;
     final item = _$intake.itemOf(file, asMedia: true);
     _captured(
@@ -661,13 +672,17 @@ class _GalleryViewState extends State<GalleryView> {
     ValueListenable<CameraSlotSignals> signals,
   ) {
     final session = _$session;
-    if (session == null) return SizedBox.expand(key: _$slot);
+    if (session == null) {
+      return KeyedSubtree(key: _$slot, child: const _CameraPlaceholder());
+    }
     return ValueListenableBuilder<CameraSlotSignals>(
       key: _$slot,
       valueListenable: signals,
       builder: (context, value, _) => CameraSlotPreview(
         session: session,
         paused: value.shouldPause,
+        // Stands under the picture until there is one, denied too.
+        placeholder: const _CameraPlaceholder(),
         // Reported while the preview builds: mark the camera denied after
         // the frame.
         onUnavailable: (_) => WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -786,15 +801,11 @@ class _GalleryViewState extends State<GalleryView> {
     }
   }
 
-  static LibraryGridTokens _tokens(BuildContext context) {
-    final palette = ChromeThemeScope.paletteOf(context);
-    final tokens = ChromeThemeScope.attachOf(context);
-    return LibraryGridTokens(
-      background: tokens.background,
-      cameraSlotBackground: tokens.background,
-      checkFill: palette.accent,
-    );
-  }
+  static LibraryGridTokens _tokens(BuildContext context) =>
+      AttachLibrarySkin.tokensOf(
+        context,
+        background: ChromeThemeScope.attachOf(context).background,
+      );
 
   // The preview's own scroll controller, sharing the sheet's drag: the
   // grid keeps the page's while it stays mounted under the preview.
@@ -818,7 +829,8 @@ class _GalleryViewState extends State<GalleryView> {
           EdgeInsets.all(widget.panel.policy.libraryGrid.padding) +
           EdgeInsets.only(bottom: MediaQuery.paddingOf(context).bottom),
       controller: _previewController,
-      onOpen: (key, index) => unawaited(_openSelected(key, index)),
+      onOpen: (key, index) =>
+          unawaited(_viewer.run(() => _openSelected(key, index))),
       onReorder: _$picker.move,
       // The marks the grid shows on the item (a video's duration, HD).
       assetOf: _$picker.assetOf,
@@ -864,13 +876,13 @@ class _GalleryViewState extends State<GalleryView> {
                 children: [
                   // Once the picker has its albums (its access states and
                   // loading take the whole page).
-                  ValueListenableBuilder<Widget?>(
-                    valueListenable: _$switcher,
-                    builder: (context, switcher, _) => switch (switcher) {
-                      final switcher? =>
+                  ListenableBuilder(
+                    listenable: _albums,
+                    builder: (context, _) => switch (_albums.selected) {
+                      _? =>
                         (widget.headerBuilder ?? AttachSelectionHeader.builder)(
                           context,
-                          _parts(switcher),
+                          _parts(_title(context)),
                         ),
                       null => const SizedBox.shrink(),
                     },
@@ -887,23 +899,15 @@ class _GalleryViewState extends State<GalleryView> {
     return ValueListenableBuilder<Object?>(
       valueListenable: gate.sending,
       builder: (context, _, page) {
-        final policy = widget.panel.policy;
-        if (!policy.galleryDeniedPage ||
-            !gate.denies(AttachKind.photo) ||
-            !gate.denies(AttachKind.video)) {
-          return page!;
-        }
-        return ColoredBox(
-          color: ChromeThemeScope.attachOf(context).background,
-          child: AttachDeniedPage(
-            key: const ValueKey('attach-gallery-denied'),
-            text: gate.denialText(
-              AttachKind.photo,
-              form: AttachDenialForm.galleryPage,
-            ),
-            form: policy.deniedForm,
-            controller: widget.controller,
+        if (!_deniedPage) return page!;
+        return AttachDeniedPage(
+          key: const ValueKey('attach-gallery-denied'),
+          text: gate.denialText(
+            AttachKind.photo,
+            form: AttachDenialForm.galleryPage,
           ),
+          form: widget.panel.policy.deniedForm,
+          controller: widget.controller,
         );
       },
       child: page,
@@ -927,8 +931,52 @@ class _GalleryViewState extends State<GalleryView> {
       widget.pinnedItems != null &&
       widget.panel.policy.selectionHeader.switcherPinned;
 
-  // The album switcher the picker built last.
-  final ValueNotifier<Widget?> _$switcher = ValueNotifier(null);
+  // Whether the chat's rights leave the denial in the page's place.
+  bool get _deniedPage {
+    final gate = widget.panel.capabilities;
+    return widget.panel.policy.galleryDeniedPage &&
+        gate != null &&
+        gate.denies(AttachKind.photo) &&
+        gate.denies(AttachKind.video);
+  }
+
+  // The album of the grid, where the switcher stands apart from it.
+  LibraryAlbumChoice? _$albums;
+  LibraryAlbumChoice get _albums =>
+      _$albums ??= LibraryAlbumChoice(_$picker.library);
+
+  // The album switcher, over [_albums] as they are: the page's plain name,
+  // with nothing to press, while there is no album to choose (the access is
+  // gone, the chat allows no media).
+  Widget _title(BuildContext context) {
+    final strings = ChromeStringsScope.attachOf(context);
+    final tokens = _tokens(context);
+    final name = Padding(
+      key: const ValueKey('attach-gallery-title'),
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
+      child: Text(
+        strings.files.gallery.title,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: tokens.title,
+      ),
+    );
+    return ListenableBuilder(
+      listenable: Listenable.merge([widget.panel.capabilities?.sending]),
+      builder: (context, _) => _deniedPage
+          ? name
+          : FileGalleryTitle(
+              albums: _albums,
+              labels: AttachLibraryLabels.statesOf(strings),
+              policy: widget.panel.policy.libraryGrid,
+              tokens: tokens,
+              // The album list in the sheet's classic menu.
+              albumMenu: AttachMenu.presentAlbums,
+              press: AttachFileSkin.press,
+              child: name,
+            ),
+    );
+  }
 
   GalleryHeaderParts _parts(Widget switcher) {
     final style = widget.panel.policy.selectionHeader;
@@ -945,44 +993,28 @@ class _GalleryViewState extends State<GalleryView> {
     );
   }
 
-  // The picker's header slot: the album switcher; with a header of the
-  // view's own the slot stays empty and the switcher goes to the header and
-  // the pinned bar.
-  Widget _header(BuildContext context, Widget switcher) {
-    if (!_ownsHeader) {
-      return (widget.headerBuilder ?? AttachSelectionHeader.builder)(
+  // The picker's header slot, where the header is not the view's own: the
+  // album switcher the picker built, in the header.
+  Widget _header(BuildContext context, Widget switcher) =>
+      (widget.headerBuilder ?? AttachSelectionHeader.builder)(
         context,
         _parts(switcher),
       );
-    }
-    _publishPinned(switcher);
-    return const SizedBox.shrink();
-  }
 
-  // The switcher goes to the view's header and the page's pinned bar once
-  // this frame is built (both are other parts of the tree).
-  Widget? _pendingSwitcher;
-  void _publishPinned(Widget switcher) {
-    final first = _pendingSwitcher == null;
-    _pendingSwitcher = switcher;
-    if (!first) return;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      final switcher = _pendingSwitcher;
-      _pendingSwitcher = null;
-      if (!mounted || switcher == null) return;
-      _$switcher.value = switcher;
-      final parts = _parts(switcher);
-      widget.pinnedItems?.call(
-        Builder(
-          builder: (context) =>
-              (widget.pinnedItemsBuilder ?? AttachPinnedItems.builder)(
-                context,
-                parts,
-              ),
-        ),
-      );
-    });
-  }
+  // The title goes to the page's pinned bar once this frame is built: it is
+  // another part of the tree. It follows the albums and the rights by itself.
+  void _publishPinned() => WidgetsBinding.instance.addPostFrameCallback((_) {
+    if (!mounted) return;
+    widget.pinnedItems?.call(
+      Builder(
+        builder: (context) =>
+            (widget.pinnedItemsBuilder ?? AttachPinnedItems.builder)(
+              context,
+              _parts(_title(context)),
+            ),
+      ),
+    );
+  });
 
   Widget _grid(BuildContext context, {bool previewing = false}) {
     final strings = ChromeStringsScope.attachOf(context);
@@ -1008,6 +1040,9 @@ class _GalleryViewState extends State<GalleryView> {
       tokens: _tokens(context),
       // The album list in the sheet's classic menu.
       albumMenu: AttachMenu.presentAlbums,
+      albumChoice: _ownsHeader ? _albums : null,
+      press: AttachFileSkin.press,
+      bannerBuilder: (_, banner) => GalleryBanner(banner: banner),
       players: widget.players,
       // A checked photo shows HD while the send options are high quality.
       highQuality: widget.panel.options.value.highQuality,
@@ -1022,11 +1057,13 @@ class _GalleryViewState extends State<GalleryView> {
       cameraSlotBuilder: camera == null || _kinds == null ? null : _cameraSlot,
       onCameraTap: camera == null
           ? null
-          : () => unawaited(_openCaptureSurface()),
+          : () => unawaited(_camera.run(_openCaptureSurface)),
       onCameraLongPress: camera == null || !android
           ? null
-          : () => unawaited(_systemCamera()),
-      onCamera: camera == null ? null : () => unawaited(_systemCamera()),
+          : () => unawaited(_camera.run(_systemCamera)),
+      onCamera: camera == null
+          ? null
+          : () => unawaited(_camera.run(_systemCamera)),
       viewerBottomBuilder: _viewerSlot,
       viewerBottomSlotHoldsKeyboard: true,
       onViewerClosed: _viewerClosed,
@@ -1055,7 +1092,8 @@ class _GalleryViewState extends State<GalleryView> {
         controller: controller,
         onCapture: camera == null || _kinds == null
             ? null
-            : () => unawaited(_openCaptureSurface()),
+            : () => unawaited(_camera.run(_openCaptureSurface)),
+        picture: widget.statePicture,
       ),
       // The bar pinned over the grid's top covers the viewer's flight as it
       // covers the cells (the bars over its bottom come as its padding).
@@ -1069,6 +1107,28 @@ class _GalleryViewState extends State<GalleryView> {
       ),
       null => picker(active: !previewing),
     };
+  }
+}
+
+/// The camera cell without a picture of the camera: no session yet, or the
+/// camera denied. A tap on the cell still leads to the system camera.
+class _CameraPlaceholder extends StatelessWidget {
+  const _CameraPlaceholder();
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ChromeThemeScope.paletteOf(context);
+    return ColoredBox(
+      key: const ValueKey('attach-gallery-camera-placeholder'),
+      color: palette.surfaceDim,
+      child: Center(
+        child: ChromeIcon(
+          ChromeIconId.camera,
+          size: GalleryAccessState.cameraIconSize,
+          color: palette.onSurfaceMuted,
+        ),
+      ),
+    );
   }
 }
 

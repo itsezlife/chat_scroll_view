@@ -17,6 +17,7 @@ export 'src/files/attach_file_skin.dart';
 export 'src/files/files_page.dart';
 export 'src/files/intake_items.dart';
 export 'src/gallery/attach_picker_selection.dart';
+export 'src/gallery/gallery_access_state.dart' show GalleryStatePicture;
 export 'src/gallery/gallery_page.dart';
 export 'src/header/attach_selection_header.dart';
 export 'src/header/attach_selection_header_view.dart';

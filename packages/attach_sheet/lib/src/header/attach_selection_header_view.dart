@@ -176,10 +176,11 @@ class _AttachSelectionHeaderState extends State<AttachSelectionHeader>
         });
   }
 
-  void _tap() {
-    if (!_style.opensFrom(AttachPreviewEntry.header)) return;
-    _header.togglePreview();
-  }
+  bool get _leadsToPreview =>
+      _style.opensFrom(AttachPreviewEntry.header) &&
+      (_header.value.canOpenPreview || _header.value.previewing);
+
+  void _tap() => _header.togglePreview();
 
   @override
   void dispose() {
@@ -255,10 +256,13 @@ class _AttachSelectionHeaderState extends State<AttachSelectionHeader>
                 height: 22,
                 child: IgnorePointer(
                   ignoring: !live,
-                  child: GestureDetector(
+                  child: ChromeInk(
                     key: const ValueKey('attach-selection-header-tap'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _tap,
+                    color: ChromeButtonInks.pressOf(palette),
+                    hoverColor: ChromeButtonInks.hoverOf(palette),
+                    borderRadius: BorderRadius.circular(8),
+                    // Where a tap leads nowhere, nothing presses.
+                    onTap: _leadsToPreview ? _tap : null,
                     child: Padding(
                       padding: const EdgeInsetsDirectional.only(
                         start: 23,

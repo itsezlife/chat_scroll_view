@@ -70,8 +70,8 @@ rather than its design.
 
 | Area | Decision |
 | --- | --- |
-| Selection | The browser's selection seam is implemented over the open's **attach selection**, as the Gallery page does for the grid. Picks on Files, Gallery and captures stay one ordered set; a tab switch keeps them |
-| Tap with a selection | On `$IOS` any selection, made on any page, makes a tap on a file toggle it; a tap sends at once only while nothing is selected |
+| Selection | The browser's selection seam is implemented over the open's **attach selection**, as the Gallery page does for the grid. Picks on Files, Gallery and captures are one ordered set. The tab bar is hidden while something is selected (both references), so a tab switch is not reachable with a selection; within the Files page its levels, the gallery one included, and the system file picker add to one set |
+| Tap with a selection | On `$IOS` any selection, made on any level, makes a tap on a file toggle it; a tap sends at once only while nothing is selected |
 | Picked elsewhere | A selected file that no recent list shows (a system pick, a file of a folder) is listed at the root in a section of its own, where a tap lets it go |
 | An item's kind | A photo or video picked on the gallery level is an **attach item** of kind file with a library source. Media picked on the Gallery tab stays media. The send option "as files" still turns a whole send; the two do not interfere. An asset has one id, so a selection holds it once and the first pick decides its kind: picked as media on the Gallery tab, it shows as selected on the gallery level and goes as media, and the reverse |
 | Deliver | When the browser delivers one file (the `$IOS` tap, a single-select open), the page selects it and sends through the panel's send path, so limits, slow mode and the outbox see one route |
@@ -88,7 +88,7 @@ rather than its design.
 | Reference | Here | Why |
 | --- | --- | --- |
 | A system pick is sent at once, without a caption | It joins the attach selection | The panel with the caption and the count is already there; sending a batch blind helps nobody |
-| The file selection is the tab's own and is cleared on a tab switch | One attach selection for every page | ADR 046's rule; a kept selection is strictly more able |
+| The file selection is the tab's own and is cleared on a tab switch | One attach selection for every page | ADR 046's rule. The user meets no difference on a tab switch, since the tabs are hidden while something is selected; one set is what lets the gallery level, the folders and the system pick go in one send |
 | The gallery row closes the sheet and opens another picker | The gallery is a level of the browser | It follows from the one selection, and removes a second caption and a second send button |
 | Android asks for the media permission before the tab opens | No prompt on entry; the gallery level asks | Nothing on the root level needs it |
 | iOS shows placeholders forever for a search with no hits | A no-results state | A defect of the reference |
@@ -107,7 +107,7 @@ rather than its design.
 - **A sub-page stack in the attach sheet.** The browser's levels would then
   exist twice. The page contract stays flat.
 - **A separate selection for files**, as in the reference: it reverses ADR
-  046 and loses picks on a tab switch.
+  046 and splits a send that mixes files and items of the gallery level.
 - **Rename, replace and a caption per file in the confirm box.** They make
   the name an editable fact of an attach item; a decision of their own.
 

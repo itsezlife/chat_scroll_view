@@ -216,6 +216,16 @@ of focus) are its policy's, the stacking of claims is the host's.
 | 8 | Recent files on the Files page | A host source, empty in the example |
 | - | Package split | Library, intake, grid, preparation and camera in mpx (`mpx_library`, `mpx_ui`, `mpx_capture`); the chat keeps `attach_model` and `attach_sheet` |
 
+### Deliberate differences from the reference (maintainer, 2026-12-25)
+
+| Reference | Here | Why |
+| --- | --- | --- |
+| iOS: the close button closes with items selected and asks nothing; only a pan down asks | The close button asks too, as every other dismissal does | A selection is work; one rule for every way out |
+| iOS: the check's touch area is 29 | 45 | A miss opens the viewer in place of selecting |
+| iOS: grey cells while the first page is read | The sheet's spinner while the access is asked for and the albums are read, on both platforms | One waiting state, which scrolls and stands like the other states |
+| A failed library read has no form of its own | The empty state's form with its own words and a retry | An empty gallery would be untrue, a bare spinner endless |
+| The album title and the count text press without feedback | The chrome's ink; none on the photo cells and the camera cell | Every control that leads somewhere shows its press |
+
 ## Why
 
 - The split (container, pages, loaders, ordered selection, pure plan,

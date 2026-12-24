@@ -21,6 +21,8 @@ const _labels = LibraryPickerLabels(
   cameraAlbum: 'Camera',
   favourites: 'Favourites',
   empty: 'No photos yet',
+  failed: 'Could not read the photos',
+  retry: 'Try again',
   deniedTitle: 'Access to media',
   deniedText: 'Allow access to your photos and videos.',
   allowAccess: 'Allow access',

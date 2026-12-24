@@ -213,8 +213,9 @@ void main() {
       expect(tester.widget<LibraryGridCell>(cell(0)).dimmed, isTrue);
       expect(tester.widget<LibraryGridCell>(cell(3)).dimmed, isTrue);
 
-      for (var i = 0; i < 5; i++) {
-        await tapCheck(tester, 0);
+      // Photos of their own: a second tap on one check is no tap here.
+      for (final photo in [0, 1, 2, 4, 5]) {
+        await tapCheck(tester, photo);
       }
       expect(rig.selection.isEmpty, isTrue);
       expect(feedback.denials, [

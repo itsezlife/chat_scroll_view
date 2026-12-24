@@ -59,8 +59,9 @@ abstract final class AttachFileSkin {
     decimalMark: strings.files.decimalMark,
   );
 
-  /// The chrome's ink on a control of the browser or a file row.
-  static Widget press(BuildContext context, FilePress press) {
+  /// The chrome's ink on a control of the browser, a file row or the library
+  /// grid.
+  static Widget press(BuildContext context, MpxPress press) {
     final ink = ChromeInk(
       color: press.color,
       hoverColor: ChromeButtonInks.hoverOf(ChromeThemeScope.paletteOf(context)),
@@ -115,25 +116,6 @@ abstract final class AttachFileSkin {
       noticeGlyph: files.subtitle,
       noticeTitle: files.name,
       noticeText: files.subtitle,
-    );
-  }
-
-  /// The colours of the gallery level: the grid, its access states and its
-  /// album switcher on the browser's own background.
-  static LibraryGridTokens gridTokensOf(BuildContext context) {
-    final palette = ChromeThemeScope.paletteOf(context);
-    final files = ChromeThemeScope.attachOf(context).files;
-    const base = LibraryGridTokens();
-    return LibraryGridTokens(
-      background: files.background,
-      cameraSlotBackground: files.background,
-      checkFill: palette.accent,
-      accent: palette.accent,
-      title: base.title.copyWith(color: files.name),
-      text: base.text.copyWith(color: files.name),
-      secondaryText: base.secondaryText.copyWith(color: files.subtitle),
-      bannerFill: files.card,
-      menuFill: files.card,
     );
   }
 

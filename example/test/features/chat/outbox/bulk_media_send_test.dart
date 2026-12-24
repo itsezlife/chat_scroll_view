@@ -271,6 +271,9 @@ final class _SlowThumbnails implements MediaLibrary {
   ValueListenable<LibraryAccess> get access => _library.access;
 
   @override
+  bool get canPrompt => false;
+
+  @override
   Future<LibraryAccess> requestAccess() => _library.requestAccess();
 
   @override

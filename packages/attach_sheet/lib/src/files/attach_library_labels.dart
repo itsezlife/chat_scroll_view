@@ -24,6 +24,8 @@ abstract final class AttachLibraryLabels {
         cameraAlbum: strings.albumCamera,
         favourites: strings.albumFavourites,
         empty: strings.libraryEmpty,
+        failed: strings.libraryFailed,
+        retry: strings.libraryRetry,
         deniedTitle: strings.libraryDeniedTitle,
         deniedText: strings.libraryNoAccess,
         allowAccess: strings.libraryAllowAccess,

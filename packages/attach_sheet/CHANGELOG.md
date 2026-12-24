@@ -6,6 +6,47 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (every state of the gallery)
+
+- Every state without a grid, on the Gallery page and on the Files page's
+  gallery level, scrolls with the sheet and stands in what the sheet shows,
+  clear of the pinned header and the bar: the access being asked for and the
+  albums being read (a spinner), a failed read (its own words and a retry; it
+  used to spin for ever), media not allowed, no access, an empty album.
+  `AttachDeniedPage` does the same.
+- The banners over the grid (some items allowed, the camera denied) are drawn
+  with the chrome's type, colours and ink, scroll with the grid, and the
+  "Manage" menu is the sheet's own.
+- A burst of taps is one request on every button of a state or banner, on the
+  camera cell and on a picture of the selected-items preview. The camera
+  opens once, whichever way it is asked for.
+- A swipe over the grid past the cap reports the refusal once, not for every
+  cell; on iOS a double tap on a check is one tap.
+- On Android "Allow access" asks again after a first refusal, and leads to the
+  settings only once the system would not ask.
+- The camera cell shows the camera icon while there is no picture, or with the
+  camera denied. It was blank.
+- The album switcher leaves the pinned bar with the access, and comes back
+  with it.
+- The overflow button is not there while its menu would be empty (iOS with
+  nothing selected).
+- The library grid takes all its colours and type from the chrome theme: its
+  dark defaults no longer show in a light sheet.
+- The album title and the count text press with the chrome's ink; the count
+  text only where a tap opens the preview.
+
+### Added (state pictures)
+
+- `GalleryStatePicture`: `GalleryPage.create(statePicture:)` and
+  `FilesPage.create(galleryPicture:)` put the host's picture over a state's
+  words; null keeps the package's glyph.
+
+### Changed
+
+- **Breaking:** `AttachFileSkin.gridTokensOf` is gone; both pages take the
+  grid's tokens from one internal skin. `AttachFileSkin.press` takes mpx's
+  renamed `MpxPress`.
+
 ### Fixed (the Gallery page's states)
 
 - The Files page's gallery level shows the same states as the Gallery page

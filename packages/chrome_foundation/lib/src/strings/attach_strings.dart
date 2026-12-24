@@ -45,6 +45,8 @@ final class AttachStrings {
     required this.libraryNoAccess,
     required this.libraryAllowAccess,
     required this.libraryEmpty,
+    required this.libraryFailed,
+    required this.libraryRetry,
     required this.chooseFromGallery,
     required this.chooseFromFiles,
     required this.recentFiles,
@@ -217,6 +219,12 @@ final class AttachStrings {
 
   /// The Gallery page with an empty library.
   final String libraryEmpty;
+
+  /// A library whose albums could not be read.
+  final String libraryFailed;
+
+  /// The button that reads the library again.
+  final String libraryRetry;
 
   /// The Files page row that picks from the gallery as files.
   final String chooseFromGallery;

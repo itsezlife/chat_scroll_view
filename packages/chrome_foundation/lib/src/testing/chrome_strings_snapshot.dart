@@ -238,6 +238,8 @@ abstract final class ChromeStringsSnapshot {
       'attach.libraryNoAccess': attach.libraryNoAccess,
       'attach.libraryAllowAccess': attach.libraryAllowAccess,
       'attach.libraryEmpty': attach.libraryEmpty,
+      'attach.libraryFailed': attach.libraryFailed,
+      'attach.libraryRetry': attach.libraryRetry,
       'attach.chooseFromGallery': attach.chooseFromGallery,
       'attach.chooseFromFiles': attach.chooseFromFiles,
       'attach.recentFiles': attach.recentFiles,

@@ -4,9 +4,11 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/files/attach_file_selection.dart';
 import 'package:attach_sheet/src/files/attach_file_skin.dart';
 import 'package:attach_sheet/src/files/attach_library_labels.dart';
+import 'package:attach_sheet/src/files/attach_library_skin.dart';
 import 'package:attach_sheet/src/files/files_session.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
 import 'package:attach_sheet/src/gallery/gallery_access_state.dart';
+import 'package:attach_sheet/src/gallery/gallery_banner.dart';
 import 'package:attach_sheet/src/limits/attach_denied_page.dart';
 import 'package:attach_sheet/src/limits/attach_op.dart';
 import 'package:attach_sheet/src/page/attach_page.dart';
@@ -49,7 +51,8 @@ abstract final class FilesPage {
   ///
   /// [actions] are the host's rows after the roots and [thumbnailOf] a file's
   /// picture. [noticePicture] puts the host's picture over the words of an
-  /// empty state, and [notice] replaces the whole state. [onOpenSettings]
+  /// empty state, and [notice] replaces the whole state; [galleryPicture] does
+  /// the first for the states of the gallery level. [onOpenSettings]
   /// leads to the system's settings from a root whose access was refused.
   /// [opens] says whether a picked file can be read; one that cannot is
   /// refused as unreadable.
@@ -66,6 +69,7 @@ abstract final class FilesPage {
     MediaKey? Function(IntakeFile file)? thumbnailOf,
     FilesNoticePicture? noticePicture,
     FilesNoticeBuilder? notice,
+    GalleryStatePicture? galleryPicture,
     VoidCallback? onOpenSettings,
     FileOpens opens = AttachFileSelection.opensOnDevice,
   }) {
@@ -91,6 +95,7 @@ abstract final class FilesPage {
         thumbnailOf: thumbnailOf,
         noticePicture: noticePicture,
         notice: notice,
+        galleryPicture: galleryPicture,
         onOpenSettings: onOpenSettings,
       ),
     );
@@ -106,6 +111,7 @@ class _FilesView extends StatefulWidget {
     required this.thumbnailOf,
     required this.noticePicture,
     required this.notice,
+    required this.galleryPicture,
     required this.onOpenSettings,
   });
 
@@ -116,6 +122,7 @@ class _FilesView extends StatefulWidget {
   final MediaKey? Function(IntakeFile file)? thumbnailOf;
   final FilesNoticePicture? noticePicture;
   final FilesNoticeBuilder? notice;
+  final GalleryStatePicture? galleryPicture;
   final VoidCallback? onOpenSettings;
 
   @override
@@ -255,7 +262,10 @@ class _FilesViewState extends State<_FilesView> {
         library: library,
         labels: AttachLibraryLabels.gridOf(strings),
         stateLabels: AttachLibraryLabels.statesOf(strings),
-        tokens: AttachFileSkin.gridTokensOf(context),
+        tokens: AttachLibrarySkin.tokensOf(
+          context,
+          background: ChromeThemeScope.attachOf(context).files.background,
+        ),
         albumMenu: AttachMenu.presentAlbums,
       ),
       null => null,
@@ -348,7 +358,10 @@ class _FilesViewState extends State<_FilesView> {
                 status: status,
                 grid: _browser.policy.grid,
                 controller: _gridScroll(context),
+                picture: widget.galleryPicture,
               ),
+              bannerBuilder: (_, banner) => GalleryBanner(banner: banner),
+              press: AttachFileSkin.press,
             ),
           ),
         null => const SizedBox.expand(),

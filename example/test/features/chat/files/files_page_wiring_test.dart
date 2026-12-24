@@ -28,6 +28,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart' show MediaKey;
+import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
 import '../../../support/test_dependencies.dart';
@@ -229,6 +230,35 @@ void main() {
     expect(find.text(words.text), findsOneWidget);
     expectChromeText(tester, within: find.byType(FileBrowserList));
   }, variant: platforms);
+
+  testWidgets('of the states of the gallery, those with nothing to show have '
+      'the sticker', (tester) async {
+    await tester.pumpWidget(const SizedBox());
+    final context = tester.element(find.byType(SizedBox));
+    const access = LibraryAccess.full;
+    for (final (status, sticker) in [
+      (LibraryPickerStatus.denied(ask: () async {}), true),
+      (const LibraryPickerStatus.restricted(), true),
+      (const LibraryPickerStatus.empty(access: access), true),
+      (
+        LibraryPickerStatus.failed(
+          access: access,
+          error: 'no',
+          retry: () async {},
+        ),
+        false,
+      ),
+      (const LibraryPickerStatus.notAllowed(access: access), false),
+      (const LibraryPickerStatus.loading(access: access), false),
+      (const LibraryPickerStatus.undetermined(), false),
+    ]) {
+      expect(
+        FilesNoticeSticker.ofGallery(context, status),
+        sticker ? isA<FilesNoticeSticker>() : isNull,
+        reason: '$status',
+      );
+    }
+  });
 
   testWidgets("a search without a match is the demo's sticker", (tester) async {
     final rig = await _Rig.open(tester, ['notes.txt']);

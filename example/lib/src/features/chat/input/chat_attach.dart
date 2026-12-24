@@ -347,6 +347,7 @@ final class ChatAttach extends AttachSheetHost {
               icon: const Icon(Icons.photo_library_outlined),
               players: dependencies.deviceLibrary.players,
               viewerTitle: chatTitle,
+              statePicture: FilesNoticeSticker.ofGallery,
               camera: GalleryCamera(
                 sessions: const PlatformCameraSessions(),
                 outputDirectory: directory,
@@ -377,6 +378,7 @@ final class ChatAttach extends AttachSheetHost {
             // A sent one as it was sent, any other image from its file.
             thumbnailOf: (file) => sent.pictureOf(file) ?? pictures.of(file),
             noticePicture: FilesNoticeSticker.of,
+            galleryPicture: FilesNoticeSticker.ofGallery,
             onOpenSettings: switch (library) {
               final library? => () => unawaited(library.openSettings()),
               null => null,

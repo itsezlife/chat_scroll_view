@@ -668,8 +668,21 @@ class AttachOverflowButton extends StatelessWidget {
   /// The panel's state.
   final AttachSendController controller;
 
+  // Without an entry there is no button: its menu would open with nothing in
+  // it.
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([
+      ListenableBridge(controller.selection.changes),
+      controller.options,
+      controller.caption.text,
+    ]),
+    builder: (context, _) => controller.overflow.isEmpty
+        ? const SizedBox.shrink()
+        : _button(context),
+  );
+
+  Widget _button(BuildContext context) {
     final strings = ChromeStringsScope.attachOf(context);
     final palette = ChromeThemeScope.paletteOf(context);
     return Semantics(
