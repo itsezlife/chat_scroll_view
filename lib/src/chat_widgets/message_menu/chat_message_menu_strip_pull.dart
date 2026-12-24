@@ -25,9 +25,11 @@ final class ChatMessageMenuStripPull {
     this.back = const Duration(milliseconds: 150),
     this.backCurve = Curves.easeInOutSine,
     this.slotShift = 46,
-    this.nextReach = 32,
+    this.slotRoom = 18,
+    this.nextReach = 34,
+    this.nextInset = 8,
+    this.nextRoom = 20,
     this.growth = 6,
-    this.endInset = 2,
   });
 
   /// How far the strip is pulled to 1.
@@ -54,15 +56,23 @@ final class ChatMessageMenuStripPull {
   /// How far a slot at the strip's end moves at 1.
   final double slotShift;
 
-  /// From the last slot's start to the next reaction's picture, and how far
-  /// that moves at 1 at the strip's end.
+  /// How far before the strip's end a slot that moves the whole [slotShift]
+  /// starts.
+  final double slotRoom;
+
+  /// How far along from the last slot the next reaction comes from, and how
+  /// far it moves at 1 at the strip's end.
   final double nextReach;
+
+  /// How much nearer to the start than that its slot is.
+  final double nextInset;
+
+  /// How far before the strip's end a next reaction that moves the whole
+  /// [nextReach] comes from.
+  final double nextRoom;
 
   /// How much the strip grows above, and below, at 1.
   final double growth;
-
-  /// How far before the strip's end what moves the whole way is.
-  final double endInset;
 
   /// The pull after the finger went [delta] towards the strip's start.
   double after(double pull, double delta) {
@@ -79,13 +89,13 @@ final class ChatMessageMenuStripPull {
 
   /// How far to the start the slot [start] along a strip [width] wide is.
   double shiftOf(double start, {required double width, required double pull}) =>
-      _part(start, width) * pull * slotShift;
+      _part(start, width - slotRoom) * pull * slotShift;
 
-  /// Where the next reaction's picture starts, the last slot being at [last]
-  /// at rest.
+  /// Where the next reaction's slot starts, the last slot being at [last] at
+  /// rest.
   double nextStart(double last, {required double width, required double pull}) {
-    final start = last + nextReach;
-    return start - _part(start, width) * pull * nextReach;
+    final from = last + nextReach;
+    return from - _part(from, width - nextRoom) * pull * nextReach - nextInset;
   }
 
   /// The size of the next reaction, as a part of its own.
@@ -94,8 +104,9 @@ final class ChatMessageMenuStripPull {
   /// How much the strip has grown above, and below.
   double grownBy(double pull) => pull * growth;
 
-  double _part(double start, double width) =>
-      width <= endInset ? 0 : (start / (width - endInset)).clamp(0.0, 1.0);
+  // How far along [way] a start is.
+  double _part(double start, double way) =>
+      way <= 0 ? 0 : (start / way).clamp(0.0, 1.0);
 
   @override
   bool operator ==(Object other) =>
@@ -108,9 +119,11 @@ final class ChatMessageMenuStripPull {
       other.back == back &&
       other.backCurve == backCurve &&
       other.slotShift == slotShift &&
+      other.slotRoom == slotRoom &&
       other.nextReach == nextReach &&
-      other.growth == growth &&
-      other.endInset == endInset;
+      other.nextInset == nextInset &&
+      other.nextRoom == nextRoom &&
+      other.growth == growth;
 
   @override
   int get hashCode => Object.hash(
@@ -122,8 +135,10 @@ final class ChatMessageMenuStripPull {
     back,
     backCurve,
     slotShift,
+    slotRoom,
     nextReach,
+    nextInset,
+    nextRoom,
     growth,
-    endInset,
   );
 }
