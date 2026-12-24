@@ -5,19 +5,92 @@ import 'package:attach_sheet/src/sheet/attach_sheet.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:mpx_ui/mpx_ui.dart';
 
-/// The Gallery page while the device library cannot be read: denied (a
-/// title, a line of text, the access button and the camera button) or
-/// restricted by the system (the host's text alone); or while the album
-/// holds nothing (the text, under the camera tile).
+/// The state a library picker shows in place of its grid ([status]), drawn as
+/// a [GalleryAccessState]: the one look and the one behaviour of these states
+/// on the Gallery page and on the Files page's gallery level.
+///
+/// It scrolls on [controller], the one the grid of that place would.
+@internal
+class GalleryStatusView extends StatelessWidget {
+  /// Draws [status] in the platform form of [grid].
+  const GalleryStatusView({
+    required this.status,
+    required this.grid,
+    required this.controller,
+    this.onCapture,
+    super.key,
+  });
+
+  /// What the picker says.
+  final LibraryPickerStatus status;
+
+  /// The grid's platform form; where the access button leads and where the
+  /// camera stands follow it.
+  final LibraryGridPolicy grid;
+
+  /// The scroll controller of the place, sharing the sheet's drag.
+  final ScrollController controller;
+
+  /// Opens the place's own camera, from the tile of an empty album; null
+  /// where the grid has no camera cell.
+  final VoidCallback? onCapture;
+
+  @override
+  Widget build(BuildContext context) {
+    final strings = ChromeStringsScope.attachOf(context);
+    final android = grid == LibraryGridPolicy.$Android;
+    return switch (status) {
+      LibraryPickerDenied(:final ask, :final onCamera) =>
+        GalleryAccessState.denied(
+          key: const ValueKey('attach-gallery-denied-access'),
+          title: strings.libraryDeniedTitle,
+          text: strings.libraryNoAccess,
+          access: android
+              ? strings.libraryAllowAccess
+              : strings.libraryOpenSettings,
+          onAccess: ask,
+          camera: strings.libraryCamera,
+          onCamera: onCamera,
+          cameraTile: !android,
+          controller: controller,
+        ),
+      LibraryPickerRestricted() => GalleryAccessState.message(
+        key: const ValueKey('attach-gallery-restricted-access'),
+        text: strings.libraryRestricted,
+        controller: controller,
+      ),
+      LibraryPickerNotAllowed() => GalleryAccessState.message(
+        key: const ValueKey('attach-gallery-not-allowed'),
+        text: strings.mediaNotAllowed,
+        controller: controller,
+      ),
+      LibraryPickerEmpty() => GalleryAccessState.empty(
+        key: const ValueKey('attach-gallery-empty'),
+        text: strings.libraryEmpty,
+        camera: strings.libraryCamera,
+        onCamera: onCapture,
+        controller: controller,
+      ),
+    };
+  }
+}
+
+/// A library grid's place while there is no grid: access denied (a title, a
+/// line of text, the access button and the camera button), a [text] alone
+/// (access restricted by the system, media the host does not allow), or an
+/// album that holds nothing (the text, under the camera tile).
 ///
 /// The content stands at the page's top, where the sheet at rest shows it,
 /// never centred in the page's full height (the sheet lays the page out at
 /// its full height and only moves it). The empty album's text stands
-/// centred in the part the sheet at rest shows, above the bar. It scrolls on [controller] (the
-/// page's) with the bar's height as its bottom room, so a drag on it moves
-/// the sheet as a drag on the grid does (raise, pull down, close), and
-/// content taller than the sheet shows scrolls up clear of the bar.
+/// centred in the part the sheet at rest shows, above the bar.
+///
+/// It scrolls on [controller] (the grid's) with the bar's height as its
+/// bottom room, so a drag on it moves the sheet as a drag on the grid does
+/// (raise, pull down, close), and content taller than the sheet shows
+/// scrolls up clear of the bar. A burst of taps on its buttons is one tap.
 @internal
 class GalleryAccessState extends StatefulWidget {
   /// The denied state: [title] over [text], the access button [access]
@@ -36,8 +109,8 @@ class GalleryAccessState extends StatefulWidget {
     super.key,
   }) : centred = false;
 
-  /// The restricted state: [text] alone.
-  const GalleryAccessState.restricted({
+  /// A state nothing can be done about here: [text] alone.
+  const GalleryAccessState.message({
     required this.text,
     this.controller,
     super.key,
@@ -64,10 +137,10 @@ class GalleryAccessState extends StatefulWidget {
        cameraTile = true,
        centred = true;
 
-  /// The title; null in the restricted state.
+  /// The title; null where [text] stands alone.
   final String? title;
 
-  /// The line under the title, or the restricted state's text.
+  /// The line under the title, or the state's only words.
   final String text;
 
   /// The access button's label; null without the button.
@@ -126,19 +199,40 @@ class _GalleryAccessStateState extends State<GalleryAccessState> {
   // The camera tile's height with the room under it.
   static const double _tileExtent = GalleryAccessState.tileSize + 24;
 
-  // A request in flight: further taps on the access button do nothing
-  // until it is answered.
+  // A request in flight: further taps on the buttons do nothing until it is
+  // answered.
   bool _asking = false;
+
+  // Runs for a while after a tap taken: the settings and the camera come up
+  // some time after the tap that opens them, and a request for them is
+  // answered before they do.
+  Timer? _$guard;
+
+  bool _accept() {
+    if (_asking || _$guard != null) return false;
+    _$guard = Timer(ChromeTapTiming.repeatGuard, () => _$guard = null);
+    return true;
+  }
 
   Future<void> _ask() async {
     final ask = widget.onAccess;
-    if (ask == null || _asking) return;
+    if (ask == null || !_accept()) return;
     _asking = true;
     try {
       await ask();
     } finally {
       _asking = false;
     }
+  }
+
+  void _openCamera() {
+    if (_accept()) widget.onCamera?.call();
+  }
+
+  @override
+  void dispose() {
+    _$guard?.cancel();
+    super.dispose();
   }
 
   @override
@@ -170,7 +264,7 @@ class _GalleryAccessStateState extends State<GalleryAccessState> {
       if (camera != null && !widget.cameraTile)
         ChromePillButton(
           key: const ValueKey('attach-gallery-open-camera'),
-          onPressed: camera,
+          onPressed: _openCamera,
           padding: GalleryAccessState.buttonPadding,
           height: GalleryAccessState.buttonHeight,
           child: Row(
@@ -276,7 +370,7 @@ class _GalleryAccessStateState extends State<GalleryAccessState> {
                   color: ChromeButtonInks.pressOf(palette),
                   hoverColor: ChromeButtonInks.hoverOf(palette),
                   borderRadius: BorderRadius.circular(8),
-                  onTap: camera,
+                  onTap: _openCamera,
                   child: Container(
                     width: GalleryAccessState.tileSize,
                     height: GalleryAccessState.tileSize,

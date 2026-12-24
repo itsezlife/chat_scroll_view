@@ -8,6 +8,14 @@ package is pre-1.0.
 
 ### Fixed (the Gallery page's states)
 
+- The Files page's gallery level shows the same states as the Gallery page
+  (denied, restricted, an empty album): they scroll with the sheet, stand
+  where it shows them and press with the chrome's ink. Before, the library
+  picker's own stood in the middle of the level's full height, under the bar.
+- Media the host does not allow says so in the same way.
+- A burst of taps on a state's button, the access button or the camera's, is
+  one tap, also where the request is answered before the settings or the
+  camera come up. The Gallery page opens one camera at a time.
 - An empty album is the Gallery page's own state too, drawn through the
   library picker's `statusBuilder` like the no-access state: its text
   stands centred in what the sheet at rest shows above the tab bar (not in

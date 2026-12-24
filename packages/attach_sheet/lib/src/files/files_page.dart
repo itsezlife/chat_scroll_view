@@ -6,6 +6,7 @@ import 'package:attach_sheet/src/files/attach_file_skin.dart';
 import 'package:attach_sheet/src/files/attach_library_labels.dart';
 import 'package:attach_sheet/src/files/files_session.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
+import 'package:attach_sheet/src/gallery/gallery_access_state.dart';
 import 'package:attach_sheet/src/limits/attach_denied_page.dart';
 import 'package:attach_sheet/src/limits/attach_op.dart';
 import 'package:attach_sheet/src/page/attach_page.dart';
@@ -320,6 +321,9 @@ class _FilesViewState extends State<_FilesView> {
     onOpenSettings: widget.onOpenSettings,
   );
 
+  ScrollController _gridScroll(BuildContext context) => _$gridScroll ??=
+      AttachSheetController.of(context).createScrollController();
+
   // Its root is not offered without a library.
   Widget _galleryLevel(BuildContext context, FileBrowserLevel$Gallery level) =>
       switch (_galleryOf(context)) {
@@ -338,9 +342,13 @@ class _FilesViewState extends State<_FilesView> {
               stateLabels: stateLabels,
               tokens: tokens,
               albums: _albums,
-              scrollController: _$gridScroll ??= AttachSheetController.of(
-                context,
-              ).createScrollController(),
+              scrollController: _gridScroll(context),
+              // As the Gallery page shows them, without a camera.
+              statusBuilder: (context, status) => GalleryStatusView(
+                status: status,
+                grid: _browser.policy.grid,
+                controller: _gridScroll(context),
+              ),
             ),
           ),
         null => const SizedBox.expand(),

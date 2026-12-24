@@ -27,7 +27,6 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' show RichText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' show Theme;
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:mpx_capture/mpx_capture.dart';
@@ -355,7 +354,6 @@ class _GalleryViewState extends State<GalleryView> {
   @override
   void initState() {
     super.initState();
-    widget.library.access.addListener(_accessChanged);
     widget.panel.hostSelectionPreview(present: true);
     if (widget.camera case final camera? when _kinds != null) {
       unawaited(_openCamera(camera));
@@ -386,27 +384,8 @@ class _GalleryViewState extends State<GalleryView> {
     }
   }
 
-  // The library's access, as the page last drew it.
-  late LibraryAccess _access = widget.library.access.value;
-
-  // Access moves on the platform's answer, which may come while the
-  // picker builds (its first show asks): the page follows after the frame.
-  void _accessChanged() {
-    void follow() {
-      if (mounted) setState(() => _access = widget.library.access.value);
-    }
-
-    if (SchedulerBinding.instance.schedulerPhase ==
-        SchedulerPhase.persistentCallbacks) {
-      SchedulerBinding.instance.addPostFrameCallback((_) => follow());
-    } else {
-      follow();
-    }
-  }
-
   @override
   void dispose() {
-    widget.library.access.removeListener(_accessChanged);
     _$previewController?.dispose();
     _$switcher.dispose();
     _restFocus.dispose();
@@ -466,15 +445,25 @@ class _GalleryViewState extends State<GalleryView> {
     }
   }
 
+  // The system camera is up, or on its way: one at a time.
+  bool _systemCameraOpen = false;
+
   Future<void> _systemCamera() async {
     final intake = widget.camera?.systemCamera;
     final kinds = _kinds;
     if (intake == null || kinds == null || !intake.canCaptureWithSystemCamera) {
       return;
     }
-    final file = await intake.captureWithSystemCamera(
-      kinds.photos ? IntakeCaptureKind.photo : IntakeCaptureKind.video,
-    );
+    if (_systemCameraOpen) return;
+    _systemCameraOpen = true;
+    final IntakeFile? file;
+    try {
+      file = await intake.captureWithSystemCamera(
+        kinds.photos ? IntakeCaptureKind.photo : IntakeCaptureKind.video,
+      );
+    } finally {
+      _systemCameraOpen = false;
+    }
     if (file == null || !mounted) return;
     final item = _$intake.itemOf(file, asMedia: true);
     _captured(
@@ -491,7 +480,7 @@ class _GalleryViewState extends State<GalleryView> {
     final camera = widget.camera;
     final session = _$session;
     final kinds = _kinds;
-    if (camera == null || kinds == null) return;
+    if (camera == null || kinds == null || _surfaceOpen) return;
     if (session == null || !session.value.value.isAvailable) {
       return _systemCamera();
     }
@@ -1029,7 +1018,6 @@ class _GalleryViewState extends State<GalleryView> {
       onRemoved: _$picker.remove,
       decorationBuilder: _cellMark,
       mediaAllowed: _mediaAllowed,
-      notAllowedText: strings.mediaNotAllowed,
       cameraDenied: _cameraDenied,
       cameraSlotBuilder: camera == null || _kinds == null ? null : _cameraSlot,
       onCameraTap: camera == null
@@ -1059,71 +1047,28 @@ class _GalleryViewState extends State<GalleryView> {
         child: grid,
       ),
       headerBuilder: _header,
-      // An empty album is the page's own state, as a library it cannot
-      // read is: laid out where the sheet at rest shows it, scrolling with
-      // the sheet; the camera tile stands where the grid's camera cell
-      // would.
-      statusBuilder: (context, status) => switch (status) {
-        LibraryPickerEmpty() => GalleryAccessState.empty(
-          key: const ValueKey('attach-gallery-empty'),
-          text: strings.libraryEmpty,
-          camera: strings.libraryCamera,
-          onCamera: camera == null || _kinds == null
-              ? null
-              : () => unawaited(_openCaptureSurface()),
-          controller: controller,
-        ),
-        LibraryPickerDenied() ||
-        LibraryPickerRestricted() ||
-        LibraryPickerNotAllowed() => null,
-      },
+      // Without a grid the page shows its own state, laid out where the sheet
+      // at rest shows it and scrolling with the sheet.
+      statusBuilder: (context, status) => GalleryStatusView(
+        status: status,
+        grid: widget.panel.policy.libraryGrid,
+        controller: controller,
+        onCapture: camera == null || _kinds == null
+            ? null
+            : () => unawaited(_openCaptureSurface()),
+      ),
       // The bar pinned over the grid's top covers the viewer's flight as it
       // covers the cells (the bars over its bottom come as its padding).
       chromeOverGrid: EdgeInsets.only(top: _pinnedOverGrid),
       active: active,
     );
-    Widget shown() => switch (widget.active) {
+    return switch (widget.active) {
       final active? => ValueListenableBuilder<bool>(
         valueListenable: active,
         builder: (context, shown, _) => picker(active: shown && !previewing),
       ),
       null => picker(active: !previewing),
     };
-    // A library the page cannot read shows the page's own state, laid out
-    // where the sheet at rest shows it and scrolling with the sheet; the
-    // picker comes back once access does.
-    return switch (_access) {
-      LibraryAccess.denied when _mediaAllowed => GalleryAccessState.denied(
-        key: const ValueKey('attach-gallery-denied-access'),
-        title: strings.libraryDeniedTitle,
-        text: strings.libraryNoAccess,
-        access: android
-            ? strings.libraryAllowAccess
-            : strings.libraryOpenSettings,
-        onAccess: android ? _requestAccess : widget.library.openSettings,
-        camera: strings.libraryCamera,
-        onCamera: camera == null ? null : () => unawaited(_systemCamera()),
-        cameraTile: !android,
-        controller: controller,
-      ),
-      LibraryAccess.restricted when _mediaAllowed =>
-        GalleryAccessState.restricted(
-          key: const ValueKey('attach-gallery-restricted-access'),
-          text: strings.libraryRestricted,
-          controller: controller,
-        ),
-      _ => shown(),
-    };
-  }
-
-  // The system prompt where the platform still shows it; a library still
-  // denied after it opens the app's settings, where access is granted.
-  Future<void> _requestAccess() async {
-    final library = widget.library;
-    await library.requestAccess();
-    if (library.access.value == LibraryAccess.denied) {
-      await library.openSettings();
-    }
   }
 }
 
