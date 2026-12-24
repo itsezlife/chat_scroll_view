@@ -348,6 +348,18 @@ _Avoid_: Channel, per-chat log for every chat
 What the chat list holds of one chat: title, kind, top message, unread, mention and reaction counts (the server's, never computed on the device), read inbox and outbox marks, marked unread, pinned rank, folder, draft, muted, and a direct chat's **peer** (the other user, whose **user status** its row shows).
 _Avoid_: Dialog, chat list entry, conversation row
 
+**Reaction**:
+What a user answers a message with: a unicode emoji or a custom emoji. Two reactions are the same when they name the same emoji.
+_Avoid_: Like, emoji response, message menu reaction (that is one entry of the menu's strip)
+
+**Message reactions**:
+The whole picture of one message's **reactions** as the server gives it to one user: each reaction with its count in the server's order, which of them are the user's own and in what order they chose them, a few recent reactors, and whether the full list of reactors may be read. It always arrives whole and replaces the one before; what changed is worked out from the two. See [ADR 061](../adr/061-message-reactions.md).
+_Avoid_: Reaction delta, reaction event, an edit of the message
+
+**Effective reactions**:
+What the user sees on a message: its **message reactions** with the user's own pending choice laid over them, counts adjusted. The server's picture is never rewritten to hold a pending choice; once the choice is confirmed or refused the overlay is gone and the server's picture shows through.
+_Avoid_: Optimistic reactions, local reactions, patched snapshot
+
 **Chat order**:
 A **chat summary**'s place in the list: pinned chats first by rank, then by the latest of the top message's and the draft's date (newest first), then by chat id. Computed once per summary.
 _Avoid_: Sort index, last activity sort

@@ -1,0 +1,311 @@
+# ADR 061: Message reactions
+
+What users answer a message with, end to end: the **reaction** and a
+message's **message reactions** as the server gives them (`content_model`),
+the user's pending choice laid over them (**effective reactions**), one tap
+policy with the chat's limits (`chat_capabilities`), the pending choice in
+the action log (`chat_outbox`), and the skin (`chat_ui`): **reaction
+chips**, the **reaction flight**, the picker, the list of reactors and the
+unread reactions control. The message menu's strip stays in the root
+package and holds **reactions** instead of strings.
+
+**Status**: Proposed (2026-12-24, message reactions)  
+**Date**: 2026-12-24  
+**Amends**: [ADR 053](053-account-sync.md) (a new update kind; the
+summary's unread reactions count gets a source),
+[ADR 049](049-chat-capabilities.md) (the reactions group leaves "later
+groups"), [ADR 048](048-outgoing-messages.md) (the reaction action carries a
+typed set; a new action for read reactions),
+[ADR 051](051-local-message-cache.md) (the cached message holds its
+reactions), [ADR 016](016-cross-platform-message-menu.md) (a **message menu
+reaction** is a **reaction**, and choosing one reports its slot's rectangle)  
+**Relates to**: [ADR 059](059-chat-list-next.md) (the reaction badge and
+the counter roll), [ADR 054](054-chrome-menu-family.md) (the reactors page
+and popup), [ADR 020](020-package-topology.md) (no new package, no new
+edge), [ADR 030](030-testing-policy.md) (fakes and contracts),
+[ADR 031](031-localization-accessibility-and-input.md) (words, RTL,
+semantics)
+
+Notes: the reference survey is `.scratch/message-reactions/research-mobile.md`
+(phone clients) and `research-desktop-web.md` (desktop and web clients); the
+spec with every table and number is `.scratch/message-reactions/spec.md`.
+Citations below use the research files' short names (`RLB`, `REO`, `RCL`,
+`MO`, `CA`, `CV`, `CLIA`, `AEE`, `CERW`, `SAED` for the Android client;
+`iRMA`, `iMR`, `iTop`, `iRCN` for the iOS client; `DMR`, `HVR`, `BTN`,
+`SEL`, `FLY`, `HIW` for the desktop client; `ARM`, `RF` for the web client).
+
+## Context
+
+The repo had three loose ends and no model. The message menu had a strip of
+host strings. The example drew a demo row of chips with unverified metrics.
+`ChatSummary.unreadReactions` reached the chat list's heart, fed by a demo
+counter. Nothing said what a reaction on a message is, how a choice is sent
+or how another user's choice arrives.
+
+The four reference clients agree on the wire: the server sends the whole
+picture of a message's reactions, and a client sends its whole chosen set.
+They disagree on nearly everything a user can feel: how a pending choice is
+shown and what a refusal does, which of the user's reactions a new one
+pushes out, whether chips animate at all, what a double press does, how the
+list of reactors opens. The research found no claim that holds on all four.
+So this ADR picks one behaviour per platform family and names each place
+where it leaves its reference.
+
+## Decision
+
+### Rules
+
+1. **Whole picture, never a delta.** The server gives **message reactions**
+   whole, per receiving user (which reactions are theirs differs per user).
+   A new update kind carries it. It is not an edit of the message and sets
+   no "edited" mark. A device sends the user's whole chosen set, not "+1"
+   (every client: `MO:12720-12851`, `iMR:340-373`, `DMR:1507-1520`,
+   `ARM:988-992`).
+2. **The overlay.** The cache holds only what the server said. The user's
+   pending set lives in the action log. **Effective reactions** are the
+   server's picture with the pending set laid over it, counts adjusted, by
+   one pure function (the iOS client's merge, `iRMA:123-169`). A picture
+   that arrives while a choice is pending replaces the server's picture and
+   the overlay is applied again. A confirmed or refused choice removes the
+   overlay, so a refusal needs no revert code.
+3. **Chip order is the client's.** The server's order is kept in the
+   picture and is not the drawn one. Direct chat: the user's own first in
+   the order chosen, then by the place last drawn. Group and channel: count
+   descending, ties by the place last drawn, so a chip keeps its place
+   across updates (`RLB:1593-1622`, `RLB:327-333`).
+4. **One tap policy.** State and trigger give the user's new set or a
+   denial. Chip, strip, picker, double press and the hover control all call
+   it. The user's own limit and the limit of distinct reactions on a
+   message are numbers in the chat's capabilities, defaults 1 and 11
+   (`reactions_user_max_default`, `reactions_uniq_max`; the chat's own
+   limit overrides the second, `MC:919-924`). At the own limit the oldest
+   own reaction goes (`MO:12782-12808`, `iMR:157-164`, `ARM:773-787`).
+5. **At the distinct limit a new reaction is not offered.** The strip and
+   picker then hold only the reactions already on the message
+   (`iTop:47-49`, `RCL:1154`). A trigger that still reaches the policy
+   with a new reaction (a double press) changes nothing.
+6. **What can be a reaction.** An emoji of the host's **reaction set**, or
+   a custom emoji. No other unicode emoji. The picker has no emoji
+   categories (`SAED:3859-3915`, `iCMenu:186`).
+7. **Custom reactions are a capability.** The packages know no account
+   tier. A custom reaction not yet on the message needs the chat's
+   capability; one already on the message may be chosen by anyone
+   (`MO:12720-12851`, `window/section_widget.cpp:617-642` in the desktop
+   client). An item of the chat's own list is always allowed (`CERW:206-209`).
+8. **Animations are roles of content.** A seam answers, for a reaction,
+   optional content keys by role: still, strip appear, strip idle, around
+   effect. A missing role degrades: no around effect gives a swarm of
+   seven copies of the emoji drawn in code (`AEE:73, 223-290`), no strip
+   animation gives the still. With motion off nothing flies and no effect
+   plays, the chip appears (`REO:757-760`).
+9. **Recent reactions live on the device.** A list of their own in the
+   recents store, ordered by frequency then recency. There is no server
+   list of top reactions.
+10. **No polling.** The update log gives each receiver the new picture, and
+    a chat too big for the log gets it in its catch-up. The clients' timer
+    that asks again for visible messages (10 to 20 s) is not ported.
+11. **Double press is the viewport's event, the host's action.** The
+    viewport reports a double press on a message where the platform's rule
+    allows it. A device setting picks react, reply or nothing; defaults are
+    react on phones, reply on desktop and web. A single press waits for the
+    double press window only while the setting has an action that is
+    possible in this chat.
+12. **The flight is a session.** One headless session per chat owns the run
+    from the chosen slot to the chip's picture. The strip reports the
+    slot's rectangle and knows nothing more; chips register where their
+    pictures are; the host joins them. The landing place follows the chip
+    while the chat scrolls. The flight ends when its chip is gone.
+13. **Platform families.** Phones follow the Android client's motion and
+    metrics on both phone platforms. Desktop follows the desktop client.
+    Web picks one of the two by input class and width class, never a third
+    look.
+
+### Layers
+
+```
+host (example)      reaction set and its content, backend adapter, demo log, settings
+                    (quick reaction, double press action), the join of menu, policy,
+                    action log and flight
+chat_ui             ReactionChips (row), ReactionFlight (session + overlay), the swarm,
+                    ReactionPicker, ReactorsList (page, popup), UnreadReactionsControl,
+                    QuickReactionControl (pointer)
+root package        the menu strip over Reaction; the double press event and its
+                    $Mobile / $Desktop rule; ReactionChipLayout (widget-free geometry)
+chat_outbox         ChatAction.reactions (the typed set), ChatAction.readReactions
+chat_capabilities   reactions mode, the two limits, custom reactions, denial reasons
+account_cache_drift the cached message's reactions, one drift step
+chrome_foundation   reaction chip tokens, strings, the unread reactions glyph
+content_model       Reaction, MessageReactions, EffectiveReactions.of, ReactionTap,
+                    ReactionChipOrder, ReactionStripOrder, ReactionSet (seam),
+                    ReactorsSource (seam), UnreadReactionsSource (seam),
+                    SyncUpdate$MessageReactions
+```
+
+`ReactionChipLayout` sits in the root package because the bubble's layout
+needs the row's size before anything is drawn, and `message_media`'s bubble
+composition already reads `reactionsBelow`.
+
+### Domain (`content_model`)
+
+| Type | Shape |
+| --- | --- |
+| `Reaction` | sealed: `emoji(String)`, `custom(ContentKey)`; equal when they name the same emoji |
+| `ReactionCount` | a reaction, its count, the user's chosen order or null |
+| `Reactor` | a user, the reaction, when, whether the user has seen it |
+| `MessageReactions` | counts in the server's order, a few recent reactors, whether the list of reactors may be read |
+| `EffectiveReactions` | `of(server, pending)`: the picture the chips draw |
+| `ReactionTap` | `(effective, trigger, limits, allowed) → the new set or a ReactionDenial` |
+| `ReactionChipOrder` | `(effective, chatKind, lastDrawn) → order` |
+| `ReactionStripOrder` | `(recents, set, chat mode, effective, limits) → reactions and whether the strip expands` |
+
+### Behaviour (state × trigger × family)
+
+Deviations are marked D1 to D9 and explained under the table.
+
+| State | Trigger | Phone | Desktop |
+| --- | --- | --- | --- |
+| Chip not the user's, own count under the limit | press chip | add; effect in place | add; effect in place |
+| Chip not the user's, own count at the limit | press chip | oldest own removed, new added | the same (D1) |
+| Chip the user's | press chip | remove; nothing plays | remove; nothing plays |
+| Chip, reactors readable | long press / secondary click | popup of that reaction's reactors | the same popup |
+| Chip, reactors not readable | long press / secondary click | nothing | nothing |
+| Chip, count abbreviated | hover | n/a | tooltip with the exact count |
+| Reaction not the user's | choose in the strip or picker | add; flight from the slot; the menu closes | add; flight from the slot |
+| Reaction the user's | choose in the strip or picker | remove; the menu closes | remove |
+| Message at the distinct limit | open the menu | strip holds the message's reactions, no expand | the same |
+| Message at the distinct limit, new reaction | double press | nothing (D2) | nothing |
+| Custom reaction, no capability, not on the message | choose in the picker | denial on the menu's own surface | the same |
+| Reactions off, or the user may not react | press a chip not theirs | denial | denial |
+| Setting react, quick reaction allowed | double press | toggle the quick reaction; effect in place | the same |
+| Setting react, quick reaction not allowed here | double press | nothing | nothing |
+| Setting reply | double press | reply | reply (the default) |
+| Pointer rests in a bubble | 300 ms | n/a | the quick reaction control shows |
+| Quick reaction control | press | n/a | toggle; flight from the control |
+| Quick reaction control | pointer stays 25 ms | n/a | grows into a vertical list |
+| Pending choice shown | another picture arrives | overlay applied over it (D3) | the same (D3) |
+| Pending choice shown | the server refuses | the overlay goes, chips show the server's picture (D3) | the same (D3) |
+| Visible message | time passes | nothing asked (D4) | nothing asked (D4) |
+| Unread reaction, chips row comes into view | visibility | read; effect once on the chip | the same |
+| Unread reactions control | press | scroll to the oldest unread (D5) | the same |
+| Unread reactions control | long press / secondary click | menu of one entry, read all | the same |
+| Flight running | the chat scrolls | the landing place follows | the same |
+| Flight or effect running | another reaction anywhere | the running one fades out in 150 ms | one per chip, several at once |
+| Motion off | add a reaction | no flight, no effect | the same (D6) |
+| Fast presses | strip | presses within 300 ms of the first are dropped | the same (D7) |
+| Fast presses | chip | every press is applied; the log sends the last set once | the same |
+| Chips change | any | appear, leave, move and count roll animate | instant (the reference has none) |
+| Right-to-left | layout | the row mirrors, counts stay left-to-right (D8) | the same |
+| Reactors of a message | menu row | a page inside the menu | the same page (D9) |
+
+- **D1.** The desktop client removes the newest own reaction (`DMR:1958-1987`),
+  the other three the oldest. The research could not confirm the desktop
+  order on a real account, and one tap policy is worth more than that one
+  cell.
+- **D2.** The Android client removes the old reaction and then refuses the
+  new one (`MO:12782`, `MO:12820`), which loses the user's reaction. That
+  is a defect, not a rule.
+- **D3.** The Android client lets another picture erase a pending choice
+  and ignores a send error (`MO:4152-4177`, `SMH:4038-4043`). The desktop
+  client drops pictures while it sends and never reverts
+  (`DMR:2184-2187`, `DMR:1524-1526`). The overlay is the iOS client's
+  model and is stricter than both; it is what a user expects.
+- **D4.** Rule 10.
+- **D5.** The Android client scrolls to any locally known unread
+  (`MC:786-846`, no order). The iOS and desktop clients go to the earliest.
+- **D6.** Only the Android client has the switch (`REO:757-760`). One rule
+  for both families.
+- **D7.** The desktop client's only strip guard is 300 ms after show for a
+  secondary button release (`SEL:50`). The phone's guard is applied to both.
+- **D8.** The Android client does not mirror the row (`CMC:13492-13497`).
+  The repo's rule (ADR 031) is that rows mirror.
+- **D9.** The desktop client opens a submenu of people and a separate
+  section with tabs (`WRA:1371`, `history_view_reactions_list.cpp`). One
+  page for both families keeps one component.
+
+### Motion and metrics
+
+The spec holds every value with its citation. The load-bearing ones:
+
+| What | Phone | Desktop |
+| --- | --- | --- |
+| Chip height, gap | 26, 4 (`RLB:351-425`) | 22, 4 (`HVR:356`, `HVR:408`) |
+| Reactor pictures in place of a count | a direct chat always; a group when the message has at most 3 reactions (`RLB:257-284`) | the same rule (`HVR:945-976`) |
+| Count abbreviated | from 1000 (`RLB:908`) | from 10 000 |
+| Chip appear / leave | scale 0.5 ↔ 1 with alpha over the row's 250 ms change (`RLB:467-483`, `CLIA:47-48`) | none |
+| Count roll | 430 ms, changed digits only (`CV:195-258`) | none |
+| Flight | 350 ms, straight, to a 20 picture (`REO:388-391`) | 300 ms, parabola 50 above (`FLY:23`, `FLY:358-394`) |
+| Around effect | 80 square, starts at 70 % of the flight (`REO:472`) | 64, starts on landing (`FLY:139`) |
+| Chip picture hidden during the flight | only when the chip is new and the user's (`RLB:1267`) | a new chip; an existing one is not drawn as chosen until landing (`HVR:485-501`) |
+| Double press window | 220 ms (`GestureDetectorFixDoubleTap.java:28`) | the platform's double click |
+
+### Reactors and unread reactions
+
+- The list of reactors is one paged seam: message, optional reaction,
+  cursor. The menu row opens a page inside the same menu with a way back.
+  Tabs (all, then one per reaction with its count) show only when the
+  message has more than 10 reactions of more than one kind
+  (`CA:32025, 32046-32058`). A long press on a chip opens a separate popup
+  for that reaction with no tabs (`CA:46043`). A row reports "open this
+  user" to the host.
+- A reaction to the user's own message that they have not seen is unread:
+  a mark on the recent reactor in the picture. The chat's count is the
+  server's. A control above the scroll-to-end control shows the count. A
+  message whose chips row comes into view is read, by an action in the
+  log, and its chip plays the around effect once. The action names the
+  messages seen, not a watermark (a newer message seen first must not read
+  an older one's reactions), so the log joins two pending ones by union.
+
+### Backend contract (the example's server)
+
+One function sets the user's set on a message and checks the chat's mode,
+both limits and the custom capability, refusing with a typed reason. The
+picture is built per receiver and written to the update log as its own
+kind. A paged function lists reactors. A function reads reactions of given
+messages, and one reads all of a chat. `unread_reactions` is counted from
+the rows.
+
+## Deferred
+
+- Paid reactions; reactions as tags of the saved chat.
+- The held, enlarged reaction and full-screen effects.
+- The chat administrator's screen for the allowed reactions (the mode is
+  set by seed or the debug sheet).
+- Who has seen a message, in the reactors list.
+- The unread mentions control (the unread reactions control leaves room).
+- Notifications of reactions: the next spec. A sync commit with a new
+  unread reactor is the point it will read; the reactor carries the user,
+  the reaction and the time.
+- The iOS client's own curves and chip metrics.
+- Recents and the quick reaction synced across the account's devices.
+- Chips on service rows; a strip over a selection of several messages.
+
+## Alternatives rejected
+
+- **Deltas** ("this user added this reaction"). Cheaper on the wire, wrong
+  after one missed update, and no reference does it.
+- **Rewriting the picture for a pending choice** (the Android client). A
+  refusal then needs the old picture back, and another user's update in
+  between loses the choice.
+- **Any unicode emoji as a reaction.** Nothing technical forbids it here,
+  but counts then spread over thousands of emoji and the picker has no
+  shape to follow.
+- **A server list of top reactions.** The recents store's frequency order
+  gives the same strip on one device; the seam can be swapped later.
+- **Polling visible messages.** Needed by clients whose update stream does
+  not carry per-user pictures for every chat. Ours does.
+- **Chips as host code.** The row's layout feeds the bubble's size, the
+  flight needs the pictures' places and the transitions need the last
+  drawn order. Three hosts would write that three times.
+- **One motion preset for every platform.** The desktop client has no chip
+  transitions and a different flight. A phone preset on desktop would look
+  foreign there.
+
+## Consequences
+
+- `ChatMessageMenuConfig.reactions` changes type; every host passes
+  **reactions**.
+- The example's demo chips row is removed.
+- The cache's schema takes one step; the group is disposable (ADR 051), so
+  a failed step drops it.
+- Each new surface (reactors page and popup, picker, the control's menu)
+  goes through the chrome's own surfaces with a text root.

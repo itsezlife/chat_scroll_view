@@ -513,8 +513,16 @@ A host-defined row in the message menu. The viewport has no catalog of actions.
 _Avoid_: MessageAction enum, PopupMenuItem, context-menu item
 
 **Message menu reaction**:
-A host-defined emoji in the message menu reaction strip (optional on any **message menu presentation**). Choosing one ends the session the same way an action does. Host may omit the strip on a given presentation without making reactions a separate product.
+One **reaction** (see the Content glossary) in the message menu reaction strip (optional on any **message menu presentation**); which ones and in what order is the host's list. Choosing one ends the session the same way an action does, and reports where on the screen its slot was. Host may omit the strip on a given presentation without making reactions a separate product.
 _Avoid_: Emoji picker, reaction sheet, desktop-only reaction product
+
+**Reaction chip**:
+One **reaction** drawn on a message with its count or its few reactors' pictures, marked when it is the user's own. A message's chips are its **effective reactions**, in an order the client works out (the server's order is not the drawn one).
+_Avoid_: Reaction button, reaction bubble, reaction badge (that is the chat list's heart)
+
+**Reaction flight**:
+One run of a chosen **reaction** from where it was picked to its **reaction chip**: the emoji grows, plays, lands on the chip's picture, with an effect around it. The chip is there from the start with its picture hidden until the landing. A flight with no origin plays in place on the chip. Its landing place follows the chip while the chat scrolls; it ends at once when its chip is gone. See [ADR 061](docs/adr/061-message-reactions.md).
+_Avoid_: Reaction animation (too wide), send animation, fly-in
 
 **Asset cache**:
 The host-created, app-wide cache of paintable assets for document-backed emoji, stickers, and GIFs, provided through a scope and shared with the Panel Catalog Viewport so chat leaves and panel leaves bind the same assets. Defined in the [Content and Assets glossary](docs/content/CONTEXT.md).

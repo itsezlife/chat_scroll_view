@@ -125,6 +125,7 @@ from `packages/` has not landed yet. `scripts/check` enforces the rules.
 | Chrome menu family: one core, glass and classic looks, per-platform motion (supersedes ADR 052) | [ADR 054](docs/adr/054-chrome-menu-family.md)                         |
 | Chat list engine: data source, typed-listener controller, row rules in the root package; `MessagePreview`; skin in `chat_ui` | [ADR 055](docs/adr/055-chat-list-engine.md)                         |
 | Chat list next: swipe actions, archive (row, page, pull), folders as chat filters (`ChatListScope`), counter roll, reaction badge | [ADR 059](docs/adr/059-chat-list-next.md)                         |
+| Message reactions: whole picture and overlay, tap policy and limits, reaction set and roles, chips, flight, picker, reactors, unread reactions | [ADR 061](docs/adr/061-message-reactions.md)                     |
 | Peek: one press-and-hold preview core (policy table, session, card frame, embeddable menu); content preview and chat preview on it | [ADR 056](docs/adr/056-peek.md)                                       |
 | Presence: send actions, user status, own heartbeat, per-platform presets, privacy buckets, group online | [ADR 057](docs/adr/057-presence.md)                                   |
 | Message notifications: notice board projection, sink and push seams, per-platform presets, sealed push wire, settings split, in-app banner | [ADR 058](docs/adr/058-message-notifications.md)                      |
