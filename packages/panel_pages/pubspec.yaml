@@ -30,7 +30,7 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: 748379285aaedfb24ce6522fb8689bd40b93d4bb
+      ref: 6ffa6c2037dc665417351b01429fff147058f26f
   panel_catalog:
     path: ../panel_catalog
   panel_shell:
