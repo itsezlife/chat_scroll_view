@@ -5,7 +5,7 @@ send from. It owns the window (scrim, geometry, open and close, drag, expand,
 collapse, dismiss), the **discard guard** and the keyboard hand-off, each by
 a per-platform policy; the content is a page that scrolls on the sheet's
 scroll controller, so one drag moves the sheet and then scrolls the page.
-On desktop and web the same model goes through the **confirm box**. Depends on `attach_model`, `chat_composer` (the caption field), `chrome_foundation`, `content_model`, `viewport_scroll` (the page's fling the sheet carries) and mpx's `mpx_core`, `mpx_library` (library, file intake, drop), `mpx_ui` (library grid, file browser) and `mpx_capture`.
+On desktop and web the same model goes through the **confirm box**. Depends on `attach_model`, `chat_composer` (the caption field), `chrome_foundation`, `content_model`, `viewport_scroll` (the page's fling the sheet carries) and mpx's `mpx_core`, `mpx_library` (library, file intake, drop), `mpx_ui` (library grid, file browser, file row) and `mpx_capture`.
 
 Decisions: [ADR 046](../../docs/adr/046-media-picker.md).
 
@@ -103,5 +103,6 @@ derived from a chat's value) is compiled in with
 | Overflow | open in external app (nothing selected), send as file(s), without grouping, spoiler, high / standard quality, caption above | send as file(s) (no spoiler), send in HD, without grouping, caption up / down, spoiler |
 | Hidden | schedule with any timer or without the right; caption above without a caption or with a file | same |
 | Confirm box | desktop: 364 wide, previews 308, blocks 10 apart, at most 1280 tall, click outside inert, 200 ms; web: 420 wide, radius 40, previews 384, 30 % overlay, a 48 rise over 0.15 s | |
+| Box file rows | mpx's `FileRow`: badge, name cut in the middle, size, remove; desktop 64 tall with a 44 badge, web 56 with 48 | |
 | Box options | desktop: Group items, Send as documents, Remember (after a change, app-wide); web: More menu (Add, as media / as files, group / ungroup all, spoilers, caption) | |
 | Box keys | Enter sends (not while composing), Escape cancels with the caption, Ctrl / Cmd+O adds; web: a printable key focuses the caption | |

@@ -27,6 +27,17 @@ package is pre-1.0.
 - `AttachMenu.show(byHold:)`: the long-press feedback for a menu a held press
   opened.
 
+### Changed (the confirm box's file rows)
+
+- A file in the confirm box is drawn on mpx's `FileRow`: a badge in the
+  colour of its extension (or the host's picture, for media sent as a
+  document), the name cut in the middle and clear of the remove control, and
+  the size under it. Before, it was a grey tile with an icon and the name
+  alone, cut at its end. `ConfirmBox.show`'s `thumbnail` is no longer asked
+  for a document's or an audio file's picture.
+- `ConfirmBoxStyle.fileRow`: the row's measures, from `fileRowHeight` and
+  `fileThumb`. A larger text scale grows the row.
+
 ### Added (what a page places at the sheet's bottom)
 
 - `AttachPageScope.bottomSlot`: the page's widget over the soft keyboard (or

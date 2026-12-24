@@ -1,5 +1,6 @@
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart';
+import 'package:mpx_ui/mpx_ui.dart' show FileRowStyle;
 
 /// How the confirm box offers the send options.
 enum ConfirmBoxOptions {
@@ -107,10 +108,10 @@ final class ConfirmBoxStyle {
   /// most this many pixels: `min(widthShare * width, cap)`.
   final ({double widthShare, double cap}) singleMediaMaxHeight;
 
-  /// The height of a file or audio row.
+  /// The height of a file or audio row; more under a larger text scale.
   final double fileRowHeight;
 
-  /// The size of a file row's thumbnail.
+  /// The side of a file row's badge.
   final double fileThumb;
 
   /// Whether an item already in the box (same name, size and modified
@@ -122,6 +123,30 @@ final class ConfirmBoxStyle {
 
   /// How many items are analysed at once before the rest stream in.
   final int analysedAtOnce;
+
+  /// The file row at [fileRowHeight] and [fileThumb]: the badge at the row's
+  /// start, and the name over the size, both centred in the height.
+  FileRowStyle get fileRow {
+    const nameLine = 20.0;
+    const sizeLine = 17.0;
+    const gap = 2.0;
+    return FileRowStyle.$Android.copyWith(
+      height: fileRowHeight,
+      badgeExtent: fileThumb,
+      badgeStart: 0,
+      badgeTop: (fileRowHeight - fileThumb) / 2,
+      badgeRadius: 6,
+      textStart: fileThumb + 12,
+      textTop: (fileRowHeight - nameLine - gap - sizeLine) / 2,
+      textGap: gap,
+      nameStyle: const TextStyle(
+        fontSize: 15,
+        fontWeight: FontWeight.w600,
+        height: nameLine / 15,
+      ),
+      subtitleStyle: const TextStyle(fontSize: 13, height: sizeLine / 13),
+    );
+  }
 }
 
 /// How a thumb in a reordering media group moves.
