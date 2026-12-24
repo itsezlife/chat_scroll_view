@@ -47,7 +47,7 @@ void main() {
     Rect message = const Rect.fromLTWH(40, 200, 200, 48),
     ReactionSet? set,
     ValueListenable<double>? keyboard,
-    ReactionPickerLayout? layout,
+    ReactionStyle style = const ReactionStyle(),
   }) => openReactionPicker(
     tester,
     onResult: results.add,
@@ -62,7 +62,7 @@ void main() {
     message: message,
     set: set,
     keyboard: keyboard,
-    layout: layout,
+    style: style,
   );
 
   final viewport = find.byType(PanelCatalogViewport);
@@ -415,13 +415,17 @@ void main() {
     expect(surface(tester), box);
   });
 
-  testWidgets("its measures are the host's to replace", (tester) async {
+  testWidgets("its measures and its strip's are the host's, in the one "
+      'style of the reactions', (tester) async {
     await open(
       tester,
-      layout: const ReactionPickerLayout$Mobile(
-        extent: 280,
-        columns: 7,
-        beforeStrip: 0,
+      style: const ReactionStyle(
+        mobilePicker: ReactionPickerLayout$Mobile(
+          strip: ChatMessageMenuStripLayout$Sheet(slot: Size(36, 44)),
+          extent: 280,
+          columns: 7,
+          beforeStrip: 0,
+        ),
       ),
     );
     final strip = tester
@@ -429,6 +433,7 @@ void main() {
         .session
         .origin
         .strip;
+    expect(strip.height, 44);
     expect(surface(tester).size, const Size(280, 280));
     expect(surface(tester).left, strip.left);
   });

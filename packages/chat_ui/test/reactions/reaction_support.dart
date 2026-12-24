@@ -124,7 +124,7 @@ Future<void> openReactionPicker(
   Rect message = const Rect.fromLTWH(40, 200, 200, 48),
   ReactionSet? set,
   ValueListenable<double>? keyboard,
-  ReactionPickerLayout? layout,
+  ReactionStyle style = const ReactionStyle(),
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -166,6 +166,7 @@ Future<void> openReactionPicker(
               tapGlobal: message.centerRight,
               presentation: presentation,
               reactions: shown,
+              stripLayout: style.stripOf(presentation),
               items: const [
                 ChatMessageMenuItem(id: 'e', label: 'Edit', icon: Icons.edit),
               ],
@@ -180,27 +181,29 @@ Future<void> openReactionPicker(
               ),
               pickerBuilder: (context, session) => Directionality(
                 textDirection: direction,
-                child: ReactionPicker(
-                  session: session,
-                  reactions: shown,
-                  set: set ?? FakeReactionSet(shown),
-                  keyboard: keyboard,
-                  layout: layout,
-                  assets: assets,
-                  flat: flat,
-                  packs: packs,
-                  search: search,
-                  chosen: effective.own.toSet(),
-                  resultOf: (reaction) => ReactionTap.of(
-                    effective: effective,
-                    trigger: ReactionTrigger.pick,
-                    reaction: reaction,
-                    mode: flat
-                        ? ReactionsMode.list(shown)
-                        : const ReactionsMode.all(),
-                    customAvailable: customAvailable,
+                child: ReactionStyleScope(
+                  style: style,
+                  child: ReactionPicker(
+                    session: session,
+                    reactions: shown,
+                    set: set ?? FakeReactionSet(shown),
+                    keyboard: keyboard,
+                    assets: assets,
+                    flat: flat,
+                    packs: packs,
+                    search: search,
+                    chosen: effective.own.toSet(),
+                    resultOf: (reaction) => ReactionTap.of(
+                      effective: effective,
+                      trigger: ReactionTrigger.pick,
+                      reaction: reaction,
+                      mode: flat
+                          ? ReactionsMode.list(shown)
+                          : const ReactionsMode.all(),
+                      customAvailable: customAvailable,
+                    ),
+                    onDenied: onDenied,
                   ),
-                  onDenied: onDenied,
                 ),
               ),
             ).then((result) => onResult?.call(result)),

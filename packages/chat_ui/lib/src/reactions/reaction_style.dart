@@ -1,10 +1,13 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
+        ChatMessageMenuPresentation,
+        ChatMessageMenuStripLayout,
         ReactionChipPolicy,
         ReactionChipPolicy$Desktop,
         ReactionChipPolicy$Mobile;
 import 'package:chat_ui/src/reactions/reaction_activation_motion.dart';
 import 'package:chat_ui/src/reactions/reaction_flight_policy.dart';
+import 'package:chat_ui/src/reactions/reaction_picker_layout.dart';
 import 'package:chat_ui/src/reactions/reactors_popup_style.dart';
 import 'package:flutter/widgets.dart';
 
@@ -22,6 +25,8 @@ final class ReactionStyle {
     this.desktop = const ReactionChipPolicy$Desktop(),
     this.mobileFlight = const ReactionFlightPolicy$Mobile(),
     this.desktopFlight = const ReactionFlightPolicy$Desktop(),
+    this.mobilePicker = const ReactionPickerLayout$Mobile(),
+    this.desktopPicker = const ReactionPickerLayout$Desktop(),
     this.activation = const ReactionActivationMotion.swell(),
     this.reactorsPopup = const ReactorsPopupStyle(),
   });
@@ -37,6 +42,12 @@ final class ReactionStyle {
 
   /// A desktop's flight.
   final ReactionFlightPolicy$Desktop desktopFlight;
+
+  /// A phone's full picker, and the menu's strip it grows from.
+  final ReactionPickerLayout$Mobile mobilePicker;
+
+  /// A desktop's full picker, and the menu's strip it grows from.
+  final ReactionPickerLayout$Desktop desktopPicker;
 
   /// How a chip's picture swells as its reaction is chosen.
   final ReactionActivationMotion activation;
@@ -56,12 +67,26 @@ final class ReactionStyle {
     ReactionChipPolicy$Desktop() => desktopFlight,
   };
 
+  /// The full picker over a menu shown as [presentation].
+  ReactionPickerLayout pickerOf(ChatMessageMenuPresentation presentation) =>
+      switch (presentation) {
+        ChatMessageMenuPresentation.sheet => mobilePicker,
+        ChatMessageMenuPresentation.popup => desktopPicker,
+      };
+
+  /// The strip of a menu shown as [presentation], for its `stripLayout`.
+  ChatMessageMenuStripLayout stripOf(
+    ChatMessageMenuPresentation presentation,
+  ) => pickerOf(presentation).strip;
+
   /// This style with the given parts replaced.
   ReactionStyle copyWith({
     ReactionChipPolicy$Mobile? mobile,
     ReactionChipPolicy$Desktop? desktop,
     ReactionFlightPolicy$Mobile? mobileFlight,
     ReactionFlightPolicy$Desktop? desktopFlight,
+    ReactionPickerLayout$Mobile? mobilePicker,
+    ReactionPickerLayout$Desktop? desktopPicker,
     ReactionActivationMotion? activation,
     ReactorsPopupStyle? reactorsPopup,
   }) => ReactionStyle(
@@ -69,6 +94,8 @@ final class ReactionStyle {
     desktop: desktop ?? this.desktop,
     mobileFlight: mobileFlight ?? this.mobileFlight,
     desktopFlight: desktopFlight ?? this.desktopFlight,
+    mobilePicker: mobilePicker ?? this.mobilePicker,
+    desktopPicker: desktopPicker ?? this.desktopPicker,
     activation: activation ?? this.activation,
     reactorsPopup: reactorsPopup ?? this.reactorsPopup,
   );

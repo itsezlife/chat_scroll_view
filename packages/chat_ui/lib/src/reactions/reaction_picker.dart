@@ -11,6 +11,7 @@ import 'package:chat_ui/src/reactions/reaction_flight.dart';
 import 'package:chat_ui/src/reactions/reaction_picker_layout.dart';
 import 'package:chat_ui/src/reactions/reaction_picker_policy.dart';
 import 'package:chat_ui/src/reactions/reaction_strip_picture.dart';
+import 'package:chat_ui/src/reactions/reaction_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -109,7 +110,7 @@ class ReactionPicker extends StatefulWidget {
   /// its way; null takes the view's insets.
   final ValueListenable<double>? keyboard;
 
-  /// The measures; null for the presentation's own.
+  /// The measures; null for those of the `ReactionStyleScope` above it.
   final ReactionPickerLayout? layout;
 
   /// How long after a press another is dropped.
@@ -121,8 +122,7 @@ class ReactionPicker extends StatefulWidget {
 
 class _ReactionPickerState extends State<ReactionPicker>
     with TickerProviderStateMixin {
-  late final ReactionPickerLayout _layout =
-      widget.layout ?? ReactionPickerLayout.of(widget.session.presentation);
+  late final ReactionPickerLayout _layout;
 
   // Whether there are packs to have tabs. Read once: the picker keeps its
   // place while it is open.
@@ -188,6 +188,9 @@ class _ReactionPickerState extends State<ReactionPicker>
     _still = MediaQuery.disableAnimationsOf(context);
     if (_started) return;
     _started = true;
+    _layout =
+        widget.layout ??
+        ReactionStyleScope.of(context).pickerOf(widget.session.presentation);
     unawaited(_enter());
   }
 

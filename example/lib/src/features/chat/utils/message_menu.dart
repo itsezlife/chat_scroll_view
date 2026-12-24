@@ -20,7 +20,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_po
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_reactors.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_reaction.dart';
-import 'package:chat_ui/chat_ui.dart' show ReactionFlight;
+import 'package:chat_ui/chat_ui.dart' show ReactionFlight, ReactionStyleScope;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIconId, ChromeInputClass;
 import 'package:content_model/content_model.dart'
@@ -848,7 +848,8 @@ final class MessageMenu {
     final presentation = AppPlatformPolicy.current().messageMenuPresentationFor(
       selectPolicy,
     );
-    final stripLayout = ChatMessageMenuStripLayout.of(presentation);
+    final style = ReactionStyleScope.of(context);
+    final stripLayout = style.stripOf(presentation);
     final surfaceBuilder = MessageMenuChrome.surfaceBuilderFor(presentation);
     // The Android menu holds the contains-emoji entry in its own card,
     // under a gap band, and the desktop menu under a separator; elsewhere
@@ -931,6 +932,7 @@ final class MessageMenu {
         strip,
         chosen: chosen,
         flight: reactionFlight,
+        layout: style.pickerOf(presentation),
       ),
       stripLayout: stripLayout,
       reactionBuilder: MessageMenuReaction.slotsOf(

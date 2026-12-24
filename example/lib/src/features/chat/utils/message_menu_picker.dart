@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatMessageMenuPickerBuilder;
-import 'package:chat_ui/chat_ui.dart' show ReactionFlight, ReactionPicker;
+import 'package:chat_ui/chat_ui.dart'
+    show ReactionFlight, ReactionPicker, ReactionPickerLayout;
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show ValueListenable;
@@ -43,12 +44,13 @@ final class MessageMenuPicker {
   final ValueListenable<double>? keyboard;
 
   /// The picker over the message at row [id], whose strip is [strip],
-  /// [chosen] of it the user's own; null for a strip that does not expand.
+  /// [chosen] of it the user's own, measured by [layout]; null for a strip that does not expand.
   ChatMessageMenuPickerBuilder? builderOf(
     int id,
     ReactionStrip strip, {
     required Set<Reaction> chosen,
     required ReactionFlight? flight,
+    required ReactionPickerLayout layout,
   }) => strip.expands
       ? (context, session) => ReactionPicker(
           session: session,
@@ -63,6 +65,7 @@ final class MessageMenuPicker {
           onDenied: onDenied,
           flight: flight,
           keyboard: keyboard,
+          layout: layout,
         )
       : null;
 }
