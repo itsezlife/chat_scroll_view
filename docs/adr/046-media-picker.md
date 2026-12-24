@@ -172,7 +172,7 @@ open from its rights; the package registers Gallery and Files as stock pages.
 | Page | Decision |
 | ---- | -------- |
 | Gallery | Hosts `mpx_ui`'s library grid with `LibraryGridPolicy.forPlatform`. Implements the grid's picker selection seam over the attach selection, so library picks, captures and files share one order; the gate refuses by the attach limits and the policy's cap and raises attach interactions. Fills the camera slot with `mpx_capture`'s session preview; a tap opens the capture surface, a long-press (Android) or an unavailable session opens the system camera through `mpx_library`; captured items join the selection first. Fills the picker-mode viewer's bottom slot with the panel's caption and send button; Send with nothing checked sends the current item. |
-| Files | Rows "Choose from gallery" (the Gallery page in file mode: picks send as files) and "Choose from files" (`mpx_library`'s file dialog, multi-select unless single select); a recent-files section from a host `RecentFilesSource`, which the example leaves empty. |
+| Files | Rows "Choose from gallery" (the Gallery page in file mode: picks send as files) and "Choose from files" (`mpx_library`'s file dialog, multi-select unless single select); a recent-files section from a host `RecentFilesSource`, which the example leaves empty. Amended by [ADR 060](060-file-browser-on-the-files-page.md): the page hosts mpx's file browser. |
 
 ### What stays in the host
 
