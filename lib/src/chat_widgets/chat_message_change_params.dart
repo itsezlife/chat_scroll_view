@@ -234,6 +234,30 @@ class ChatMessageChangeParams {
     );
   }
 
+  // Past any body, on the sides that are not cut.
+  static const double _uncut = 1e5;
+
+  /// What of the body shows at this progress; null for all of it, at rest.
+  ///
+  /// While the text crossfades it is [textClipRect]. While only the bounds
+  /// move (reactions came or went) the body is cut at the painted
+  /// background's bottom alone: a row there is uncovered as the bubble grows.
+  /// While the background is held it is that background.
+  Rect? bodyClipRect(Rect finalRect) => switch (holdPaintedBackground) {
+    final hold? => hold,
+    null when animateMessageText && progress < 1 => textClipRect(finalRect),
+    null when animateBackgroundBounds && progress < 1 => () {
+      final bg = paintedBackground(finalRect);
+      return Rect.fromLTRB(
+        bg.left - _uncut,
+        bg.top - _uncut,
+        bg.right + _uncut,
+        bg.bottom,
+      );
+    }(),
+    null => null,
+  };
+
   /// Copies these params with an updated [progress] (same deltas / flags).
   ChatMessageChangeParams atProgress(double progress) =>
       ChatMessageChangeParams(

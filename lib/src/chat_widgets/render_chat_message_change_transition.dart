@@ -415,13 +415,18 @@ class RenderChatMessageChangeTransition extends RenderBox
     // boundary (the markdown body is one) is composited apart from this
     // canvas, so a canvas `clipRect` or `saveLayer` never reaches it and its
     // old text would show unfaded and unclipped.
-    context.pushClipRect(
-      needsCompositing,
-      offset,
-      _params.textClipRect(finalRect),
-      (context, offset) => _paintBody(context, offset, finalRect),
-      clipBehavior: Clip.antiAlias,
-    );
+    switch (_params.bodyClipRect(finalRect)) {
+      case final clip?:
+        context.pushClipRect(
+          needsCompositing,
+          offset,
+          clip,
+          (context, offset) => _paintBody(context, offset, finalRect),
+          clipBehavior: Clip.antiAlias,
+        );
+      case null:
+        _paintBody(context, offset, finalRect);
+    }
   }
 
   void _paintBody(PaintingContext context, Offset offset, Rect finalRect) {
