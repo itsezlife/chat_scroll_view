@@ -123,6 +123,13 @@ itself.
 | Places a row outside a bubble with `ReactionChipsGeometry` | Has the same size and chip rectangles |
 | Draws a reaction elsewhere (the menu's strip) with `ReactionPicture` | |
 
+`ChatReactions` holds what a message shows and what a choice does:
+
+| The host | The package |
+| --- | --- |
+| Implements `ChatReactionsHost`: the server's reactions, the chat's `ReactionRules`, the log a choice waits in | Lays the pending set over the server's (`effectiveAt`); runs `ReactionTap` and sends the whole set, or tells the denial (`react`) |
+| Says how a choice ended: `taken`, or `refused` with the `ReactionDenial` its server's answer stands for | Keeps a taken set on the message until the server's own picture; shows the server's again after a refusal |
+
 A chosen reaction flies to its chip through the chat's `ReactionFlight`:
 
 | The host | The package |

@@ -68,6 +68,7 @@ import 'presence/presence_strings_wording_test.dart'
     as presence_presence_strings_wording_test;
 import 'presence/send_action_indicator_test.dart'
     as presence_send_action_indicator_test;
+import 'reactions/chat_reactions_test.dart' as reactions_chat_reactions_test;
 import 'reactions/quick_reaction_controller_test.dart'
     as reactions_quick_reaction_controller_test;
 import 'reactions/quick_reaction_layer_test.dart'
@@ -235,6 +236,7 @@ void main() {
     'reactions_reaction_flight_session_test',
     reactions_reaction_flight_session_test.main,
   );
+  group('reactions_chat_reactions_test', reactions_chat_reactions_test.main);
   group('reactions_reaction_chips_test', reactions_reaction_chips_test.main);
   group(
     'reactions_reaction_chips_transition_test',
