@@ -21,7 +21,7 @@ import 'package:mpx_core/mpx_core.dart'
         PreparedKind,
         PreparedMedia;
 import 'package:mpx_core/testing.dart'
-    show FakeAssetProducer, ManualPlaybackTickSource;
+    show FakeAssetProducer, FakeFetcher, ManualPlaybackTickSource;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 
@@ -71,6 +71,8 @@ final class _Rig {
     AttachSelection? selection,
     AttachEditor? editor,
     AttachSheetHost host = const AttachSheetHost(),
+    IntakeItems? items,
+    bool isReplacing = false,
     Widget Function(Widget app)? wrap,
   }) async {
     tester.view
@@ -86,6 +88,8 @@ final class _Rig {
       intake: intake ?? FakeFileIntake(),
       store: store,
       preparation: preparation,
+      items: items,
+      isReplacing: isReplacing,
       initialCaption: caption,
     )..addFiles(files);
     addTearDown(box.dispose);
@@ -146,6 +150,88 @@ void main() {
       rig.box.addFiles([_video('v.mp4')]);
       await tester.pump();
       expect(rig.title, 'Send 4 Files');
+    });
+
+    // What a box says it does with one item: sent, or in a sent one's place.
+    const gif = IntakeFile(
+      source: IntakeSource.path('/g/g.gif'),
+      name: 'g.gif',
+      size: 900,
+      mimeType: 'image/gif',
+    );
+    final table = [
+      (_photo('a.jpg'), false, 'Replace with photo'),
+      (_video('v.mp4'), false, 'Replace with video'),
+      (gif, false, 'Replace with GIF'),
+      (_doc('d.pdf'), false, 'Replace with file'),
+      (_photo('a.jpg'), true, 'Replace with file'),
+    ];
+    for (final (policy, attachPolicy) in const [
+      (AttachSheetPolicy.desktop(), AttachPolicy.desktop()),
+      (AttachSheetPolicy.web(), AttachPolicy.web()),
+    ]) {
+      for (final (file, asFiles, title) in table) {
+        testWidgets('replacing with ${file.name}, as a file: $asFiles, '
+            '${policy.confirmBox!.titles.name}', (tester) async {
+          final rig = await _Rig.open(
+            tester,
+            policy: policy,
+            attachPolicy: attachPolicy,
+            limits: const AttachLimits(singleSelect: true),
+            isReplacing: true,
+            files: [file],
+          );
+          rig.box.asFiles = asFiles;
+          await tester.pump();
+          expect(rig.title, title);
+        });
+      }
+    }
+  });
+
+  group('pictures', () {
+    Future<_Rig> openRouted(WidgetTester tester, List<IntakeFile> files) {
+      final clock = PlaybackClock(ticks: ManualPlaybackTickSource());
+      final scope = AssetCacheScope(
+        producer: FakeAssetProducer(),
+        clock: clock,
+      );
+      addTearDown(() {
+        scope.dispose();
+        clock.dispose();
+      });
+      return _Rig.open(
+        tester,
+        files: files,
+        items: IntakeItems()..route(FakeFetcher()),
+        wrap: (app) => AssetCacheProvider(scope: scope, child: app),
+      );
+    }
+
+    Set<Object?> drawn(WidgetTester tester) => {
+      for (final view in tester.widgetList<AssetView>(find.byType(AssetView)))
+        view.content,
+    };
+
+    testWidgets('a photo and a video are drawn by the pipeline as they were '
+        'picked, alone, in a group and as files; a document has its icon', (
+      tester,
+    ) async {
+      final rig = await openRouted(tester, [_photo('a.jpg')]);
+      final items = rig.box.items;
+      Object keyOf(int i) =>
+          items.pictureOf(rig.box.selection.items.elementAt(i))!.key;
+      expect(drawn(tester), {keyOf(0)});
+      expect(find.byKey(const ValueKey('confirm-box-edited')), findsNothing);
+
+      rig.box.addFiles([_video('b.mp4'), _doc('c.pdf')]);
+      await tester.pump();
+      expect(drawn(tester), {keyOf(0), keyOf(1)});
+      expect(find.byIcon(Icons.insert_drive_file_outlined), findsOneWidget);
+
+      rig.box.asFiles = true;
+      await tester.pump();
+      expect(drawn(tester), {keyOf(0), keyOf(1)});
     });
   });
 

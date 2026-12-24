@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:attach_sheet/attach_sheet.dart' show AttachVideoFiles;
+import 'package:attach_sheet/attach_sheet.dart'
+    show AttachVideoFiles, IntakeItems;
 import 'package:chat_scroll_view_example/src/app/environment_specific/library_players.dart';
 import 'package:chat_scroll_view_example/src/common/capture_media.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -21,6 +22,7 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_player/mpx_player.dart' show PlayerPool;
+import 'package:mpx_transfer/mpx_transfer.dart' show SourceBytes;
 import 'package:mpx_ui/mpx_ui.dart' show EditedFetcher;
 
 /// The asset pipeline of every picture the app draws, and the parts that
@@ -29,7 +31,8 @@ import 'package:mpx_ui/mpx_ui.dart' show EditedFetcher;
 ///
 /// The fetcher is a chain, each link taking its own keys and handing the
 /// rest on: the user's outgoing media, the edited photos, the device library, the camera's
-/// captures, the sent documents, then Giphy, the corpus and the bundle.
+/// captures, the files picked in the confirm box, the sent documents, then
+/// Giphy, the corpus and the bundle.
 abstract final class MediaPipelineSetup {
   /// Composes the pipeline over [decoders] and the stores, and registers
   /// what it makes on [teardowns].
@@ -96,11 +99,14 @@ abstract final class MediaPipelineSetup {
               CaptureMedia.fetcher(
                 store: bytes,
                 client: captureClient,
-                otherwise: sentDocuments.route(
-                  CreatedStickers.fetcher(
-                    edits,
-                    otherwise: _contentFetcher(giphy, corpus, rootBundle),
+                otherwise: deviceLibrary.picked.route(
+                  sentDocuments.route(
+                    CreatedStickers.fetcher(
+                      edits,
+                      otherwise: _contentFetcher(giphy, corpus, rootBundle),
+                    ),
                   ),
+                  readBlob: (handle) => SourceBytes.blob(handle).read(),
                 ),
               ),
             ),
@@ -194,6 +200,9 @@ final class DeviceLibrary {
 
   /// Whether there are [editorPlayers], without making them.
   bool get canEditVideos => $hasLibraryPlayers;
+
+  /// What was picked as files: the confirm box's items and their pictures.
+  final IntakeItems picked = IntakeItems();
 
   /// The videos picked as files that are open in the editor.
   final AttachVideoFiles pickedVideos = AttachVideoFiles();

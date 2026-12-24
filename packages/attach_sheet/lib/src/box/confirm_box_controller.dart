@@ -32,6 +32,7 @@ final class ConfirmBoxController {
     RichText initialCaption = RichText.empty,
     this.store,
     this.preparation,
+    this.isReplacing = false,
     bool? asFiles,
     IntakeItems? items,
     AttachCapabilities? capabilities,
@@ -82,6 +83,10 @@ final class ConfirmBoxController {
 
   /// Prepares a send before the box closes; null to leave it to the host.
   final AttachPreparation? preparation;
+
+  /// Whether what is picked takes the place of an item already sent: the title
+  /// says so. The [selection]'s limits hold the box to one item.
+  final bool isReplacing;
 
   /// The share of a send prepared so far; null while not preparing.
   final ValueNotifier<double?> preparing = ValueNotifier(null);

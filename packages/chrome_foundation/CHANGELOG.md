@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (replacing media)
+
+- `AttachStrings.replacePhoto`, `replaceVideo`, `replaceFile` and `replaceGif`
+  (required): the confirm box's titles while it replaces a sent item.
+
 ### Fixed (box layer)
 
 - A box of a `ChromeBoxLayer` that makes room for the keyboard itself (the

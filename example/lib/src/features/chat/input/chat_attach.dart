@@ -586,7 +586,8 @@ final class ChatAttach extends AttachSheetHost {
 
   late final Future<FileIntake> _$intake = PlatformIntake.fileIntake();
   late final Future<String> _$work = workDirectory();
-  final IntakeItems _$items = IntakeItems();
+  // The app's one: the pipeline draws the box's pictures from it.
+  IntakeItems get _$items => dependencies.deviceLibrary.picked;
   ConfirmBoxController? _$box;
   List<IntakeFile>? _$joining;
   bool _keyboardWasUp = false;
@@ -791,6 +792,7 @@ final class ChatAttach extends AttachSheetHost {
           ? true
           : asFiles,
       items: _$items,
+      isReplacing: replacing != null,
       preparation: _preparation(directory, null),
     )..addFiles(joining);
     boxOpen.value = true;

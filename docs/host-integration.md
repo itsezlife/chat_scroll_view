@@ -1293,6 +1293,10 @@ depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
    folder of the cache; Android, iOS and macOS) a chosen quality is shown.
    Sweep that folder at start: `AttachWorkFiles(folder).sweep()`.
 
+The confirm box of a desktop or the web draws what was picked through the same
+pipeline: one `IntakeItems` for the app, its `route` in the fetcher chain and
+itself in every `ConfirmBoxController`.
+
 A picture edited for the app itself (a profile picture, a wallpaper, a sticker)
 goes through `MediaEditor.open` with its `EditScenario`. Give it a hold of the
 same folder (`AttachEditFiles.hold`), store the result's `stillFile` in a record

@@ -51,6 +51,10 @@ final class AttachStrings {
     required this.sendVideo,
     required this.sendFile,
     required this.sendGif,
+    required this.replacePhoto,
+    required this.replaceVideo,
+    required this.replaceFile,
+    required this.replaceGif,
     required this.groupItems,
     required this.sendAsDocuments,
     required this.remember,
@@ -239,6 +243,18 @@ final class AttachStrings {
 
   /// The confirm box title for one GIF.
   final String sendGif;
+
+  /// The confirm box title for a photo that takes a sent item's place.
+  final String replacePhoto;
+
+  /// The confirm box title for a video that takes a sent item's place.
+  final String replaceVideo;
+
+  /// The confirm box title for a file that takes a sent item's place.
+  final String replaceFile;
+
+  /// The confirm box title for a GIF that takes a sent item's place.
+  final String replaceGif;
 
   /// The confirm box checkbox that groups items.
   final String groupItems;

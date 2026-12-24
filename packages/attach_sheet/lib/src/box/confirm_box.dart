@@ -112,7 +112,8 @@ class ConfirmBoxView extends StatefulWidget {
   /// The host's media group layout; null for a plain thumbnail strip.
   final GroupPreviewBuilder? groupPreview;
 
-  /// The host's item pictures; null for a placeholder by kind.
+  /// The host's item pictures; null for the picked file's own, drawn by the
+  /// asset pipeline (`IntakeItems.route`).
   final ItemThumbnailBuilder? thumbnail;
 
   @override
@@ -233,6 +234,14 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
         !asFiles && items.every((i) => i.effectiveKind == AttachKind.photo);
     final allVideos =
         !asFiles && items.every((i) => i.effectiveKind == AttachKind.video);
+    if (_box.isReplacing && n == 1) {
+      return switch (asFiles ? AttachKind.file : items.single.effectiveKind) {
+        AttachKind.photo => strings.replacePhoto,
+        AttachKind.video => strings.replaceVideo,
+        AttachKind.animation => strings.replaceGif,
+        AttachKind.audio || AttachKind.file => strings.replaceFile,
+      };
+    }
     switch (_style.titles) {
       case ConfirmBoxTitles.selected:
         if (n == 1) {
@@ -623,7 +632,7 @@ class _Blocks extends StatelessWidget {
                 key: ValueKey('confirm-box-single-${item.id}'),
                 width: style.previewWidth,
                 height: cap,
-                child: _thumb(context, thumbnail, item),
+                child: _Thumb(box: box, item: item, builder: thumbnail),
               ),
             ),
           );
@@ -645,57 +654,71 @@ class _Blocks extends StatelessWidget {
   }
 }
 
-Widget _thumb(
-  BuildContext context,
-  ItemThumbnailBuilder? builder,
-  AttachItem item,
-) {
-  if (_editedOf(item) case final picture?) {
-    return _EditedThumb(picture: picture);
-  }
-  if (builder != null) return builder(context, item);
-  final palette = ChromeThemeScope.paletteOf(context);
-  return ColoredBox(
-    color: palette.surfaceDim,
-    child: Center(
-      child: Icon(switch (item.kind) {
-        AttachKind.photo => Icons.image_outlined,
-        AttachKind.video || AttachKind.animation => Icons.movie_outlined,
-        AttachKind.audio => Icons.music_note_outlined,
-        AttachKind.file => Icons.insert_drive_file_outlined,
-      }, color: palette.iconIdle),
-    ),
-  );
-}
+/// The picture of one item: the edit's when it has one, else the host's, else
+/// the picked file's, drawn as every picture of the app is.
+class _Thumb extends StatelessWidget {
+  const _Thumb({required this.box, required this.item, required this.builder});
 
-MediaDescriptor? _editedOf(AttachItem item) =>
-    switch (item.derived?.thumbnailKey) {
-      final text? => switch (MediaKey.tryParse(text)) {
-        final key? => MediaDescriptor(
-          key: key,
-          kind: MediaKind.still,
-          dimensions: switch (item.effectiveDimensions) {
-            final d? => MediaDimensions(d.width, d.height),
-            null => null,
-          },
-        ),
-        null => null,
-      },
-      null => null,
-    };
-
-/// An edited photo as it will be sent, with the mark of an edit: the box
-/// draws it itself, since the host's picture is the source's.
-class _EditedThumb extends StatefulWidget {
-  const _EditedThumb({required this.picture});
-
-  final MediaDescriptor picture;
+  final ConfirmBoxController box;
+  final AttachItem item;
+  final ItemThumbnailBuilder? builder;
 
   @override
-  State<_EditedThumb> createState() => _EditedThumbState();
+  Widget build(BuildContext context) {
+    if (_editedOf(item) case final picture?) {
+      return _Picture(picture: picture, kind: item.kind, isEdited: true);
+    }
+    if (builder case final builder?) return builder(context, item);
+    if (box.items.pictureOf(item) case final picture?) {
+      return _Picture(picture: picture, kind: item.kind);
+    }
+    final palette = ChromeThemeScope.paletteOf(context);
+    return ColoredBox(
+      color: palette.surfaceDim,
+      child: Center(
+        child: Icon(
+          _KindPlaceholder.iconOf(item.kind),
+          color: palette.iconIdle,
+        ),
+      ),
+    );
+  }
+
+  static MediaDescriptor? _editedOf(AttachItem item) =>
+      switch (item.derived?.thumbnailKey) {
+        final text? => switch (MediaKey.tryParse(text)) {
+          final key? => MediaDescriptor(
+            key: key,
+            kind: MediaKind.still,
+            dimensions: switch (item.effectiveDimensions) {
+              final d? => MediaDimensions(d.width, d.height),
+              null => null,
+            },
+          ),
+          null => null,
+        },
+        null => null,
+      };
 }
 
-class _EditedThumbState extends State<_EditedThumb> {
+/// A picture of the pipeline, with the mark of an edit over an edited one; the
+/// icon of its [kind] until it is there, and where it cannot be read.
+class _Picture extends StatefulWidget {
+  const _Picture({
+    required this.picture,
+    required this.kind,
+    this.isEdited = false,
+  });
+
+  final MediaDescriptor picture;
+  final AttachKind kind;
+  final bool isEdited;
+
+  @override
+  State<_Picture> createState() => _PictureState();
+}
+
+class _PictureState extends State<_Picture> {
   void _tell() => AssetCacheProvider.of(context).know(widget.picture);
 
   @override
@@ -705,49 +728,119 @@ class _EditedThumbState extends State<_EditedThumb> {
   }
 
   @override
-  void didUpdateWidget(_EditedThumb oldWidget) {
+  void didUpdateWidget(_Picture oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (oldWidget.picture != widget.picture) _tell();
   }
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    label: ChromeStringsScope.attachOf(context).libraryEdited,
-    child: ColoredBox(
-      color: ChromeThemeScope.paletteOf(context).surfaceDim,
-      child: LayoutBuilder(
-        builder: (context, constraints) => Stack(
-          fit: StackFit.expand,
-          children: [
-            AssetView(
-              content: widget.picture.key,
-              preset: AssetPresets.media(
-                size: constraints.biggest,
-                devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-                profile: const AssetProfile(fit: AssetFit.cover),
-              ),
-            ),
-            const PositionedDirectional(
-              start: 6,
-              bottom: 6,
-              child: DecoratedBox(
-                key: ValueKey('confirm-box-edited'),
-                // Seen on a light photo too.
-                decoration: BoxDecoration(
-                  color: Color(0x73000000),
-                  borderRadius: BorderRadius.all(Radius.circular(9)),
+  Widget build(BuildContext context) {
+    final palette = ChromeThemeScope.paletteOf(context);
+    return Semantics(
+      label: widget.isEdited
+          ? ChromeStringsScope.attachOf(context).libraryEdited
+          : null,
+      child: ColoredBox(
+        color: palette.surfaceDim,
+        child: LayoutBuilder(
+          builder: (context, constraints) => Stack(
+            fit: StackFit.expand,
+            children: [
+              AssetView(
+                content: widget.picture.key,
+                preset: AssetPresets.media(
+                  size: constraints.biggest,
+                  devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+                  profile: const AssetProfile(fit: AssetFit.cover),
                 ),
-                child: Padding(
-                  padding: EdgeInsets.all(3),
-                  child: EditedMark(color: Color(0xFFFFFFFF), size: 12),
-                ),
+                placeholder: _KindPlaceholder(widget.kind),
+                placeholderTint: palette.iconIdle,
               ),
-            ),
-          ],
+              if (widget.isEdited)
+                const PositionedDirectional(
+                  start: 6,
+                  bottom: 6,
+                  child: DecoratedBox(
+                    key: ValueKey('confirm-box-edited'),
+                    // Seen on a light photo too.
+                    decoration: BoxDecoration(
+                      color: Color(0x73000000),
+                      borderRadius: BorderRadius.all(Radius.circular(9)),
+                    ),
+                    child: Padding(
+                      padding: EdgeInsets.all(3),
+                      child: EditedMark(color: Color(0xFFFFFFFF), size: 12),
+                    ),
+                  ),
+                ),
+            ],
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
+}
+
+/// The icon of an item's kind, in the middle of the place of its picture.
+@immutable
+final class _KindPlaceholder extends AssetPaintable {
+  const _KindPlaceholder(this.kind);
+
+  final AttachKind kind;
+
+  static const double _size = 24;
+
+  static IconData iconOf(AttachKind kind) => switch (kind) {
+    AttachKind.photo => Icons.image_outlined,
+    AttachKind.video || AttachKind.animation => Icons.movie_outlined,
+    AttachKind.audio => Icons.music_note_outlined,
+    AttachKind.file => Icons.insert_drive_file_outlined,
+  };
+
+  @override
+  AtlasSprite? get sprite => null;
+
+  @override
+  bool get isAnimated => false;
+
+  @override
+  bool get isHolding => false;
+
+  @override
+  bool restart() => false;
+
+  @override
+  void paint(Canvas canvas, Rect rect, AssetPaintContext context) {
+    final tint = context.tint;
+    if (rect.isEmpty || tint == null) return;
+    final icon = iconOf(kind);
+    final painter = TextPainter(
+      textDirection: TextDirection.ltr,
+      text: TextSpan(
+        text: String.fromCharCode(icon.codePoint),
+        style: TextStyle(
+          inherit: false,
+          color: tint.withValues(alpha: tint.a * context.opacity),
+          fontSize: _size,
+          fontFamily: icon.fontFamily,
+          package: icon.fontPackage,
+        ),
+      ),
+    )..layout();
+    painter
+      ..paint(canvas, rect.center - painter.size.center(Offset.zero))
+      ..dispose();
+  }
+
+  @override
+  void dispose() {}
+
+  @override
+  bool operator ==(Object other) =>
+      other is _KindPlaceholder && other.kind == kind;
+
+  @override
+  int get hashCode => kind.hashCode;
 }
 
 /// A media group without the host's layout: a strip of square thumbs, which
@@ -846,7 +939,7 @@ class _StripState extends State<_Strip> {
         padding: EdgeInsets.all(shrink),
         child: SizedBox.expand(
           key: ValueKey('confirm-box-thumb-${item.id}'),
-          child: _thumb(context, widget.thumbnail, item),
+          child: _Thumb(box: widget.box, item: item, builder: widget.thumbnail),
         ),
       ),
     );
@@ -1090,7 +1183,7 @@ class _FileRow extends StatelessWidget {
               dimension: style.fileThumb,
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(6),
-                child: _thumb(context, thumbnail, item),
+                child: _Thumb(box: box, item: item, builder: thumbnail),
               ),
             ),
             const SizedBox(width: 12),

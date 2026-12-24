@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the confirm box's pictures and titles)
+
+- The confirm box draws the picture of what was picked, photos, GIFs and
+  videos, sent as media or as files: give it an `IntakeItems` whose `route` is
+  in the asset pipeline's fetcher chain. Without one it shows an icon.
+- `ConfirmBoxController.isReplacing`: the title says what takes a sent item's
+  place.
+
 ### Added (a chosen quality is shown)
 
 - `AttachVideoEditing.excerpts` shows a video in the quality the user chooses,
