@@ -21,7 +21,9 @@ import 'package:mpx/testing.dart' show FakeDeviceSignals;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_library/mpx_library.dart' show MediaLibrary, MediaSaver;
 import 'package:mpx_library/testing.dart';
+import 'package:mpx_lottie/mpx_lottie.dart' show LottieEngine;
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
+import 'package:mpx_video_decoder/mpx_video_decoder.dart' show VideoEngine;
 
 /// The environment of a test: nothing on disk, no process policy touched,
 /// and every platform part a stand-in.
@@ -61,6 +63,8 @@ InitializationEnvironment testEnvironment({
   RichClipboard? clipboard,
   LottiePlaybackStarter startLottie = _noLottie,
   VideoPlaybackStarter startVideo = _noVideo,
+  Future<LottieEngine> Function() startLottieEngine = _noEngine,
+  Future<VideoEngine> Function() startVideoEngine = _noEngine,
   String giphyApiKey = '',
   http.Client? giphyHttpClient,
   CorpusStickerPack corpus = CorpusStickerPack.none,
@@ -95,6 +99,8 @@ InitializationEnvironment testEnvironment({
   mediaLibrary: mediaLibrary,
   startLottie: startLottie,
   startVideo: startVideo,
+  startLottieEngine: startLottieEngine,
+  startVideoEngine: startVideoEngine,
   giphyApiKey: giphyApiKey,
   giphyHttpClient: giphyHttpClient,
   corpus: corpus,
@@ -119,6 +125,8 @@ Future<Dependencies> createTestDependencies({
   EmojiAssetLoader? loader,
   LottiePlaybackStarter startLottie = _noLottie,
   VideoPlaybackStarter startVideo = _noVideo,
+  Future<LottieEngine> Function() startLottieEngine = _noEngine,
+  Future<VideoEngine> Function() startVideoEngine = _noEngine,
   String giphyApiKey = '',
   http.Client? giphyHttpClient,
   CorpusStickerPack corpus = CorpusStickerPack.none,
@@ -136,6 +144,8 @@ Future<Dependencies> createTestDependencies({
     loader: loader,
     startLottie: startLottie,
     startVideo: startVideo,
+    startLottieEngine: startLottieEngine,
+    startVideoEngine: startVideoEngine,
     giphyApiKey: giphyApiKey,
     giphyHttpClient: giphyHttpClient,
     corpus: corpus,
@@ -163,6 +173,8 @@ Future<LottiePlayback?> _noLottie({
   String? cacheDirectory,
   IBytesStore? bytesStore,
 }) async => null;
+
+Future<Never> _noEngine() async => throw UnsupportedError('No engine');
 
 Future<VideoPlayback?> _noVideo({
   required PlaybackClock clock,

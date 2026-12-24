@@ -77,6 +77,7 @@ final class AttachEditor {
     this.onRefused,
     this.onUnfinished,
     this.onMotionLost,
+    this.onDisposed,
     EditSkin skin = const EditorSkin(),
     EditSlots slots = const EditSlots(),
     EditPolicy Function(EditPolicy preset)? policy,
@@ -161,6 +162,10 @@ final class AttachEditor {
   /// [open] as it was; the editor is closed by then. The picker's viewer says
   /// so itself.
   void Function(MotionLoss loss)? onMotionLost;
+
+  /// Called once the editor is gone with its surfaces: what the host gave it
+  /// for this open (the text's panel, the content's renderers) may go too.
+  final VoidCallback? onDisposed;
 
   late final PickerEditor Function() _make;
 
@@ -473,6 +478,7 @@ final class AttachEditor {
     picker.dispose();
     _settling?.complete(false);
     _settling = null;
+    onDisposed?.call();
     return _hold.dispose();
   }
 }

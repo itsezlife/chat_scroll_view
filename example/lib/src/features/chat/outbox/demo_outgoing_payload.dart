@@ -257,6 +257,11 @@ final class DemoOutgoingItem {
   ContentDescriptor _describedAs(ContentKey localKey) => ContentDescriptor(
     key: localKey,
     mediaForm: _mediaForm,
+    // A video that is an animation plays without sound, over and over.
+    semanticKind:
+        kind == MediaItemKind.animation && _mediaForm == MediaForm.video
+        ? SemanticKind.gif
+        : SemanticKind.unknown,
     animated: kind == MediaItemKind.animation,
     size: switch ((width, height)) {
       (final w?, final h?) when w > 0 && h > 0 => ContentSize(w, h),

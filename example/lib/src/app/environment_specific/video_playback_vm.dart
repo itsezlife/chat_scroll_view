@@ -34,3 +34,6 @@ Future<VideoPlayback?> $startVideoPlayback({
     _ => null,
   },
 );
+
+/// The VM hook behind [VideoPlayback.startEngine]: decode isolates of its own.
+Future<VideoEngine> $startVideoEngine() => IsolateVideoEngine.spawn();

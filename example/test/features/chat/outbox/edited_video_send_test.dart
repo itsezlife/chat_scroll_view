@@ -30,7 +30,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx/mpx.dart' show MpxStack;
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_capture/testing.dart';
-import 'package:mpx_core/mpx_core.dart' hide MediaKind;
+import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart' hide RecordingDiagnostics;
 import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_transfer/mpx_transfer.dart';
@@ -39,6 +39,8 @@ import 'package:mpx_ui/mpx_ui.dart';
 const _chat = 'c1';
 final _cover = RecipeAssetId('cover.jpg');
 final _overlay = RecipeAssetId('over.png');
+final _loop = RecipeAssetId('loop.frames');
+final _base = RecipeAssetId('base.frames');
 const _video = SourceVideo(
   dimensions: MediaDimensions(1920, 1080),
   duration: Duration(seconds: 20),
@@ -57,6 +59,7 @@ void main() {
   late GeneratedChatDataSource source;
   late ContentFetcher route;
   late DemoSendProgress progress;
+  final known = <MediaKey, MediaDescriptor>{};
   StreamSubscription<void>? watching;
   Transfers? transfers;
   DemoOutbox? demo;
@@ -88,7 +91,10 @@ void main() {
       preparation: AttachMediaPreparation(preparation),
       online: true,
     );
-    media = DemoOutgoingMedia(encodePreview: (bytes) async => bytes);
+    media = DemoOutgoingMedia(
+      know: (descriptor) => known[descriptor.key] = descriptor,
+      encodePreview: (bytes) async => bytes,
+    );
     route = media.route(EditedFetcher(edits()));
     sentFiles = DemoSentFiles(storage);
     media.sentFileOf = sentFiles.whenSent;
@@ -122,7 +128,7 @@ void main() {
       Directory('${root.path}/$name').createSync();
     }
     File(picked()).writeAsStringSync('original');
-    for (final file in [_cover, _overlay]) {
+    for (final file in [_cover, _overlay, _loop, _base]) {
       File(edits().pathOf(file)!).writeAsStringSync(file.value);
     }
     storage = FakeKeyValueStore();
@@ -172,9 +178,63 @@ void main() {
     ),
   );
 
-  OutgoingMessage send(DemoOutboxChat bound, AttachItem item) => bound
+  // A photo with a sticker that moves over it.
+  AttachItem movingPhoto() {
+    const size = MediaDimensions(1280, 960);
+    return AttachItem(
+      id: const AttachItemId('p'),
+      source: AttachSource.file('${root.path}/picked.jpg'),
+      kind: AttachKind.photo,
+      facts: const AttachFacts(name: 'a.jpg', byteSize: 20000000),
+      edits: ItemEdits(
+        recipe: const EditRecipeBytesCodec().encode(
+          EditRecipe(source: const RecipeSource(size)),
+        ),
+        motion: utf8.encode(
+          jsonEncode(
+            const EditMotionCodec().encode(
+              EditMotion(
+                overlays: [
+                  MovingOverlay(
+                    loop: _loop,
+                    period: const Duration(seconds: 2),
+                    frameRate: 30,
+                    center: SourcePoint(100, 100),
+                    size: SourceSize(50, 50),
+                  ),
+                ],
+                picture: MotionPicture(
+                  file: _base,
+                  size: size,
+                  duration: const Duration(seconds: 2),
+                ),
+              ),
+            ),
+          ),
+        ),
+        files: [
+          for (final file in [_cover, _loop, _base]) EditFile(file.value),
+        ],
+      ),
+      derived: DerivedOutput(
+        thumbnailKey: EditedKeys.keyOf(_cover).encoded,
+        kind: AttachKind.animation,
+        dimensions: const AttachDimensions(854, 640),
+        duration: const Duration(seconds: 2),
+        byteSize: 1000,
+        muted: true,
+        animated: true,
+      ),
+    );
+  }
+
+  OutgoingMessage send(
+    DemoOutboxChat bound,
+    AttachItem item, {
+    SendForm form = SendForm.media,
+  }) => bound
       .sendPlanned(
-        [PlannedSend.single(item, form: SendForm.media)],
+        [PlannedSend.single(item, form: form)],
         bodies: [''],
         sources: {
           item.id: PublishSource.prepare(
@@ -377,6 +437,47 @@ void main() {
     final row = server.history(_chat).lastWhere((m) => m.media.isNotEmpty);
     expect(jsonEncode(row.media), contains('animation'));
   });
+
+  test('an animation it makes is a video that plays without sound; a file '
+      'of it is one too', () async {
+    final bound = await boot();
+    for (final item in [edited(muted: true), movingPhoto()]) {
+      final sent = send(bound, item).items.single;
+      final descriptor = known[sent.localKey.mediaKey]!;
+      expect(descriptor.kind, MediaKind.video);
+      expect(descriptor.silentLoop, isTrue);
+      expect(descriptor.thumbnail, isNotNull);
+
+      final file = send(bound, item, form: SendForm.file).items.single;
+      expect(known[file.localKey.mediaKey]!.kind, MediaKind.video);
+    }
+  });
+
+  test(
+    'a photo with something moving shows its still, then plays the video '
+    'made of its own files; closed in the middle, every loop is kept',
+    () async {
+      final key = send(
+        await boot(),
+        movingPhoto(),
+      ).items.single.localKey.mediaKey;
+      expect(
+        (await fetch(key, FetchPart.thumbnail) as FetchedFile).path,
+        edits().pathOf(_cover),
+      );
+      await until(() => transcoder.requests.isNotEmpty);
+      final files = {_cover.value, _loop.value, _base.value};
+      expect(await named(), files);
+      await close();
+
+      await boot();
+      expect(await named(), files);
+      await untilSent();
+      expect(transcoder.requests.last.edits!.motion!.picture!.file, _base);
+      final file = (await fetch(key, FetchPart.content) as FetchedFile).path;
+      expect(file, startsWith('${root.path}/out/'));
+    },
+  );
 
   test('brought by an edit of a sent message, its job makes it too, and its '
       'files are named until the server has it', () async {

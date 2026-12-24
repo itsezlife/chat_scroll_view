@@ -19,6 +19,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.d
 import 'package:chat_scroll_view_example/src/features/chat/edit/attach_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/demo_pictures.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/kept_edits.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/moving_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
@@ -310,6 +311,9 @@ class Dependencies {
   /// What the host knows of a key beyond the bundled packs: the corpus and
   /// the Giphy clips this session listed.
   late final DescribeContent describe;
+
+  /// The chat's moving content frame by frame, for the media editor.
+  late final MovingContentSource movingContent;
 
   /// Every pack by its id, as a content's descriptor names it: the bundled
   /// packs and the local corpus.

@@ -21,6 +21,8 @@ import 'package:glyph_atlas/glyph_atlas.dart'
 import 'package:http/http.dart' as http;
 import 'package:mpx/mpx.dart' show IDeviceSignals;
 import 'package:mpx_library/mpx_library.dart' show FileOpener, MediaLibrary;
+import 'package:mpx_lottie/mpx_lottie.dart' show LottieEngine;
+import 'package:mpx_video_decoder/mpx_video_decoder.dart' show VideoEngine;
 import 'package:rich_clipboard/rich_clipboard.dart' show SystemRichClipboard;
 
 /// Where the baked emoji pages are kept between launches, and the art
@@ -51,6 +53,8 @@ final class InitializationEnvironment {
     this.clipboard = const SystemRichClipboard(),
     this.startLottie = LottiePlayback.start,
     this.startVideo = VideoPlayback.start,
+    this.startLottieEngine = LottiePlayback.startEngine,
+    this.startVideoEngine = VideoPlayback.startEngine,
     this.giphyApiKey = GiphyClient.apiKeyDefine,
     this.giphyHttpClient,
     this.corpus,
@@ -122,6 +126,14 @@ final class InitializationEnvironment {
 
   /// Starts the video decoder; null where there is none.
   final VideoPlaybackStarter startVideo;
+
+  /// Starts the renderer the media editor draws vector animations with; fails
+  /// where there is none, and then they stand still there.
+  final Future<LottieEngine> Function() startLottieEngine;
+
+  /// Starts the decoder the media editor reads videos with, as
+  /// [startLottieEngine].
+  final Future<VideoEngine> Function() startVideoEngine;
 
   /// Turns the GIF page's Giphy source on (see [GiphyClient.apiKeyDefine]);
   /// empty leaves the page with the saved GIFs alone.

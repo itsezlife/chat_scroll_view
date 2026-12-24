@@ -44,6 +44,7 @@ abstract final class MediaPipelineSetup {
   /// needs no content resolver for them. [edits] holds the edited photos.
   static ({
     AssetPipeline pipeline,
+    ContentFetcher fetcher,
     SentDocuments sentDocuments,
     DemoOutgoingMedia outgoingMedia,
   })
@@ -87,31 +88,32 @@ abstract final class MediaPipelineSetup {
     deviceLibrary
       ..captures = bytes
       ..outgoing = outgoingMedia;
-    pipeline = teardowns.own(
-      AssetPipeline(
-        // Giphy first, then the corpus, then the bundle: each takes its own
-        // keys and hands the rest on.
-        fetcher: outgoingMedia.route(
-          _EditedRoute(
-            EditedFetcher(edits),
-            _LibraryRoute(
-              deviceLibrary,
-              CaptureMedia.fetcher(
-                store: bytes,
-                client: captureClient,
-                otherwise: deviceLibrary.picked.route(
-                  sentDocuments.route(
-                    CreatedStickers.fetcher(
-                      edits,
-                      otherwise: _contentFetcher(giphy, corpus, rootBundle),
-                    ),
-                  ),
-                  readBlob: (handle) => SourceBytes.blob(handle).read(),
+    // Giphy first, then the corpus, then the bundle: each takes its own
+    // keys and hands the rest on.
+    final fetcher = outgoingMedia.route(
+      _EditedRoute(
+        EditedFetcher(edits),
+        _LibraryRoute(
+          deviceLibrary,
+          CaptureMedia.fetcher(
+            store: bytes,
+            client: captureClient,
+            otherwise: deviceLibrary.picked.route(
+              sentDocuments.route(
+                CreatedStickers.fetcher(
+                  edits,
+                  otherwise: _contentFetcher(giphy, corpus, rootBundle),
                 ),
               ),
+              readBlob: (handle) => SourceBytes.blob(handle).read(),
             ),
           ),
         ),
+      ),
+    );
+    pipeline = teardowns.own(
+      AssetPipeline(
+        fetcher: fetcher,
         decoders: decoders,
         // A chat of a few hundred media messages: each content's blurred
         // preview stays decoded (about 6 KB each, 6 MB in all), so content
@@ -136,6 +138,7 @@ abstract final class MediaPipelineSetup {
     created.map(CreatedStickers.descriptorOf).forEach(know);
     return (
       pipeline: pipeline,
+      fetcher: fetcher,
       sentDocuments: sentDocuments,
       outgoingMedia: outgoingMedia,
     );

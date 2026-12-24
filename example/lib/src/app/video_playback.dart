@@ -54,6 +54,11 @@ final class VideoPlayback {
     textures: textures,
   );
 
+  /// Starts a decoder apart from any playback's, for frames asked for one by
+  /// one: the caller ends it. Fails where the platform has none.
+  static Future<VideoEngine> startEngine() =>
+      environment_specific.$startVideoEngine();
+
   /// Starts the video decoder over an engine from [engineFactory], or answers
   /// null.
   ///

@@ -334,7 +334,7 @@ final class _App {
       dependencies: dependencies,
       intake: intake,
     ).picture(HostContentKey(key.encoded), 128).then((made) {
-      image = made;
+      image = (made! as HostPicture$Still).image;
     }).ignore();
     await until(() => image != null);
     final rgba = (await tester.runAsync(image!.toByteData))!;

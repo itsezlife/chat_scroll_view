@@ -4,7 +4,9 @@ import 'dart:ui' as ui;
 import 'package:chat_scroll_view_example/src/common/environment_specific/local_file.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content_sheet.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/moving_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeAlert;
+import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -17,15 +19,19 @@ import 'package:panel_shell/panel_shell.dart' show ContentPicked;
 ///
 /// A sticker or an emoji is kept in the edit by its content key, so it is
 /// drawn from the app's own content whenever the edit is opened again.
+///
+/// One for each open of the editor, disposed after it.
 final class EditorContent {
   /// The content of [dependencies]; a photo comes from [intake].
-  const EditorContent({required this.dependencies, required this.intake});
+  EditorContent({required this.dependencies, required this.intake});
 
   /// The app's content.
   final Dependencies dependencies;
 
   /// The file picker.
   final FileIntake intake;
+
+  late final MovingContent _moving = MovingContent(dependencies.movingContent);
 
   /// How long [picture] waits for content before the editor says that it is
   /// missing.
@@ -58,6 +64,7 @@ final class EditorContent {
           SemanticKind.customEmoji => HostContentHint.emoji,
           _ => HostContentHint.sticker,
         },
+        animated: _mediaOf(key) != null,
       ),
       null => null,
     };
@@ -117,9 +124,26 @@ final class EditorContent {
     }
   }
 
-  /// See [EditorPictures.picture].
-  Future<ui.Image?> picture(HostContentKey key, int maxSide) =>
-      EditorPictures(dependencies).picture(key, maxSide);
+  // What is known of [key] when it is content that moves.
+  MediaDescriptor? _mediaOf(ContentKey key) =>
+      switch (dependencies.describe(key)?.mediaDescriptor) {
+        final media? when MovingContent.moves(media.kind) => media,
+        _ => null,
+      };
+
+  /// The picture of the content [key] names: a moving one where the content
+  /// moves and this device can draw it, else its still ([EditorPictures]).
+  Future<HostPicture?> picture(HostContentKey key, int maxSide) async {
+    if (ContentKey.tryParse(key.value) case final content?) {
+      if (_mediaOf(content) case final media?) {
+        if (await _moving.open(media) case final moving?) return moving;
+      }
+    }
+    return EditorPictures(dependencies).still(key, maxSide);
+  }
+
+  /// Ends what draws the moving pictures, once the editor gave them all back.
+  void dispose() => _moving.dispose();
 }
 
 /// The pictures of the content an edit names: the stickers and emoji on it.
@@ -132,12 +156,14 @@ final class EditorPictures {
 
   /// The first frame of the content [key] names, at most [maxSide] on a
   /// side; null when it is not known here or did not come in time.
-  Future<ui.Image?> picture(HostContentKey key, int maxSide) async =>
-      switch (ContentKey.tryParse(key.value)) {
-        ContentKey$Unicode(:final sequence) => _glyph(sequence, maxSide),
-        final key? => await _still(key, maxSide),
-        null => null,
-      };
+  Future<HostPicture?> still(HostContentKey key, int maxSide) async {
+    final image = switch (ContentKey.tryParse(key.value)) {
+      ContentKey$Unicode(:final sequence) => await _glyph(sequence, maxSide),
+      final key? => await _still(key, maxSide),
+      null => null,
+    };
+    return image == null ? null : HostPicture.still(image);
+  }
 
   // Drawn at the size asked for: a baked glyph is as small as the panel's.
   static Future<ui.Image> _glyph(String sequence, int side) {

@@ -137,7 +137,11 @@ import 'features/chat/edit/chat_media_edit_test.dart'
 import 'features/chat/edit/demo_pictures_test.dart' as edit_demo_pictures_test;
 import 'features/chat/edit/editor_content_test.dart'
     as edit_editor_content_test;
+import 'features/chat/edit/editor_emoji_panel_test.dart'
+    as edit_editor_emoji_panel_test;
 import 'features/chat/edit/kept_edits_test.dart' as edit_kept_edits_test;
+import 'features/chat/edit/moving_content_test.dart'
+    as edit_moving_content_test;
 import 'features/chat/emoji_chrome_test.dart' as emoji_chrome_test;
 import 'features/chat/emoji_service_colors_test.dart'
     as emoji_service_colors_test;
@@ -1275,6 +1279,14 @@ void main() {
   group(
     'features/chat/edit/editor_content_test.dart',
     edit_editor_content_test.main,
+  );
+  group(
+    'features/chat/edit/editor_emoji_panel_test.dart',
+    edit_editor_emoji_panel_test.main,
+  );
+  group(
+    'features/chat/edit/moving_content_test.dart',
+    edit_moving_content_test.main,
   );
   group(
     'features/chat/outbox/demo_work_files_test.dart',

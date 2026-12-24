@@ -47,6 +47,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messa
 import 'package:chat_scroll_view_example/src/features/chat/edit/attach_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/demo_pictures.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/moving_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_sent_edits.dart';
@@ -570,6 +571,11 @@ _dependencySteps = <String, _InitializationStep>{
     );
     dependencies
       ..sentDocuments = media.sentDocuments
+      ..movingContent = MovingContentSource(
+        fetcher: media.fetcher,
+        startLottie: context.environment.startLottieEngine,
+        startVideo: context.environment.startVideoEngine,
+      )
       ..warmPreviews = media.pipeline.warmPreviews
       ..captureCache = CaptureCache(store: context.bytes);
     context
@@ -637,7 +643,7 @@ _dependencySteps = <String, _InitializationStep>{
       encoder: const PlatformPixelEncoder(),
       library: () => dependencies.deviceLibrary.library,
       capturedFile: AttachPreparation.capturedIn(dependencies.captureCache),
-      entityPicture: EditorPictures(dependencies).picture,
+      entityPicture: EditorPictures(dependencies).still,
     );
     context.sentEdits.complete(kept);
     sent = DemoSentEdits(

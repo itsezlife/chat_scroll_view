@@ -134,6 +134,7 @@ void main() {
     final pick = picked! as EntityPick$Host;
     expect(pick.content, HostContentKey(key.encoded));
     expect(pick.hint, HostContentHint.emoji);
+    expect(pick.animated, isTrue);
   });
 
   testWidgets('an emoji, a sticker of the packs and a key nobody knows, as '
@@ -145,7 +146,7 @@ void main() {
       ui.Image? image;
       var isDone = false;
       picture.then((value) {
-        image = value;
+        image = (value as HostPicture$Still?)?.image;
         isDone = true;
       }).ignore();
       for (var i = 0; !isDone && i < 400; i++) {

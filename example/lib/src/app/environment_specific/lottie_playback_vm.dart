@@ -117,6 +117,11 @@ Future<LottiePlayback?> $startLottiePlayback({
   );
 }
 
+/// The VM hook behind [LottiePlayback.startEngine]: one render isolate, as its
+/// frames are asked for one after another.
+Future<LottieEngine> $startLottieEngine() =>
+    IsolateLottieEngine.spawn(workers: 1);
+
 /// The `LOTTIE_WORKERS` define: the render isolates to start, 0 (unset) for
 /// the device's default. A build switch for an A/B arm, as the pool is fixed
 /// at start.

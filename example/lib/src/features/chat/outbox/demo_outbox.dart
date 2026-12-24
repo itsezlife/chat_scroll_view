@@ -1207,7 +1207,10 @@ final class DemoOutboxChat {
       // one when its type says so (an image or a video), however it was
       // picked: its square draws it from the file itself, as the item has
       // no thumbnail of its own.
+      // An animation its job makes is a video file, unlike one picked as a GIF.
       form: switch ((form, kind)) {
+        (_, AttachKind.animation) when AttachEditResults.isMadeAsVideo(item) =>
+          MediaForm.video,
         (SendForm.file, AttachKind.photo) => MediaForm.still,
         (SendForm.file, AttachKind.video) => MediaForm.video,
         (SendForm.file, AttachKind.animation) => MediaForm.animatedImage,

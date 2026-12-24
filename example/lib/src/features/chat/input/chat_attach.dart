@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/dependencies
 import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/attach_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_emoji_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_caption_dock.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
@@ -354,6 +355,7 @@ final class ChatAttach extends AttachSheetHost {
   }) async {
     final intake = await _$intake;
     final content = EditorContent(dependencies: dependencies, intake: intake);
+    final panel = EditorEmojiPanel(dependencies);
     final device = dependencies.deviceLibrary;
     final edits = dependencies.attachEdits;
     return AttachEditor(
@@ -374,10 +376,15 @@ final class ChatAttach extends AttachSheetHost {
       skin: skin,
       slots: EditSlots(
         pickEntity: content.pick,
+        textPanel: panel,
         confirmDiscard: DemoEditorSkin.confirmDiscard,
       ),
       entityPicture: content.picture,
       memory: edits.memory,
+      onDisposed: () {
+        panel.dispose();
+        content.dispose();
+      },
     );
   }
 

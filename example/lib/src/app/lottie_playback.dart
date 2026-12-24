@@ -48,6 +48,11 @@ final class LottiePlayback {
     bytesStore: bytesStore,
   );
 
+  /// Starts a renderer apart from any playback's, for frames asked for one by
+  /// one: the caller ends it. Fails where the platform has none.
+  static Future<LottieEngine> startEngine() =>
+      environment_specific.$startLottieEngine();
+
   /// Starts the Lottie decoder over a pixel-returning [LottieEngine], the form
   /// of every host without native memory (the web), or answers null.
   ///
