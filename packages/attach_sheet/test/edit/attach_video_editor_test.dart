@@ -172,6 +172,8 @@ void main() {
     expect(session.recipe.value!.video!.trim!.end, _s * 8);
     expect(session.video!.chosenStep, CompressionPreset.side854);
     expect(editor.isBusy, isFalse);
+    // Sought to where it was left, it reads that frame after a rest.
+    await tester.pump(_s);
   });
 
   group('a chosen quality is shown over the original', () {
