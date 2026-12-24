@@ -11,6 +11,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/document_embed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_chat_theme.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_emoji_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_error_badge.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_markdown_theme.dart';
@@ -162,7 +163,7 @@ Color _colorForSender(String sender) =>
 
 // --- Palette --------------------------------------------------------------
 
-const Color _kOutgoingBg = Color(0xFF0B81F6);
+const Color _kOutgoingBg = DemoMessageColors.outgoingBubble;
 const Color _kOutgoingSelectedBg = Color(0xFF1D68B2);
 const Color _kIncomingBg = Color(0xFF2A2A2C);
 const Color _kIncomingSelectedBg = Color(0xFF2B5278);
