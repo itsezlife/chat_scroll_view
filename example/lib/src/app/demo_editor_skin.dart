@@ -119,6 +119,9 @@ abstract final class DemoEditorSkin {
     qualityFixed: 'Видео слишком маленькое для выбора качества',
     qualityLow: 'Низкое',
     qualityHigh: 'Высокое',
+    play: 'Воспроизвести',
+    pause: 'Пауза',
+    qualityWhole: 'Оригинал',
     setCover: 'Выбрать обложку',
     coverFromPhotos: 'Из галереи',
     trimStart: 'Начало',
@@ -159,6 +162,7 @@ abstract final class DemoEditorSkin {
     hex: 'Цвет в HEX #',
     eyedropper: 'Взять цвет с изображения',
     done: 'Готово',
+    cancel: 'Отмена',
     close: 'Закрыть',
     color: 'Цвет',
   );
