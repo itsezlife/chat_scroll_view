@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed
+
+- While a box prepares a send no drop cards come over it, and files that arrive
+  then, dropped, promised, pasted or picked, are told to
+  `ConfirmBoxController.onDropRefused` (`DropRefusal.notHere`). They were lost
+  without a word.
+
 ### Changed (what the send box knows, and its numbers)
 
 - `ConfirmBoxController.readFacts` reads the size of a picture and the size and

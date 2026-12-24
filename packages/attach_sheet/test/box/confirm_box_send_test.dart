@@ -16,6 +16,7 @@ import 'package:flutter/gestures.dart' show PointerDeviceKind, kSecondaryButton;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart' show PreparedKind, PreparedMedia;
 import 'package:mpx_core/testing.dart' show FakeFetcher;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
@@ -139,6 +140,57 @@ void main() {
       await tester.pumpAndSettle();
       expect(told, [DropRefusal.emptyFolder]);
       expect(rig.box.selection.length, 1);
+    });
+
+    // The send is what was in the box at the press, and an item may take long
+    // to prepare.
+    testWidgets('while it prepares a send no cards come, and what arrives is '
+        'refused aloud', (tester) async {
+      final source = FakeDropSource();
+      final told = <DropRefusal>[];
+      final prepared = Completer<PreparedMedia>();
+      final rig = await ConfirmBoxRig.open(
+        tester,
+        files: [photo('a.jpg')],
+        dropSource: source,
+        onDropRefused: told.add,
+        preparation: AttachPreparation(prepare: (_, _) => prepared.future),
+      );
+      final at = tester.getCenter(_key('confirm-box'));
+      Future<void> hover() async {
+        source
+          ..add(DropEnter(const DropOffer(types: ['Files']), position: at))
+          ..add(DropOver(position: at));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+
+      await hover();
+      expect(find.byType(DropZoneCard), findsWidgets);
+      // Let go before the press, and read after it: a promised file.
+      await tester.tap(_key('attach-send'), warnIfMissed: false);
+      await tester.pump();
+      expect(_key('confirm-box-preparing'), findsOneWidget);
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(find.byType(DropZoneCard), findsNothing);
+      rig.box.addFiles([photo('promised.jpg'), photo('other.jpg')]);
+      expect(told, [DropRefusal.notHere]);
+      source.drop([photo('b.jpg')], at: at);
+      await tester.pump();
+      expect(told, [DropRefusal.notHere, DropRefusal.notHere]);
+      expect(rig.box.selection.length, 1);
+
+      prepared.complete(
+        const PreparedMedia(
+          kind: PreparedKind.photo,
+          path: '/out/a.jpg',
+          isOriginal: false,
+          byteSize: 100,
+        ),
+      );
+      await tester.pumpAndSettle();
+      final outcome = rig.outcome;
+      expect(outcome, isA<AttachOutcome$Send>());
     });
   });
 

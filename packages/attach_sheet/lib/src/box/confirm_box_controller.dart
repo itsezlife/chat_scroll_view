@@ -198,7 +198,9 @@ final class ConfirmBoxController {
   /// it hears; null for a box nothing is dropped on.
   final DropSource? dropSource;
 
-  /// Called for each thing a drop on the box did not take, with why.
+  /// Called for each thing a drop on the box did not take, with why, and with
+  /// [DropRefusal.notHere] for files that come, by whatever way, while the box
+  /// prepares a send: what goes is what was in it at the press.
   final void Function(DropRefusal reason, IntakeFile? file)? onDropRefused;
 
   /// Reads what the intake does not tell of an item: how large its picture is,
@@ -332,10 +334,18 @@ final class ConfirmBoxController {
   /// size and modified time) is skipped. A box that takes one item takes the
   /// first of [files], and one that takes no media takes a picture as a file.
   /// An edit takes one file in the place of its item, whose spoiler it keeps,
-  /// and none of several.
+  /// and none of several. While the box prepares a send it takes none, and
+  /// says so ([onDropRefused]).
   void addFiles(Iterable<IntakeFile> files) {
-    // A dialog or a read may end after the box has gone, or while it sends.
-    if (_isDisposed || preparing.value != null) return;
+    // A dialog or a read may end after the box has gone.
+    if (_isDisposed) return;
+    if (preparing.value != null) {
+      if (files.isEmpty) return;
+      return onDropRefused?.call(
+        DropRefusal.notHere,
+        files.length == 1 ? files.first : null,
+      );
+    }
     if (editStyle != null) return _put(files.toList());
     final limits = selection.limits;
     final added = <AttachItem>[];

@@ -15,6 +15,7 @@ final class ChatDropStrings {
     required this.emptyFolder,
     required this.notHere,
     required this.notIntoMessage,
+    required this.isSending,
   });
 
   /// The English texts.
@@ -25,6 +26,7 @@ final class ChatDropStrings {
     emptyFolder: 'There are no files in the folder',
     notHere: "You can't send files to this chat",
     notIntoMessage: "This can't be put into a message",
+    isSending: 'The message is already on its way',
   );
 
   /// The demo's Russian.
@@ -35,6 +37,7 @@ final class ChatDropStrings {
     emptyFolder: 'В папке нет файлов',
     notHere: 'В этот чат нельзя отправлять файлы',
     notIntoMessage: 'Это нельзя вставить в сообщение',
+    isSending: 'Сообщение уже отправляется',
   );
 
   /// The set the demo shows.
@@ -57,21 +60,28 @@ final class ChatDropStrings {
 
   /// Something an edited message cannot hold: a folder.
   final String notIntoMessage;
+
+  /// Files for a send box that prepares its send.
+  final String isSending;
 }
 
 /// The notice of a refused drop.
 abstract final class ChatDropBulletins {
   /// Why something let go was not taken, in [strings]' words; [isEditing]
   /// while it was to go into an edited message.
+  ///
+  /// A box ([isBox]) refuses a place only while it prepares its send.
   static Bulletin refused(
     DropRefusal reason,
     ChatDropStrings strings, {
     bool isEditing = false,
+    bool isBox = false,
   }) => ChatBulletins.error(switch (reason) {
     DropRefusal.notAFile => strings.notAFile,
     DropRefusal.tooLarge => strings.tooLarge,
     DropRefusal.unreadable => strings.unreadable,
     DropRefusal.emptyFolder => strings.emptyFolder,
+    DropRefusal.notHere when isBox => strings.isSending,
     DropRefusal.notHere => isEditing ? strings.notIntoMessage : strings.notHere,
   });
 }

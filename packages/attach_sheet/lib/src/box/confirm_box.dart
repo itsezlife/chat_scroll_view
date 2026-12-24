@@ -10,6 +10,7 @@ import 'package:attach_sheet/src/drop/attach_drop_overlay.dart';
 import 'package:attach_sheet/src/panel/attach_panel.dart';
 import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
+import 'package:attach_sheet/src/policy/drop_zone_policy.dart';
 import 'package:attach_sheet/src/sheet/attach_outcome.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
@@ -326,16 +327,22 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
       child: _content(context, colors, width: width),
     );
     if (_box.dropSource case final source?) {
-      box = AttachDropOverlay(
-        source: source,
-        policy: _box.policy,
-        zones: _box.policy.boxDropZones(
-          sendsMedia: !_box.panel.options.value.asFiles,
-        ),
-        maxFileBytes: _box.selection.limits.fileSizeLimit,
-        onDrop: (files, _) => _box.addFiles(files),
-        onRefused: _box.onDropRefused,
+      box = ValueListenableBuilder<double?>(
+        valueListenable: _box.preparing,
         child: box,
+        builder: (context, share, child) => AttachDropOverlay(
+          source: source,
+          policy: _box.policy,
+          zones: share == null
+              ? _box.policy.boxDropZones(
+                  sendsMedia: !_box.panel.options.value.asFiles,
+                )
+              : const DropZonePolicy.none(),
+          maxFileBytes: _box.selection.limits.fileSizeLimit,
+          onDrop: (files, _) => _box.addFiles(files),
+          onRefused: _box.onDropRefused,
+          child: child ?? const SizedBox.shrink(),
+        ),
       );
     }
     Widget page = Focus(

@@ -876,7 +876,7 @@ final class ChatAttach extends AttachSheetHost {
       readFacts: AttachFactsReader(probe: transcoder.probe).read,
       dropSource: _$boxDrops,
       onDropRefused: (reason, _) => bulletins.show(
-        ChatDropBulletins.refused(reason, ChatDropStrings.demo),
+        ChatDropBulletins.refused(reason, ChatDropStrings.demo, isBox: true),
       ),
       hintStore: dependencies.keyValueStore,
     )..addFiles(joining);
