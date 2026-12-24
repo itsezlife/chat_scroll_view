@@ -16,7 +16,10 @@ selection, camera slot, album switcher, access states and picker-mode viewer
 what a message is.
 
 **Status**: Accepted (decided with the maintainer 2026-11-20; package split
-revised the same day, see *Resolved questions*)  
+revised the same day, see *Resolved questions*; amended by
+[ADR 060](060-file-browser-on-the-files-page.md) on 2026-12-24: the Files
+page hosts mpx's file browser, and "send as file" is also an item's own
+kind)  
 **Date**: 2026-11-20  
 **Relates to**: [ADR 012](012-cross-platform-selection-policies.md) (policy shape),
 [ADR 020](020-package-topology.md) (two packages added, below),
