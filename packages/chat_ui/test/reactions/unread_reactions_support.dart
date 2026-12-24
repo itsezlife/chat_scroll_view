@@ -26,6 +26,24 @@ final class RecordedUnreadHost implements UnreadReactionsHost {
   @override
   UnreadReactionReads pending = UnreadReactionsBench.nothing;
 
+  void Function(int message, MessageReactions? reactions)? _told;
+
+  /// Whether a controller follows the server's reactions.
+  bool get isFollowed => _told != null;
+
+  /// The server tells [message]'s reactions, those of the users in [unreadBy]
+  /// unread.
+  void tell(int message, Map<int, Reaction> unreadBy) =>
+      _told?.call(message, unreadReactionsBy(unreadBy));
+
+  @override
+  void Function() followReactions(
+    void Function(int message, MessageReactions? reactions) told,
+  ) {
+    _told = told;
+    return () => _told = null;
+  }
+
   @override
   void read(Set<int> messages) {
     reads.add(messages);

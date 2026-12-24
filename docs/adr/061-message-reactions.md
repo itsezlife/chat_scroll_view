@@ -274,8 +274,14 @@ The spec holds every value with its citation. The load-bearing ones:
   reaction may have come in between. Reading the chat's messages, by a read
   mark or from the chat list, reads no reaction.
 - The count shown is the server's less the reads made here that it does not
-  hold yet. The controller, the sight and the control are in `chat_ui`; the
-  host gives them its visible band, its scroll and its action log.
+  hold yet. A read is held until the update log told its message's reactions
+  as seen and the next count, not until any fall of the count: another
+  message may lose its reaction meanwhile. Only a read the log never tells
+  (refused, or read on another device too) goes by time, 3 s after its
+  answer. A reaction that comes while "read all" is on its way is read on
+  its own, since the server may have taken that call before it. The
+  controller, the sight and the control are in `chat_ui`; the host gives
+  them its visible band, its scroll, its action log and the log's reactions.
 - The way to a message taller than the chat goes on down to its chips: by
   its top it would stay unread, and the next press would go to it again.
 

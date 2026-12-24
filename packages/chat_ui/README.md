@@ -166,7 +166,7 @@ A chat's unread reactions are read by sight:
 | The host | The package |
 | --- | --- |
 | Owns one `UnreadReactionsController` a chat, over the server's count, an `UnreadReactionsSource`, its `ChatReadGate` and flight | Counts, less what was read here and the server does not know of yet; ends as the server's count |
-| Implements `UnreadReactionsHost`: what shows of the chat, whether it moves, the reads on their way, the read calls, the way to a message | Sends one read a frame with every message seen; asks for the next one once at a time |
+| Implements `UnreadReactionsHost`: what shows of the chat, whether it moves, the reads on their way, what the server tells of each message's reactions, the read calls, the way to a message | Sends one read a frame with every message seen; asks for the next one once at a time |
 | Wraps each chips row in an `UnreadReactionsSight` with the message's server id | Reads it once in view and plays its effect once; in a group a phone throws the reactors' pictures (`ReactionFlightOverlay.personBuilder`) |
 | Calls `settled` when its log settled a read, `restored` when it read back an earlier run's | Lets go of a read the count never answered |
 | Puts `UnreadReactionsControl` in its side controls while the count is above 0 | Goes to the next one at a press; its menu reads them all |

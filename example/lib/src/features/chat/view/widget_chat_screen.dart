@@ -359,6 +359,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       host: ChatUnreadReactionsHost(
         chatId: ChatId(widget.chatId),
         actions: () => widget.dependencies.outbox.actions,
+        follow: (told) => sync.followReactionsOf(widget.chatId, told),
         clipOf: _visibleBand,
         moving: () =>
             _controller.isAnimating || !(_arrival?.isCompleted ?? true),

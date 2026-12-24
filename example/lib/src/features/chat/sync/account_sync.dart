@@ -125,6 +125,24 @@ final class AccountSync {
     String chatId,
   ) => _countOf(chatId, (summary) => summary.unreadReactions);
 
+  /// Calls [told] with each message of [chatId] whose reactions the server
+  /// tells anew, in the commit that has them; null for none left. Answers
+  /// what stops it.
+  void Function() followReactionsOf(
+    String chatId,
+    void Function(int message, MessageReactions? reactions) told,
+  ) => engine.followCommits((commit) {
+    for (final update in commit.updates) {
+      if (update case SyncUpdate$MessageReactions(
+        :final chat,
+        :final message,
+        :final reactions,
+      ) when chat.value == chatId) {
+        told(message, reactions);
+      }
+    }
+  });
+
   MappedValueListenable<List<ChatSummary>, int?> _countOf(
     String chatId,
     int Function(ChatSummary summary) count,
