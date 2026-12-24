@@ -16,6 +16,7 @@ final class ChatEditStrings {
     required this.messageGone,
     required this.captionTooLong,
     required this.notReplaced,
+    required this.notSent,
   });
 
   /// The demo's Russian, the language of its chrome strings.
@@ -29,6 +30,7 @@ final class ChatEditStrings {
     messageGone: 'Сообщение удалено',
     captionTooLong: _captionTooLong,
     notReplaced: 'Не удалось изменить сообщение',
+    notSent: 'Не удалось отправить сообщение',
   );
 
   /// The button that brings a text its first media.
@@ -57,6 +59,9 @@ final class ChatEditStrings {
 
   /// The message did not take the media.
   final String notReplaced;
+
+  /// A new message could not be made of what was edited.
+  final String notSent;
 
   static String _noun(MediaKind kind) => switch (kind) {
     MediaKind.photo => 'фото',

@@ -24,3 +24,8 @@ Future<int> $localFileSize(String path) async {
   final file = File(path);
   return file.existsSync() ? file.length() : 0;
 }
+
+/// The VM hook: copies the file at [from] to [to], whose folder is there.
+Future<void> $copyLocalFile(String from, String to) async {
+  await File(from).copy(to);
+}

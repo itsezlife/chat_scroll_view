@@ -80,7 +80,8 @@ final class ChatMediaEditOffer {
 ///
 /// The message's file is held from the entry on: the outbox deletes no
 /// replaced file while the editor is up, and a file a publish job still reads
-/// is let go once that job has ended.
+/// is let go once that job has ended. A new message made of it gets a file of
+/// its own, which goes with that message.
 final class ChatMediaEdit {
   /// The media edits of one chat. [outbox] and [transfers] may come later than
   /// the chat's first frame, so they are asked for.
@@ -480,6 +481,8 @@ final class ChatMediaEdit {
     final letFilesGo = chat.holdFiles();
     _HeldFile? file;
     var isMade = false;
+    // Only an edit's job reads the held file; a new message has its own.
+    var isRead = false;
     try {
       file = await _fileHeldOf(media);
       if (!context.mounted) return false;
@@ -534,6 +537,7 @@ final class ChatMediaEdit {
             isMade = await _sendNew(
               subject,
               result,
+              file: file!,
               caption: caption,
               consumer: consumer,
             );
@@ -545,6 +549,7 @@ final class ChatMediaEdit {
               source: await attach.sourceOf(result),
               consumer: consumer,
             );
+            isRead = isMade;
           }
         },
       );
@@ -552,7 +557,7 @@ final class ChatMediaEdit {
     } finally {
       letFilesGo();
       if (file?.release case final release?) {
-        isMade
+        isRead
             ? chat.releaseWhenSettled(release, edited: subject.message.id)
             : release();
       }
@@ -562,6 +567,7 @@ final class ChatMediaEdit {
   Future<bool> _sendNew(
     _Subject subject,
     AttachItem item, {
+    required _HeldFile file,
     required CapabilityConsumer consumer,
     RichText? caption,
   }) async {
@@ -575,10 +581,36 @@ final class ChatMediaEdit {
       );
       return false;
     }
-    final isSent = await attach.sendNew(
-      item,
-      caption ?? ChatBodyMarkdown.decodeForEdit(subject.message.content),
-    );
+    // The held file is another message's, or goes with this edit. The new
+    // message reads its own for as long as it is there, a retry too; the
+    // sweep of the attach folder takes it after that.
+    final String? path;
+    try {
+      path = await _copied(file.path, item.facts.name ?? 'file');
+    } on Object {
+      _tell(strings.notSent);
+      return false;
+    }
+    if (path == null) {
+      _tell(strings.notSent);
+      return false;
+    }
+    var isSent = false;
+    try {
+      isSent = await attach.sendNew(
+        AttachItem(
+          id: item.id,
+          kind: item.kind,
+          source: AttachSource.file(path),
+          facts: item.facts,
+          edits: item.edits,
+          derived: item.derived,
+        ),
+        caption ?? ChatBodyMarkdown.decodeForEdit(subject.message.content),
+      );
+    } finally {
+      if (!isSent) _delete(path);
+    }
     if (isSent && caption != null) input.endEdit(subject.message.id);
     return isSent;
   }
@@ -702,12 +734,23 @@ final class ChatMediaEdit {
   // Bytes without a file of their own, in the attach folder: a cache, whose
   // files the system may take once nothing reads them.
   static Future<String?> _written(Uint8List bytes, String name) async {
+    final path = await _newPath(name);
+    if (path != null) await $writeLocalFile(path, bytes);
+    return path;
+  }
+
+  // The file at [from] once more, in the attach folder.
+  static Future<String?> _copied(String from, String name) async {
+    final path = await _newPath(name);
+    if (path != null) await $copyLocalFile(from, path);
+    return path;
+  }
+
+  static Future<String?> _newPath(String name) async {
     final folder = await ChatAttach.workDirectory();
     if (folder.isEmpty) return null;
     final stamp = DateTime.now().microsecondsSinceEpoch;
-    final path = '$folder/edit-$stamp-${name.split(RegExp(r'[/\\]')).last}';
-    await $writeLocalFile(path, bytes);
-    return path;
+    return '$folder/edit-$stamp-${AttachWorkFiles.nameOf(name)}';
   }
 
   static String _nameOf(MediaItem media) =>
@@ -746,7 +789,7 @@ final class ChatMediaEdit {
   static Future<IntakeFile?> _fileOf(PastedMedia media) async {
     switch (media) {
       case PastedMedia$File(:final path, :final mimeType):
-        final name = path.split(RegExp(r'[/\\]')).last;
+        final name = AttachWorkFiles.nameOf(path);
         return IntakeFile(
           source: IntakeSource.path(path),
           name: name,

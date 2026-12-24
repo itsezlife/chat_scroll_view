@@ -29,8 +29,10 @@ import 'package:chat_scroll_view_example/src/features/chat/edit/chat_edit_string
 import 'package:chat_scroll_view_example/src/features/chat/edit/chat_media_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_editability.dart';
+import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart' as content;
 import 'package:content_model/content_model.dart' hide RichText;
 import 'package:flutter/material.dart';
@@ -94,6 +96,7 @@ final class _Rig {
   final WidgetTester tester;
   final Directory root;
   final transfers = FakeOutboxTransfers();
+  final tracked = FakeTrackedTransfers();
   final source = GeneratedChatDataSource(messageCount: _history);
   final picks = <Completer<AttachOutcome>>[];
   DateTime now = DateTime.now();
@@ -110,6 +113,7 @@ final class _Rig {
     MessageEditPolicy policy = MessageEditPolicy.android,
     ChatCapabilities rights = const ChatCapabilities(),
     bool stubsPicker = true,
+    bool holdsFiles = true,
   }) async {
     final messenger = tester.binding.defaultBinaryMessenger;
     for (final name in [
@@ -126,6 +130,11 @@ final class _Rig {
     final rig = _Rig(
       tester,
       Directory.systemTemp.createTempSync('chat_media_edit_'),
+    );
+    final cache = Directory('${rig.root.path}/cache')..createSync();
+    messenger.setMockMethodCallHandler(
+      const MethodChannel('plugins.flutter.io/path_provider'),
+      (_) async => cache.path,
     );
     addTearDown(() => rig.root.deleteSync(recursive: true));
     await tester.runAsync(() async {
@@ -206,8 +215,8 @@ final class _Rig {
     );
     addTearDown(rig.attach.dispose);
     final tracked = ChatSaveWiring.withLocal(
-      FakeTrackedTransfers(),
-      sources: [dependencies.outbox.media],
+      rig.tracked,
+      sources: [if (holdsFiles) dependencies.outbox.media],
     );
     rig.media = ChatMediaEdit(
       input: input.set,
@@ -226,6 +235,11 @@ final class _Rig {
   }
 
   String path(String name) => '${root.path}/$name.png';
+
+  /// Where the newest item sent is read from.
+  File get newest => File(
+    (dependencies.outbox.media.sources.last as DemoOutgoingSource$File).path,
+  );
 
   AttachItem photo(String name) => AttachItem(
     id: AttachItemId(name),
@@ -883,6 +897,55 @@ void main() {
       expect(rig.names(_history + 1), ['a.png']);
       handle.dispose();
     });
+
+    for (final (name, holdsFiles) in [
+      ("another message's file", true),
+      ('bytes alone', false),
+    ]) {
+      _test('Send as new of $name gives the message a file of its own, which '
+          'outlives the send and a failed one', (tester) async {
+        final handle = tester.ensureSemantics();
+        final rig = await _Rig.create(tester, holdsFiles: holdsFiles);
+        await rig.sent([rig.photo('a')]);
+        final first = File(rig.path('a'));
+        final picture = first.readAsBytesSync();
+        rig.tracked.setBytes(
+          rig.row().media.single.descriptor.key.mediaKey,
+          picture,
+        );
+        rig.begin();
+        rig.media.edit(rig.home).ignore();
+        await rig.editorOpen();
+        await tester.tap(rig.newButton);
+        await rig.until(() => !rig.media.isBusy);
+        await rig.pumpQueue();
+        final job = rig.transfers.jobs.last;
+        // The first message is replaced: its file goes.
+        first.deleteSync();
+
+        expect(rig.newest.readAsBytesSync(), picture);
+        rig.transfers.setState(
+          job.id,
+          const PublishJobState.failed(
+            stage: PublishStage.upload,
+            reason: PublishFailureReason('network'),
+            retryable: true,
+          ),
+        );
+        await rig.pumpQueue();
+        await rig.rest();
+        expect(rig.outbox.isFailedAt(_history + 1), isTrue);
+        expect(rig.newest.readAsBytesSync(), picture, reason: 'for a retry');
+        expect(
+          await rig.outbox.retryAt(_history + 1),
+          OutgoingRetryOutcome.retried,
+        );
+        await rig.publishAll();
+        await rig.rest();
+        expect(rig.newest.readAsBytesSync(), picture, reason: 'the row shows');
+        handle.dispose();
+      });
+    }
 
     _test('slow mode holds a new message, told in the editor, and not '
         'the edit', (tester) async {

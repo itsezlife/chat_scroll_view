@@ -8,7 +8,6 @@
 /// scripted transcoder and the demo's upload transport.
 library;
 
-import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
