@@ -123,6 +123,16 @@ itself.
 | Places a row outside a bubble with `ReactionChipsGeometry` | Has the same size and chip rectangles |
 | Draws a reaction elsewhere (the menu's strip) with `ReactionPicture` | |
 
+### Who reacted
+
+| The host | The package |
+| --- | --- |
+| Gives `MessageReactors`: the `ReactorsSource`, the server's message id, the effective reactions, the chat's kind | Answers `hasMenuRow`, `opensFrom` and `hasTabs`; asks for nothing when the recent reactors are all there are |
+| Says who people are with `ReactorPeople` (names, pictures) | Draws `ReactorsList`: pages, a retry line, a placeholder while it waits |
+| Puts `ReactorsMenuRow` and `ReactorsMenuPage` in a `ChatMessageMenuItem.page`, over a `ReactorsLists` it disposes with the menu | Tabs past ten reactions of more than one kind; the page takes the height of the tab shown |
+| Calls `ReactorsPopup.show` from `ReactionChips.onLongPress` | One reaction's list by the chip, without tabs |
+| Opens the person told to `onOpenUser` | Tells one press, opens nothing |
+
 The rules themselves (`ReactionChipForm`, `ReactionChipLayout`,
 `ReactionChipPolicy`) have no widgets and are in `chat_scroll_view`.
 `ReactionChipsGeometry.policyOf` picks the platform's: a phone's or a

@@ -22,8 +22,8 @@ import 'package:flutter/material.dart' show MaterialLocalizations;
 import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
-/// A long press on the chip of [reaction], [chip] its rectangle on the
-/// screen.
+/// A long press or a secondary click on the chip of [reaction], [chip] its
+/// rectangle on the screen.
 typedef ReactionChipLongPress = void Function(Reaction reaction, Rect chip);
 
 /// The round picture of [person], [size] across, on a chip that shows who
@@ -116,7 +116,8 @@ class ReactionChips extends StatefulWidget {
   /// (while messages are being selected).
   final ValueChanged<Reaction>? onPressed;
 
-  /// Called for a long press on a chip; null leaves it to the message.
+  /// Called for a long press or a secondary click on a chip; null leaves
+  /// both to the message.
   final ReactionChipLongPress? onLongPress;
 
   /// The key of the chip of [reaction].
@@ -597,7 +598,14 @@ class _Chip extends StatelessWidget {
       child: ChatMessageTapBarrier(
         enabled: press != null,
         child: GestureDetector(
-          onLongPress: hold,
+          onLongPress: switch (hold) {
+            final hold? => () {
+              ChromeHaptics.longPress().ignore();
+              hold();
+            },
+            null => null,
+          },
+          onSecondaryTap: hold,
           child: _shown(
             chip.shown,
             AnimatedBuilder(

@@ -77,3 +77,18 @@ Widget reactionHost(
     ),
   ),
 );
+
+/// Who reacted, by their ids, on 2 January 2026 at noon.
+final reactorPeople = ReactorPeople(
+  nameOf: (person) => switch (person) {
+    ReactionChipPerson$Me() => 'Me',
+    ReactionChipPerson$Peer() => 'Peer',
+    ReactionChipPerson$Member(:final user) => 'User ${user.value}',
+  },
+  personBuilder: personDisc,
+  set: reactionSet,
+  now: () => DateTime(2026, 1, 2, 12),
+);
+
+/// The person [user]'s row.
+Finder reactorRow(int user) => find.text('User $user');
