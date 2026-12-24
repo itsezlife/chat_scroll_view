@@ -51,6 +51,9 @@ final class ReactionChipMetrics {
     required this.ownTimeLine,
     required this.bubbleShift,
     required this.perLine,
+    required this.textGap,
+    required this.mediaGap,
+    required this.outsideGap,
   });
 
   /// A phone's.
@@ -77,8 +80,11 @@ final class ReactionChipMetrics {
     gap: 4,
     timeGap: 10,
     ownTimeLine: 14,
-    bubbleShift: 0,
+    bubbleShift: 2,
     perLine: null,
+    textGap: 5,
+    mediaGap: 12,
+    outsideGap: 8,
   );
 
   /// A desktop's.
@@ -107,6 +113,9 @@ final class ReactionChipMetrics {
     ownTimeLine: 0,
     bubbleShift: 3,
     perLine: 5,
+    textGap: 5,
+    mediaGap: 5,
+    outsideGap: 5,
   );
 
   /// A chip's height; its corners are half of it.
@@ -184,6 +193,112 @@ final class ReactionChipMetrics {
   /// How many chips a line aims for where the row may choose its width;
   /// null fills the width.
   final int? perLine;
+
+  /// The space between a text, or a link preview, and the row. It counts
+  /// from the body's last line box, whose own leading is above the row too: a
+  /// phone's 5 under a line 1.35 of its font tall is 6.5 under a plain one.
+  final double textGap;
+
+  /// The space between media, or its caption, and the row.
+  final double mediaGap;
+
+  /// The space between a message without a bubble and the row.
+  final double outsideGap;
+
+  /// These measures with the given ones replaced; [perLine] stays.
+  ReactionChipMetrics copyWith({
+    double? height,
+    double? start,
+    double? end,
+    double? box,
+    double? picture,
+    double? customPicture,
+    double? customCorner,
+    double? pictureGap,
+    double? customPictureGap,
+    double? countShift,
+    double? customCountShift,
+    double? minCountSlot,
+    double? countFontSize,
+    FontWeight? countFontWeight,
+    double? personLead,
+    double? personSize,
+    double? personStep,
+    double? personTrail,
+    double? personRing,
+    double? gap,
+    double? timeGap,
+    double? ownTimeLine,
+    double? bubbleShift,
+    double? textGap,
+    double? mediaGap,
+    double? outsideGap,
+  }) => ReactionChipMetrics(
+    height: height ?? this.height,
+    start: start ?? this.start,
+    end: end ?? this.end,
+    box: box ?? this.box,
+    picture: picture ?? this.picture,
+    customPicture: customPicture ?? this.customPicture,
+    customCorner: customCorner ?? this.customCorner,
+    pictureGap: pictureGap ?? this.pictureGap,
+    customPictureGap: customPictureGap ?? this.customPictureGap,
+    countShift: countShift ?? this.countShift,
+    customCountShift: customCountShift ?? this.customCountShift,
+    minCountSlot: minCountSlot ?? this.minCountSlot,
+    countFontSize: countFontSize ?? this.countFontSize,
+    countFontWeight: countFontWeight ?? this.countFontWeight,
+    personLead: personLead ?? this.personLead,
+    personSize: personSize ?? this.personSize,
+    personStep: personStep ?? this.personStep,
+    personTrail: personTrail ?? this.personTrail,
+    personRing: personRing ?? this.personRing,
+    gap: gap ?? this.gap,
+    timeGap: timeGap ?? this.timeGap,
+    ownTimeLine: ownTimeLine ?? this.ownTimeLine,
+    bubbleShift: bubbleShift ?? this.bubbleShift,
+    textGap: textGap ?? this.textGap,
+    mediaGap: mediaGap ?? this.mediaGap,
+    outsideGap: outsideGap ?? this.outsideGap,
+    perLine: perLine,
+  );
+
+  List<Object?> get _all => [
+    height,
+    start,
+    end,
+    box,
+    picture,
+    customPicture,
+    customCorner,
+    pictureGap,
+    customPictureGap,
+    countShift,
+    customCountShift,
+    minCountSlot,
+    countFontSize,
+    countFontWeight,
+    personLead,
+    personSize,
+    personStep,
+    personTrail,
+    personRing,
+    gap,
+    timeGap,
+    ownTimeLine,
+    bubbleShift,
+    perLine,
+    textGap,
+    mediaGap,
+    outsideGap,
+  ];
+
+  @override
+  bool operator ==(Object other) =>
+      other is ReactionChipMetrics && listEquals(other._all, _all);
+
+  @override
+  int get hashCode => Object.hashAll(_all);
 }
 
 /// How one family of platforms draws a message's **reaction chips**: which
@@ -201,13 +316,15 @@ final class ReactionChipMetrics {
 /// | A chip a picture flies to | there, without its picture | grows, or is chosen, with the way |
 @immutable
 sealed class ReactionChipPolicy {
-  const ReactionChipPolicy._();
+  const ReactionChipPolicy._({required this.metrics});
 
   /// Phones and tablets.
-  const factory ReactionChipPolicy.mobile() = ReactionChipPolicy$Mobile;
+  const factory ReactionChipPolicy.mobile({ReactionChipMetrics metrics}) =
+      ReactionChipPolicy$Mobile;
 
   /// Desktops, and a wide web window with a mouse.
-  const factory ReactionChipPolicy.desktop() = ReactionChipPolicy$Desktop;
+  const factory ReactionChipPolicy.desktop({ReactionChipMetrics metrics}) =
+      ReactionChipPolicy$Desktop;
 
   /// The policy of [platform]; on the web ([isWeb]) the browser's system
   /// says nothing, and the window decides: a [compactWidth] or [touch] one
@@ -233,8 +350,8 @@ sealed class ReactionChipPolicy {
     };
   }
 
-  /// The measures.
-  ReactionChipMetrics get metrics;
+  /// The measures: the family's own, or a host's in their place.
+  final ReactionChipMetrics metrics;
 
   /// Whether the user's picture comes before the peer's in a direct chat.
   bool get ownPictureFirst;
@@ -259,7 +376,13 @@ sealed class ReactionChipPolicy {
   bool inBubble(ReactionMessageKind kind);
 
   /// The space between the message and the row.
-  double gapAbove(ReactionMessageKind kind);
+  double gapAbove(ReactionMessageKind kind) => switch (kind) {
+    ReactionMessageKind.text => metrics.textGap,
+    ReactionMessageKind.caption ||
+    ReactionMessageKind.media => metrics.mediaGap,
+    ReactionMessageKind.sticker ||
+    ReactionMessageKind.emojiOnly => metrics.outsideGap,
+  };
 
   /// Whether [count] is shortened.
   bool shortens(int count) => count >= shortFrom;
@@ -283,10 +406,8 @@ sealed class ReactionChipPolicy {
 /// Phones and tablets.
 final class ReactionChipPolicy$Mobile extends ReactionChipPolicy {
   /// Phones and tablets.
-  const ReactionChipPolicy$Mobile() : super._();
-
-  @override
-  ReactionChipMetrics get metrics => ReactionChipMetrics.phone;
+  const ReactionChipPolicy$Mobile({super.metrics = ReactionChipMetrics.phone})
+    : super._();
 
   @override
   bool get ownPictureFirst => true;
@@ -312,27 +433,19 @@ final class ReactionChipPolicy$Mobile extends ReactionChipPolicy {
   };
 
   @override
-  double gapAbove(ReactionMessageKind kind) => switch (kind) {
-    ReactionMessageKind.caption || ReactionMessageKind.media => 12,
-    ReactionMessageKind.text ||
-    ReactionMessageKind.sticker ||
-    ReactionMessageKind.emojiOnly => 8,
-  };
+  bool operator ==(Object other) =>
+      other is ReactionChipPolicy$Mobile && other.metrics == metrics;
 
   @override
-  bool operator ==(Object other) => other is ReactionChipPolicy$Mobile;
-
-  @override
-  int get hashCode => (ReactionChipPolicy$Mobile).hashCode;
+  int get hashCode => Object.hash(ReactionChipPolicy$Mobile, metrics);
 }
 
 /// Desktops, and a wide web window with a mouse.
 final class ReactionChipPolicy$Desktop extends ReactionChipPolicy {
   /// Desktops.
-  const ReactionChipPolicy$Desktop() : super._();
-
-  @override
-  ReactionChipMetrics get metrics => ReactionChipMetrics.desktop;
+  const ReactionChipPolicy$Desktop({
+    super.metrics = ReactionChipMetrics.desktop,
+  }) : super._();
 
   @override
   bool get ownPictureFirst => false;
@@ -358,11 +471,9 @@ final class ReactionChipPolicy$Desktop extends ReactionChipPolicy {
   };
 
   @override
-  double gapAbove(ReactionMessageKind kind) => 5;
+  bool operator ==(Object other) =>
+      other is ReactionChipPolicy$Desktop && other.metrics == metrics;
 
   @override
-  bool operator ==(Object other) => other is ReactionChipPolicy$Desktop;
-
-  @override
-  int get hashCode => (ReactionChipPolicy$Desktop).hashCode;
+  int get hashCode => Object.hash(ReactionChipPolicy$Desktop, metrics);
 }
