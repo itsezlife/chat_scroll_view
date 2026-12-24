@@ -475,7 +475,7 @@ void main() {
         final top = swarm.copyAt(i, const Duration(milliseconds: 230));
         expect(top.center.dy, inInclusiveRange(6, 29));
         expect(top.center.dx, inInclusiveRange(17, 63));
-        expect(top.size, inInclusiveRange(7, 11.3));
+        expect(top.size, inInclusiveRange(8.8, 13.6));
         var gone = 230;
         while (swarm.copyAt(i, Duration(milliseconds: gone)).size > 0) {
           gone += 10;
@@ -487,6 +487,20 @@ void main() {
         expect(last.opacity, lessThan(0.2));
       }
       expect(ends.length, greaterThan(6));
+    });
+
+    test('a burst in place waits for the chip to come in', () {
+      final swarm = ReactionSwarm.of(
+        const ReactionFlightPolicy.mobile(),
+        math.Random(3),
+        lead: const Duration(milliseconds: 60),
+      );
+      expect(swarm.duration, const Duration(milliseconds: 1260));
+      expect(swarm.copyAt(0, const Duration(milliseconds: 60)).size, 0);
+      expect(
+        swarm.copyAt(0, const Duration(milliseconds: 61)).size,
+        greaterThan(0),
+      );
     });
 
     test('of a desktop scales in, ends below the chip and is gone', () {

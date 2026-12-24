@@ -304,6 +304,7 @@ final class ReactionFlight extends ChangeNotifier {
                 Reaction$Custom() => true,
                 Reaction$Emoji() => false,
               },
+              lead: origin == null ? policy.placeLead : Duration.zero,
             )
           : null,
       people: policy.throwsPeople ? List.unmodifiable(people) : const [],

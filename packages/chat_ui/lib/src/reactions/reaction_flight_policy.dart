@@ -12,6 +12,7 @@ import 'package:flutter/foundation.dart';
 sealed class ReactionFlightPolicy {
   const ReactionFlightPolicy._({
     required this.lead,
+    required this.placeLead,
     required this.move,
     required this.effectFrom,
     required this.fade,
@@ -21,6 +22,7 @@ sealed class ReactionFlightPolicy {
   /// A straight move, the effect before it lands; one run in a chat.
   const factory ReactionFlightPolicy.mobile({
     Duration lead,
+    Duration placeLead,
     Duration move,
     double effectFrom,
     Duration fade,
@@ -30,6 +32,7 @@ sealed class ReactionFlightPolicy {
   /// An arc, the effect as it lands; one run on a chip.
   const factory ReactionFlightPolicy.desktop({
     Duration lead,
+    Duration placeLead,
     Duration move,
     double effectFrom,
     Duration fade,
@@ -45,6 +48,10 @@ sealed class ReactionFlightPolicy {
 
   /// From the choice to the start of the move.
   final Duration lead;
+
+  /// How long the small copies wait when the effect plays in place: a new
+  /// chip is coming in there.
+  final Duration placeLead;
 
   /// How long the picture is on its way.
   final Duration move;
@@ -74,6 +81,7 @@ final class ReactionFlightPolicy$Mobile extends ReactionFlightPolicy {
   /// The phone rule.
   const ReactionFlightPolicy$Mobile({
     super.lead = const Duration(milliseconds: 50),
+    super.placeLead = const Duration(milliseconds: 60),
     super.move = const Duration(milliseconds: 350),
     super.effectFrom = 0.7,
     super.fade = const Duration(milliseconds: 150),
@@ -110,6 +118,7 @@ final class ReactionFlightPolicy$Desktop extends ReactionFlightPolicy {
   /// The desktop rule.
   const ReactionFlightPolicy$Desktop({
     super.lead = Duration.zero,
+    super.placeLead = Duration.zero,
     super.move = const Duration(milliseconds: 300),
     super.effectFrom = 1,
     super.fade = Duration.zero,

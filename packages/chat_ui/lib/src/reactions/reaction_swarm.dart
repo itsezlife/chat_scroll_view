@@ -42,13 +42,16 @@ sealed class ReactionSwarm {
   const ReactionSwarm._();
 
   /// A swarm as [policy]'s family throws it: on a phone a [custom] emoji's
-  /// is its few large copies, a set emoji's a burst of small ones.
+  /// is its few large copies, a set emoji's a burst of small ones that waits
+  /// for [lead].
   factory ReactionSwarm.of(
     ReactionFlightPolicy policy,
     math.Random random, {
     bool custom = false,
+    Duration lead = Duration.zero,
   }) => switch (policy) {
     ReactionFlightPolicy$Mobile() when !custom => ReactionSwarm.burst(
+      lead: lead,
       extent: policy.effectExtent,
       random: random,
     ),
@@ -71,10 +74,12 @@ sealed class ReactionSwarm {
 
   /// A phone's, of a set emoji: many small copies out of the picture, up to
   /// places of their own over it, then down past the chip, the lowest first.
+  /// They come out after [lead].
   factory ReactionSwarm.burst({
     required double extent,
     required math.Random random,
     int count,
+    Duration lead,
   }) = ReactionSwarm$Burst;
 
   /// A desktop's: upright copies on arcs of their own, each with its own
@@ -227,13 +232,14 @@ final class ReactionSwarm$Burst extends ReactionSwarm {
     required double extent,
     required math.Random random,
     int count = 12,
+    Duration lead = Duration.zero,
   }) {
     double between(double from, double to) =>
         from + (to - from) * random.nextDouble();
     // A place in each part of the width and one in each of the height, so
     // that no two copies are together.
     final heights = [for (var i = 0; i < count; i++) i]..shuffle(random);
-    return ReactionSwarm$Burst._(extent, [
+    return ReactionSwarm$Burst._(extent, lead, [
       for (var i = 0; i < count; i++)
         () {
           final across = (i + between(0.2, 0.8)) / count * 2 - 1;
@@ -242,7 +248,7 @@ final class ReactionSwarm$Burst extends ReactionSwarm {
             toX: extent * _reach * across,
             topY: extent * (_highest + (_lowest - _highest) * low),
             driftX: extent * _drift * across,
-            size: extent * between(0.09, 0.14),
+            size: extent * between(0.11, _largest),
             angle: between(-_turn, _turn),
             mirrored: random.nextBool(),
             life: _longest - (_longest - _shortest) * low,
@@ -251,7 +257,8 @@ final class ReactionSwarm$Burst extends ReactionSwarm {
     ]);
   }
 
-  const ReactionSwarm$Burst._(this._extent, this._copies) : super._();
+  const ReactionSwarm$Burst._(this._extent, this._lead, this._copies)
+    : super._();
 
   // As parts of the box: how far to each side a copy rises and then drifts,
   // between which heights it stops, and where it is gone.
@@ -266,26 +273,31 @@ final class ReactionSwarm$Burst extends ReactionSwarm {
   static const Duration _shortest = Duration(milliseconds: 620);
   static const Duration _longest = Duration(milliseconds: 1200);
 
+  /// The largest copy, as a part of the box.
+  static const double _largest = 0.17;
+
   /// How much of the fall a copy fades over.
   static const double _fading = 0.15;
 
   final double _extent;
+  final Duration _lead;
   final List<_Burst> _copies;
 
   @override
   int get count => _copies.length;
 
   @override
-  Duration get duration => _longest;
+  Duration get duration => _lead + _longest;
 
   @override
-  double get largest => _extent * 0.14;
+  double get largest => _extent * _largest;
 
   @override
   ReactionSwarmCopy copyAt(int index, Duration elapsed) {
+    final since = elapsed - _lead;
     final copy = _copies[index];
     final middle = _extent / 2;
-    if (elapsed <= Duration.zero || elapsed >= copy.life) {
+    if (since <= Duration.zero || since >= copy.life) {
       return ReactionSwarmCopy(
         center: Offset(middle, middle),
         size: 0,
@@ -293,10 +305,10 @@ final class ReactionSwarm$Burst extends ReactionSwarm {
       );
     }
     final up = Curves.easeOutCubic.transform(
-      (elapsed.inMicroseconds / _rise.inMicroseconds).clamp(0.0, 1.0),
+      (since.inMicroseconds / _rise.inMicroseconds).clamp(0.0, 1.0),
     );
     final down =
-        ((elapsed - _rise).inMicroseconds / (copy.life - _rise).inMicroseconds)
+        ((since - _rise).inMicroseconds / (copy.life - _rise).inMicroseconds)
             .clamp(0.0, 1.0);
     return ReactionSwarmCopy(
       center: Offset(
