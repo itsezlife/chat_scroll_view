@@ -1356,7 +1356,10 @@ opens and a video shows how long it is.
 
 Not there: keys held during a drop that change how the files go; more than one
 sticker or text selected at once in the editor; folders and several files sent
-as one archive; the caption above the picture.
+as one archive; the caption above the picture; the editing of videos on Windows
+and Linux, where mpx has neither a player nor an encoder (`mpx_player` and
+`mpx_capture` have Android, iOS and macOS): `VideoEditPolicy.forEnvironment` is
+null there, a video opens no editor and goes as it is.
 
 A picture edited for the app itself (a profile picture, a wallpaper, a sticker)
 goes through `MediaEditor.open` with its `EditScenario`. Give it a hold of the
