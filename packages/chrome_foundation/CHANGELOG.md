@@ -11,7 +11,8 @@ package is pre-1.0.
 - `ReactionChipTokens`: the colours of the chips under a message, a group of
   the theme (`ChromeThemeScope.reactionChipOf`). A family for phones and one
   for desktops, each by whose message it is and whether the chips are outside
-  its bubble; plain and chosen.
+  its bubble; plain and chosen. On a dark palette a chosen chip in the
+  user's own bubble is white, its text in the accent.
 - `SemanticsStrings.reactionChip` (required): a chip's label, from the emoji
   (null for a custom one), the count and whether it is the user's own.
 
