@@ -577,6 +577,9 @@ abstract final class ChromeStringsPresets {
       todayAt: (time) => 'today at $time',
       yesterdayAt: (time) => 'yesterday at $time',
       dateAt: (date, time) => '$date at $time',
+      unread: (count) =>
+          count == 1 ? '1 unread reaction' : '$count unread reactions',
+      readAll: 'Read all reactions',
     ),
     semantics: SemanticsStrings(
       panelOpened: 'Panel opened',
@@ -1150,6 +1153,13 @@ abstract final class ChromeStringsPresets {
       todayAt: (time) => 'сегодня в $time',
       yesterdayAt: (time) => 'вчера в $time',
       dateAt: (date, time) => '$date в $time',
+      unread: (count) => _ru(
+        count,
+        '$count непрочитанная реакция',
+        '$count непрочитанные реакции',
+        '$count непрочитанных реакций',
+      ),
+      readAll: 'Прочитать все реакции',
     ),
     semantics: SemanticsStrings(
       panelOpened: 'Панель открыта',

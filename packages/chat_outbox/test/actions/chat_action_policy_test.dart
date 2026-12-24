@@ -226,11 +226,11 @@ void main() {
         ActionPut.ignored,
       ),
       (
-        'reactions read that are all in the call out: ignored',
+        'reactions read that are all in the call out: behind it',
         ChatAction.readReactions(const {6}),
         ChatAction.readReactions(const {6}),
         true,
-        ActionPut.ignored,
+        ActionPut.behind,
       ),
       (
         'every reaction read over a queued one: replaces it',

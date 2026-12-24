@@ -258,7 +258,15 @@ The spec holds every value with its citation. The load-bearing ones:
   message whose chips row comes into view is read, by an action in the
   log, and its chip plays the around effect once. The action names the
   messages seen, not a watermark (a newer message seen first must not read
-  an older one's reactions), so the log joins two pending ones by union.
+  an older one's reactions), so the log joins two pending ones by union. A
+  read named again while the last one is in its call goes behind it: a
+  reaction may have come in between. Reading the chat's messages, by a read
+  mark or from the chat list, reads no reaction.
+- The count shown is the server's less the reads made here that it does not
+  hold yet. The controller, the sight and the control are in `chat_ui`; the
+  host gives them its visible band, its scroll and its action log.
+- The way to a message taller than the chat goes on down to its chips: by
+  its top it would stay unread, and the next press would go to it again.
 
 ### Backend contract (the example's server)
 

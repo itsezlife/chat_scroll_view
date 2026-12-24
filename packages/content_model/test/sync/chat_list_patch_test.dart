@@ -261,7 +261,7 @@ final List<_Row> _table = [
     toFetch: {},
   ),
   (
-    name: 'readInbox to the end: reactions and the manual mark cleared',
+    name: 'readInbox to the end: the manual mark cleared, the reactions stay',
     before: [
       _summary(
         _a,
@@ -273,7 +273,7 @@ final List<_Row> _table = [
       ),
     ],
     update: const SyncUpdate.readInbox(_a, maxId: 9, stillUnread: 0),
-    after: [_summary(_a, top: _top(9), readInbox: 9)],
+    after: [_summary(_a, top: _top(9), reactions: 1, readInbox: 9)],
     upserted: {_a},
     removed: {},
     toFetch: {},

@@ -15,6 +15,10 @@ package is pre-1.0.
 - `SemanticsStrings.reactionChip` (required): a chip's label, from the emoji
   (null for a custom one), the count and whether it is the user's own.
 
+- `ChromeIconId.nextReaction`: an outlined heart, the unread reactions
+  control's.
+- `ReactionStrings.unread` and `readAll` (required): the control of a chat's
+  unread reactions, and its menu's entry.
 - `ReactionStrings`, the group `ChromeStrings.reaction` (required): the
   words of who reacted (the count, everyone, the way back, when).
 - `ChromeCounterMotion.reactionChip`: the count of a reaction chip.

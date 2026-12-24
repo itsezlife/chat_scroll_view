@@ -1261,7 +1261,8 @@ Future<AccountSync> _backendSync(
   // user's RPCs.
   dependencies.outbox
     ..chatStateWriter = BackendChatStateWriter(transport)
-    ..reactors = BackendReactorsSource(transport);
+    ..reactors = BackendReactorsSource(transport)
+    ..unreadReactions = BackendUnreadReactionsSource(transport);
   dependencies.chatFilters = BackendChatFilterWriter(transport);
   dependencies.contacts = BackendContactWriter(transport);
   final source = dependencies.backendSync = context.teardowns

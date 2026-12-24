@@ -1,6 +1,8 @@
 import 'dart:math' as math;
 import 'dart:ui';
 
+import 'package:chrome_foundation/src/icons/chrome_stroke_glyph.dart';
+
 /// The pinned mark: a filled pin tilted towards its head, drawn as one
 /// filled outline, so no part of it overlaps another into a darker spot.
 ///
@@ -106,7 +108,17 @@ abstract final class ChromeReorderGlyph {
 /// A mark rather than an action: it sits on a list row's badge line, where
 /// an outlined heart reads as thin lines. On its 24 grid the heart is 18.6
 /// wide and 16.3 tall, centred, its point rounded.
+///
+/// [outline] is the same heart as one stroke, for a control.
 abstract final class ChromeReactionGlyph {
+  /// The heart as one closed stroke.
+  static const ChromeStrokeGlyph outline = ChromeStrokeGlyph.pathData(
+    'M11.1 19.55 C6.9 16.1 2.7 12.7 2.7 8.55 C2.7 5.75 4.9 3.6 7.65 3.6 '
+    'C9.45 3.6 11.05 4.55 12 6 C12.95 4.55 14.55 3.6 16.35 3.6 '
+    'C19.1 3.6 21.3 5.75 21.3 8.55 C21.3 12.7 17.1 16.1 12.9 19.55 '
+    'C12.4 19.95 11.6 19.95 11.1 19.55 Z',
+  );
+
   static const double _grid = 24;
 
   static Path? _outline;

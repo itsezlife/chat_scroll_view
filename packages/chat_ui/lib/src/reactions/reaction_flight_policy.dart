@@ -53,6 +53,9 @@ sealed class ReactionFlightPolicy {
   /// of one on the same chip.
   bool get onePerChat;
 
+  /// Whether an effect may throw out the pictures of who reacted.
+  bool get throwsPeople;
+
   /// The side of the effect's box, centred on the chip's picture.
   double get effectExtent;
 
@@ -82,6 +85,9 @@ final class ReactionFlightPolicy$Mobile extends ReactionFlightPolicy {
 
   @override
   bool get onePerChat => true;
+
+  @override
+  bool get throwsPeople => true;
 
   @override
   double get effectExtent => 80;
@@ -124,6 +130,9 @@ final class ReactionFlightPolicy$Desktop extends ReactionFlightPolicy {
 
   @override
   bool get onePerChat => false;
+
+  @override
+  bool get throwsPeople => false;
 
   @override
   double get effectExtent => 64;

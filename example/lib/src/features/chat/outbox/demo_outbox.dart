@@ -19,6 +19,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_reactors_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/message_reactions_join.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_message_preview.dart';
+import 'package:chat_ui/chat_ui.dart' show UnreadReactionsController;
 import 'package:content_assets/content_assets.dart'
     show ContentKeyMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';
@@ -210,6 +211,11 @@ final class DemoOutbox {
   /// Who reacted to a message: the in-process server's word, or the
   /// backend's own once it is connected.
   late ReactorsSource reactors = DemoReactorsSource(server);
+
+  /// Where a chat's unread reactions are, of the same server.
+  late UnreadReactionsSource unreadReactions = DemoUnreadReactionsSource(
+    server,
+  );
 
   final DemoLocalIdStore? _localIds;
 
@@ -639,6 +645,9 @@ final class DemoOutboxChat {
 
   /// The server id of the message at local id [id].
   int serverIdOf(int id) => _$serverIds[id] ?? id;
+
+  /// The local id of the row of the server's [serverId], loaded or not.
+  int rowOf(int serverId) => _$localIds[serverId] ?? serverId;
 
   /// The local id a read mark at the server's [serverId] names: the row of
   /// that message, else the newest row of a stored message before it, else
@@ -1437,6 +1446,10 @@ final class DemoOutboxChat {
     feedback: _feedback,
   );
 
+  /// The open chat's unread reactions, which hear when their reads end; the
+  /// screen's, which takes it back as it closes.
+  UnreadReactionsController? unreadReactions;
+
   // The server took the user's [set] on the message [serverId]: the row
   // shows it as the server's from here on, before the server's own picture
   // comes through account sync.
@@ -1513,6 +1526,7 @@ final class DemoOutboxChat {
     _hidePendingDeletes();
     _showServerReactions();
     reactions.refresh();
+    unreadReactions?.restored();
     _$statusRevision.value++;
   }
 
@@ -1521,6 +1535,10 @@ final class DemoOutboxChat {
   // the chat reads the message again).
   void _onActionSettled(ActionSettlement settlement) {
     reactions.onSettled(settlement);
+    if (settlement.pending.action
+        case ChatAction$ReadReactions() || ChatAction$ReadAllReactions()) {
+      unreadReactions?.settled();
+    }
     switch (settlement) {
       case ActionSettlement$Applied(
         pending: PendingAction(action: ChatAction$Delete(:final message)),
@@ -2208,7 +2226,10 @@ final class _ActionSender implements ChatActionSender {
           final code? => ChatActionAnswer.rejected(code),
           null => const ChatActionAnswer.applied(),
         };
-      case ChatAction$ReadReactions() || ChatAction$ReadAllReactions():
+      case ChatAction$ReadReactions(:final messages):
+        server.seeReactions(chatId, messages);
+        return const ChatActionAnswer.applied();
+      case ChatAction$ReadAllReactions():
         server.seeReactions(chatId);
         return const ChatActionAnswer.applied();
       case ChatAction$State() ||

@@ -202,7 +202,8 @@ the send is cancelled. A delete drops the queued actions on its message.
 A held action (read mark, draft) is journaled at the end of its delay, on
 `flush`, or on `dispose`. After a restart `pendingFor(chatId)` reads the
 actions back for the host to apply again; `readMarkOf` answers the highest
-read mark not confirmed yet. A delete of a message still on its way is no
+read mark not confirmed yet, `reactionReadsOf` every message whose
+reactions were read, of the calls out and queued. A delete of a message still on its way is no
 action: `delete` cancels its send.
 
 ## System envelope

@@ -195,6 +195,10 @@ extension type const ChromeIconId._(String value) {
   /// (a chat's in its list): a filled heart. A favourite is [favourite].
   static const ChromeIconId reaction = ChromeIconId('reaction');
 
+  /// Go to the next unread reaction, a control of its own: an outlined
+  /// heart. The mark beside text is [reaction].
+  static const ChromeIconId nextReaction = ChromeIconId('nextReaction');
+
   /// Every id the stock registry paints.
   static const List<ChromeIconId> stockIds = [
     emoji,
@@ -257,9 +261,14 @@ extension type const ChromeIconId._(String value) {
     reorder,
     mention,
     reaction,
+    nextReaction,
   ];
 
   /// The stock ids painted as filled outlines rather than font glyphs:
   /// they cross-fade into another icon, never morph.
   static const List<ChromeIconId> markIds = [pinned, reorder, reaction];
+
+  /// The stock ids painted as one stroke of their own: a control's form of a
+  /// mark. They cross-fade into a font glyph.
+  static const List<ChromeIconId> strokeIds = [nextReaction];
 }

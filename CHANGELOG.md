@@ -25,6 +25,8 @@
   picture of 34; a popup's strip is 40 high over its card, 21 before it and
   39 past it, its slots grow under the pointer, and the popup's card, not
   the strip, opens at the pointer.
+- **FIXED**: `ChatListLocalChange.read` and `readUpTo` leave a chat's unread
+  reactions: they are read apart from the messages.
 - **ADDED**: `ChatMessageLastLine`: a render box in a message's content that
   says where its last line ends, for the meta to pack after; one with no
   line (null) is passed over.
