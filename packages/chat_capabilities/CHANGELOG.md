@@ -8,6 +8,17 @@ this package is pre-1.0.
 
 ### Added
 
+- Editing a sent message: the group `ChatCapabilities.editing`
+  (`EditingCapabilities`: `text`, `media`, `everyMessage`, `window`) and
+  `MessageEditPolicy`, which answers for one `EditableMessage` whether its
+  text may be edited, what may replace its media and whether its own picture
+  opens in the editor, with a preset per platform. A chat that sets nothing
+  lets the user edit their own messages for 48 hours; a host that allows
+  every message sets `EditingCapabilities.unrestricted`.
+- `DenialReason.notEditable(EditObstacle)` and the actions `editText` and
+  `editMedia`. A host that switches over `DenialReason` or
+  `CapabilityAction` adds a text for each.
+
 - `ChatCapabilitiesSource`, the name of the seam (`ValueListenable<ChatCapabilities>`
   of `package:listen`). The Flutter consumers (composer, attach sheet,
   outbox) take it under this name, so they no longer import `listen`, whose

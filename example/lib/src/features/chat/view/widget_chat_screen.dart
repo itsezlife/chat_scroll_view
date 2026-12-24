@@ -1985,10 +1985,14 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   Widget _buildInitialSkeleton(BuildContext context) =>
       const DemoInitialSkeleton();
 
-  // Whether the message may be edited: not a sticker or a GIF.
+  // Whether the message's text may be edited, by the chat's capabilities.
   bool _canEdit(int messageId) => switch (_dataSource?.getMessage(messageId)) {
     final message? => MessageEditability.canEdit(
       message,
+      chat: _rights.value,
+      policy: AppPlatformPolicy.current().messageEditPolicy,
+      now: DateTime.now(),
+      isOwn: _isSelfMessage(message),
       delivery: switch (_outboxChat) {
         final outbox? when outbox.isFailedAt(messageId) =>
           MessageMenuDelivery.failed,

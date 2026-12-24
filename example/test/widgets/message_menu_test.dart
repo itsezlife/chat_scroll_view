@@ -1,3 +1,4 @@
+import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/video_sticker_pack.dart';
@@ -136,7 +137,15 @@ void main() {
         actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
         clipboard: FakeRichClipboard(),
         canEdit: (id) => switch (dataSource.getMessage(id)) {
-          final message? => MessageEditability.canEdit(message),
+          final message? => MessageEditability.canEdit(
+            message,
+            chat: const ChatCapabilities(
+              editing: EditingCapabilities.unrestricted,
+            ),
+            policy: MessageEditPolicy.android,
+            now: DateTime(2026, 12, 24),
+            isOwn: false,
+          ),
           null => false,
         },
       );

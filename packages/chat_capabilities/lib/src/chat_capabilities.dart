@@ -3,6 +3,7 @@ import 'dart:collection';
 import 'package:chat_capabilities/src/capability/capability.dart';
 import 'package:chat_capabilities/src/group/chat_limits.dart';
 import 'package:chat_capabilities/src/group/chat_protection.dart';
+import 'package:chat_capabilities/src/group/editing_capabilities.dart';
 import 'package:chat_capabilities/src/group/sending_capabilities.dart';
 import 'package:chat_capabilities/src/group/slow_mode.dart';
 import 'package:chat_capabilities/src/group/write_access.dart';
@@ -13,8 +14,9 @@ import 'package:meta/meta.dart';
 ///
 /// The host resolves its backend's rights into this value; it carries
 /// outcomes and reasons, never protocol flags. Every group defaults to
-/// allowing everything, so `const ChatCapabilities()` is what a
-/// consumer assumes when the host provides no value.
+/// allowing everything, but [editing], which defaults to the user's own
+/// messages for a time; `const ChatCapabilities()` is what a consumer assumes
+/// when the host provides no value.
 ///
 /// A later group (reactions, commands, ...) arrives as a new field with an
 /// allowed default; no field is removed or repurposed. A host rule the
@@ -24,7 +26,7 @@ import 'package:meta/meta.dart';
 /// through `select`, which notifies only when that group changes.
 @immutable
 final class ChatCapabilities {
-  /// The capabilities of a chat; each omitted group allows everything.
+  /// The capabilities of a chat; each omitted group takes its default.
   ///
   /// [custom] is held as given and read through an unmodifiable view; the
   /// host does not change the map afterwards ([copyWith] copies it).
@@ -34,6 +36,7 @@ final class ChatCapabilities {
     this.slowMode = SlowMode.none,
     this.protection = const ChatProtection(),
     this.limits = const ChatLimits(),
+    this.editing = const EditingCapabilities(),
     Map<String, Capability> custom = const {},
   }) : _custom = custom;
 
@@ -52,6 +55,10 @@ final class ChatCapabilities {
   /// Message, caption, file and album limits.
   final ChatLimits limits;
 
+  /// Whose sent messages the user may edit, what in them, and for how long;
+  /// `MessageEditPolicy` answers it for one message.
+  final EditingCapabilities editing;
+
   /// Host rules the packages do not model, by host key.
   Map<String, Capability> get custom => UnmodifiableMapView(_custom);
   final Map<String, Capability> _custom;
@@ -63,6 +70,7 @@ final class ChatCapabilities {
     SlowMode? slowMode,
     ChatProtection? protection,
     ChatLimits? limits,
+    EditingCapabilities? editing,
     Map<String, Capability>? custom,
   }) => ChatCapabilities(
     sending: sending ?? this.sending,
@@ -70,6 +78,7 @@ final class ChatCapabilities {
     slowMode: slowMode ?? this.slowMode,
     protection: protection ?? this.protection,
     limits: limits ?? this.limits,
+    editing: editing ?? this.editing,
     custom: switch (custom) {
       final custom? => Map.unmodifiable(custom),
       null => _custom,
@@ -92,13 +101,15 @@ final class ChatCapabilities {
     if (limits.fileSize case final size? when size < 1)
       CapabilitiesRule.fileSizeBelowOne,
     if (limits.albumSize < 1) CapabilitiesRule.albumSizeBelowOne,
+    if (editing.window case final window? when window <= Duration.zero)
+      CapabilitiesRule.editWindowNotPositive,
     if (_custom.containsKey('')) CapabilitiesRule.customKeyEmpty,
   ];
 
   /// A short structured description of the value, for logs and debug
   /// screens: each group's outcomes, denials by reason form, the allowed
   /// media kinds and the protection flags with their bits, the slow mode
-  /// state, the limits and the [custom] keys.
+  /// state, the limits, the editing rights and the [custom] keys.
   ///
   /// Holds no user content: the only strings from the host are its tags
   /// (`unlockable` kinds, `other` and `custom` tags, [custom] keys).
@@ -141,6 +152,12 @@ final class ChatCapabilities {
       'fileSize': limits.fileSize ?? 'unlimited',
       'albumSize': limits.albumSize,
     },
+    'editing': {
+      'text': _describe(editing.text),
+      'media': _describe(editing.media),
+      'everyMessage': editing.everyMessage,
+      'windowMs': editing.window?.inMilliseconds ?? 'unlimited',
+    },
     'custom': <String, Object>{
       for (final MapEntry(:key, :value) in _custom.entries)
         key: _describe(value),
@@ -160,6 +177,7 @@ final class ChatCapabilities {
       other.slowMode == slowMode &&
       other.protection == protection &&
       other.limits == limits &&
+      other.editing == editing &&
       sameCustom(other._custom, _custom);
 
   /// Whether [a] and [b] hold the same custom capabilities, for a consumer
@@ -183,6 +201,7 @@ final class ChatCapabilities {
     slowMode,
     protection,
     limits,
+    editing,
     Object.hashAllUnordered(
       _custom.entries.map((entry) => Object.hash(entry.key, entry.value)),
     ),
@@ -192,7 +211,7 @@ final class ChatCapabilities {
   String toString() =>
       'ChatCapabilities(sending: $sending, writeAccess: $writeAccess, '
       'slowMode: $slowMode, protection: $protection, limits: $limits, '
-      'custom: $_custom)';
+      'editing: $editing, custom: $_custom)';
 }
 
 /// A rule a [ChatCapabilities] value can break, named by
@@ -221,4 +240,7 @@ enum CapabilitiesRule {
 
   /// A custom capability has an empty key.
   customKeyEmpty,
+
+  /// The edit window is zero or negative.
+  editWindowNotPositive,
 }
