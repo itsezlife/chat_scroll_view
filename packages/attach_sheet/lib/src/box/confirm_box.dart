@@ -28,6 +28,9 @@ abstract final class ConfirmBox {
   ///
   /// The outcome comes as the box starts to leave, and the box draws
   /// [controller] until it is off the screen: dispose it in [onGone].
+  ///
+  /// Where the controller reads facts the box comes in once they are read, at
+  /// most `ConfirmBoxStyle.wait` later.
   static Future<AttachOutcome> show(
     BuildContext context, {
     required ConfirmBoxController controller,
@@ -35,8 +38,17 @@ abstract final class ConfirmBox {
     VoidCallback? onGone,
   }) async {
     final style = controller.style;
-    final speed = ChromeMotionScope.of(context).speed;
     SurfaceKeyboard.closeForOpen();
+    if (controller.isReadingFacts) {
+      controller.isOpening = true;
+      await controller.factsRead.timeout(style.wait, onTimeout: () {});
+      controller.isOpening = false;
+      if (!context.mounted) {
+        onGone?.call();
+        return AttachOutcome.cancelled(controller.panel.caption.richText);
+      }
+    }
+    final speed = ChromeMotionScope.of(context).speed;
     final route = _BoxRoute(
       barrierCurve: style.dimCurve,
       barrierDismissible: style.dismissesOnOutsideTap,

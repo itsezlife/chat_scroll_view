@@ -301,6 +301,7 @@ final class ConfirmBoxStyle {
     required this.shadowOffset,
     required this.dimOpacity,
     required this.dimCurve,
+    required this.wait,
     required this.open,
     required this.close,
     required this.rise,
@@ -347,6 +348,7 @@ final class ConfirmBoxStyle {
     shadowOffset: Offset(0, 1),
     dimOpacity: 0.5,
     dimCurve: EaseOutCirc(),
+    wait: Duration(milliseconds: 200),
     open: MotionSpec(Duration(milliseconds: 200), Curves.linear),
     close: MotionSpec(Duration(milliseconds: 200), Curves.linear),
     rise: 0,
@@ -392,6 +394,7 @@ final class ConfirmBoxStyle {
     shadowOffset: Offset.zero,
     dimOpacity: 0.3,
     dimCurve: Curves.ease,
+    wait: Duration(milliseconds: 200),
     open: MotionSpec(Duration(milliseconds: 150), Cubic(0.4, 0, 0.2, 1)),
     close: MotionSpec(Duration(milliseconds: 150), Cubic(0.4, 0, 0.2, 1)),
     rise: 48,
@@ -456,6 +459,11 @@ final class ConfirmBoxStyle {
 
   /// How the scrim comes and goes, over the time of [open] and [close].
   final Curve dimCurve;
+
+  /// The longest it waits, before it comes in, for the size and the length of
+  /// what it shows (`ConfirmBoxController.readFacts`). What is not read by then
+  /// takes its place when it is.
+  final Duration wait;
 
   /// The box coming in.
   final MotionSpec open;
@@ -570,6 +578,7 @@ final class ConfirmBoxStyle {
     Offset? shadowOffset,
     double? dimOpacity,
     Curve? dimCurve,
+    Duration? wait,
     MotionSpec? open,
     MotionSpec? close,
     double? rise,
@@ -612,6 +621,7 @@ final class ConfirmBoxStyle {
     shadowOffset: shadowOffset ?? this.shadowOffset,
     dimOpacity: dimOpacity ?? this.dimOpacity,
     dimCurve: dimCurve ?? this.dimCurve,
+    wait: wait ?? this.wait,
     open: open ?? this.open,
     close: close ?? this.close,
     rise: rise ?? this.rise,
@@ -658,6 +668,7 @@ final class ConfirmBoxStyle {
       other.shadowOffset == shadowOffset &&
       other.dimOpacity == dimOpacity &&
       other.dimCurve == dimCurve &&
+      other.wait == wait &&
       other.open == open &&
       other.close == close &&
       other.rise == rise &&
@@ -701,6 +712,7 @@ final class ConfirmBoxStyle {
     shadowOffset,
     dimOpacity,
     dimCurve,
+    wait,
     open,
     close,
     rise,

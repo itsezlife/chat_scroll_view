@@ -51,6 +51,9 @@ final class ConfirmBoxRig {
     DropSource? dropSource,
     void Function(DropRefusal reason)? onDropRefused,
     content.KeyValueStore? hintStore,
+    Future<AttachFacts> Function(AttachItem item)? readFacts,
+    // Whether to wait until the box is open and at rest.
+    bool settles = true,
     ChromePalette palette = const ChromePalette.light(),
     Size window = const Size(1200, 1600),
     Widget Function(Widget app)? wrap,
@@ -74,6 +77,7 @@ final class ConfirmBoxRig {
       dropSource: dropSource,
       onDropRefused: (reason, _) => onDropRefused?.call(reason),
       hintStore: hintStore,
+      readFacts: readFacts,
       initialCaption: caption,
     )..addFiles(files);
     addTearDown(box.dispose);
@@ -104,7 +108,7 @@ final class ConfirmBoxRig {
       ),
     );
     await tester.tap(find.byKey(const ValueKey('open')));
-    await tester.pumpAndSettle();
+    if (settles) await tester.pumpAndSettle();
     return rig;
   }
 }

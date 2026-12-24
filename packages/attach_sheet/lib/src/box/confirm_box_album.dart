@@ -18,6 +18,7 @@ import 'package:flutter/foundation.dart';
 /// | --- | --- |
 /// | the first layout, one added or removed | are in their places at once |
 /// | another layout of the same ones | settle into it, and the height with them |
+/// | the same, but `settles: false` | are in their places at once |
 /// | [grab] | all shrink; the held one is over the others |
 /// | [move] | the held one goes with the pointer; the two beside the gap go apart |
 /// | [drop], [release] | all settle from where they are |
@@ -90,9 +91,13 @@ final class ConfirmBoxAlbum with ChangeNotifier {
   }
 
   /// The pictures are [ids], in the places of [group]. The same ones settle
-  /// into them; others are there at once. Its owner draws anew after it: it
-  /// notifies nobody.
-  void show(List<AttachItemId> ids, ConfirmBoxGroup group) {
+  /// into them unless [settles] is false; others are there at once. Its owner
+  /// draws anew after it: it notifies nobody.
+  void show(
+    List<AttachItemId> ids,
+    ConfirmBoxGroup group, {
+    bool settles = true,
+  }) {
     assert(ids.length == group.places.length, 'Each picture has its place.');
     if (listEquals(ids, _ids) &&
         group.height == _group.height &&
@@ -101,7 +106,7 @@ final class ConfirmBoxAlbum with ChangeNotifier {
     }
     final isSame =
         ids.length == _ids.length && ids.every(_pictures.containsKey);
-    final motion = isSame
+    final motion = isSame && settles
         ? style.settle
         : MotionSpec(Duration.zero, style.settle.curve);
     final height = _height.valueAt(_now);

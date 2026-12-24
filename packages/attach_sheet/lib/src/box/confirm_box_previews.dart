@@ -584,8 +584,9 @@ final class ConfirmBoxKindIcon extends AssetPaintable {
   int get hashCode => Object.hash(kind, size);
 }
 
-/// A photo or a video on its own. As its ratio gets known it settles to it.
-class _Single extends StatelessWidget {
+/// A photo or a video on its own: in its size at once as that is read, and
+/// settling to another one.
+class _Single extends StatefulWidget {
   const _Single({
     required this.item,
     required this.width,
@@ -598,7 +599,15 @@ class _Single extends StatelessWidget {
   final ConfirmBoxSlots slots;
 
   @override
+  State<_Single> createState() => _SingleState();
+}
+
+class _SingleState extends State<_Single> {
+  final _Reading _reading = _Reading();
+
+  @override
   Widget build(BuildContext context) {
+    final _Single(:item, :width, :slots) = widget;
     final ConfirmBoxScope(:box, :colors) = ConfirmBoxScope.of(context);
     final style = box.style.single;
     final settle = box.style.group.settle.withSpeed(
@@ -607,10 +616,16 @@ class _Single extends StatelessWidget {
     return ListenableBuilder(
       listenable: box.pictures,
       builder: (context, _) {
-        final size = style.fit(box.pictures.sizeOf(item), width);
+        final pixels = box.pictures.sizeOf(item);
+        final isRead = _reading.reads({item.id: pixels});
+        final size = style.fit(
+          pixels,
+          width,
+          fills: item.kind != AttachKind.photo,
+        );
         return TweenAnimationBuilder<Size?>(
           tween: SizeTween(end: size),
-          duration: settle.duration,
+          duration: isRead ? Duration.zero : settle.duration,
           curve: settle.curve,
           child: _Media(item: item, size: size, slots: slots),
           builder: (context, picture, child) {
@@ -647,6 +662,22 @@ class _Single extends StatelessWidget {
   }
 }
 
+/// Tells a picture whose size is read for the first time, which takes its place
+/// at once, from one that got another size and settles.
+final class _Reading {
+  Set<AttachItemId> _unread = const {};
+
+  /// Whether one of [sizes] was not known the last time and is now.
+  bool reads(Map<AttachItemId, Size?> sizes) {
+    final isRead = _unread.any((id) => sizes[id] != null);
+    _unread = {
+      for (final MapEntry(key: id, value: size) in sizes.entries)
+        if (size == null) id,
+    };
+    return isRead;
+  }
+}
+
 /// A media group in the places its layout gives, moved by its
 /// [ConfirmBoxAlbum] where the family reorders.
 class _Group extends StatefulWidget {
@@ -663,13 +694,62 @@ class _Group extends StatefulWidget {
 class _GroupState extends State<_Group> with SingleTickerProviderStateMixin {
   final ConfirmBoxAlbum _album = ConfirmBoxAlbum(ConfirmBoxGroupStyle.$Desktop);
   late final Ticker _ticker = createTicker(_tick);
+  final _Reading _reading = _Reading();
   Duration _started = Duration.zero;
+
+  // The list around the group while a picture of it is held.
+  ScrollPosition? _list;
+  EdgeDraggingAutoScroller? _edge;
+  Offset _pointer = Offset.zero;
 
   @override
   void dispose() {
+    _letListGo();
     _ticker.dispose();
     _album.dispose();
     super.dispose();
+  }
+
+  void _takeList() {
+    final style = _album.style;
+    final list = Scrollable.maybeOf(context);
+    if (list == null) return;
+    _list = list.position..addListener(_follow);
+    if (style.scrollSpeed <= 0) return;
+    _edge = EdgeDraggingAutoScroller(
+      list,
+      // It goes 20 a step at the most.
+      velocityScalar: style.scrollSpeed / 20,
+      onScrollViewScrolled: _pushEdge,
+    );
+  }
+
+  void _letListGo() {
+    _list?.removeListener(_follow);
+    _edge?.stopAutoScroll();
+    _list = null;
+    _edge = null;
+  }
+
+  // The list scrolled under the pointer, by the edge or by the wheel.
+  void _follow() {
+    _album.move(_inGroup(_pointer));
+    _run();
+  }
+
+  void _pushEdge() {
+    final edge = _edge;
+    if (edge == null) return;
+    // Taken out of the box while it was held.
+    if (_album.held == null) return _letListGo();
+    // No more than the list itself, or it would scroll both ways.
+    final reach = math.min(
+      _album.style.scrollEdge,
+      (_list?.viewportDimension ?? 0) / 3,
+    );
+    edge.startAutoScrollIfNecessary(
+      Rect.fromCenter(center: _pointer, width: 0, height: 2 * reach),
+    );
   }
 
   void _tick(Duration elapsed) {
@@ -690,17 +770,21 @@ class _GroupState extends State<_Group> with SingleTickerProviderStateMixin {
   void _lift(AttachItemId id, Offset pressed) {
     // Drawn anew: it goes over the others.
     setState(() => _album.grab(id, _inGroup(pressed)));
+    _pointer = pressed;
+    _takeList();
     _run();
   }
 
   void _carry(Offset position) {
-    _album.move(_inGroup(position));
-    _run();
+    _pointer = position;
+    _follow();
+    _pushEdge();
   }
 
   void _drop() {
     // The group is a part of the selection: move by the items' places in it.
     final ids = [for (final item in widget.items) item.id];
+    _letListGo();
     final moved = _album.drop();
     setState(() {});
     _run();
@@ -711,6 +795,7 @@ class _GroupState extends State<_Group> with SingleTickerProviderStateMixin {
   }
 
   void _cancel() {
+    _letListGo();
     setState(_album.release);
     _run();
   }
@@ -724,10 +809,11 @@ class _GroupState extends State<_Group> with SingleTickerProviderStateMixin {
     return ListenableBuilder(
       listenable: box.pictures,
       builder: (context, _) {
-        final group = layout([
-          for (final item in widget.items) box.pictures.sizeOf(item),
-        ], widget.width);
-        _album.show([for (final item in widget.items) item.id], group);
+        final sizes = {
+          for (final item in widget.items) item.id: box.pictures.sizeOf(item),
+        };
+        final group = layout([...sizes.values], widget.width);
+        _album.show([...sizes.keys], group, settles: !_reading.reads(sizes));
         _run();
         final cells = [
           for (final (index, item) in widget.items.indexed)

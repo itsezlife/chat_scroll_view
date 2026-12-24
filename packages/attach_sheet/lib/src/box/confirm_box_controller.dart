@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/box/confirm_box_edit_hint.dart';
 import 'package:attach_sheet/src/box/confirm_box_pictures.dart';
+import 'package:attach_sheet/src/debug/attach_log.dart';
 import 'package:attach_sheet/src/edit/attach_editor.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
 import 'package:attach_sheet/src/host/attach_caption_popup.dart';
@@ -69,6 +70,7 @@ final class ConfirmBoxController {
     AttachEditor? editor,
     this.dropSource,
     this.onDropRefused,
+    this.readFacts,
     KeyValueStore? hintStore,
   }) : items = items ?? IntakeItems(),
        style = _styleOf(policy, isReplacing: isReplacing) {
@@ -92,6 +94,7 @@ final class ConfirmBoxController {
       _ => null,
     };
     _$initial = panel.options.value;
+    _read(selection.items);
     selection.changes.addListener(_forgetError);
     panel.options.addListener(_forgetError);
     if (store case final store?) {
@@ -198,6 +201,81 @@ final class ConfirmBoxController {
   /// Called for each thing a drop on the box did not take, with why.
   final void Function(DropRefusal reason, IntakeFile? file)? onDropRefused;
 
+  /// Reads what the intake does not tell of an item: how large its picture is,
+  /// how long it plays (`AttachFactsReader.read`). Without it the box learns the
+  /// ratio of a picture as it is drawn, and no video shows its length.
+  final Future<AttachFacts> Function(AttachItem item)? readFacts;
+
+  /// How many files are read at a time.
+  static const int _lanes = 4;
+
+  final Set<Future<void>> _reading = {};
+
+  /// Completes once what is in the box is read, whatever came of it; at once
+  /// when nothing is.
+  Future<void> get factsRead async {
+    while (_reading.isNotEmpty) {
+      await Future.wait([..._reading]);
+    }
+  }
+
+  /// Whether [factsRead] has something to wait for.
+  bool get isReadingFacts => _reading.isNotEmpty;
+
+  void _read(Iterable<AttachItem> items) {
+    final read = readFacts;
+    if (read == null) return;
+    final unread = [
+      for (final item in items)
+        if (item.kind.isMedia &&
+            (item.facts.dimensions == null ||
+                (item.kind == AttachKind.video && item.facts.duration == null)))
+          item,
+    ];
+    if (unread.isEmpty) return;
+    late final Future<void> reading;
+    reading = _readAll(unread, read).whenComplete(() {
+      _reading.remove(reading);
+    });
+    _reading.add(reading);
+  }
+
+  // Told together: the layout they are in changes once.
+  Future<void> _readAll(
+    List<AttachItem> items,
+    Future<AttachFacts> Function(AttachItem item) read,
+  ) async {
+    final facts = <AttachItemId, AttachFacts>{};
+    final left = items.iterator;
+    Future<void> lane() async {
+      while (left.moveNext()) {
+        final item = left.current;
+        try {
+          facts[item.id] = await read(item);
+        } on Object catch (error) {
+          AttachLog.log(AttachLog.panel, 'not measured: $error');
+        }
+      }
+    }
+
+    await Future.wait([for (var i = 0; i < _lanes; i++) lane()]);
+    if (_isDisposed) return;
+    // Nothing the user did: what the box says of an edit stays.
+    final said = error.value;
+    for (final MapEntry(key: id, value: read) in facts.entries) {
+      selection.update(
+        id,
+        (item) => item.copyWith(
+          facts: item.facts.measured(
+            dimensions: read.dimensions,
+            duration: read.duration,
+          ),
+        ),
+      );
+    }
+    error.value = said;
+  }
+
   /// The items' pictures and their sizes.
   late final ConfirmBoxPictures pictures = ConfirmBoxPictures(items);
 
@@ -228,8 +306,13 @@ final class ConfirmBoxController {
   /// Whether "Remember" is ticked.
   final ValueNotifier<bool> remember = ValueNotifier(false);
 
-  /// Whether the box is up.
-  bool get isOpen => _$onSend != null;
+  /// Whether the box is up, or about to be.
+  bool get isOpen => _$onSend != null || _isOpening;
+  bool _isOpening = false;
+
+  /// Whether the box is on its way: [isOpen] before there is something to see.
+  @internal
+  set isOpening(bool isOpening) => _isOpening = isOpening;
 
   /// The options when the box opened, for "Remember"'s visibility.
   SendOptions get initialOptions => _$initial;
@@ -255,6 +338,7 @@ final class ConfirmBoxController {
     if (_isDisposed || preparing.value != null) return;
     if (editStyle != null) return _put(files.toList());
     final limits = selection.limits;
+    final added = <AttachItem>[];
     for (final file in limits.singleSelect ? files.take(1) : files) {
       if (style.dedupesByFacts && _holds(file)) continue;
       final item = items.itemOf(file, asMedia: _takesMedia);
@@ -262,8 +346,11 @@ final class ConfirmBoxController {
       // Each file is its own attach: a denied kind is reported per file.
       if (selection.toggle(item) case AttachToggle$Refused(:final reason)) {
         panel.refused(item, reason, guarded: false);
+      } else {
+        added.add(item);
       }
     }
+    _read(added);
   }
 
   void _put(List<IntakeFile> files) {
@@ -282,6 +369,7 @@ final class ConfirmBoxController {
       return panel.refused(item, reason, guarded: false);
     }
     if (before != null) panel.editor?.drop(before);
+    _read([item]);
   }
 
   bool get _takesMedia =>
@@ -404,6 +492,7 @@ final class ConfirmBoxController {
       ]),
     );
     if (panel.editor case final editor?) replaced.forEach(editor.drop);
+    _read([next]);
   }
 
   /// Ticks or clears "Group items"; nothing where the rights forbid it.

@@ -95,6 +95,7 @@ final class ConfirmBoxSingleStyle {
   const ConfirmBoxSingleStyle({
     required this.widthShare,
     required this.maxHeight,
+    required this.minWidth,
     required this.minHeight,
     required this.keepsRatio,
     required this.radius,
@@ -104,6 +105,7 @@ final class ConfirmBoxSingleStyle {
   static const ConfirmBoxSingleStyle $Desktop = ConfirmBoxSingleStyle(
     widthShare: 1.5,
     maxHeight: 245,
+    minWidth: 20,
     minHeight: 36,
     keepsRatio: true,
     radius: 6,
@@ -113,22 +115,31 @@ final class ConfirmBoxSingleStyle {
   static const ConfirmBoxSingleStyle $Web = ConfirmBoxSingleStyle(
     widthShare: 320 / 384,
     maxHeight: 320,
+    minWidth: 0,
     minHeight: 0,
     keepsRatio: false,
     radius: 0,
   );
 
   /// The size of a picture of [picture] pixels in a place [width] wide; null
-  /// for one not read yet, which gets the tallest place.
-  Size fit(Size? picture, double width) {
+  /// for one not read yet, which gets the tallest place. One smaller than the
+  /// place is as large as it is; with [fills], for what moves, it grows until
+  /// it reaches [width] or [maxHeight].
+  Size fit(Size? picture, double width, {bool fills = false}) {
     if (!keepsRatio || picture == null || picture.isEmpty) {
       return Size(width, math.min(widthShare * width, maxHeight));
     }
-    final shown = math.max(math.min(picture.width, width), minHeight);
+    final growth = fills
+        ? math.max(
+            1,
+            math.min(width / picture.width, maxHeight / picture.height),
+          )
+        : 1;
+    final shown = math.max(math.min(picture.width * growth, width), minWidth);
     final height = picture.height * shown / picture.width;
     final tallest = math.min(widthShare * shown, maxHeight);
     if (height <= tallest) return Size(shown, height);
-    return Size(math.max(shown * tallest / height, minHeight), tallest);
+    return Size(math.max(shown * tallest / height, minWidth), tallest);
   }
 
   /// The tallest it is, as a share of its width.
@@ -137,11 +148,13 @@ final class ConfirmBoxSingleStyle {
   /// And at most this.
   final double maxHeight;
 
+  /// The narrowest the picture is.
+  final double minWidth;
+
   /// The least height of its place.
   final double minHeight;
 
-  /// Whether it is shown whole, in its own ratio and never larger than it is,
-  /// over side strips; else it fills the tallest place and is cut.
+  /// Whether it is shown whole, in its own ratio, over side strips; else it fills the tallest place and is cut.
   final bool keepsRatio;
 
   /// The corners of its place.
@@ -151,12 +164,14 @@ final class ConfirmBoxSingleStyle {
   ConfirmBoxSingleStyle copyWith({
     double? widthShare,
     double? maxHeight,
+    double? minWidth,
     double? minHeight,
     bool? keepsRatio,
     double? radius,
   }) => ConfirmBoxSingleStyle(
     widthShare: widthShare ?? this.widthShare,
     maxHeight: maxHeight ?? this.maxHeight,
+    minWidth: minWidth ?? this.minWidth,
     minHeight: minHeight ?? this.minHeight,
     keepsRatio: keepsRatio ?? this.keepsRatio,
     radius: radius ?? this.radius,
@@ -167,13 +182,20 @@ final class ConfirmBoxSingleStyle {
       other is ConfirmBoxSingleStyle &&
       other.widthShare == widthShare &&
       other.maxHeight == maxHeight &&
+      other.minWidth == minWidth &&
       other.minHeight == minHeight &&
       other.keepsRatio == keepsRatio &&
       other.radius == radius;
 
   @override
-  int get hashCode =>
-      Object.hash(widthShare, maxHeight, minHeight, keepsRatio, radius);
+  int get hashCode => Object.hash(
+    widthShare,
+    maxHeight,
+    minWidth,
+    minHeight,
+    keepsRatio,
+    radius,
+  );
 }
 
 /// Where the parts of a file row are.

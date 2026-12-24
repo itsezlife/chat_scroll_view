@@ -16,11 +16,14 @@ final class ConfirmBoxGroupStyle {
     required this.lift,
     required this.neighbours,
     required this.settle,
+    required this.scrollEdge,
+    required this.scrollSpeed,
   });
 
   /// Outer corners of 6. A picture is moved as soon as the mouse moves: all
   /// shrink by 5 a side in 150 ms, those beside the gap go 5 apart in 150 ms,
-  /// and a drop settles in 200 ms.
+  /// and a drop settles in 200 ms. Held 24 from the edge of the list it scrolls,
+  /// up to 600 a second.
   static const ConfirmBoxGroupStyle $Desktop = ConfirmBoxGroupStyle(
     radius: 6,
     reorders: true,
@@ -30,6 +33,8 @@ final class ConfirmBoxGroupStyle {
     lift: MotionSpec(Duration(milliseconds: 150), Curves.linear),
     neighbours: MotionSpec(Duration(milliseconds: 150), Curves.linear),
     settle: MotionSpec(Duration(milliseconds: 200), Curves.linear),
+    scrollEdge: 24,
+    scrollSpeed: 600,
   );
 
   /// Square corners, nothing moves.
@@ -42,6 +47,8 @@ final class ConfirmBoxGroupStyle {
     lift: MotionSpec(Duration.zero, Curves.linear),
     neighbours: MotionSpec(Duration.zero, Curves.linear),
     settle: MotionSpec(Duration.zero, Curves.linear),
+    scrollEdge: 0,
+    scrollSpeed: 0,
   );
 
   /// The corners of the group; those between its pictures are square.
@@ -70,11 +77,20 @@ final class ConfirmBoxGroupStyle {
   final MotionSpec neighbours;
 
   /// The pictures and the height of the group going to a new layout: after a
-  /// drop, and as the size of a picture gets known. A picture on its own goes
-  /// to its size by it too.
+  /// drop, and as an edit gives a picture another ratio. A picture on its own
+  /// goes to its size by it too. One whose size is read for the first time is
+  /// in its place at once.
   final MotionSpec settle;
 
-  /// This with its motion run at [speed].
+  /// How near the edge of the list the pointer brings the list to scroll while
+  /// a picture is held.
+  final double scrollEdge;
+
+  /// How fast it scrolls at the most, in logical pixels a second; slower as the
+  /// pointer only comes near. Zero for a list that stays.
+  final double scrollSpeed;
+
+  /// This with its motion run at [speed]. The list scrolls as fast at any.
   ConfirmBoxGroupStyle withSpeed(ChromeMotionSpeed speed) => copyWith(
     lift: lift.withSpeed(speed),
     neighbours: neighbours.withSpeed(speed),
@@ -91,6 +107,8 @@ final class ConfirmBoxGroupStyle {
     MotionSpec? lift,
     MotionSpec? neighbours,
     MotionSpec? settle,
+    double? scrollEdge,
+    double? scrollSpeed,
   }) => ConfirmBoxGroupStyle(
     radius: radius ?? this.radius,
     reorders: reorders ?? this.reorders,
@@ -100,6 +118,8 @@ final class ConfirmBoxGroupStyle {
     lift: lift ?? this.lift,
     neighbours: neighbours ?? this.neighbours,
     settle: settle ?? this.settle,
+    scrollEdge: scrollEdge ?? this.scrollEdge,
+    scrollSpeed: scrollSpeed ?? this.scrollSpeed,
   );
 
   @override
@@ -112,7 +132,9 @@ final class ConfirmBoxGroupStyle {
       other.shrink == shrink &&
       other.lift == lift &&
       other.neighbours == neighbours &&
-      other.settle == settle;
+      other.settle == settle &&
+      other.scrollEdge == scrollEdge &&
+      other.scrollSpeed == scrollSpeed;
 
   @override
   int get hashCode => Object.hash(
@@ -124,6 +146,8 @@ final class ConfirmBoxGroupStyle {
     lift,
     neighbours,
     settle,
+    scrollEdge,
+    scrollSpeed,
   );
 }
 

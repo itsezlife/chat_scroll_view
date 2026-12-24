@@ -231,6 +231,18 @@ final class AttachFacts {
     modified: modified,
   );
 
+  /// The same facts with what was read out of the source itself, where the pick
+  /// did not tell it.
+  AttachFacts measured({AttachDimensions? dimensions, Duration? duration}) =>
+      AttachFacts(
+        byteSize: byteSize,
+        dimensions: this.dimensions ?? dimensions,
+        duration: this.duration ?? duration,
+        mimeType: mimeType,
+        name: name,
+        modified: modified,
+      );
+
   @override
   bool operator ==(Object other) =>
       other is AttachFacts &&

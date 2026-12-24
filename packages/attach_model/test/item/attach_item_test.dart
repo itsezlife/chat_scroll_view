@@ -67,6 +67,28 @@ void main() {
       );
     });
 
+    test('what is read out of the source fills in only what the pick did not '
+        'tell', () {
+      const picked = AttachFacts(
+        name: 'a.mp4',
+        byteSize: 9,
+        dimensions: AttachDimensions(4, 3),
+      );
+      const second = Duration(seconds: 1);
+      expect(
+        picked.measured(
+          dimensions: const AttachDimensions(8, 6),
+          duration: second,
+        ),
+        const AttachFacts(
+          name: 'a.mp4',
+          byteSize: 9,
+          dimensions: AttachDimensions(4, 3),
+          duration: second,
+        ),
+      );
+    });
+
     test('without a derived output the source facts stand', () {
       final photo = AttachItems.photo(
         'p',

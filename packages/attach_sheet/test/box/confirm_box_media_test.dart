@@ -173,6 +173,112 @@ void main() {
       await tester.pumpAndSettle();
     });
 
+    testWidgets('held at the edge of the list it scrolls on, and lands where '
+        'it is let go', (tester) async {
+      final rig = await ConfirmBoxRig.open(
+        tester,
+        window: const Size(800, 500),
+        files: [
+          for (final name in 'abcdefgh'.split(''))
+            ConfirmBoxRig.photo('$name.jpg'),
+        ],
+        slots: ConfirmBoxSlots(
+          groupLayout: (sizes, width) => ConfirmBoxGroup(
+            places: [
+              for (var i = 0; i < sizes.length; i++)
+                Rect.fromLTWH(0, i * 100, width, 100),
+            ],
+            height: sizes.length * 100,
+          ),
+          thumbnail: (_, _) => const ColoredBox(color: Colors.green),
+        ),
+      );
+      final list = tester.getRect(_key('confirm-box-list'));
+      final scroll = tester
+          .state<ScrollableState>(
+            find.descendant(
+              of: _key('confirm-box-list'),
+              matching: find.byType(Scrollable),
+            ),
+          )
+          .position;
+      expect(scroll.maxScrollExtent, greaterThan(300));
+      Future<void> pump(int frames) async {
+        for (var i = 0; i < frames; i++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+      }
+
+      final mouse = await grab(tester, 'a');
+      await pump(12);
+      expect(scroll.pixels, 0, reason: 'at the top there is nowhere to go');
+      await mouse.moveTo(Offset(list.center.dx, list.bottom - 60));
+      await pump(12);
+      expect(scroll.pixels, 0, reason: 'not at the edge');
+
+      final edge = Offset(list.center.dx, list.bottom - 2);
+      await mouse.moveTo(edge);
+      await pump(12);
+      final first = scroll.pixels;
+      expect(first, greaterThan(20));
+      expect(
+        tester.getRect(_thumb('a')).center.dy,
+        moreOrLessEquals(edge.dy, epsilon: 12),
+        reason: 'it stays in the hand',
+      );
+      await pump(120);
+      expect(scroll.pixels, scroll.maxScrollExtent);
+
+      await mouse.moveTo(Offset(list.center.dx, list.top + 2));
+      await pump(8);
+      expect(scroll.pixels, lessThan(scroll.maxScrollExtent));
+      await mouse.moveTo(list.center);
+      await pump(4);
+      final rest = scroll.pixels;
+      await pump(8);
+      expect(scroll.pixels, rest);
+      await mouse.moveTo(edge);
+      await pump(120);
+      await mouse.up();
+      await tester.pumpAndSettle();
+      expect(orderOf(rig), 'bcdefgha');
+      expect(scroll.pixels, scroll.maxScrollExtent);
+    });
+
+    testWidgets('the wheel under a held picture leaves it in the hand', (
+      tester,
+    ) async {
+      await ConfirmBoxRig.open(
+        tester,
+        window: const Size(800, 500),
+        files: [
+          for (final name in 'abcdefgh'.split(''))
+            ConfirmBoxRig.photo('$name.jpg'),
+        ],
+        slots: ConfirmBoxSlots(
+          groupLayout: (sizes, width) => ConfirmBoxGroup(
+            places: [
+              for (var i = 0; i < sizes.length; i++)
+                Rect.fromLTWH(0, i * 100, width, 100),
+            ],
+            height: sizes.length * 100,
+          ),
+          thumbnail: (_, _) => const ColoredBox(color: Colors.green),
+        ),
+      );
+      final list = tester.getRect(_key('confirm-box-list'));
+      final mouse = await grab(tester, 'a');
+      await mouse.moveTo(list.center);
+      await tester.pump(const Duration(milliseconds: 200));
+      final held = tester.getRect(_thumb('a')).center;
+      final wheel = TestPointer(9, PointerDeviceKind.mouse)..hover(list.center);
+      await tester.sendEventToBinding(wheel.scroll(const Offset(0, 120)));
+      await tester.pump();
+      expect(tester.getRect(_thumb('a')).center.dy, moreOrLessEquals(held.dy));
+      await mouse.up();
+      await tester.pumpAndSettle();
+    });
+
     testWidgets('a press on its buttons moves nothing; the menu opens', (
       tester,
     ) async {
@@ -312,7 +418,8 @@ void main() {
     expect([for (final item in kept) item.spoiler], [false, false, true]);
   });
 
-  testWidgets('a group settles as the ratio of a picture gets known', (
+  // A read picture is one more fact, not a move; pictures would cross.
+  testWidgets('a group takes the ratio of a picture as it is read at once', (
     tester,
   ) async {
     final rig = await open(tester);
@@ -321,15 +428,13 @@ void main() {
     final a = rig.box.selection.items.first;
     rig.box.pictures.learn(rig.box.pictures.of(a)!.key, const Size(100, 100));
     await tester.pump();
-    expect(height(), 180);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(height(), moreOrLessEquals((180 + 388) / 2));
-    expect(tester.getSize(_thumb('a')).height, moreOrLessEquals(204));
-    await tester.pumpAndSettle();
     expect(height(), 388);
+    expect(tester.getSize(_thumb('a')).height, 308);
   });
 
-  testWidgets('a picture on its own settles to its ratio', (tester) async {
+  testWidgets('a picture on its own takes its ratio as it is read at once', (
+    tester,
+  ) async {
     final rig = await open(tester, names: 'a');
     final a = rig.box.selection.items.single;
     double height() =>
@@ -337,11 +442,39 @@ void main() {
     expect(height(), 245);
     rig.box.pictures.learn(rig.box.pictures.of(a)!.key, const Size(308, 145));
     await tester.pump();
-    expect(height(), 245);
-    await tester.pump(const Duration(milliseconds: 100));
-    expect(height(), moreOrLessEquals(195));
-    await tester.pumpAndSettle();
     expect(height(), 145);
+  });
+
+  testWidgets('a picture that was read settles to another ratio, as an edit '
+      'gives it', (tester) async {
+    AttachItem sized(AttachItem item, int height) => AttachItem(
+      id: item.id,
+      source: item.source,
+      kind: item.kind,
+      facts: AttachFacts(
+        name: item.facts.name,
+        dimensions: AttachDimensions(308, height),
+      ),
+    );
+    for (final (names, key, before, after) in [
+      ('abc', 'confirm-box-strip', 180.0, 280.0),
+      ('a', 'confirm-box-single-file:/p/a.jpg', 100.0, 200.0),
+    ]) {
+      final rig = await open(tester, names: names);
+      final id = rig.box.selection.items.first.id;
+      double height() => tester.getSize(_key(key)).height;
+      rig.box.selection.update(id, (item) => sized(item, 100));
+      await tester.pumpAndSettle();
+      expect(height(), before);
+      rig.box.selection.update(id, (item) => sized(item, 200));
+      await tester.pump();
+      expect(height(), before);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(height(), moreOrLessEquals((before + after) / 2));
+      await tester.pumpAndSettle();
+      expect(height(), after);
+      await tester.pumpWidget(const SizedBox());
+    }
   });
 
   testWidgets('the corners of the group are round, those inside it square', (

@@ -872,6 +872,7 @@ final class ChatAttach extends AttachSheetHost {
         null => null,
       },
       preparation: _preparation(directory, null),
+      readFacts: AttachFactsReader(probe: transcoder.probe).read,
       dropSource: _$boxDrops,
       onDropRefused: (reason, _) => bulletins.show(
         ChatDropBulletins.refused(reason, ChatDropStrings.demo),

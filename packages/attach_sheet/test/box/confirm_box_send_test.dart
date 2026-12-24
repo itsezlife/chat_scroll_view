@@ -352,12 +352,23 @@ void main() {
     }
   });
 
-  test('a picture of a known size is not enlarged', () {
-    expect(
-      ConfirmBoxStyle.$Desktop.single.fit(const Size(100, 50), 308),
-      const Size(100, 50),
-    );
-  });
+  // A photo is never enlarged; what moves fills the place.
+  for (final (pixels, photo, moving) in const [
+    (Size(100, 50), Size(100, 50), Size(308, 154)),
+    (Size(200, 200), Size(200, 200), Size(245, 245)),
+    (Size(616, 308), Size(308, 154), Size(308, 154)),
+    (Size(100, 400), Size(37.5, 150), Size(37.5, 150)),
+    (Size(10, 10), Size(20, 20), Size(245, 245)),
+  ]) {
+    test('a picture of $pixels on its own', () {
+      const style = ConfirmBoxSingleStyle.$Desktop;
+      Matcher near(Size size) => isA<Size>()
+          .having((s) => s.width, 'width', moreOrLessEquals(size.width))
+          .having((s) => s.height, 'height', moreOrLessEquals(size.height));
+      expect(style.fit(pixels, 308), near(photo));
+      expect(style.fit(pixels, 308, fills: true), near(moving));
+    });
+  }
 
   group('a file', () {
     testWidgets('shows its size; a click on the name renames it, the ending '
