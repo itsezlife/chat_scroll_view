@@ -216,7 +216,10 @@ final class _KeptEditsDecoder extends Converter<String, KeptEditsRecord> {
     };
     return KeptPicture(
       file: fileIn(_Key.file),
-      animation: json[_Key.animation] == null ? null : fileIn(_Key.animation),
+      animation: switch (json[_Key.animation]) {
+        null => null,
+        _ => fileIn(_Key.animation),
+      },
       width: side(_Key.width),
       height: side(_Key.height),
       color: switch (json[_Key.color]) {

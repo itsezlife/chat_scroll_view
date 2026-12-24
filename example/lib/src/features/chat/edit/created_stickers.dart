@@ -32,13 +32,15 @@ abstract final class CreatedStickers {
       ContentDescriptor(
         key: keyOf(sticker),
         semanticKind: SemanticKind.sticker,
-        mediaForm: sticker.animation == null
-            ? MediaForm.still
-            : MediaForm.video,
+        mediaForm: switch (sticker.animation) {
+          null => MediaForm.still,
+          _ => MediaForm.video,
+        },
         animated: sticker.animation != null,
-        thumbnail: sticker.animation == null
-            ? null
-            : ThumbnailRef(sticker.file.name),
+        thumbnail: switch (sticker.animation) {
+          null => null,
+          _ => ThumbnailRef(sticker.file.name),
+        },
         size: ContentSize(sticker.width, sticker.height),
         spokenName: spokenName,
       );

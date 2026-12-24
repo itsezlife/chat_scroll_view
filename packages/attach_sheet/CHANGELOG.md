@@ -6,6 +6,12 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (the confirm box)
+
+- A file put in the place of an item is held against the size limit as it is
+  sent.
+- Under a finger an item's buttons take the touches around them.
+
 ### Changed (a kept draft)
 
 - A draft that could not be read is left alone: the open neither writes over it

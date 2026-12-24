@@ -96,7 +96,8 @@ final class DemoSentEdits {
         if (edited.isEmpty) continue;
         final originals = await _kept?.originalsOf(edited);
         // A photo is read from its rendered file, a video from its original.
-        if (originals == null && item?.source is DemoOutgoingSource$Edited) {
+        if (item?.source case DemoOutgoingSource$Edited()
+            when originals == null) {
           throw const FormatException('An edited video names no original');
         }
         paths.addAll(originals ?? const {});
@@ -138,13 +139,13 @@ final class DemoSentEdits {
       for (final job in jobs) {
         if (job.publisher case ChatOutbox.publisherId || ChatEdits.publisherId
             when !over.contains(job.id)) {
-          final isOver = job.state is PublishJobState$Completed;
           final files = reading[job.id] ??= _filesOf(job);
-          if (isOver) {
-            over.add(job.id);
-            gone.addAll(files);
-          } else {
-            running.add(job.id);
+          switch (job.state) {
+            case PublishJobState$Completed():
+              over.add(job.id);
+              gone.addAll(files);
+            case _:
+              running.add(job.id);
           }
         }
       }

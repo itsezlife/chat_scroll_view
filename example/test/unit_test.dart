@@ -208,6 +208,8 @@ import 'features/chat/outbox/demo_outgoing_time_test.dart'
     as outbox_demo_outgoing_time_test;
 import 'features/chat/outbox/demo_pending_edits_test.dart'
     as outbox_demo_pending_edits_test;
+import 'features/chat/outbox/demo_send_progress_test.dart'
+    as outbox_demo_send_progress_test;
 import 'features/chat/outbox/demo_sent_files_test.dart'
     as outbox_demo_sent_files_test;
 import 'features/chat/outbox/demo_server_script_sheet_test.dart'
@@ -694,6 +696,10 @@ void main() {
   group(
     'features/chat/outbox/demo_media_edits_test.dart',
     outbox_demo_media_edits_test.main,
+  );
+  group(
+    'features/chat/outbox/demo_send_progress_test.dart',
+    outbox_demo_send_progress_test.main,
   );
   group(
     'features/chat/outbox/demo_sent_files_test.dart',

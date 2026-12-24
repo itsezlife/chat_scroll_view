@@ -1053,10 +1053,48 @@ class _ItemFrameState extends State<_ItemFrame> {
     );
   }
 
+  Widget _buildPill(BuildContext context) {
+    final strings = ChromeStringsScope.attachOf(context);
+    final item = widget.item;
+    final inset = ChromeInputClass.of(context).isTouch ? 0.0 : _Pill._inset;
+    return PositionedDirectional(
+      top: inset,
+      end: inset,
+      child: _Pill(
+        buttons: [
+          if (_box.canEdit(item))
+            _PillButton(
+              key: ValueKey('confirm-box-edit-${item.id}'),
+              icon: const ChromeIcon(ChromeIconId.edit),
+              label: strings.editItem,
+              onTap: _edit,
+            ),
+          if (_box.style.itemActions == ConfirmBoxItemActions.hoverPill &&
+              item.kind.isMedia)
+            _PillButton(
+              key: ValueKey('confirm-box-spoiler-${item.id}'),
+              icon: const Icon(Icons.blur_on),
+              label: item.spoiler
+                  ? strings.disableSpoiler
+                  : strings.enableSpoiler,
+              onTap: () => _box.selection.update(
+                item.id,
+                (i) => i.copyWith(spoiler: !i.spoiler),
+              ),
+            ),
+          _PillButton(
+            key: ValueKey('confirm-box-delete-${item.id}'),
+            icon: const Icon(Icons.delete_outline),
+            label: strings.deleteItem,
+            onTap: _delete,
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
-    final palette = ChromeThemeScope.paletteOf(context);
-    final strings = ChromeStringsScope.attachOf(context);
     final style = _box.style;
     final pill = switch (style.itemActions) {
       ConfirmBoxItemActions.pillAndMenu => true,
@@ -1069,60 +1107,62 @@ class _ItemFrameState extends State<_ItemFrame> {
         onSecondaryTapUp: style.itemActions == ConfirmBoxItemActions.pillAndMenu
             ? (d) => _menu(d.globalPosition)
             : null,
-        child: Stack(
+        child: Stack(children: [widget.child, if (pill) _buildPill(context)]),
+      ),
+    );
+  }
+}
+
+/// The buttons of an item, over its corner. Under a finger each takes the
+/// touches around it too, as far as the item and the button beside it allow.
+class _Pill extends StatelessWidget {
+  const _Pill({required this.buttons});
+
+  static const double _inset = 5;
+  static const double _height = 26;
+  static const double _touch = 44;
+
+  final List<_PillButton> buttons;
+
+  @override
+  Widget build(BuildContext context) {
+    final isTouch = ChromeInputClass.of(context).isTouch;
+    EdgeInsetsDirectional reachOf(int index) => EdgeInsetsDirectional.only(
+      top: _inset,
+      bottom: _touch - _height - _inset,
+      start: index == 0 ? _touch - _PillButton.width : 0,
+      end: index == buttons.length - 1 ? _inset : 0,
+    );
+    return Stack(
+      children: [
+        PositionedDirectional(
+          top: isTouch ? _inset : 0,
+          end: isTouch ? _inset : 0,
+          width: _PillButton.width * buttons.length,
+          height: _height,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              color: ChromeThemeScope.paletteOf(context).shadow,
+              borderRadius: BorderRadius.circular(_height / 2),
+            ),
+          ),
+        ),
+        Row(
+          mainAxisSize: MainAxisSize.min,
           children: [
-            widget.child,
-            if (pill)
-              PositionedDirectional(
-                top: 5,
-                end: 5,
-                child: LayoutBuilder(
-                  builder: (context, _) => Container(
-                    height: 26,
-                    decoration: BoxDecoration(
-                      color: palette.shadow,
-                      borderRadius: BorderRadius.circular(13),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (_box.canEdit(widget.item))
-                          _PillButton(
-                            key: ValueKey('confirm-box-edit-${widget.item.id}'),
-                            icon: Icons.edit_outlined,
-                            label: strings.editItem,
-                            onTap: _edit,
-                          ),
-                        if (style.itemActions ==
-                                ConfirmBoxItemActions.hoverPill &&
-                            widget.item.kind.isMedia)
-                          _PillButton(
-                            key: ValueKey(
-                              'confirm-box-spoiler-${widget.item.id}',
-                            ),
-                            icon: Icons.blur_on,
-                            label: widget.item.spoiler
-                                ? strings.disableSpoiler
-                                : strings.enableSpoiler,
-                            onTap: () => _box.selection.update(
-                              widget.item.id,
-                              (i) => i.copyWith(spoiler: !i.spoiler),
-                            ),
-                          ),
-                        _PillButton(
-                          key: ValueKey('confirm-box-delete-${widget.item.id}'),
-                          icon: Icons.delete_outline,
-                          label: strings.deleteItem,
-                          onTap: _delete,
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
+            for (final (index, button) in buttons.indexed)
+              if (isTouch)
+                GestureDetector(
+                  behavior: HitTestBehavior.opaque,
+                  excludeFromSemantics: true,
+                  onTap: button.onTap,
+                  child: Padding(padding: reachOf(index), child: button),
+                )
+              else
+                button,
           ],
         ),
-      ),
+      ],
     );
   }
 }
@@ -1135,7 +1175,9 @@ class _PillButton extends StatelessWidget {
     super.key,
   });
 
-  final IconData icon;
+  static const double width = 24;
+
+  final Widget icon;
   final String label;
   final VoidCallback onTap;
 
@@ -1148,9 +1190,12 @@ class _PillButton extends StatelessWidget {
       circleRadius: 12,
       onTap: onTap,
       child: SizedBox(
-        width: 24,
+        width: width,
         height: 26,
-        child: Icon(icon, size: 16, color: const Color(0xFFFFFFFF)),
+        child: IconTheme.merge(
+          data: const IconThemeData(size: 16, color: Color(0xFFFFFFFF)),
+          child: Center(child: icon),
+        ),
       ),
     ),
   );

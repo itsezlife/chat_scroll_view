@@ -7,6 +7,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' as content;
 import 'package:content_model/testing.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -450,6 +451,63 @@ void main() {
       const AttachOutcome.cancelled(content.RichText.plain('draft')),
     );
   });
+
+  testWidgets('a file put in the place of another is held against the limit', (
+    tester,
+  ) async {
+    final host = _Refusals();
+    final rig = await _Rig.open(
+      tester,
+      host: host,
+      limits: const AttachLimits(fileSizeLimit: 1000),
+      intake: FakeFileIntake()
+        ..enqueuePick([
+          const IntakeFile(
+            source: IntakeSource.path('/d/long.pdf'),
+            name: 'long.pdf',
+            size: 1001,
+            mimeType: 'application/pdf',
+          ),
+        ]),
+      files: [_doc('a.pdf')],
+    );
+    await rig.box.replace(rig.box.selection.items.single.id);
+    await tester.pumpAndSettle();
+    expect(rig.box.selection.items.single.facts.name, 'long.pdf');
+
+    await tester.tap(find.byKey(const ValueKey('attach-send')));
+    await tester.pumpAndSettle();
+    expect(rig.outcome, isNull);
+    expect(host.interactions, [
+      const AttachInteraction.refused(AttachRefusal.fileTooLarge),
+    ]);
+  });
+
+  for (final isTouch in [true, false]) {
+    testWidgets("an item's buttons take the touches around them, "
+        '${isTouch ? 'under a finger' : 'and with a mouse only their own'}', (
+      tester,
+    ) async {
+      final rig = await _Rig.open(
+        tester,
+        files: [_photo('a.jpg')],
+        wrap: (app) => ChromeInputClassScope(child: app),
+      );
+      final kind = isTouch ? PointerDeviceKind.touch : PointerDeviceKind.mouse;
+      await tester.tapAt(Offset.zero, kind: kind);
+      await tester.pumpAndSettle();
+      final button = tester.getRect(
+        find.byKey(const ValueKey('confirm-box-delete-file:/p/a.jpg')),
+      );
+      expect(button.size, const Size(24, 26));
+      await tester.tapAt(
+        button.bottomLeft + const Offset(-19, 12),
+        kind: kind,
+      );
+      await tester.pumpAndSettle();
+      expect(rig.box.selection.length, isTouch ? 0 : 1);
+    });
+  }
 
   group('keys', () {
     testWidgets('Enter sends', (tester) async {

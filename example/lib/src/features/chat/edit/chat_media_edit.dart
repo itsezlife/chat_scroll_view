@@ -493,9 +493,10 @@ final class ChatMediaEdit {
       );
       final reason =
           allowed.reason ??
-          (file == null
-              ? const DenialReason.notEditable(EditObstacle.notDownloaded)
-              : null);
+          switch (file) {
+            null => const DenialReason.notEditable(EditObstacle.notDownloaded),
+            _ => null,
+          };
       if (reason != null) {
         if (file == null) {
           transfers()?.download(media.descriptor.key.mediaKey);
@@ -700,7 +701,10 @@ final class ChatMediaEdit {
       id,
       item,
       replacing: current.item?.id,
-      body: caption == null ? null : ChatBodyMarkdown.send(caption),
+      body: switch (caption) {
+        final caption? => ChatBodyMarkdown.send(caption),
+        null => null,
+      },
       prepared: prepared,
       source: source,
       form: form,
@@ -726,7 +730,10 @@ final class ChatMediaEdit {
     final bytes = await transfers.readBytes(key);
     if (bytes == null) return null;
     final path = await _written(bytes, _nameOf(media));
-    return path == null ? null : (path: path, release: () => _delete(path));
+    return switch (path) {
+      final path? => (path: path, release: () => _delete(path)),
+      null => null,
+    };
   }
 
   static void _delete(String path) => unawaited($deleteLocalFile(path));

@@ -372,13 +372,13 @@ final class AttachSendController {
     return true;
   }
 
-  // The first item whose edit would make it too large. One not edited was held
-  // against the limit as it joined.
+  // The first item over the limit. One is held against it as it joins, but its
+  // edit or a file put in its place may be larger.
   AttachItem? get _tooLarge {
     final limit = selection.limits.fileSizeLimit;
     if (limit == null) return null;
     for (final item in selection.items) {
-      if (item.isEdited && (item.effectiveByteSize ?? 0) > limit) return item;
+      if ((item.effectiveByteSize ?? 0) > limit) return item;
     }
     return null;
   }

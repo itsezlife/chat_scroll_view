@@ -1234,26 +1234,27 @@ final class DemoOutboxChat {
   static DemoOutgoingSource? _sourceOf(AttachItem item) => switch ((
     item.derived?.localKey,
     item.source,
+    item.edits?.files,
   )) {
-    (final rendered?, _) => DemoOutgoingSource.key(MediaKey.parse(rendered)),
-    _
-        when AttachEditResults.isPreparedWithEdits(item) &&
-            item.edits!.files.isNotEmpty =>
+    (final rendered?, _, _) => DemoOutgoingSource.key(MediaKey.parse(rendered)),
+    (_, _, [_, ...] && final files)
+        when AttachEditResults.isPreparedWithEdits(item) =>
       DemoOutgoingSource.edited(
         cover: AttachEditResults.fileOf(item.derived?.thumbnailKey),
-        files: [for (final file in item.edits!.files) RecipeAssetId(file.name)],
+        files: [for (final file in files) RecipeAssetId(file.name)],
       ),
-    (_, AttachSource$Library(:final assetId)) => DemoOutgoingSource.key(
+    (_, AttachSource$Library(:final assetId), _) => DemoOutgoingSource.key(
       LibraryKeys.keyOf(LibraryAssetId(assetId)),
     ),
     (
       _,
       AttachSource$Captured(:final localKey) ||
           AttachSource$Pasted(:final localKey),
+      _,
     ) =>
       DemoOutgoingSource.key(MediaKey.parse(localKey)),
-    (_, AttachSource$File(:final path)) => DemoOutgoingSource.file(path),
-    (_, AttachSource$Blob()) => null,
+    (_, AttachSource$File(:final path), _) => DemoOutgoingSource.file(path),
+    (_, AttachSource$Blob(), _) => null,
   };
 
   // The picture form of a document of [facts]' type (its MIME type, else its

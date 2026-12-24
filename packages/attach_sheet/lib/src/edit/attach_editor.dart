@@ -230,10 +230,11 @@ final class AttachEditor {
         }
         // Whatever it was, the last of it is on the item or is lost.
         final result = picker.results.value[last.key];
-        final isKept = result == null
-            ? wanted.isEmpty && step == null
-            : result.recipe == wanted &&
-                  (step == null || result.settings.videoStep == step);
+        final isKept = switch (result) {
+          null => wanted.isEmpty && step == null,
+          EditResult(:final recipe, :final settings) =>
+            recipe == wanted && (step == null || settings.videoStep == step),
+        };
         if (isKept) return;
         _unfinished++;
         onUnfinished?.call();

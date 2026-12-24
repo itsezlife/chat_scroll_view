@@ -87,13 +87,16 @@ final class LottieFrames implements MovingFrames {
     Uint8List bytes,
   ) async {
     final loaded = await engine.load(bytes);
-    if (loaded is! LottieLoaded) return null;
-    final LottieLoaded(:handle, :info) = loaded;
-    if (info.frameCount > 1 && info.frameRate > 0) {
-      return LottieFrames._(engine, handle, info);
+    switch (loaded) {
+      case LottieLoaded(:final handle, :final info)
+          when info.frameCount > 1 && info.frameRate > 0:
+        return LottieFrames._(engine, handle, info);
+      case LottieLoaded(:final handle):
+        await engine.dispose(handle);
+        return null;
+      case _:
+        return null;
     }
-    await engine.dispose(handle);
-    return null;
   }
 
   final LottieEngine _engine;
@@ -300,8 +303,13 @@ final class VideoFrames extends _ReadFrames {
   static Future<VideoFrames?> open(VideoEngine engine, Uint8List bytes) async {
     final source = VideoSource.bytes(bytes);
     final opened = await engine.open(source, width: _probe, height: _probe);
-    if (opened is! VideoClipOpened) return null;
-    final clip = opened.clip;
+    final VideoClip clip;
+    switch (opened) {
+      case VideoClipOpened(clip: final read):
+        clip = read;
+      case _:
+        return null;
+    }
     try {
       final info = clip.info;
       final rate = info.frameRate > 0 && info.frameRate.isFinite
@@ -363,9 +371,13 @@ final class VideoFrames extends _ReadFrames {
       width: _fit.width,
       height: _fit.height,
     );
-    if (opened is! VideoClipOpened) throw StateError('A video did not open');
-    _clip = opened.clip;
-    _pixels = Uint8List(opened.clip.frameBytes);
+    switch (opened) {
+      case VideoClipOpened(:final clip):
+        _clip = clip;
+        _pixels = Uint8List(clip.frameBytes);
+      case _:
+        throw StateError('A video did not open');
+    }
   }
 
   @override
