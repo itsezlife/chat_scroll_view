@@ -69,6 +69,7 @@ final class _DiskEncoder implements PixelEncoder {
 typedef _Sent = ({
   List<PlannedSend> sends,
   Map<AttachItemId, String> inputs,
+  Set<AttachItemId> edited,
   Completer<void> journaled,
 });
 
@@ -166,6 +167,13 @@ final class _App {
                 for (final MapEntry(:key, :value) in sources.entries)
                   if (value case PublishSource$Prepare(:final input))
                     key: input.path,
+              },
+              edited: {
+                for (final MapEntry(:key, :value) in sources.entries)
+                  if (value case PublishSource$Prepare(
+                    input: PreparationInput(edits: _?),
+                  ))
+                    key,
               },
               journaled: journaled,
             ));
@@ -346,6 +354,61 @@ void main() {
     expect(again, isNot(rendered));
     await app.close(app.send());
     expect(app.sent.single.inputs.values.single, contains(again));
+  });
+
+  testWidgets('the box hands its photos over prepared and an edited video to '
+      'its job, with the edits', (tester) async {
+    final app = await _App.create(tester);
+    const photo = AttachItem(
+      id: AttachItemId('p'),
+      kind: AttachKind.photo,
+      source: AttachSource.file('/p.jpg'),
+    );
+    final video = AttachItem(
+      id: const AttachItemId('v'),
+      kind: AttachKind.video,
+      source: const AttachSource.file('/v.mov'),
+      edits: ItemEdits(
+        recipe: const EditRecipeBytesCodec().encode(
+          EditRecipe(
+            source: const RecipeSource(
+              MediaDimensions(1920, 1080),
+              duration: Duration(seconds: 20),
+            ),
+            video: const VideoPart(muted: true),
+          ),
+        ),
+      ),
+      derived: const DerivedOutput(muted: true),
+    );
+    app.attach = ChatAttach(
+      dependencies: app.dependencies,
+      composer: app.composer,
+      bulletins: app.attach.bulletins,
+      send: (_) async {},
+      sendPlanned: app.attach.sendPlanned,
+      picker: (_) async => AttachOutcome.send(
+        SendRequest(
+          items: [photo, video],
+          caption: content.RichText.empty,
+          options: const SendOptions(),
+        ),
+        prepared: {
+          photo.id: const PreparedMedia(
+            kind: PreparedKind.photo,
+            path: '/out.jpg',
+            isOriginal: false,
+            byteSize: 1,
+          ),
+        },
+      ),
+    );
+    app.attach.open(app.home).ignore();
+    await app.until(() => app.sent.isNotEmpty);
+    final sent = app.sent.single;
+    expect(sent.inputs, {video.id: '/v.mov'});
+    expect(sent.edited, {video.id});
+    expect(sent.sends, hasLength(2), reason: 'an animation leaves the album');
   });
 
   testWidgets('a send refused by the plan keeps the picks for the next open', (

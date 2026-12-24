@@ -601,7 +601,8 @@ _dependencySteps = <String, _InitializationStep>{
       ..outboxTransfers = outbox.outboxTransfers
       ..envelope = outbox.envelope
       ..networkCut = outbox.networkCut
-      ..sentFiles = outbox.sentFiles;
+      ..sentFiles = outbox.sentFiles
+      ..trackedTransfers = outbox.tracked;
   },
   // Beside the outbox: what was sent names its files too. The sweep of the
   // files nothing names is started after the first frame, as nothing waits
@@ -793,7 +794,7 @@ _dependencySteps = <String, _InitializationStep>{
         textGlyphsReady: glyphFontsReady,
         textures: context.textures,
         autoDownload: dependencies.autoDownload,
-        tracked: dependencies.transfers?.tracked,
+        tracked: context.trackedTransfers,
       ),
       // It leaves its texture pool to its owner.
       (scope) => scope.dispose(),

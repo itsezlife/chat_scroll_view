@@ -206,6 +206,8 @@ import 'features/chat/outbox/demo_upload_transport_test.dart'
     as outbox_demo_upload_transport_test;
 import 'features/chat/outbox/edited_photo_send_test.dart'
     as outbox_edited_photo_send_test;
+import 'features/chat/outbox/edited_video_send_test.dart'
+    as outbox_edited_video_send_test;
 import 'features/chat/outbox/failed_badge_style_test.dart'
     as outbox_failed_badge_style_test;
 import 'features/chat/outbox/failed_meta_row_test.dart'
@@ -1238,6 +1240,10 @@ void main() {
   group(
     'features/chat/outbox/edited_photo_send_test.dart',
     outbox_edited_photo_send_test.main,
+  );
+  group(
+    'features/chat/outbox/edited_video_send_test.dart',
+    outbox_edited_video_send_test.main,
   );
   group('features/chat/chat_attach_back_test.dart', chat_attach_back_test.main);
   group('features/chat/chat_attach_spam_test.dart', chat_attach_spam_test.main);

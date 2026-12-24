@@ -144,11 +144,16 @@ final class ChatAttach extends AttachSheetHost {
     this.picker,
     this.chatKey,
     this.encoder = const PlatformPixelEncoder(),
+    this.transcoder = const PlatformTranscoder(),
   });
 
   /// Writes the edited photos: the platform's encoder, which a test
   /// replaces.
   final PixelEncoder encoder;
+
+  /// Reads the videos to edit and applies their edits: the platform's, which a
+  /// test replaces.
+  final Transcoder transcoder;
 
   /// Names the chat for its attach draft, asked at each open: what was
   /// picked and edited comes back after the app was closed in the middle.
@@ -250,7 +255,7 @@ final class ChatAttach extends AttachSheetHost {
   Future<void>? _$ending;
 
   /// Starts one open of the picker: its selection, with the chat's kept
-  /// draft in it, and the photo editor over it.
+  /// draft in it, and the editor over it.
   Future<_AttachOpen> _begin() async {
     await _$ending;
     final edits = dependencies.attachEdits;
@@ -272,13 +277,21 @@ final class ChatAttach extends AttachSheetHost {
     }
     final intake = await _$intake;
     final content = EditorContent(dependencies: dependencies, intake: intake);
+    final device = dependencies.deviceLibrary;
     final editor = AttachEditor(
       selection: selection,
       files: edits.files,
       encoder: encoder,
       drafted: draft?.named,
-      library: dependencies.deviceLibrary.library,
+      library: device.library,
       capturedFile: _capturedFile,
+      video: device.canEditVideos
+          ? AttachVideoEditing(
+              players: () => device.editorPlayers!,
+              probe: transcoder.probe,
+              files: device.pickedVideos,
+            )
+          : null,
       skin: DemoEditorSkin.russian,
       slots: EditSlots(pickEntity: content.pick),
       entityPicture: content.picture,
@@ -647,7 +660,15 @@ final class ChatAttach extends AttachSheetHost {
         }
         var outputs = prepared;
         var sources = const <AttachItemId, PublishSource>{};
-        if (outputs.isEmpty) {
+        // The box prepares all but the edited videos, whose jobs do.
+        final waiting = [
+          for (final item in request.items)
+            if (outputs.isEmpty ||
+                (!outputs.containsKey(item.id) &&
+                    AttachEditResults.isPreparedWithEdits(item)))
+              item,
+        ];
+        if (waiting.isNotEmpty) {
           // The sheet hands the request over unprepared. Through the outbox
           // the messages go at once, each item prepared in its publish job
           // behind the row's local preview (the engine's preparation is the
@@ -658,7 +679,7 @@ final class ChatAttach extends AttachSheetHost {
           if (preparation != null) {
             if (sendPlanned != null) {
               sources = {
-                for (final item in request.items)
+                for (final item in waiting)
                   if (preparation.inputOf(item) case final input?)
                     item.id: PublishSource.prepare(
                       input,
@@ -666,7 +687,16 @@ final class ChatAttach extends AttachSheetHost {
                     ),
               };
             } else {
-              outputs = await preparation.prepareAll(request);
+              outputs = {
+                ...outputs,
+                ...await preparation.prepareAll(
+                  SendRequest(
+                    items: waiting,
+                    caption: request.caption,
+                    options: request.options,
+                  ),
+                ),
+              };
             }
           }
         }
@@ -818,7 +848,8 @@ final class ChatAttach extends AttachSheetHost {
         demoChromeStrings.attach.captureMicrophoneDenied,
       AttachInteraction$OneSendRefused() =>
         'В медленном режиме можно отправить один альбом',
-      AttachInteraction$EditNotOpened() => 'Не удалось открыть фото',
+      AttachInteraction$EditNotOpened() => 'Не удалось открыть файл',
+      AttachInteraction$EditNotFinished() => 'Не удалось сохранить изменения',
     };
     bulletins.show(ChatBulletins.notice(text));
   }

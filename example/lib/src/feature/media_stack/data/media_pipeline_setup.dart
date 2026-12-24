@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:attach_sheet/attach_sheet.dart' show AttachVideoFiles;
 import 'package:chat_scroll_view_example/src/app/environment_specific/library_players.dart';
 import 'package:chat_scroll_view_example/src/common/capture_media.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -171,14 +172,23 @@ final class DeviceLibrary {
   /// The players the viewers play videos on: the [library]'s videos (each
   /// read in place), the camera's captures and the chat's clips; null
   /// without a library or a native player. Made with the first read.
-  PlayerPool? get players => switch (library) {
-    final library? => $libraryPlayers(
-      library,
-      captures: captures,
-      route: outgoing?.players,
-    ),
-    null => null,
-  };
+  PlayerPool? get players => library == null ? null : editorPlayers;
+
+  /// The same players for the media editor, which plays a picked file too
+  /// ([pickedVideos]): there without a library as well (a desktop); null
+  /// without a native player.
+  PlayerPool? get editorPlayers => $libraryPlayers(
+    library,
+    captures: captures,
+    route: (sourcesOf) =>
+        pickedVideos.route(outgoing?.players(sourcesOf) ?? sourcesOf),
+  );
+
+  /// Whether there are [editorPlayers], without making them.
+  bool get canEditVideos => $hasLibraryPlayers;
+
+  /// The videos picked as files that are open in the editor.
+  final AttachVideoFiles pickedVideos = AttachVideoFiles();
 
   /// The capture cache's store, where the players read captured videos.
   IBytesStore? captures;

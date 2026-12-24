@@ -5,12 +5,13 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-/// The files of the edited photos that were sent and are still read.
+/// The files of the edited photos and videos that were sent and are still
+/// read.
 ///
 /// A sent photo is read from its file for as long as its message is there:
 /// by its publish job (a failed one is retried from it), then by the
-/// message's own cell, as the demo's server hands no picture back. So the
-/// files are those that the publish jobs' payloads name, the server's
+/// message's own cell, as the demo's server hands no picture back. A video's
+/// job reads all its files, its message only the cover. So the files are those that the publish jobs' payloads name, the server's
 /// messages, and the items this run drew (one being sent is in neither for a
 /// moment).
 final class DemoSentEdits {
@@ -40,18 +41,19 @@ final class DemoSentEdits {
         if (_transfers.payloadOf(job.id) case final payload?)
           for (final item
               in const DemoOutgoingPayloadCodec().decode(payload).items)
-            ?_fileOf(item.source),
+            ..._filesOf(item.source),
       for (final chatId in _server.chatIds)
         for (final message in _server.history(chatId))
           for (final item in message.media.values)
-            ?_fileOf(const DemoOutgoingItemCodec().decode(item).source),
-      for (final source in _media.sources) ?_fileOf(source),
+            if (const DemoOutgoingItemCodec().decode(item).source?.editedFile
+                case final picture?)
+              EditFile(picture.value),
+      for (final source in _media.sources) ..._filesOf(source),
     };
   }
 
-  static EditFile? _fileOf(DemoOutgoingSource? source) =>
-      switch (source?.editedFile) {
-        final file? => EditFile(file.value),
-        null => null,
-      };
+  static Iterable<EditFile> _filesOf(DemoOutgoingSource? source) => [
+    if (source != null)
+      for (final file in source.editFiles) EditFile(file.value),
+  ];
 }

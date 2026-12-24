@@ -52,6 +52,14 @@ final class DemoSentFiles implements LocalContentSource {
   // The items whose preparation runs: a read of one waits here.
   final Map<MediaKey, Completer<void>> _$pending = {};
 
+  // The items seen in a job, and the reads of one not seen yet.
+  final Set<MediaKey> _$seen = {};
+  final Map<MediaKey, Completer<void>> _$expected = {};
+
+  /// How long [whenSent] waits for a job of an item no job had yet: a row can
+  /// ask for its content a moment before the engine tells of its job.
+  static const Duration jobWait = Duration(seconds: 2);
+
   /// Learns each item's sent file from [jobs] (the engine's `watchJobs`)
   /// until the subscription is cancelled.
   StreamSubscription<List<PublishJobSnapshot>> follow(
@@ -62,6 +70,7 @@ final class DemoSentFiles implements LocalContentSource {
     final preparing = <MediaKey>{};
     for (final job in jobs) {
       for (final item in job.items) {
+        _$seen.add(item.key);
         switch (item) {
           case PublishItemSnapshot(
             sent: PreparedMedia(:final path, bytes: null),
@@ -82,6 +91,34 @@ final class DemoSentFiles implements LocalContentSource {
     for (final key in [..._$pending.keys]) {
       if (preparing.contains(key)) continue;
       _$pending.remove(key)?.complete();
+    }
+    for (final key in [..._$expected.keys]) {
+      if (_$seen.contains(key)) _$expected.remove(key)?.complete();
+    }
+  }
+
+  /// The path of the file [key] went out as, once its preparation is over;
+  /// null when that made none, or when the file is gone.
+  Future<String?> whenSent(MediaKey key) async {
+    final path = await _pathOf(key, expectsJob: true);
+    return path != null && await $isLocalFile(path) ? path : null;
+  }
+
+  Future<String?> _pathOf(MediaKey key, {bool expectsJob = false}) async {
+    while (true) {
+      await _$pending[key]?.future;
+      if (_$paths[key] ?? await _read(key) case final path?) return path;
+      // Its job can have come up during the read.
+      if (_$pending.containsKey(key)) continue;
+      if (!expectsJob || _$seen.contains(key)) return _$paths[key];
+      final expected = _$expected[key] ??= Completer();
+      final timer = Timer(jobWait, () {
+        _$expected.remove(key);
+        if (!expected.isCompleted) expected.complete();
+      });
+      await expected.future;
+      timer.cancel();
+      if (!_$seen.contains(key)) return null;
     }
   }
 
@@ -122,8 +159,7 @@ final class DemoSentFiles implements LocalContentSource {
   Future<FetchedContent?> localContentOf(MediaKey key) async {
     final began = DateTime.now();
     final pending = _$pending[key];
-    if (pending != null) await pending.future;
-    final path = _$paths[key] ?? await _read(key);
+    final path = await _pathOf(key);
     final waitedMs = DateTime.now().difference(began).inMilliseconds;
     final present = path != null && await $isLocalFile(path);
     if (path != null || pending != null) {

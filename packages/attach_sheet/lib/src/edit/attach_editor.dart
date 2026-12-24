@@ -351,7 +351,7 @@ final class AttachEditor {
         unlend = files?.lend(key, path);
       }
       final surface = PlayerVideoSurface(
-        pool: players,
+        pool: players(),
         key: key,
         effects: effects,
       );

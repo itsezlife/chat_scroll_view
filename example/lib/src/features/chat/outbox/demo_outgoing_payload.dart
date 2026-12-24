@@ -252,7 +252,9 @@ final class DemoOutgoingItem {
     // that names a thumbnail, which a document that is no picture would
     // leave empty in place of its icon.
     thumbnail: switch ((source, _mediaForm)) {
-      (null, _) || (_, MediaForm.unknown) => null,
+      (null, _) ||
+      (_, MediaForm.unknown) ||
+      (DemoOutgoingSource$Edited(cover: null), _) => null,
       _ => const ThumbnailRef(DemoOutgoingMedia.thumbnailRef),
     },
     preview: switch (preview) {

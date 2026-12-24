@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:ui' show Rect;
 
 import 'package:attach_model/attach_model.dart';
-import 'package:attach_sheet/attach_sheet.dart' show AttachPreparation;
+import 'package:attach_sheet/attach_sheet.dart'
+    show AttachEditResults, AttachPreparation;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -249,7 +250,7 @@ final class DemoOutbox {
       mediaKey: mediaKey,
       source: source,
       fingerprint: switch (source) {
-        PublishSource$Prepare() => _fingerprintOf(item),
+        PublishSource$Prepare() => _fingerprintOf(item, mediaKey),
         PublishSource$Prepared() || PublishSource$Remote() => null,
       },
       fileName: AttachPreparation.fileNameOf(item),
@@ -269,20 +270,27 @@ final class DemoOutbox {
   // taken for one sent compressed. A file prepared before the send carries
   // no intent, and keeps the file's own key.
   //
+  // An edited video is known by its own key alone: its job always makes its
+  // file, which the message plays.
+  //
   // None for an item with a timer (it must not be found by a later send)
-  // or an edited one (its output is not the asset), nor for an asset
+  // or an edited photo (its output is not the asset), nor for an asset
   // whose date the library does not tell: nothing would see its content
   // change. The value names an asset id, never user content, and no event
   // carries it.
-  static String? _fingerprintOf(AttachItem item) => switch (item) {
-    AttachItem(timer: _?) || AttachItem(isEdited: true) => null,
-    AttachItem(
-      source: AttachSource$Library(:final assetId),
-      facts: AttachFacts(modified: final modified?),
-    ) =>
-      'library:${modified.toUtc().microsecondsSinceEpoch}:$assetId',
-    _ => null,
-  };
+  static String? _fingerprintOf(AttachItem item, MediaKey mediaKey) =>
+      switch (item) {
+        AttachItem(timer: _?) => null,
+        _ when AttachEditResults.isPreparedWithEdits(item) =>
+          'edited:${mediaKey.encoded}',
+        AttachItem(isEdited: true) => null,
+        AttachItem(
+          source: AttachSource$Library(:final assetId),
+          facts: AttachFacts(modified: final modified?),
+        ) =>
+          'library:${modified.toUtc().microsecondsSinceEpoch}:$assetId',
+        _ => null,
+      };
 
   /// [message] as the chat's row, at local id [id] (its server id unless
   /// given), showing [media].
@@ -1094,10 +1102,9 @@ final class DemoOutboxChat {
       width: prepared?.dimensions?.width ?? item.effectiveDimensions?.width,
       height: prepared?.dimensions?.height ?? item.effectiveDimensions?.height,
       // The size known is the original's, not the edited file's.
-      byteSize: switch ((prepared, item.derived?.localKey)) {
-        (final prepared?, _) => prepared.byteSize,
-        (null, _?) => null,
-        (null, null) => facts.byteSize,
+      byteSize: switch (prepared) {
+        final prepared? => prepared.byteSize,
+        null => item.isEdited ? null : facts.byteSize,
       },
       duration: item.effectiveDuration,
       fileName: AttachPreparation.fileNameOf(item),
@@ -1118,12 +1125,20 @@ final class DemoOutboxChat {
   }
 
   // Where the item's picture is: an edited one's rendered file, never the
-  // original it was made from.
+  // original it was made from; an edited video's cover, and its files. One
+  // with a chosen quality alone looks as it was picked.
   static DemoOutgoingSource? _sourceOf(AttachItem item) => switch ((
     item.derived?.localKey,
     item.source,
   )) {
     (final rendered?, _) => DemoOutgoingSource.key(MediaKey.parse(rendered)),
+    _
+        when AttachEditResults.isPreparedWithEdits(item) &&
+            item.edits!.files.isNotEmpty =>
+      DemoOutgoingSource.edited(
+        cover: AttachEditResults.fileOf(item.derived?.thumbnailKey),
+        files: [for (final file in item.edits!.files) RecipeAssetId(file.name)],
+      ),
     (_, AttachSource$Library(:final assetId)) => DemoOutgoingSource.key(
       LibraryKeys.keyOf(LibraryAssetId(assetId)),
     ),

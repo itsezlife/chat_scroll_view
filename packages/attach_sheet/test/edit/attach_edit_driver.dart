@@ -216,7 +216,7 @@ final class AttachEditDriver {
   AttachVideoEditing videos({bool allowsCover = true}) {
     addTearDown(players.dispose);
     return AttachVideoEditing(
-      players: players,
+      players: () => players,
       files: videoFiles,
       allowsCover: allowsCover,
       probe: (path) async {

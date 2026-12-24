@@ -391,7 +391,8 @@ final class AttachPreparation {
   /// cannot be read fails with a [PreparationFailed] whose code names why,
   /// `sourceLost` (the library no longer holds the asset, or access no
   /// longer covers it), `network` (a cloud-held original did not
-  /// download) or `unavailable` (no [library]). A failure of the preparation
+  /// download) or `unavailable` (no [library]; or an edited video whose asset
+  /// is lost, which no other file replaces). A failure of the preparation
   /// itself comes through as it is.
   Future<PreparedMedia> prepareSource(
     PreparationInput input,
@@ -510,6 +511,11 @@ final class AttachPreparation {
     } on LibraryException catch (error) {
       // The codes the outbox reads as a lost source and as the network.
       final (result, code) = switch (error) {
+        // A lost source is asked for again, and another file has no edits.
+        LibraryAssetUnavailable() when input.edits != null => (
+          'missing',
+          'unavailable',
+        ),
         LibraryAssetUnavailable() => ('missing', 'sourceLost'),
         LibraryDownloadFailed() => ('downloadFailed', 'network'),
       };

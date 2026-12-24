@@ -21,8 +21,16 @@ sealed class DemoOutgoingSource {
   /// The item is the file at [path].
   const factory DemoOutgoingSource.file(String path) = DemoOutgoingSource$File;
 
-  /// The source of [encoded], the form [encoded] writes: `key:<media key>`
-  /// or `file:<path>`. Throws a [FormatException] for anything else.
+  /// The item is a video with an edit that its publish job applies: its
+  /// picture is [cover] and [files] are what the job reads, by their names
+  /// among the edits' files. What it was picked as is nowhere in it.
+  const factory DemoOutgoingSource.edited({
+    required RecipeAssetId? cover,
+    required List<RecipeAssetId> files,
+  }) = DemoOutgoingSource$Edited;
+
+  /// The source of [encoded], the form [encoded] writes: `key:<media key>`,
+  /// `file:<path>` or `edited:<cover>:<file>,<file>`. Throws a [FormatException] for anything else.
   factory DemoOutgoingSource.parse(String encoded) {
     final colon = encoded.indexOf(':');
     final rest = colon < 0 ? '' : encoded.substring(colon + 1);
@@ -31,19 +39,33 @@ sealed class DemoOutgoingSource {
         MediaKey.parse(rest),
       ),
       _fileTag when rest.isNotEmpty => DemoOutgoingSource.file(rest),
+      _editedTag => switch (rest.split(':')) {
+        [final cover, final files] => DemoOutgoingSource.edited(
+          cover: cover.isEmpty ? null : RecipeAssetId(cover),
+          files: [
+            if (files.isNotEmpty)
+              for (final name in files.split(',')) RecipeAssetId(name),
+          ],
+        ),
+        _ => throw FormatException('Not an outgoing item source', encoded),
+      },
       _ => throw FormatException('Not an outgoing item source', encoded),
     };
   }
 
   static const String _keyTag = 'key';
   static const String _fileTag = 'file';
+  static const String _editedTag = 'edited';
 
   /// The stable form a payload keeps it in.
   String get encoded;
 
-  /// The rendered file an edited photo is, by its name among the edits'
-  /// files; null for anything else.
+  /// The picture of an edited item, by its name among the edits' files: the
+  /// rendered photo or a video's cover; null for anything else.
   RecipeAssetId? get editedFile => null;
+
+  /// Every file of an edit the item is made from, [editedFile] among them.
+  Set<RecipeAssetId> get editFiles => {?editedFile};
 }
 
 /// [DemoOutgoingSource.key].
@@ -91,6 +113,37 @@ final class DemoOutgoingSource$File extends DemoOutgoingSource {
   String toString() => 'DemoOutgoingSource\$File(${path.length} chars)';
 }
 
+/// [DemoOutgoingSource.edited].
+final class DemoOutgoingSource$Edited extends DemoOutgoingSource {
+  /// The video shown by [cover], made from [files].
+  const DemoOutgoingSource$Edited({required this.cover, required this.files})
+    : super._();
+
+  /// The picture; null when the edit made none.
+  final RecipeAssetId? cover;
+
+  /// What the publish job reads.
+  final List<RecipeAssetId> files;
+
+  @override
+  RecipeAssetId? get editedFile => cover;
+
+  @override
+  Set<RecipeAssetId> get editFiles => {?cover, ...files};
+
+  @override
+  String get encoded =>
+      '${DemoOutgoingSource._editedTag}:${cover?.value ?? ''}:'
+      '${[for (final file in files) file.value].join(',')}';
+
+  @override
+  bool operator ==(Object other) =>
+      other is DemoOutgoingSource$Edited && other.encoded == encoded;
+
+  @override
+  int get hashCode => Object.hash(DemoOutgoingSource$Edited, encoded);
+}
+
 /// The media of the user's outgoing messages before the server has it.
 ///
 /// A media cell reads an item's upload by the media key its content key
@@ -105,6 +158,10 @@ final class DemoOutgoingSource$File extends DemoOutgoingSource {
 /// The item's whole content is its source's too ([localContentOf]): its
 /// bytes never enter the transfer engine's cache, so a save or an open of
 /// the user's own item reads them here.
+///
+/// An edited video has no content before its publish job made it: until then
+/// it is its cover alone, and its content is the file it went out as
+/// ([sentFileOf]), never the original it was made from.
 final class DemoOutgoingMedia implements LocalContentSource {
   /// An empty registry; [know] tells the host's asset pipeline what each
   /// item is (its descriptor) as it becomes known here, and [warmPreview]
@@ -127,6 +184,10 @@ final class DemoOutgoingMedia implements LocalContentSource {
   final Future<Uint8List> Function(Uint8List thumbnail) _encodePreview;
 
   static const String _prefix = 'local:';
+
+  /// The file the item [key] went out as, once its job made it; null when it
+  /// has none (the job ended without, the file is gone).
+  Future<String?> Function(MediaKey key)? sentFileOf;
 
   /// The thumbnail reference an outgoing item's descriptor carries: the
   /// cell asks the thumbnail part only of a descriptor that names one, and
@@ -182,6 +243,9 @@ final class DemoOutgoingMedia implements LocalContentSource {
     });
   }
 
+  /// Whether the item under [key] is a video (an animation made from one too).
+  bool isVideo(MediaKey key) => _$descriptors[key]?.duration != null;
+
   /// The sources of every item known to this run.
   Iterable<DemoOutgoingSource> get sources => _$sources.values;
 
@@ -189,8 +253,12 @@ final class DemoOutgoingMedia implements LocalContentSource {
   /// sources and hands every other request to [otherwise]. An outgoing key
   /// whose source is not known (an item restored from a journal the
   /// payload of which named none) fails for good: nothing else holds it.
-  ContentFetcher route(ContentFetcher otherwise) =>
-      _$route = _OutgoingRoute(_$sources, _$thumbnails, otherwise);
+  ContentFetcher route(ContentFetcher otherwise) => _$route = _OutgoingRoute(
+    _$sources,
+    _$thumbnails,
+    (key) async => sentFileOf?.call(key),
+    otherwise,
+  );
 
   /// Reads the preview of the outgoing item [descriptor] describes (its
   /// source's thumbnail, the part its cell draws first) and holds it as
@@ -215,7 +283,12 @@ final class DemoOutgoingMedia implements LocalContentSource {
       return;
     }
     final source = _$sources[key];
-    if (source case DemoOutgoingSource$File() || null) return;
+    if (source
+        case DemoOutgoingSource$File() ||
+            DemoOutgoingSource$Edited(cover: null) ||
+            null) {
+      return;
+    }
     try {
       final fetched = await route.fetch(
         FetchRequest(
@@ -232,7 +305,7 @@ final class DemoOutgoingMedia implements LocalContentSource {
             final thumbnail = _$thumbnails.putIfAbsent(key, () => bytes);
             unawaited(_keep(key, thumbnail));
             preview = thumbnail;
-          // An edited photo has no smaller picture than itself: only its
+          // An edited item has no smaller picture than its file: only its
           // small preview is held, never the file's bytes.
           case FetchedFile(:final path) when source.editedFile != null:
             await _keep(key, await $readLocalFile(path));
@@ -312,15 +385,17 @@ final class DemoOutgoingMedia implements LocalContentSource {
           // capture evicted): no local content.
           return null;
         }
-      case null:
+      // What it went out as is known elsewhere ([DemoSentFiles]).
+      case DemoOutgoingSource$Edited() || null:
         return null;
     }
   }
 
   /// Where a player reads each key's video: an outgoing item plays from its
   /// source, a key one as [otherwise] plays that key (a library asset in
-  /// place, a capture from its cache) and a file in place; an outgoing key
-  /// whose source is not known has none. Every other key goes to
+  /// place, a capture from its cache), a file in place, and an edited video
+  /// from the file it went out as, waited for; an outgoing key whose source is
+  /// not known has none. Every other key goes to
   /// [otherwise].
   PlayerSourcesOf players(PlayerSourcesOf otherwise) =>
       (key) =>
@@ -329,9 +404,15 @@ final class DemoOutgoingMedia implements LocalContentSource {
             DemoOutgoingSource$File(:final path) => [
               PlayerSource.local(Uri.file(path)),
             ],
+            DemoOutgoingSource$Edited() => _sentSourcesOf(key),
             null when DemoOutgoingMedia.isOutgoing(key) => const [],
             null => otherwise(key),
           };
+
+  Future<List<PlayerSource>> _sentSourcesOf(MediaKey key) async => [
+    if (await sentFileOf?.call(key) case final path?)
+      PlayerSource.local(Uri.file(path)),
+  ];
 
   // [descriptor] carrying [preview].
   static MediaDescriptor _withPreview(
@@ -354,10 +435,16 @@ final class DemoOutgoingMedia implements LocalContentSource {
 }
 
 final class _OutgoingRoute implements ContentFetcher {
-  _OutgoingRoute(this._sources, this._thumbnails, this._otherwise);
+  _OutgoingRoute(
+    this._sources,
+    this._thumbnails,
+    this._sentFileOf,
+    this._otherwise,
+  );
 
   final Map<MediaKey, DemoOutgoingSource> _sources;
   final Map<MediaKey, Uint8List> _thumbnails;
+  final Future<String?> Function(MediaKey key) _sentFileOf;
   final ContentFetcher _otherwise;
 
   @override
@@ -378,6 +465,15 @@ final class _OutgoingRoute implements ContentFetcher {
         FetchedContent.file(path),
       (DemoOutgoingSource$File(), FetchPart.thumbnail) =>
         throw const FetchFailure.permanent('a file item has no thumbnail'),
+      (DemoOutgoingSource$Edited(:final cover?), FetchPart.thumbnail) =>
+        _otherwise.fetch(_withKey(request, EditedKeys.keyOf(cover))),
+      (DemoOutgoingSource$Edited(), FetchPart.thumbnail) =>
+        throw const FetchFailure.permanent('the edit has no picture'),
+      (DemoOutgoingSource$Edited(), FetchPart.content) =>
+        switch (await _sentFileOf(key)) {
+          final path? => FetchedContent.file(path),
+          null => throw const FetchFailure.permanent('no sent file'),
+        },
       (null, _) => throw const FetchFailure.permanent(
         'outgoing item not known',
       ),

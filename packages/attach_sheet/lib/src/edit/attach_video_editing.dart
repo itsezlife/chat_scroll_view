@@ -6,8 +6,8 @@ import 'package:mpx_player/mpx_player.dart';
 /// shown on and what reads their files.
 @immutable
 final class AttachVideoEditing {
-  /// Videos on [players], the viewer's pool, so that a video goes on where it
-  /// plays; [probe] reads a file as the preparation's transcoder does.
+  /// Videos on what [players] answers, the viewer's pool, so that a video goes
+  /// on where it plays: asked when the first one is shown; [probe] reads a file as the preparation's transcoder does.
   const AttachVideoEditing({
     required this.players,
     required this.probe,
@@ -16,12 +16,12 @@ final class AttachVideoEditing {
   });
 
   /// The players.
-  final PlayerPool players;
+  final PlayerPool Function() players;
 
   /// Reads what a transcoder knows of the video at a path.
   final Future<SourceVideo> Function(String path) probe;
 
-  /// Tells [players] where a video picked as a file is; null leaves those
+  /// Tells the players where a video picked as a file is; null leaves those
   /// unedited. The pool's sources go through its [AttachVideoFiles.route].
   final AttachVideoFiles? files;
 

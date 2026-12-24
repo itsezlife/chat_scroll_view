@@ -168,6 +168,10 @@ final class InitializationContext {
   /// outbox: the saver reads it before the item's source.
   late final DemoSentFiles sentFiles;
 
+  /// The engine's transfers as the media cells show them; null without an
+  /// engine.
+  late final TrackedTransfers? trackedTransfers;
+
   /// The platform's transfer envelope, made with the outbox; on Android its
   /// notification permission is the message notices' too.
   late final TransferEnvelope? envelope;

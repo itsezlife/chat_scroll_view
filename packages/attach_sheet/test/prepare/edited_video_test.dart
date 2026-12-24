@@ -329,6 +329,18 @@ void main() {
     },
   );
 
+  test('one whose asset is gone fails without asking for another file, which '
+      'would go without the edits', () async {
+    final item = itemOf(sources['the library']!(), editsOf());
+    library.remove({FakeMediaLibrary.assetAt(3).id});
+    await expectLater(
+      run(item),
+      throwsA(
+        isA<PreparationFailed>().having((e) => e.code, 'code', 'unavailable'),
+      ),
+    );
+  });
+
   test('goes under its name as an MP4', () {
     final item = itemOf(const AttachSource.file('/clip.MOV'), editsOf());
     expect(AttachPreparation.fileNameOf(item), 'clip.mp4');

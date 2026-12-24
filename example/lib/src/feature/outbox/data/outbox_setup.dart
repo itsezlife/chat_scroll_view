@@ -9,6 +9,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_serv
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_send_progress.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_sent_files.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_transfers.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
@@ -23,7 +24,8 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 
 /// What [OutboxSetup.open] makes: the outbox, and the engine and switches
 /// around it that the debug panel and the notification ask read (the
-/// envelope's notification permission is the message notices' too).
+/// envelope's notification permission is the message notices' too), and the
+/// transfers as the cells show them.
 typedef OutboxParts = ({
   DemoOutbox outbox,
   OutboxTransfers outboxTransfers,
@@ -32,6 +34,7 @@ typedef OutboxParts = ({
   DemoNetworkCut networkCut,
   TransferEnvelope? envelope,
   DemoSentFiles sentFiles,
+  TrackedTransfers? tracked,
 });
 
 /// Every chat's outgoing messages: the transfer engine their publish jobs
@@ -52,7 +55,7 @@ abstract final class OutboxSetup {
   /// device's connectivity, fed to the engine as it changes; the debug
   /// panel's network cut, made here, is fed beside it and gates every
   /// request to the dev upload server. An edited photo is prepared from its
-  /// file in [edits].
+  /// file in [edits], an edited video with its own there.
   static Future<OutboxParts> open({
     required TeardownStack teardowns,
     required KeyValueStore storage,
@@ -131,10 +134,21 @@ abstract final class OutboxSetup {
     // it: what a save of one's own item reads, not the original it was
     // picked as.
     final sentFiles = DemoSentFiles(storage);
+    outgoingMedia.sentFileOf = sentFiles.whenSent;
     final following = sentFiles.follow(
       outboxTransfers.watchJobs(const PublishJobFilter()),
     );
     teardowns.addAsync('the sent files', following.cancel);
+    final tracked = switch (engine?.tracked) {
+      final engine? => DemoSendProgress(engine, isVideo: outgoingMedia.isVideo),
+      null => null,
+    };
+    if (tracked != null) {
+      final watching = tracked.follow(
+        outboxTransfers.watchJobs(const PublishJobFilter()),
+      );
+      teardowns.addAsync('the send progress', watching.cancel);
+    }
     final outbox = DemoOutbox(
       transfers: outboxTransfers,
       server: server,
@@ -159,6 +173,7 @@ abstract final class OutboxSetup {
       networkCut: networkCut,
       envelope: envelope,
       sentFiles: sentFiles,
+      tracked: tracked,
     );
   }
 }
