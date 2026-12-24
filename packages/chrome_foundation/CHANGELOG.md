@@ -9,7 +9,10 @@ package is pre-1.0.
 ### Added (the send box)
 
 - `AttachStrings.box` (required): `AttachBoxStrings`, the words of the confirm
-  box's own controls: one document, rename, a file's caption, the edit hint.
+  box's own controls: one document, rename, a file's caption, the edit hint,
+  several files brought to an edit.
+- `ChromeGlyphTiming.pictureAction`: an action's glyph over a small picture
+  under the pointer.
 
 ### Changed (drop cards)
 

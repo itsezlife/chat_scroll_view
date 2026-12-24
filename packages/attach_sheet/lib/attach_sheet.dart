@@ -53,6 +53,7 @@ export 'src/policy/attach_panel_style.dart';
 export 'src/policy/attach_selection_header_style.dart';
 export 'src/policy/attach_sheet_policy.dart';
 export 'src/policy/attach_tab_bar_style.dart';
+export 'src/policy/confirm_box_group_styles.dart';
 export 'src/policy/confirm_box_part_styles.dart';
 export 'src/policy/confirm_box_style.dart';
 export 'src/policy/drop_targets_policy.dart';

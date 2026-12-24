@@ -33,7 +33,7 @@ Decisions: [ADR 046](../../docs/adr/046-media-picker.md).
 | `GalleryPage`, `GalleryView`, `AttachPickerSelection` | The stock Gallery page: `mpx_ui`'s `LibraryGrid` over the device library, its picker selection over the attach selection (shared order numbers, the cap and kind gate, refusals raised as attach interactions), the overflow menu in the header, the host's camera slot, a fast scroll thumb with the month in view. |
 | `FilesPage`, `RecentFilesSource`, `IntakeItems` | The stock Files page: the gallery as files, the file dialog (`FileIntake.pickFiles`), the host's recent files (placeholder rows while loading); intake files as attach items. |
 | `ConfirmBox`, `ConfirmBoxController`, `ConfirmBoxView`, `ConfirmBoxSlots` | The desktop and web modal: title, previews from the send plan (groups, single media, file rows), options (desktop checkboxes with Remember, web More menu), reorder (desktop), per-item actions, the caption, the send menu, keys. `addFiles`, `pickAndAdd`, a drop and a paste into the caption add to the open box. |
-| `ConfirmBoxGroupLayout`, `ConfirmBoxGroup` | Where the pictures of a group are; `ConfirmBoxGroup.squares` is the stock strip. |
+| `ConfirmBoxGroupLayout`, `ConfirmBoxGroup` | Where the pictures of a group are; `ConfirmBoxGroup.squares` is the stock strip. Give the layout of your messages for an album that looks as it will be sent. |
 | `AttachCaptionPopup` | The host's emoji panel over the box's caption. |
 | `AttachEditor` | The editor of one open over its selection: passed to `AttachSheet.show` or `ConfirmBoxController`, it edits in the viewer, the camera's viewer and the confirm box. An accepted edit goes onto the item (`edits`, `derived`), and the item joins the selection; `settled` is what a send and a close wait for. Without a `skin` it opens in the platform's own form; a skin of yours starts from `EditorLook.forEnvironment`. |
 | `AttachVideoEditing` | What an `AttachEditor` edits videos with: the viewer's players and a reader of video files; without it videos go as picked, and nothing moves over a photo. Its `excerpts`, optional, show a chosen quality over the original. `AttachVideoFiles` tells the players where a video picked as a file, or an excerpt, is. |
@@ -46,7 +46,7 @@ Decisions: [ADR 046](../../docs/adr/046-media-picker.md).
 | `DropZonePolicy`, `DropZoneStyle` | Which cards a drag gets, and how they look, lie and move. Presets for the desktop, the web, an open box and an edited message; `DropZonePolicy.none()` where nothing may be sent. |
 | `DropZoneLayout`, `DropContent` | The same without widgets, for a host that draws the cards itself. |
 | `AttachDropTargets`, `DropTargetsPolicy` | Files dragged over places that lead to a chat (a chat list's rows): one is lit, opens when a drag rests on it, takes a drop. Desktop only by preset. `DropTargetsSession` is the same without widgets. |
-| `ConfirmBoxStyle` and its parts, `ConfirmBoxColors`, `ConfirmBoxReorder` | The box's values per family (`$Desktop`, `$Web`), each with `copyWith`. |
+| `ConfirmBoxStyle` and its parts, `ConfirmBoxColors` | The box's values per family (`$Desktop`, `$Web`), each with `copyWith`. |
 
 ## Changing the drop cards
 
@@ -83,6 +83,11 @@ base class MyDesktop extends AttachSheetPolicy$Desktop {
   ConfirmBoxStyle get confirmBox => ConfirmBoxStyle.$Desktop.copyWith(
     radius: 12,
     pill: ConfirmBoxPillStyle.$Desktop.copyWith(inset: 8),
+    // How an album is put in another order; reorders: false for never.
+    group: ConfirmBoxGroupStyle.$Desktop.copyWith(
+      settle: const MotionSpec(Duration(milliseconds: 300), Curves.easeOut),
+    ),
+    badges: () => null, // no play, length, GIF, quality and timer
     footer: ConfirmBoxFooter.island, // the composer island for the line field
   );
 }
@@ -107,6 +112,7 @@ await ConfirmBox.show(
       ],
       height: sizes.length * 104 - 4,
     ),
+    spoiler: (context, item) => const MyParticles(), // over the blur
   ),
 );
 ```
@@ -151,7 +157,7 @@ The lit row's colour is `ChatListTokens.dropTarget`.
 | Feedback | `AttachSheetHost.interaction` (a caption over the limit, a refused item), `pickSchedule`, `pickTimer`, `openExternalPicker`. |
 | Chat rights | Passes `AttachCapabilities` with its own limits on the selection (not limits already derived from the chat, which would not widen again when a right is lifted). A denied kind's text comes from its `CapabilityFeedback.denialText`, an attempt reaches its `onDenied`. |
 | Library | An `AssetCacheProvider` above the sheet whose fetcher sends library keys to `LibraryFetcher(library)`; the `MediaLibrary` and `FileIntake` for the stock pages. |
-| Confirm box | One `ConfirmBoxController` per box; while `isOpen`, every route (dialog, drop, paste) goes to it. Its `dropSource` is its own, not the chat's. One `IntakeItems` for the app, its `route` in the asset pipeline's fetcher chain, draws what was picked. `isReplacing` for an item that takes a sent one's place. |
+| Confirm box | One `ConfirmBoxController` per box; while `isOpen`, every route (dialog, drop, paste) goes to it. Its `dropSource` is its own, not the chat's. One `IntakeItems` for the app, its `route` in the asset pipeline's fetcher chain, draws what was picked. `isReplacing` for an item that takes a sent one's place; `saveDenial` says why it cannot be saved now. |
 | Photo editor | Keeps one `AttachEditFiles` over a directory the system does not empty, with a `sent` that names every file a job or a message still reads, also after a restart; sweeps it at start. Per open: an `AttachEditor` over the selection, with the host's words in its skin; `dispose` once what was sent is journaled. Its asset pipeline routes `EditedFetcher.handles` keys to `EditedFetcher(files.directory)`, and `AttachPreparation.withPreparer(edits:)` sends the rendered file as it is. For videos: `AttachVideoEditing` on the pool the viewer plays on, its sources through `AttachVideoFiles.route`; and a publish job that prepares each item not prepared yet through `AttachMediaPreparation`, whose progress and cancel are the message's. |
 | Draft | Per open an `AttachDraftSession`: `read` into `AttachSelection.restoreDraft` before the editor is made, `follow`, then `handOver` once the send is journaled, or `discard`. |
 | Outcome | Reads `AttachOutcome.custom(page, payload)` from a host page. |

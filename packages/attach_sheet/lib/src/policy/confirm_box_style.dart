@@ -1,3 +1,4 @@
+import 'package:attach_sheet/src/policy/confirm_box_group_styles.dart';
 import 'package:attach_sheet/src/policy/confirm_box_part_styles.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
@@ -146,10 +147,10 @@ final class ConfirmBoxColors {
   /// The press of a button of the pill.
   final Color pillPress;
 
-  /// The plate of the mark on an edited picture.
+  /// The plate of what a picture says of itself: edited, play, its length.
   final Color mark;
 
-  /// Its glyph.
+  /// The words and glyphs on it.
   final Color onMark;
 
   /// The press of a button that is not in the accent.
@@ -311,7 +312,9 @@ final class ConfirmBoxStyle {
     required this.itemActions,
     required this.titles,
     required this.footer,
-    required this.reorders,
+    required this.group,
+    required this.badges,
+    required this.spoiler,
     required this.single,
     required this.row,
     required this.pill,
@@ -322,6 +325,7 @@ final class ConfirmBoxStyle {
     required this.buttons,
     required this.progress,
     required this.hint,
+    required this.edit,
     required this.nameLimit,
     required this.dedupesByFacts,
     required this.printableKeyFocusesCaption,
@@ -354,7 +358,9 @@ final class ConfirmBoxStyle {
     itemActions: ConfirmBoxItemActions.pillAndMenu,
     titles: ConfirmBoxTitles.selected,
     footer: ConfirmBoxFooter.line,
-    reorders: true,
+    group: ConfirmBoxGroupStyle.$Desktop,
+    badges: ConfirmBoxBadgeStyle.$Desktop,
+    spoiler: ConfirmBoxSpoilerStyle.$Desktop,
     single: ConfirmBoxSingleStyle.$Desktop,
     row: ConfirmBoxRowStyle.$Desktop,
     pill: ConfirmBoxPillStyle.$Desktop,
@@ -365,6 +371,7 @@ final class ConfirmBoxStyle {
     buttons: ConfirmBoxButtonsStyle.$Desktop,
     progress: 2,
     hint: ConfirmBoxHintStyle.$Desktop,
+    edit: ConfirmBoxEditStyle.$Desktop,
     nameLimit: 64,
     dedupesByFacts: false,
     printableKeyFocusesCaption: false,
@@ -396,7 +403,9 @@ final class ConfirmBoxStyle {
     itemActions: ConfirmBoxItemActions.hoverPill,
     titles: ConfirmBoxTitles.sendCount,
     footer: ConfirmBoxFooter.island,
-    reorders: false,
+    group: ConfirmBoxGroupStyle.$Web,
+    badges: null,
+    spoiler: null,
     single: ConfirmBoxSingleStyle.$Web,
     row: ConfirmBoxRowStyle.$Web,
     pill: ConfirmBoxPillStyle.$Desktop,
@@ -407,6 +416,7 @@ final class ConfirmBoxStyle {
     buttons: ConfirmBoxButtonsStyle.$Desktop,
     progress: 2,
     hint: null,
+    edit: null,
     nameLimit: 64,
     dedupesByFacts: true,
     printableKeyFocusesCaption: true,
@@ -481,8 +491,14 @@ final class ConfirmBoxStyle {
   /// What stands under the previews.
   final ConfirmBoxFooter footer;
 
-  /// Whether thumbs of a media group reorder by drag.
-  final bool reorders;
+  /// A media group, and how its pictures are put in another order.
+  final ConfirmBoxGroupStyle group;
+
+  /// What a picture says of itself; null for the mark of an edit alone.
+  final ConfirmBoxBadgeStyle? badges;
+
+  /// The cover of a picture under a spoiler; null to show it as it is.
+  final ConfirmBoxSpoilerStyle? spoiler;
 
   /// A photo or a video on its own.
   final ConfirmBoxSingleStyle single;
@@ -514,6 +530,10 @@ final class ConfirmBoxStyle {
   /// The line about editing a photo; null for none.
   final ConfirmBoxHintStyle? hint;
 
+  /// The box of a message being edited; null for this box with a title that
+  /// says what takes the place of what.
+  final ConfirmBoxEditStyle? edit;
+
   /// The longest name a file is given, its ending included.
   final int nameLimit;
 
@@ -526,6 +546,16 @@ final class ConfirmBoxStyle {
 
   /// How many items are analysed at once before the rest stream in.
   final int analysedAtOnce;
+
+  /// This as the box of a message being edited, [edit]'s parts in their
+  /// places; itself without one.
+  ConfirmBoxStyle get editing => switch (edit) {
+    final edit? => copyWith(
+      pill: edit.pill,
+      check: check.copyWith(skip: edit.checkTop),
+    ),
+    null => this,
+  };
 
   /// This with some values changed.
   ConfirmBoxStyle copyWith({
@@ -552,7 +582,9 @@ final class ConfirmBoxStyle {
     ConfirmBoxItemActions? itemActions,
     ConfirmBoxTitles? titles,
     ConfirmBoxFooter? footer,
-    bool? reorders,
+    ConfirmBoxGroupStyle? group,
+    ValueGetter<ConfirmBoxBadgeStyle?>? badges,
+    ValueGetter<ConfirmBoxSpoilerStyle?>? spoiler,
     ConfirmBoxSingleStyle? single,
     ConfirmBoxRowStyle? row,
     ConfirmBoxPillStyle? pill,
@@ -563,6 +595,7 @@ final class ConfirmBoxStyle {
     ConfirmBoxButtonsStyle? buttons,
     double? progress,
     ValueGetter<ConfirmBoxHintStyle?>? hint,
+    ValueGetter<ConfirmBoxEditStyle?>? edit,
     int? nameLimit,
     bool? dedupesByFacts,
     bool? printableKeyFocusesCaption,
@@ -590,7 +623,9 @@ final class ConfirmBoxStyle {
     itemActions: itemActions ?? this.itemActions,
     titles: titles ?? this.titles,
     footer: footer ?? this.footer,
-    reorders: reorders ?? this.reorders,
+    group: group ?? this.group,
+    badges: badges == null ? this.badges : badges(),
+    spoiler: spoiler == null ? this.spoiler : spoiler(),
     single: single ?? this.single,
     row: row ?? this.row,
     pill: pill ?? this.pill,
@@ -601,6 +636,7 @@ final class ConfirmBoxStyle {
     buttons: buttons ?? this.buttons,
     progress: progress ?? this.progress,
     hint: hint == null ? this.hint : hint(),
+    edit: edit == null ? this.edit : edit(),
     nameLimit: nameLimit ?? this.nameLimit,
     dedupesByFacts: dedupesByFacts ?? this.dedupesByFacts,
     printableKeyFocusesCaption:
@@ -633,7 +669,9 @@ final class ConfirmBoxStyle {
       other.itemActions == itemActions &&
       other.titles == titles &&
       other.footer == footer &&
-      other.reorders == reorders &&
+      other.group == group &&
+      other.badges == badges &&
+      other.spoiler == spoiler &&
       other.single == single &&
       other.row == row &&
       other.pill == pill &&
@@ -644,6 +682,7 @@ final class ConfirmBoxStyle {
       other.buttons == buttons &&
       other.progress == progress &&
       other.hint == hint &&
+      other.edit == edit &&
       other.nameLimit == nameLimit &&
       other.dedupesByFacts == dedupesByFacts &&
       other.printableKeyFocusesCaption == printableKeyFocusesCaption &&
@@ -673,7 +712,9 @@ final class ConfirmBoxStyle {
     itemActions,
     titles,
     footer,
-    reorders,
+    group,
+    badges,
+    spoiler,
     single,
     row,
     pill,
@@ -684,33 +725,10 @@ final class ConfirmBoxStyle {
     buttons,
     progress,
     hint,
+    edit,
     nameLimit,
     dedupesByFacts,
     printableKeyFocusesCaption,
     analysedAtOnce,
   ]);
-}
-
-/// How a thumb in a reordering media group moves.
-@immutable
-final class ConfirmBoxReorder {
-  /// The reorder motion.
-  const ConfirmBoxReorder({
-    required this.shrink,
-    required this.lift,
-    required this.neighbours,
-    required this.settle,
-  });
-
-  /// How much the dragged thumb shrinks on each side.
-  final double shrink;
-
-  /// The shrink's timing.
-  final MotionSpec lift;
-
-  /// Neighbours sliding out of the way.
-  final MotionSpec neighbours;
-
-  /// The dropped thumb settling into its place.
-  final MotionSpec settle;
 }

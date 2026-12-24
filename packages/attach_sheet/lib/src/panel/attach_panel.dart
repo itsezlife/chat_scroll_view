@@ -730,32 +730,34 @@ abstract final class AttachMenu {
   /// is offered now.
   static List<AttachMenuEntry> sendEntries(
     BuildContext context,
-    AttachSendController send,
-  ) {
+    AttachSendController send, {
+    Set<AttachSendMenuItem>? only,
+  }) {
     final strings = ChromeStringsScope.attachOf(context);
     return [
       for (final item in send.sendMenu)
-        AttachMenuEntry(
-          id: 'send-${item.name}',
-          label: switch (item) {
-            AttachSendMenuItem.silent => strings.sendSilently,
-            AttachSendMenuItem.schedule => strings.schedule,
-            AttachSendMenuItem.whenOnline => strings.sendWhenOnline,
-            AttachSendMenuItem.captionAbove =>
-              send.options.value.captionAbove
-                  ? strings.captionBelow
-                  : strings.captionAbove,
-            AttachSendMenuItem.highQuality =>
-              send.options.value.highQuality
-                  ? strings.standardQuality
-                  : strings.highQuality,
-            AttachSendMenuItem.spoiler =>
-              send.allSpoilered
-                  ? strings.disableSpoiler
-                  : strings.enableSpoiler,
-          },
-          onSelected: (context) => send.runSendMenu(item, context),
-        ),
+        if (only?.contains(item) ?? true)
+          AttachMenuEntry(
+            id: 'send-${item.name}',
+            label: switch (item) {
+              AttachSendMenuItem.silent => strings.sendSilently,
+              AttachSendMenuItem.schedule => strings.schedule,
+              AttachSendMenuItem.whenOnline => strings.sendWhenOnline,
+              AttachSendMenuItem.captionAbove =>
+                send.options.value.captionAbove
+                    ? strings.captionBelow
+                    : strings.captionAbove,
+              AttachSendMenuItem.highQuality =>
+                send.options.value.highQuality
+                    ? strings.standardQuality
+                    : strings.highQuality,
+              AttachSendMenuItem.spoiler =>
+                send.allSpoilered
+                    ? strings.disableSpoiler
+                    : strings.enableSpoiler,
+            },
+            onSelected: (context) => send.runSendMenu(item, context),
+          ),
     ];
   }
 

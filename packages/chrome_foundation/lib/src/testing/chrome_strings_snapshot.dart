@@ -267,6 +267,7 @@ abstract final class ChromeStringsSnapshot {
       'attach.box[editCaption]': attach.box.editCaption,
       'attach.box[save]': attach.box.save,
       'attach.box[editHint]': attach.box.editHint,
+      'attach.box[oneFile]': attach.box.oneFile,
       'attach.drop[imagesHere]': attach.drop.imagesHere,
       'attach.drop[photosHere]': attach.drop.photosHere,
       'attach.drop[mediaHere]': attach.drop.mediaHere,

@@ -46,6 +46,8 @@ final class ConfirmBoxRig {
     AttachSheetHost host = const AttachSheetHost(),
     IntakeItems? items,
     bool isReplacing = false,
+    ConfirmBoxWords? Function(AttachItem item, {required bool asFile})?
+    saveDenial,
     DropSource? dropSource,
     void Function(DropRefusal reason)? onDropRefused,
     content.KeyValueStore? hintStore,
@@ -68,6 +70,7 @@ final class ConfirmBoxRig {
       preparation: preparation,
       items: items,
       isReplacing: isReplacing,
+      saveDenial: saveDenial,
       dropSource: dropSource,
       onDropRefused: (reason, _) => onDropRefused?.call(reason),
       hintStore: hintStore,

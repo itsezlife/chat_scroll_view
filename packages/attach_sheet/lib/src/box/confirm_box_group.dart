@@ -39,15 +39,4 @@ final class ConfirmBoxGroup {
 
   /// How tall the group is.
   final double height;
-
-  /// The place nearest to [point], for a picture dragged there.
-  int nearest(Offset point) {
-    var best = 0;
-    var distance = double.infinity;
-    for (final (index, place) in places.indexed) {
-      final next = (place.center - point).distanceSquared;
-      if (next < distance) (best, distance) = (index, next);
-    }
-    return best;
-  }
 }

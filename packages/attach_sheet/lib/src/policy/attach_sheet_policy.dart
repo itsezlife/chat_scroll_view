@@ -466,9 +466,6 @@ abstract base class AttachSheetPolicy {
   /// picks through the sheet.
   ConfirmBoxStyle? get confirmBox => null;
 
-  /// How a media group's thumbs reorder in the box; null for no reorder.
-  ConfirmBoxReorder? get boxReorder => null;
-
   // --- Drop ---
 
   /// The cards files dragged over the chat get; none on a family that is not
@@ -1128,16 +1125,6 @@ base class AttachSheetPolicy$Desktop extends AttachSheetPolicy$Android {
   /// [ConfirmBoxStyle.$Desktop].
   @override
   ConfirmBoxStyle? get confirmBox => ConfirmBoxStyle.$Desktop;
-
-  /// The dragged thumb shrinks 5 a side over 150 ms, neighbours slide over
-  /// 150 ms, the drop settles over 200 ms.
-  @override
-  ConfirmBoxReorder? get boxReorder => const ConfirmBoxReorder(
-    shrink: 5,
-    lift: MotionSpec(Duration(milliseconds: 150), Curves.easeOut),
-    neighbours: MotionSpec(Duration(milliseconds: 150), Curves.easeOut),
-    settle: MotionSpec(Duration(milliseconds: 200), Curves.easeOut),
-  );
 
   /// One or two cards, by what is dragged.
   @override

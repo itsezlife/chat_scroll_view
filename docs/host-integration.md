@@ -1256,7 +1256,10 @@ viewer's (`ChatViewerChrome.actionsFor(onEdit:)`), a picker held to one item
 (`AttachLimits.singleSelect`) and what is pasted or dropped while a message is
 edited (`DropZonePolicy.edit`; several files at once are the host's to refuse). Ask `MessageEditPolicy` as each shows and again at Done; hold the
 message's file from the entry until its job has ended; keep the attach draft of
-an ordinary send out of it. "Send as new" is a send, so it asks `sending` and
+an ordinary send out of it. On a desktop give the strip a
+`ComposerEditBarStyle` and the picture, and let the editor's Done open the
+confirm box with the result (`isReplacing`): its Save makes the edit, and
+`saveDenial` says there why it cannot. "Send as new" is a send, so it asks `sending` and
 slow mode, not `editing`.
 
 ### Files dragged to a chat
@@ -1287,13 +1290,12 @@ depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
    source, the `effective*` getters, and `AttachPreparation.fileNameOf`.
 5. **Each open of the picker**: read the `AttachDraftSession` with `remake`
    (`AttachSentEdits.makeOf`) and `onEditsLost`, restore the selection, make
-   the `AttachEditor` (labels in your language as its `skin`, over
-   `EditorLook.forEnvironment`, which picks the platform's form; without a skin
-   the editor picks it itself; your stickers
-   through `slots.pickEntity` and `entityPicture`, the lost count as
-   `lostEdits`, which the picker tells), then `follow`. After the close
-   `discard`, or, once every message is journaled,
-   `handOver`; then dispose the editor.
+   the `AttachEditor`, then `follow`. Its `skin` has labels in your language
+   over `EditorLook.forEnvironment`, which picks the platform's form (no skin:
+   the editor picks it itself); your stickers go through `slots.pickEntity` and
+   `entityPicture`, the lost count through `lostEdits`, which the picker tells.
+   After the close `discard`, or, once every message is journaled, `handOver`;
+   then dispose the editor.
 6. **At start**, `AttachEditFiles.sweep` with the files of every chat's draft.
    A key-value store lists no keys: keep the chats that have drafts yourself.
 7. **Videos**, optionally: `AttachEditor(video: AttachVideoEditing(...))` over

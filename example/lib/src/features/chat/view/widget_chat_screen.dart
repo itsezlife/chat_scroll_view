@@ -488,6 +488,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     sendPlanned: _sendPlanned,
     chatTitle: widget.title,
     allowsCover: widget.kind.takesCovers,
+    media: _media.policy,
     capabilities: _rights.attach,
     yieldKeyboard: _input.yieldKeyboardToPanel,
     returnKeyboard: _input.handOffToKeyboard,
@@ -648,6 +649,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       send: _sendComposed,
       edit: _handleEditSelected,
       maySaveEdit: (id) => _mediaEdit.maySaveText(id),
+      changesMedia: (id) => _mediaEdit.spoilersOf(id).isNotEmpty,
       confirmClearRecents: _confirmClearRecents,
       keyboard: widget.softKeyboard,
       policy: widget.presentationPolicy,
@@ -1896,7 +1898,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   Future<void> _handleEditSelected(int messageId, String text) async {
     // The server keeps the edit of a chat the outbox sends for.
     if (_outboxChat case final chat?) {
-      chat.edit(messageId, text);
+      chat.edit(messageId, text, spoilers: _mediaEdit.spoilersOf(messageId));
       return;
     }
     final ds = _dataSource;
@@ -2706,6 +2708,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                   onAttachPressed: () => unawaited(_attach.open(context)),
                   onVoicePressed: () => _showNotice('Voice is not in the demo'),
                   mediaEdit: _mediaEdit,
+                  onOpenMessage: _showMessage,
                   onEditLast: AppPlatformPolicy.current().arrowUpEditsLast
                       ? _editLast
                       : null,

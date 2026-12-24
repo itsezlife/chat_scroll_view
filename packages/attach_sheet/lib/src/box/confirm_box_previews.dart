@@ -1,18 +1,26 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/src/box/confirm_box_album.dart';
+import 'package:attach_sheet/src/box/confirm_box_controller.dart';
 import 'package:attach_sheet/src/box/confirm_box_controls.dart';
 import 'package:attach_sheet/src/box/confirm_box_dialogs.dart';
 import 'package:attach_sheet/src/box/confirm_box_group.dart';
+import 'package:attach_sheet/src/box/confirm_box_lift.dart';
+import 'package:attach_sheet/src/box/confirm_box_marks.dart';
 import 'package:attach_sheet/src/box/confirm_box_pictures.dart';
 import 'package:attach_sheet/src/box/confirm_box_slots.dart';
 import 'package:attach_sheet/src/panel/attach_panel.dart';
+import 'package:attach_sheet/src/policy/attach_panel_style.dart';
+import 'package:attach_sheet/src/policy/confirm_box_group_styles.dart';
 import 'package:attach_sheet/src/policy/confirm_box_part_styles.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
+import 'package:flutter/scheduler.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_ui/mpx_ui.dart' show EditedMark;
 
@@ -55,7 +63,12 @@ class ConfirmBoxPreviews extends StatelessWidget {
             _Group(items: items, width: width, slots: slots),
           ],
           PlannedSend$Single(:final item, form: SendForm.media) => [
-            _Single(item: item, width: width, slots: slots),
+            _Single(
+              key: ValueKey(item.id),
+              item: item,
+              width: width,
+              slots: slots,
+            ),
           ],
           PlannedSend$Group(:final items) => [
             for (final item in items)
@@ -83,20 +96,29 @@ class ConfirmBoxPreviews extends StatelessWidget {
 /// The picture of one item: the edit's when it has one, else the host's, else
 /// the picked file's, drawn as every picture of the app is.
 class _Thumb extends StatelessWidget {
-  const _Thumb({required this.item, required this.slots});
+  const _Thumb({required this.item, required this.size, required this.slots});
 
   final AttachItem item;
+
+  /// How large it is once at rest: it is decoded for this, not for each size on
+  /// its way there.
+  final Size size;
   final ConfirmBoxSlots slots;
 
   @override
   Widget build(BuildContext context) {
     final box = ConfirmBoxScope.of(context).box;
     if (ConfirmBoxPictures.editedOf(item) case final picture?) {
-      return _Picture(picture: picture, kind: item.kind, isEdited: true);
+      return _Picture(
+        picture: picture,
+        kind: item.kind,
+        size: size,
+        isEdited: true,
+      );
     }
     if (slots.thumbnail case final builder?) return builder(context, item);
     if (box.pictures.of(item) case final picture?) {
-      return _Picture(picture: picture, kind: item.kind);
+      return _Picture(picture: picture, kind: item.kind, size: size);
     }
     final palette = ChromeThemeScope.paletteOf(context);
     return ColoredBox(
@@ -112,17 +134,19 @@ class _Thumb extends StatelessWidget {
   }
 }
 
-/// A picture of the pipeline, with the mark of an edit over an edited one; the
-/// icon of its [kind] until it is there, and where it cannot be read.
+/// A picture of the pipeline; the icon of its [kind] until it is there, and
+/// where it cannot be read.
 class _Picture extends StatefulWidget {
   const _Picture({
     required this.picture,
     required this.kind,
+    required this.size,
     this.isEdited = false,
   });
 
   final MediaDescriptor picture;
   final AttachKind kind;
+  final Size size;
   final bool isEdited;
 
   @override
@@ -147,65 +171,271 @@ class _PictureState extends State<_Picture> {
   @override
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
-    final ConfirmBoxScope(:box, :colors) = ConfirmBoxScope.of(context);
-    final mark = box.style.mark;
+    final box = ConfirmBoxScope.of(context).box;
+    final preset = AssetPresets.media(
+      size: widget.size,
+      devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+      profile: const AssetProfile(fit: AssetFit.cover),
+    );
     return Semantics(
       label: widget.isEdited
           ? ChromeStringsScope.attachOf(context).libraryEdited
           : null,
       child: ColoredBox(
         color: palette.surfaceDim,
-        child: LayoutBuilder(
-          builder: (context, constraints) {
-            final preset = AssetPresets.media(
-              size: constraints.biggest,
-              devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-              profile: const AssetProfile(fit: AssetFit.cover),
-            );
-            return Stack(
-              fit: StackFit.expand,
-              children: [
-                _SizeReader(
-                  content: widget.picture.key,
-                  preset: preset,
-                  onSize: box.pictures.learn,
-                  child: AssetView(
-                    content: widget.picture.key,
-                    preset: preset,
-                    placeholder: ConfirmBoxKindIcon(
-                      widget.kind,
-                      size: box.style.row.iconSize,
-                    ),
-                    placeholderTint: palette.iconIdle,
-                  ),
-                ),
-                if (widget.isEdited)
-                  PositionedDirectional(
-                    start: mark.inset,
-                    bottom: mark.inset,
-                    child: DecoratedBox(
-                      key: const ValueKey('confirm-box-edited'),
-                      // Seen on a light photo too.
-                      decoration: BoxDecoration(
-                        color: colors.mark,
-                        borderRadius: BorderRadius.circular(mark.radius),
-                      ),
-                      child: Padding(
-                        padding: EdgeInsets.all(mark.padding),
-                        child: EditedMark(
-                          color: colors.onMark,
-                          size: mark.iconSize,
-                        ),
-                      ),
-                    ),
-                  ),
-              ],
-            );
-          },
+        child: SizedBox.expand(
+          child: _SizeReader(
+            content: widget.picture.key,
+            preset: preset,
+            onSize: box.pictures.learn,
+            child: AssetView(
+              content: widget.picture.key,
+              preset: preset,
+              placeholder: ConfirmBoxKindIcon(
+                widget.kind,
+                size: box.style.row.iconSize,
+              ),
+              placeholderTint: palette.iconIdle,
+            ),
+          ),
         ),
       ),
     );
   }
+}
+
+/// The mark of an edit.
+class _EditMark extends StatelessWidget {
+  const _EditMark();
+
+  @override
+  Widget build(BuildContext context) {
+    final ConfirmBoxScope(:box, :colors) = ConfirmBoxScope.of(context);
+    final style = box.style.mark;
+    return DecoratedBox(
+      key: const ValueKey('confirm-box-edited'),
+      // Seen on a light photo too.
+      decoration: BoxDecoration(
+        color: colors.mark,
+        borderRadius: BorderRadius.circular(style.radius),
+      ),
+      child: Padding(
+        padding: EdgeInsets.all(style.padding),
+        child: EditedMark(color: colors.onMark, size: style.iconSize),
+      ),
+    );
+  }
+}
+
+/// A picture that goes as media, [size] large at rest: under its cover when it
+/// is a spoiler, with its marks. What tells of the send, not of the picture,
+/// and the cover fade as [album] lifts it.
+class _Media extends StatelessWidget {
+  const _Media({
+    required this.item,
+    required this.size,
+    required this.slots,
+    this.album,
+  });
+
+  final AttachItem item;
+  final Size size;
+  final ConfirmBoxSlots slots;
+  final ConfirmBoxAlbum? album;
+
+  @override
+  Widget build(BuildContext context) {
+    final box = ConfirmBoxScope.of(context).box;
+    final thumb = _Thumb(item: item, size: size, slots: slots);
+    final spoiler = item.spoiler ? box.style.spoiler : null;
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        thumb,
+        if (spoiler != null)
+          _LiftFade(
+            album: album,
+            child: ExcludeSemantics(
+              child: ClipRect(
+                key: ValueKey('confirm-box-cover-${item.id}'),
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    ImageFiltered(
+                      imageFilter: ui.ImageFilter.blur(
+                        sigmaX: spoiler.blur,
+                        sigmaY: spoiler.blur,
+                        tileMode: TileMode.clamp,
+                      ),
+                      child: thumb,
+                    ),
+                    ColoredBox(color: spoiler.dim),
+                    ?slots.spoiler?.call(context, item),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ..._marks(context),
+      ],
+    );
+  }
+
+  List<Widget> _marks(BuildContext context) {
+    final ConfirmBoxScope(:box, :colors) = ConfirmBoxScope.of(context);
+    final marks = ConfirmBoxMarks.of(box, item);
+    final strings = ChromeStringsScope.attachOf(context);
+    final edited = marks.isEdited
+        ? PositionedDirectional(
+            start: box.style.mark.inset,
+            bottom: box.style.mark.inset,
+            child: const _EditMark(),
+          )
+        : null;
+    final style = box.style.badges;
+    if (style == null) return [?edited];
+
+    final face = ChromeTypography.of(context).copyWith(color: colors.onMark);
+    final scaler = MediaQuery.textScalerOf(context);
+    // Beside the mark of an edit, which stands in the same corner.
+    final start = marks.isEdited
+        ? box.style.mark.inset +
+              2 * box.style.mark.padding +
+              box.style.mark.iconSize
+        : 0.0;
+
+    Widget plate(ConfirmBoxPlateStyle style, String text, {IconData? icon}) {
+      final word = face.merge(style.text);
+      return DecoratedBox(
+        decoration: BoxDecoration(
+          color: colors.mark,
+          borderRadius: BorderRadius.circular(style.radius),
+        ),
+        child: Padding(
+          padding: style.padding,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (icon != null)
+                Icon(icon, size: word.fontSize, color: colors.onMark),
+              Text(text, maxLines: 1, style: word),
+            ],
+          ),
+        ),
+      );
+    }
+
+    // One that tells of the send only on a picture with the room for it.
+    Widget? info(String? text, {IconData? icon}) {
+      if (text == null) return null;
+      final word = face.merge(style.info.text);
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: word),
+        textDirection: TextDirection.ltr,
+        textScaler: scaler,
+        maxLines: 1,
+      )..layout();
+      final needed = style.info.padding.inflateSize(
+        Size(
+          painter.width + (icon == null ? 0 : word.fontSize!),
+          painter.height,
+        ),
+      );
+      painter.dispose();
+      final hasRoom =
+          size.width >= needed.width * style.room &&
+          size.height >= needed.height * style.room;
+      return hasRoom ? plate(style.info, text, icon: icon) : null;
+    }
+
+    final length = info(switch (marks.length) {
+      final length? => ChromeStringsScope.mediaOf(context).duration(length),
+      null => null,
+    });
+    final quality = info(marks.quality);
+    final timer = info(marks.timer, icon: Icons.timer_outlined);
+    return [
+      ?edited,
+      if (marks.hasPlay && size.shortestSide >= style.play)
+        Center(
+          child: Container(
+            key: ValueKey('confirm-box-play-${item.id}'),
+            width: style.play,
+            height: style.play,
+            decoration: BoxDecoration(
+              color: colors.mark,
+              shape: BoxShape.circle,
+            ),
+            child: Center(
+              child: ChromeIcon(
+                ChromeIconId.play,
+                size: style.playIcon,
+                color: colors.onMark,
+              ),
+            ),
+          ),
+        ),
+      if (marks.isHd)
+        PositionedDirectional(
+          key: ValueKey('confirm-box-hd-${item.id}'),
+          start: start + style.kind.inset,
+          bottom: style.kind.inset,
+          child: plate(style.kind, strings.libraryHighQuality),
+        ),
+      if (marks.isGif)
+        PositionedDirectional(
+          key: ValueKey('confirm-box-gif-${item.id}'),
+          end: style.kind.inset,
+          bottom: style.kind.inset,
+          child: plate(style.kind, strings.libraryGif),
+        ),
+      if (length != null)
+        PositionedDirectional(
+          key: ValueKey('confirm-box-length-${item.id}'),
+          end: style.info.inset,
+          bottom: style.info.inset,
+          child: length,
+        ),
+      if (quality != null)
+        PositionedDirectional(
+          key: ValueKey('confirm-box-quality-${item.id}'),
+          start: start + style.info.inset,
+          bottom: style.info.inset,
+          child: _LiftFade(album: album, child: quality),
+        ),
+      if (timer != null)
+        PositionedDirectional(
+          key: ValueKey('confirm-box-timer-${item.id}'),
+          start: style.info.inset,
+          top: style.info.inset,
+          child: _LiftFade(
+            album: album,
+            child: Semantics(label: strings.setTimer, child: timer),
+          ),
+        ),
+    ];
+  }
+}
+
+/// [child], gone while the pictures of [album] are lifted.
+class _LiftFade extends StatelessWidget {
+  const _LiftFade({required this.album, required this.child});
+
+  final ConfirmBoxAlbum? album;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => switch (album) {
+    null => child,
+    final album => ListenableBuilder(
+      listenable: album,
+      child: child,
+      builder: (context, child) => IgnorePointer(
+        ignoring: album.held != null,
+        child: Opacity(opacity: 1 - album.lift, child: child),
+      ),
+    ),
+  };
 }
 
 /// Tells the size of a picture once the pipeline has it: the intake reads
@@ -354,9 +584,14 @@ final class ConfirmBoxKindIcon extends AssetPaintable {
   int get hashCode => Object.hash(kind, size);
 }
 
-/// A photo or a video on its own.
+/// A photo or a video on its own. As its ratio gets known it settles to it.
 class _Single extends StatelessWidget {
-  const _Single({required this.item, required this.width, required this.slots});
+  const _Single({
+    required this.item,
+    required this.width,
+    required this.slots,
+    super.key,
+  });
 
   final AttachItem item;
   final double width;
@@ -366,40 +601,54 @@ class _Single extends StatelessWidget {
   Widget build(BuildContext context) {
     final ConfirmBoxScope(:box, :colors) = ConfirmBoxScope.of(context);
     final style = box.style.single;
+    final settle = box.style.group.settle.withSpeed(
+      ChromeMotionScope.of(context).speed,
+    );
     return ListenableBuilder(
       listenable: box.pictures,
       builder: (context, _) {
-        final picture = style.fit(box.pictures.sizeOf(item), width);
-        final size = Size(width, math.max(picture.height, style.minHeight));
-        return ConfirmBoxItemFrame(
-          item: item,
-          size: size,
-          slots: slots,
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(style.radius),
-            child: ColoredBox(
-              color: colors.strip,
-              child: SizedBox.fromSize(
-                key: ValueKey('confirm-box-single-${item.id}'),
-                size: size,
-                child: Center(
+        final size = style.fit(box.pictures.sizeOf(item), width);
+        return TweenAnimationBuilder<Size?>(
+          tween: SizeTween(end: size),
+          duration: settle.duration,
+          curve: settle.curve,
+          child: _Media(item: item, size: size, slots: slots),
+          builder: (context, picture, child) {
+            final place = Size(
+              width,
+              math.max(picture!.height, style.minHeight),
+            );
+            return ConfirmBoxItemFrame(
+              item: item,
+              size: place,
+              slots: slots,
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(style.radius),
+                child: ColoredBox(
+                  color: colors.strip,
                   child: SizedBox.fromSize(
-                    key: ValueKey('confirm-box-picture-${item.id}'),
-                    size: picture,
-                    child: _Thumb(item: item, slots: slots),
+                    key: ValueKey('confirm-box-single-${item.id}'),
+                    size: place,
+                    child: Center(
+                      child: SizedBox.fromSize(
+                        key: ValueKey('confirm-box-picture-${item.id}'),
+                        size: picture,
+                        child: child,
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
-          ),
+            );
+          },
         );
       },
     );
   }
 }
 
-/// A media group in the places the host's layout gives, reordered by drag
-/// where the family allows.
+/// A media group in the places its layout gives, moved by its
+/// [ConfirmBoxAlbum] where the family reorders.
 class _Group extends StatefulWidget {
   const _Group({required this.items, required this.width, required this.slots});
 
@@ -411,126 +660,191 @@ class _Group extends StatefulWidget {
   State<_Group> createState() => _GroupState();
 }
 
-class _GroupState extends State<_Group> {
-  int? _from;
-  double _dx = 0;
-  int? _settling;
+class _GroupState extends State<_Group> with SingleTickerProviderStateMixin {
+  final ConfirmBoxAlbum _album = ConfirmBoxAlbum(ConfirmBoxGroupStyle.$Desktop);
+  late final Ticker _ticker = createTicker(_tick);
+  Duration _started = Duration.zero;
+
+  @override
+  void dispose() {
+    _ticker.dispose();
+    _album.dispose();
+    super.dispose();
+  }
+
+  void _tick(Duration elapsed) {
+    _album.advance(_started + elapsed);
+    if (!_album.isMoving) _ticker.stop();
+  }
+
+  // The album has something to move.
+  void _run() {
+    if (_ticker.isActive || !_album.isMoving) return;
+    _started = _album.now;
+    unawaited(_ticker.start());
+  }
+
+  Offset _inGroup(Offset global) =>
+      (context.findRenderObject()! as RenderBox).globalToLocal(global);
+
+  void _lift(AttachItemId id, Offset pressed) {
+    // Drawn anew: it goes over the others.
+    setState(() => _album.grab(id, _inGroup(pressed)));
+    _run();
+  }
+
+  void _carry(Offset position) {
+    _album.move(_inGroup(position));
+    _run();
+  }
+
+  void _drop() {
+    // The group is a part of the selection: move by the items' places in it.
+    final ids = [for (final item in widget.items) item.id];
+    final moved = _album.drop();
+    setState(() {});
+    _run();
+    if (moved == null) return;
+    final selection = ConfirmBoxScope.of(context).box.selection;
+    final all = [for (final item in selection.items) item.id];
+    selection.reorder(all.indexOf(ids[moved.from]), all.indexOf(ids[moved.to]));
+  }
+
+  void _cancel() {
+    setState(_album.release);
+    _run();
+  }
 
   @override
   Widget build(BuildContext context) {
     final box = ConfirmBoxScope.of(context).box;
+    final style = box.style.group;
+    _album.style = style.withSpeed(ChromeMotionScope.of(context).speed);
     final layout = widget.slots.groupLayout ?? ConfirmBoxGroup.squares;
     return ListenableBuilder(
       listenable: box.pictures,
-      builder: (context, _) => _places(
-        context,
-        layout([
+      builder: (context, _) {
+        final group = layout([
           for (final item in widget.items) box.pictures.sizeOf(item),
-        ], widget.width),
-      ),
+        ], widget.width);
+        _album.show([for (final item in widget.items) item.id], group);
+        _run();
+        final cells = [
+          for (final (index, item) in widget.items.indexed)
+            LayoutId(
+              key: ValueKey(item.id),
+              id: item.id,
+              child: _cell(box, item, group, index),
+            ),
+        ];
+        final top = widget.items.indexWhere((item) => item.id == _album.top);
+        if (top >= 0) cells.add(cells.removeAt(top));
+        return CustomMultiChildLayout(
+          key: const ValueKey('confirm-box-strip'),
+          delegate: _AlbumDelegate(_album, width: widget.width),
+          children: cells,
+        );
+      },
     );
   }
 
-  int _target(ConfirmBoxGroup group, int from) => switch (group.places) {
-    final places when from < places.length => group.nearest(
-      places[from].center + Offset(_dx, 0),
-    ),
-    _ => from,
-  };
-
-  Widget _places(BuildContext context, ConfirmBoxGroup group) {
-    final reorder = ConfirmBoxScope.of(context).box.policy.boxReorder;
-    final from = _from;
-    final to = from == null ? null : _target(group, from);
-    int slotOf(int index) {
-      if (from == null || to == null || index == from) return index;
-      if (from < to && index > from && index <= to) return index - 1;
-      if (from > to && index < from && index >= to) return index + 1;
-      return index;
-    }
-
-    return SizedBox(
-      key: const ValueKey('confirm-box-strip'),
-      width: widget.width,
-      height: group.height,
-      child: Stack(
-        clipBehavior: Clip.none,
-        children: [
-          for (var i = 0; i < widget.items.length; i++)
-            if (i == from)
-              Positioned.fromRect(
-                rect: group.places[i].translate(_dx, 0),
-                child: _thumbAt(context, group, i, isDragged: true),
-              )
-            else
-              AnimatedPositioned.fromRect(
-                duration: _settling == i
-                    ? (reorder?.settle.duration ?? Duration.zero)
-                    : (reorder?.neighbours.duration ?? Duration.zero),
-                curve: reorder?.neighbours.curve ?? Curves.linear,
-                rect: group.places[slotOf(i)],
-                child: _thumbAt(context, group, i, isDragged: false),
-              ),
-        ],
-      ),
-    );
-  }
-
-  Widget _thumbAt(
-    BuildContext context,
+  Widget _cell(
+    ConfirmBoxController box,
+    AttachItem item,
     ConfirmBoxGroup group,
-    int i, {
-    required bool isDragged,
-  }) {
-    final box = ConfirmBoxScope.of(context).box;
-    final reorder = box.policy.boxReorder;
-    final item = widget.items[i];
-    final shrink = isDragged ? (reorder?.shrink ?? 0) : 0.0;
-    final thumb = ConfirmBoxItemFrame(
-      item: item,
-      size: group.places[i].size,
-      slots: widget.slots,
-      child: AnimatedPadding(
-        duration: reorder?.lift.duration ?? Duration.zero,
-        curve: reorder?.lift.curve ?? Curves.linear,
-        padding: EdgeInsets.all(shrink),
+    int index,
+  ) {
+    final style = box.style.group;
+    final place = group.places[index];
+    final isHeld = _album.held == item.id;
+    Widget picture = ClipRRect(
+      borderRadius: _cornersOf(place, group, Radius.circular(style.radius)),
+      child: ListenableBuilder(
+        listenable: _album,
         child: SizedBox.expand(
           key: ValueKey('confirm-box-thumb-${item.id}'),
-          child: _Thumb(item: item, slots: widget.slots),
+          child: _Media(
+            item: item,
+            size: place.size,
+            slots: widget.slots,
+            album: _album,
+          ),
+        ),
+        builder: (context, child) => Padding(
+          padding: EdgeInsets.all(_album.style.shrink * _album.lift),
+          child: child,
         ),
       ),
     );
-    if (reorder == null || !box.style.reorders) return thumb;
-    return GestureDetector(
-      onHorizontalDragStart: (_) => setState(() {
-        _from = i;
-        _dx = 0;
-      }),
-      onHorizontalDragUpdate: (d) => setState(() => _dx += d.delta.dx),
-      onHorizontalDragEnd: (_) => _drop(group),
-      onHorizontalDragCancel: () => _drop(group),
-      child: thumb,
+    if (style.reorders) {
+      picture = RawGestureDetector(
+        behavior: HitTestBehavior.opaque,
+        gestures: {
+          ConfirmBoxLiftRecognizer:
+              GestureRecognizerFactoryWithHandlers<ConfirmBoxLiftRecognizer>(
+                () => ConfirmBoxLiftRecognizer(debugOwner: this),
+                (recognizer) => recognizer
+                  ..slop = style.slop
+                  ..hold = style.hold
+                  ..hasClick = box.canEdit(item)
+                  ..onLift = ((pressed) => _lift(item.id, pressed))
+                  ..onCarry = _carry
+                  ..onDrop = _drop
+                  ..onCancel = _cancel,
+              ),
+        },
+        child: picture,
+      );
+    }
+    return ConfirmBoxItemFrame(
+      item: item,
+      size: place.size,
+      slots: widget.slots,
+      album: _album,
+      isHeld: isHeld,
+      child: picture,
     );
   }
 
-  void _drop(ConfirmBoxGroup group) {
-    final from = _from;
-    if (from == null) return;
-    final to = _target(group, from);
-    setState(() {
-      _from = null;
-      _dx = 0;
-      _settling = to;
-    });
-    if (to == from) return;
-    // The group is a part of the selection: move by the items' places in it.
-    final selection = ConfirmBoxScope.of(context).box.selection;
-    final ids = [for (final item in selection.items) item.id];
-    selection.reorder(
-      ids.indexOf(widget.items[from].id),
-      ids.indexOf(widget.items[to].id),
+  // Round where [place] is in a corner of the group.
+  BorderRadius _cornersOf(Rect place, ConfirmBoxGroup group, Radius radius) {
+    const near = 0.5;
+    final bounds = group.places.reduce((a, b) => a.expandToInclude(b));
+    final isLeft = place.left < bounds.left + near;
+    final isTop = place.top < bounds.top + near;
+    final isRight = place.right > bounds.right - near;
+    final isBottom = place.bottom > bounds.bottom - near;
+    return BorderRadius.only(
+      topLeft: isTop && isLeft ? radius : Radius.zero,
+      topRight: isTop && isRight ? radius : Radius.zero,
+      bottomLeft: isBottom && isLeft ? radius : Radius.zero,
+      bottomRight: isBottom && isRight ? radius : Radius.zero,
     );
   }
+}
+
+/// Puts the pictures where [album] has them.
+class _AlbumDelegate extends MultiChildLayoutDelegate {
+  _AlbumDelegate(this.album, {required this.width}) : super(relayout: album);
+
+  final ConfirmBoxAlbum album;
+  final double width;
+
+  @override
+  Size getSize(BoxConstraints constraints) =>
+      constraints.constrain(Size(width, album.height));
+
+  @override
+  void performLayout(Size size) {
+    for (final id in album.ids) {
+      final rect = album.rectOf(id);
+      layoutChild(id, BoxConstraints.tight(rect.size));
+      positionChild(id, rect.topLeft);
+    }
+  }
+
+  @override
+  bool shouldRelayout(_AlbumDelegate oldDelegate) => true;
 }
 
 /// One item with its actions: the family's buttons over [child], a click that
@@ -543,6 +857,8 @@ class ConfirmBoxItemFrame extends StatefulWidget {
     required this.slots,
     required this.child,
     this.rowButtons,
+    this.album,
+    this.isHeld = false,
     super.key,
   });
 
@@ -558,6 +874,13 @@ class ConfirmBoxItemFrame extends StatefulWidget {
   /// The buttons of a file row, in place of the pill.
   final ConfirmBoxRowButtonsStyle? rowButtons;
 
+  /// The group it is a picture of, whose lift the buttons fade by; null for one
+  /// on its own.
+  final ConfirmBoxAlbum? album;
+
+  /// Whether it is in the hand.
+  final bool isHeld;
+
   /// What the item is drawn as.
   final Widget child;
 
@@ -569,6 +892,26 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
   bool _hover = false;
 
   AttachItem get _item => widget.item;
+
+  // The keys open the menu of the one item of an edit.
+  ConfirmBoxController? _box;
+
+  final GlobalKey _$dots = GlobalKey();
+
+  void _openItemMenu() => _menu((_$dots.currentContext ?? context).globalRect);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final box = ConfirmBoxScope.of(context).box;
+    if (box.editStyle != null) (_box = box).itemMenu = _openItemMenu;
+  }
+
+  @override
+  void dispose() {
+    if (_box?.itemMenu == _openItemMenu) _box?.itemMenu = null;
+    super.dispose();
+  }
 
   void _delete() => ConfirmBoxScope.of(context).box.remove(_item.id);
 
@@ -638,12 +981,20 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
                 box.selection.update(item.id, (i) => i.copyWith(timer: timer));
               },
             ),
+          // An edit has no send menu to choose it in.
+          if (box.editStyle != null)
+            ...AttachMenu.sendEntries(
+              context,
+              box.panel,
+              only: const {AttachSendMenuItem.highQuality},
+            ),
           ...?widget.slots.itemEntries?.call(context, item),
-          AttachMenuEntry(
-            id: 'item-delete',
-            label: strings.deleteItem,
-            onSelected: (_) async => _delete(),
-          ),
+          if (box.editStyle == null)
+            AttachMenuEntry(
+              id: 'item-delete',
+              label: strings.deleteItem,
+              onSelected: (_) async => _delete(),
+            ),
         ],
       ),
     );
@@ -660,6 +1011,7 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
           icon: const ChromeIcon(ChromeIconId.more),
           label: strings.moreOptions,
           press: press,
+          anchor: _$dots,
           onTap: (button) => _menu(button.globalRect),
         )
       else ...[
@@ -682,15 +1034,16 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
             onTap: (_) => _toggleSpoiler(),
           ),
       ],
-      _ItemButton(
-        key: ValueKey('confirm-box-delete-${item.id}'),
-        icon: box.style.itemActions == ConfirmBoxItemActions.pillAndMenu
-            ? const ChromeIcon(ChromeIconId.close)
-            : const Icon(Icons.delete_outline),
-        label: strings.deleteItem,
-        press: press,
-        onTap: (_) => _delete(),
-      ),
+      if (box.editStyle == null)
+        _ItemButton(
+          key: ValueKey('confirm-box-delete-${item.id}'),
+          icon: box.style.itemActions == ConfirmBoxItemActions.pillAndMenu
+              ? const ChromeIcon(ChromeIconId.close)
+              : const Icon(Icons.delete_outline),
+          label: strings.deleteItem,
+          press: press,
+          onTap: (_) => _delete(),
+        ),
     ];
   }
 
@@ -724,12 +1077,15 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
       end: inset,
       child: IconTheme.merge(
         data: IconThemeData(size: style.iconSize, color: colors.onPill),
-        child: _Pill(
-          buttons: buttons,
-          style: style,
-          color: colors.pill,
-          axis: axis,
-          reaches: reaches,
+        child: _LiftFade(
+          album: widget.album,
+          child: _Pill(
+            buttons: buttons,
+            style: style,
+            color: colors.pill,
+            axis: axis,
+            reaches: reaches,
+          ),
         ),
       ),
     );
@@ -748,7 +1104,11 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
     return SizedBox.fromSize(
       size: widget.size,
       child: MouseRegion(
-        cursor: edits ? SystemMouseCursors.click : MouseCursor.defer,
+        cursor: widget.isHeld
+            ? SystemMouseCursors.grabbing
+            : edits
+            ? SystemMouseCursors.click
+            : MouseCursor.defer,
         onEnter: (_) => setState(() => _hover = true),
         onExit: (_) => setState(() => _hover = false),
         child: GestureDetector(
@@ -848,9 +1208,11 @@ class _ItemButton extends StatelessWidget {
     required this.label,
     required this.press,
     required this.onTap,
+    this.anchor,
     super.key,
   });
 
+  final Key? anchor;
   final Widget icon;
   final String label;
   final Color press;
@@ -865,7 +1227,10 @@ class _ItemButton extends StatelessWidget {
         color: press,
         circleRadius: constraints.biggest.shortestSide / 2,
         onTap: () => onTap(context),
-        child: SizedBox.expand(child: Center(child: icon)),
+        child: SizedBox.expand(
+          key: anchor,
+          child: Center(child: icon),
+        ),
       ),
     ),
   );
@@ -951,7 +1316,22 @@ class _FileRow extends StatelessWidget {
             child: ClipRRect(
               borderRadius: BorderRadius.circular(layout.radius),
               child: hasPicture || !style.iconOnAccent
-                  ? _Thumb(item: item, slots: slots)
+                  ? Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        _Thumb(
+                          item: item,
+                          size: Size.square(layout.leading),
+                          slots: slots,
+                        ),
+                        if (ConfirmBoxPictures.editedOf(item) != null)
+                          PositionedDirectional(
+                            start: box.style.mark.inset,
+                            bottom: box.style.mark.inset,
+                            child: const _EditMark(),
+                          ),
+                      ],
+                    )
                   : ColoredBox(
                       color: colors.accent,
                       child: Icon(

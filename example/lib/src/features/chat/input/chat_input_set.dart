@@ -170,7 +170,9 @@ final class ChatInputSet {
   ///
   /// [view] is the screen's view (the atlas bakes on its frames), [keyboard]
   /// the soft keyboard's readings and commands. [send] and [edit] take the
-  /// markdown body of a message; [maySaveEdit] is asked before an [edit]. [policy] defaults to the one of the platform.
+  /// markdown body of a message; [maySaveEdit] is asked before an [edit], and
+  /// [changesMedia] whether there is one to save with the text as it was.
+  /// [policy] defaults to the one of the platform.
   /// [selection] is the chat's: back clears it before it closes the panel.
   /// [capabilities] are the chat's rights, read by the composer, whose
   /// denials go to [capabilityFeedback] under [chatId]; with them the
@@ -191,6 +193,7 @@ final class ChatInputSet {
     required ChatBodyEditor edit,
     required ClearRecentsConfirm confirmClearRecents,
     ChatEditGate? maySaveEdit,
+    bool Function(int id)? changesMedia,
     SoftKeyboardPort keyboard = const PlatformSoftKeyboard(),
     PanelPresentationPolicy? policy,
     ChatSelectionController? selection,
@@ -368,6 +371,7 @@ final class ChatInputSet {
         send: send,
         edit: edit,
         maySaveEdit: maySaveEdit,
+        changesMedia: changesMedia,
         confirmClearRecents: confirmClearRecents,
         onPackRequested: onPackRequested,
         onPackEditRequested: onPackEditRequested,
@@ -420,6 +424,7 @@ final class ChatInputSet {
     required ChatBodySender send,
     required ChatBodyEditor edit,
     required ChatEditGate? maySaveEdit,
+    required bool Function(int id)? changesMedia,
     required ClearRecentsConfirm confirmClearRecents,
     required Future<void> Function(PackId id)? onPackRequested,
     required ValueChanged<LibraryPackEdit>? onPackEditRequested,
@@ -461,6 +466,7 @@ final class ChatInputSet {
        _send = send,
        _edit = edit,
        _maySaveEdit = maySaveEdit,
+       _changesMedia = changesMedia,
        _confirmClearRecents = confirmClearRecents,
        _onPackRequested = onPackRequested,
        _onPackEditRequested = onPackEditRequested,
@@ -643,6 +649,7 @@ final class ChatInputSet {
   final ChatBodySender _send;
   final ChatBodyEditor _edit;
   final ChatEditGate? _maySaveEdit;
+  final bool Function(int id)? _changesMedia;
   final ClearRecentsConfirm _confirmClearRecents;
 
   // Where "View pack" goes: the host's pack sheet, once there is one. The
@@ -1031,7 +1038,10 @@ final class ChatInputSet {
     if (limit != null && composer.length > limit) return;
     final body = ChatBodyMarkdown.send(rich);
     if (target != null) {
-      if (_isUnchanged(target.id, body)) return endEdit(target.id);
+      final changesMedia = _changesMedia?.call(target.id) ?? false;
+      if (!changesMedia && _isUnchanged(target.id, body)) {
+        return endEdit(target.id);
+      }
       if (!(_maySaveEdit?.call(target.id) ?? true)) return;
     }
     _busy.value = true;

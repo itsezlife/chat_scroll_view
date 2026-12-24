@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/features/chat/edit/attach_edits.dar
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_emoji_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/box_emoji_popup.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_box_album.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_caption_dock.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/pasted_files.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
@@ -28,6 +29,7 @@ import 'package:content_model/content_model.dart'
     show PastedMedia, RichClipboard, RichText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RichText;
+import 'package:message_media/message_media.dart' show MessageMediaPolicy;
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_core/mpx_core.dart'
     show MediaKey, MediaKey$Local, PixelEncoder, PreparedMedia, VideoExcerpts;
@@ -137,6 +139,8 @@ final class AttachReplacement {
     required this.caption,
     required this.commit,
     this.onCancelled,
+    this.denial,
+    this.spoiler = false,
     this.offersMedia = true,
     this.offersFiles = true,
   });
@@ -160,6 +164,13 @@ final class AttachReplacement {
 
   /// Whether what is picked goes as a file whatever it is.
   bool get asFile => !offersMedia && limits.sendAsFileAllowed;
+
+  /// Whether what is picked starts behind a spoiler, as the media it replaces.
+  final bool spoiler;
+
+  /// Why what is picked cannot take the place now, in words; asked at Save by
+  /// a box for edits, which shows them and stays.
+  final String? Function(AttachItem item, {required bool asFile})? denial;
 
   /// Takes the item at Done.
   final AttachReplaceCommit commit;
@@ -201,16 +212,21 @@ final class ChatAttach extends AttachSheetHost {
     this.picker,
     this.chatKey,
     this.allowsCover = false,
+    MessageMediaPolicy? media,
     this.encoder = const PlatformPixelEncoder(),
     this.transcoder = const PlatformTranscoder(),
     DropSource? Function()? drops,
-  }) : _drops = drops ?? _platformDrops;
+  }) : _drops = drops ?? _platformDrops,
+       media = media ?? MessageMediaPolicy.platform();
 
   // Makes a source of dragged files, one for each surface that takes them: the
   // platform's, which a test replaces.
   final DropSource? Function() _drops;
   static DropSource? _platformDrops() =>
       PlatformIntake.dropSource(directory: workDirectory);
+
+  /// How the chat's messages lay media out, which the box does alike.
+  final MessageMediaPolicy media;
 
   /// Whether a video sent to this chat may have a cover the user chooses.
   final bool allowsCover;
@@ -327,10 +343,11 @@ final class ChatAttach extends AttachSheetHost {
 
   /// Starts one open of the picker: its selection, with the chat's kept
   /// draft in it, and the editor over it. One that is [replacing] media starts
-  /// empty.
+  /// with [item] alone, or empty.
   Future<_AttachOpen> _begin(
     EditSkin skin, {
     AttachReplacement? replacing,
+    AttachItem? item,
   }) async {
     await _$ending;
     final edits = dependencies.attachEdits;
@@ -338,6 +355,7 @@ final class ChatAttach extends AttachSheetHost {
       policy: attachPolicy,
       limits: replacing?.limits ?? limits,
     );
+    if (item != null) selection.toggle(item);
     _$replacing = replacing;
     var caption = replacing?.caption ?? composer.richText;
     if (!edits.isAvailable) {
@@ -793,12 +811,14 @@ final class ChatAttach extends AttachSheetHost {
   }
 
   /// Opens the confirm box with [files], or adds them to the open one. With
-  /// [replacing] the box brings a sent message the first of them.
+  /// [replacing] the box brings a sent message the first of them, or [item],
+  /// which keeps its edits.
   Future<void> openBox(
     BuildContext context,
     List<IntakeFile> files, {
     bool? asFiles,
     AttachReplacement? replacing,
+    AttachItem? item,
   }) async {
     _$context = context;
     if (_$box case final box? when box.isOpen) {
@@ -818,7 +838,7 @@ final class ChatAttach extends AttachSheetHost {
       (intake, directory, open) = await (
         _$intake,
         _$work,
-        _begin(DemoEditorSkin.of(context), replacing: replacing),
+        _begin(DemoEditorSkin.of(context), replacing: replacing, item: item),
       ).wait;
     } finally {
       _$joining = null;
@@ -841,6 +861,16 @@ final class ChatAttach extends AttachSheetHost {
           : asFiles,
       items: _$items,
       isReplacing: replacing != null,
+      saveDenial: switch (replacing?.denial) {
+        final denial? => (item, {required asFile}) => switch (denial(
+          item,
+          asFile: asFile,
+        )) {
+          final words? => (_) => words,
+          null => null,
+        },
+        null => null,
+      },
       preparation: _preparation(directory, null),
       dropSource: _$boxDrops,
       onDropRefused: (reason, _) => bulletins.show(
@@ -848,10 +878,16 @@ final class ChatAttach extends AttachSheetHost {
       ),
       hintStore: dependencies.keyValueStore,
     )..addFiles(joining);
+    if (replacing?.spoiler ?? false) {
+      for (final item in box.selection.items) {
+        box.selection.update(item.id, (item) => item.copyWith(spoiler: true));
+      }
+    }
     boxOpen.value = true;
     final outcome = await ConfirmBox.show(
       context,
       controller: box,
+      slots: ChatBoxAlbum.slotsOf(context, media, family: policy),
       onGone: box.dispose,
     );
     boxOpen.value = false;

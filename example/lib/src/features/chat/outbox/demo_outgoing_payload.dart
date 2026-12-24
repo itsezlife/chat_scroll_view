@@ -154,6 +154,7 @@ final class DemoOutgoingItem {
     this.source,
     this.form,
     this.isMade = false,
+    this.spoiler = false,
     this.preview,
   });
 
@@ -192,6 +193,9 @@ final class DemoOutgoingItem {
   /// quality alone is told by nothing else ([source] is the original).
   final bool isMade;
 
+  /// Whether the item is hidden behind a spoiler until revealed.
+  final bool spoiler;
+
   /// The item's small preview (`MiniThumbnail.encode`'s form: a PNG at most
   /// 40 px on its long edge, a few hundred bytes to a few KB), made from its
   /// thumbnail when it was sent; null until then, and for an item with no
@@ -202,15 +206,20 @@ final class DemoOutgoingItem {
 
   /// This item with [preview] as its small preview (none for null).
   DemoOutgoingItem withPreview(Uint8List? preview) =>
-      _with(source: source, preview: preview);
+      _with(source: source, preview: preview, spoiler: spoiler);
 
   /// This item with [source] as its source.
   DemoOutgoingItem withSource(DemoOutgoingSource source) =>
-      _with(source: source, preview: preview);
+      _with(source: source, preview: preview, spoiler: spoiler);
+
+  /// This item behind a spoiler, or not.
+  DemoOutgoingItem withSpoiler({required bool spoiler}) =>
+      _with(source: source, preview: preview, spoiler: spoiler);
 
   DemoOutgoingItem _with({
     required DemoOutgoingSource? source,
     required Uint8List? preview,
+    required bool spoiler,
   }) => DemoOutgoingItem(
     mediaKey: mediaKey,
     kind: kind,
@@ -222,6 +231,7 @@ final class DemoOutgoingItem {
     source: source,
     form: form,
     isMade: isMade,
+    spoiler: spoiler,
     preview: preview,
   );
 
@@ -230,7 +240,12 @@ final class DemoOutgoingItem {
   MediaItem toMediaItem({
     required MediaItemId id,
     required ContentKey localKey,
-  }) => MediaItem(id: id, kind: kind, descriptor: _describedAs(localKey));
+  }) => MediaItem(
+    id: id,
+    kind: kind,
+    descriptor: _describedAs(localKey),
+    spoiler: spoiler,
+  );
 
   /// What the item is under its own key, as the app's asset pipeline must
   /// know it: no resolver describes an outgoing key, so without it the
@@ -298,6 +313,7 @@ final class DemoOutgoingItem {
       other.source == source &&
       other.form == form &&
       other.isMade == isMade &&
+      other.spoiler == spoiler &&
       _sameBytes(other.preview, preview);
 
   @override
@@ -312,6 +328,7 @@ final class DemoOutgoingItem {
     source,
     form,
     isMade,
+    spoiler,
     preview?.length,
   );
 
@@ -475,11 +492,12 @@ final class _Decoder extends Converter<Uint8List, DemoOutgoingPayload> {
 /// | `source` | [DemoOutgoingSource.encoded], a string; left out when none |
 /// | `form` | [DemoOutgoingItem.form]'s `MediaForm` name, a string; left out when none |
 /// | `made` | [DemoOutgoingItem.isMade], a bool; left out when false |
+/// | `spoiler` | [DemoOutgoingItem.spoiler], a bool; left out when false |
 /// | `preview` | [DemoOutgoingItem.preview], base64, a string; left out when none |
 ///
 /// A missing field, or a value of the wrong type, throws a
-/// [FormatException] naming the field. An item kept before `preview` or `made`
-/// was written reads as one without.
+/// [FormatException] naming the field. An item kept before `preview`, `made`
+/// or `spoiler` was written reads as one without.
 final class DemoOutgoingItemCodec
     extends Codec<DemoOutgoingItem, Map<String, Object?>> {
   /// The codec.
@@ -505,6 +523,7 @@ abstract final class _ItemKey {
   static const String source = 'source';
   static const String form = 'form';
   static const String made = 'made';
+  static const String spoiler = 'spoiler';
   static const String preview = 'preview';
 }
 
@@ -524,6 +543,7 @@ final class _ItemEncoder
     _ItemKey.source: ?input.source?.encoded,
     _ItemKey.form: ?input.form?.name,
     if (input.isMade) _ItemKey.made: true,
+    if (input.spoiler) _ItemKey.spoiler: true,
     if (input.preview case final bytes?) _ItemKey.preview: base64Encode(bytes),
   };
 }
@@ -581,6 +601,13 @@ final class _ItemDecoder
         final bool value => value,
         _ => throw const FormatException(
           'Item "${_ItemKey.made}" is not a bool',
+        ),
+      },
+      spoiler: switch (input[_ItemKey.spoiler]) {
+        null => false,
+        final bool value => value,
+        _ => throw const FormatException(
+          'Item "${_ItemKey.spoiler}" is not a bool',
         ),
       },
       preview: switch (optionalText(_ItemKey.preview)) {

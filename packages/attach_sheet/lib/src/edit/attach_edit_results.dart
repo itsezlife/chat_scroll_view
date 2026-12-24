@@ -205,6 +205,18 @@ abstract final class AttachEditResults {
     );
   }
 
+  /// What was chosen for the output of [item] as it was edited; null when it is
+  /// not edited or that cannot be read.
+  static ExportSettings? settingsOf(model.AttachItem item) {
+    final edits = item.edits;
+    if (edits == null) return null;
+    try {
+      return _settingsOf(edits);
+    } on FormatException {
+      return null;
+    }
+  }
+
   static ExportSettings _settingsOf(model.ItemEdits edits) =>
       switch (edits.settings) {
         final settings? => _settings.decode(_mapOf(settings, 'settings')),

@@ -13,7 +13,8 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chat_capabilities/chat_capabilities.dart' show MediaKind;
-import 'package:chat_composer/chat_composer.dart' show ComposerView;
+import 'package:chat_composer/chat_composer.dart'
+    show ComposerEditBarStyle, ComposerHeader$Edit, ComposerView;
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/feature/app/widget/chat_demo_app.dart';
@@ -22,6 +23,8 @@ import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_d
 import 'package:chat_scroll_view_example/src/features/chat/edit/chat_edit_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ChromeStringsScope;
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' as content;
 import 'package:flutter/foundation.dart';
@@ -209,6 +212,58 @@ void main() {
       expect(screen.replaceButton, findsNothing);
     },
     variant: _everywhere,
+  );
+
+  testWidgets(
+    'on the bar of a desktop a right click hides the picture, and the confirm '
+    'saves it with the text as it was',
+    (tester) async {
+      final screen = await _Screen.open(tester);
+      await screen.sendPhoto('a caption');
+      await screen.beginEdit();
+      final header = screen.composer.spec.header! as ComposerHeader$Edit;
+      expect(header.style, ComposerEditBarStyle.$Desktop);
+      expect(header.media, isNotNull);
+      final bar = find.descendant(
+        of: find.byType(ComposerView),
+        matching: find.text(
+          ChromeStringsScope.composerOf(
+            tester.element(find.byType(ComposerView)),
+          ).editingMessage,
+        ),
+      );
+      await tester.tap(bar);
+      await screen.frames();
+      expect(tester.takeException(), isNull);
+
+      await tester.tap(
+        bar,
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await screen.frames();
+      final entry = ChromeStringsScope.attachOf(
+        tester.element(find.byType(ComposerView)),
+      ).enableSpoiler;
+      for (var i = 0; i < 3; i++) {
+        await tester.tap(find.text(entry), warnIfMissed: false);
+        await tester.pump(const Duration(milliseconds: 20));
+      }
+      await screen.frames();
+      expect(
+        (screen.composer.spec.header! as ComposerHeader$Edit).media!.veil,
+        isNotNull,
+      );
+      expect(screen.row.media.single.spoiler, isFalse);
+      expect(screen.composer.controller.hasFocus, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+      await screen.frames(40);
+      expect(screen.row.media.single.spoiler, isTrue);
+      expect(screen.row.content, 'a caption');
+      expect(screen.composer.spec.header, isNull);
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
 
   testWidgets(

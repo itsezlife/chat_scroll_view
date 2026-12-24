@@ -91,6 +91,10 @@ class ConfirmBoxChecks extends StatelessWidget {
     final strings = ChromeStringsScope.attachOf(context);
     final shown = box.visibility;
     final options = box.panel.options.value;
+    final edit = box.editStyle;
+    final asDocuments =
+        shown.asDocumentsCheckbox &&
+        (edit == null || box.selection.limits.sendAsFileAllowed);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -101,7 +105,7 @@ class ConfirmBoxChecks extends StatelessWidget {
             value: options.grouped,
             onChanged: (v) => box.grouped = v,
           ),
-        if (shown.asDocumentsCheckbox)
+        if (asDocuments)
           _Check(
             id: const ValueKey('confirm-box-as-documents'),
             label: box.selection.length == 1
@@ -110,13 +114,14 @@ class ConfirmBoxChecks extends StatelessWidget {
             value: options.asFiles,
             onChanged: (v) => box.asFiles = v,
           ),
-        if (shown.remember)
+        if (shown.remember && edit == null)
           _Check(
             id: const ValueKey('confirm-box-remember'),
             label: strings.remember,
             value: box.remember.value,
             onChanged: (v) => box.remember.value = v,
           ),
+        if (asDocuments && edit != null) SizedBox(height: edit.checkBottom),
       ],
     );
   }
@@ -469,6 +474,38 @@ class _OverLimit extends StatelessWidget {
   );
 }
 
+/// Why the edited message was not saved, under its caption. Its line is there
+/// without an error too: the buttons stay where they are.
+class ConfirmBoxError extends StatelessWidget {
+  /// The error of the box in scope.
+  const ConfirmBoxError({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ConfirmBoxScope(:box, :colors) = ConfirmBoxScope.of(context);
+    final style = box.editStyle;
+    if (style == null) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(top: style.errorTop),
+      child: ValueListenableBuilder(
+        valueListenable: box.error,
+        builder: (context, words, _) => Semantics(
+          liveRegion: true,
+          child: Text(
+            words?.call(ChromeStringsScope.attachOf(context)) ?? '',
+            key: const ValueKey('confirm-box-error'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: ChromeTypography.of(
+              context,
+            ).copyWith(color: colors.over).merge(style.error),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Add at the start; cancel and send at the end.
 class ConfirmBoxButtons extends StatelessWidget {
   /// The buttons of the box in scope; [onCancel] closes it.
@@ -482,50 +519,73 @@ class ConfirmBoxButtons extends StatelessWidget {
     final box = ConfirmBoxScope.of(context).box;
     final strings = ChromeStringsScope.attachOf(context);
     final style = box.style.buttons;
+    final add = box.selection.limits.singleSelect ? null : strings.addItems;
+    final submit = box.submit;
+    final labels = [?add, strings.cancelAction, submit.label(strings)];
     return Padding(
       padding: style.padding,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          if (box.selection.limits.singleSelect)
-            const SizedBox.shrink()
-          else
-            Flexible(
-              child: _TextButton(
-                key: const ValueKey('confirm-box-add'),
-                label: strings.addItems,
-                onTap: () => unawaited(box.pickAndAdd()),
-              ),
-            ),
-          Flexible(
-            flex: 2,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final widths = _shared([
+            for (final label in labels) _TextButton.widthOf(context, label),
+          ], constraints.maxWidth - style.gap * (labels.length - 1));
+          final [...first, cancel, send] = widths;
+          return Row(
+            children: [
+              if (add != null)
+                SizedBox(
+                  width: first.single,
                   child: _TextButton(
-                    key: const ValueKey('confirm-box-cancel'),
-                    label: strings.cancelAction,
-                    onTap: onCancel,
+                    key: const ValueKey('confirm-box-add'),
+                    label: add,
+                    onTap: () => unawaited(box.pickAndAdd()),
                   ),
                 ),
-                SizedBox(width: style.gap),
-                Flexible(
-                  child: Builder(
-                    builder: (context) => _TextButton(
-                      key: const ValueKey('attach-send'),
-                      label: strings.sendAction,
-                      onTap: box.panel.send,
-                      onMenu: () => _openMenu(context, box),
-                    ),
+              const Spacer(),
+              SizedBox(
+                width: cancel,
+                child: _TextButton(
+                  key: const ValueKey('confirm-box-cancel'),
+                  label: strings.cancelAction,
+                  onTap: onCancel,
+                ),
+              ),
+              SizedBox(width: style.gap),
+              SizedBox(
+                width: send,
+                child: Builder(
+                  builder: (context) => _TextButton(
+                    key: const ValueKey('attach-send'),
+                    label: submit.label(strings),
+                    onTap: submit.run,
+                    onMenu: submit.hasMenu
+                        ? () => _openMenu(context, box)
+                        : null,
                   ),
                 ),
-              ],
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
+  }
+
+  // [wanted] where they fit into [room]; else the widest give way first, down
+  // to one width.
+  static List<double> _shared(List<double> wanted, double room) {
+    var left = room;
+    var limit = double.infinity;
+    final sorted = [...wanted]..sort();
+    for (final (index, width) in sorted.indexed) {
+      final share = left / (sorted.length - index);
+      if (width > share) {
+        limit = math.max(0, share);
+        break;
+      }
+      left -= width;
+    }
+    return [for (final width in wanted) math.min(width, limit)];
   }
 
   static void _openMenu(BuildContext context, ConfirmBoxController box) {
@@ -554,6 +614,27 @@ class _TextButton extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onMenu;
 
+  static TextStyle _wordOf(BuildContext context) {
+    final ConfirmBoxScope(:box, :colors) = ConfirmBoxScope.of(context);
+    return ChromeTypography.of(
+      context,
+    ).copyWith(color: colors.accent).merge(box.style.buttons.label);
+  }
+
+  /// The width of a button that shows the whole of [label].
+  static double widthOf(BuildContext context, String label) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: _wordOf(context)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width.ceilToDouble() +
+        2 * ConfirmBoxScope.of(context).box.style.buttons.sides;
+  }
+
   @override
   Widget build(BuildContext context) {
     final ConfirmBoxScope(:box, :colors) = ConfirmBoxScope.of(context);
@@ -578,9 +659,7 @@ class _TextButton extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ChromeTypography.of(
-                  context,
-                ).copyWith(color: colors.accent).merge(style.label),
+                style: _wordOf(context),
               ),
             ),
           ),

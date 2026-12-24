@@ -82,7 +82,7 @@ void main() {
       (ConfirmBoxRig.photo('a.jpg'), true, 'Replace with file'),
     ];
     for (final (policy, attachPolicy) in const [
-      (AttachSheetPolicy.desktop(), AttachPolicy.desktop()),
+      (_TitledDesktop(), AttachPolicy.desktop()),
       (AttachSheetPolicy.web(), AttachPolicy.web()),
     ]) {
       for (final (file, asFiles, title) in table) {
@@ -372,7 +372,11 @@ void main() {
     );
     final first = find.byKey(const ValueKey('confirm-box-thumb-file:/p/a.jpg'));
     final width = tester.getSize(first).width;
-    await tester.drag(first, Offset(width * 2 + 10, 0));
+    await tester.drag(
+      first,
+      Offset(width * 2 + 10, 0),
+      kind: PointerDeviceKind.mouse,
+    );
     await tester.pumpAndSettle();
     expect(rig.box.selection.items.map((i) => i.facts.name), [
       'b.jpg',
@@ -743,6 +747,40 @@ void main() {
       expect(sent.request.items.first, edited);
     });
 
+    testWidgets('a click on a picture of a group edits it, a drag moves it, '
+        'and the edit goes with it', (tester) async {
+      final (d, editor, rig, _) = await openWith(tester);
+      rig.box
+        ..remove(d.selection.items.last.id)
+        ..addFiles([ConfirmBoxRig.photo('b.jpg')]);
+      await tester.pumpAndSettle();
+      final [first, second] = d.selection.items.toList();
+      final thumb = find.byKey(ValueKey('confirm-box-thumb-${first.id}'));
+      await tester.drag(
+        thumb,
+        const Offset(170, 0),
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        [for (final item in d.selection.items) item.id],
+        [second.id, first.id],
+      );
+      expect(editor.isBusy, isFalse);
+
+      await tester.tap(thumb, kind: PointerDeviceKind.mouse);
+      await d.editInRoute(editor);
+      expect(d.selection.items.last.id, first.id);
+      expect(d.selection.items.last.isEdited, isTrue);
+      expect(
+        find.descendant(
+          of: thumb,
+          matching: find.byKey(const ValueKey('confirm-box-edited')),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('as files there is no entry; the edit of a deleted photo goes '
         'with it', (tester) async {
       final (d, editor, rig, _) = await openWith(tester);
@@ -781,4 +819,13 @@ final class _Refusals extends AttachSheetHost {
   @override
   void interaction(AttachInteraction interaction) =>
       interactions.add(interaction);
+}
+
+/// A desktop whose edits keep the title.
+base class _TitledDesktop extends AttachSheetPolicy$Desktop {
+  const _TitledDesktop();
+
+  @override
+  ConfirmBoxStyle get confirmBox =>
+      ConfirmBoxStyle.$Desktop.copyWith(edit: () => null);
 }

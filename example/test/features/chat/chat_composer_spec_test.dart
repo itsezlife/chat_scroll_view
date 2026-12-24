@@ -13,7 +13,9 @@ import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_s
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
-import 'package:flutter/foundation.dart';
+import 'package:content_model/content_model.dart'
+    show ContentDescriptor, ContentKey, MediaItem, MediaItemId, MediaItemKind;
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 ComposerSpec _spec({
@@ -27,6 +29,10 @@ ComposerSpec _spec({
   ChatMediaEditOffer? mediaEdit,
   VoidCallback? onEditMedia,
   VoidCallback? onReplaceMedia,
+  ComposerEditBarStyle? editBar,
+  ChatEditPictureBuilder? editPicture,
+  ComposerEditMenu? onEditMenu,
+  ValueChanged<int>? onOpenMessage,
 }) => buildChatComposerSpec(
   deniedForms: deniedForms,
   strings: ChromeStringsPresets.english,
@@ -47,6 +53,10 @@ ComposerSpec _spec({
   mediaEdit: mediaEdit,
   onEditMedia: onEditMedia,
   onReplaceMedia: onReplaceMedia,
+  editBar: editBar,
+  editPicture: editPicture,
+  onEditMenu: onEditMenu,
+  onOpenMessage: onOpenMessage,
 );
 
 ActionPlacement _placementOf(ComposerSpec spec, String id) =>
@@ -240,6 +250,68 @@ void main() {
         const ChatMediaEditOffer(replaces: true),
       );
       expect((joins, added), (null, 'replace'));
+    });
+
+    group('on a bar', () {
+      final item = MediaItem(
+        id: const MediaItemId('a'),
+        kind: MediaItemKind.photo,
+        descriptor: const ContentDescriptor(key: ContentKey.document('a')),
+      );
+      ComposerHeader$Edit barOf(ChatMediaEditOffer? offer, List<String> log) =>
+          _spec(
+                panelPlacement: ActionPlacement.trailing,
+                editing: target,
+                mediaEdit: offer,
+                onEditMedia: () => log.add('edit'),
+                onReplaceMedia: () => log.add('replace'),
+                editBar: ComposerEditBarStyle.$Desktop,
+                onOpenMessage: (id) => log.add('open $id'),
+                onEditMenu: (_) => log.add('menu'),
+                editPicture: (item, {required label, onEdit}) =>
+                    ComposerEditMedia(
+                      label: label,
+                      onEdit: onEdit,
+                      builder: (_) => const SizedBox(),
+                    ),
+              ).header!
+              as ComposerHeader$Edit;
+
+      test(
+        'the picture edits, the bar goes to the message, the menu hides',
+        () {
+          final log = <String>[];
+          final bar = barOf(
+            ChatMediaEditOffer(
+              holds: MediaKind.photo,
+              edits: true,
+              hides: true,
+              item: item,
+            ),
+            log,
+          );
+          expect(bar.preview, 'hello', reason: "the message's own words");
+          expect(bar.media!.label, words.edit(MediaKind.photo));
+          bar.media!.onEdit!();
+          bar.onOpen!();
+          bar.onMenu!(Offset.zero);
+          expect(log, ['edit', 'open 1', 'menu']);
+        },
+      );
+
+      test('has no button or menu where nothing may change', () {
+        final log = <String>[];
+        final bar = barOf(
+          ChatMediaEditOffer(holds: MediaKind.photo, item: item),
+          log,
+        );
+        expect(bar.media!.onEdit, isNull);
+        expect(bar.onMenu, isNull);
+        final text = barOf(const ChatMediaEditOffer(), log);
+        expect(text.media, isNull);
+        text.onOpen!();
+        expect(log, ['open 1']);
+      });
     });
 
     test('are absent where nothing may change', () {

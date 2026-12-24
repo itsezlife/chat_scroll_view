@@ -32,6 +32,7 @@ class ChatBottomChrome extends StatefulWidget {
     this.onAttachPressed,
     this.onVoicePressed,
     this.mediaEdit,
+    this.onOpenMessage,
     this.onEditLast,
     this.searching,
     this.searchPanel,
@@ -62,6 +63,9 @@ class ChatBottomChrome extends StatefulWidget {
   /// What of the edited message's media may change; see
   /// [ChatComposer.mediaEdit].
   final ChatMediaEdit? mediaEdit;
+
+  /// [ChatComposer.onOpenMessage].
+  final ValueChanged<int>? onOpenMessage;
 
   /// The up arrow in an empty field; see [ChatComposer.onEditLast].
   final bool Function()? onEditLast;
@@ -184,6 +188,7 @@ class _ChatBottomChromeState extends State<ChatBottomChrome>
       onAttachPressed: widget.onAttachPressed,
       onVoicePressed: widget.onVoicePressed,
       mediaEdit: widget.mediaEdit,
+      onOpenMessage: widget.onOpenMessage,
       onEditLast: widget.onEditLast,
     );
     return Column(

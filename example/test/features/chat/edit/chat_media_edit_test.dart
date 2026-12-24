@@ -1229,6 +1229,186 @@ void main() {
     });
   });
 
+  group('on a desktop', () {
+    final desktop = TargetPlatformVariant.only(TargetPlatform.macOS);
+
+    ConfirmBoxController boxOf(WidgetTester tester) =>
+        tester.widget<ConfirmBoxView>(find.byType(ConfirmBoxView)).controller;
+
+    // The bar's edit of a photo, drawn on and done: the box is up.
+    Future<_Rig> edited(WidgetTester tester) async {
+      final rig = await _Rig.create(tester, policy: MessageEditPolicy.desktop);
+      await rig.sent([rig.photo('a'), rig.photo('b')]);
+      rig.begin(item: 1);
+      rig.input.set.composer.text.text = 'typed';
+      rig.media.toggleSpoiler();
+      await rig.rest(20);
+      rig.media.edit(rig.home).ignore();
+      await rig.editorOpen();
+      await rig.draw();
+      rig.surface.done();
+      await rig.until(() => find.byType(ConfirmBoxView).evaluate().isNotEmpty);
+      await rig.rest(40);
+      return rig;
+    }
+
+    _test(
+      'Done opens the box with the result, whose Save makes the edit',
+      (tester) async {
+        final rig = await edited(tester);
+        expect(rig.edits, 0, reason: 'nothing is saved yet');
+        final box = boxOf(tester);
+        expect(box.selection.items.single.edits, isNotNull);
+        expect(box.selection.items.single.spoiler, isTrue);
+        expect(box.panel.caption.richText.plain, 'typed');
+        expect(
+          find.byKey(const ValueKey('confirm-box-as-documents')),
+          findsNothing,
+          reason: 'an album of photos takes no file',
+        );
+
+        for (var i = 0; i < 4; i++) {
+          await tester.tap(
+            find.byKey(const ValueKey('attach-send')),
+            warnIfMissed: false,
+          );
+        }
+        await rig.until(() => !rig.media.isBusy);
+        tester.takeException();
+        expect(rig.edits, 1);
+        expect(rig.row().content, 'typed');
+        expect(rig.row().media.map((item) => item.spoiler), [false, true]);
+        expect(rig.isEditing, isFalse);
+        await rig.publishAll();
+        expect(rig.outbox.isEditPendingAt(_history), isFalse);
+        expect(rig.row().media.map((item) => item.spoiler), [false, true]);
+      },
+      variant: desktop,
+    );
+
+    _test(
+      'Cancel in the box leaves the message and gives the text back',
+      (tester) async {
+        final rig = await edited(tester);
+        final before = rig.row();
+        boxOf(tester).panel.caption.text.text = 'typed in the box';
+        await tester.tap(find.byKey(const ValueKey('confirm-box-cancel')));
+        await rig.until(() => !rig.media.isBusy);
+        expect(rig.edits, 0);
+        expect(rig.row(), before);
+        expect(rig.isEditing, isTrue);
+        expect(rig.input.set.composer.text.text, 'typed in the box');
+      },
+      variant: desktop,
+    );
+
+    _test(
+      'a message deleted meanwhile is told in the box, which stays',
+      (tester) async {
+        final rig = await edited(tester);
+        rig.source.removeMessages([_history], reason: 'test');
+        await tester.tap(find.byKey(const ValueKey('attach-send')));
+        await rig.rest(20);
+        expect(find.byType(ConfirmBoxView), findsOneWidget);
+        expect(find.text(_strings.messageGone), findsOneWidget);
+        expect(rig.edits, 0);
+        await tester.tap(find.byKey(const ValueKey('confirm-box-cancel')));
+        await rig.until(() => !rig.media.isBusy);
+      },
+      variant: desktop,
+    );
+
+    _test('a right lost while the box was up is told in it', (tester) async {
+      final rig = await edited(tester);
+      rig.rights.update(
+        (chat) => chat.copyWith(writeAccess: const WriteAccess.readOnly()),
+      );
+      await tester.tap(find.byKey(const ValueKey('attach-send')));
+      await rig.rest(20);
+      expect(find.byType(ConfirmBoxView), findsOneWidget);
+      expect(
+        tester
+            .widget<Text>(find.byKey(const ValueKey('confirm-box-error')))
+            .data,
+        isNotEmpty,
+      );
+      expect(rig.edits, 0);
+      await tester.tap(find.byKey(const ValueKey('confirm-box-cancel')));
+      await rig.until(() => !rig.media.isBusy);
+    }, variant: desktop);
+
+    _test('a file dropped keeps the spoiler of what it replaces', (
+      tester,
+    ) async {
+      final rig = await _Rig.create(tester, policy: MessageEditPolicy.desktop);
+      await rig.sent([rig.photo('a')]);
+      rig.begin();
+      rig.media.toggleSpoiler();
+      rig.media.take(rig.home, [
+        IntakeFile(
+          source: IntakeSource.path(rig.path('x')),
+          name: 'x.png',
+          size: 10,
+          mimeType: 'image/png',
+        ),
+      ]).ignore();
+      await rig.until(() => find.byType(ConfirmBoxView).evaluate().isNotEmpty);
+      await rig.rest(20);
+      expect(boxOf(tester).selection.items.single.spoiler, isTrue);
+      await tester.tap(find.byKey(const ValueKey('confirm-box-cancel')));
+      await rig.until(() => !rig.media.isBusy);
+    }, variant: desktop);
+  });
+
+  group('the spoiler of the media under the edit', () {
+    _test('is offered for a picture, not for a text, a file, or without the '
+        'right; it ends with the edit', (tester) async {
+      final rig = await _Rig.create(tester, policy: MessageEditPolicy.desktop);
+      await rig.sent([rig.photo('a')]);
+      rig.begin();
+      expect(rig.media.offer.value!.hides, isTrue);
+      expect(rig.media.offer.value!.item!.spoiler, isFalse);
+      expect(rig.media.spoilersOf(_history), isEmpty);
+
+      rig.media.toggleSpoiler();
+      final id = rig.row().media.single.id;
+      expect(rig.media.offer.value!.item!.spoiler, isTrue);
+      expect(rig.media.spoilersOf(_history), {id: true});
+      expect(rig.row().media.single.spoiler, isFalse, reason: 'not saved');
+      rig.media.toggleSpoiler();
+      expect(rig.media.spoilersOf(_history), isEmpty);
+
+      rig.media.toggleSpoiler();
+      rig.input.set.cancelEdit();
+      expect(rig.media.spoilersOf(_history), isEmpty);
+      rig.begin();
+      expect(rig.media.offer.value!.item!.spoiler, isFalse);
+
+      rig.now = rig.now.add(const Duration(days: 3));
+      rig.rights.update((chat) => chat.copyWith(slowMode: SlowMode.none));
+      rig.input.set.cancelEdit();
+      rig.begin();
+      expect(rig.media.offer.value!.hides, isFalse);
+    });
+
+    for (final (name, items) in [
+      ('a text', (_Rig rig) => <AttachItem>[]),
+      ('a file', (_Rig rig) => [rig.file('a')]),
+    ]) {
+      _test('is not offered for $name', (tester) async {
+        final rig = await _Rig.create(
+          tester,
+          policy: MessageEditPolicy.desktop,
+        );
+        await rig.sent(items(rig), form: SendForm.file);
+        rig.begin();
+        expect(rig.media.offer.value!.hides, isFalse);
+        rig.media.toggleSpoiler();
+        expect(rig.media.spoilersOf(_history), isEmpty);
+      });
+    }
+  });
+
   group('pasted or dropped while a message is edited', () {
     IntakeFile fileOf(_Rig rig, String name, String mimeType) => IntakeFile(
       source: IntakeSource.path(rig.path('x')),
