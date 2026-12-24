@@ -19,6 +19,7 @@ import 'package:attach_sheet/src/policy/confirm_box_part_styles.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/scheduler.dart';
 import 'package:mpx_core/mpx_core.dart';
