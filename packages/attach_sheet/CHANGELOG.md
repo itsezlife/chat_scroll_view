@@ -20,6 +20,7 @@ package is pre-1.0.
 - The scrollbar has a track (`ConfirmBoxColors.track`, `trackHover`). Lighter
   plates on pictures and a lighter shadow; 13 for what is typed; corners of 4 on
   the buttons.
+- The caption's caret and selection have the accent, not the app theme's colour.
 - Breaking: the full constructors of `ConfirmBoxStyle`, `ConfirmBoxSingleStyle`,
   `ConfirmBoxGroupStyle` and `ConfirmBoxColors` take the new values.
 - Breaking: `ConfirmBoxDialogStyle.text` is `name` and `caption`.

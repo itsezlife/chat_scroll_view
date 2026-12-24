@@ -163,6 +163,16 @@ void main() {
     expect(rig.box.panel.caption.text.text, isEmpty);
   });
 
+  testWidgets("the caption's caret and selection have the box's accent, "
+      "whatever the app's theme is", (tester) async {
+    await ConfirmBoxRig.open(tester, files: [photo('a.jpg')]);
+    final caption = tester.element(_key('attach-caption'));
+    final accent = ChromeThemeScope.paletteOf(caption).accent;
+    final selection = DefaultSelectionStyle.of(caption);
+    expect(selection.cursorColor, accent);
+    expect(selection.selectionColor?.withAlpha(0xFF), accent);
+  });
+
   testWidgets('the title says what is in the box', (tester) async {
     final rig = await ConfirmBoxRig.open(tester, files: [photo('a.jpg')]);
     for (final (files, title) in [

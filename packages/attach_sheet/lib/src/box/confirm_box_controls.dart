@@ -325,18 +325,21 @@ class _ConfirmBoxFieldState extends State<ConfirmBoxField> {
               padding: style.padding,
               child: Semantics(
                 label: strings.captionPlaceholder,
-                child: ComposerFormField(
-                  key: const ValueKey('attach-caption'),
-                  controller: caption,
-                  decoration: const InputDecoration.collapsed(hintText: null),
-                  style: face
-                      .copyWith(
-                        color: colors.title,
-                        textBaseline: TextBaseline.alphabetic,
-                      )
-                      .merge(style.text),
-                  minLines: 1,
-                  onTap: box.panel.captionTapped,
+                child: _AccentCaret(
+                  color: colors.accent,
+                  child: ComposerFormField(
+                    key: const ValueKey('attach-caption'),
+                    controller: caption,
+                    decoration: const InputDecoration.collapsed(hintText: null),
+                    style: face
+                        .copyWith(
+                          color: colors.title,
+                          textBaseline: TextBaseline.alphabetic,
+                        )
+                        .merge(style.text),
+                    minLines: 1,
+                    onTap: box.panel.captionTapped,
+                  ),
                 ),
               ),
             ),
@@ -797,4 +800,23 @@ class _ConfirmBoxListState extends State<ConfirmBoxList> {
       ],
     );
   }
+}
+
+/// The caret, the selection and its handles of the fields in [child] in
+/// the accent, whatever the app's theme gives them.
+class _AccentCaret extends StatelessWidget {
+  const _AccentCaret({required this.color, required this.child});
+
+  final Color color;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => TextSelectionTheme(
+    data: TextSelectionThemeData(
+      cursorColor: color,
+      selectionColor: color.withValues(alpha: .4),
+      selectionHandleColor: color,
+    ),
+    child: child,
+  );
 }
