@@ -1,102 +1,100 @@
-import 'dart:math' as math;
-
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show
+        ReactionChipBox,
+        ReactionChipForm,
+        ReactionChipLayout,
+        ReactionChipMetrics,
+        ReactionChipPolicy,
+        ReactionMessageKind;
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_model/content_model.dart' show ReactionCount;
+import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
 
-/// Where a message's reaction chips go: each chip's rectangle in the row, and
-/// the row's size. For a host that places the row by geometry of its own (a
-/// message without a bubble) before it is laid out.
+/// Where a message's reaction chips go, answered under a context before the
+/// row is laid out: for a host that places the row by geometry of its own (a
+/// message without a bubble). `ReactionChips` lays itself out the same.
 @immutable
 final class ReactionChipsGeometry {
-  const ReactionChipsGeometry._(this.size, this.chips);
+  const ReactionChipsGeometry._(this.forms, this._layout);
 
-  /// The row of [counts], in the order drawn, at most [maxWidth] wide under
-  /// [context]'s text style and direction. A chip that does not fit its line
-  /// starts the next one.
+  /// The row of [reactions] under a [message] in a chat of [kind], at most
+  /// [maxWidth] wide.
+  ///
+  /// [lastDrawn] is the order the row last had ([drawn] of the geometry
+  /// before), which breaks the ties of a new one.
   factory ReactionChipsGeometry.of(
     BuildContext context,
-    List<ReactionCount> counts, {
+    MessageReactions reactions, {
+    required ChatKind kind,
+    required ReactionMessageKind message,
     required double maxWidth,
+    List<Reaction> lastDrawn = const [],
   }) {
-    final lines = <List<double>>[];
-    var end = 0.0;
-    for (final count in counts) {
-      final width = widthOf(context, count);
-      if (lines.isEmpty || end + gap + width > maxWidth) {
-        lines.add([width]);
-        end = width;
-      } else {
-        lines.last.add(width);
-        end += gap + width;
-      }
-    }
-    if (lines.isEmpty) return const ReactionChipsGeometry._(Size.zero, []);
-    double widthOfLine(List<double> line) =>
-        line.fold(-gap, (sum, width) => sum + gap + width);
-    final row = Size(
-      lines.map(widthOfLine).reduce(math.max),
-      lines.length * (height + gap) - gap,
+    final policy = policyOf(context);
+    final forms = ReactionChipForm.of(
+      reactions,
+      kind: kind,
+      policy: policy,
+      lastDrawn: lastDrawn,
     );
-    final mirrored = Directionality.of(context) == TextDirection.rtl;
-    final chips = <Rect>[];
-    for (final (index, line) in lines.indexed) {
-      var start = 0.0;
-      for (final width in line) {
-        chips.add(
-          Rect.fromLTWH(
-            mirrored ? row.width - start - width : start,
-            index * (height + gap),
-            width,
-            height,
-          ),
-        );
-        start += width + gap;
-      }
-    }
-    return ReactionChipsGeometry._(row, List.unmodifiable(chips));
+    return ReactionChipsGeometry._(
+      forms,
+      ReactionChipLayout.of(
+        forms,
+        policy: policy,
+        maxWidth: maxWidth,
+        countWidth: countMeasureOf(countStyleOf(context, policy.metrics)),
+        textDirection: Directionality.of(context),
+        inBubble: policy.inBubble(message),
+      ),
+    );
   }
 
-  /// A chip's height.
-  static const double height = 26;
+  /// The family of chips [context]'s window draws: the platform's; on the
+  /// web, by the window's width and input classes.
+  static ReactionChipPolicy policyOf(BuildContext context) =>
+      ReactionChipPolicy.forPlatform(
+        compactWidth: kIsWeb && ChromeWidthClass.of(context).isCompact,
+        touch: kIsWeb && ChromeInputClass.of(context).isTouch,
+      );
 
-  /// The gap between two chips, and between two lines.
-  static const double gap = 4;
+  /// A count's style, without its colour.
+  static TextStyle countStyleOf(
+    BuildContext context,
+    ReactionChipMetrics metrics,
+  ) => ChromeTypography.of(context).copyWith(
+    fontSize: metrics.countFontSize,
+    fontWeight: metrics.countFontWeight,
+  );
 
-  /// The room before the picture and after the count.
-  static const double padding = 8;
+  /// Measures counts in [style], each text once.
+  static double Function(String text) countMeasureOf(TextStyle style) {
+    final widths = <String, double>{};
+    return (text) => widths[text] ??= () {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: style),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      final width = painter.width;
+      painter.dispose();
+      return width;
+    }();
+  }
 
-  /// The picture's side.
-  static const double picture = 20;
+  /// What each chip shows, in the order drawn.
+  final List<ReactionChipForm> forms;
 
-  /// The gap between the picture and the count.
-  static const double pictureGap = 4;
+  final ReactionChipLayout _layout;
 
-  /// The narrowest a count is laid out.
-  static const double minCountWidth = 12;
+  /// The order drawn, for the next geometry of the same message.
+  List<Reaction> get drawn => [for (final form in forms) form.reaction];
 
   /// The row's size.
-  final Size size;
+  Size get size => _layout.size;
 
   /// Each chip's rectangle in the row, in the order drawn.
-  final List<Rect> chips;
-
-  /// The width of the chip of [count].
-  static double widthOf(BuildContext context, ReactionCount count) {
-    final painter = TextPainter(
-      text: TextSpan(text: textOf(count), style: countStyleOf(context)),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    final width = math.max(minCountWidth, painter.width.ceilToDouble());
-    painter.dispose();
-    return padding + picture + pictureGap + width + padding;
-  }
-
-  /// The words of [count]'s number.
-  static String textOf(ReactionCount count) => '${count.count}';
-
-  /// The count's style, without its colour.
-  static TextStyle countStyleOf(BuildContext context) => ChromeTypography.of(
-    context,
-  ).copyWith(fontSize: 12, fontWeight: FontWeight.w600);
+  List<Rect> get chips => [
+    for (final ReactionChipBox(:rect) in _layout.chips) rect,
+  ];
 }

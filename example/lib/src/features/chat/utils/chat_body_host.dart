@@ -65,7 +65,7 @@ final class ChatBodyHost {
   /// it such a message shows its text alone.
   ///
   /// [reactionSet] draws the messages' reactions, whose chips are ordered for
-  /// a chat of [kind].
+  /// a chat of [kind] and show [ownName] and [peerName]'s initials.
   ChatBodyHost({
     required ContentAssetScope assets,
     required this.policy,
@@ -84,6 +84,8 @@ final class ChatBodyHost {
     this.media,
     this.reactionSet = const DemoReactionSet(),
     this.kind = ChatKind.direct,
+    this.ownName = 'Я',
+    this.peerName = 'Собеседник',
   }) : embedResolver = _resolverFor(
          DocumentEmbedResolver(
            scope: assets,
@@ -173,6 +175,12 @@ final class ChatBodyHost {
 
   /// The kind of the chat.
   final ChatKind kind;
+
+  /// The user's name, whose initial is on their reaction chips' picture.
+  final String ownName;
+
+  /// The other user's name in a direct chat.
+  final String peerName;
 
   /// The host's decision for each message, live: the user's setting changes
   /// it while the screen is open.

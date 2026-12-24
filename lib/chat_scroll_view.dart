@@ -119,3 +119,6 @@ export 'src/presence/chat_activity_line.dart';
 export 'src/presence/group_status_line.dart';
 export 'src/presence/presence_wording.dart';
 export 'src/presence/status_line.dart';
+export 'src/reactions/reaction_chip_form.dart';
+export 'src/reactions/reaction_chip_layout.dart';
+export 'src/reactions/reaction_chip_policy.dart';

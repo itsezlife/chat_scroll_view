@@ -226,6 +226,20 @@ void main() {
       );
     });
 
+    test('a shortened count rolls by the change given with it', () {
+      ChromeCounterRoll roll(String from, String to, int change) =>
+          ChromeCounterRoll(
+            from,
+            to,
+            motion: ChromeCounterMotion.reactionChip,
+            change: change,
+          );
+      expect(roll('1.2K', '1.3K', 20).phase, ChromeCounterPhase.replace);
+      expect(roll('1.2K', '1.3K', 20).rise, isTrue);
+      expect(roll('1.3K', '1.2K', -20).rise, isFalse);
+      expect(roll('1.2K', '1.4K', 200).phase, ChromeCounterPhase.rest);
+    });
+
     test('over the whole replace when not in the first half', () {
       final roll = ChromeCounterRoll('3', '5', motion: ChromeCounterMotion.tab);
       const t = 0.5;

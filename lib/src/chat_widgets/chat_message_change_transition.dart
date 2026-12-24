@@ -52,6 +52,7 @@ class ChatMessageChangeTransition extends StatefulWidget {
     required this.outgoing,
     this.selectedColor,
     this.header,
+    this.boundsIdentity,
     this.edited = false,
     this.spacing = 8,
     this.padding = EdgeInsets.zero,
@@ -61,6 +62,11 @@ class ChatMessageChangeTransition extends StatefulWidget {
 
   /// Changes when the body text (or other morph identity) changes.
   final Object contentIdentity;
+
+  /// Changes when the message changes size with its text the same (its
+  /// reactions): the bubble and the time move to their new place, and
+  /// nothing crossfades. A change that moves neither is not animated.
+  final Object? boundsIdentity;
 
   /// Optional sender / forward band.
   final Widget? header;
@@ -137,7 +143,8 @@ class _ChatMessageChangeTransitionState
     super.didUpdateWidget(oldWidget);
     final textChanged = oldWidget.contentIdentity != widget.contentIdentity;
     final editedEnter = !oldWidget.edited && widget.edited;
-    if (textChanged || editedEnter) {
+    final boundsChanged = oldWidget.boundsIdentity != widget.boundsIdentity;
+    if (textChanged || editedEnter || boundsChanged) {
       _beginChange(
         outgoingContent: oldWidget.content,
         outgoingIdentity: oldWidget.contentIdentity,
@@ -194,7 +201,7 @@ class _ChatMessageChangeTransitionState
 
     _controller?.stop();
     setState(() {
-      _outgoingContent = outgoingContent;
+      _outgoingContent = textChanged || editedEnter ? outgoingContent : null;
       // Meta is not dual-crossfaded — only body text is.
       // Incoming meta handles edited-enter via opacity + meta paint offset.
       _outgoingMeta = null;
@@ -227,6 +234,14 @@ class _ChatMessageChangeTransitionState
 
       final editedWidthDiff = editedEnter ? (newMetaWidth - oldMetaWidth) : 0.0;
       final settledMeta = render.metaOffset;
+
+      if (!textChanged &&
+          !editedEnter &&
+          oldBg == newBackground &&
+          oldMetaOffset == settledMeta) {
+        setState(() => _params = ChatMessageChangeParams.settled);
+        return;
+      }
 
       setState(() {
         _params = ChatMessageChangeParams.begin(

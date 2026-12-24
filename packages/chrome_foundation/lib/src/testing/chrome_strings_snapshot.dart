@@ -382,6 +382,10 @@ abstract final class ChromeStringsSnapshot {
       'semantics.variantsAction': semantics.variantsAction,
       'semantics.categoryStripLabel': semantics.categoryStripLabel,
       'semantics.stickerPackStripLabel': semantics.stickerPackStripLabel,
+      for (final (reaction, name) in [('👍', 'emoji'), (null, 'custom')])
+        for (final mine in [false, true])
+          'semantics.reactionChip[$name, 2${mine ? ', mine' : ''}]': semantics
+              .reactionChip(reaction, 2, mine: mine),
     };
   }
 }

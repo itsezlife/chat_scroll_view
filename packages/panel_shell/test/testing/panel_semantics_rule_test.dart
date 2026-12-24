@@ -70,6 +70,7 @@ ChromeStrings stringsWith({
       variantsAction: base.semantics.variantsAction,
       categoryStripLabel: base.semantics.categoryStripLabel,
       stickerPackStripLabel: base.semantics.stickerPackStripLabel,
+      reactionChip: base.semantics.reactionChip,
     ),
   );
 }

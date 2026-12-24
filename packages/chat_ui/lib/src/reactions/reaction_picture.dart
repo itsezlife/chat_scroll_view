@@ -3,15 +3,19 @@ import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
 
-/// A reaction's still picture, [extent] square, from the app's content
+/// A reaction's picture at rest, [extent] square, from the app's content
 /// ([ContentAssetProvider]). Without one an emoji is drawn as text, and a
 /// custom reaction leaves its room.
+///
+/// An emoji of the set is still. A custom emoji plays when [animate] is on,
+/// within the app's playback budget, and stops while it is off screen.
 class ReactionPicture extends StatelessWidget {
   /// The picture of [reaction].
   const ReactionPicture({
     required this.reaction,
     required this.set,
     required this.extent,
+    this.animate = false,
     super.key,
   });
 
@@ -24,20 +28,30 @@ class ReactionPicture extends StatelessWidget {
   /// The side.
   final double extent;
 
+  /// Whether a custom emoji plays.
+  final bool animate;
+
   /// The font size of an emoji drawn as text, as a part of [extent].
   static const double _textScale = 0.8;
+
+  /// What draws [reaction] at rest under [set].
+  static ContentKey contentOf(Reaction reaction, ReactionSet set) =>
+      set.contentOf(reaction, ReactionRole.still) ?? reaction.key;
 
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: extent,
     child: switch ((ContentAssetProvider.maybeOf(context), reaction)) {
       (final scope?, _) => ContentAssetView(
-        content: set.contentOf(reaction, ReactionRole.still) ?? reaction.key,
+        content: contentOf(reaction, set),
         scope: scope,
         preset: ContentAssetPresets.keyboardCell(
           extent: extent,
           devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-          animate: false,
+          animate: switch (reaction) {
+            Reaction$Custom() => animate,
+            Reaction$Emoji() => false,
+          },
         ),
       ),
       (null, Reaction$Emoji(:final emoji)) => Center(

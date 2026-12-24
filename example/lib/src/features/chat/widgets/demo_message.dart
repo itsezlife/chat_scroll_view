@@ -22,7 +22,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_row_hover.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_row_frame.dart';
-import 'package:chat_ui/chat_ui.dart' show ReactionChipPlace;
+import 'package:chat_ui/chat_ui.dart' show ReactionChips, ReactionsBelow;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTypography;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart'
@@ -325,17 +325,16 @@ class DemoMessageBubble extends StatelessWidget {
       null => null,
     };
     final chips = switch (host) {
-      final host? when !reactions.isEmpty && emojiOnly == null =>
-        DemoReactionChips(
-          messageId: message.id,
-          reactions: reactions,
-          place: outgoing
-              ? ReactionChipPlace.outgoing
-              : ReactionChipPlace.incoming,
-          host: host,
-          outbox: outbox,
-          selection: selection,
-        ),
+      // Mounted with none too: the first chip appears, the last one leaves.
+      final host? when emojiOnly == null => DemoReactionChips(
+        messageId: message.id,
+        reactions: reactions,
+        message: ReactionMessageKind.text,
+        own: outgoing,
+        host: host,
+        outbox: outbox,
+        selection: selection,
+      ),
       _ => null,
     };
     final bubble = switch ((emojiOnly, selection, host)) {
@@ -352,7 +351,7 @@ class DemoMessageBubble extends StatelessWidget {
           layout: layout,
           delivery: delivery,
           errorBadge: errorBadge,
-          reactions: chips,
+          reactions: reactions,
         ),
       (final emoji?, final controller?, final host?) => DemoEmojiMessage(
         messageId: message.id,
@@ -391,6 +390,7 @@ class DemoMessageBubble extends StatelessWidget {
         onRetry: onRetry,
         errorBadge: errorBadge,
         reactions: chips,
+        reactionsShown: reactions,
       ),
     };
     // A media bubble places its own badge (the media answers its hits);
@@ -454,7 +454,7 @@ extension on DemoMessageBubble {
     required ChatMessageThemeData layout,
     required DemoDelivery? delivery,
     required DemoErrorBadgeStyle errorBadge,
-    required Widget? reactions,
+    required MessageReactions reactions,
   }) {
     final textStyle = demoBubbleTextStyle(outgoing: outgoing);
     final body = markdown?.markdown ?? '';
@@ -486,7 +486,28 @@ extension on DemoMessageBubble {
       selection: registersMedia ? selection : null,
       delivery: delivery,
       errorBadge: errorBadge,
-      reactions: reactions,
+      hasReactions: !reactions.isEmpty,
+      reactionsBuilder: switch (this.host) {
+        final host? =>
+          (
+            kind, {
+            time,
+            padding = EdgeInsetsDirectional.zero,
+            resizes = false,
+          }) => DemoReactionChips(
+            messageId: message.id,
+            reactions: reactions,
+            message: kind,
+            own: outgoing,
+            time: time,
+            padding: padding,
+            resizes: resizes,
+            host: host,
+            outbox: outbox,
+            selection: this.selection,
+          ),
+        _ => null,
+      },
       onRetry: switch (outbox) {
         final outbox? => () => unawaited(outbox.retryAt(message.id)),
         null => null,
@@ -544,13 +565,15 @@ class _Bubble extends StatelessWidget {
     this.onRetry,
     this.errorBadge = const DemoErrorBadgeStyle.android(),
     this.reactions,
+    this.reactionsShown,
   });
 
-  /// The message's reaction chips, under its text; null for none.
+  /// The row of the message's reaction chips, under its text; null for a
+  /// message that cannot have any.
   final Widget? reactions;
 
-  /// The gap between the text and the chips.
-  static const double _reactionsGap = 8;
+  /// What the row shows: the bubble changes with it.
+  final MessageReactions? reactionsShown;
 
   /// Stable id for body registration and selection.
   final int messageId;
@@ -650,6 +673,7 @@ class _Bubble extends StatelessWidget {
         messageId: messageId,
         shape: RoundedRectangleBorder(borderRadius: radius),
         child: _bubbleChrome(
+          context,
           bg: bg,
           metaColor: metaColor,
           radius: radius,
@@ -660,6 +684,7 @@ class _Bubble extends StatelessWidget {
         ),
       ),
       null => _bubbleChrome(
+        context,
         bg: bg,
         metaColor: metaColor,
         radius: radius,
@@ -671,7 +696,8 @@ class _Bubble extends StatelessWidget {
     };
   }
 
-  Widget _bubbleChrome({
+  Widget _bubbleChrome(
+    BuildContext context, {
     required Color bg,
     required Color metaColor,
     required BorderRadiusGeometry radius,
@@ -681,6 +707,7 @@ class _Bubble extends StatelessWidget {
     required TextScaler bodyScaler,
   }) => ChatMessageChangeTransition(
     contentIdentity: content,
+    boundsIdentity: ReactionChips.animatesIn(context) ? reactionsShown : null,
     outgoing: isOutgoing,
     edited: edited,
     color: bg,
@@ -713,19 +740,12 @@ class _Bubble extends StatelessWidget {
       ),
       _ => null,
     },
-    // One column with or without chips, so the text body stays mounted (and
-    // its selection with it) as they come and go.
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        body,
-        if (reactions case final reactions?)
-          Padding(
-            padding: const EdgeInsets.only(top: _reactionsGap),
-            child: reactions,
-          ),
-      ],
+    // The text body stays mounted (and its selection with it) as chips come
+    // and go.
+    content: ReactionsBelow(
+      message: ReactionMessageKind.text,
+      body: body,
+      chips: reactions,
     ),
     // The time is status chrome, not the message: a mouse click on it is
     // neither a toggle of the row nor a message tap.
