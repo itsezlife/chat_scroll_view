@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (the editor's form)
+
+- Breaking: `AttachEditor.skin` is nullable. Without one the editor opens in the
+  platform's own form: a window with floating bars on desktops, the phone's or
+  the web's form elsewhere. A host's skin starts from
+  `EditorLook.forEnvironment` to keep it.
+
 ### Changed (the send box on the desktop)
 
 - Files dropped on the open box and media pasted into its caption are added to

@@ -1287,7 +1287,9 @@ depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
    source, the `effective*` getters, and `AttachPreparation.fileNameOf`.
 5. **Each open of the picker**: read the `AttachDraftSession` with `remake`
    (`AttachSentEdits.makeOf`) and `onEditsLost`, restore the selection, make
-   the `AttachEditor` (labels in your language as its `skin`, your stickers
+   the `AttachEditor` (labels in your language as its `skin`, over
+   `EditorLook.forEnvironment`, which picks the platform's form; without a skin
+   the editor picks it itself; your stickers
    through `slots.pickEntity` and `entityPicture`, the lost count as
    `lostEdits`, which the picker tells), then `follow`. After the close
    `discard`, or, once every message is journaled,

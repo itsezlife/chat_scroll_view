@@ -102,7 +102,7 @@ final class _Rig {
         slots: EditSlots(textPanel: rig.panel),
         entityPicture: rig.content.picture,
         policy: (_) => EditPolicy.$Android,
-        skin: DemoEditorSkin.russian,
+        skin: DemoEditorSkin.of(home),
       ),
     );
     await rig.until(() => find.byType(EditSurface).evaluate().isNotEmpty);

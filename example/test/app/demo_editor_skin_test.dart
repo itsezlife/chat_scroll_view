@@ -13,6 +13,14 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart';
 
 void main() {
+  final look = DemoEditorSkin.lookFor(
+    const EditEnvironment(
+      platform: EditPlatform.macOS,
+      width: EditWidthClass.wide,
+      input: EditInputClass.pointer,
+    ),
+  );
+
   // The one-word labels that read the same in both languages.
   const same = {'photoHd', 'photoSd'};
 
@@ -77,14 +85,39 @@ void main() {
       ),
       sourceBytes: 2411724,
     );
-    expect(
-      DemoEditorSkin.russian.look.labels.describeVideo(output),
-      '1280x720, 0:08, ~2,3 МБ',
-    );
+    expect(look.labels.describeVideo(output), '1280x720, 0:08, ~2,3 МБ');
+  });
+
+  test("each platform's own form, in the app's words", () {
+    const forms = {
+      EditPlatform.android: null,
+      EditPlatform.iOS: null,
+      EditPlatform.web: null,
+      EditPlatform.macOS: EditorForm.window,
+      EditPlatform.desktop: EditorForm.window,
+    };
+    expect(forms.keys, unorderedEquals(EditPlatform.values));
+    for (final MapEntry(key: platform, value: form) in forms.entries) {
+      for (final width in EditWidthClass.values) {
+        for (final input in EditInputClass.values) {
+          final environment = EditEnvironment(
+            platform: platform,
+            width: width,
+            input: input,
+          );
+          final look = DemoEditorSkin.lookFor(environment);
+          expect(look.form, form, reason: '$environment');
+          expect(look.tokens, EditorLook.forEnvironment(environment).tokens);
+          expect(look.labels.done, 'Готово');
+          expect(look.draw.labels.typefaces.keys, isNotEmpty);
+          expect(look.draw.labels.back, isNot(const EditorDrawLabels().back));
+        }
+      }
+    }
   });
 
   test('every typeface is named', () {
-    final names = DemoEditorSkin.russian.look.draw.labels.typefaces;
+    final names = look.draw.labels.typefaces;
     expect(names.keys, const EditorDrawLabels().typefaces.keys);
     expect(names.values, everyElement(matches(RegExp('[а-яё]'))));
   });
@@ -100,7 +133,7 @@ void main() {
       ),
     );
     expect(
-      DemoEditorSkin.russian.look.labels.describeVideo(output),
+      look.labels.describeVideo(output),
       matches(RegExp(r'^\d+x\d+, 0:08, ~[\d,]+ МБ$')),
     );
   });

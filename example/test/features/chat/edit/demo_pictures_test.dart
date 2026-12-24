@@ -47,6 +47,7 @@ import 'package:mpx_editor/mpx_editor.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
 
+import '../../../support/editor_forms.dart';
 import '../../../support/test_dependencies.dart';
 
 /// Writes every still as a PNG, which this process reads again.
@@ -569,6 +570,23 @@ void main() {
         await app.boot();
       }
     });
+  }
+
+  for (final (name, open) in <(String, void Function(_App app))>[
+    ('a profile picture', (app) => app.pictures.changeAvatar(app.home)),
+    ('a wallpaper', (app) => app.pictures.changeWallpaper(app.home)),
+    ('a sticker', (app) => app.pictures.createSticker(app.home)),
+  ]) {
+    testWidgets('$name is made in the form of the platform', (tester) async {
+      final app = await _App.create(tester);
+      app.pick();
+      open(app);
+      final surface = await app.editor();
+      await EditorForms.check(tester, rest: app.rest);
+      surface.close();
+      await app.until(() => find.byType(EditSurface).evaluate().isEmpty);
+      await app.rest();
+    }, variant: EditorForms.variant);
   }
 
   testWidgets('asked for many times at once, one editor opens; closed, '

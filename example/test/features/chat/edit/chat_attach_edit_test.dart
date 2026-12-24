@@ -36,6 +36,7 @@ import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource$Prepare;
 import 'package:mpx_ui/mpx_ui.dart';
 import 'package:panel_pages/panel_pages.dart' show EmojiPage;
 
+import '../../../support/editor_forms.dart';
 import '../../../support/test_dependencies.dart';
 
 // The fake encoder with the files it names on disk, as an app's are.
@@ -496,6 +497,45 @@ void main() {
     );
     expect(box.canEdit(box.selection.items.first), isTrue);
   });
+
+  testWidgets(
+    'a photo of the box is edited in the form of the platform; closed, the '
+    'box is there and its caption has the keyboard no more than before',
+    (tester) async {
+      final app = await _App.create(tester);
+      tester.platformDispatcher.textScaleFactorTestValue = 0.7;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      app.attach.openBox(app.home, [
+        IntakeFile(
+          source: IntakeSource.path(app.picture),
+          name: 'a.png',
+          size: 10,
+          mimeType: 'image/png',
+        ),
+      ]).ignore();
+      await app.until(() => find.byType(ConfirmBoxView).evaluate().isNotEmpty);
+      await app.rest();
+      final box = tester
+          .widget<ConfirmBoxView>(find.byType(ConfirmBoxView))
+          .controller;
+      final item = box.selection.items.single;
+      box.edit(tester.element(find.byType(ConfirmBoxView)), item).ignore();
+      await app.until(() => find.byType(EditSurface).evaluate().isNotEmpty);
+      final surface = tester
+          .widget<EditSurface>(find.byType(EditSurface))
+          .controller;
+      await app.until(() => surface.session.value is EditSessionState$Editing);
+      expect(tester.testTextInput.isVisible, isFalse);
+      await EditorForms.check(tester, rest: app.rest);
+
+      surface.close();
+      await app.until(() => find.byType(EditSurface).evaluate().isEmpty);
+      await app.rest();
+      expect(find.byType(ConfirmBoxView), findsOneWidget);
+      expect(tester.testTextInput.isVisible, isFalse);
+    },
+    variant: EditorForms.variant,
+  );
 
   testWidgets(
     'the open box takes what is dropped on it and pasted into its caption, '

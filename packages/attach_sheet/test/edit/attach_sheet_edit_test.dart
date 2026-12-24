@@ -9,6 +9,7 @@ import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' show RichText;
 import 'package:content_model/testing.dart' show FakeKeyValueStore;
+import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
@@ -164,6 +165,40 @@ void main() {
     expect(request.items, [edited]);
     expect(request.caption, const RichText.plain('look'));
   });
+
+  testWidgets(
+    "without a host's skin the viewer's tools have the form of the platform",
+    (tester) async {
+      final s = await _Sheet.open(tester);
+      await s.drawInViewer();
+      final isDesktop = switch (defaultTargetPlatform) {
+        TargetPlatform.macOS ||
+        TargetPlatform.windows ||
+        TargetPlatform.linux => true,
+        _ => false,
+      };
+      expect(
+        find.byType(EditorWindowDrawBar),
+        isDesktop ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byType(EditorModeBar),
+        isDesktop ? findsNothing : findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      s.driver.surfaceOf(s.editor).accept();
+      await s.until(() => !s.editor.isBusy);
+      await s.frames(40);
+      await tester.pump(const Duration(seconds: 1));
+    },
+    variant: const TargetPlatformVariant({
+      TargetPlatform.android,
+      TargetPlatform.iOS,
+      TargetPlatform.macOS,
+      TargetPlatform.windows,
+      TargetPlatform.linux,
+    }),
+  );
 
   testWidgets('a send while the edit is still being made goes once it is, '
       'with the edit, however often it is pressed', (tester) async {

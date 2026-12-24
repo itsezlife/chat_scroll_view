@@ -536,7 +536,7 @@ final class ChatMediaEdit {
           },
         ),
         skin: SentMediaSkin(
-          DemoEditorSkin.russian,
+          DemoEditorSkin.of(context),
           finish: finish,
           label: strings.sendAsNew,
         ),

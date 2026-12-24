@@ -64,8 +64,9 @@ final class AttachEditor {
   /// [capturedFile], and from files where they are. [encoder] writes the
   /// pictures.
   ///
-  /// [skin] carries the host's words, [slots] its content; the rest is the
-  /// editor's own (`PickerEditor`).
+  /// [skin] carries the host's words and look; without one the editor has the
+  /// preset of the platform it opens on. [slots] has the host's content; the
+  /// rest is the editor's own (`PickerEditor`).
   AttachEditor({
     required this.selection,
     required AttachEditFiles files,
@@ -79,7 +80,7 @@ final class AttachEditor {
     this.onMotionLost,
     this.onDisposed,
     this.lostEdits = 0,
-    EditSkin skin = const EditorSkin(),
+    EditSkin? skin,
     EditSlots slots = const EditSlots(),
     EditPolicy Function(EditPolicy preset)? policy,
     EntityPicture? entityPicture,

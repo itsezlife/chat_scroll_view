@@ -186,7 +186,7 @@ final class DemoPictures {
         entityPicture: content.picture,
         memory: edits.memory,
         policy: policy,
-        skin: DemoEditorSkin.russian,
+        skin: DemoEditorSkin.of(context),
       );
       if (result case EditResult(
         stillFile: final file?,

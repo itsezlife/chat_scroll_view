@@ -48,52 +48,23 @@ final class SentMediaFinish {
 /// edited one left as it is.
 final class SentMediaSkin extends EditorSkin {
   /// The [base] look with a button that says [label] and leaves by [finish].
-  SentMediaSkin(EditorSkin base, {required this.finish, required this.label})
-    : super(base.look);
-
-  /// How the editor is left.
-  final SentMediaFinish finish;
-
-  /// What the button says to a screen reader.
-  final String label;
-
-  @override
-  Widget buildToolRow(BuildContext context, EditSurfaceController surface) {
-    final row = super.buildToolRow(context, surface);
-    if (EditorSkin.isWide(surface) || !finish.offersNew()) return row;
-    return Row(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Expanded(child: row),
-        EditorRowShade(tokens: look.tokens, child: _button(surface)),
-      ],
-    );
-  }
-
-  @override
-  Widget? buildEnds(BuildContext context, EditSurfaceController surface) {
-    final ends = super.buildEnds(context, surface);
-    if (ends == null || !finish.offersNew()) return ends;
-    return Row(
-      children: [
-        Expanded(child: ends),
-        _button(surface),
-      ],
-    );
-  }
-
-  Widget _button(EditSurfaceController surface) => Padding(
-    padding: const EdgeInsetsDirectional.only(end: 8),
-    child: Center(
-      widthFactor: 1,
-      child: _SendNewButton(
-        surface: surface,
-        finish: finish,
-        look: look,
-        label: label,
-      ),
-    ),
-  );
+  SentMediaSkin(
+    EditorSkin base, {
+    required SentMediaFinish finish,
+    required String label,
+  }) : super(
+         base.look,
+         EditorEndSlot(
+           (context, surface) => finish.offersNew()
+               ? _SendNewButton(
+                   surface: surface,
+                   finish: finish,
+                   look: base.look,
+                   label: label,
+                 )
+               : null,
+         ),
+       );
 }
 
 class _SendNewButton extends StatefulWidget {
@@ -147,6 +118,14 @@ class _SendNewButtonState extends State<_SendNewButton> {
     }
   }
 
+  static Widget _icon(
+    BuildContext context, {
+    required Color color,
+    required double size,
+    required bool isOn,
+    required bool isHovered,
+  }) => ChromeIcon(ChromeIconId.send, size: size, color: color);
+
   void _press() {
     if (_$guard != null) return;
     _$guard = Timer(ChromeTapTiming.repeatGuard, () => _$guard = null);
@@ -154,33 +133,41 @@ class _SendNewButtonState extends State<_SendNewButton> {
   }
 
   @override
-  Widget build(BuildContext context) {
-    final tokens = widget.look.tokens;
-    return Semantics(
-      container: true,
-      button: true,
-      label: widget.label,
-      excludeSemantics: true,
-      onTap: _press,
-      child: EditorPill(
-        tokens: tokens,
-        child: ChromeInk(
-          color: tokens.foreground.withValues(alpha: 0.2),
-          borderRadius: const BorderRadius.all(Radius.circular(_height / 2)),
-          onTap: _press,
-          child: SizedBox(
-            width: _width,
-            height: _height,
-            child: Center(
-              child: ChromeIcon(
-                ChromeIconId.send,
-                size: _glyph,
-                color: tokens.foreground,
-              ),
+  Widget build(BuildContext context) =>
+      widget.look.formOf(widget.surface) == EditorForm.window
+      ? EditorWindowGlyph(
+          glyph: const EditorGlyph.animated(_icon),
+          label: widget.label,
+          look: widget.look,
+          size: widget.look.tokens.window.menuGlyph,
+          onPressed: _press,
+        )
+      : _buildPill(widget.look.tokens);
+
+  Widget _buildPill(EditorTokens tokens) => Semantics(
+    container: true,
+    button: true,
+    label: widget.label,
+    excludeSemantics: true,
+    onTap: _press,
+    child: EditorPill(
+      tokens: tokens,
+      child: ChromeInk(
+        color: tokens.foreground.withValues(alpha: 0.2),
+        borderRadius: const BorderRadius.all(Radius.circular(_height / 2)),
+        onTap: _press,
+        child: SizedBox(
+          width: _width,
+          height: _height,
+          child: Center(
+            child: ChromeIcon(
+              ChromeIconId.send,
+              size: _glyph,
+              color: tokens.foreground,
             ),
           ),
         ),
       ),
-    );
-  }
+    ),
+  );
 }

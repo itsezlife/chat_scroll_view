@@ -328,7 +328,10 @@ final class ChatAttach extends AttachSheetHost {
   /// Starts one open of the picker: its selection, with the chat's kept
   /// draft in it, and the editor over it. One that is [replacing] media starts
   /// empty.
-  Future<_AttachOpen> _begin({AttachReplacement? replacing}) async {
+  Future<_AttachOpen> _begin(
+    EditSkin skin, {
+    AttachReplacement? replacing,
+  }) async {
     await _$ending;
     final edits = dependencies.attachEdits;
     final selection = _$selection = AttachSelection(
@@ -360,6 +363,7 @@ final class ChatAttach extends AttachSheetHost {
     }
     final editor = await _editorOver(
       selection,
+      skin: skin,
       drafted: draft?.named,
       lostEdits: lostEdits,
     );
@@ -375,9 +379,9 @@ final class ChatAttach extends AttachSheetHost {
 
   Future<AttachEditor> _editorOver(
     AttachSelection selection, {
+    required EditSkin skin,
     Future<Set<EditFile>> Function()? drafted,
     int lostEdits = 0,
-    EditSkin skin = DemoEditorSkin.russian,
   }) async {
     final intake = await _$intake;
     final content = EditorContent(dependencies: dependencies, intake: intake);
@@ -672,11 +676,14 @@ final class ChatAttach extends AttachSheetHost {
     try {
       _$context = context;
       if (picker case final pick?) {
+        final skin = DemoEditorSkin.of(context);
         final outcome = await pick(context);
         return await _finish(
           outcome,
           library: dependencies.deviceLibrary.library,
-          open: replacing == null ? null : await _begin(replacing: replacing),
+          open: replacing == null
+              ? null
+              : await _begin(skin, replacing: replacing),
         );
       }
       if (policy.confirmBox != null) {
@@ -700,7 +707,7 @@ final class ChatAttach extends AttachSheetHost {
     final (intake, directory, open) = await (
       _$intake,
       _$work,
-      _begin(replacing: replacing),
+      _begin(DemoEditorSkin.of(context), replacing: replacing),
     ).wait;
     if (!context.mounted) {
       // Nobody saw the draft: it stays.
@@ -811,7 +818,7 @@ final class ChatAttach extends AttachSheetHost {
       (intake, directory, open) = await (
         _$intake,
         _$work,
-        _begin(replacing: replacing),
+        _begin(DemoEditorSkin.of(context), replacing: replacing),
       ).wait;
     } finally {
       _$joining = null;

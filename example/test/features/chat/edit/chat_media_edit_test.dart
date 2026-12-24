@@ -45,6 +45,7 @@ import 'package:mpx_editor/mpx_editor.dart';
 import 'package:mpx_library/mpx_library.dart' show IntakeFile, IntakeSource;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
+import '../../../support/editor_forms.dart';
 import '../../../support/input_harness.dart';
 import '../../../support/test_dependencies.dart';
 
@@ -405,15 +406,24 @@ final _rigs = <_Rig>[];
 
 // A rig of an edit under way counts down to the end of its window: it goes
 // before the test's own look for timers.
-void _test(String name, Future<void> Function(WidgetTester tester) body) =>
-    testWidgets(name, (tester) async {
-      _rigs.clear();
-      await body(tester);
-      for (final rig in _rigs) {
-        rig.media.dispose();
-      }
-      await tester.pump(const Duration(seconds: 1));
-    });
+void _test(
+  String name,
+  Future<void> Function(WidgetTester tester) body, {
+  TestVariant<Object?> variant = const DefaultTestVariant(),
+}) => testWidgets(name, (tester) async {
+  _rigs.clear();
+  await body(tester);
+  for (final rig in _rigs) {
+    rig.media.dispose();
+  }
+  await tester.pump(const Duration(seconds: 1));
+}, variant: variant);
+
+// The editor's row and its window.
+const _forms = TargetPlatformVariant({
+  TargetPlatform.android,
+  TargetPlatform.macOS,
+});
 
 void main() {
   group('what the bar offers', () {
@@ -763,7 +773,7 @@ void main() {
       await rig.publishAll();
       expect(rig.outbox.isEditPendingAt(_history), isFalse);
       expect(rig.source.newestKnownId, _history);
-    });
+    }, variant: _forms);
 
     final moving =
         <
@@ -880,7 +890,7 @@ void main() {
       expect(rig.row(_history + 1).media, hasLength(1));
       expect(rig.isEditing, isFalse);
       handle.dispose();
-    });
+    }, variant: _forms);
 
     _test('Send as new with nothing changed sends the picture as it is', (
       tester,
@@ -989,7 +999,7 @@ void main() {
       expect(rig.edits, 1);
       expect(rig.source.newestKnownId, _history);
       handle.dispose();
-    });
+    }, variant: _forms);
 
     _test('Send as new is not there where the kind may not be sent', (
       tester,
@@ -1017,6 +1027,85 @@ void main() {
       await rig.until(() => !rig.media.isBusy);
       handle.dispose();
     });
+
+    for (final (from, open) in <(String, Future<void> Function(_Rig rig))>[
+      (
+        'the bar',
+        (rig) async {
+          rig.begin();
+          await rig.rest(20);
+          rig.media.edit(rig.home).ignore();
+        },
+      ),
+      (
+        'the viewer',
+        (rig) async => rig.media
+            .editFromViewer(
+              rig.home,
+              _history,
+              rig.row().media.single,
+              close: () async {},
+            )
+            .ignore(),
+      ),
+    ]) {
+      _test('from $from it has the form of the platform, with both ways out in '
+          'reach', (tester) async {
+        final handle = tester.ensureSemantics();
+        final rig = await _Rig.create(tester);
+        await rig.sent([rig.photo('a')]);
+        await open(rig);
+        await rig.editorOpen();
+        await EditorForms.check(
+          tester,
+          rest: () async {
+            await rig.rest();
+            expect(rig.newButton.hitTestable(), findsOneWidget);
+            expect(
+              find.bySemanticsLabel('Готово').hitTestable(),
+              findsOneWidget,
+            );
+          },
+        );
+        rig.surface.close();
+        await rig.until(() => !rig.media.isBusy);
+        expect(rig.input.set.composer.hasFocus, isFalse);
+        handle.dispose();
+      }, variant: EditorForms.variant);
+    }
+
+    _test("in the editor's window Send as new is on the bar, before the word "
+        'that finishes', (tester) async {
+      final handle = tester.ensureSemantics();
+      final rig = await _Rig.create(tester, policy: MessageEditPolicy.desktop);
+      await rig.sent([rig.photo('a')]);
+      rig.begin();
+      rig.media.edit(rig.home).ignore();
+      await rig.editorOpen();
+      for (final width in [420.0, 1200.0]) {
+        tester.view
+          ..devicePixelRatio = 1
+          ..physicalSize = Size(width, 800);
+        await rig.rest();
+        final bar = tester.getRect(find.byType(EditorWindowPlate));
+        final done = tester.getRect(find.bySemanticsLabel('Готово'));
+        final asNew = tester.getRect(rig.newButton);
+        expect(bar.width, width == 420 ? 416 : 418);
+        expect(asNew.left, greaterThan(bar.center.dx));
+        expect(asNew.right, lessThanOrEqualTo(done.left));
+        expect(asNew.center.dy, moreOrLessEquals(done.center.dy, epsilon: 1));
+        expect(
+          find.descendant(
+            of: find.byType(EditorWindowPlate),
+            matching: find.byType(EditorPill),
+          ),
+          findsNothing,
+        );
+      }
+      rig.surface.close();
+      await rig.until(() => !rig.media.isBusy);
+      handle.dispose();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
 
     _test('in a wide window the way out stands beside Done too', (
       tester,

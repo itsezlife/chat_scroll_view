@@ -8,14 +8,19 @@ import 'package:mpx_editor/mpx_editor.dart';
 /// The media editor in the app's words: its own look, with every label in
 /// the language of the app's chrome strings.
 abstract final class DemoEditorSkin {
-  /// The editor's skin.
-  static const EditorSkin russian = EditorSkin(
-    EditorLook(
+  /// The editor's skin on the platform of [context].
+  static EditorSkin of(BuildContext context) =>
+      EditorSkin(lookFor(EditPolicyScope.environmentOf(context)));
+
+  /// The preset of [environment] with the app's words.
+  static EditorLook lookFor(EditEnvironment environment) {
+    final preset = EditorLook.forEnvironment(environment);
+    return preset.copyWith(
       labels: _labels,
       colours: _colours,
-      draw: EditorDrawLook(labels: _draw),
-    ),
-  );
+      draw: preset.draw.copyWith(labels: _draw),
+    );
+  }
 
   /// Asks before changes are dropped, in the app's own alert over the editor
   /// ([EditSlots.confirmDiscard]).
@@ -67,6 +72,7 @@ abstract final class DemoEditorSkin {
     ratioOriginal: 'Оригинал',
     ratioSquare: 'Квадрат',
     corners: 'Углы',
+    cornersHint: 'Выберите, насколько скруглить углы.',
     cornersLarge: 'Большие',
     cornersMedium: 'Средние',
     cornersSmall: 'Маленькие',
