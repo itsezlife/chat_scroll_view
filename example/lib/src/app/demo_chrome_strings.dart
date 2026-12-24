@@ -545,6 +545,16 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     other: 'Другое',
     bannerHint: 'Открывает чат',
   ),
+  reaction: ReactionStrings(
+    reactions: (count) =>
+        '$count ${RussianPlural.wordOf(count, 'реакция', 'реакции', 'реакций')}',
+    everyone: 'Все',
+    back: 'Назад',
+    loadFailed: 'Не загрузилось. Нажмите, чтобы повторить',
+    todayAt: (time) => 'сегодня в $time',
+    yesterdayAt: (time) => 'вчера в $time',
+    dateAt: (date, time) => '$date в $time',
+  ),
   semantics: SemanticsStrings(
     panelOpened: 'Панель открыта',
     panelClosed: 'Панель закрыта',

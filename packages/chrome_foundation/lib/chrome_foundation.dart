@@ -127,6 +127,7 @@ export 'src/strings/notification_strings.dart';
 export 'src/strings/pack_sheet_strings.dart';
 export 'src/strings/panel_strings.dart';
 export 'src/strings/presence_strings.dart';
+export 'src/strings/reaction_strings.dart';
 export 'src/strings/semantics_strings.dart';
 export 'src/surface/chrome_header_shadow.dart';
 export 'src/surface/chrome_surface.dart';
