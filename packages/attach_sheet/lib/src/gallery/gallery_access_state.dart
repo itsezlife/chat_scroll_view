@@ -1,9 +1,11 @@
 import 'dart:async';
 
 import 'package:attach_sheet/src/limits/attach_state_view.dart';
+import 'package:attach_sheet/src/policy/attach_gallery_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:mpx_library/mpx_library.dart' show LibraryAccess;
 import 'package:mpx_ui/mpx_ui.dart';
 
 /// Draws the picture of a state the library picker shows in place of its grid
@@ -20,10 +22,11 @@ typedef GalleryStatePicture =
 /// It scrolls on [controller], the one the grid of that place would.
 @internal
 class GalleryStatusView extends StatelessWidget {
-  /// Draws [status] in the platform form of [grid].
+  /// Draws [status] in the platform form of [grid], by [style]'s measures.
   const GalleryStatusView({
     required this.status,
     required this.grid,
+    required this.style,
     required this.controller,
     this.onCapture,
     this.picture,
@@ -36,6 +39,9 @@ class GalleryStatusView extends StatelessWidget {
   /// The grid's platform form; where the access button leads and where the
   /// camera stands follow it.
   final LibraryGridPolicy grid;
+
+  /// The platform's measures.
+  final AttachGalleryStyle style;
 
   /// The scroll controller of the place, sharing the sheet's drag.
   final ScrollController controller;
@@ -60,7 +66,7 @@ class GalleryStatusView extends StatelessWidget {
             LibraryPickerLoading() ||
             LibraryPickerUndetermined() => ChromeIconId.image,
           },
-          size: AttachStateView.pictureExtent / 2,
+          size: style.state.pictureExtent / 2,
           color: ChromeThemeScope.paletteOf(context).onSurfaceMuted,
         ),
       );
@@ -84,20 +90,26 @@ class GalleryStatusView extends StatelessWidget {
           () => unawaited(ask()),
         ),
         camera: onCamera,
-        cameraTile: !grid.repeatsPrompt,
-        centred: false,
+        style: style.state,
         picture: _picture(context),
         controller: controller,
       ),
-      LibraryPickerRestricted() => GalleryAccessState(
+      LibraryPickerRestricted(:final ask) => GalleryAccessState(
         text: strings.libraryRestricted,
-        centred: false,
+        action: switch (grid.accessStep(LibraryAccess.restricted)) {
+          LibraryAccessStep.settings => (
+            strings.libraryOpenSettings,
+            () => unawaited(ask()),
+          ),
+          LibraryAccessStep.prompt || LibraryAccessStep.none => null,
+        },
+        style: style.state,
         picture: _picture(context),
         controller: controller,
       ),
       LibraryPickerNotAllowed() => GalleryAccessState(
         text: strings.mediaNotAllowed,
-        centred: false,
+        style: style.state,
         picture: _picture(context),
         controller: controller,
       ),
@@ -105,6 +117,7 @@ class GalleryStatusView extends StatelessWidget {
         text: strings.libraryEmpty,
         camera: onCapture,
         cameraTile: true,
+        style: style.state,
         leading: banners,
         picture: _picture(context),
         controller: controller,
@@ -112,6 +125,7 @@ class GalleryStatusView extends StatelessWidget {
       LibraryPickerFailed(:final retry) => GalleryAccessState(
         text: strings.libraryFailed,
         action: (strings.libraryRetry, () => unawaited(retry())),
+        style: style.state,
         picture: _picture(context),
         controller: controller,
       ),
@@ -129,11 +143,11 @@ class GalleryAccessState extends StatelessWidget {
   /// The state of [text].
   const GalleryAccessState({
     required this.text,
+    required this.style,
     this.title,
     this.action,
     this.camera,
     this.cameraTile = false,
-    this.centred = true,
     this.picture,
     this.leading,
     this.controller,
@@ -156,9 +170,8 @@ class GalleryAccessState extends StatelessWidget {
   /// grid's camera cell does, rather than as a button.
   final bool cameraTile;
 
-  /// Whether the content stands in the middle of what the sheet at rest
-  /// shows, rather than at its top.
-  final bool centred;
+  /// The platform's measures.
+  final AttachGalleryStateStyle style;
 
   /// The picture over the words.
   final Widget? picture;
@@ -169,31 +182,25 @@ class GalleryAccessState extends StatelessWidget {
   /// The page's scroll controller.
   final ScrollController? controller;
 
-  /// The room around the content: the page's gutters, and below the
-  /// sheet's top (its grabber).
-  static const EdgeInsets padding = EdgeInsets.fromLTRB(24, 36, 24, 24);
+  /// The room over the content: clear of the grabber.
+  static const double top = 36;
 
-  /// The title's size.
-  static const double titleSize = 20;
-
-  /// The text's size.
-  static const double textSize = 14;
-
-  /// How wide the text runs at most.
-  static const double textWidth = 260;
-
-  /// The buttons' height; their corners are half of it.
-  static const double buttonHeight = 44;
-
-  /// The room the buttons' labels get at either side; the buttons share
-  /// the widest one's width.
-  static const double buttonPadding = 40;
+  /// The room under the content.
+  static const double bottom = 24;
 
   /// The size of the camera tile.
   static const double tileSize = 120;
 
+  /// The camera tile's label's size.
+  static const double tileTextSize = 14;
+
   /// The camera's icon size, on the tile and on the button.
   static const double cameraIconSize = 24;
+
+  Widget _width(Widget buttons) => switch (style.buttonWidth) {
+    final width? => SizedBox(width: width, child: buttons),
+    null => IntrinsicWidth(child: buttons),
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -204,8 +211,9 @@ class GalleryAccessState extends StatelessWidget {
         ChromePillButton(
           key: const ValueKey('attach-gallery-allow-access'),
           onPressed: onTap,
-          padding: buttonPadding,
-          height: buttonHeight,
+          padding: style.buttonPadding,
+          height: style.buttonHeight,
+          scale: style.scale,
           fill: palette.accent,
           child: Text(
             label,
@@ -213,8 +221,8 @@ class GalleryAccessState extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: base.copyWith(
               color: palette.onAccent,
-              fontSize: textSize,
-              fontWeight: FontWeight.w600,
+              fontSize: style.buttonTextSize,
+              fontWeight: style.buttonWeight,
             ),
           ),
         ),
@@ -222,8 +230,9 @@ class GalleryAccessState extends StatelessWidget {
         ChromePillButton(
           key: const ValueKey('attach-gallery-open-camera'),
           onPressed: open,
-          padding: buttonPadding,
-          height: buttonHeight,
+          padding: style.buttonPadding,
+          height: style.cameraHeight,
+          scale: style.scale,
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [
@@ -232,7 +241,7 @@ class GalleryAccessState extends StatelessWidget {
                 size: cameraIconSize,
                 color: palette.accent,
               ),
-              const SizedBox(width: 8),
+              SizedBox(width: style.cameraIconGap),
               Flexible(
                 child: Text(
                   ChromeStringsScope.attachOf(context).libraryCamera,
@@ -240,7 +249,7 @@ class GalleryAccessState extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   style: base.copyWith(
                     color: palette.accent,
-                    fontSize: textSize,
+                    fontSize: style.cameraTextSize,
                   ),
                 ),
               ),
@@ -251,8 +260,10 @@ class GalleryAccessState extends StatelessWidget {
     return AttachStateView(
       key: const ValueKey('attach-gallery-access'),
       controller: controller,
-      centred: centred,
-      padding: padding,
+      pictureExtent: style.pictureExtentFor(MediaQuery.sizeOf(context)),
+      pictureGap: style.pictureGap,
+      extent: style.extent,
+      padding: EdgeInsets.fromLTRB(style.side, top, style.side, bottom),
       leading: leading,
       picture: switch (picture) {
         final picture? => KeyedSubtree(
@@ -270,20 +281,20 @@ class GalleryAccessState extends StatelessWidget {
         children: [
           if (title case final title?)
             Padding(
-              padding: const EdgeInsets.only(bottom: 7),
+              padding: EdgeInsets.only(bottom: style.titleGap),
               child: Text(
                 title,
                 key: const ValueKey('attach-gallery-access-title'),
                 textAlign: TextAlign.center,
                 style: base.copyWith(
                   color: palette.onSurface,
-                  fontSize: titleSize,
-                  fontWeight: FontWeight.w600,
+                  fontSize: style.titleSize,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
             ),
           ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: textWidth),
+            constraints: BoxConstraints(maxWidth: style.textWidth),
             child: Text(
               text,
               key: const ValueKey('attach-gallery-access-text'),
@@ -291,22 +302,22 @@ class GalleryAccessState extends StatelessWidget {
               style: base.copyWith(
                 color: palette.onSurfaceMuted,
                 fontSize: switch (title) {
-                  null => textSize + 2,
-                  _ => textSize,
+                  null => style.textSize + 2,
+                  _ => style.textSize,
                 },
-                height: 1.35,
+                height: style.textHeight,
               ),
             ),
           ),
           if (buttons.isNotEmpty) ...[
-            const SizedBox(height: 14),
-            // The buttons share the widest one's width.
-            IntrinsicWidth(
-              child: Column(
+            SizedBox(height: style.buttonsGap),
+            // The buttons share one width: the style's, or the widest one's.
+            _width(
+              Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   for (final (i, button) in buttons.indexed) ...[
-                    if (i > 0) const SizedBox(height: 8),
+                    if (i > 0) SizedBox(height: style.buttonGap),
                     button,
                   ],
                 ],
@@ -362,7 +373,7 @@ class _CameraTile extends StatelessWidget {
                 overflow: TextOverflow.ellipsis,
                 style: ChromeTypography.of(context).copyWith(
                   color: palette.onSurface,
-                  fontSize: GalleryAccessState.textSize,
+                  fontSize: GalleryAccessState.tileTextSize,
                 ),
               ),
             ],

@@ -232,7 +232,6 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     libraryVideo: 'Видео',
     libraryOpen: 'Открыть',
     librarySelect: 'Выбрать',
-    libraryGif: 'GIF',
     libraryNoAccess: 'Разрешите доступ к фото и видео',
     libraryAllowAccess: 'Разрешить',
     libraryEmpty: 'Нет фото и видео',

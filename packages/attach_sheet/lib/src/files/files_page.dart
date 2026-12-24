@@ -265,6 +265,7 @@ class _FilesViewState extends State<_FilesView> {
         tokens: AttachLibrarySkin.tokensOf(
           context,
           background: ChromeThemeScope.attachOf(context).files.background,
+          style: _policy.galleryStyle,
         ),
         albumMenu: AttachMenu.presentAlbums,
       ),
@@ -357,10 +358,12 @@ class _FilesViewState extends State<_FilesView> {
               statusBuilder: (context, status) => GalleryStatusView(
                 status: status,
                 grid: _browser.policy.grid,
+                style: _policy.galleryStyle,
                 controller: _gridScroll(context),
                 picture: widget.galleryPicture,
               ),
-              bannerBuilder: (_, banner) => GalleryBanner(banner: banner),
+              bannerBuilder: (_, banner) =>
+                  GalleryBanner(banner: banner, style: _policy.galleryStyle),
               press: AttachFileSkin.press,
             ),
           ),

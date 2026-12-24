@@ -638,7 +638,7 @@ void main() {
     await tester.pumpAndSettle();
     await tester.tap(find.byKey(const ValueKey('attach-caption')));
     await tester.pumpAndSettle();
-    expect(rig.top, 24);
+    expect(rig.top, 34);
   });
 
   testWidgets('iOS: the count bumps to 1.2 when it grows', (tester) async {

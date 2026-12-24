@@ -10,7 +10,6 @@ abstract final class AttachLibraryLabels {
     video: strings.libraryVideo,
     open: strings.libraryOpen,
     select: strings.librarySelect,
-    gif: strings.libraryGif,
     camera: strings.libraryCamera,
     highQuality: strings.libraryHighQuality,
   );

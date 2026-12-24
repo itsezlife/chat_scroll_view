@@ -125,6 +125,7 @@ class _AttachPagesSheetState extends State<AttachPagesSheet> {
           widget.policy.selectionHeader.closeInPinnedBar
           ? AttachPinnedBar(
               style: widget.policy.selectionHeader,
+              height: widget.policy.pinnedBarHeight(MediaQuery.sizeOf(context)),
               onClose: _$model.closeFromPinnedBar,
               items: header.items,
               itemsLead: header.leads,

@@ -17,6 +17,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_capture/testing.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
@@ -156,7 +157,10 @@ void main() {
           await rig.open();
           expect(seen.last, isA<LibraryPickerDenied>());
           final host = GalleryRig.key('host-picture');
-          expect(tester.getSize(host), const Size.square(110));
+          expect(
+            tester.getSize(host),
+            Size.square(policy.galleryStyle.state.pictureExtent),
+          );
           expect(
             tester.getRect(host).bottom,
             lessThan(tester.getRect(text).top),
@@ -321,49 +325,66 @@ void main() {
   }
 
   group('the camera cell', () {
-    for (final (what, allowed) in [
-      ('no picture yet', true),
-      ('denied', false),
-    ]) {
-      testWidgets('$what: the camera icon, never a blank cell', (tester) async {
+    final live = GalleryRig.key('attach-gallery-camera-icon');
+
+    testWidgets('no picture yet: the camera icon in the corner of its cell, '
+        'never a blank cell', (tester) async {
+      for (final (policy, top, end) in [
+        (const AttachSheetPolicy.android(), 7.0, 7.0),
+        (const AttachSheetPolicy.ios(), 2.0, 3.0),
+      ]) {
         final rig = GalleryRig(
           tester,
           library: FakeMediaLibrary(assets: 9),
-          sessions: FakeCameraSessions(allowed: allowed),
+          policy: policy,
         );
         await rig.open();
-        expect(placeholder, findsOneWidget);
-        expect(tester.getSize(placeholder).height, greaterThan(100));
-        expect(
-          find.descendant(
-            of: placeholder,
-            matching: find.byWidgetPredicate(
-              (w) => w is ChromeIcon && w.id == ChromeIconId.camera,
-            ),
-          ),
-          findsOneWidget,
-        );
-      });
-    }
+        final cell = tester.getRect(placeholder);
+        final icon = tester.getRect(live);
+        expect(cell.height, greaterThan(100));
+        expect(icon.top - cell.top, closeTo(top, 0.3));
+        expect(cell.right - icon.right, closeTo(end, 0.3));
+        expect(icon.width, closeTo(24, 1));
+        await tester.pumpWidget(const SizedBox());
+        await rig.run();
+      }
+    });
 
-    testWidgets('a burst of taps opens one camera, a later long press '
-        'another; no ink', (tester) async {
+    testWidgets('a long press opens the system camera, a burst of taps '
+        'one camera; no ink', (tester) async {
+      final rig = GalleryRig(tester, library: FakeMediaLibrary(assets: 9));
+      await rig.open();
+      expect(
+        find.ancestor(of: placeholder, matching: find.byType(ChromeInk)),
+        findsNothing,
+      );
+      final cell = tester.getCenter(placeholder);
+      await tester.longPressAt(cell);
+      await tester.pump();
+      expect(rig.intake.captureRequests, hasLength(1));
+      await rig.run();
+      await rig.burst(placeholder);
+      await rig.run();
+      expect(find.byType(CameraCaptureSurface), findsOneWidget);
+    });
+
+    testWidgets('denied on Android: a row from side to side in its place, '
+        'and a burst on it asks for the camera once', (tester) async {
       final rig = GalleryRig(
         tester,
         library: FakeMediaLibrary(assets: 9),
         sessions: FakeCameraSessions(allowed: false),
       );
       await rig.open();
-      expect(
-        find.ancestor(of: placeholder, matching: find.byType(ChromeInk)),
-        findsNothing,
-      );
-      await rig.burst(placeholder);
+      final row = GalleryRig.key('attach-gallery-banner-camera');
+      final button = GalleryRig.key('attach-gallery-banner-camera-action');
+      expect(placeholder, findsNothing);
+      expect(tester.getSize(row), const Size(390, 56));
+      expect(tester.getRect(button).left, 10);
+      expect(tester.getSize(button), const Size(370, 44));
+      rig.expectInk(button);
+      await rig.burst(button);
       expect(rig.intake.captureRequests, hasLength(1));
-      await rig.run();
-      await tester.longPress(placeholder);
-      await tester.pump();
-      expect(rig.intake.captureRequests, hasLength(2));
     });
   });
 

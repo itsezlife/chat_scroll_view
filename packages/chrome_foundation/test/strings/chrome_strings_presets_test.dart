@@ -9,7 +9,6 @@ const _sameInBoth = {
   // Digits alone.
   'attach.files[date,2026-01-09]',
   'panel.tabLabel[gif]',
-  'attach.libraryGif',
   'attach.libraryHighQuality',
   'media.animationKind',
   'media.duration[90s]',

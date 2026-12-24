@@ -33,6 +33,7 @@ export 'src/page/attach_page_scope.dart' show AttachPageScope;
 export 'src/panel/attach_interaction.dart';
 export 'src/panel/attach_panel.dart';
 export 'src/panel/attach_send_controller.dart';
+export 'src/policy/attach_gallery_style.dart';
 export 'src/policy/attach_panel_style.dart';
 export 'src/policy/attach_selection_header_style.dart';
 export 'src/policy/attach_sheet_policy.dart';

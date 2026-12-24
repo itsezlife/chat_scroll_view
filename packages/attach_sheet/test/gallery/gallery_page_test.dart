@@ -342,15 +342,25 @@ void main() {
     });
 
     testWidgets('on iOS the button opens the settings, and the camera is a '
-        'tile that presses with ink', (tester) async {
+        'button under it that presses with ink', (tester) async {
       final (_, denied) = await deniedOpen(
         tester,
         policy: const AttachSheetPolicy.ios(),
       );
-      final tile = find.byKey(const ValueKey('attach-gallery-camera-tile'));
-      expect(tester.widget(tile), isA<ChromeInk>());
-      expect(openCamera, findsNothing);
-      expectClearOfBar(tester, allow);
+      expect(
+        find.descendant(of: openCamera, matching: find.byType(ChromeInk)),
+        findsOneWidget,
+      );
+      expect(
+        find.byKey(const ValueKey('attach-gallery-camera-tile')),
+        findsNothing,
+      );
+      expect(tester.getSize(allow).height, closeTo(52, 1.5));
+      expect(
+        tester.getRect(openCamera).top,
+        greaterThan(tester.getRect(allow).bottom),
+      );
+      expectClearOfBar(tester, openCamera);
       await tester.tap(allow);
       await tester.pumpAndSettle();
       expect(denied.requestAccessCalls, 0);
@@ -567,7 +577,9 @@ void main() {
       final raised = rig.top;
       expect(raised, lessThan(rest - 20));
 
-      // Up at the sheet's own top edge: the sheet stays.
+      // Up at the sheet's own top edge: the sheet stays, once its bar has
+      // come in or gone.
+      await tester.pump(const Duration(milliseconds: 400));
       await gesture.moveTo(Offset(200, raised + 4));
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 16));
@@ -2689,7 +2701,10 @@ void main() {
 
       final outcome = await send(tester, rig);
 
-      expect(outcome.origins, {idOf(1): rects[0], idOf(4): rects[1]});
+      expect(outcome.origins.keys, [idOf(1), idOf(4)]);
+      for (final (i, rect) in outcome.origins.values.indexed) {
+        expect(rect, rectMoreOrLessEquals(rects[i]));
+      }
     });
 
     testWidgets('a picture drawn smaller while picked hands the smaller '

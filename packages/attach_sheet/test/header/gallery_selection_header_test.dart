@@ -238,9 +238,9 @@ void main() {
     // Across it: the band fills with the pinned bar, on its time.
     sheet.jumpTop(24 + 40);
     await tester.pump();
-    await tester.pump(const Duration(milliseconds: 90));
+    await tester.pump(const Duration(milliseconds: 40));
     expect(tester.getSize(band).height, inExclusiveRange(4, 20));
-    await tester.pump(const Duration(milliseconds: 120));
+    await tester.pump(const Duration(milliseconds: 350));
     expect(tester.getSize(band).height, closeTo(24, 0.5));
   });
 

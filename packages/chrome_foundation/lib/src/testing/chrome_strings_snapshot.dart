@@ -234,7 +234,6 @@ abstract final class ChromeStringsSnapshot {
       'attach.libraryVideo': attach.libraryVideo,
       'attach.libraryOpen': attach.libraryOpen,
       'attach.librarySelect': attach.librarySelect,
-      'attach.libraryGif': attach.libraryGif,
       'attach.libraryNoAccess': attach.libraryNoAccess,
       'attach.libraryAllowAccess': attach.libraryAllowAccess,
       'attach.libraryEmpty': attach.libraryEmpty,

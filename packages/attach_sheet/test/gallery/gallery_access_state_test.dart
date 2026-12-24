@@ -281,15 +281,15 @@ void main() {
     }
   }
 
-  for (final (name, policy, button) in [
-    ('Android', const AttachSheetPolicy.android(), camera),
-    ('iOS', const AttachSheetPolicy.ios(), tile),
+  for (final (name, policy) in [
+    ('Android', const AttachSheetPolicy.android()),
+    ('iOS', const AttachSheetPolicy.ios()),
   ]) {
     testWidgets('$name: a burst on the camera of the denied state opens it '
         'once', (tester) async {
       await open(tester, place: _Place.page, policy: policy);
       for (var i = 0; i < 5; i++) {
-        await tester.tap(button);
+        await tester.tap(camera);
         await tester.pump(const Duration(milliseconds: 20));
       }
       await tester.pumpAndSettle();

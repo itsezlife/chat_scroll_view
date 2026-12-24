@@ -24,6 +24,7 @@ import 'package:attach_sheet/src/panel/attach_interaction.dart';
 import 'package:attach_sheet/src/panel/attach_panel.dart';
 import 'package:attach_sheet/src/panel/attach_send_controller.dart';
 import 'package:attach_sheet/src/panel/attach_send_origins.dart';
+import 'package:attach_sheet/src/policy/attach_gallery_style.dart';
 import 'package:attach_sheet/src/sheet/attach_sheet.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -296,6 +297,7 @@ class _GalleryViewState extends State<GalleryView> {
   ScrollController? _$ownController;
 
   AttachSelection get _selection => widget.panel.selection;
+  AttachGalleryStyle get _look => widget.panel.policy.galleryStyle;
 
   // Whether the host lets media in at all; the chat's rights are drawn
   // apart (the denied page, items not selectable), so they do not hide the
@@ -557,7 +559,13 @@ class _GalleryViewState extends State<GalleryView> {
       outputDirectory: camera.outputDirectory,
       kinds: kinds,
       cache: camera.cache,
-      from: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+      from: switch (box) {
+        final box? => MatrixUtils.transformRect(
+          box.getTransformTo(null),
+          Offset.zero & box.size,
+        ),
+        null => null,
+      },
       // The platform's surface: Android's shutter, or iOS's modes, lenses
       // and results strip.
       policy: policy,
@@ -675,20 +683,52 @@ class _GalleryViewState extends State<GalleryView> {
     if (session == null) {
       return KeyedSubtree(key: _$slot, child: const _CameraPlaceholder());
     }
-    return ValueListenableBuilder<CameraSlotSignals>(
+    return ListenableBuilder(
       key: _$slot,
-      valueListenable: signals,
-      builder: (context, value, _) => CameraSlotPreview(
-        session: session,
-        paused: value.shouldPause,
-        // Stands under the picture until there is one, denied too.
-        placeholder: const _CameraPlaceholder(),
-        // Reported while the preview builds: mark the camera denied after
-        // the frame.
-        onUnavailable: (_) => WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && !_cameraDenied) setState(() => _cameraDenied = true);
-        }),
-      ),
+      listenable: Listenable.merge([signals, session.value]),
+      builder: (context, _) =>
+          _livePreview(context, session, paused: signals.value.shouldPause),
+    );
+  }
+
+  // The camera's picture under its icon, which stands in the corner once
+  // the camera runs.
+  Widget _livePreview(
+    BuildContext context,
+    CameraSession session, {
+    required bool paused,
+  }) {
+    final icon = _look.cameraIcon;
+    final live = session.value.value.isAvailable;
+    final preview = CameraSlotPreview(
+      session: session,
+      paused: paused,
+      // Stands under the picture until there is one, denied too.
+      placeholder: _CameraPlaceholder(icon: !live),
+      // Reported while the preview builds: mark the camera denied after
+      // the frame.
+      onUnavailable: (_) => WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted && !_cameraDenied) setState(() => _cameraDenied = true);
+      }),
+    );
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        preview,
+        if (live)
+          PositionedDirectional(
+            key: const ValueKey('attach-gallery-camera-icon'),
+            top: icon.top,
+            end: icon.end,
+            child: IgnorePointer(
+              child: ChromeIcon(
+                ChromeIconId.camera,
+                size: icon.size,
+                color: const Color(0xFFFFFFFF),
+              ),
+            ),
+          ),
+      ],
     );
   }
 
@@ -801,11 +841,11 @@ class _GalleryViewState extends State<GalleryView> {
     }
   }
 
-  static LibraryGridTokens _tokens(BuildContext context) =>
-      AttachLibrarySkin.tokensOf(
-        context,
-        background: ChromeThemeScope.attachOf(context).background,
-      );
+  LibraryGridTokens _tokens(BuildContext context) => AttachLibrarySkin.tokensOf(
+    context,
+    background: ChromeThemeScope.attachOf(context).background,
+    style: _look,
+  );
 
   // The preview's own scroll controller, sharing the sheet's drag: the
   // grid keeps the page's while it stays mounted under the preview.
@@ -917,12 +957,16 @@ class _GalleryViewState extends State<GalleryView> {
   // The part of the grid the pinned bar covers at the sheet's top: the
   // bar's height less where the grid starts there (the sheet's bleed and
   // the band over the grid, whose growth goes upward).
-  double get _pinnedOverGrid {
+  double _pinnedOverGrid(BuildContext context) {
     if (widget.pinnedItems == null) return 0;
+    final size = MediaQuery.sizeOf(context);
     final policy = widget.panel.policy;
     final style = policy.selectionHeader;
     final band = _ownsHeader ? style.band : 0.0;
-    return math.max(0, style.pinnedBarHeight - (policy.topBleed + band));
+    return math.max(
+      0,
+      policy.pinnedBarHeight(size) - (policy.topBleed(size) + band),
+    );
   }
 
   // Whether the header is the view's own, over the grid and the preview
@@ -1042,7 +1086,7 @@ class _GalleryViewState extends State<GalleryView> {
       albumMenu: AttachMenu.presentAlbums,
       albumChoice: _ownsHeader ? _albums : null,
       press: AttachFileSkin.press,
-      bannerBuilder: (_, banner) => GalleryBanner(banner: banner),
+      bannerBuilder: (_, banner) => GalleryBanner(banner: banner, style: _look),
       players: widget.players,
       // A checked photo shows HD while the send options are high quality.
       highQuality: widget.panel.options.value.highQuality,
@@ -1080,7 +1124,7 @@ class _GalleryViewState extends State<GalleryView> {
         controller: controller,
         lookup: _$lookup,
         policy: widget.panel.policy,
-        topInset: _pinnedOverGrid,
+        topInset: _pinnedOverGrid(context),
         child: grid,
       ),
       headerBuilder: _header,
@@ -1089,6 +1133,7 @@ class _GalleryViewState extends State<GalleryView> {
       statusBuilder: (context, status) => GalleryStatusView(
         status: status,
         grid: widget.panel.policy.libraryGrid,
+        style: _look,
         controller: controller,
         onCapture: camera == null || _kinds == null
             ? null
@@ -1097,7 +1142,7 @@ class _GalleryViewState extends State<GalleryView> {
       ),
       // The bar pinned over the grid's top covers the viewer's flight as it
       // covers the cells (the bars over its bottom come as its padding).
-      chromeOverGrid: EdgeInsets.only(top: _pinnedOverGrid),
+      chromeOverGrid: EdgeInsets.only(top: _pinnedOverGrid(context)),
       active: active,
     );
     return switch (widget.active) {
@@ -1113,7 +1158,10 @@ class _GalleryViewState extends State<GalleryView> {
 /// The camera cell without a picture of the camera: no session yet, or the
 /// camera denied. A tap on the cell still leads to the system camera.
 class _CameraPlaceholder extends StatelessWidget {
-  const _CameraPlaceholder();
+  const _CameraPlaceholder({this.icon = true});
+
+  /// Whether the camera's icon stands in the middle.
+  final bool icon;
 
   @override
   Widget build(BuildContext context) {
@@ -1121,13 +1169,15 @@ class _CameraPlaceholder extends StatelessWidget {
     return ColoredBox(
       key: const ValueKey('attach-gallery-camera-placeholder'),
       color: palette.surfaceDim,
-      child: Center(
-        child: ChromeIcon(
-          ChromeIconId.camera,
-          size: GalleryAccessState.cameraIconSize,
-          color: palette.onSurfaceMuted,
-        ),
-      ),
+      child: icon
+          ? Center(
+              child: ChromeIcon(
+                ChromeIconId.camera,
+                size: GalleryAccessState.cameraIconSize,
+                color: palette.onSurfaceMuted,
+              ),
+            )
+          : null,
     );
   }
 }

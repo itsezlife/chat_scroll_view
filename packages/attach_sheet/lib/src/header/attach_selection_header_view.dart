@@ -429,14 +429,18 @@ class AttachPinnedBar extends StatelessWidget {
   /// The bar over [items].
   const AttachPinnedBar({
     required this.style,
+    required this.height,
     required this.onClose,
     this.items,
     this.itemsLead = false,
     super.key,
   });
 
-  /// The header style: whether the close button leads, the bar's height.
+  /// The header style: whether the close button leads.
   final AttachSelectionHeaderStyle style;
+
+  /// The bar's height (the policy's `pinnedBarHeight`).
+  final double height;
 
   /// A tap on the close button.
   final VoidCallback onClose;
@@ -454,7 +458,7 @@ class AttachPinnedBar extends StatelessWidget {
     final strings = ChromeStringsScope.attachOf(context);
     final rtl = Directionality.of(context) == TextDirection.rtl;
     return SizedBox(
-      height: style.pinnedBarHeight,
+      height: height,
       child: Row(
         children: [
           if (style.closeInPinnedBar && !itemsLead)
@@ -469,7 +473,7 @@ class AttachPinnedBar extends StatelessWidget {
                 onTap: onClose,
                 child: SizedBox(
                   width: 54,
-                  height: style.pinnedBarHeight,
+                  height: height,
                   // The back arrow points the way back: to the right in a
                   // right-to-left layout.
                   child: Transform.flip(

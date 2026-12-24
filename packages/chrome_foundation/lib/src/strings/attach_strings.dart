@@ -41,7 +41,6 @@ final class AttachStrings {
     required this.libraryVideo,
     required this.libraryOpen,
     required this.librarySelect,
-    required this.libraryGif,
     required this.libraryNoAccess,
     required this.libraryAllowAccess,
     required this.libraryEmpty,
@@ -207,9 +206,6 @@ final class AttachStrings {
 
   /// The spoken action that selects a cell.
   final String librarySelect;
-
-  /// The badge of a GIF cell.
-  final String libraryGif;
 
   /// The Gallery page without access to the library.
   final String libraryNoAccess;

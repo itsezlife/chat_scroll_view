@@ -24,6 +24,9 @@ class AttachStateView extends StatelessWidget {
     required this.content,
     this.centred = true,
     this.picture,
+    this.pictureExtent = 110,
+    this.pictureGap = 16,
+    this.extent,
     this.leading,
     this.tile,
     this.padding = const EdgeInsets.all(24),
@@ -43,6 +46,16 @@ class AttachStateView extends StatelessWidget {
   /// passes over it.
   final Widget? picture;
 
+  /// The picture's side where there is room; 0 for none.
+  final double pictureExtent;
+
+  /// The room between the picture and the content.
+  final double pictureGap;
+
+  /// The most of the page a [centred] content is centred in, from its top;
+  /// null for all the sheet at rest shows.
+  final double? extent;
+
   /// First in the page, from side to side (a banner).
   final Widget? leading;
 
@@ -56,14 +69,8 @@ class AttachStateView extends StatelessWidget {
   /// The page's scroll controller.
   final ScrollController? controller;
 
-  /// The picture's side where there is room.
-  static const double pictureExtent = 110;
-
   /// The smallest a picture is shown.
   static const double pictureLeast = 48;
-
-  /// The room between the picture and the content.
-  static const double pictureGap = 16;
 
   /// The room under the tile.
   static const double tileGap = 24;
@@ -89,6 +96,9 @@ class AttachStateView extends StatelessWidget {
           child: _StateLayout(
             room: math.max(0, viewport.maxHeight - hidden - bar),
             centred: centred,
+            pictureExtent: pictureExtent,
+            pictureGap: pictureGap,
+            extent: extent,
             padding: padding,
             textDirection: Directionality.of(context),
             leading: leading,
@@ -112,6 +122,9 @@ class _StateLayout
   const _StateLayout({
     required this.room,
     required this.centred,
+    required this.pictureExtent,
+    required this.pictureGap,
+    required this.extent,
     required this.padding,
     required this.textDirection,
     required this.content,
@@ -122,6 +135,9 @@ class _StateLayout
 
   final double room;
   final bool centred;
+  final double pictureExtent;
+  final double pictureGap;
+  final double? extent;
   final EdgeInsets padding;
   final TextDirection textDirection;
   final Widget? leading;
@@ -145,6 +161,9 @@ class _StateLayout
       _RenderStateLayout(
         room: room,
         centred: centred,
+        pictureExtent: pictureExtent,
+        pictureGap: pictureGap,
+        extent: extent,
         padding: padding,
         textDirection: textDirection,
       );
@@ -156,6 +175,9 @@ class _StateLayout
   ) => renderObject
     ..room = room
     ..centred = centred
+    ..pictureExtent = pictureExtent
+    ..pictureGap = pictureGap
+    ..extent = extent
     ..padding = padding
     ..textDirection = textDirection;
 }
@@ -168,10 +190,16 @@ class _RenderStateLayout extends RenderBox
   _RenderStateLayout({
     required double room,
     required bool centred,
+    required double pictureExtent,
+    required double pictureGap,
+    required double? extent,
     required EdgeInsets padding,
     required TextDirection textDirection,
   }) : _room = room,
        _centred = centred,
+       _pictureExtent = pictureExtent,
+       _pictureGap = pictureGap,
+       _extent = extent,
        _padding = padding,
        _textDirection = textDirection;
 
@@ -186,6 +214,27 @@ class _RenderStateLayout extends RenderBox
   set centred(bool value) {
     if (value == _centred) return;
     _centred = value;
+    markNeedsLayout();
+  }
+
+  double _pictureExtent;
+  set pictureExtent(double value) {
+    if (value == _pictureExtent) return;
+    _pictureExtent = value;
+    markNeedsLayout();
+  }
+
+  double _pictureGap;
+  set pictureGap(double value) {
+    if (value == _pictureGap) return;
+    _pictureGap = value;
+    markNeedsLayout();
+  }
+
+  double? _extent;
+  set extent(double? value) {
+    if (value == _extent) return;
+    _extent = value;
     markNeedsLayout();
   }
 
@@ -246,10 +295,7 @@ class _RenderStateLayout extends RenderBox
       _room - y - _padding.bottom - content.size.height,
     );
     final picture = childForSlot(_StateSlot.picture);
-    final side = math.min(
-      AttachStateView.pictureExtent,
-      free - AttachStateView.pictureGap,
-    );
+    final side = math.min(_pictureExtent, free - _pictureGap);
     _showsPicture = picture != null && side >= AttachStateView.pictureLeast;
     // One that is not shown keeps a size it can be built at.
     picture?.layout(
@@ -257,11 +303,16 @@ class _RenderStateLayout extends RenderBox
         Size.square(math.max(side, AttachStateView.pictureLeast)),
       ),
     );
-    if (_showsPicture) free -= side + AttachStateView.pictureGap;
-    if (_centred) y += free / 2;
+    if (_showsPicture) free -= side + _pictureGap;
+    // Centred in the room, or in no more than so much of it.
+    final beyond = switch (_extent) {
+      final extent? => math.max<double>(0, _room - extent),
+      null => 0.0,
+    };
+    if (_centred) y += math.max(0, free - beyond) / 2;
     if (picture != null && _showsPicture) {
       place(picture, (width - side) / 2, y);
-      y += side + AttachStateView.pictureGap;
+      y += side + _pictureGap;
     }
     place(
       content,

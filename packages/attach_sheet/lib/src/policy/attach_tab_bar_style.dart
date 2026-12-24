@@ -24,6 +24,8 @@ final class AttachTabBarStyle {
     this.hideDrop = 0,
     this.pinnedDrop,
     this.hideScale = 1,
+    this.hideShift = 0,
+    this.moveMotion,
     this.popIn,
     this.edgeFade = 0,
     this.scrollClearance = 0,
@@ -70,6 +72,14 @@ final class AttachTabBarStyle {
   /// The scale it shrinks to as it leaves.
   final double hideScale;
 
+  /// How far toward the start it moves as it leaves.
+  final double hideShift;
+
+  /// How the bar drops, shrinks and shifts as it leaves for the selection
+  /// and comes back, where that is not at one with its fade; null for at
+  /// one.
+  final MotionSpec? moveMotion;
+
   /// Whether a tab whose page lacks a permission shows a badge, and a tap
   /// on it asks for the permission instead of switching.
   final bool permissionBadges;
@@ -114,6 +124,8 @@ final class AttachTabBarStyle {
     double? hideDrop,
     double? pinnedDrop,
     double? hideScale,
+    double? hideShift,
+    MotionSpec? moveMotion,
     bool? permissionBadges,
     AttachTabPopIn? popIn,
     double? edgeFade,
@@ -135,6 +147,8 @@ final class AttachTabBarStyle {
     hideDrop: hideDrop ?? this.hideDrop,
     pinnedDrop: pinnedDrop ?? this.pinnedDrop,
     hideScale: hideScale ?? this.hideScale,
+    hideShift: hideShift ?? this.hideShift,
+    moveMotion: moveMotion ?? this.moveMotion,
     permissionBadges: permissionBadges ?? this.permissionBadges,
     popIn: popIn ?? this.popIn,
     edgeFade: edgeFade ?? this.edgeFade,

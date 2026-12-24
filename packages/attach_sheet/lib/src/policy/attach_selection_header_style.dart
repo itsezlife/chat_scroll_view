@@ -36,7 +36,6 @@ final class AttachSelectionHeaderStyle {
     required this.previewSwitch,
     required this.previewSlide,
     required this.switcherFade,
-    required this.pinnedBarHeight,
   });
 
   /// The header of the reference's Android sheet:
@@ -67,7 +66,6 @@ final class AttachSelectionHeaderStyle {
       Duration(milliseconds: 150),
       Cubic(0.42, 0, 0.58, 1),
     ),
-    pinnedBarHeight: 56,
   );
 
   /// A header that always carries the album switcher, with the send
@@ -87,7 +85,6 @@ final class AttachSelectionHeaderStyle {
         previewSwitch: null,
         previewSlide: 0,
         switcherFade: MotionSpec(Duration(milliseconds: 150), Curves.easeInOut),
-        pinnedBarHeight: 0,
       );
 
   static const SpringDescription _criticalSpring = SpringDescription(
@@ -141,9 +138,6 @@ final class AttachSelectionHeaderStyle {
   /// The pinned album switcher's fade while the preview shows.
   final MotionSpec switcherFade;
 
-  /// The pinned bar's height, under the status bar.
-  final double pinnedBarHeight;
-
   /// Whether a tap on [entry] opens the preview.
   bool opensFrom(AttachPreviewEntry entry) =>
       previewEnabled && previewEntries.contains(entry);
@@ -163,7 +157,6 @@ final class AttachSelectionHeaderStyle {
     bool clearPreviewSwitch = false,
     double? previewSlide,
     MotionSpec? switcherFade,
-    double? pinnedBarHeight,
   }) => AttachSelectionHeaderStyle(
     previewEnabled: previewEnabled ?? this.previewEnabled,
     previewFrom: previewFrom ?? this.previewFrom,
@@ -179,7 +172,6 @@ final class AttachSelectionHeaderStyle {
         : previewSwitch ?? this.previewSwitch,
     previewSlide: previewSlide ?? this.previewSlide,
     switcherFade: switcherFade ?? this.switcherFade,
-    pinnedBarHeight: pinnedBarHeight ?? this.pinnedBarHeight,
   );
 }
 

@@ -305,6 +305,7 @@ class _AttachSheetState extends State<AttachSheet>
   // The highest the edge goes: the expanded top less the policy's bleed.
   double _floorTop = 0;
   Rect? _card;
+  AttachSheetFloat? _float;
   // The keyboard the sheet answers to: a keyboard raised inside it (a
   // focused field), not the host's.
   double _keyboard = 0;
@@ -884,7 +885,7 @@ class _AttachSheetState extends State<AttachSheet>
     if (fade == null || !_opened || _closing) return;
     // Crossing the policy's line (or reaching the top without one) turns
     // the pinned bar on, and leaving it off, either way at once.
-    final within = _policy.pinnedWithin;
+    final within = _policy.pinnedWithin(_size);
     final pinnedNow = within == null
         ? isExpanded
         : _$top.value - _floorTop <= within + 0.5;
@@ -892,13 +893,9 @@ class _AttachSheetState extends State<AttachSheet>
     if (_headerTarget == target) return;
     _headerTarget = target;
     final spec = fade.withSpeed(_speed);
-    // The whole fade takes the spec's time; a part of it, its share.
-    final share = (target - _$header.value).abs();
-    _$header.animateTo(
-      target,
-      duration: spec.duration * share,
-      curve: spec.curve,
-    );
+    // The spec's time whatever is left of the way: a turned fade eases out
+    // as a whole one does.
+    _$header.animateTo(target, duration: spec.duration, curve: spec.curve);
   }
 
   double _headerTarget = 0;
@@ -934,11 +931,14 @@ class _AttachSheetState extends State<AttachSheet>
     _barStill = false;
     if (_$discardPending) return 0;
     _$sheetMoved = true;
-    final next = _$top.value + delta;
+    // The page's own pixels are as large as the sheet is drawn; the top
+    // moves by the finger's.
+    final scale = _floatAt(_$top.value)?.scale ?? 1;
+    final next = _$top.value + delta * scale;
     if (delta < 0) {
       final clamped = math.max(next, _expandedTop);
       _$top.value = clamped;
-      return next - clamped;
+      return (next - clamped) / scale;
     }
     _$top.value = next;
     final threshold = _policy.discardPanThreshold;
@@ -1071,7 +1071,7 @@ class _AttachSheetState extends State<AttachSheet>
   }
 
   Future<void> _snap() async {
-    final zone = _policy.pinSnapZone;
+    final zone = _policy.pinSnapZone(_size);
     final above = _$top.value - _expandedTop;
     // From the edge as the content puts it (a page header's growth over
     // the top counted), to the edge's highest.
@@ -1109,6 +1109,7 @@ class _AttachSheetState extends State<AttachSheet>
         widget.opening.anchor ??
         Rect.fromLTWH(_size.width / 2, _size.height, 0, 0);
     _card = _policy.cardFor(_size, padding, anchor: anchor);
+    _float = _policy.floatFor(_size, padding);
     final card = _card;
     if (card != null) {
       _collapsedTop = card.top;
@@ -1120,10 +1121,13 @@ class _AttachSheetState extends State<AttachSheet>
           ? Size(_size.width, _size.height - keyboard)
           : _size;
       _collapsedTop = _$restTop ?? _policy.collapsedTop(over, padding);
-      _floorTop = math.min(_policy.expandedTop(padding), _collapsedTop);
+      _floorTop = math.min(_policy.expandedTop(_size, padding), _collapsedTop);
       // Docked below the edge's highest by the bleed: the content starts
       // there, the edge bleeds up over the last of the way.
-      _expandedTop = math.min(_floorTop + _policy.topBleed, _collapsedTop);
+      _expandedTop = math.min(
+        _floorTop + _policy.topBleed(_size),
+        _collapsedTop,
+      );
       if (_policy.restRisesWithKeyboard) _followRest();
     }
     if (!_opened) {
@@ -1264,11 +1268,14 @@ class _AttachSheetState extends State<AttachSheet>
       final pinned = _$header.value;
       final (:contentTop, :top) = _edge(extension.value, pinned);
       final inset = contentTop - top;
+      // At rest the sheet may stand off the screen's edges.
+      final float = _floatAt(top);
+      final edge = top + (float?.topOffset ?? 0);
       final target = Rect.fromLTWH(
         0,
-        top,
+        edge,
         _size.width,
-        math.max(0, _size.height - top),
+        math.max(0, _size.height - edge),
       );
       final rect = _morphed(target);
       // The content is laid out once at the sheet's full height and the
@@ -1282,76 +1289,79 @@ class _AttachSheetState extends State<AttachSheet>
         0,
         _size.height - _expandedTop + (_shownTop - contentTop),
       );
-      final band = _bandAt(top, _$header.value);
-      final corner = _morphedRadius(
-        (squares ? radius * (1 - pinned) : radius) * band.radiusShare,
-      );
+      final corner = _morphedRadius(squares ? radius * (1 - pinned) : radius);
       // Growing out of the button the sheet is round at every corner;
       // at rest only its top corners are.
       final radii = _morphing
           ? BorderRadius.circular(corner)
-          : BorderRadius.vertical(top: Radius.circular(corner));
+          : BorderRadius.vertical(
+              top: Radius.circular(corner),
+              bottom: Radius.circular(float?.bottomRadius ?? 0),
+            );
       return Positioned.fromRect(
         key: const ValueKey('attach-sheet'),
         rect: rect,
-        child: ClipRRect(
-          borderRadius: radii,
-          child: ColoredBox(
-            color: tokens.background,
-            child: Stack(
-              children: [
-                // The sheet starts below the status bar: its content
-                // takes no top inset. While it morphs the content keeps
-                // the sheet's size and fades in.
-                Positioned.fill(
-                  top: inset,
-                  bottom: -inset,
-                  child: Opacity(
-                    opacity: _contentOpacity,
-                    child: OverflowBox(
-                      alignment: Alignment.topCenter,
-                      minWidth: target.width,
-                      maxWidth: target.width,
-                      minHeight: contentHeight,
-                      maxHeight: contentHeight,
-                      child: _ContentInsets(
-                        barExtent: widget.bottomBar == null
-                            ? null
-                            : _$barExtent,
-                        barHoldsKeyboard: widget.bottomBarHoldsKeyboard,
-                        child: content!,
+        child: Transform.scale(
+          scale: float?.scale ?? 1,
+          child: ClipRRect(
+            borderRadius: radii,
+            child: ColoredBox(
+              color: tokens.background,
+              child: Stack(
+                children: [
+                  // The sheet starts below the status bar: its content
+                  // takes no top inset. While it morphs the content keeps
+                  // the sheet's size and fades in.
+                  Positioned.fill(
+                    top: inset,
+                    bottom: -inset,
+                    child: Opacity(
+                      opacity: _contentOpacity,
+                      child: OverflowBox(
+                        alignment: Alignment.topCenter,
+                        minWidth: target.width,
+                        maxWidth: target.width,
+                        minHeight: contentHeight,
+                        maxHeight: contentHeight,
+                        child: _ContentInsets(
+                          barExtent: widget.bottomBar == null
+                              ? null
+                              : _$barExtent,
+                          barHoldsKeyboard: widget.bottomBarHoldsKeyboard,
+                          child: content!,
+                        ),
                       ),
                     ),
                   ),
-                ),
-                if (grabber != null)
-                  Positioned(
-                    top: grabber.top,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      child: Center(
-                        child: Opacity(
-                          opacity:
-                              (grabber.fadesWithHeader ? 1 - pinned : 1) *
-                              (1 - cover.value).clamp(0.0, 1.0),
-                          child: Container(
-                            key: const ValueKey('attach-sheet-grabber'),
-                            width: grabber.size.width,
-                            height: grabber.size.height,
-                            decoration: BoxDecoration(
-                              color: tokens.grabber,
-                              borderRadius: BorderRadius.circular(
-                                grabber.size.height / 2,
+                  if (grabber != null)
+                    Positioned(
+                      top: grabber.top,
+                      left: 0,
+                      right: 0,
+                      child: IgnorePointer(
+                        child: Center(
+                          child: Opacity(
+                            opacity:
+                                (grabber.fadesWithHeader ? 1 - pinned : 1) *
+                                (1 - cover.value).clamp(0.0, 1.0),
+                            child: Container(
+                              key: const ValueKey('attach-sheet-grabber'),
+                              width: grabber.size.width,
+                              height: grabber.size.height,
+                              decoration: BoxDecoration(
+                                color: tokens.grabber,
+                                borderRadius: BorderRadius.circular(
+                                  grabber.size.height / 2,
+                                ),
                               ),
                             ),
                           ),
                         ),
                       ),
                     ),
-                  ),
-                if (header != null) _headerLayer(header, tokens),
-              ],
+                  if (header != null) _headerLayer(header, tokens),
+                ],
+              ),
             ),
           ),
         ),
@@ -1378,24 +1388,11 @@ class _AttachSheetState extends State<AttachSheet>
     );
   }
 
-  /// The background over the status bar band at a sheet top of [top], as
-  /// the pack sheet's frame draws it: within two status bars of the screen's
-  /// top the background grows up by the distance in, at most a status bar,
-  /// and the corners square twice as fast, so at its top the sheet meets the
-  /// screen's top edge square.
-  ({double top, double radiusShare}) _bandAt(double top, double pinned) {
-    final bar = _statusBar;
-    // Where the edge runs up with the pinned bar (a bleed), the status bar
-    // band fills with it too, on its time, not by the distance in.
-    if (!_morphing && _expandedTop > _floorTop) {
-      return (top: top - bar * pinned, radiusShare: 1);
-    }
-    if (_morphing || bar <= 0 || top >= 2 * bar) {
-      return (top: top, radiusShare: 1);
-    }
-    final diff = math.min(bar, 2 * bar - top);
-    return (top: top - diff, radiusShare: 1 - math.min(1, diff * 2 / bar));
-  }
+  /// The top of the background over the status bar band at a sheet top of
+  /// [top]: where the edge runs up with the pinned bar (a bleed), the band
+  /// fills with it, on its time; elsewhere the sheet stands under the band.
+  double _bandAt(double top, double pinned) =>
+      !_morphing && _expandedTop > _floorTop ? top - _statusBar * pinned : top;
 
   /// The content's top and the edge drawn, for a header's growth [grown]
   /// and the pinned bar's presence [pinned].
@@ -1417,6 +1414,17 @@ class _AttachSheetState extends State<AttachSheet>
     return (contentTop: contentTop, top: top);
   }
 
+  // How the sheet at [top] stands off the screen's edges; null for a sheet
+  // from side to side.
+  ({double scale, double topOffset, double bottomRadius})? _floatAt(
+    double top,
+  ) => _float?.at(
+    top: top,
+    expandedTop: _expandedTop,
+    collapsedTop: _collapsedTop,
+    width: _size.width,
+  );
+
   Widget _bandLayer(AttachTokens tokens) =>
       ValueListenableBuilder<ValueListenable<double>?>(
         valueListenable: _$extension,
@@ -1436,8 +1444,8 @@ class _AttachSheetState extends State<AttachSheet>
         key: const ValueKey('attach-sheet-band'),
         left: 0,
         right: 0,
-        top: band.top,
-        height: math.max(0, top - band.top),
+        top: band,
+        height: math.max(0, top - band),
         child: IgnorePointer(child: ColoredBox(color: tokens.background)),
       );
     },
