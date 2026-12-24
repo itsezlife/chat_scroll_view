@@ -38,7 +38,8 @@ final class ChatMessageMenuPlacement {
   ///   ([ChatMessageMenuStripLayout.cardInsets] of [stripLayout] beside it). Outgoing vs
   ///   incoming does not change X.
   /// - **Y:** start at tap Y; if the stack is taller than 240dp, shift up by
-  ///   `240 - (height + 48)`; then clamp into the overlay.
+  ///   `240 - (height + 48)` and the [cardShadowInset] under the card; then
+  ///   clamp into the overlay.
   factory ChatMessageMenuPlacement.compute({
     required Size screenSize,
     required double keyboardHeight,
@@ -81,12 +82,14 @@ final class ChatMessageMenuPlacement {
     );
 
     final minY = safePadding.top + 24;
-    final clampHeight = menuSize.height + clampHeightPad;
+    final budget = menuSize.height + clampHeightPad;
+    // The card's own room is under it.
+    final clampHeight = budget + cardShadowInset;
     final maxY = math.max(minY, bottom - clampHeight - 8);
     final yNudged = tap.dy + tallThreshold - clampHeight;
 
     var menuY = tap.dy;
-    if (clampHeight > tallThreshold) {
+    if (budget > tallThreshold) {
       menuY = yNudged;
     }
 

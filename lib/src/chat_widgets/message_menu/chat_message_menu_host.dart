@@ -17,6 +17,7 @@ import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_pre_ime_back.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/overlay_back_button_listener.dart';
 import 'package:content_model/content_model.dart' show Reaction;
+import 'package:flutter/foundation.dart' show ValueListenable, clampDouble;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -81,6 +82,9 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
   /// How much a pull has the strip grown over what is under it.
   final ValueNotifier<double> _stripGrown = ValueNotifier(0);
 
+  /// How opaque the menu is under a phone's full picker.
+  final ValueNotifier<double> _shown = ValueNotifier(1);
+
   /// Runs while the menu stays after a reaction was chosen.
   Timer? _$stay;
 
@@ -119,6 +123,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     _scrim?.dispose();
     _picker?.dispose();
     _stripGrown.dispose();
+    _shown.dispose();
     _pages.dispose();
     super.dispose();
   }
@@ -178,7 +183,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
           ),
         ),
         onHidden: _onPickerHidden,
-      ),
+      )..progress.addListener(_onPickerProgress),
     );
   }
 
@@ -189,6 +194,14 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     final picker = _picker;
     setState(() => _picker = null);
     picker?.dispose();
+    _shown.value = 1;
+  }
+
+  // A pointer's menu stays as it is.
+  void _onPickerProgress() {
+    final picker = _picker;
+    if (picker?.presentation != ChatMessageMenuPresentation.sheet) return;
+    _shown.value = 1 - clampDouble(picker?.progress.value ?? 0, 0, 1);
   }
 
   void _onPressBesidePicker(ChatMessageMenuPicker picker) =>
@@ -357,6 +370,8 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
         Positioned.fill(
           child: _UnderPicker(
             picker: picker,
+            shown: _shown,
+            whole: config.surfaceBuilder == null,
             child: CustomSingleChildLayout(
               delegate: _MenuPlace(
                 origin: placement.menuOrigin,
@@ -463,30 +478,32 @@ class _MenuPlace extends SingleChildLayoutDelegate {
       !identical(oldDelegate.pages, pages);
 }
 
-/// The menu under a full picker: a phone's fades as the picker comes, a
-/// pointer's stays.
+/// The menu under a full picker: as opaque as [shown], the [whole] of it at
+/// once or, with a host's surfaces, each of them by itself.
 class _UnderPicker extends StatelessWidget {
-  const _UnderPicker({required this.picker, required this.child});
+  const _UnderPicker({
+    required this.picker,
+    required this.shown,
+    required this.whole,
+    required this.child,
+  });
 
   final ChatMessageMenuPicker? picker;
+  final ValueListenable<double> shown;
+  final bool whole;
   final Widget child;
 
   @override
   Widget build(BuildContext context) => ExcludeSemantics(
     excluding: picker != null,
-    child: ValueListenableBuilder(
-      valueListenable: switch (picker) {
-        ChatMessageMenuPicker(
-          presentation: ChatMessageMenuPresentation.sheet,
-          :final progress,
-        ) =>
-          progress,
-        _ => const AlwaysStoppedAnimation<double>(0),
-      },
-      child: child,
-      builder: (context, progress, child) =>
-          Opacity(opacity: 1 - progress.clamp(0.0, 1.0), child: child),
-    ),
+    child: whole
+        ? ValueListenableBuilder(
+            valueListenable: shown,
+            child: child,
+            builder: (context, shown, child) =>
+                Opacity(opacity: shown, child: child),
+          )
+        : ChatMessageMenuFade(shown: shown, child: child),
   );
 }
 

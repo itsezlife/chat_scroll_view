@@ -362,6 +362,7 @@ void main() {
       bool Function()? onBack,
       Widget Function(BuildContext context, Widget session)? rootBuilder,
       ChatMessageMenuStripLayout? stripLayout,
+      ChatMessageMenuSurfaceBuilder? surfaceBuilder,
       bool expand = true,
     }) async {
       results = [];
@@ -380,6 +381,7 @@ void main() {
                   reactions: _set,
                   rootBuilder: rootBuilder,
                   stripLayout: stripLayout,
+                  surfaceBuilder: surfaceBuilder,
                   items: const [
                     ChatMessageMenuItem(
                       id: 'edit',
@@ -488,6 +490,47 @@ void main() {
       expect(_emoji(0).hitTestable(), findsNothing);
       expect(find.text('Edit').hitTestable(), findsNothing);
       expect(backs, 1, reason: 'one picker');
+    });
+
+    testWidgets("the menu under a phone's fades as the picker comes, a host's "
+        'surface by itself: nothing over it is let through', (tester) async {
+      double? card;
+      final faded = find.ancestor(
+        of: find.text('Edit'),
+        matching: find.byWidgetPredicate(
+          (widget) => widget is Opacity && widget.opacity < 1,
+        ),
+      );
+      await open(tester);
+      picker!.progress.value = 0.25;
+      await tester.pump();
+      expect(tester.widget<Opacity>(faded).opacity, 0.75);
+
+      await tester.pumpWidget(const SizedBox());
+      await open(
+        tester,
+        surfaceBuilder: (context, surface, child) => ValueListenableBuilder(
+          valueListenable: surface.shown,
+          child: child,
+          builder: (context, shown, child) {
+            if (surface is ChatMessageMenuSurface$Card) card = shown;
+            return child!;
+          },
+        ),
+      );
+      expect(card, 1);
+      for (final (progress, shown) in [(0.25, 0.75), (1.02, 0.0)]) {
+        picker!.progress.value = progress;
+        await tester.pump();
+        expect(card, shown);
+        expect(faded, findsNothing);
+      }
+      picker!
+        ..entered()
+        ..close()
+        ..hidden();
+      await tester.pump();
+      expect(card, 1);
     });
 
     testWidgets('a choice is the result of the menu, with where it was and '

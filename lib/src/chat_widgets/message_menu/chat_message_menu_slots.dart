@@ -110,6 +110,11 @@ typedef ChatMessageMenuBuilder =
 /// which it is and its corner radius. The builder clips [child] to that
 /// shape; its press feedback stays inside it. The card's width rules
 /// (`ChatMessageMenuCard`) still apply around the surface.
+///
+/// The builder fades it too: it draws the surface and [child] as opaque as
+/// [ChatMessageMenuSurface.shown] says, on every frame of it. The menu puts no
+/// opacity over a surface of a host's, since a glass under one loses what is
+/// behind it.
 typedef ChatMessageMenuSurfaceBuilder =
     Widget Function(
       BuildContext context,
@@ -120,35 +125,73 @@ typedef ChatMessageMenuSurfaceBuilder =
 /// Which surface of the menu a [ChatMessageMenuSurfaceBuilder] draws.
 @immutable
 sealed class ChatMessageMenuSurface {
-  const ChatMessageMenuSurface._(this.cornerRadius);
+  const ChatMessageMenuSurface._(this.cornerRadius, this.shown);
 
   /// The action card, of [cornerRadius]
   /// (`ChatMessageMenuThemeData.cardRadius`).
-  const factory ChatMessageMenuSurface.card({required double cornerRadius}) =
-      ChatMessageMenuSurface$Card;
+  const factory ChatMessageMenuSurface.card({
+    required double cornerRadius,
+    ValueListenable<double> shown,
+  }) = ChatMessageMenuSurface$Card;
 
   /// The reaction strip, of [cornerRadius] (half its height unless
   /// `ChatMessageMenuThemeData.reactionsRadius` says otherwise).
   const factory ChatMessageMenuSurface.reactions({
     required double cornerRadius,
+    ValueListenable<double> shown,
   }) = ChatMessageMenuSurface$Reactions;
 
   /// The surface's corner radius.
   final double cornerRadius;
+
+  /// How opaque the surface is with what is in it: 1, less as a full picker
+  /// takes the menu's place.
+  final ValueListenable<double> shown;
+
+  static const ValueListenable<double> _whole = AlwaysStoppedAnimation(1);
 }
 
 /// [ChatMessageMenuSurface.card].
 final class ChatMessageMenuSurface$Card extends ChatMessageMenuSurface {
   /// The card.
-  const ChatMessageMenuSurface$Card({required double cornerRadius})
-    : super._(cornerRadius);
+  const ChatMessageMenuSurface$Card({
+    required double cornerRadius,
+    ValueListenable<double> shown = ChatMessageMenuSurface._whole,
+  }) : super._(cornerRadius, shown);
 }
 
 /// [ChatMessageMenuSurface.reactions].
 final class ChatMessageMenuSurface$Reactions extends ChatMessageMenuSurface {
   /// The strip.
-  const ChatMessageMenuSurface$Reactions({required double cornerRadius})
-    : super._(cornerRadius);
+  const ChatMessageMenuSurface$Reactions({
+    required double cornerRadius,
+    ValueListenable<double> shown = ChatMessageMenuSurface._whole,
+  }) : super._(cornerRadius, shown);
+}
+
+/// How opaque the menu's surfaces are, for the cards of a host's menu builder
+/// as for the menu's own.
+class ChatMessageMenuFade extends InheritedWidget {
+  /// Says [shown] to the surfaces in [child].
+  const ChatMessageMenuFade({
+    required this.shown,
+    required super.child,
+    super.key,
+  });
+
+  /// The opacity, from 0 to 1.
+  final ValueListenable<double> shown;
+
+  /// The opacity of the surfaces around [context]; 1 outside a menu.
+  static ValueListenable<double> of(BuildContext context) =>
+      context
+          .dependOnInheritedWidgetOfExactType<ChatMessageMenuFade>()
+          ?.shown ??
+      ChatMessageMenuSurface._whole;
+
+  @override
+  bool updateShouldNotify(ChatMessageMenuFade oldWidget) =>
+      !identical(oldWidget.shown, shown);
 }
 
 /// Plays the menu's enter and leave on [menu].

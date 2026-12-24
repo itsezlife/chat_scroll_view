@@ -92,7 +92,10 @@ void main() {
       expect(frame.slots.last.left, closeTo(last, 0.01));
       expect(frame.next!.left, closeTo(next, 0.01));
       expect(frame.nextScale, scale);
-      expect(frame.surface, Rect.fromLTRB(0, -grown, 304, 48 + grown));
+      expect(
+        frame.surface,
+        rectMoreOrLessEquals(Rect.fromLTRB(0, -grown, 304, 48 + grown)),
+      );
       expect(frame.radius, 24);
       expect(frame.control.left, 260);
       expect(frame.disc.width, 30);
@@ -107,7 +110,8 @@ void main() {
         expect(pitch, closeTo(pitches.first, 1e-9), reason: 'an even pitch');
       }
       for (final slot in [...frame.slots, frame.next!, frame.control]) {
-        expect(slot.size, const Size(36, 48), reason: 'nothing is squeezed');
+        expect(slot.width, closeTo(36, 1e-9), reason: 'nothing is squeezed');
+        expect(slot.height, 48);
         expect(slot.center.dy, 24, reason: 'one line');
       }
     });
