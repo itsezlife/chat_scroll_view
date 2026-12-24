@@ -75,10 +75,11 @@ final class Capability$Denied extends Capability {
 /// ([DenialReason.unlockable], [DenialReason.other]) are host tags, never
 /// user text: they reach diagnostics.
 ///
-/// Two forms are the packages' own, raised where no host reason exists:
+/// Three forms are the packages' own, raised where no host reason exists:
 /// [noWriteAccess] (a write access that replaces the input row without a
-/// restriction, asked for its panel's text) and [sendPending] (slow mode
-/// holding a send while a message is still sending). They are types, not
+/// restriction, asked for its panel's text), [sendPending] (slow mode
+/// holding a send while a message is still sending) and [notEditable] (a
+/// message whose own state keeps it from being edited). They are types, not
 /// tags, so a host's own `other` tag can never be read as one of them.
 @immutable
 sealed class DenialReason {
@@ -107,9 +108,15 @@ sealed class DenialReason {
   /// holds the next send in slow mode.
   const factory DenialReason.sendPending() = DenialReason$SendPending;
 
+  /// Raised by a package: a sent message may not be edited this way, for its
+  /// own [obstacle] rather than a right of the chat.
+  const factory DenialReason.notEditable(EditObstacle obstacle) =
+      DenialReason$NotEditable;
+
   /// The reason's form for diagnostics events: `everyone`, `restricted`,
   /// `restrictedUntil` (the date left out), `unlockable(kind)`,
-  /// `other(tag)`, `noWriteAccess(form)` or `sendPending`.
+  /// `other(tag)`, `noWriteAccess(form)`, `sendPending` or
+  /// `notEditable(obstacle)`.
   ///
   /// Always fits a field: a host string longer than a field holds is
   /// clipped, so the event that carries it never fails its own check.
@@ -252,4 +259,57 @@ final class DenialReason$SendPending extends DenialReason {
 
   @override
   String toString() => 'sendPending';
+}
+
+/// [DenialReason.notEditable].
+final class DenialReason$NotEditable extends DenialReason {
+  /// The message may not be edited for its own [obstacle].
+  const DenialReason$NotEditable(this.obstacle) : super._();
+
+  /// What keeps it from being edited.
+  final EditObstacle obstacle;
+
+  @override
+  String get diagnosticForm => 'notEditable(${obstacle.name})';
+
+  @override
+  bool operator ==(Object other) =>
+      other is DenialReason$NotEditable && other.obstacle == obstacle;
+
+  @override
+  int get hashCode => Object.hash(DenialReason$NotEditable, obstacle);
+
+  @override
+  String toString() => 'notEditable(${obstacle.name})';
+}
+
+/// What about a message keeps it from being edited
+/// ([DenialReason.notEditable]).
+///
+/// Names are stable: logs filter by them.
+enum EditObstacle {
+  /// The server does not have it: it is sending, or it failed.
+  notSent,
+
+  /// Its content has nothing to edit this way: a sticker's text, a voice
+  /// message's recording, a file in the picture editor.
+  contentFixed,
+
+  /// It was forwarded, or sent through a bot.
+  forwarded,
+
+  /// Someone else sent it.
+  notOwn,
+
+  /// The time in which it could be edited has passed.
+  windowPassed,
+
+  /// The new file's kind does not belong in the message's album.
+  albumKind,
+
+  /// It may not be saved, and the viewer opens no editor on such content.
+  protectedContent,
+
+  /// Its file is not on the device: download it first.
+  notDownloaded,
 }

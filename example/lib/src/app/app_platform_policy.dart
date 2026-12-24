@@ -1,3 +1,5 @@
+import 'package:chat_capabilities/chat_capabilities.dart'
+    show MessageEditPolicy;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart'
     show MediaMenuReach;
@@ -139,6 +141,10 @@ sealed class AppPlatformPolicy {
   /// web's, whatever its width).
   PresencePolicy get presencePolicy;
 
+  /// What may be edited in a sent message: the platform's own preset (a
+  /// browser always the web's, whatever its width or input).
+  MessageEditPolicy get messageEditPolicy;
+
   /// How a chat header's subtitle changes (status, typing, the connection
   /// status): the words at once with the line's width easing on Android,
   /// a desktop and the web; a slide and fade on an iPhone.
@@ -210,6 +216,10 @@ final class AppPlatformPolicy$Mobile extends AppPlatformPolicy {
   @override
   PresencePolicy get presencePolicy =>
       android ? PresencePolicy.android : PresencePolicy.ios;
+
+  @override
+  MessageEditPolicy get messageEditPolicy =>
+      android ? MessageEditPolicy.android : MessageEditPolicy.ios;
 
   @override
   bool get presenceBlurHides => false;
@@ -300,6 +310,10 @@ final class AppPlatformPolicy$Desktop extends AppPlatformPolicy {
   @override
   PresencePolicy get presencePolicy =>
       web ? PresencePolicy.web : PresencePolicy.desktop;
+
+  @override
+  MessageEditPolicy get messageEditPolicy =>
+      web ? MessageEditPolicy.web : MessageEditPolicy.desktop;
 
   @override
   bool get presenceBlurHides => true;
