@@ -200,6 +200,7 @@ final class _Rig {
             ],
             prepared: prepared,
             sources: sources,
+            origins: origins,
           ),
     );
     addTearDown(rig.attach.dispose);

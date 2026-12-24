@@ -466,7 +466,11 @@ final class ChatAttach extends AttachSheetHost {
           bodies: ChatAttachMessages.of(plan),
           prepared: const {},
           sources: {item.id: ?source},
-          origins: [for (final _ in plan.sends) const []],
+          // From the editor, which has no place in the chat to fly from.
+          origins: [
+            for (final send in plan.sends)
+              send is PlannedSend$Text ? const [] : const [null],
+          ],
         );
         return true;
     }
