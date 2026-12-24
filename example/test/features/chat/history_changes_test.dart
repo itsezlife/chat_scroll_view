@@ -19,6 +19,15 @@ void main() {
           editedAt: at,
           removedItems: const {'item:1', 'item:2'},
         ),
+        HistoryChange.revised(
+          editedAt: at,
+          media: const {
+            'item:1': {
+              'key': 'k',
+              'sizes': [1, 2],
+            },
+          },
+        ),
       ];
 
       for (final change in changes) {
@@ -48,6 +57,48 @@ void main() {
         }),
         naming('removedItems'),
       );
+      for (final media in [
+        1,
+        {'item:1': 1},
+      ]) {
+        expect(
+          () =>
+              codec.decode({'kind': 'revised', 'editedAt': 1, 'media': media}),
+          naming('media'),
+        );
+      }
+    });
+
+    test('new media stay over later edits; a removed item is out, and back '
+        'once an edit brings it again', () {
+      const first = {'n': 1};
+      const second = {'n': 2};
+      final changes = HistoryChanges();
+      HistoryChange$Revised after(HistoryChange change) {
+        changes.record(1, change);
+        return changes.all[1]! as HistoryChange$Revised;
+      }
+
+      after(
+        HistoryChange.revised(
+          editedAt: at,
+          media: const {'item:a': first, 'item:b': first},
+        ),
+      );
+      expect(after(HistoryChange.revised(editedAt: at, body: 'x')).media, {
+        'item:a': first,
+        'item:b': first,
+      });
+      final removed = after(
+        HistoryChange.revised(editedAt: at, removedItems: const {'item:a'}),
+      );
+      expect(removed.media, {'item:b': first});
+      expect(removed.removedItems, {'item:a'});
+      final again = after(
+        HistoryChange.revised(editedAt: at, media: const {'item:a': second}),
+      );
+      expect(again.media, {'item:b': first, 'item:a': second});
+      expect(again.removedItems, isEmpty);
     });
 
     test('a delete wins over any edit; a later edit keeps the earlier text '

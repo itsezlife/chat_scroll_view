@@ -100,11 +100,13 @@ final class DemoServerMessage {
   final DateTime? editedAt;
 
   /// This message edited at [at]: its body [body] when given, its media
-  /// without [removedItems].
+  /// without [removedItems], each of [media] in the place of the item of its
+  /// id, or at the end.
   DemoServerMessage edited({
     required DateTime at,
     String? body,
     Set<String> removedItems = const {},
+    Map<String, Map<String, Object?>> media = const {},
   }) => DemoServerMessage(
     id: id,
     sender: sender,
@@ -113,8 +115,9 @@ final class DemoServerMessage {
     extras: extras,
     clientMessageId: clientMessageId,
     media: {
-      for (final MapEntry(:key, :value) in media.entries)
+      for (final MapEntry(:key, :value) in this.media.entries)
         if (!removedItems.contains(key)) key: value,
+      ...media,
     },
     editedAt: at,
   );
@@ -924,21 +927,23 @@ final class DemoChatServer {
   }
 
   /// Edits the message [id] of [chatId]: its text becomes [body] when
-  /// given, and the media items [removedItems] (by their `MediaItemId`
-  /// string form) leave it. A stored message changes in place; one the
+  /// given, the media items [removedItems] (by their `MediaItemId` string
+  /// form) leave it, and each of [media] (by the same form) takes the place
+  /// of the item of its id. The date it was sent stays. A stored message changes in place; one the
   /// server does not store keeps the edit in [historyChanges].
   void editMessage(
     String chatId,
     int id, {
     String? body,
     Set<String> removedItems = const {},
+    Map<String, Map<String, Object?>> media = const {},
   }) {
     final chat = _chat(chatId);
     final at = _serverNow();
     if (chat.rows.containsKey(id)) {
       final edited = chat
           .message(id)
-          .edited(at: at, body: body, removedItems: removedItems);
+          .edited(at: at, body: body, removedItems: removedItems, media: media);
       chat.add(edited);
       _changed(DemoServerChange.edited(chatId, edited));
     } else {
@@ -951,27 +956,34 @@ final class DemoChatServer {
           editedAt: at,
           body: body,
           removedItems: removedItems,
+          media: media,
         ),
       );
     }
     _persist();
   }
 
-  /// Answers a client's edit of message [id] of [chatId] to [body]: true
-  /// once applied ([editMessage]); false when it is refused, which a
+  /// Answers a client's edit of message [id] of [chatId] to [body], and to
+  /// [media] in the places of the items of those ids, together: true once
+  /// applied ([editMessage]); false when it is refused, which a
   /// [DemoServerScript.rejectEdit] armed for the chat makes the next edit.
   /// Applying the same body again changes nothing a client sees, so a
   /// resent edit is applied once in effect.
   ///
   /// Reports `fakeServer` (`rejectEdit`) for a refusal.
-  bool applyEdit(String chatId, int id, {required String body}) {
+  bool applyEdit(
+    String chatId,
+    int id, {
+    required String body,
+    Map<String, Map<String, Object?>> media = const {},
+  }) {
     final chat = _chat(chatId);
     if (chat.armed == DemoServerScript.rejectEdit) {
       chat.armed = null;
       _report(chatId, DemoServerScript.rejectEdit, null);
       return false;
     }
-    editMessage(chatId, id, body: body);
+    editMessage(chatId, id, body: body, media: media);
     return true;
   }
 
