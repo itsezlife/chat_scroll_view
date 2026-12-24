@@ -1,4 +1,4 @@
-/// Whether a path names a file on the device, decided by which file the
+/// Whether a path names a file on the device, and its bytes, decided by which file the
 /// build picks.
 library;
 

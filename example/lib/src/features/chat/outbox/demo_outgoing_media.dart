@@ -6,6 +6,7 @@ import 'package:chat_scroll_view_example/src/common/local_content_source.dart';
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_player/mpx_player.dart';
+import 'package:mpx_ui/mpx_ui.dart' show EditedKeys;
 import 'package:uuid/uuid.dart';
 
 /// Where an outgoing item's picture comes from until the server has it:
@@ -39,6 +40,10 @@ sealed class DemoOutgoingSource {
 
   /// The stable form a payload keeps it in.
   String get encoded;
+
+  /// The rendered file an edited photo is, by its name among the edits'
+  /// files; null for anything else.
+  RecipeAssetId? get editedFile => null;
 }
 
 /// [DemoOutgoingSource.key].
@@ -48,6 +53,9 @@ final class DemoOutgoingSource$Key extends DemoOutgoingSource {
 
   /// The key the picture is fetched under.
   final MediaKey key;
+
+  @override
+  RecipeAssetId? get editedFile => EditedKeys.read(key);
 
   @override
   String get encoded => '${DemoOutgoingSource._keyTag}:${key.encoded}';
@@ -174,6 +182,9 @@ final class DemoOutgoingMedia implements LocalContentSource {
     });
   }
 
+  /// The sources of every item known to this run.
+  Iterable<DemoOutgoingSource> get sources => _$sources.values;
+
   /// A fetcher that serves the outgoing items' pictures from their
   /// sources and hands every other request to [otherwise]. An outgoing key
   /// whose source is not known (an item restored from a journal the
@@ -198,8 +209,13 @@ final class DemoOutgoingMedia implements LocalContentSource {
   Future<void> readPreview(MediaDescriptor descriptor) async {
     final key = descriptor.key;
     final route = _$route;
-    if (route == null || _$thumbnails.containsKey(key)) return;
-    if (_$sources[key] case DemoOutgoingSource$File() || null) return;
+    if (route == null ||
+        _$thumbnails.containsKey(key) ||
+        _$warmed.containsKey(key)) {
+      return;
+    }
+    final source = _$sources[key];
+    if (source case DemoOutgoingSource$File() || null) return;
     try {
       final fetched = await route.fetch(
         FetchRequest(
@@ -209,28 +225,40 @@ final class DemoOutgoingMedia implements LocalContentSource {
           cancellation: CancellationToken(),
         ),
       );
-      final Uint8List? thumbnail;
-      if (fetched case FetchedBytes(:final bytes)) {
-        thumbnail = _$thumbnails.putIfAbsent(key, () => bytes);
-      } else {
-        thumbnail = null;
+      final Uint8List? preview;
+      try {
+        switch (fetched) {
+          case FetchedBytes(:final bytes):
+            final thumbnail = _$thumbnails.putIfAbsent(key, () => bytes);
+            unawaited(_keep(key, thumbnail));
+            preview = thumbnail;
+          // An edited photo has no smaller picture than itself: only its
+          // small preview is held, never the file's bytes.
+          case FetchedFile(:final path) when source.editedFile != null:
+            await _keep(key, await $readLocalFile(path));
+            preview = _$kept[key];
+          case FetchedFile() || FetchedRanged():
+            preview = null;
+        }
+      } finally {
+        fetched.release();
       }
-      fetched.release();
-      if (thumbnail case final bytes?) {
+      if (preview case final bytes?) {
         await Future.wait([
-          _keep(key, bytes),
-          if (_warm case final warm?)
-            warm(
-              _withPreview(
-                descriptor,
-                _$warmed[key] = MediaPreview.raster(bytes),
-              ),
+          ?_$keeping[key],
+          ?_warm?.call(
+            _withPreview(
+              descriptor,
+              _$warmed[key] = MediaPreview.raster(bytes),
             ),
+          ),
         ]);
       }
     } on FetchFailure {
       // The source has no thumbnail now (gone, refused): the row does not
       // wait on it, and the cell's own fetch fails and reports it.
+    } on Object {
+      // The file went between the fetch and the read: as above.
     }
   }
 

@@ -13,6 +13,7 @@ import 'app/app_chrome_text_test.dart' as app_chrome_text_test;
 import 'app/app_platform_policy_test.dart' as app_platform_policy_test;
 import 'app/app_surface_keyboard_test.dart' as app_surface_keyboard_test;
 import 'app/cache_directory_test.dart' as cache_directory_test;
+import 'app/demo_editor_skin_test.dart' as app_demo_editor_skin_test;
 import 'app/demo_media_loading_style_test.dart'
     as demo_media_loading_style_test;
 import 'app/drift_web_assets_test.dart' as drift_web_assets_test;
@@ -126,6 +127,11 @@ import 'features/chat/deferred_library_view_test.dart'
     as deferred_library_view_test;
 import 'features/chat/demo_video_sources_test.dart' as demo_video_sources_test;
 import 'features/chat/document_embed_test.dart' as document_embed_test;
+import 'features/chat/edit/attach_edits_test.dart' as edit_attach_edits_test;
+import 'features/chat/edit/chat_attach_edit_test.dart'
+    as edit_chat_attach_edit_test;
+import 'features/chat/edit/editor_content_test.dart'
+    as edit_editor_content_test;
 import 'features/chat/emoji_chrome_test.dart' as emoji_chrome_test;
 import 'features/chat/emoji_service_colors_test.dart'
     as emoji_service_colors_test;
@@ -198,6 +204,8 @@ import 'features/chat/outbox/demo_transfers_test.dart'
     as outbox_demo_transfers_test;
 import 'features/chat/outbox/demo_upload_transport_test.dart'
     as outbox_demo_upload_transport_test;
+import 'features/chat/outbox/edited_photo_send_test.dart'
+    as outbox_edited_photo_send_test;
 import 'features/chat/outbox/failed_badge_style_test.dart'
     as outbox_failed_badge_style_test;
 import 'features/chat/outbox/failed_meta_row_test.dart'
@@ -1213,6 +1221,23 @@ void main() {
   group(
     'features/chat/chat_caption_dock_test.dart',
     chat_caption_dock_test.main,
+  );
+  group('app/demo_editor_skin_test.dart', app_demo_editor_skin_test.main);
+  group(
+    'features/chat/edit/attach_edits_test.dart',
+    edit_attach_edits_test.main,
+  );
+  group(
+    'features/chat/edit/chat_attach_edit_test.dart',
+    edit_chat_attach_edit_test.main,
+  );
+  group(
+    'features/chat/edit/editor_content_test.dart',
+    edit_editor_content_test.main,
+  );
+  group(
+    'features/chat/outbox/edited_photo_send_test.dart',
+    outbox_edited_photo_send_test.main,
   );
   group('features/chat/chat_attach_back_test.dart', chat_attach_back_test.main);
   group('features/chat/chat_attach_spam_test.dart', chat_attach_spam_test.main);

@@ -42,8 +42,10 @@ import 'package:chat_scroll_view_example/src/features/chat/data/chat_draft_store
 import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/attach_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_sent_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_actions.dart';
@@ -91,6 +93,7 @@ import 'package:l/l.dart';
 import 'package:mpx/mpx.dart';
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:panel_pages/panel_pages.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
@@ -523,6 +526,23 @@ _dependencySteps = <String, _InitializationStep>{
       (source) => source.dispose(),
     );
   },
+  // Awaited: only the folder's name, which the pipeline reads the edited
+  // photos of the first frame's messages from; it is made with the first
+  // edit. Beside the app database, whose folder the platform keeps: the disk
+  // caches' may be purged under a draft. Without one, as without the database
+  // that names the files, nothing is edited.
+  'Place the edits': (dependencies, context) async {
+    final environment = context.environment;
+    final folder = environment.diskCache
+        ? await environment.databaseDirectory?.call()
+        : null;
+    context
+      ..keepsEdits = folder != null
+      ..editFiles = switch (folder) {
+        final folder? => EditFiles.directory('$folder/attach_edits'),
+        null => EditFiles.memory(),
+      };
+  },
   'Compose the media pipeline': (dependencies, context) {
     final teardowns = context.teardowns;
     // The device library for the attach sheet's Gallery, made on its
@@ -539,6 +559,7 @@ _dependencySteps = <String, _InitializationStep>{
       decoders: context.decoders,
       giphy: dependencies.giphy,
       corpus: dependencies.corpus,
+      edits: context.editFiles,
     );
     dependencies
       ..sentDocuments = media.sentDocuments
@@ -570,15 +591,42 @@ _dependencySteps = <String, _InitializationStep>{
         final directory? => await directory('transfers'),
         null => null,
       },
+      edits: context.editFiles,
     );
     dependencies
       ..outbox = outbox.outbox
       ..transfers = outbox.transfers
       ..uploadTransport = outbox.uploadTransport;
     context
+      ..outboxTransfers = outbox.outboxTransfers
       ..envelope = outbox.envelope
       ..networkCut = outbox.networkCut
       ..sentFiles = outbox.sentFiles;
+  },
+  // Beside the outbox: what was sent names its files too. The sweep of the
+  // files nothing names is started after the first frame, as nothing waits
+  // for it: it lists a folder and, only when that holds something, reads the
+  // drafts and the journal.
+  'Open the edits': (dependencies, context) {
+    final outbox = dependencies.outbox;
+    final edits = dependencies.attachEdits = AttachEdits(
+      storage: dependencies.keyValueStore,
+      directory: context.editFiles,
+      isAvailable: context.keepsEdits,
+      sent: DemoSentEdits(
+        transfers: context.outboxTransfers,
+        server: outbox.server,
+        media: outbox.media,
+      ).files,
+    );
+    unawaited(
+      context.start(
+        "the edits' sweep",
+        afterFirstFrame: true,
+        closeWaits: true,
+        edits.sweep,
+      ),
+    );
   },
   // Beside the outbox: the network cut its engine reads cuts the status's
   // network too. The lab's silent-server switch keeps the device's network

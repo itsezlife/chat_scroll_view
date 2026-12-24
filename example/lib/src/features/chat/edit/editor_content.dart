@@ -1,0 +1,201 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:chat_scroll_view_example/src/common/environment_specific/local_file.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content_sheet.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show ChromeAlert;
+import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_editor/mpx_editor.dart';
+import 'package:mpx_library/mpx_library.dart';
+import 'package:panel_shell/panel_shell.dart' show ContentPicked;
+
+/// The chat's stickers, emoji and photos in the media editor: what the user
+/// lays over a picture ([pick]), and what is drawn there ([picture]).
+///
+/// A sticker or an emoji is kept in the edit by its content key, so it is
+/// drawn from the app's own content whenever the edit is opened again.
+final class EditorContent {
+  /// The content of [dependencies]; a photo comes from [intake].
+  const EditorContent({required this.dependencies, required this.intake});
+
+  /// The app's content.
+  final Dependencies dependencies;
+
+  /// The file picker.
+  final FileIntake intake;
+
+  /// How long [picture] waits for content before the editor says that it is
+  /// missing.
+  static const Duration pictureWait = Duration(seconds: 15);
+
+  // The box a sticker is laid out in: its content's own proportion inside a
+  // square, as the chat draws it.
+  static const double _square = 512;
+
+  /// Asks for what [request] is for; null when the user chose none.
+  Future<EntityPick?> pick(EditContentRequest request) =>
+      switch (request.kind) {
+        EditContentKind.sticker ||
+        EditContentKind.emoji => _pickContent(request),
+        EditContentKind.photo => _pickPhoto(request),
+      };
+
+  Future<EntityPick?> _pickContent(EditContentRequest request) async {
+    final picked = await EditorContentSheet.show(
+      request.context,
+      dependencies: dependencies,
+      kind: request.kind,
+    );
+    return switch (picked) {
+      ContentPicked(:final key, :final kind) => EntityPick.host(
+        content: HostContentKey(key.encoded),
+        size: SourceSize(_square, _square),
+        hint: switch (kind) {
+          SemanticKind.unicodeEmoji ||
+          SemanticKind.customEmoji => HostContentHint.emoji,
+          _ => HostContentHint.sticker,
+        },
+      ),
+      null => null,
+    };
+  }
+
+  // A photo that cannot be read is told over the editor, which is the
+  // topmost surface, and offers another pick.
+  Future<EntityPick?> _pickPhoto(EditContentRequest request) async {
+    while (true) {
+      final files = await intake.pickFiles(
+        filter: IntakeFilter.images,
+        multiple: false,
+      );
+      final file = files.firstOrNull;
+      if (file == null) return null;
+      if (await _photoOf(file, request) case final photo?) return photo;
+      if (!request.context.mounted) return null;
+      final picksAnother = await ChromeAlert.show(
+        request.context,
+        title: 'Не удалось открыть фото',
+        confirm: 'Выбрать другое',
+        cancel: 'Отмена',
+        destructive: false,
+      );
+      if (picksAnother != true) return null;
+    }
+  }
+
+  // Null for a file that is gone or no picture this device reads.
+  static Future<EntityPick?> _photoOf(
+    IntakeFile file,
+    EditContentRequest request,
+  ) async {
+    try {
+      switch (file.source) {
+        case IntakeSource$Path(:final path):
+          final bytes = await $readLocalFile(path);
+          final size = await _sizeOf(bytes);
+          return EntityPick.photo(asset: request.addPhoto(bytes), size: size);
+        case IntakeSource$Blob():
+          return null;
+      }
+    } on Object {
+      return null;
+    }
+  }
+
+  static Future<SourceSize> _sizeOf(Uint8List bytes) async {
+    final codec = await ui.instantiateImageCodec(bytes);
+    try {
+      final image = (await codec.getNextFrame()).image;
+      final size = SourceSize(image.width.toDouble(), image.height.toDouble());
+      image.dispose();
+      return size;
+    } finally {
+      codec.dispose();
+    }
+  }
+
+  /// The first frame of the content [key] names, at most [maxSide] on a
+  /// side; null when it is not known here or did not come in time.
+  Future<ui.Image?> picture(HostContentKey key, int maxSide) async =>
+      switch (ContentKey.tryParse(key.value)) {
+        ContentKey$Unicode(:final sequence) => _glyph(sequence, maxSide),
+        final key? => await _still(key, maxSide),
+        null => null,
+      };
+
+  // Drawn at the size asked for: a baked glyph is as small as the panel's.
+  static Future<ui.Image> _glyph(String sequence, int side) {
+    final extent = side.toDouble();
+    // A colour glyph is wider than its font size: this one fills the square.
+    final paragraph =
+        (ui.ParagraphBuilder(
+            ui.ParagraphStyle(
+              textAlign: ui.TextAlign.center,
+              fontSize: extent * 0.8,
+            ),
+          )..addText(sequence)).build()
+          ..layout(ui.ParagraphConstraints(width: extent));
+    return _draw(side, (canvas) {
+      canvas.drawParagraph(
+        paragraph,
+        ui.Offset(0, (extent - paragraph.height) / 2),
+      );
+      paragraph.dispose();
+    });
+  }
+
+  Future<ui.Image?> _still(ContentKey key, int side) async {
+    final binding = dependencies.assets.attach(
+      key,
+      AssetSpec(
+        pixelWidth: side,
+        pixelHeight: side,
+        variant: AssetVariant.firstFrame,
+      ),
+      const AssetProfile(rasterPreview: false),
+    );
+    try {
+      if (!await _arrives(binding)) return null;
+      return await _draw(
+        side,
+        (canvas) => binding.paintable.paint(
+          canvas,
+          ui.Rect.fromLTWH(0, 0, side.toDouble(), side.toDouble()),
+          const AssetPaintContext(animate: false),
+        ),
+      );
+    } finally {
+      binding.detach();
+    }
+  }
+
+  static Future<bool> _arrives(AssetBinding binding) async {
+    bool isThere() => binding.readiness.isFinal;
+    if (isThere()) return true;
+    final arrived = Completer<bool>();
+    void look() {
+      if (isThere() && !arrived.isCompleted) arrived.complete(true);
+    }
+
+    final timer = Timer(pictureWait, () {
+      if (!arrived.isCompleted) arrived.complete(false);
+    });
+    binding.addListener(look);
+    try {
+      return await arrived.future;
+    } finally {
+      timer.cancel();
+      binding.removeListener(look);
+    }
+  }
+
+  static Future<ui.Image> _draw(int side, void Function(ui.Canvas) paint) {
+    final recorder = ui.PictureRecorder();
+    paint(ui.Canvas(recorder));
+    final picture = recorder.endRecording();
+    return picture.toImage(side, side).whenComplete(picture.dispose);
+  }
+}

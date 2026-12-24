@@ -87,6 +87,12 @@ dependencies:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_capture
       ref: 748379285aaedfb24ce6522fb8689bd40b93d4bb
+  # The photo editor over a pick; its shaders are the app's assets.
+  mpx_editor:
+    git:
+      url: https://github.com/itsezlife/mpx.git
+      path: packages/mpx_editor
+      ref: 748379285aaedfb24ce6522fb8689bd40b93d4bb
   mpx_library:
     git:
       url: https://github.com/itsezlife/mpx.git

@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/giphy_content.da
 import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/message_corner_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/attach_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
@@ -221,6 +222,10 @@ class Dependencies {
   /// Where the attach sheet's camera keeps each shot: the bytes store the
   /// pipeline and the library players read captures from.
   late final CaptureCache captureCache;
+
+  /// The edits of picked photos: their files, the chats' attach drafts and
+  /// the editor's remembered tools.
+  late final AttachEdits attachEdits;
 
   /// What decides whether missing media downloads by itself: the platform's
   /// limits per conversation class over the device's network class, weighed

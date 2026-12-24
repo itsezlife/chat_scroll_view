@@ -15,15 +15,17 @@ import 'package:flutter/services.dart' show AssetBundle, rootBundle;
 import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/mpx.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_player/mpx_player.dart' show PlayerPool;
+import 'package:mpx_ui/mpx_ui.dart' show EditedFetcher;
 
 /// The asset pipeline of every picture the app draws, and the parts that
 /// feed it: where each key's bytes come from, and what is known of the
 /// content before anyone asks.
 ///
 /// The fetcher is a chain, each link taking its own keys and handing the
-/// rest on: the user's outgoing media, the device library, the camera's
+/// rest on: the user's outgoing media, the edited photos, the device library, the camera's
 /// captures, the sent documents, then Giphy, the corpus and the bundle.
 abstract final class MediaPipelineSetup {
   /// Composes the pipeline over [decoders] and the stores, and registers
@@ -32,7 +34,7 @@ abstract final class MediaPipelineSetup {
   /// [bytesClient] is the bytes store's HTTP client when Giphy made one; the
   /// captures read through it, or through one made here. Every descriptor of
   /// the bundled packs and of [corpus] is told to the pipeline now, so it
-  /// needs no content resolver for them.
+  /// needs no content resolver for them. [edits] holds the edited photos.
   static ({
     AssetPipeline pipeline,
     SentDocuments sentDocuments,
@@ -46,6 +48,7 @@ abstract final class MediaPipelineSetup {
     required DecoderRegistry decoders,
     required GiphyContent? giphy,
     required CorpusStickerPack corpus,
+    required EditFiles edits,
   }) {
     // The camera's captures are kept in the bytes store under local keys:
     // the pipeline reads their pictures from there.
@@ -81,13 +84,16 @@ abstract final class MediaPipelineSetup {
         // Giphy first, then the corpus, then the bundle: each takes its own
         // keys and hands the rest on.
         fetcher: outgoingMedia.route(
-          _LibraryRoute(
-            deviceLibrary,
-            CaptureMedia.fetcher(
-              store: bytes,
-              client: captureClient,
-              otherwise: sentDocuments.route(
-                _contentFetcher(giphy, corpus, rootBundle),
+          _EditedRoute(
+            EditedFetcher(edits),
+            _LibraryRoute(
+              deviceLibrary,
+              CaptureMedia.fetcher(
+                store: bytes,
+                client: captureClient,
+                otherwise: sentDocuments.route(
+                  _contentFetcher(giphy, corpus, rootBundle),
+                ),
               ),
             ),
           ),
@@ -186,6 +192,24 @@ final class DeviceLibrary {
     $disposeLibraryPlayers();
     unawaited(_$library?.dispose());
   }
+}
+
+/// Sends the edited photos' keys to their files and every other key on.
+final class _EditedRoute implements ContentFetcher {
+  _EditedRoute(this._edited, this._otherwise);
+
+  final EditedFetcher _edited;
+  final ContentFetcher _otherwise;
+
+  ContentFetcher _of(MediaKey key) =>
+      EditedFetcher.handles(key) ? _edited : _otherwise;
+
+  @override
+  Future<FetchedContent> fetch(FetchRequest request) =>
+      _of(request.descriptor.key).fetch(request);
+
+  @override
+  bool needsDownload(MediaKey key) => _of(key).needsDownload(key);
 }
 
 /// Sends the device library's keys to its fetcher and every other key on.

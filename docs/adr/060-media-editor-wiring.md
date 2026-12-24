@@ -71,3 +71,43 @@ its sheet.
   for the sweep, never a draft that names a missing one. A sent draft hands
   its rendered files to the caller, who deletes them once uploaded.
 - An item whose recipe file is missing is read without its edits.
+
+## Amendment: photos end to end (2026-12-24)
+
+**One editor per open.** The host makes an `AttachEditor` (`attach_sheet`) for
+each open of the sheet or the box and disposes it once what was sent is
+journaled. The three entries edit through it, so an edit made in one is the
+edit of the item everywhere. A deselected item keeps its edit for the open.
+
+**Who deletes a file.** Nothing counts references. A side that lets a file go
+asks the others at that moment; what cannot be answered deletes nothing.
+
+| Lets go | Asks |
+| ------- | ---- |
+| an editor: a replaced or dropped result, its end | the chat's draft, the other editors, what was sent |
+| the draft store: a write without the file, a discard | the editors, what was sent |
+| the host, after a draft was handed over | the editors, what was sent |
+| the sweep at start | every chat's draft, the editors, what was sent |
+
+*What was sent* is the host's to answer: the files named by its publish jobs
+and by its messages. A message whose own copy is the only one the device draws
+from keeps its file for as long as it exists.
+
+**An accepted edit is waited for.** Send and close wait for the file of an
+edit just accepted. One that could not be made is told, sends nothing and
+keeps the surface open.
+
+**The draft session.** `AttachDraftSession` reads the chat's draft before the
+picker opens and follows the selection. A cancel discards it. A send hands it
+over only once every message is journaled: the process may end in between, and
+then the picks come back, a message that had already gone among them. A send
+the plan refuses keeps the draft.
+
+**A rendered photo is final.** Preparation reads its file and does not encode
+it again; a missing one fails as a lost source and never falls back to the
+original.
+
+**No lasting folder, no editing.** Where the host has no folder that outlives
+the app (a browser), it makes no editor and keeps no draft: the browser host
+prepares nothing for a send either, and a source picked there is gone after a
+reload.

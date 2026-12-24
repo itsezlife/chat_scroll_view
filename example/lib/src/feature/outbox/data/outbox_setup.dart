@@ -18,6 +18,7 @@ import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:mpx/mpx.dart' show NetworkClass;
 import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 /// What [OutboxSetup.open] makes: the outbox, and the engine and switches
@@ -25,6 +26,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// envelope's notification permission is the message notices' too).
 typedef OutboxParts = ({
   DemoOutbox outbox,
+  OutboxTransfers outboxTransfers,
   Transfers? transfers,
   DemoUploadTransport? uploadTransport,
   DemoNetworkCut networkCut,
@@ -49,7 +51,8 @@ abstract final class OutboxSetup {
   /// journal is the outbox's only store, not a cache. [network] is the
   /// device's connectivity, fed to the engine as it changes; the debug
   /// panel's network cut, made here, is fed beside it and gates every
-  /// request to the dev upload server.
+  /// request to the dev upload server. An edited photo is prepared from its
+  /// file in [edits].
   static Future<OutboxParts> open({
     required TeardownStack teardowns,
     required KeyValueStore storage,
@@ -61,6 +64,7 @@ abstract final class OutboxSetup {
     required ValueListenable<NetworkClass> network,
     required OutboxTransfers? transfers,
     required String? directory,
+    required EditFiles edits,
   }) async {
     final networkCut = teardowns.own(DemoNetworkCut(), (cut) => cut.dispose());
     final uploadTransport = DemoUploadTransport();
@@ -87,6 +91,7 @@ abstract final class OutboxSetup {
         await ChatAttach.workDirectory(),
         library: deviceLibrary.library,
         captures: CaptureCache(store: bytes),
+        edits: edits,
         thumbnailFile: true,
       ),
     );
@@ -148,6 +153,7 @@ abstract final class OutboxSetup {
     teardowns.addAsync('the outbox', outbox.dispose);
     return (
       outbox: outbox,
+      outboxTransfers: outboxTransfers,
       transfers: engine,
       uploadTransport: engine == null ? null : uploadTransport,
       networkCut: networkCut,

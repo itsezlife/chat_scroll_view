@@ -1,25 +1,32 @@
 import 'dart:async';
 import 'dart:ui' show FlutterView;
 
-import 'package:attach_model/attach_model.dart';
+import 'package:attach_model/attach_model.dart' hide EditFiles;
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackClaim;
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/app/demo_editor_skin.dart';
 import 'package:chat_scroll_view_example/src/app/environment_specific/cache_directory.dart';
+import 'package:chat_scroll_view_example/src/common/environment_specific/local_file.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/attach_edits.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_caption_dock.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/document_embed.dart';
+import 'package:content_model/content_model.dart' show RichText;
 import 'package:flutter/foundation.dart';
-import 'package:flutter/material.dart';
+import 'package:flutter/material.dart' hide RichText;
 import 'package:mpx_capture/mpx_capture.dart';
-import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
+import 'package:mpx_core/mpx_core.dart'
+    show MediaKey, MediaKey$Local, PixelEncoder, PreparedMedia;
+import 'package:mpx_editor/mpx_editor.dart' show EditFiles, EditSlots;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 
@@ -43,14 +50,14 @@ abstract final class ChatAttachMessages {
         final name = item.facts.name ?? id;
         return '![$name](${DocumentEmbedResolver.scheme}:$id)';
       }
-      final kind = switch (item.kind) {
+      final kind = switch (item.effectiveKind) {
         AttachKind.photo => '🖼',
         AttachKind.video => '🎬',
         AttachKind.animation => 'GIF',
         AttachKind.audio => '🎵',
         AttachKind.file => '📎',
       };
-      final name = item.facts.name ?? item.id;
+      final name = AttachPreparation.fileNameOf(item) ?? item.id;
       final out = prepared[item.id];
       final size = switch (out?.dimensions) {
         final d? => ' ${d.width}×${d.height}',
@@ -89,10 +96,10 @@ abstract final class ChatAttachMessages {
   };
 }
 
-/// Sends a plan's [sends] through the chat's outbox; see
-/// [ChatAttach.sendPlanned].
+/// Sends a plan's [sends] through the chat's outbox; completes once every
+/// one is journaled. See [ChatAttach.sendPlanned].
 typedef AttachPlanSender =
-    void Function(
+    Future<void> Function(
       List<PlannedSend> sends, {
       required List<String> bodies,
       required Map<AttachItemId, PreparedMedia> prepared,
@@ -135,7 +142,18 @@ final class ChatAttach extends AttachSheetHost {
     this.ownKeyboard,
     this.capabilities,
     this.picker,
+    this.chatKey,
+    this.encoder = const PlatformPixelEncoder(),
   });
+
+  /// Writes the edited photos: the platform's encoder, which a test
+  /// replaces.
+  final PixelEncoder encoder;
+
+  /// Names the chat for its attach draft, asked at each open: what was
+  /// picked and edited comes back after the app was closed in the middle.
+  /// Null, or a null answer, for a chat that keeps none.
+  final String? Function()? chatKey;
 
   /// Stands in for the sheet and the box: the attach button takes what it
   /// answers as the outcome a surface closed with. The app leaves this
@@ -227,13 +245,148 @@ final class ChatAttach extends AttachSheetHost {
   // The selection of the open picker: its limits are the chat's, live.
   AttachSelection? _$selection;
 
-  AttachSelection _select() =>
-      _$selection = AttachSelection(policy: attachPolicy, limits: limits);
+  // What an open that has closed is still sending or letting go: the next
+  // open waits for it, or it would read the draft just sent.
+  Future<void>? _$ending;
+
+  /// Starts one open of the picker: its selection, with the chat's kept
+  /// draft in it, and the photo editor over it.
+  Future<_AttachOpen> _begin() async {
+    await _$ending;
+    final edits = dependencies.attachEdits;
+    final selection = _$selection = AttachSelection(
+      policy: attachPolicy,
+      limits: limits,
+    );
+    if (!edits.isAvailable) {
+      return _AttachOpen(selection: selection, caption: composer.richText);
+    }
+    final draft = await _draftOf(edits);
+    // One text: the caption starts as the chat's text, which stays in the
+    // chat's field (nothing clears or blinks); see [_finish]. A kept draft's
+    // own caption is the later of the two.
+    var caption = composer.richText;
+    if (await draft?.read(lost: _lost) case final kept?) {
+      selection.restoreDraft(kept);
+      if (!kept.caption.isEmpty) caption = kept.caption;
+    }
+    final intake = await _$intake;
+    final content = EditorContent(dependencies: dependencies, intake: intake);
+    final editor = AttachEditor(
+      selection: selection,
+      files: edits.files,
+      encoder: encoder,
+      drafted: draft?.named,
+      library: dependencies.deviceLibrary.library,
+      capturedFile: _capturedFile,
+      skin: DemoEditorSkin.russian,
+      slots: EditSlots(pickEntity: content.pick),
+      entityPicture: content.picture,
+      memory: edits.memory,
+    );
+    draft?.follow(selection);
+    return _AttachOpen(
+      selection: selection,
+      caption: caption,
+      editor: editor,
+      draft: draft,
+    );
+  }
+
+  Future<AttachDraftSession?> _draftOf(AttachEdits edits) async {
+    final key = chatKey?.call();
+    if (key == null) return null;
+    try {
+      return await edits.openDraft(key);
+    } on Object {
+      // The store cannot be written: the picks are not kept, no more.
+      return null;
+    }
+  }
+
+  // The kept items whose source is gone.
+  Future<Set<AttachItemId>> _lost(List<AttachItem> items) async {
+    final assets = {
+      for (final item in items)
+        if (item.source case AttachSource$Library(:final assetId))
+          item.id: LibraryAssetId(assetId),
+    };
+    final library = dependencies.deviceLibrary.library;
+    final missing = switch (library) {
+      _ when assets.isEmpty => const <LibraryAssetId>{},
+      final library? => await library.missing(assets.values),
+      null => assets.values.toSet(),
+    };
+    Future<bool> isThere(AttachItem item) async => switch (item.source) {
+      AttachSource$Library(:final assetId) => !missing.contains(
+        LibraryAssetId(assetId),
+      ),
+      AttachSource$Captured(:final localKey) => switch (MediaKey.tryParse(
+        localKey,
+      )) {
+        final MediaKey$Local key => await _hasCapture(key),
+        _ => false,
+      },
+      AttachSource$File(:final path) => await $isLocalFile(path),
+      AttachSource$Blob() || AttachSource$Pasted() => false,
+    };
+    return {
+      for (final item in items)
+        if (!await isThere(item)) item.id,
+    };
+  }
+
+  Future<bool> _hasCapture(MediaKey$Local key) async {
+    final file = await _capturedFile(key);
+    await file?.release();
+    return file != null;
+  }
+
+  Future<CapturedFile?> _capturedFile(MediaKey$Local key) async {
+    final lease = await dependencies.captureCache.store.leaseFile(
+      CaptureCache.cacheKeyOf(key),
+    );
+    return switch (lease) {
+      final lease? => (path: lease.path, release: () async => lease.release()),
+      null => null,
+    };
+  }
+
+  // Lets the open's edits go once [sending] journaled what was sent: until
+  // then nothing else may name a file of theirs.
+  void _end(_AttachOpen? open, {Future<void>? sending, bool isSent = false}) {
+    if (open == null) return;
+    final ending = _$ending = _letGo(open, sending, isSent: isSent);
+    unawaited(
+      ending.whenComplete(() {
+        if (identical(_$ending, ending)) _$ending = null;
+      }),
+    );
+  }
+
+  // Never fails: the next open waits for it.
+  static Future<void> _letGo(
+    _AttachOpen open,
+    Future<void>? sending, {
+    required bool isSent,
+  }) async {
+    try {
+      await sending;
+    } on Object catch (error, stackTrace) {
+      // Not everything went: the draft stays.
+      Zone.current.handleUncaughtError(error, stackTrace);
+      await open.editor?.dispose();
+      return;
+    }
+    await (isSent ? open.draft?.handOver() : open.draft?.discard());
+    await open.editor?.dispose();
+  }
 
   late final Future<FileIntake> _$intake = PlatformIntake.fileIntake();
   late final Future<String> _$work = workDirectory();
   final IntakeItems _$items = IntakeItems();
   ConfirmBoxController? _$box;
+  List<IntakeFile>? _$joining;
   bool _keyboardWasUp = false;
   BuildContext? _$context;
 
@@ -287,12 +440,12 @@ final class ChatAttach extends AttachSheetHost {
   var _$opening = false;
 
   Future<void> _openSheet(BuildContext context) async {
-    final intake = await _$intake;
-    final directory = await _$work;
-    if (!context.mounted) return;
-    // One text: the caption starts as the chat's text, which stays in the
-    // chat's field (nothing clears or blinks); see [_finish].
-    final caption = composer.richText;
+    final (intake, directory, open) = await (_$intake, _$work, _begin()).wait;
+    if (!context.mounted) {
+      // Nobody saw the draft: it stays.
+      unawaited(open.editor?.dispose());
+      return;
+    }
     final library = dependencies.deviceLibrary.library;
     // Back goes to the topmost surface: the sheet's claim stacks over the
     // panel's and is taken before the keyboard sees it, so it does what the
@@ -320,13 +473,14 @@ final class ChatAttach extends AttachSheetHost {
       outcome = await AttachSheet.show(
         context,
         policy: policy,
-        selection: _select(),
+        selection: open.selection,
+        editor: open.editor,
         host: this,
         capabilities: capabilities,
         opening: AttachSheetOpening(
           keyboardWasUp: keyboardUp?.call() ?? composer.hasFocus,
         ),
-        initialCaption: caption,
+        initialCaption: open.caption,
         optionStore: _store,
         pages: AttachPageRegistry([
           if (library != null)
@@ -366,7 +520,7 @@ final class ChatAttach extends AttachSheetHost {
       _back = null;
       _view = null;
     }
-    await _finish(outcome, library: library);
+    await _finish(outcome, library: library, open: open);
   }
 
   /// Opens the confirm box with [files], or adds them to the open one.
@@ -379,27 +533,42 @@ final class ChatAttach extends AttachSheetHost {
       box.addFiles(files);
       return;
     }
-    final intake = await _$intake;
-    final directory = await _$work;
-    if (!context.mounted) return;
-    final caption = composer.richText;
+    // Files dropped while the box is opening join it.
+    if (_$joining case final joining?) {
+      joining.addAll(files);
+      return;
+    }
+    final joining = _$joining = [...files];
+    final FileIntake intake;
+    final String directory;
+    final _AttachOpen open;
+    try {
+      (intake, directory, open) = await (_$intake, _$work, _begin()).wait;
+    } finally {
+      _$joining = null;
+    }
+    if (!context.mounted) {
+      unawaited(open.editor?.dispose());
+      return;
+    }
     final box = _$box = ConfirmBoxController(
       policy: policy,
-      selection: _select(),
+      selection: open.selection,
+      editor: open.editor,
       capabilities: capabilities,
       intake: intake,
       host: this,
-      initialCaption: caption,
+      initialCaption: open.caption,
       store: _store,
       asFiles: asFiles,
       items: _$items,
       preparation: _preparation(directory, null),
-    )..addFiles(files);
+    )..addFiles(joining);
     boxOpen.value = true;
     final outcome = await ConfirmBox.show(context, controller: box);
     boxOpen.value = false;
     _$box = null;
-    await _finish(outcome);
+    await _finish(outcome, open: open);
     box.dispose();
   }
 
@@ -409,13 +578,15 @@ final class ChatAttach extends AttachSheetHost {
         library: library,
         items: _$items,
         captures: dependencies.captureCache,
+        edits: dependencies.attachEdits.files.directory,
       );
 
   /// The app's media preparation, writing into [directory] (the attach
   /// work folder, [workDirectory]): the platform's preparer, two items at
   /// a time, library assets read from [library], picked files' blobs from
-  /// [items] and camera shots from their files in [captures]. Null without
-  /// a folder (the web), where nothing is prepared.
+  /// [items], camera shots from their files in [captures] and edited photos
+  /// from theirs in [edits]. Null without a folder (the web), where nothing
+  /// is prepared.
   ///
   /// The attach host prepares through it before a post, and the transfer
   /// engine's publish jobs through it after an outbox send (with
@@ -426,6 +597,7 @@ final class ChatAttach extends AttachSheetHost {
     MediaLibrary? library,
     IntakeItems? items,
     CaptureCache? captures,
+    EditFiles? edits,
     bool thumbnailFile = false,
   }) {
     if (directory.isEmpty) return null;
@@ -439,17 +611,23 @@ final class ChatAttach extends AttachSheetHost {
       library: library,
       items: items,
       captures: captures,
+      edits: edits,
       concurrency: 2,
       thumbnailFile: thumbnailFile,
     );
   }
 
-  Future<void> _finish(AttachOutcome outcome, {MediaLibrary? library}) async {
+  Future<void> _finish(
+    AttachOutcome outcome, {
+    MediaLibrary? library,
+    _AttachOpen? open,
+  }) async {
     switch (outcome) {
       case AttachOutcome$Cancelled(:final caption):
         // The caption edited is the chat's text now; unchanged, the field
         // is left as it is.
         if (caption != composer.richText) composer.restore(caption);
+        _end(open);
       case AttachOutcome$Send(:final request, :final prepared):
         // The text went with the media: the chat's field empties.
         if (!request.caption.isEmpty) composer.clear();
@@ -463,6 +641,8 @@ final class ChatAttach extends AttachSheetHost {
           bulletins.show(
             ChatBulletins.notSent(rejection, ChatBulletinStrings.demo),
           );
+          // Not sent: the draft stays, and the next open brings it back.
+          unawaited(open?.editor?.dispose());
           return;
         }
         var outputs = prepared;
@@ -497,7 +677,7 @@ final class ChatAttach extends AttachSheetHost {
           documents: dependencies.sentDocuments,
         );
         if (sendPlanned case final sendPlan?) {
-          sendPlan(
+          final sending = sendPlan(
             ready.sends,
             bodies: bodies,
             prepared: outputs,
@@ -506,12 +686,15 @@ final class ChatAttach extends AttachSheetHost {
               for (final planned in ready.sends) outcome.originsOf(planned),
             ],
           );
+          _end(open, sending: sending, isSent: true);
           return;
         }
         for (final text in bodies) {
           await send(text);
         }
+        _end(open, isSent: true);
       case AttachOutcome$Custom():
+        _end(open);
         return;
     }
   }
@@ -635,6 +818,7 @@ final class ChatAttach extends AttachSheetHost {
         demoChromeStrings.attach.captureMicrophoneDenied,
       AttachInteraction$OneSendRefused() =>
         'В медленном режиме можно отправить один альбом',
+      AttachInteraction$EditNotOpened() => 'Не удалось открыть фото',
     };
     bulletins.show(ChatBulletins.notice(text));
   }
@@ -675,4 +859,23 @@ final class ChatAttach extends AttachSheetHost {
 
   /// Releases what the host made.
   void dispose() => boxOpen.dispose();
+}
+
+/// One open of the picker: what it picks into, and what keeps and edits it.
+/// Without a lasting folder for the edits there is no [editor] and no
+/// [draft].
+final class _AttachOpen {
+  const _AttachOpen({
+    required this.selection,
+    required this.caption,
+    this.editor,
+    this.draft,
+  });
+
+  final AttachSelection selection;
+
+  /// What the caption starts as.
+  final RichText caption;
+  final AttachEditor? editor;
+  final AttachDraftSession? draft;
 }

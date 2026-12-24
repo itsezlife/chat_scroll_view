@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:ui' show Rect;
 
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/attach_sheet.dart' show AttachPreparation;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
@@ -251,7 +252,7 @@ final class DemoOutbox {
         PublishSource$Prepare() => _fingerprintOf(item),
         PublishSource$Prepared() || PublishSource$Remote() => null,
       },
-      fileName: item.facts.name,
+      fileName: AttachPreparation.fileNameOf(item),
     );
   }
 
@@ -1080,45 +1081,61 @@ final class DemoOutboxChat {
     PreparedMedia? prepared,
   ) {
     final facts = item.facts;
+    final kind = item.effectiveKind;
     return DemoOutgoingItem(
       mediaKey: mediaKey,
-      kind: switch ((form, item.kind)) {
+      kind: switch ((form, kind)) {
         (SendForm.file, _) => MediaItemKind.file,
         (_, AttachKind.photo) => MediaItemKind.photo,
         (_, AttachKind.video) => MediaItemKind.video,
         (_, AttachKind.animation) => MediaItemKind.animation,
         (_, AttachKind.audio || AttachKind.file) => MediaItemKind.file,
       },
-      width: prepared?.dimensions?.width ?? facts.dimensions?.width,
-      height: prepared?.dimensions?.height ?? facts.dimensions?.height,
-      byteSize: prepared?.byteSize ?? facts.byteSize,
-      duration: facts.duration,
-      fileName: facts.name,
+      width: prepared?.dimensions?.width ?? item.effectiveDimensions?.width,
+      height: prepared?.dimensions?.height ?? item.effectiveDimensions?.height,
+      // The size known is the original's, not the edited file's.
+      byteSize: switch ((prepared, item.derived?.localKey)) {
+        (final prepared?, _) => prepared.byteSize,
+        (null, _?) => null,
+        (null, null) => facts.byteSize,
+      },
+      duration: item.effectiveDuration,
+      fileName: AttachPreparation.fileNameOf(item),
       // A picture sent as a file is still that picture: its row's square
       // draws it, which needs its form. A document from the file system is
       // one when its type says so (an image or a video), however it was
       // picked: its square draws it from the file itself, as the item has
       // no thumbnail of its own.
-      form: switch ((form, item.kind)) {
+      form: switch ((form, kind)) {
         (SendForm.file, AttachKind.photo) => MediaForm.still,
         (SendForm.file, AttachKind.video) => MediaForm.video,
         (SendForm.file, AttachKind.animation) => MediaForm.animatedImage,
         (_, AttachKind.file) => _pictureFormOf(facts),
         _ => null,
       },
-      source: switch (item.source) {
-        AttachSource$Library(:final assetId) => DemoOutgoingSource.key(
-          LibraryKeys.keyOf(LibraryAssetId(assetId)),
-        ),
-        AttachSource$Captured(:final localKey) ||
-        AttachSource$Pasted(
-          :final localKey,
-        ) => DemoOutgoingSource.key(MediaKey.parse(localKey)),
-        AttachSource$File(:final path) => DemoOutgoingSource.file(path),
-        AttachSource$Blob() => null,
-      },
+      source: _sourceOf(item),
     );
   }
+
+  // Where the item's picture is: an edited one's rendered file, never the
+  // original it was made from.
+  static DemoOutgoingSource? _sourceOf(AttachItem item) => switch ((
+    item.derived?.localKey,
+    item.source,
+  )) {
+    (final rendered?, _) => DemoOutgoingSource.key(MediaKey.parse(rendered)),
+    (_, AttachSource$Library(:final assetId)) => DemoOutgoingSource.key(
+      LibraryKeys.keyOf(LibraryAssetId(assetId)),
+    ),
+    (
+      _,
+      AttachSource$Captured(:final localKey) ||
+          AttachSource$Pasted(:final localKey),
+    ) =>
+      DemoOutgoingSource.key(MediaKey.parse(localKey)),
+    (_, AttachSource$File(:final path)) => DemoOutgoingSource.file(path),
+    (_, AttachSource$Blob()) => null,
+  };
 
   // The picture form of a document of [facts]' type (its MIME type, else its
   // name's extension); null for one that is no picture.

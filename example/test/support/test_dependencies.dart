@@ -125,6 +125,7 @@ Future<Dependencies> createTestDependencies({
   FakeOutboxTransfers? outboxTransfers,
   MediaSaverStarter startSaver = _fakeSaver,
   MediaLibrary? Function()? mediaLibrary,
+  Future<String?> Function()? databaseDirectory,
   bool accountSync = false,
   PlatformNotificationsStarter notifications = _fakeNotifications,
 }) => $initializeDependencies(
@@ -141,6 +142,7 @@ Future<Dependencies> createTestDependencies({
     outboxTransfers: outboxTransfers,
     startSaver: startSaver,
     mediaLibrary: mediaLibrary,
+    databaseDirectory: databaseDirectory,
   ),
 );
 

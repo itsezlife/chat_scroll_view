@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
 import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/app/video_playback.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
@@ -20,6 +21,7 @@ import 'package:http_bytes_cache/http_bytes_cache.dart';
 import 'package:l/l.dart';
 import 'package:mpx/mpx.dart' show IDeviceSignals;
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_transfer/mpx_transfer.dart' show TransferEnvelope;
 
 /// Transient objects used only while composing `Dependencies`.
@@ -147,6 +149,16 @@ final class InitializationContext {
 
   /// See [outgoingMedia].
   late final AssetPipeline pipeline;
+
+  /// Where the edits of picked photos are kept, and whether it outlives the
+  /// app.
+  late final EditFiles editFiles;
+
+  /// See [editFiles].
+  late final bool keepsEdits;
+
+  /// The jobs of the outbox, made with it.
+  late final OutboxTransfers outboxTransfers;
 
   /// The debug panel's network cut, made with the outbox: the engine's
   /// network feed and the dev server's client read it.

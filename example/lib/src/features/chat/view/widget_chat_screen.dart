@@ -489,6 +489,11 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     keyboardUp: () => _input.keyboardUp,
     ownKeyboard: (owned) => _input.surfaceOwnsKeyboard = owned,
     picker: widget.attachPicker,
+    // The history loads behind the first frame; the button does not.
+    chatKey: () => switch (_dataSource) {
+      final source? => _chatKey(source),
+      null => null,
+    },
   );
 
   /// The app's live surfaces (`AppChrome`'s), or the screen's own where it
@@ -1755,42 +1760,36 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   /// Sends the attach sheet's plan through the outbox, or each text as a
   /// message where the chat's backend sends (it takes text alone).
-  void _sendPlanned(
+  Future<void> _sendPlanned(
     List<PlannedSend> sends, {
     required List<String> bodies,
     required Map<AttachItemId, PreparedMedia> prepared,
     required Map<AttachItemId, PublishSource> sources,
     required List<List<Rect?>> origins,
-  }) {
+  }) async {
     if (_outboxChat case final chat?
         when _dataSource is! BackendChatDataSource) {
       // An outbox row shows its items as media: its text is the caption.
       // The messages go in at the platform's pace, each once its previews
       // are read; the first accepted starts slow mode's wait.
       var started = false;
-      unawaited(
-        chat.sendPlannedInTurn(
-          sends,
-          bodies: [
-            for (final send in sends) ChatAttachMessages.captionOf(send),
-          ],
-          prepared: prepared,
-          sources: sources,
-          origins: origins,
-          onAccepted: (_) {
-            if (started || !mounted) return;
-            started = true;
-            _sent(true);
-          },
-        ),
+      await chat.sendPlannedInTurn(
+        sends,
+        bodies: [for (final send in sends) ChatAttachMessages.captionOf(send)],
+        prepared: prepared,
+        sources: sources,
+        origins: origins,
+        onAccepted: (_) {
+          if (started || !mounted) return;
+          started = true;
+          _sent(true);
+        },
       );
       return;
     }
-    unawaited(() async {
-      for (final body in bodies) {
-        await _sendInChat(body);
-      }
-    }());
+    for (final body in bodies) {
+      await _sendInChat(body);
+    }
   }
 
   // A send the outbox accepted starts slow mode's wait and clears the unread

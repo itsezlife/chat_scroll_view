@@ -1,0 +1,429 @@
+/// The chat's attach button with the photo editor: what an edit sends, what a
+/// cancel leaves, and what comes back after the app was closed in between.
+///
+/// **Seam:** [ChatAttach.open] and [ChatAttach.openBox] over the app's test
+/// dependencies with a real folder for the edits; the editor is driven
+/// through the controller the open surface holds.
+library;
+
+import 'dart:async';
+import 'dart:io';
+import 'dart:ui' as ui;
+
+import 'package:attach_model/attach_model.dart' hide EditFiles;
+import 'package:attach_model/testing.dart';
+import 'package:attach_sheet/attach_sheet.dart';
+import 'package:bulletins/bulletins.dart';
+import 'package:chat_composer/chat_composer.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ChatPreImeBackBinding;
+import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
+import 'package:content_model/content_model.dart' as content;
+import 'package:content_model/testing.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/testing.dart';
+import 'package:mpx_editor/mpx_editor.dart';
+import 'package:mpx_library/mpx_library.dart';
+import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource$Prepare;
+import 'package:mpx_ui/mpx_ui.dart';
+
+import '../../../support/test_dependencies.dart';
+
+// The fake encoder with the files it names on disk, as an app's are.
+final class _DiskEncoder implements PixelEncoder {
+  final FakePixelEncoder _inner = FakePixelEncoder();
+
+  @override
+  Set<StillFormat> get formats => _inner.formats;
+
+  @override
+  Future<EncodedPixels> encode(
+    PixelImage pixels, {
+    required StillFormat format,
+    int quality = 87,
+    bool alpha = false,
+    String? outputPath,
+  }) async {
+    final encoded = await _inner.encode(
+      pixels,
+      format: format,
+      quality: quality,
+      alpha: alpha,
+      outputPath: outputPath,
+    );
+    if (outputPath case final path?) {
+      File(path)
+        ..parent.createSync(recursive: true)
+        ..writeAsBytesSync(_inner.files[path]!);
+    }
+    return encoded;
+  }
+}
+
+typedef _Sent = ({
+  List<PlannedSend> sends,
+  Map<AttachItemId, String> inputs,
+  Completer<void> journaled,
+});
+
+/// The app over one folder and one key-value store, booted as often as asked.
+final class _App {
+  _App(this.tester, this.root);
+
+  final WidgetTester tester;
+  final Directory root;
+  final storage = FakeKeyValueStore();
+  final sent = <_Sent>[];
+  late Dependencies dependencies;
+  late ComposerController composer;
+  late ChatAttach attach;
+  late BuildContext home;
+
+  String get picture => '${root.path}/original.png';
+  Directory get edits => Directory('${root.path}/app/attach_edits');
+
+  Set<String> get files => {
+    if (edits.existsSync())
+      for (final file in edits.listSync()) file.uri.pathSegments.last,
+  };
+
+  static Future<_App> create(WidgetTester tester) async {
+    final messenger = tester.binding.defaultBinaryMessenger;
+    for (final name in [
+      'dev.mpx.device_signals',
+      'dev.mpx.library',
+      'dev.mpx.library/events',
+      'plugins.flutter.io/path_provider',
+    ]) {
+      final channel = MethodChannel(name);
+      messenger.setMockMethodCallHandler(channel, (_) async => null);
+      addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
+    }
+    addTearDown(ChatPreImeBackBinding.debugReset);
+    tester.view
+      ..physicalSize = const Size(400, 800)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final app = _App(
+      tester,
+      Directory.systemTemp.createTempSync('chat_attach_edit_'),
+    );
+    addTearDown(() => app.root.deleteSync(recursive: true));
+    await tester.runAsync(() async {
+      final recorder = ui.PictureRecorder();
+      ui.Canvas(recorder).drawColor(const Color(0xFF3366CC), BlendMode.src);
+      final image = await recorder.endRecording().toImage(80, 60);
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      image.dispose();
+      File(app.picture).writeAsBytesSync(bytes!.buffer.asUint8List());
+    });
+    await app.boot();
+    return app;
+  }
+
+  /// The app started over what it left on the device.
+  Future<void> boot() async {
+    final booted = dependencies = (await tester.runAsync(
+      () => createTestDependencies(
+        storage: storage,
+        // No device library: the file page alone, and no plugin asked.
+        mediaLibrary: () => null,
+        databaseDirectory: () async => '${root.path}/app',
+      ),
+    ))!;
+    addTearDown(() => tester.runAsync(() async => booted.dispose()));
+    final text = composer = ComposerController();
+    addTearDown(text.dispose);
+    final bulletins = BulletinController(
+      policy: const BulletinPolicy.android(),
+    );
+    addTearDown(bulletins.dispose);
+    attach = ChatAttach(
+      dependencies: booted,
+      composer: text,
+      bulletins: BulletinSurfaces()..register(bulletins),
+      send: (_) async {},
+      chatKey: () => 'chat.1',
+      encoder: _DiskEncoder(),
+      sendPlanned:
+          (
+            sends, {
+            required bodies,
+            required prepared,
+            required sources,
+            required origins,
+          }) {
+            final journaled = Completer<void>();
+            sent.add((
+              sends: sends,
+              inputs: {
+                for (final MapEntry(:key, :value) in sources.entries)
+                  if (value case PublishSource$Prepare(:final input))
+                    key: input.path,
+              },
+              journaled: journaled,
+            ));
+            return journaled.future;
+          },
+    );
+    await tester.pumpWidget(
+      MaterialApp(
+        key: UniqueKey(),
+        builder: (context, child) =>
+            AppChrome(dependencies: booted, child: child!),
+        home: Scaffold(
+          body: Builder(
+            builder: (context) {
+              home = context;
+              return const SizedBox.expand();
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  Future<void> until(bool Function() condition) async {
+    for (var i = 0; !condition(); i++) {
+      if (i > 500) fail('It never came.');
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 2)),
+      );
+      await tester.pump(const Duration(milliseconds: 16));
+    }
+  }
+
+  Future<void> rest([int turns = 40]) async {
+    var left = turns;
+    await until(() => left-- <= 0);
+  }
+
+  AttachSheet get sheet => tester.widget(find.byType(AttachSheet));
+
+  Future<void> open() async {
+    attach.open(home).ignore();
+    await until(() => find.byType(AttachSheet).evaluate().isNotEmpty);
+    await rest(20);
+  }
+
+  AttachEditor get editor => tester
+      .widget<AttachCaptionBar>(
+        find.byType(AttachCaptionBar, skipOffstage: false).first,
+      )
+      .controller
+      .editor!;
+
+  AttachSheetController get controller => AttachSheetController.of(
+    tester.element(find.byType(AttachCaptionBar, skipOffstage: false).first),
+  );
+
+  /// Edits [item] in the editor of the open sheet.
+  Future<void> edit(AttachItem item) async {
+    final editor = this.editor;
+    editor.open(tester.element(find.byType(AttachSheet)), item).ignore();
+    await until(() => find.byType(EditSurface).evaluate().isNotEmpty);
+    final surface = tester
+        .widget<EditSurface>(find.byType(EditSurface))
+        .controller;
+    await until(() => surface.session.value is EditSessionState$Editing);
+    surface.enter(EditTool.brush);
+    await rest();
+    surface.session.paint
+      ..addShape(PaintShapeKind.ellipse)
+      ..releaseShape();
+    surface.accept();
+    await rest();
+    surface.done();
+    await until(() => !editor.isBusy);
+    await rest();
+  }
+
+  Future<void> close(AttachOutcome outcome) async {
+    controller.close(outcome).ignore();
+    await until(() => find.byType(AttachSheet).evaluate().isEmpty);
+    await rest(20);
+  }
+
+  AttachOutcome send() => AttachOutcome.send(
+    SendRequest(
+      items: sheet.selection.itemsToSend,
+      caption: sheet.selection.caption,
+      options: const SendOptions(),
+    ),
+  );
+}
+
+void main() {
+  AttachItem photoOf(_App app) => AttachItem(
+    id: const AttachItemId('picked'),
+    kind: AttachKind.photo,
+    source: AttachSource.file(app.picture),
+    facts: const AttachFacts(name: 'original.png'),
+  );
+
+  String renderedOf(AttachItem item) =>
+      AttachEditResults.fileOf(item.derived?.localKey)!.value;
+
+  testWidgets('what is sent is prepared from the edited file, which stays; '
+      'the draft ends once the send is journaled, not before', (tester) async {
+    final app = await _App.create(tester);
+    final original = File(app.picture).readAsBytesSync();
+    await app.open();
+    await app.edit(photoOf(app));
+    final item = app.sheet.selection.items.single;
+    final rendered = renderedOf(item);
+    expect(app.files, contains(rendered));
+
+    await app.close(app.send());
+
+    final sent = app.sent.single;
+    expect(sent.inputs.values.single, item.derived!.localKey);
+    expect(
+      app.files,
+      contains(rendered),
+      reason: 'nothing names it yet but the open that has closed',
+    );
+    expect(await app.dependencies.attachEdits.drafts.read('chat.1'), isNotNull);
+
+    // What the outbox journaled names the file from here on.
+    app.dependencies.outbox.media.know(
+      app.dependencies.outbox.media.mint(),
+      DemoOutgoingSource.key(MediaKey.parse(item.derived!.localKey!)),
+    );
+    sent.journaled.complete();
+    await app.rest();
+
+    expect(await app.dependencies.attachEdits.drafts.read('chat.1'), isNull);
+    expect(app.files, {rendered}, reason: 'the recipe and the rest went');
+    expect(File(app.picture).readAsBytesSync(), original);
+  });
+
+  testWidgets('a cancel lets the draft and its files go', (tester) async {
+    final app = await _App.create(tester);
+    await app.open();
+    await app.edit(photoOf(app));
+    expect(app.files, isNotEmpty);
+
+    await app.close(const AttachOutcome.cancelled());
+
+    expect(app.files, isEmpty);
+    await app.open();
+    expect(app.sheet.selection.items, isEmpty);
+  });
+
+  testWidgets('closed by the system, the app comes back with what was picked '
+      'and edited, which can be edited again and sent', (tester) async {
+    final app = await _App.create(tester);
+    await app.open();
+    await app.edit(photoOf(app));
+    app.sheet.selection
+      ..toggle(AttachItems.file('gone'))
+      ..caption = const content.RichText.plain('look');
+    await app.rest(100);
+    final rendered = renderedOf(app.sheet.selection.items.first);
+
+    // No outcome: the process ends with the sheet up.
+    await app.boot();
+    await app.rest();
+    expect(app.files, contains(rendered), reason: 'the sweep of the start');
+    await app.open();
+
+    final selection = app.sheet.selection;
+    final item = selection.items.single;
+    expect(item.id, const AttachItemId('picked'), reason: 'the other is gone');
+    expect(renderedOf(item), rendered);
+    expect(selection.caption.plain, 'look');
+    expect(app.editor.edited(item).edits, item.edits);
+
+    await app.edit(item);
+    final again = renderedOf(app.sheet.selection.items.single);
+    expect(again, isNot(rendered));
+    await app.close(app.send());
+    expect(app.sent.single.inputs.values.single, contains(again));
+  });
+
+  testWidgets('a send refused by the plan keeps the picks for the next open', (
+    tester,
+  ) async {
+    final app = await _App.create(tester);
+    await app.open();
+    await app.edit(photoOf(app));
+    final item = app.sheet.selection.items.single;
+
+    await app.close(
+      AttachOutcome.send(
+        SendRequest(
+          items: const [],
+          caption: content.RichText.empty,
+          options: const SendOptions(),
+        ),
+      ),
+    );
+
+    expect(app.sent, isEmpty);
+    await app.open();
+    expect(app.sheet.selection.items.single, item);
+  });
+
+  testWidgets('the edited photo is drawn by its key wherever the app draws '
+      'one', (tester) async {
+    final app = await _App.create(tester);
+    await app.open();
+    await app.edit(photoOf(app));
+    final item = app.sheet.selection.items.single;
+    // The fake encoder writes no picture: a real one takes its place.
+    File(
+      '${app.edits.path}/${renderedOf(item)}',
+    ).writeAsBytesSync(File(app.picture).readAsBytesSync());
+
+    final key = MediaKey.parse(item.derived!.localKey!);
+    // As every surface does with the picture it is given.
+    final assets = app.dependencies.assets.media
+      ..know(MediaDescriptor(key: key, kind: MediaKind.still));
+
+    final binding = assets.attach(
+      key,
+      const AssetSpec(pixelWidth: 40, pixelHeight: 30),
+      const AssetProfile(),
+    );
+    await app.until(() => binding.readiness.isFinal);
+    expect(EditedKeys.read(binding.key), isNotNull);
+    binding.detach();
+  });
+
+  testWidgets('files dropped while the box is opening join it; the box edits '
+      'its photos', (tester) async {
+    final app = await _App.create(tester);
+    // The test font is wider than the box's own.
+    tester.platformDispatcher.textScaleFactorTestValue = 0.7;
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    IntakeFile file(String name) => IntakeFile(
+      source: IntakeSource.path(
+        File(app.picture).copySync('${app.root.path}/$name').path,
+      ),
+      name: name,
+      size: 10,
+      mimeType: 'image/png',
+    );
+
+    app.attach.openBox(app.home, [file('a.png')]).ignore();
+    app.attach.openBox(app.home, [file('b.png')]).ignore();
+    await app.until(() => find.byType(ConfirmBoxView).evaluate().isNotEmpty);
+    await app.rest();
+
+    final box = tester
+        .widget<ConfirmBoxView>(find.byType(ConfirmBoxView))
+        .controller;
+    expect(
+      [for (final item in box.selection.items) item.facts.name],
+      ['a.png', 'b.png'],
+    );
+    expect(box.canEdit(box.selection.items.first), isTrue);
+  });
+}

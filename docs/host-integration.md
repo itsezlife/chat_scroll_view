@@ -1245,6 +1245,29 @@ The outbox keeps no store, so its lifetime is the app's; the jobs run on in
 the engine after `dispose()`. A chat's data source outlives its screen while a
 publish can still settle a row.
 
+### Editing picked photos
+
+A host whose attach sheet edits photos ([ADR 060](adr/060-media-editor-wiring.md))
+depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
+
+1. **A folder that outlives the app**, holding nothing else, as mpx's
+   `EditFiles.directory`. One `AttachEditFiles` over it for the app; its `sent`
+   answers every file a publish job or a message still reads, and throws when
+   it cannot tell.
+2. **The pictures**: `EditedFetcher(files)` in the pipeline's fetcher chain,
+   for the keys `EditedFetcher.handles` accepts.
+3. **The preparation**: `AttachPreparation.withPreparer(edits: files)`, for
+   the attach host and for the publish jobs alike.
+4. **An outgoing row** reads `AttachItem.derived.localKey` before the item's
+   source, the `effective*` getters, and `AttachPreparation.fileNameOf`.
+5. **Each open of the picker**: read the `AttachDraftSession`, restore the
+   selection, make the `AttachEditor` (labels in your language as its `skin`,
+   your stickers through `slots.pickEntity` and `entityPicture`), then
+   `follow`. After the close `discard`, or, once every message is journaled,
+   `handOver`; then dispose the editor.
+6. **At start**, `AttachEditFiles.sweep` with the files of every chat's draft.
+   A key-value store lists no keys: keep the chats that have drafts yourself.
+
 ### Saving media
 
 A host that saves photos, videos, GIFs and files to the device adds mpx's
