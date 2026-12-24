@@ -106,6 +106,23 @@ final class _Rig {
 }
 
 void main() {
+  testWidgets('with every file refused there is nothing to open', (
+    tester,
+  ) async {
+    final rig = await _Rig.open(
+      tester,
+      files: [
+        const IntakeFile(
+          source: IntakeSource.path('/d/empty.txt'),
+          name: 'empty.txt',
+          size: 0,
+        ),
+      ],
+    );
+    expect(find.byType(ConfirmBoxView), findsNothing);
+    expect(rig.outcome, isA<AttachOutcome$Cancelled>());
+  });
+
   group('titles', () {
     testWidgets('desktop', (tester) async {
       final rig = await _Rig.open(tester, files: [_photo('a.jpg')]);

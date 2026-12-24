@@ -1,5 +1,9 @@
+import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/features/notifications/environment_specific/platform_notifications_vm.dart';
+import 'package:chat_ui/chat_ui.dart' show NotificationStringsWords;
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -125,4 +129,46 @@ void main() {
     expect(id, isNot(LocalNotifications.idOf(const CachedChatId('ada'))));
     expect(id, lessThan(0x7ffffff0));
   });
+
+  // The plugin's macOS side reads a text action's placeholder without asking
+  // whether there is one, and takes the app down where it is missing.
+  test('every text action has a placeholder', () async {
+    final plugin = _FakePlugin();
+    final notifications = LocalNotifications(
+      strings: NotificationStringsWords.of(demoChromeStrings),
+      policy: NotificationPolicy.desktop,
+      store: FakeKeyValueStore(),
+      plugin: plugin,
+      platform: TargetPlatform.macOS,
+    );
+    await notifications.start();
+    final actions = [
+      for (final category in plugin.settings!.macOS!.notificationCategories)
+        ...category.actions,
+    ];
+    final typed = [
+      for (final action in actions)
+        if (action.buttonTitle != null) action,
+    ];
+    expect(typed, isNotEmpty);
+    expect([
+      for (final action in typed) action.placeholder,
+    ], isNot(contains(null)));
+  });
+}
+
+final class _FakePlugin extends Fake
+    implements FlutterLocalNotificationsPlugin {
+  InitializationSettings? settings;
+
+  @override
+  Future<bool?> initialize({
+    required InitializationSettings settings,
+    DidReceiveNotificationResponseCallback? onDidReceiveNotificationResponse,
+    DidReceiveBackgroundNotificationResponseCallback?
+    onDidReceiveBackgroundNotificationResponse,
+  }) async {
+    this.settings = settings;
+    return true;
+  }
 }

@@ -138,6 +138,8 @@ final class LocalNotifications
       _replyAction,
       strings.reply,
       buttonTitle: strings.reply,
+      // The plugin's macOS side takes the app down without one.
+      placeholder: '',
     );
     final read = DarwinNotificationAction.plain(
       _readAction,
