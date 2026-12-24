@@ -1186,12 +1186,16 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
       ConfirmBoxItemActions.hoverPill => _hover,
     };
     final hasMenu = actions == ConfirmBoxItemActions.pillAndMenu;
+    // macOS has no cursor of its own for moving.
+    final held = defaultTargetPlatform == TargetPlatform.macOS
+        ? SystemMouseCursors.grabbing
+        : SystemMouseCursors.move;
     final edits = hasMenu && box.canEdit(_item);
     return SizedBox.fromSize(
       size: widget.size,
       child: MouseRegion(
         cursor: widget.isHeld
-            ? SystemMouseCursors.grabbing
+            ? held
             : edits
             ? SystemMouseCursors.click
             : MouseCursor.defer,

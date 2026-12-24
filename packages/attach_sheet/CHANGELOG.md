@@ -6,6 +6,24 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (what the send box knows, and its numbers)
+
+- `ConfirmBoxController.readFacts` reads the size of a picture and the size and
+  length of a video that was dropped or pasted; `AttachFactsReader` does it for
+  files. The box waits for it for at most `ConfirmBoxStyle.wait` before it comes
+  in, so no picture changes its place as the box opens.
+- A photo smaller than the box is shown as large as it is; a video or a GIF is
+  still enlarged (`ConfirmBoxSingleStyle.fit`, `minWidth`).
+- The list scrolls while a picture is held near its edge
+  (`ConfirmBoxGroupStyle.scrollEdge`, `scrollSpeed`), and a held picture stays in
+  the hand when the wheel scrolls.
+- The scrollbar has a track (`ConfirmBoxColors.track`, `trackHover`). Lighter
+  plates on pictures and a lighter shadow; 13 for what is typed; corners of 4 on
+  the buttons.
+- Breaking: the full constructors of `ConfirmBoxStyle`, `ConfirmBoxSingleStyle`,
+  `ConfirmBoxGroupStyle` and `ConfirmBoxColors` take the new values.
+- Breaking: `ConfirmBoxDialogStyle.text` is `name` and `caption`.
+
 ### Changed (the editor's form)
 
 - Breaking: `AttachEditor.skin` is nullable. Without one the editor opens in the

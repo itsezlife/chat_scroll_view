@@ -248,7 +248,7 @@ void main() {
       expect(_key('confirm-box-over'), findsNothing);
       rig.box.panel.caption.insertText('678');
       await tester.pumpAndSettle();
-      expect(tester.widget<Text>(_key('confirm-box-over')).data, '-3');
+      expect(tester.widget<Text>(_key('confirm-box-over')).data, '−3');
       await tester.sendKeyEvent(LogicalKeyboardKey.enter);
       await tester.pumpAndSettle();
       expect(rig.outcome, isNull);

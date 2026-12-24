@@ -6,6 +6,10 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Changed
+
+- The pencil over the picture of an edited message is 24 on desktops, not 18.
+
 ### Added (the desktop's bar of an edit)
 
 - `ComposerHeader.edit` takes a `style` (`ComposerEditBarStyle`, with

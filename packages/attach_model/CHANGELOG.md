@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added
+
+- `AttachFacts.measured`: the same facts with the size and the length read out of
+  the file, where the pick did not tell them.
+
 ### Added (captions of files on the desktop)
 
 - `ItemCaptions.files`, the desktop family's rule now: the box's field is the

@@ -72,6 +72,8 @@ final class ConfirmBoxColors {
     required this.accentHover,
     required this.bar,
     required this.barHover,
+    required this.track,
+    required this.trackHover,
     required this.over,
   });
 
@@ -79,7 +81,7 @@ final class ConfirmBoxColors {
   factory ConfirmBoxColors.desktop(ChromePalette palette, AttachTokens _) =>
       ConfirmBoxColors(
         surface: palette.surface,
-        shadow: palette.shadow,
+        shadow: palette.shadow.withAlpha(0x3B),
         title: palette.onSurface,
         muted: palette.onSurfaceMuted,
         accent: palette.accent,
@@ -88,16 +90,18 @@ final class ConfirmBoxColors {
         line: palette.onSurfaceMuted.withValues(alpha: 0.5),
         edge: palette.onSurface.withAlpha(0x18),
         strip: palette.surfaceDim,
-        pill: const Color(0x8F000000),
+        pill: const Color(0x56000000),
         onPill: const Color(0xFFFFFFFF),
         pillPress: const Color(0x40FFFFFF),
-        mark: const Color(0x73000000),
+        mark: const Color(0x54000000),
         onMark: const Color(0xFFFFFFFF),
         press: ChromeButtonInks.pressOf(palette),
         accentPress: palette.accent.withAlpha(0x29),
         accentHover: palette.accent.withAlpha(0x14),
-        bar: palette.onSurface.withAlpha(0x1A),
-        barHover: palette.onSurface.withAlpha(0x2C),
+        bar: palette.onSurface.withAlpha(0x53),
+        barHover: palette.onSurface.withAlpha(0x7A),
+        track: palette.onSurface.withAlpha(0x1A),
+        trackHover: palette.onSurface.withAlpha(0x2C),
         over: palette.destructive,
       );
 
@@ -168,6 +172,12 @@ final class ConfirmBoxColors {
   /// The scrollbar under the pointer.
   final Color barHover;
 
+  /// The way the scrollbar goes along.
+  final Color track;
+
+  /// That way under the pointer.
+  final Color trackHover;
+
   /// How far the caption is over its limit.
   final Color over;
 
@@ -193,6 +203,8 @@ final class ConfirmBoxColors {
     Color? accentHover,
     Color? bar,
     Color? barHover,
+    Color? track,
+    Color? trackHover,
     Color? over,
   }) => ConfirmBoxColors(
     surface: surface ?? this.surface,
@@ -215,6 +227,8 @@ final class ConfirmBoxColors {
     accentHover: accentHover ?? this.accentHover,
     bar: bar ?? this.bar,
     barHover: barHover ?? this.barHover,
+    track: track ?? this.track,
+    trackHover: trackHover ?? this.trackHover,
     over: over ?? this.over,
   );
 
@@ -241,6 +255,8 @@ final class ConfirmBoxColors {
       other.accentHover == accentHover &&
       other.bar == bar &&
       other.barHover == barHover &&
+      other.track == track &&
+      other.trackHover == trackHover &&
       other.over == over;
 
   @override
@@ -265,6 +281,8 @@ final class ConfirmBoxColors {
     accentHover,
     bar,
     barHover,
+    track,
+    trackHover,
     over,
   ]);
 }

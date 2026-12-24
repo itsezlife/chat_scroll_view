@@ -38,7 +38,7 @@ final class ComposerEditBarStyle {
     previewRadius: 3,
     previewGap: 10,
     cover: Color(0x7F000000),
-    pencil: 18,
+    pencil: 24,
     pencilColor: Color(0xFFFFFFFF),
     hover: ChromeGlyphTiming.pictureAction,
     title: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.2),

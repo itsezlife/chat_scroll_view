@@ -96,7 +96,7 @@ class _RenameState extends State<_Rename> {
                 color: palette.onSurface,
                 textBaseline: TextBaseline.alphabetic,
               )
-              .merge(widget.box.style.dialog.text),
+              .merge(widget.box.style.dialog.name),
         ),
       ),
     );
@@ -195,7 +195,7 @@ class _CaptionState extends State<_Caption> {
                   color: palette.onSurface,
                   textBaseline: TextBaseline.alphabetic,
                 )
-                .merge(widget.box.style.dialog.text),
+                .merge(widget.box.style.dialog.caption),
             decoration: InputDecoration(hintText: strings.captionPlaceholder),
           ),
         ),

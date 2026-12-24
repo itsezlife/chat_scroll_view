@@ -463,7 +463,7 @@ class _OverLimit extends StatelessWidget {
       return FittedBox(
         fit: BoxFit.scaleDown,
         child: Text(
-          '-${math.min(over, _most)}',
+          '−${math.min(over, _most)}',
           key: const ValueKey('confirm-box-over'),
           style: ChromeTypography.of(
             context,
@@ -733,19 +733,23 @@ class _ConfirmBoxListState extends State<ConfirmBoxList> {
           if (isOver != _isOverBar) setState(() => _isOverBar = isOver);
         },
         onExit: (_) => setState(() => _isOverBar = false),
-        child: TweenAnimationBuilder<Color?>(
-          tween: ColorTween(end: _isOverBar ? colors.barHover : colors.bar),
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(end: _isOverBar ? 1 : 0),
           duration: hover.duration,
           curve: hover.curve,
           child: scrolled,
-          builder: (context, color, child) => RawScrollbar(
+          builder: (context, t, child) => RawScrollbar(
             controller: _$scroll,
             thumbVisibility: true,
+            trackVisibility: true,
             thickness: style.bar,
             crossAxisMargin: style.barInset,
             mainAxisMargin: style.barInset,
             radius: Radius.circular(style.barRadius),
-            thumbColor: color,
+            trackRadius: Radius.circular(style.barRadius),
+            thumbColor: Color.lerp(colors.bar, colors.barHover, t),
+            trackColor: Color.lerp(colors.track, colors.trackHover, t),
+            trackBorderColor: const Color(0x00000000),
             child: child!,
           ),
         ),

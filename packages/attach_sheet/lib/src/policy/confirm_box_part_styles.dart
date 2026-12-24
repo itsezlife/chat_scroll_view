@@ -786,7 +786,7 @@ final class ConfirmBoxFieldStyle {
     minHeight: 55,
     maxHeight: 158,
     padding: EdgeInsetsDirectional.fromSTEB(1, 26, 31, 4),
-    text: TextStyle(fontSize: 14),
+    text: TextStyle(fontSize: 13),
     hint: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
     hintRise: 20,
     hintScale: 0.9,
@@ -797,7 +797,7 @@ final class ConfirmBoxFieldStyle {
     emoji: 30,
     emojiTop: 20,
     emojiIcon: 22,
-    counter: TextStyle(fontSize: 12),
+    counter: TextStyle(fontSize: 13),
   );
 
   /// Its height with one line.
@@ -938,7 +938,7 @@ final class ConfirmBoxButtonsStyle {
     height: 34,
     sides: 15,
     gap: 6,
-    radius: 6,
+    radius: 4,
     label: TextStyle(fontSize: 14, fontWeight: FontWeight.w600),
   );
 
@@ -1180,33 +1180,46 @@ final class ConfirmBoxMarkStyle {
 @immutable
 final class ConfirmBoxDialogStyle {
   /// Every value given.
-  const ConfirmBoxDialogStyle({required this.text, required this.maxLines});
+  const ConfirmBoxDialogStyle({
+    required this.name,
+    required this.caption,
+    required this.maxLines,
+  });
 
-  /// 16, up to six lines.
+  /// A name of 14; a caption of 13, up to six lines.
   static const ConfirmBoxDialogStyle $Desktop = ConfirmBoxDialogStyle(
-    text: TextStyle(fontSize: 16),
+    name: TextStyle(fontSize: 14),
+    caption: TextStyle(fontSize: 13),
     maxLines: 6,
   );
 
-  /// What is typed.
-  final TextStyle text;
+  /// The name of a file as it is typed.
+  final TextStyle name;
+
+  /// An item's caption as it is typed.
+  final TextStyle caption;
 
   /// How many lines a caption shows before it scrolls.
   final int maxLines;
 
   /// This with some values changed.
-  ConfirmBoxDialogStyle copyWith({TextStyle? text, int? maxLines}) =>
-      ConfirmBoxDialogStyle(
-        text: text ?? this.text,
-        maxLines: maxLines ?? this.maxLines,
-      );
+  ConfirmBoxDialogStyle copyWith({
+    TextStyle? name,
+    TextStyle? caption,
+    int? maxLines,
+  }) => ConfirmBoxDialogStyle(
+    name: name ?? this.name,
+    caption: caption ?? this.caption,
+    maxLines: maxLines ?? this.maxLines,
+  );
 
   @override
   bool operator ==(Object other) =>
       other is ConfirmBoxDialogStyle &&
-      other.text == text &&
+      other.name == name &&
+      other.caption == caption &&
       other.maxLines == maxLines;
 
   @override
-  int get hashCode => Object.hash(text, maxLines);
+  int get hashCode => Object.hash(name, caption, maxLines);
 }
