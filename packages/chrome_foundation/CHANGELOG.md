@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (drop cards)
+
+- `AttachStrings.drop` (required): `AttachDropStrings`, the titles and second
+  lines of the cards files are dropped on, by what is dragged. It replaces
+  `dropAsFiles`, `dropAsMedia` and `dropAdd`.
+- `AttachTokens.dropCard`, `dropText`, `dropTextTarget` and `dropShadow`
+  (required; `fromPalette` maps them).
+
 ### Added (replacing media)
 
 - `AttachStrings.replacePhoto`, `replaceVideo`, `replaceFile` and `replaceGif`

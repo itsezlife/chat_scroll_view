@@ -40,8 +40,32 @@ Decisions: [ADR 046](../../docs/adr/046-media-picker.md).
 | `AttachEditFiles` | The files of the edits, one per app over one lasting directory: `drafts` for the `AttachDraftStore`, `hold` for an editor, `letGo` after a send, `sweep` at start. A file goes when no editor, draft or sent item names it. |
 | `AttachDraftSession` | One chat's attach draft over one open: `read` (without what is gone), `follow` the selection, then `handOver` or `discard`. |
 | `AttachEditResults` | An editor's result as the item's fields, and back. |
-| `AttachDropOverlay` | The drop zones over the chat region on `mpx_library`'s `IntakeDropRegion`. |
+| `AttachDropOverlay` | The drop zones over the chat region on `mpx_library`'s `IntakeDropRegion`: the cards that fit what is dragged. |
+| `DropZonePolicy`, `DropZoneStyle` | Which cards a drag gets, and how they look, lie and move. Presets for the desktop, the web, an open box and an edited message; `DropZonePolicy.none()` where nothing may be sent. |
+| `DropZoneLayout`, `DropContent` | The same without widgets, for a host that draws the cards itself. |
 | `ConfirmBoxStyle`, `ConfirmBoxReorder` | The box's values per family (`AttachSheetPolicy.$Desktop`, `$Web`). |
+
+## Changing the drop cards
+
+```dart
+AttachDropOverlay(
+  source: dropSource,
+  policy: policy,
+  // Which cards: a preset, or one of its cases overridden.
+  zones: mayNotSend ? const DropZonePolicy.none() : policy.dropZones,
+  // How they look, lie and move.
+  style: policy.dropZoneStyle.copyWith(radius: 16, gap: 12),
+  // A whole card of your own.
+  cardBuilder: (context, zone, {required isTarget}) =>
+      MyCard(zone.title, isLit: isTarget),
+  onDrop: (files, zone) => openBox(files, asFiles: zone.meaning.asFiles),
+  child: chat,
+)
+```
+
+Colours are `AttachTokens.dropCard`, `dropText`, `dropTextTarget` and
+`dropShadow`; words are `AttachStrings.drop`. Not there: cards that change with
+a keyboard modifier, and one that sends a folder or several files as an archive.
 
 ## Host contract
 

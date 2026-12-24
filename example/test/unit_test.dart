@@ -103,6 +103,7 @@ import 'features/chat/chat_data_source_bodies_test.dart'
     as chat_data_source_bodies_test;
 import 'features/chat/chat_draft_options_test.dart' as chat_draft_options_test;
 import 'features/chat/chat_draft_store_test.dart' as chat_draft_store_test;
+import 'features/chat/chat_drop_zones_test.dart' as chat_drop_zones_test;
 import 'features/chat/chat_header_screen_test.dart' as chat_header_screen_test;
 import 'features/chat/chat_message_preview_test.dart'
     as chat_message_preview_test;
@@ -1073,6 +1074,7 @@ void main() {
     chat_protection_host_test.main,
   );
   group('features/chat/chat_back_policy_test.dart', chat_back_policy_test.main);
+  group('features/chat/chat_drop_zones_test.dart', chat_drop_zones_test.main);
   group(
     'features/chat/chat_header_screen_test.dart',
     chat_header_screen_test.main,

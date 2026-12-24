@@ -295,8 +295,9 @@ final class ChatMediaEdit {
   });
 
   /// Takes a file pasted or dropped while a message is edited: true when one
-  /// is, and the file was taken or its refusal told. The first of [files]
-  /// goes on as a pick does, in the confirm box, [asFile] as a file.
+  /// is, and the file was taken or its refusal told. It goes on as a pick
+  /// does, in the confirm box, [asFile] as a file. Several [files] are refused
+  /// whole: none of them is more the one meant than another.
   Future<bool> take(
     BuildContext context,
     List<IntakeFile> files, {
@@ -306,6 +307,7 @@ final class ChatMediaEdit {
     await _once(() async {
       final subject = _subject;
       if (subject == null || files.isEmpty) return;
+      if (files.length > 1) return _tell(strings.onlyOneFile);
       final takesMedia = !(asFile ?? false) && _offersMedia(subject);
       final kind = _items
           .itemOf(files.first, asMedia: takesMedia)
@@ -331,6 +333,10 @@ final class ChatMediaEdit {
   /// [media] pasted while a message is edited; see [take].
   Future<bool> takePasted(BuildContext context, List<PastedMedia> media) async {
     if (input.editing.value == null || media.isEmpty) return false;
+    if (media.length > 1) {
+      _tell(strings.onlyOneFile);
+      return true;
+    }
     final file = await _fileOf(media.first);
     if (file == null) {
       _tell(strings.notReplaced);

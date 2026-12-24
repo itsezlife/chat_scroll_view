@@ -42,6 +42,7 @@ import 'package:chat_scroll_view_example/src/features/chat/edit/chat_media_edit.
 import 'package:chat_scroll_view_example/src/features/chat/files/chat_file_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_confirm_box.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_drop_zones.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_pack_sheets.dart';
@@ -2277,14 +2278,27 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     final drop = _attach.dropSource;
     if (drop == null || _loading || _dataSource == null) return chat;
     // Desktop and web: files dragged over the chat open (or add to) the
-    // confirm box, by the zone they are dropped in.
-    return AttachDropOverlay(
-      source: drop,
-      policy: _attach.policy,
-      boxOpen: _attach.boxOpen,
-      maxFileBytes: _rights.value.limits.fileSize,
-      onDrop: (files, {required asFiles}) =>
-          unawaited(_onDrop(context, files, asFiles: asFiles)),
+    // confirm box, by the card they are dropped on.
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        ValueListenableBridge(_rights.capabilities),
+        _input.editing,
+        _attach.boxOpen,
+      ]),
+      builder: (context, child) => AttachDropOverlay(
+        source: drop,
+        policy: _attach.policy,
+        zones: ChatDropZones.of(
+          _attach.policy,
+          capabilities: _rights.value,
+          isEditing: _input.editing.value != null,
+          isBoxOpen: _attach.boxOpen.value,
+        ),
+        maxFileBytes: _rights.value.limits.fileSize,
+        onDrop: (files, zone) =>
+            unawaited(_onDrop(context, files, asFiles: zone.meaning.asFiles)),
+        child: child!,
+      ),
       child: chat,
     );
   }

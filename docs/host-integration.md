@@ -1254,7 +1254,7 @@ says so. Ask the edit policy and `acceptsEditItem` first.
 The entries are the host's: the strip's buttons (`ComposerHeader.edit`), the
 viewer's (`ChatViewerChrome.actionsFor(onEdit:)`), a picker held to one item
 (`AttachLimits.singleSelect`) and what is pasted or dropped while a message is
-edited. Ask `MessageEditPolicy` as each shows and again at Done; hold the
+edited (`DropZonePolicy.edit`; several files at once are the host's to refuse). Ask `MessageEditPolicy` as each shows and again at Done; hold the
 message's file from the entry until its job has ended; keep the attach draft of
 an ordinary send out of it. "Send as new" is a send, so it asks `sending` and
 slow mode, not `editing`.

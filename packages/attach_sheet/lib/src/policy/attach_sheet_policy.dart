@@ -4,6 +4,8 @@ import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
 import 'package:attach_sheet/src/policy/attach_tab_bar_style.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
+import 'package:attach_sheet/src/policy/drop_zone_policy.dart';
+import 'package:attach_sheet/src/policy/drop_zone_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
@@ -465,6 +467,20 @@ abstract base class AttachSheetPolicy {
 
   /// How a media group's thumbs reorder in the box; null for no reorder.
   ConfirmBoxReorder? get boxReorder => null;
+
+  // --- Drop ---
+
+  /// The cards files dragged over the chat get; none on a family that is not
+  /// dragged to.
+  DropZonePolicy get dropZones => const DropZonePolicy.none();
+
+  /// The cards they get over an open confirm box, which sends photos and
+  /// videos as media or not ([sendsMedia]).
+  DropZonePolicy boxDropZones({required bool sendsMedia}) =>
+      const DropZonePolicy.none();
+
+  /// How the cards look, lie and move.
+  DropZoneStyle get dropZoneStyle => const DropZoneStyle.desktop();
 }
 
 // --- Stock families ---
@@ -1141,6 +1157,15 @@ base class AttachSheetPolicy$Desktop extends AttachSheetPolicy$Android {
     neighbours: MotionSpec(Duration(milliseconds: 150), Curves.easeOut),
     settle: MotionSpec(Duration(milliseconds: 200), Curves.easeOut),
   );
+
+  /// One or two cards, by what is dragged.
+  @override
+  DropZonePolicy get dropZones => const DropZonePolicy.desktop();
+
+  /// One card, in the way the box sends.
+  @override
+  DropZonePolicy boxDropZones({required bool sendsMedia}) =>
+      DropZonePolicy.openBox(sendsMedia: sendsMedia);
 }
 
 /// The web family: no sheet; the file input, a drop and a paste all lead to
@@ -1200,6 +1225,19 @@ base class AttachSheetPolicy$Web extends AttachSheetPolicy$Android {
     printableKeyFocusesCaption: true,
     analysedAtOnce: 10,
   );
+
+  /// "Without compression" and, for a photo or a video, "in a quick way".
+  @override
+  DropZonePolicy get dropZones => const DropZonePolicy.web();
+
+  /// One "Add items" card.
+  @override
+  DropZonePolicy boxDropZones({required bool sendsMedia}) =>
+      const DropZonePolicy.openBoxWeb();
+
+  /// Cards inside a dashed line.
+  @override
+  DropZoneStyle get dropZoneStyle => const DropZoneStyle.web();
 }
 
 /// The iOS tabs: the shown one in the accent, the others muted; the lens

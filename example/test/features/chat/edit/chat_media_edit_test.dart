@@ -1098,16 +1098,13 @@ void main() {
       );
     });
 
-    _test('the first file goes on in the box, with the text of the '
+    _test('a file goes on in the box, with the text of the '
         'field, and Done puts it in the message', (tester) async {
       final rig = await _Rig.create(tester, policy: MessageEditPolicy.desktop);
       await rig.sent([rig.photo('a')]);
       rig.begin();
       rig.input.set.composer.text.text = 'typed';
-      rig.media.take(rig.home, [
-        fileOf(rig, 'x.png', 'image/png'),
-        fileOf(rig, 'y.png', 'image/png'),
-      ]).ignore();
+      rig.media.take(rig.home, [fileOf(rig, 'x.png', 'image/png')]).ignore();
       await rig.until(() => find.byType(ConfirmBoxView).evaluate().isNotEmpty);
       await rig.rest(20);
       final box = tester
@@ -1124,6 +1121,30 @@ void main() {
       expect(rig.names(), ['x.png']);
       expect(rig.row().content, 'typed');
       expect(rig.isEditing, isFalse);
+    });
+
+    _test('several files are refused whole, and told: an edit takes one', (
+      tester,
+    ) async {
+      final rig = await _Rig.create(tester, policy: MessageEditPolicy.desktop);
+      await rig.sent([rig.photo('a')]);
+      rig.begin();
+      final x = fileOf(rig, 'x.png', 'image/png');
+      expect(await rig.media.take(rig.home, [x, x]), isTrue);
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(ConfirmBoxView), findsNothing);
+      expect(find.text(_strings.onlyOneFile), findsOneWidget);
+      expect(rig.isEditing, isTrue);
+      expect(rig.edits, 0);
+      expect(
+        await rig.media.takePasted(rig.home, [
+          PastedMedia.file(rig.path('x')),
+          PastedMedia.file(rig.path('y')),
+        ]),
+        isTrue,
+      );
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byType(ConfirmBoxView), findsNothing);
     });
 
     _test('a kind the message does not take is told, and no box opens', (

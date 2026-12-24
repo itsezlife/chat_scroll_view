@@ -1,3 +1,5 @@
+import 'package:chrome_foundation/src/strings/attach_drop_strings.dart';
+
 /// Strings of the attach sheet's own chrome: the questions asked before a
 /// selection is thrown away, and its stock page labels.
 ///
@@ -67,9 +69,7 @@ final class AttachStrings {
     required this.sendAsMedia,
     required this.groupAll,
     required this.ungroupAll,
-    required this.dropAsFiles,
-    required this.dropAsMedia,
-    required this.dropAdd,
+    required this.drop,
     required this.photosSelected,
     required this.filesSelected,
     required this.sendPhotos,
@@ -292,14 +292,8 @@ final class AttachStrings {
   /// The More menu entry that sends each item on its own.
   final String ungroupAll;
 
-  /// The drop zone that sends files without compression.
-  final String dropAsFiles;
-
-  /// The drop zone that sends media.
-  final String dropAsMedia;
-
-  /// The drop zone over an open confirm box.
-  final String dropAdd;
+  /// The words on the cards files are dropped on.
+  final AttachDropStrings drop;
 
   /// The confirm box title for several photos and videos.
   final String Function(int n) photosSelected;

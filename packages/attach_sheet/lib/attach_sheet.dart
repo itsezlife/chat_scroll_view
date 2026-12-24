@@ -7,12 +7,16 @@
 /// `AttachTokens` and labels from `AttachStrings` in `chrome_foundation`.
 library;
 
-export 'src/box/attach_drop_overlay.dart';
 export 'src/box/confirm_box.dart';
 export 'src/box/confirm_box_controller.dart';
 export 'src/debug/attach_edit_op.dart';
 export 'src/debug/attach_log.dart';
 export 'src/debug/attach_send_op.dart';
+export 'src/drop/attach_drop_overlay.dart';
+export 'src/drop/drop_content.dart';
+export 'src/drop/drop_zone.dart';
+export 'src/drop/drop_zone_card.dart';
+export 'src/drop/drop_zone_layout.dart';
 export 'src/edit/attach_draft_session.dart';
 export 'src/edit/attach_edit_files.dart';
 export 'src/edit/attach_edit_results.dart';
@@ -43,6 +47,8 @@ export 'src/policy/attach_selection_header_style.dart';
 export 'src/policy/attach_sheet_policy.dart';
 export 'src/policy/attach_tab_bar_style.dart';
 export 'src/policy/confirm_box_style.dart';
+export 'src/policy/drop_zone_policy.dart';
+export 'src/policy/drop_zone_style.dart';
 export 'src/prepare/attach_media_preparation.dart';
 export 'src/prepare/attach_preparation.dart';
 export 'src/sheet/attach_outcome.dart';
