@@ -139,6 +139,10 @@ BackendDialogDto _$BackendDialogDtoFromJson(
             ? null
             : BackendDraftDto.fromJson(v as Map<String, dynamic>),
       ),
+      unreadReactions: $checkedConvert(
+        'unread_reactions',
+        (v) => (v as num?)?.toInt() ?? 0,
+      ),
       contact: $checkedConvert('contact', (v) => v as bool? ?? false),
       bot: $checkedConvert('bot', (v) => v as bool? ?? false),
     );
@@ -156,6 +160,7 @@ BackendDialogDto _$BackendDialogDtoFromJson(
     'topMessage': 'top_message',
     'pinnedRank': 'pinned_rank',
     'mutedUntil': 'muted_until',
+    'unreadReactions': 'unread_reactions',
   },
 );
 
@@ -292,6 +297,68 @@ BackendMessageExtraDto _$BackendMessageExtraDtoFromJson(
   fieldKeyMap: const {'legacySender': 'legacy_sender'},
 );
 
+BackendReactionsDto _$BackendReactionsDtoFromJson(Map<String, dynamic> json) =>
+    $checkedCreate('BackendReactionsDto', json, ($checkedConvert) {
+      final val = BackendReactionsDto(
+        counts: $checkedConvert(
+          'counts',
+          (v) => (v as List<dynamic>)
+              .map(
+                (e) =>
+                    BackendReactionCountDto.fromJson(e as Map<String, dynamic>),
+              )
+              .toList(),
+        ),
+        recent: $checkedConvert(
+          'recent',
+          (v) => (v as List<dynamic>)
+              .map((e) => BackendReactorDto.fromJson(e as Map<String, dynamic>))
+              .toList(),
+        ),
+        canSeeList: $checkedConvert('can_see_list', (v) => v as bool),
+      );
+      return val;
+    }, fieldKeyMap: const {'canSeeList': 'can_see_list'});
+
+BackendReactionCountDto _$BackendReactionCountDtoFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate('BackendReactionCountDto', json, ($checkedConvert) {
+  final val = BackendReactionCountDto(
+    reaction: $checkedConvert('reaction', (v) => v as String),
+    count: $checkedConvert('count', (v) => (v as num).toInt()),
+    chosenOrder: $checkedConvert('chosen_order', (v) => (v as num?)?.toInt()),
+  );
+  return val;
+}, fieldKeyMap: const {'chosenOrder': 'chosen_order'});
+
+BackendReactorDto _$BackendReactorDtoFromJson(Map<String, dynamic> json) =>
+    $checkedCreate('BackendReactorDto', json, ($checkedConvert) {
+      final val = BackendReactorDto(
+        userId: $checkedConvert('user_id', (v) => (v as num).toInt()),
+        reaction: $checkedConvert('reaction', (v) => v as String),
+        date: $checkedConvert('date', (v) => (v as num).toInt()),
+        unread: $checkedConvert('unread', (v) => v as bool),
+        mine: $checkedConvert('mine', (v) => v as bool),
+      );
+      return val;
+    }, fieldKeyMap: const {'userId': 'user_id'});
+
+BackendReactorsPageDto _$BackendReactorsPageDtoFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate('BackendReactorsPageDto', json, ($checkedConvert) {
+  final val = BackendReactorsPageDto(
+    reactors: $checkedConvert(
+      'reactors',
+      (v) => (v as List<dynamic>)
+          .map((e) => BackendReactorDto.fromJson(e as Map<String, dynamic>))
+          .toList(),
+    ),
+    total: $checkedConvert('total', (v) => (v as num).toInt()),
+    nextCursor: $checkedConvert('next_cursor', (v) => v as String?),
+  );
+  return val;
+}, fieldKeyMap: const {'nextCursor': 'next_cursor'});
+
 BackendCountersDto _$BackendCountersDtoFromJson(Map<String, dynamic> json) =>
     $checkedCreate(
       'BackendCountersDto',
@@ -369,6 +436,28 @@ BackendPayloadDto$EditMessage _$BackendPayloadDto$EditMessageFromJson(
     message: $checkedConvert(
       'message',
       (v) => BackendMessageDto.fromJson(v as Map<String, dynamic>),
+    ),
+    reactions: $checkedConvert(
+      'reactions',
+      (v) => v == null
+          ? null
+          : BackendReactionsDto.fromJson(v as Map<String, dynamic>),
+    ),
+  );
+  return val;
+});
+
+BackendPayloadDto$MessageReactions _$BackendPayloadDto$MessageReactionsFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate(r'BackendPayloadDto$MessageReactions', json, (
+  $checkedConvert,
+) {
+  final val = BackendPayloadDto$MessageReactions(
+    reactions: $checkedConvert(
+      'reactions',
+      (v) => v == null
+          ? null
+          : BackendReactionsDto.fromJson(v as Map<String, dynamic>),
     ),
   );
   return val;

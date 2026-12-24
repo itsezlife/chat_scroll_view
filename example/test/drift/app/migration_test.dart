@@ -9,6 +9,7 @@ import 'generated/schema_v1.dart' as v1;
 import 'generated/schema_v2.dart' as v2;
 import 'generated/schema_v3.dart' as v3;
 import 'generated/schema_v4.dart' as v4;
+import 'generated/schema_v5.dart' as v5;
 
 void main() {
   late SchemaVerifier verifier;
@@ -167,6 +168,43 @@ void main() {
           [('c', 0, 0)],
         );
         expect(await database.select(database.chatFilters).get(), isEmpty);
+      },
+    );
+
+    expect(dropped, isEmpty);
+  });
+
+  test('4 to 5 keeps the cached messages, their rows without '
+      'reactions', () async {
+    final dropped = <Object?>[];
+    await verifier.testWithDataIntegrity(
+      oldVersion: 4,
+      newVersion: 5,
+      createOld: v4.DatabaseAtV4.new,
+      createNew: v5.DatabaseAtV5.new,
+      openTestedDatabase: (executor) => Database.connect(
+        executor,
+        onAccountCacheDropped: (_, _, error, _) => dropped.add(error),
+      ),
+      createItems: (batch, old) {
+        batch.insert(
+          old.cachedMessages,
+          v4.CachedMessagesCompanion.insert(
+            chatId: 'c',
+            id: 1,
+            sender: 's',
+            createdAt: 5,
+            updatedAt: 5,
+            body: 'b',
+          ),
+        );
+      },
+      validateItems: (database) async {
+        final rows = await database.select(database.cachedMessages).get();
+        expect(
+          [for (final row in rows) (row.chatId, row.id, row.reactions)],
+          [('c', 1, null)],
+        );
       },
     );
 

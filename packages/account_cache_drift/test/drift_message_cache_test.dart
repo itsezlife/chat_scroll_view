@@ -53,10 +53,28 @@ void main() {
     expect(span.complete, isTrue);
   });
 
+  test('reactions bytes that do not decode read as none, the message '
+      'kept', () async {
+    const chat = CachedChatId('c');
+    final message = CachedMessage(
+      id: 1,
+      sender: 's',
+      createdAt: DateTime.utc(2026),
+      updatedAt: DateTime.utc(2026),
+      body: 'b',
+    );
+    await cache.write(chat, 0, 63, [message]);
+    await database.customStatement(
+      "UPDATE cached_messages SET reactions = x'00'",
+    );
+
+    expect((await cache.read(chat, 0, 63)).messages, [message]);
+  });
+
   test('the tables are STRICT: a value of another type is refused', () async {
     await expectLater(
       database.customStatement(
-        "INSERT INTO cached_messages VALUES ('c', 'one', 's', 1, 1, 0, 'b')",
+        "INSERT INTO cached_messages VALUES ('c', 'one', 's', 1, 1, 0, 'b', NULL)",
       ),
       throwsA(isA<SqliteException>()),
     );

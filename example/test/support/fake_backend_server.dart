@@ -52,6 +52,13 @@ final class FakeBackendServer implements BackendTransport {
 
   /// Each user's chat filters, in order, as `get_chat_filters` answers.
   final Map<int, List<Map<String, dynamic>>> filters = {};
+
+  /// Who reacted, by chat and message, the newest first, as
+  /// `get_message_reactors` lists them to the signed-in user.
+  final Map<(int, int), List<Map<String, dynamic>>> reactors = {};
+
+  /// The signed-in user's oldest message with an unread reaction, by chat.
+  final Map<int, int> oldestUnreadReaction = {};
   final Map<int, int> _purged = {};
   final List<_Follower> _followers = [];
 
@@ -253,6 +260,38 @@ final class FakeBackendServer implements BackendTransport {
           'read_inbox_max_id': room.readOf(user),
           'read_outbox_max_id': 0,
         };
+      case 'set_message_reactions':
+        _caller();
+        return {'reactions': null};
+      case 'read_reactions' || 'read_all_reactions':
+        _caller();
+        return {'unread_reactions': 0};
+      case 'get_message_reactors':
+        _caller();
+        final only = params['p_reaction'] as String?;
+        final listed = [
+          for (final reactor
+              in reactors[(
+                    params['p_chat_id']! as int,
+                    params['p_message_id']! as int,
+                  )] ??
+                  const <Map<String, dynamic>>[])
+            if (only == null || reactor['reaction'] == only) reactor,
+        ];
+        final from = switch (params['p_cursor']) {
+          final String cursor => int.parse(cursor),
+          _ => 0,
+        };
+        final page = listed.skip(from).take(params['p_limit']! as int).toList();
+        final next = from + page.length;
+        return <String, dynamic>{
+          'reactors': page,
+          'total': listed.length,
+          'next_cursor': next < listed.length ? '$next' : null,
+        };
+      case 'get_oldest_unread_reaction':
+        _caller();
+        return oldestUnreadReaction[params['p_chat_id']! as int];
       case 'get_chat_filters':
         return [...?filters[_caller()]];
       case 'save_chat_filter' ||

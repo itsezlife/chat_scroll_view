@@ -325,6 +325,32 @@ void main() {
       },
     );
 
+    test('the catch-up brings each message with its reactions', () async {
+      await catchUp.run([chat]);
+      server
+        ..react(65, {
+          'counts': [
+            {'reaction': 'unicode:1F44D', 'count': 2, 'chosen_order': null},
+          ],
+          'recent': <Object?>[],
+          'can_see_list': true,
+        })
+        ..edit(66, 'edited');
+
+      await catchUp.run([chat]);
+
+      final rows = (await cache.read(chat, 65, 66)).messages;
+      expect(
+        [for (final row in rows) row.reactions],
+        [
+          MessageReactions(const [
+            ReactionCount(Reaction.emoji('\u{1F44D}'), count: 2),
+          ], canSeeList: true),
+          null,
+        ],
+      );
+    });
+
     test('a message the server keeps as a tombstone reads as deleted, '
         'from a chunk and from the catch-up', () async {
       await catchUp.run([chat]);
@@ -550,6 +576,7 @@ final class _Server {
   final messages = <int, String>{};
   final _edits = <int, int>{};
   final _tombstones = <int>{};
+  final _reactions = <int, Map<String, Object?>>{};
   final _log = <({int id, bool deleted})>[];
   int _forgotten = 0;
   bool offline = false;
@@ -584,6 +611,12 @@ final class _Server {
     _log.add((id: id, deleted: false));
   }
 
+  /// A change of [id]'s reactions, logged as a change of its row.
+  void react(int id, Map<String, Object?> reactions) {
+    _reactions[id] = reactions;
+    _log.add((id: id, deleted: false));
+  }
+
   void forgetChanges() => _forgotten = _log.length;
 
   Map<String, Object?> _json(int id) => {
@@ -594,6 +627,7 @@ final class _Server {
     'updated_at': 1583108356 + id + (_edits[id] ?? 0),
     'flags': _tombstones.contains(id) ? 2 : 0,
     'content': _tombstones.contains(id) ? '' : messages[id],
+    'reactions': _reactions[id],
   };
 
   Future<Map<String, dynamic>> invoke(
