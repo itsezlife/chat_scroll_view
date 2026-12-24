@@ -17,7 +17,7 @@ what a message is.
 
 **Status**: Accepted (decided with the maintainer 2026-11-20; package split
 revised the same day, see *Resolved questions*)  
-**Date**: 2026-11-20  
+**Date**: 2026-11-20, amended 2026-12-24 (the media editor)  
 **Relates to**: [ADR 012](012-cross-platform-selection-policies.md) (policy shape),
 [ADR 020](020-package-topology.md) (two packages added, below),
 [ADR 023](023-data-layering-and-persistence.md) (`KeyValueStore` for send
@@ -259,3 +259,17 @@ of focus) are its policy's, the stacking of claims is the host's.
   lands, the example passes it to the confirm box as the group preview.
 - The edited-item slot is in the model from v1, so an editor adds a writer
   and no model change.
+
+## Amendment: edits and the editor's entries (2026-12-24)
+
+[ADR 060](060-media-editor-wiring.md) adds the editor v1 left out.
+
+- An item's `edits` is the editor's encoded result, opaque to the model;
+  `derived` describes what preparation sends in its place.
+- Preparation reads `derived` in place of the source, as this ADR already
+  requires.
+- The picker's viewer page, the camera's review and the confirm box are the
+  editor's entries. No picker package imports the panel (unchanged): the host
+  bridges.
+- Edited items show their edited thumbnail and a mark in the grid, the strip
+  and the box. A reuse fingerprint is never taken for an edited item.

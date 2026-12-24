@@ -303,6 +303,16 @@ _Avoid_: `shared_preferences` in logic packages, unloaded stores
 The change-notification primitive of the pure-Dart packages is [`Listenable` / `ValueListenable` from `package:listen`](https://pub.dev/documentation/listen/latest/listen/Listenable-class.html) (owners: `ChangeNotifier`, `ValueNotifier`); this repository defines none of its own. Seams expose it; typed events (things that happen, not state that is) are synchronous broadcast `Stream`s. The host sets `Listenable.onError`; the packages never do ([ADR 023](../adr/023-data-layering-and-persistence.md), amendment).
 _Avoid_: A repository-owned observable type, Flutter's `Listenable` in the leaf, hand-rolled listener lists, assuming a listener is deduplicated or that a disposed notifier is silent
 
+### Edited media
+
+**Edited item**:
+An attach item whose picked media the user changed before sending. It keeps the untouched original, the editor's encoded result (opaque to the attach model) and a **derived output**.
+_Avoid_: Modified file, baked copy
+
+**Derived output**:
+What an **edited item** is sent as in place of its source: the rendered file or cover, size, duration, whether it is muted or animated, and its kind after the edit.
+_Avoid_: Export, temp file
+
 ### Account sync
 
 Decisions: [ADR 053](../adr/053-account-sync.md) (account sync),

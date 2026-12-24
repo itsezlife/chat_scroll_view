@@ -64,6 +64,8 @@ Lint rules, the fake / adapter naming conventions they read, the per-package
 | `packages/panel_shell` / `panel_pages` / `panel_presentation` | Panel shell + page registry / catalog pages / presentation kinds and policy | panel tabs, search, pages, popup / docked / keyboard replacement, occupancy |
 | `packages/chat_composer`                 | Slot-based composer, input controller, entity text, formatting commands, selection menu | composer slots, input, queries, formatting                          |
 | `packages/composer_editable`             | Leaf: the composer's one editable (patched Flutter text field)            | field gestures, handles, magnifier, re-vendor                                    |
+| `packages/attach_model`                  | Pure-Dart leaf: the attach selection, limits, send options, the send plan, the edited item (an editor's opaque result and its derived output), per-platform attach policy ([ADR 046](docs/adr/046-media-picker.md)) | picked items, send options, album grouping, edited items, attach drafts |
+| `packages/attach_sheet`                  | The attach UI: the mobile sheet and its pages, the caption panel, the desktop / web confirm box, the camera's review, the media editor's wiring ([ADR 046](docs/adr/046-media-picker.md), [ADR 060](docs/adr/060-media-editor-wiring.md)) | attach sheet, gallery / files pages, confirm box, sending picked media, opening the editor |
 | `packages/bulletins`                     | Bulletins: per-surface controller (commit on leave), host mount, platform policy, builders | transient notices, Undo feedback ([ADR 045](docs/adr/045-bulletins.md))           |
 | `packages/golden_baseline`              | Test support: golden baselines held to the CI runner (`useGoldenBaselines`) | adding or regenerating a golden test                                              |
 | `packages/viewport_scroll`               | Leaf: scroll physics (fling, edge effect) and their runtime, keyboard scroll keys; shared by the chat and the panel catalogue | fling, overscroll edge effect, arrow / page / Home / End scrolling |
@@ -128,6 +130,7 @@ from `packages/` has not landed yet. `scripts/check` enforces the rules.
 | Peek: one press-and-hold preview core (policy table, session, card frame, embeddable menu); content preview and chat preview on it | [ADR 056](docs/adr/056-peek.md)                                       |
 | Presence: send actions, user status, own heartbeat, per-platform presets, privacy buckets, group online | [ADR 057](docs/adr/057-presence.md)                                   |
 | Message notifications: notice board projection, sink and push seams, per-platform presets, sealed push wire, settings split, in-app banner | [ADR 058](docs/adr/058-message-notifications.md)                      |
+| Media editor wiring: the editor's result in `attach_model`, entries, host slots, replacing sent media (the editor itself: mpx ADR 0014) | [ADR 060](docs/adr/060-media-editor-wiring.md) |
 | Native media decoding (moved to mpx: `mpx_lottie`, `mpx_video_decoder`; mpx ADR 0003)    | [ADR 042](docs/adr/042-native-media-decoding.md)                      |
 | Platform texture frames (moved to mpx: `mpx_core`; mpx ADR 0003)                         | [ADR 043](docs/adr/043-platform-texture-frames.md) |
 
