@@ -1245,9 +1245,9 @@ The outbox keeps no store, so its lifetime is the app's; the jobs run on in
 the engine after `dispose()`. A chat's data source outlives its screen while a
 publish can still settle a row.
 
-### Editing picked photos
+### Editing picked photos and videos
 
-A host whose attach sheet edits photos ([ADR 060](adr/060-media-editor-wiring.md))
+A host whose attach sheet edits media ([ADR 060](adr/060-media-editor-wiring.md))
 depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
 
 1. **A folder that outlives the app**, holding nothing else, as mpx's
@@ -1267,6 +1267,14 @@ depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
    `handOver`; then dispose the editor.
 6. **At start**, `AttachEditFiles.sweep` with the files of every chat's draft.
    A key-value store lists no keys: keep the chats that have drafts yourself.
+7. **Videos**, optionally: `AttachEditor(video: AttachVideoEditing(...))` over
+   the pool the viewer plays on, its sources wrapped by
+   `AttachVideoFiles.route`, and a transcoder's `probe`. A publish job applies
+   the edit: give the engine an `AttachMediaPreparation` and send every item
+   that is not among `AttachOutcome$Send.prepared` with
+   `AttachPreparation.inputOf` and `intentOf`. Until the job is done the row
+   shows `derived.thumbnailKey`; its content is the file the job made, never
+   the source. `sent` names every file of a job, not only the cover.
 
 ### Saving media
 

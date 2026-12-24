@@ -112,3 +112,38 @@ original.
 the app (a browser), it makes no editor and keeps no draft: the browser host
 prepares nothing for a send either, and a source picked there is gone after a
 reload.
+
+## Amendment: videos end to end (2026-12-24)
+
+**The edit is applied in the publish job.** The one pass that compresses a
+video applies its edit too, so an edited video has no file until its job made
+it. Its item carries the recipe, the drawing and the cover as files, and what
+will come of it (size, length, the most bytes). Every entry (library, camera,
+picked file) reads the source where it was picked, under its lease, for all of
+the job.
+
+**Never as it was picked.** Edits that cannot be read, a file of theirs that is
+gone and an asset that was deleted fail the item. A deleted asset is not asked
+for again as a lost source is: another file would have none of the edits. An
+edit with an empty recipe is a chosen quality, and counts.
+
+**The files are found where they are.** The journal holds the folder of the
+edits, which may have moved when the job goes on after a restart: the
+preparation looks for them in the folder of now.
+
+**The limit.** The editor tells of a video that would be too large at each
+change and keeps the edit; the send refuses it, and so does the outbox. All
+hold the estimate with the encoder's margin against the limit.
+
+**What was changed on the page is waited for.** The controls save a moment
+after the last change. Send and close wait for it, also for a video already
+swiped away; a change that is lost once its page is gone is told.
+
+**The message.** Until the job made the file, the message is the chosen cover;
+its content is waited for, not the original. The progress is one ring: the
+preparation fills its first half, the upload the second. A cancel stops the
+encoder, deletes what it wrote and gives the source back. Edited videos are
+prepared one at a time, beside the photos.
+
+**The files of a sent video.** Its job names all of them. Once it is
+published its message names the cover alone.
