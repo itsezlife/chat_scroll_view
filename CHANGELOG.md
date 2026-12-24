@@ -10,6 +10,9 @@
   host's `reactionBuilder`.
 - **ADDED**: `ChatMessageMenuReactions.guardWindow`: a press within 300 ms
   of a choice is dropped, whichever slot it lands on.
+- **CHANGED**: a phone's message menu stays for 50 ms after a reaction is
+  chosen (`ChatMessageMenuReactions.stay`), for the picture to leave its slot;
+  the choice is still reported at the press.
 - **ADDED**: `ChatMessageLastLine`: a render box in a message's content that
   says where its last line ends, for the meta to pack after; one with no
   line (null) is passed over.

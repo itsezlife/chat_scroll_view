@@ -42,6 +42,10 @@ class ChatMessageMenuReactions extends StatefulWidget {
   /// How long after a choice another press is dropped.
   static const Duration guardWindow = Duration(milliseconds: 300);
 
+  /// How long a phone's menu stays after a reaction is chosen: the picture
+  /// leaves its slot as the menu begins to go.
+  static const Duration stay = Duration(milliseconds: 50);
+
   /// Slot size.
   static const double slot = 36;
 

@@ -36,6 +36,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/chat_open_window
 import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_documents.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/http_open_graph_resolver.dart';
 import 'package:chat_scroll_view_example/src/features/chat/debug/chat_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/chat/debug/reaction_debug_sheet.dart';
@@ -50,6 +51,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_serv
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_server_script_sheet.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/message_reaction_choice.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/source_lost_prompt.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_media_saves.dart';
@@ -96,6 +98,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_backend_
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_row_appearance.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_reaction.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/scroll_to_bottom_button.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/side_controls/chat_side_controls.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/unread_separator.dart';
@@ -304,6 +307,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   /// What the message bodies take from this screen: the embeds over the
   /// app's asset cache, the sticker lookup and the stickers already played.
   late final ChatBodyHost _bodies;
+
+  /// Takes a chosen reaction to its chip, with a phone's tick as its effect
+  /// starts.
+  final ReactionFlight _reactionFlight = ReactionFlight(
+    set: const DemoReactionSet(),
+    onEffect: HapticFeedback.mediumImpact,
+  );
 
   /// Where a tap on an emoji sticker goes: the stand-in for the peer
   /// broadcast. It sends nothing; the screen shows what it would send.
@@ -709,6 +719,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         media: _media,
         kind: _modelKind,
         peerName: widget.title,
+        reactionFlight: _reactionFlight,
       );
     }
     // The chat's stickers and GIFs composite as texture layers: the pool is
@@ -1268,6 +1279,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _trace?.dispose();
     _presenceFeed?.dispose();
     _$reactionPeers?.dispose();
+    _reactionFlight.dispose();
     _inputSet?.dispose();
     _outboxChat?.detach();
     _disposeOwnSource();
@@ -1399,12 +1411,21 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         clipboard: widget.dependencies.clipboard,
         selection: _selection,
         canEdit: _canEdit,
+        reactionFlight: _reactionFlight,
         reactionsOf: (id) => outboxChat.reactions
             .stripAt(id, setOrder: _bodies.reactionSet.order)
             .reactions,
         actions: MessageMenuActions(
-          onReact: (id, reaction, _) =>
-              outboxChat.reactions.react(id, reaction, ReactionTrigger.pick),
+          onReact: (id, reaction, slot) =>
+              MessageReactionChoice(
+                reactions: outboxChat.reactions,
+                flight: _reactionFlight,
+              ).choose(
+                id,
+                reaction,
+                ReactionTrigger.pick,
+                origin: MessageMenuReaction.pictureIn(slot),
+              ),
           onDelete: (messageId) => _handleDeleteSelected([messageId]),
           onDeleteSelected: _handleDeleteSelected,
           onEdit: _beginEdit,
@@ -1812,6 +1833,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _presenceFeed?.messageSent();
     _rights.startInterval();
     _unreadBoundary?.clear();
+    _reactionFlight.cancelAll();
   }
 
   /// Sends what the composer produced: its body, and its link preview and
@@ -2431,69 +2453,79 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         // Chat fills the screen; the composer is stacked over its bottom.
         Positioned.fill(
           key: _history,
-          child: GlassSource(
-            child: _withFlightLayer(
-              DemoChatWallpaper(
-                child: MarkdownPainterCacheScope(
-                  cache: _bodyPainters,
-                  child: BodyPrefill(
+          child: ReactionFlightOverlay(
+            flight: _reactionFlight,
+            child: GlassSource(
+              child: _withFlightLayer(
+                DemoChatWallpaper(
+                  child: MarkdownPainterCacheScope(
                     cache: _bodyPainters,
-                    controller: _controller,
-                    dataSource: _dataSource!,
-                    selection: _selection,
-                    embedResolver: _bodies.embedResolver,
-                    child: MessageMediaStateScope(
-                      state: _mediaState,
-                      child: _historyKeepsField(
-                        ChatKeyboardShortcuts(
-                          controller: _controller,
-                          selectionController: _selection,
-                          reverse: true,
-                          preserveExternalFocus: true,
-                          // A fresh outgoing row appears as its platform does.
-                          child: DemoRowAppearanceScope(
-                            atBottom: () => _controller.isAtTail.value,
-                            // The list alone, under the bars: the part a
-                            // viewer's policy may scale as content.
-                            builder: (context, rowSlide) => ViewerBackdropZoom(
-                              layer: ViewerBackdropLayer.content,
-                              child: ChatScrollView(
-                                reverse: true,
-                                rowSlide: rowSlide,
-                                dataSource: _dataSource!,
-                                controller: _controller,
-                                selectionController: _selection,
-                                onIdleMessageTap: previewing
-                                    ? null
-                                    : _presentMessageMenu,
-                                onSecondaryMessageTap: previewing
-                                    ? null
-                                    : _presentMessageMenu,
-                                onMessageLongPress: previewing
-                                    ? null
-                                    : _takesMessageLongPress,
-                                isSelfMessage: _isSelfMessage,
-                                bottomPadding: insets.bottomPadding,
-                                topPadding: insets.topPadding,
-                                messageBuilder: _buildMessage,
-                                chunkErrorBuilder: _buildChunkError,
-                                emptyBuilder: _buildEmpty,
-                                loadingBuilder: _buildInitialSkeleton,
-                                scrollActivityTiming:
-                                    const ChatScrollActivityTiming(),
-                                dayHeaderDelegate: const ChatPushingDayHeader(),
-                                dateSeparatorBuilder: (context, bucket, date) =>
-                                    DateSeparator(date: date),
-                                unreadBoundary: _unreadBoundary,
-                                unreadSeparatorBuilder: _buildUnreadSeparator,
-                                senderRunLayout: switch (_unreadBoundary) {
-                                  final boundary? =>
-                                    UnreadBoundarySenderRunLayout(
-                                      boundary: boundary,
+                    child: BodyPrefill(
+                      cache: _bodyPainters,
+                      controller: _controller,
+                      dataSource: _dataSource!,
+                      selection: _selection,
+                      embedResolver: _bodies.embedResolver,
+                      child: MessageMediaStateScope(
+                        state: _mediaState,
+                        child: _historyKeepsField(
+                          ChatKeyboardShortcuts(
+                            controller: _controller,
+                            selectionController: _selection,
+                            reverse: true,
+                            preserveExternalFocus: true,
+                            // A fresh outgoing row appears as its platform does.
+                            child: DemoRowAppearanceScope(
+                              atBottom: () => _controller.isAtTail.value,
+                              // The list alone, under the bars: the part a
+                              // viewer's policy may scale as content.
+                              builder: (context, rowSlide) =>
+                                  ViewerBackdropZoom(
+                                    layer: ViewerBackdropLayer.content,
+                                    child: ChatScrollView(
+                                      reverse: true,
+                                      rowSlide: rowSlide,
+                                      dataSource: _dataSource!,
+                                      controller: _controller,
+                                      selectionController: _selection,
+                                      onIdleMessageTap: previewing
+                                          ? null
+                                          : _presentMessageMenu,
+                                      onSecondaryMessageTap: previewing
+                                          ? null
+                                          : _presentMessageMenu,
+                                      onMessageLongPress: previewing
+                                          ? null
+                                          : _takesMessageLongPress,
+                                      isSelfMessage: _isSelfMessage,
+                                      bottomPadding: insets.bottomPadding,
+                                      topPadding: insets.topPadding,
+                                      messageBuilder: _buildMessage,
+                                      chunkErrorBuilder: _buildChunkError,
+                                      emptyBuilder: _buildEmpty,
+                                      loadingBuilder: _buildInitialSkeleton,
+                                      scrollActivityTiming:
+                                          const ChatScrollActivityTiming(),
+                                      dayHeaderDelegate:
+                                          const ChatPushingDayHeader(),
+                                      dateSeparatorBuilder:
+                                          (context, bucket, date) =>
+                                              DateSeparator(date: date),
+                                      unreadBoundary: _unreadBoundary,
+                                      unreadSeparatorBuilder:
+                                          _buildUnreadSeparator,
+                                      senderRunLayout:
+                                          switch (_unreadBoundary) {
+                                            final boundary? =>
+                                              UnreadBoundarySenderRunLayout(
+                                                boundary: boundary,
+                                              ),
+                                            null =>
+                                              DefaultChatSenderRunLayout
+                                                  .instance,
+                                          },
                                     ),
-                                  null => DefaultChatSenderRunLayout.instance,
-                                },
-                              ),
+                                  ),
                             ),
                           ),
                         ),

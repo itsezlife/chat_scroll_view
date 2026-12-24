@@ -2,6 +2,9 @@
 
 ## [Unreleased]
 
+- `ReactionFlight`: a chosen reaction goes from where it was chosen to its chip, and an effect plays around the chip; without an origin the effect plays in place. One session per chat: `start`, `cancel`, `cancelAll`, `clear`. On a phone a straight move of 350 ms with the effect from 70 % of it, one run in the chat; on a desktop an arc of 300 ms, one run on a chip (`ReactionFlightPolicy`). The run follows its chip as the chat scrolls and ends with it.
+- `ReactionFlightOverlay` draws the runs over everything, a menu included; `ReactionFlightOrigin` leaves a picture out of its slot while it is on its way. `ReactionSwarm` is the effect of a reaction with no `around` content: seven small copies thrown out of the chip.
+- `ReactionChips.flight`, `messageId`: the chips are the runs' landing places. A new chip has no picture until the landing; a desktop's pill grows with the way, and a chip that was there is chosen at the landing.
 - `ReactionChips`: a message's reactions as chips under it. The host says the chat's kind, what the message is and whose; the forms (a count, or the pictures of who reacted), places and measures follow from the platform's `ReactionChipPolicy`, the colours from the theme's `ReactionChipTokens`. The row places a `time` after the last chip or under it. A chip is a labelled toggle; a desktop shows a shortened count in full under the mouse. A press and a long press are reported.
 - `ReactionChips` on a phone runs a change with the message's own: chips appear, leave and move, the chosen colours blend, people's pictures come and go, counts roll, a pressed chip gives. A second change goes on from what is drawn. On a desktop, or under an instant motion speed, a change is one frame (`animatesIn`). `resizes` and `padding` are for a host that takes the row's size as it is.
 - `ReactionsBelow`: a message's body with its chips under it at the platform's distance; the body stays mounted as chips come and go.

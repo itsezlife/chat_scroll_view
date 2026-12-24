@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/document_embed.
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/reference_media_sizes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_play_memory.dart';
+import 'package:chat_ui/chat_ui.dart' show ReactionFlight;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -66,6 +67,7 @@ final class ChatBodyHost {
   ///
   /// [reactionSet] draws the messages' reactions, whose chips are ordered for
   /// a chat of [kind] and show [ownName] and [peerName]'s initials.
+  /// [reactionFlight] is the chat's, whose runs land at them.
   ChatBodyHost({
     required ContentAssetScope assets,
     required this.policy,
@@ -83,6 +85,7 @@ final class ChatBodyHost {
     ValueListenable<DocumentRowStyle>? documentStyle,
     this.media,
     this.reactionSet = const DemoReactionSet(),
+    this.reactionFlight,
     this.kind = ChatKind.direct,
     this.ownName = 'Я',
     this.peerName = 'Собеседник',
@@ -172,6 +175,9 @@ final class ChatBodyHost {
 
   /// What the messages' reactions are drawn with.
   final ReactionSet reactionSet;
+
+  /// Takes a chosen reaction to its chip; null for a chat without one.
+  final ReactionFlight? reactionFlight;
 
   /// The kind of the chat.
   final ChatKind kind;

@@ -73,6 +73,10 @@ import 'reactions/reaction_chips_golden_test.dart'
 import 'reactions/reaction_chips_test.dart' as reactions_reaction_chips_test;
 import 'reactions/reaction_chips_transition_test.dart'
     as reactions_reaction_chips_transition_test;
+import 'reactions/reaction_flight_overlay_test.dart'
+    as reactions_reaction_flight_overlay_test;
+import 'reactions/reaction_flight_session_test.dart'
+    as reactions_reaction_flight_session_test;
 
 void main() {
   group('chat_list_chat_avatar_test', chat_list_chat_avatar_test.main);
@@ -190,6 +194,14 @@ void main() {
   group(
     'reactions_reaction_chips_golden_test',
     reactions_reaction_chips_golden_test.main,
+  );
+  group(
+    'reactions_reaction_flight_overlay_test',
+    reactions_reaction_flight_overlay_test.main,
+  );
+  group(
+    'reactions_reaction_flight_session_test',
+    reactions_reaction_flight_session_test.main,
   );
   group('reactions_reaction_chips_test', reactions_reaction_chips_test.main);
   group(

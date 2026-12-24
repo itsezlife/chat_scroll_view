@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_me
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_reaction.dart';
+import 'package:chat_ui/chat_ui.dart' show ReactionFlight;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIconId, ChromeInputClass;
 import 'package:content_model/content_model.dart'
@@ -480,6 +481,7 @@ final class MessageMenu {
     this.selection,
     this.policy,
     this.reactionsOf,
+    this.reactionFlight,
     this.excludeActionIds,
     this.canEdit,
     this.emojiPacks,
@@ -580,6 +582,10 @@ final class MessageMenu {
   /// order, where the policy shows the strip; none leaves it out. Null
   /// offers the whole set. Read as the menu opens.
   final List<Reaction> Function(int messageId)? reactionsOf;
+
+  /// The chat's reaction flight, which takes a chosen picture out of the
+  /// strip.
+  final ReactionFlight? reactionFlight;
 
   var _sessionOpen = false;
 
@@ -872,7 +878,7 @@ final class MessageMenu {
         ],
       ],
       reactions: reactions,
-      reactionBuilder: MessageMenuReaction.slot,
+      reactionBuilder: MessageMenuReaction.slotsOf(reactionFlight),
       selectionPolicy: selectPolicy,
       menuBuilder: switch ((packs, emojiPacks)) {
         _ when packsInCard => null,

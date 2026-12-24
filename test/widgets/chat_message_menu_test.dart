@@ -170,6 +170,12 @@ void main() {
     final centre = tester.getCenter(find.text('👍'));
     await tester.tap(find.text('👍'));
     await tester.pump();
+    expect(result, isNotNull, reason: 'chosen at the press');
+    // It stays whole for a moment, for the picture to leave it.
+    await tester.pump(const Duration(milliseconds: 49));
+    expect(tester.getCenter(find.text('👍')), centre);
+    await tester.pump(const Duration(milliseconds: 1));
+    await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
     expect(

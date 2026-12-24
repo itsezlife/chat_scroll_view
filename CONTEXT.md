@@ -521,7 +521,7 @@ One **reaction** drawn on a message with its count or its few reactors' pictures
 _Avoid_: Reaction button, reaction bubble, reaction badge (that is the chat list's heart)
 
 **Reaction flight**:
-One run of a chosen **reaction** from where it was picked to its **reaction chip**: the emoji grows, plays, lands on the chip's picture, with an effect around it. The chip is there from the start with its picture hidden until the landing. A flight with no origin plays in place on the chip. Its landing place follows the chip while the chat scrolls; it ends at once when its chip is gone. See [ADR 061](docs/adr/061-message-reactions.md).
+One run of a chosen **reaction** from where it was picked to its **reaction chip**: the picture goes there in one move (straight on a phone, an arc on a desktop) and lands as the chip's own, with an effect around it. The chip is there from the start with its picture hidden until the landing. A flight with no origin plays in place on the chip. Its landing place follows the chip while the chat scrolls; it ends at once when its chip is gone. See [ADR 061](docs/adr/061-message-reactions.md).
 _Avoid_: Reaction animation (too wide), send animation, fly-in
 
 **Asset cache**:

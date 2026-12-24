@@ -12,9 +12,11 @@ import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/message_reaction_choice.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
@@ -51,6 +53,7 @@ void main() {
   late ChatSelectionController selection;
   late ValueNotifier<bool> cut;
   late List<int> tapped;
+  late ReactionFlight flight;
 
   setUp(() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
@@ -67,6 +70,8 @@ void main() {
     );
     source = GeneratedChatDataSource(messageCount: 1);
     tapped = [];
+    flight = ReactionFlight(set: const DemoReactionSet());
+    addTearDown(() => flight.dispose());
     addTearDown(scope.dispose);
     addTearDown(emoji.dispose);
     addTearDown(state.dispose);
@@ -105,6 +110,7 @@ void main() {
       policy: emoji,
       media: media,
       kind: ChatKind.group,
+      reactionFlight: flight,
     );
     selection = ChatSelectionController(
       policy: const ChatSelectionPolicy.mobile(),
@@ -130,21 +136,25 @@ void main() {
             child: MessageMediaStateScope(
               state: state,
               child: Scaffold(
-                body: ChatScrollView(
-                  dataSource: source,
-                  controller: controller,
-                  selectionController: selection,
-                  onIdleMessageTap: (request) => tapped.add(request.messageId),
-                  messageBuilder: (context, id, message, status, runLayout) =>
-                      switch (message) {
-                        final message? => DemoMessageBubble(
-                          message: message,
-                          selection: selection,
-                          host: host,
-                          outbox: bound,
-                        ),
-                        null => const SizedBox(height: 40),
-                      },
+                body: ReactionFlightOverlay(
+                  flight: flight,
+                  child: ChatScrollView(
+                    dataSource: source,
+                    controller: controller,
+                    selectionController: selection,
+                    onIdleMessageTap: (request) =>
+                        tapped.add(request.messageId),
+                    messageBuilder: (context, id, message, status, runLayout) =>
+                        switch (message) {
+                          final message? => DemoMessageBubble(
+                            message: message,
+                            selection: selection,
+                            host: host,
+                            outbox: bound,
+                          ),
+                          null => const SizedBox(height: 40),
+                        },
+                  ),
                 ),
               ),
             ),
@@ -397,6 +407,27 @@ void main() {
     await heard(tester);
     expect(sent, 1);
     expect(server.reactionsOf(_chat, 0)!.countOf(_heart)!.count, 2);
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('a chip pressed on plays in place, one pressed off plays '
+      'nothing', (tester) async {
+    await show(tester, message('hello'));
+    await peerChooses(tester, const [_heart]);
+
+    await tester.tap(chip(_heart));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 50));
+    final run = flight.runs.value.single;
+    expect(run.picture, isNull);
+    expect(run.effect, isNotNull);
+
+    await tester.tap(chip(_heart));
+    await tester.pump();
+    await tester.pump();
+    expect(flight.runs.value, isEmpty);
+    await heard(tester);
+    await tester.pumpAndSettle();
   });
 
   testWidgets('while messages are selected a press on a chip is the '
@@ -429,7 +460,15 @@ void main() {
         onEdit: (_) {},
         onReact: (id, reaction, slot) {
           slots.add(slot);
-          bound.reactions.react(id, reaction, ReactionTrigger.pick);
+          MessageReactionChoice(
+            reactions: bound.reactions,
+            flight: flight,
+          ).choose(
+            id,
+            reaction,
+            ReactionTrigger.pick,
+            origin: MessageMenuReaction.pictureIn(slot),
+          );
         },
       ),
     );
@@ -448,7 +487,20 @@ void main() {
     );
     final rect = tester.getRect(slot);
 
+    cut.value = true;
     await tester.tap(slot);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(flight.runs.value.single.picture, isNotNull);
+    expect(
+      find.descendant(of: chip(_heart), matching: find.byType(ReactionPicture)),
+      findsNothing,
+      reason: 'the picture is on its way',
+    );
+    cut.value = false;
+    for (final job in transfers.jobs.toList()) {
+      transfers.setState(job.id, const PublishJobState.publishing());
+    }
     await tester.pumpAndSettle();
     await opened;
     expect(slots.single.center, within(distance: 1, from: rect.center));
