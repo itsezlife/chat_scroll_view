@@ -63,7 +63,9 @@ class EditorContentSheet extends StatefulWidget {
 }
 
 class _EditorContentSheetState extends State<EditorContentSheet> {
-  late final EditorContentPages _pages = EditorContentPages(
+  EditorContentPages? _pages;
+
+  EditorContentPages _open() => EditorContentPages(
     dependencies: widget.dependencies,
     kind: widget.kind,
     view: View.of(context),
@@ -73,18 +75,14 @@ class _EditorContentSheetState extends State<EditorContentSheet> {
   );
 
   @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    _pages;
-  }
-
-  @override
   void dispose() {
-    _pages.dispose();
+    _pages?.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) =>
-      PanelShell(controller: _pages.shell, background: const Color(0x00000000));
+  Widget build(BuildContext context) => PanelShell(
+    controller: (_pages ??= _open()).shell,
+    background: const Color(0x00000000),
+  );
 }

@@ -312,17 +312,14 @@ void main() {
       ..writeAsBytesSync(await pngOf(tester, 30, 20));
     final notes = File('${root.path}/a.txt')..writeAsStringSync('no');
     final clipboard = dependencies.clipboard as FakeRichClipboard;
-    Future<EntityPick?> paste() async => (await tester.runAsync(
-      () async => (
-        await content().paste(
-          EditPasteRequest(
-            context: home,
-            addPhoto: (bytes, {extension = 'png'}) =>
-                RecipeAssetId('photo.png'),
-          ),
+    Future<EntityPick?> paste() => tester.runAsync(
+      () => content().paste(
+        EditPasteRequest(
+          context: home,
+          addPhoto: (bytes, {extension = 'png'}) => RecipeAssetId('photo.png'),
         ),
       ),
-    ))!.$1;
+    );
 
     clipboard.putMedia([
       PastedMedia.file(notes.path),
