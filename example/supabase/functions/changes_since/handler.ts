@@ -14,7 +14,9 @@
  * ```
  * Changes are oldest first, at most one per message (its latest): a message
  * sent or edited (any UPDATE, edit_message's included) carries its row; a
- * message removed (a tombstone) or flagged DELETED is `deleted`. `cursor` is
+ * message removed (a tombstone) or flagged DELETED is `deleted`. A change of
+ * a message's reactions lists the message too, and a caller signed in and in
+ * the chat gets each message's `reactions` (attachReactions). `cursor` is
  * the one to send next time (the same one when nothing changed).
  *
  * `too_far: true` with no changes and the chat's present cursor when the
@@ -32,7 +34,12 @@
 
 import type { SupabaseClient } from "https://esm.sh/@supabase/supabase-js@2.49.1";
 import { errorResponse, jsonResponse } from "../_shared/errors.ts";
-import { type MessageRow, rowToMessageJson } from "../_shared/protocol.ts";
+import {
+  type MessageJson,
+  type MessageRow,
+  rowToMessageJson,
+} from "../_shared/protocol.ts";
+import { attachReactions } from "../_shared/reactions.ts";
 
 export interface ChangesRequest {
   chat_id?: number;
@@ -55,6 +62,7 @@ interface ChangeRow {
 export async function handleChangesSince(
   supabase: SupabaseClient,
   body: ChangesRequest,
+  caller: SupabaseClient | null = null,
 ): Promise<Response> {
   const chatId = body.chat_id;
   if (chatId == null || !Number.isInteger(chatId)) {
@@ -119,11 +127,19 @@ export async function handleChangesSince(
     latest.delete(row.id);
     latest.set(row.id, row);
   }
-  const changes = [...latest.values()].map((row) =>
-    row.deleted || row.message == null
-      ? { id: row.id, deleted: true }
-      : { id: row.id, deleted: false, message: rowToMessageJson(row.message) }
-  );
+  const messages: MessageJson[] = [];
+  const changes = [...latest.values()].map((row) => {
+    if (row.deleted || row.message == null) {
+      return { id: row.id, deleted: true };
+    }
+    const message = rowToMessageJson(row.message);
+    messages.push(message);
+    return { id: row.id, deleted: false, message };
+  });
+  const reactionsErr = await attachReactions(caller, chatId, messages);
+  if (reactionsErr) {
+    return errorResponse("database_error", reactionsErr.message);
+  }
   return jsonResponse({
     changes,
     cursor: rows.length ? rows[rows.length - 1].cursor : body.cursor,

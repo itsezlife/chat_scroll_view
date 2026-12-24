@@ -4,6 +4,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_message_cache_codec.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_reactions_adapter.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_dto.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_message_preview.dart';
@@ -23,7 +24,7 @@ import 'package:content_model/content_model.dart';
 /// | outgoing | the sender is [userId] (a new message: the server's `outgoing`) |
 /// | muted | `muted_until` after [now] |
 /// | avatar version | a hash of the picture's address: a new picture is a new address |
-/// | unread reactions | 0: the backend counts none |
+/// | a message's reactions | the update's picture ([BackendReactionsAdapter]); a new message has none |
 /// | the counters of an update | its `counters`, as the server counted them |
 /// | a chat filter's kinds | `include_kinds`, a kind this build does not know passed over |
 final class BackendSyncAdapter {
@@ -89,11 +90,23 @@ final class BackendSyncAdapter {
           mentionsMe: mentionsMe,
           unreadCount: counters?.unreadCount,
         ),
-      BackendPayloadDto$EditMessage(:final message) => SyncUpdate.editMessage(
-        chat(),
-        messageOf(message),
-        preview: previewOf(message.content),
-      ),
+      BackendPayloadDto$EditMessage(:final message, :final reactions) =>
+        SyncUpdate.editMessage(
+          chat(),
+          messageOf(
+            message,
+          ).withReactions(BackendReactionsAdapter.pictureOf(reactions)),
+          preview: previewOf(message.content),
+        ),
+      BackendPayloadDto$MessageReactions(:final reactions) =>
+        SyncUpdate.messageReactions(
+          chat(),
+          dto.messageId ??
+              (throw const FormatException(
+                'A message_reactions update without a message',
+              )),
+          BackendReactionsAdapter.pictureOf(reactions),
+        ),
       BackendPayloadDto$DeleteMessages(
         :final ids,
         :final topChanged,
@@ -168,6 +181,7 @@ final class BackendSyncAdapter {
     },
     unreadCount: dto.unreadCount,
     unreadMentions: dto.unreadMentions,
+    unreadReactions: dto.unreadReactions,
     readInboxMaxId: dto.readInboxMaxId,
     readOutboxMaxId: dto.readOutboxMaxId,
     markedUnread: dto.markedUnread,

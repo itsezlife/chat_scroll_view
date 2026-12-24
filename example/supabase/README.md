@@ -123,7 +123,8 @@ copy and to the chat on screen, and keeps the new cursor; the header says
 `changes_since` takes `{ chat_id, cursor? }` and answers `{ changes,
 cursor, too_far }`. `changes` lists, oldest first, each message's latest
 change since the cursor: `{ id, deleted: false, message }` for a message
-sent or edited (any `UPDATE`, `edit_message`'s included), `{ id, deleted:
+sent or edited (any `UPDATE`, `edit_message`'s and a change of its
+reactions included), `{ id, deleted:
 true }` for one removed or flagged `DELETED`. The cursor is opaque to the
 app (`"<microseconds>:<id>"` of the last change). `too_far: true` (no
 changes, and the chat's present cursor) when there is no cursor, the
@@ -214,11 +215,12 @@ they are and never computes a counter itself.
 | `kind` | To | `payload` |
 | --- | --- | --- |
 | `new_message` | every member, the sender too (its `client_message_id` names the echo) | `{ message, outgoing, mentions_me }` |
-| `edit_message` | every member | `{ message }` |
+| `edit_message` | every member | `{ message, reactions }`: beside the message, its reactions as that member sees them, or null |
 | `delete_messages` | every member | `{ ids, top_changed, new_top }`: whether the top message went, and the chat's preview after it (null when none is left) |
+| `message_reactions` | every member, on a change of a message's reactions; its author alone, when they read them | `{ reactions }`: the message's whole picture for that member, or null when none is left ([Reactions](#reactions)) |
 | `read_inbox` | the reader | `{ max_id, still_unread_count }` |
 | `read_outbox` | each other member with a message of theirs newly read | `{ max_id }` |
-| `chat_summary` | the member (on joining, on a settings change); every member (a new title, avatar, kind or parent) | `{ dialog }` |
+| `chat_summary` | the member (on joining, on a settings change, when their unread reactions move); every member (a new title, avatar, kind or parent) | `{ dialog }` |
 | `chat_removed` | the member who left | `{}` |
 | `draft` | the member | `{ draft }`: `{ text, …, date }` or null |
 | `pinned_order` | the member (no `chat_id`) | `{ chat_ids }`, in order |
@@ -235,8 +237,8 @@ a read; an edit does not move them.
 A dialog (`load_dialogs`, `get_peer_dialogs`, `chat_summary`): `{ chat_id,
 kind, parent_id, title, peer_id, avatar_url, member_count, top_message: {
 id, sender_id, created_at, kind, flags, content_preview } | null,
-unread_count, unread_mentions, read_inbox_max_id, read_outbox_max_id,
-marked_unread, pinned_rank, folder, muted_until, draft, order_date,
+unread_count, unread_mentions, unread_reactions, read_inbox_max_id,
+read_outbox_max_id, marked_unread, pinned_rank, folder, muted_until, draft, order_date,
 contact, bot }`. `contact`: a direct chat whose other member is one of
 the caller's contacts (the saved chat too); `bot`: one whose other member
 has the `BOT` user flag (`0x0002`).
@@ -278,7 +280,8 @@ Errors: `unauthorized` (not signed in, or not joined), `malformed_frame`,
 
 ### Writing
 
-RPCs the signed-in user calls (`supabase.rpc`); each appends its updates.
+RPCs the signed-in user calls (`supabase.rpc`); each appends its updates. Reactions have their own
+([Reactions](#reactions)).
 
 | RPC | Arguments | Answer |
 | --- | --- | --- |
@@ -330,6 +333,8 @@ The example app follows this log with `CHAT_SOURCE=backend`
 | read mark | `read_history` (held a few seconds, the highest sent) |
 | mark unread, mute, archive | `update_chat_settings` (`marked_unread`, `muted_until`, `folder`) |
 | pin, unpin | `pin_chat` |
+| react, read reactions, read all | `set_message_reactions`, `read_reactions`, `read_all_reactions` |
+| who reacted, the oldest unread reaction | `get_message_reactors`, `get_oldest_unread_reaction` |
 | delete a chat | `delete_chat` (after the Undo notice has gone) |
 | send, edit, delete | the older chat functions, `sender_id` the joined user |
 
@@ -337,8 +342,8 @@ Every answer is decoded strictly (a missing field or a wrong type fails the
 sync, which tries again later); an update `kind` the app does not know
 still moves its `pts`. The counters an update carries are taken as they
 are. The app derives only what the wire does not carry: a message's
-preview line, `muted` from `muted_until`, an avatar version from the
-picture's address, and no unread reactions.
+preview line, `muted` from `muted_until`, and an avatar version from the
+picture's address.
 
 What is left on the server for the app: the chat functions (`send_message`,
 `edit_message`, `delete_message`, `load_chat`, `load_messages`,
@@ -418,6 +423,54 @@ A chat the user leaves leaves their filters (one `filters` update). Each
 write answers the filters as they are after it; a change that changes
 nothing logs nothing. pgTAP: `tests/database/chat_filters.test.sql`. Not
 applied anywhere by the change that added it: `supabase db push` it.
+
+## Reactions
+
+What users answer a message with. A client sends its user's whole set for a
+message; every member is told the message's whole picture, each their own
+(which reactions are theirs and which are unread differ), as a
+`message_reactions` update. It is no edit: `updated_at` and the `EDITED`
+flag stay.
+
+A reaction is text, the client's encoded content key: `unicode:1F44D` (the
+code points in upper-case hex, joined by `-`), `document:<id>` or
+`external:<id>` (a custom emoji). A picture is `{ counts: [{ reaction,
+count, chosen_order }], recent: [{ user_id, reaction, date, unread, mine
+}], can_see_list }`: `counts` the most chosen first, `chosen_order` the
+place among the member's own or null; `recent` the last three reactors,
+the newest last; `date` in Unix seconds. A channel shows counts only: no
+reactors, and nothing unread.
+
+Migration `20261224000000_message_reactions.sql`:
+
+| Object | Role |
+| --- | --- |
+| `message_reactions` | one row per user and reaction on a message, and whether the message's author has seen it; no client access |
+| `chats.reactions_mode`, `reactions_list` | `all`, `list` (only those in the list) or `none` |
+| `chats.reactions_own_limit`, `reactions_distinct_limit` | how many one member has on a message (1), how many different ones it holds (null: 11) |
+| `chats.reactions_custom`, `chat_members.can_react` | whether a member may bring a custom reaction; whether the member may react at all |
+| `user_updates.kind` | gains `message_reactions` |
+| `user_dialogs`, `messages_write_user_updates` | replaced: an entry carries `unread_reactions` (the member's messages with a reaction they have not seen, counted from the rows); an `edit_message` carries the reactions |
+| `messages_drop_reactions` | a deleted message loses its reactions, and its author hears the count that is left |
+| `set_message_reactions(p_chat_id, p_reactions, p_message_id \| p_client_message_id)` | the caller's set, in the order chosen; past the own limit the oldest go; answers `{ reactions }` |
+| `read_reactions(p_chat_id, p_message_ids)`, `read_all_reactions(p_chat_id)` | the caller has seen the reactions on their messages: a `message_reactions` per message read and one `chat_summary`, to the caller; answers `{ unread_reactions }` |
+| `get_message_reactions(p_chat_id, p_message_ids)` | the pictures by message id; `load_messages` and `changes_since` put them on their messages (`reactions`) when the caller is signed in and in the chat |
+| `get_message_reactors(p_chat_id, p_message_id, p_limit, p_reaction?, p_cursor?)` | who reacted, the newest first: `{ reactors, total, next_cursor }`, `total` under the filter |
+| `get_oldest_unread_reaction(p_chat_id)` | the caller's oldest message with an unread reaction, or null |
+| `get_reaction_rules(p_chat_id)` | `{ mode, list, own_limit, distinct_limit, custom, can_react }` for the caller |
+
+A reaction refused for a rule of the chat is SQLSTATE `RX001` with the
+reason as its message: `reactions_off`, `reaction_not_allowed`,
+`reaction_not_in_list`, `custom_reaction_unavailable`, `reaction_limit`.
+The last three do not touch a reaction already on the message, and taking
+one's own off is never refused. A set the caller has already, and a read
+of nothing unread, log nothing. The rules have no screen: set the columns
+by hand.
+
+pgTAP: `tests/database/message_reactions.test.sql`. Not applied to any
+hosted project by the change that added it: `supabase db push` first, then
+`supabase functions deploy load_messages changes_since` (they call
+`get_message_reactions`).
 
 ## Presence
 
