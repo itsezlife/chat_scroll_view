@@ -16,7 +16,8 @@ import 'package:chat_scroll_view_example/src/features/chat/data/giphy_content.da
 import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/message_corner_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
-import 'package:chat_scroll_view_example/src/features/chat/files/sent_files.dart';
+import 'package:chat_scroll_view_example/src/features/chat/files/local_file_pictures.dart';
+import 'package:chat_scroll_view_example/src/features/chat/files/sent_document_history.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_upload_transport.dart';
@@ -211,9 +212,12 @@ class Dependencies {
   /// The files the user sent as documents this session.
   late final SentDocuments sentDocuments;
 
+  /// The pictures of the device's image files, for the Files page's rows.
+  late final LocalFilePictures filePictures;
+
   /// Makes the list of the files the user sent over all chats, for one open
   /// of the attach sheet: its messages are read when it is asked, none here.
-  late final SentFiles Function() openSentFiles;
+  late final SentDocumentHistory Function() openSentHistory;
 
   /// Decodes the previews of the media under the keys given ahead of their
   /// cells and answers how many are decoded (the media pipeline's

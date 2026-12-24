@@ -269,6 +269,7 @@ final class AttachPickerSelection implements PickerSelection {
         AttachRefusal.capReached => PickerRefusal.cap,
         AttachRefusal.kindNotAllowed => PickerRefusal.kind,
         AttachRefusal.fileTooLarge ||
+        AttachRefusal.unreadable ||
         AttachRefusal.emptyFile => PickerRefusal.other,
         null => null,
       };

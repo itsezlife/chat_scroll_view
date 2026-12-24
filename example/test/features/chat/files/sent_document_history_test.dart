@@ -1,12 +1,12 @@
 /// The user's sent files, as the Files page lists and searches them.
 ///
-/// **Seam:** [SentFiles] through the two contracts it implements
+/// **Seam:** [SentDocumentHistory] through the two contracts it implements
 /// (`RecentFiles`, `FileSearchSource`), over the message cache's fake.
 library;
 
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_message_cache_codec.dart';
-import 'package:chat_scroll_view_example/src/features/chat/files/sent_files.dart';
+import 'package:chat_scroll_view_example/src/features/chat/files/sent_document_history.dart';
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -62,7 +62,7 @@ void main() {
     places = {};
   });
 
-  SentFiles sent() => SentFiles(
+  SentDocumentHistory sent() => SentDocumentHistory(
     cache: cache,
     sender: _me,
     mediaOf: (row) => switch (_codec.decode(row)) {
@@ -76,7 +76,7 @@ void main() {
 
   // The names a whole reading of [files] gives.
   Future<List<String>> names(
-    SentFiles files, {
+    SentDocumentHistory files, {
     FileSort sort = FileSort.date,
   }) async => switch (await files.page(limit: 100, sort: sort)) {
     RecentFilesOutcome$Page(:final files) => [for (final f in files) f.name],

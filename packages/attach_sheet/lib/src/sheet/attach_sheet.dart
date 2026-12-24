@@ -1178,9 +1178,11 @@ class _AttachSheetState extends State<AttachSheet>
             final stack = Stack(
               children: [
                 Positioned.fill(child: _scrim(tokens)),
-                if (card != null)
-                  sampled([_cardLayer(card, tokens)])
-                else ...[
+                if (card != null) ...[
+                  sampled([_cardLayer(card, tokens)]),
+                  if (widget.bottomBar case final bar?)
+                    _cardBarLayer(card, bar),
+                ] else ...[
                   sampled([_bandLayer(tokens), _sheetLayer(tokens)]),
                   if (widget.bottomBar case final bar?) _barLayer(bar),
                 ],
@@ -1348,20 +1350,7 @@ class _AttachSheetState extends State<AttachSheet>
                       ),
                     ),
                   ),
-                if (header != null)
-                  Positioned(
-                    top: 0,
-                    left: 0,
-                    right: 0,
-                    child: IgnorePointer(
-                      ignoring: _policy.headerFade != null && pinned == 0,
-                      child: Opacity(
-                        key: const ValueKey('attach-sheet-header'),
-                        opacity: _policy.headerFade == null ? 1 : pinned,
-                        child: ColoredBox(color: tokens.header, child: header),
-                      ),
-                    ),
-                  ),
+                if (header != null) _headerLayer(header, tokens),
               ],
             ),
           ),
@@ -1369,6 +1358,25 @@ class _AttachSheetState extends State<AttachSheet>
       );
     },
   );
+
+  /// The page's header over the content's top, on the sheet and the card
+  /// alike: always there, or faded in with the pinned bar.
+  Widget _headerLayer(Widget header, AttachTokens tokens) {
+    final pinned = _$header.value;
+    return Positioned(
+      top: 0,
+      left: 0,
+      right: 0,
+      child: IgnorePointer(
+        ignoring: _policy.headerFade != null && pinned == 0,
+        child: Opacity(
+          key: const ValueKey('attach-sheet-header'),
+          opacity: _policy.headerFade == null ? 1 : pinned,
+          child: ColoredBox(color: tokens.header, child: header),
+        ),
+      ),
+    );
+  }
 
   /// The background over the status bar band at a sheet top of [top], as
   /// the pack sheet's frame draws it: within two status bars of the screen's
@@ -1465,53 +1473,137 @@ class _AttachSheetState extends State<AttachSheet>
     ),
   );
 
+  /// How much of the raised keyboard is in the space under [card], and how
+  /// much stands over the card itself.
+  ({double under, double over}) _keyboardAt(Rect card) {
+    final inset = MediaQuery.viewInsetsOf(context).bottom;
+    final under = math.min(
+      inset,
+      math.max<double>(0, _size.height - card.bottom),
+    );
+    return (under: under, over: inset - under);
+  }
+
   Widget _cardLayer(Rect card, AttachTokens tokens) {
-    final radius = _policy.cornerRadius;
+    final keyboard = _keyboardAt(card);
     return AnimatedBuilder(
-      animation: Listenable.merge([_$top, _morphChannels]),
+      animation: Listenable.merge([_$top, _$header, _morphChannels]),
       child: PrimaryScrollController(
         controller: _$scroll,
-        child: Builder(builder: (context) => widget.builder(context, _$scroll)),
-      ),
-      builder: (context, content) {
-        // The card rises from the bottom edge on the sheet's motion; its
-        // contents fade with the distance left.
-        final travel = (_size.height - card.top).clamp(1, double.infinity);
-        final risen = (1 - (_shownTop - card.top) / travel).clamp(0.0, 1.0);
-        final rect = _morphed(card.shift(Offset(0, _shownTop - card.top)));
-        final corner = _morphedRadius(radius);
-        return Positioned.fromRect(
-          key: const ValueKey('attach-sheet-card'),
-          rect: rect,
-          child: Opacity(
-            opacity: _morphing ? 1 : risen,
-            child: DecoratedBox(
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(corner),
-                boxShadow: const [
-                  BoxShadow(color: Color(0x4D000000), blurRadius: 80),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(corner),
-                child: ColoredBox(
-                  color: tokens.background,
-                  child: Opacity(
-                    opacity: _contentOpacity,
-                    child: OverflowBox(
-                      minWidth: card.width,
-                      maxWidth: card.width,
-                      minHeight: card.height,
-                      maxHeight: card.height,
-                      child: content,
-                    ),
-                  ),
-                ),
-              ),
+        // The card floats clear of the screen's edges: nothing of theirs is
+        // the content's to keep off.
+        child: MediaQuery(
+          data: MediaQuery.of(context).copyWith(
+            padding: EdgeInsets.zero,
+            viewInsets: EdgeInsets.only(bottom: keyboard.over),
+          ),
+          child: _ContentInsets(
+            barExtent: widget.bottomBar == null ? null : _$barExtent,
+            barHoldsKeyboard: widget.bottomBarHoldsKeyboard,
+            barHidden: widget.bottomBarHoldsKeyboard ? keyboard.under : 0,
+            child: Builder(
+              builder: (context) => widget.builder(context, _$scroll),
             ),
           ),
-        );
-      },
+        ),
+      ),
+      builder: (context, content) => _onCard(
+        const ValueKey('attach-sheet-card'),
+        card,
+        surface: tokens.background,
+        child: Stack(
+          children: [
+            Positioned.fill(child: content!),
+            if (widget.header case final header?) _headerLayer(header, tokens),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// The bottom bar at the card's bottom edge, over it as it is over the
+  /// sheet: outside the glass source, moving and fading with the card.
+  ///
+  /// A raised keyboard lifts it by what stands over the card. A bar that
+  /// holds the keyboard's place holds the whole of it, so it sinks by the part
+  /// under the card instead.
+  Widget _cardBarLayer(Rect card, Widget bar) {
+    final keyboard = _keyboardAt(card);
+    final holds = widget.bottomBarHoldsKeyboard;
+    final media = MediaQuery.of(context);
+    return AnimatedBuilder(
+      animation: Listenable.merge([_$top, _morphChannels]),
+      child: MediaQuery(
+        data: media.copyWith(
+          size: card.size,
+          padding: EdgeInsets.zero,
+          viewInsets: EdgeInsets.only(
+            bottom: holds ? media.viewInsets.bottom : keyboard.over,
+          ),
+        ),
+        child: _MeasureHeight(
+          extent: _$barExtent,
+          child: ChromeSurfaceBar(child: bar),
+        ),
+      ),
+      builder: (context, bar) => _onCard(
+        const ValueKey('attach-sheet-card-bar'),
+        card,
+        child: Stack(
+          children: [
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: holds ? -keyboard.under : keyboard.over,
+              child: bar!,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// [child] in [card]'s frame as the card is drawn now, laid out at its full
+  /// size; on [surface] with the card's shadow when given.
+  ///
+  /// The card rises from the bottom edge on the sheet's motion; its contents
+  /// fade with the distance left.
+  Widget _onCard(Key key, Rect card, {required Widget child, Color? surface}) {
+    final travel = (_size.height - card.top).clamp(1, double.infinity);
+    final risen = (1 - (_shownTop - card.top) / travel).clamp(0.0, 1.0);
+    final radius = BorderRadius.circular(_morphedRadius(_policy.cornerRadius));
+    final body = Opacity(
+      opacity: _contentOpacity,
+      child: OverflowBox(
+        minWidth: card.width,
+        maxWidth: card.width,
+        minHeight: card.height,
+        maxHeight: card.height,
+        child: child,
+      ),
+    );
+    return Positioned.fromRect(
+      key: key,
+      rect: _morphed(card.shift(Offset(0, _shownTop - card.top))),
+      child: Opacity(
+        opacity: _morphing ? 1 : risen,
+        child: switch (surface) {
+          // Nothing drawn, and nothing in the way of a tap on what is under.
+          null => ClipRRect(borderRadius: radius, child: body),
+          final surface => DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              boxShadow: const [
+                BoxShadow(color: Color(0x4D000000), blurRadius: 80),
+              ],
+            ),
+            child: ClipRRect(
+              borderRadius: radius,
+              child: ColoredBox(color: surface, child: body),
+            ),
+          ),
+        },
+      ),
     );
   }
 }
@@ -1525,10 +1617,14 @@ class _ContentInsets extends StatelessWidget {
     required this.barExtent,
     required this.barHoldsKeyboard,
     required this.child,
+    this.barHidden = 0,
   });
 
   final ValueListenable<double>? barExtent;
   final bool barHoldsKeyboard;
+
+  // How much of the bar is out of the content, below its bottom edge.
+  final double barHidden;
   final Widget child;
 
   @override
@@ -1552,7 +1648,7 @@ class _ContentInsets extends StatelessWidget {
             padding: media.padding.copyWith(
               top: 0,
               bottom: barHoldsKeyboard
-                  ? extent
+                  ? math.max(0, extent - barHidden)
                   : extent + media.viewInsets.bottom,
             ),
           ),

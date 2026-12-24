@@ -4,7 +4,7 @@ import 'package:l/l.dart';
 import 'package:mpx_core/mpx_core.dart' show MediaKey;
 import 'package:mpx_library/mpx_library.dart';
 
-/// The files the user sent before, over every chat of the message cache:
+/// The documents the user sent before, over every chat of the message cache:
 /// the Files page's **recent files** of kind sent, and its **file search
 /// source**.
 ///
@@ -19,14 +19,14 @@ import 'package:mpx_library/mpx_library.dart';
 /// - Messages the cache cannot read are an outcome (`failed`), as both
 ///   contracts want; one message that does not decode costs its own files
 ///   only.
-final class SentFiles implements RecentFiles, FileSearchSource {
+final class SentDocumentHistory implements RecentFiles, FileSearchSource {
   /// The files [sender] sent, from the messages in [cache].
   ///
   /// [mediaOf] reads the media of a cached message (a [FormatException] for
   /// one it cannot read), [pathOf] answers where an item's file is on the
   /// device, null when it is nowhere, and [monthOf] names the month of a
   /// local date, a search section's header.
-  SentFiles({
+  SentDocumentHistory({
     required MessageCache cache,
     required String sender,
     required List<MediaItem> Function(CachedMessage message) mediaOf,
@@ -218,7 +218,7 @@ final class SentFiles implements RecentFiles, FileSearchSource {
       return _mediaOf(message).where((item) => item.kind == MediaItemKind.file);
     } on FormatException {
       // The message's text is the user's: only its id is said.
-      l.d('Sent files: message ${message.id} does not decode');
+      l.d('Sent documents: message ${message.id} does not decode');
       return const [];
     }
   }
@@ -226,7 +226,7 @@ final class SentFiles implements RecentFiles, FileSearchSource {
   // The error may quote the storage's values, which are the user's.
   static String _failed(Object error, StackTrace stackTrace) {
     l.w(
-      'Sent files: the messages were not read: ${error.runtimeType}',
+      'Sent documents: the messages were not read: ${error.runtimeType}',
       stackTrace,
     );
     return 'cache';

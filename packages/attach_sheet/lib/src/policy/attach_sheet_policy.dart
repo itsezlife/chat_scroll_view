@@ -8,7 +8,8 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
-import 'package:mpx_ui/mpx_ui.dart' show FileBrowserPolicy, LibraryGridPolicy;
+import 'package:mpx_ui/mpx_ui.dart'
+    show FileBrowserPolicy, FileBrowserStyle, LibraryGridPolicy;
 import 'package:viewport_scroll/viewport_scroll.dart' show FastScrollbarPolicy;
 
 /// How a sheet motion runs: on a spring (physical, no motion role times it)
@@ -423,8 +424,12 @@ abstract base class AttachSheetPolicy {
   /// camera placement.
   LibraryGridPolicy get libraryGrid => LibraryGridPolicy.$Android;
 
-  /// The Files page's browser: what a tap does, its search, its measures.
+  /// The Files page's browser: what a tap does, its search, its sort.
   FileBrowserPolicy get fileBrowser => FileBrowserPolicy.$Android;
+
+  /// How the Files page's browser looks: its measures, its type, the form of
+  /// its motion.
+  FileBrowserStyle get fileBrowserStyle => FileBrowserStyle.$Android;
 
   // --- Selection header ---
 
@@ -1021,6 +1026,9 @@ base class AttachSheetPolicy$IOS extends AttachSheetPolicy {
 
   @override
   FileBrowserPolicy get fileBrowser => FileBrowserPolicy.$IOS;
+
+  @override
+  FileBrowserStyle get fileBrowserStyle => FileBrowserStyle.$IOS;
 
   /// The grid stays: the chat's denied kinds are not selectable in it.
   @override

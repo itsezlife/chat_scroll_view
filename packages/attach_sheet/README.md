@@ -84,7 +84,7 @@ derived from a chat's value) is compiled in with
 | Tap above | dismisses (a page can turn it off) | dismisses |
 | Discard guard | "Discard selection?" on any dismiss with a selection | "Cancel selection?"; a pan past 40 is cancelled into it |
 | Keyboard | back 200 ms after close when it was up | not brought back; caption focus expands |
-| Wide screen | none | a 390 x min(670, available) card above the attach button, scrim 10 % |
+| Wide screen | none | a 390 x min(670, available) card above the attach button, scrim 10 %; the page's header at its top, the tabs, the bottom slot and the panel at its bottom, over a keyboard that reaches it |
 | Tab bar | `tabs` glass stadium 56 tall, 7 from the sides and above the bottom inset; tabs 48 tall 4 inside it, clipped to the stadium: a 24 icon 4 from the top, an 11 label from 28.33 (medium, extra bold when shown); the shown tab in the accent on a 9 % accent stadium growing from 0.6 over 320 ms, the others in the text colour; a held tab ripples at 6 % from the finger, clipped to its stadium (225 ms growth, 75 ms in, 150 ms out); tab = label + 16 a side (8 from a 56 label), at most 84, spare room shared; 8 edge fade; a tapped tab scrolled 70 clear | glass capsule 62; 160 / 240 / 300 wide for 2 / 3 / 4 tabs, else the screen less 22 a side; a glass lens 3 inside the shown tab (radius 28) slides between tabs on a spring of damping 88 and follows a drag across them |
 | Tab pop-in | staggered 32 ms (the fourth tab first), 0 to 1.1 in 200 ms, 1.1 to 1 in 100 ms, after 20 ms | none |
 | With a selection | the bar drops 36 and fades over 180 ms (44 over 380 ms while the sheet is at its top) | fades over 0.1 s and shrinks to 0.85; back over 0.25 s |

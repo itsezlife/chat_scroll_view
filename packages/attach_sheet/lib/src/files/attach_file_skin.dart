@@ -3,19 +3,29 @@ import 'package:flutter/widgets.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
+/// Draws the picture of a state the **file browser** shows in place of files
+/// (an empty folder, a search without results), over its stock words; an
+/// answer of null is the stock picture. It fills the square it is given.
+typedef FilesNoticePicture =
+    Widget? Function(BuildContext context, FileBrowserNotice notice);
+
 /// The attach strings and tokens as the media set's file rows and **file
 /// browser** take them: one look for every surface of the attach sheet that
 /// lists files.
 abstract final class AttachFileSkin {
-  /// The skin of a browser in [policy]'s measures under [context].
+  /// The skin of a browser of [style] under [context], with the host's
+  /// [noticePicture] over the states without a file.
   static FileBrowserSkin of(
     BuildContext context, {
-    required FileBrowserPolicy policy,
+    required FileBrowserStyle style,
+    FilesNoticePicture? noticePicture,
   }) => FileBrowserSkin(
-    labels: labelsOf(ChromeStringsScope.attachOf(context), policy: policy),
-    tokens: tokensOf(context, policy: policy),
+    style: style,
+    labels: labelsOf(ChromeStringsScope.attachOf(context), style: style),
+    tokens: tokensOf(context, style: style),
     glyph: glyph,
     press: press,
+    noticePicture: noticePicture,
   );
 
   // --- A file row ---
@@ -70,16 +80,16 @@ abstract final class AttachFileSkin {
 
   // --- The browser ---
 
-  /// The colours of a browser in [policy]'s measures. Where its roots have no
-  /// discs, its header's buttons are filled and its section headers muted.
+  /// The colours of a browser in [style]. Where its roots have no discs,
+  /// its header's buttons are filled and its section headers muted.
   static FileBrowserTokens tokensOf(
     BuildContext context, {
-    required FileBrowserPolicy policy,
+    required FileBrowserStyle style,
   }) {
     final palette = ChromeThemeScope.paletteOf(context);
     final files = ChromeThemeScope.attachOf(context).files;
     final skeleton = ChromeThemeScope.placeholderOf(context).skeleton;
-    final discs = policy.folderRow.onDisc;
+    final discs = style.folderRow.onDisc;
     return FileBrowserTokens(
       row: rowTokensOf(context),
       background: files.background,
@@ -127,12 +137,11 @@ abstract final class AttachFileSkin {
     );
   }
 
-  /// The words of a browser in [policy]'s measures. Where its roots have no
-  /// line under them, the gallery and the system file picker are named by
-  /// what they do.
+  /// The words of a browser in [style]. Where its roots have no line under
+  /// them, the gallery and the system file picker are named by what they do.
   static FileBrowserLabels labelsOf(
     AttachStrings strings, {
-    required FileBrowserPolicy policy,
+    required FileBrowserStyle style,
   }) {
     final files = strings.files;
     return FileBrowserLabels(
@@ -148,7 +157,7 @@ abstract final class AttachFileSkin {
         FileRootKind.deviceStorage => _named(root, files.storage),
         FileRootKind.removableStorage => _named(root, files.removable),
         FileRootKind.appFolder => _named(root, files.appFolder),
-        FileRootKind.gallery when !policy.folderRow.showsSubtitle =>
+        FileRootKind.gallery when !style.folderRow.showsSubtitle =>
           FileBrowserText(strings.chooseFromGallery),
         FileRootKind.gallery => _named(root, files.gallery),
         FileRootKind.systemFiles => FileBrowserText(strings.chooseFromFiles),
@@ -158,6 +167,7 @@ abstract final class AttachFileSkin {
         ),
       },
       folder: files.folder,
+      pickedElsewhere: files.pickedElsewhere,
       recentFiles: strings.recentFiles,
       sentFiles: files.sentFiles,
       filesByName: files.filesByName,
@@ -166,6 +176,8 @@ abstract final class AttachFileSkin {
       emptyFolder: _text(files.emptyFolder),
       noResults: (query) =>
           FileBrowserText(files.noResultsTitle, files.noResultsText(query)),
+      searchFailed: (_) =>
+          FileBrowserText(files.searchFailedTitle, files.searchFailedText),
       noAccess: (access) =>
           FileBrowserText(files.noAccessTitle, switch (access) {
             FileRootAccess.available ||

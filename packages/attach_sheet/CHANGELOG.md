@@ -6,6 +6,33 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (the wide-screen card)
+
+- The card shows the page's header and, at its bottom edge, the tab bar, the
+  page's bottom slot and the attach panel. Before, it drew the page alone: no
+  way to another page, and nothing to send a selection with. What stands at the
+  bottom rises over a keyboard by the part of it that covers the card.
+
+### Changed (the Files page's refusals and look)
+
+- `AttachFileSelection` says each refusal as `FileRefusal.host` of its
+  `AttachRefusal`, and `attachRefusalOf` reads it back unchanged. `picks` names
+  the files and the library items picked through it; `orderOf` answers for
+  every pick.
+- A picked file that does not open is refused first, as
+  `AttachRefusal.unreadable`. `FilesPage.create(opens:)` and
+  `AttachFileSelection(opens:)` replace the check (a test over files that are
+  nowhere on the disk).
+- `AttachFileSkin.of`, `tokensOf` and `labelsOf` take the browser's `style`
+  in place of its `policy`; `AttachSheetPolicy.fileBrowserStyle` is new.
+- Files picked from elsewhere are listed at the root, and a search that did
+  not run says so.
+
+### Added (the Files page's refusals and look)
+
+- `FilesPage.create(noticePicture:)`: the host's picture over the page's own
+  words in an empty state.
+
 ### Changed (the Files page is a file browser)
 
 - `FilesPage.create` hosts `mpx_ui`'s file browser and requires a `source`

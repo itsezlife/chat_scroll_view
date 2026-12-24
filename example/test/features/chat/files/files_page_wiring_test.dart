@@ -15,6 +15,7 @@ import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding;
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
+import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/files/files_notice_sticker.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
@@ -223,7 +224,10 @@ void main() {
   ) async {
     await _Rig.open(tester, const []);
     expect(find.byType(FilesNoticeSticker), findsOneWidget);
-    expectChromeText(tester, within: find.byType(FilesNoticeSticker));
+    final words = demoChromeStrings.attach.files.noFiles;
+    expect(find.text(words.title), findsOneWidget);
+    expect(find.text(words.text), findsOneWidget);
+    expectChromeText(tester, within: find.byType(FileBrowserList));
   }, variant: platforms);
 
   testWidgets("a search without a match is the demo's sticker", (tester) async {

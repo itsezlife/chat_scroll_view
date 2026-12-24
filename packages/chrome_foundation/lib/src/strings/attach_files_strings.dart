@@ -22,6 +22,7 @@ final class AttachFilesStrings {
     required this.appFolder,
     required this.gallery,
     required this.folder,
+    required this.pickedElsewhere,
     required this.sentFiles,
     required this.filesByName,
     required this.loading,
@@ -29,6 +30,8 @@ final class AttachFilesStrings {
     required this.emptyFolder,
     required this.noResultsTitle,
     required this.noResultsText,
+    required this.searchFailedTitle,
+    required this.searchFailedText,
     required this.noAccessTitle,
     required this.accessNeeded,
     required this.accessDenied,
@@ -83,6 +86,10 @@ final class AttachFilesStrings {
 
   // --- Recent files ---
 
+  /// The header of the selected files that are not among the recent ones
+  /// ("Selected files").
+  final String pickedElsewhere;
+
   /// The header of files sent before ("Recently sent files").
   final String sentFiles;
 
@@ -105,6 +112,12 @@ final class AttachFilesStrings {
 
   /// The line under it, for the query searched for.
   final String Function(String query) noResultsText;
+
+  /// A search that did not run ("Search failed").
+  final String searchFailedTitle;
+
+  /// The line under it.
+  final String searchFailedText;
 
   /// A root that does not open ("No access").
   final String noAccessTitle;

@@ -25,13 +25,19 @@ final class FilesSession {
     required FileIntake intake,
     required IntakeItems items,
     required bool gallery,
+    FileOpens opens = AttachFileSelection.opensOnDevice,
     List<RecentFiles> recents = const [],
     FileSearchSource? search,
-  }) : selection = AttachFileSelection(panel.selection, items: items) {
+  }) : selection = AttachFileSelection(
+         panel.selection,
+         items: items,
+         opens: opens,
+       ) {
     browser = FileBrowserController(
-      source: gallery ? source : _WithoutGallery(source),
+      source: source,
       intake: intake,
       selection: selection,
+      offersRoot: gallery ? null : _isNotGallery,
       recents: recents,
       search: search,
       policy: panel.policy.fileBrowser,
@@ -52,6 +58,11 @@ final class FilesSession {
   /// Whether the chat denies files: the page then shows the denial in place
   /// of the browser.
   bool get denied => panel.capabilities?.denies(AttachKind.file) ?? false;
+
+  static bool _isNotGallery(FileRoot root) => switch (root.reach) {
+    FileReach$MediaLibrary() => false,
+    FileReach$Walked() || FileReach$SystemPicker() => true,
+  };
 
   void _heard(FileBrowserEvent event) {
     switch (event) {
@@ -85,42 +96,4 @@ final class FilesSession {
 
   /// Closes the browser. The source stays the host's.
   void dispose() => browser.dispose();
-}
-
-/// A file source whose media library roots are not offered.
-final class _WithoutGallery implements FileSource {
-  const _WithoutGallery(this._source);
-
-  final FileSource _source;
-
-  @override
-  Future<List<FileRoot>> roots() async => [
-    for (final root in await _source.roots())
-      if (root.reach is! FileReach$MediaLibrary) root,
-  ];
-
-  @override
-  Listenable get rootsChanged => _source.rootsChanged;
-
-  @override
-  Listenable changesOf(FileRootId root) => _source.changesOf(root);
-
-  @override
-  FileRootAccess accessOf(FileRootId root) => _source.accessOf(root);
-
-  @override
-  Future<FileRootAccess> requestAccess(FileRootId root) =>
-      _source.requestAccess(root);
-
-  @override
-  Future<FileLevelPage> page(
-    FileRootId root,
-    FolderPath path, {
-    required int offset,
-    required int limit,
-    FileSort sort = FileSort.name,
-  }) => _source.page(root, path, offset: offset, limit: limit, sort: sort);
-
-  @override
-  Future<void> dispose() => _source.dispose();
 }

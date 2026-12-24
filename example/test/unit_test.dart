@@ -134,7 +134,10 @@ import 'features/chat/files/chat_file_actions_test.dart'
     as files_chat_file_actions_test;
 import 'features/chat/files/files_page_wiring_test.dart'
     as files_files_page_wiring_test;
-import 'features/chat/files/sent_files_test.dart' as files_sent_files_test;
+import 'features/chat/files/local_file_pictures_test.dart'
+    as files_local_file_pictures_test;
+import 'features/chat/files/sent_document_history_test.dart'
+    as files_sent_document_history_test;
 import 'features/chat/giphy_client_test.dart' as giphy_client_test;
 import 'features/chat/giphy_content_test.dart' as giphy_content_test;
 import 'features/chat/giphy_gif_source_test.dart' as giphy_gif_source_test;
@@ -820,7 +823,14 @@ void main() {
     'features/chat/sync/observed_backend_transport_test.dart',
     sync_observed_backend_transport_test.main,
   );
-  group('features/chat/files/sent_files_test.dart', files_sent_files_test.main);
+  group(
+    'features/chat/files/local_file_pictures_test.dart',
+    files_local_file_pictures_test.main,
+  );
+  group(
+    'features/chat/files/sent_document_history_test.dart',
+    files_sent_document_history_test.main,
+  );
   group(
     'features/chat/files/files_page_wiring_test.dart',
     files_files_page_wiring_test.main,
