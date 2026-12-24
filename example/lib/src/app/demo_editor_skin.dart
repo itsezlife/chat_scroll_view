@@ -1,6 +1,8 @@
+import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeAlert;
 import 'package:flutter/widgets.dart' show BuildContext;
-import 'package:mpx_core/mpx_core.dart' show TypefaceKey;
+import 'package:mpx_core/mpx_core.dart'
+    show MediaDimensions, TypefaceKey, VideoOutput;
 import 'package:mpx_editor/mpx_editor.dart';
 
 /// The media editor in the app's words: its own look, with every label in
@@ -93,6 +95,17 @@ abstract final class DemoEditorSkin {
     mute: 'Без звука',
     quality: 'Качество',
     cover: 'Обложка',
+    muted: 'Видео отправится без звука',
+    unmuted: 'Видео отправится со звуком',
+    qualityFixed: 'Видео слишком маленькое для выбора качества',
+    qualityLow: 'Низкое',
+    qualityHigh: 'Высокое',
+    setCover: 'Выбрать обложку',
+    coverFromPhotos: 'Из галереи',
+    trimStart: 'Начало',
+    trimEnd: 'Конец',
+    position: 'Позиция',
+    describeVideo: _videoLine,
     cutout: 'Вырезать',
     cutoutHint: 'Нажмите на объект, чтобы вырезать его',
     undoCut: 'Вернуть фон',
@@ -102,6 +115,17 @@ abstract final class DemoEditorSkin {
     brushSize: 'Размер',
     notCutOut: 'Не удалось вырезать объект',
   );
+
+  // `1280x720, 0:08, ~2,3 МБ`: the lengths and sizes of the app's strings.
+  static String _videoLine(VideoOutput output) {
+    final MediaDimensions(:width, :height) = output.compression.size;
+    final media = demoChromeStrings.media;
+    return [
+      '${width}x$height',
+      media.duration(output.duration),
+      if (output.estimatedBytes case final bytes?) '~${media.size(bytes)}',
+    ].join(', ');
+  }
 
   static const ColorLabels _colours = ColorLabels(
     grid: 'Сетка',
