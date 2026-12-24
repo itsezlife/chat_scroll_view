@@ -245,6 +245,66 @@ void main() {
     expect(await database.select(database.messageExtras).get(), hasLength(1));
   });
 
+  test('the reactions column added by its step keeps the messages, without '
+      'reactions until they are written', () async {
+    // The messages as a version before the column made them.
+    final old = TestDatabase(NativeDatabase(file));
+    await old.customStatement(
+      'ALTER TABLE cached_messages DROP COLUMN reactions',
+    );
+    await old.close();
+
+    final dropped = <Object?>[];
+    final database = await upgrade((m, from, to) async {
+      final account = AccountCacheMigration(
+        m,
+        onDropped: (_, _, error, _) => dropped.add(error),
+      );
+      await account.step(() => _addReactions(m));
+      await account.finish(from, to);
+    });
+
+    const chat = CachedChatId('c');
+    final store = DriftSyncStore(database);
+    expect(dropped, isEmpty);
+    final before = await store.messages.read(chat, 0, 63);
+    expect(before.complete, isTrue);
+    expect([for (final m in before.messages) (m.id, m.reactions)], [(1, null)]);
+
+    final reactions = MessageReactions(const [
+      ReactionCount(Reaction.emoji('\u{2764}'), count: 2),
+    ]);
+    await store.apply(
+      SyncApplication(
+        state: SyncState(pts: 5, date: DateTime.utc(2026)),
+        reactions: {
+          chat: {1: reactions},
+        },
+      ),
+    );
+    final after = await store.messages.read(chat, 0, 63);
+    expect(after.messages.single.reactions, reactions);
+  });
+
+  test('a reactions column step that fails drops only the cache '
+      'group', () async {
+    final dropped = <Object?>[];
+    final database = await upgrade((m, from, to) async {
+      final account = AccountCacheMigration(
+        m,
+        onDropped: (_, _, error, _) => dropped.add(error),
+      );
+      // The column is already there: adding it again fails.
+      await account.step(() => _addReactions(m));
+      await account.finish(from, to);
+    });
+
+    expect(dropped, hasLength(1));
+    expect(await cachedIds(database), isEmpty);
+    await expectSynced(database, null, []);
+    expect(await database.select(database.messageExtras).get(), hasLength(1));
+  });
+
   test('a step of the cache that fails drops the whole group (messages, chat '
       'list, sync state), makes it anew and keeps the host\'s', () async {
     final dropped = <(int, int, Object?)>[];
@@ -331,6 +391,12 @@ void main() {
 Future<void> _addPeer(Migrator m) {
   final tables = AccountCacheTables(m.database);
   return m.addColumn(tables.chatSummaries, tables.chatSummaries.peerUserId);
+}
+
+// The host's step for the reactions column.
+Future<void> _addReactions(Migrator m) {
+  final tables = AccountCacheTables(m.database);
+  return m.addColumn(tables.cachedMessages, tables.cachedMessages.reactions);
 }
 
 // The host's step for the contact and bot columns and the filters table.

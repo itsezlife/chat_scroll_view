@@ -16,8 +16,8 @@ account fills them again from no sync state.
 
 | Type | Role |
 | --- | --- |
-| `DriftSyncStore` | A `SyncStore` over any database that includes `account_cache.drift`: `apply` writes the messages, the chat summaries and the sync state in one transaction; `reset` empties the whole group; `messages` is its `DriftMessageCache`. |
-| `DriftMessageCache` | A `MessageCache` over the same tables; `trim(maxMessages:)` holds it to a size. |
+| `DriftSyncStore` | A `SyncStore` over any database that includes `account_cache.drift`: `apply` writes the messages, their reactions, the chat summaries and the sync state in one transaction; `reset` empties the whole group; `messages` is its `DriftMessageCache`. |
+| `DriftMessageCache` | A `MessageCache` over the same tables; `putReactions` changes the reactions of messages held; `trim(maxMessages:)` holds it to a size. |
 | `AccountCacheMigration` | The account cache's part of the host's `onUpgrade`: a failed or missing step drops the whole group, never the host's tables. |
 | `AccountCacheDropped` | The callback told when the group was dropped and made anew. |
 
@@ -41,21 +41,22 @@ generation makes a second copy of the classes that the cache cannot use.
 
 ## Schema
 
-`lib/account_cache.drift`: six `STRICT` tables; times are microseconds since
+`lib/account_cache.drift`: seven `STRICT` tables; times are microseconds since
 the epoch.
 
 | Table | Key | Columns |
 | --- | --- | --- |
-| `cached_messages` | `chat_id`, `id` | `sender`, `created_at`, `updated_at`, `deleted` (a tombstone), `body` (the host's encoding of the rest); index `cached_messages_updated` on (`chat_id`, `updated_at`) |
+| `cached_messages` | `chat_id`, `id` | `sender`, `created_at`, `updated_at`, `deleted` (a tombstone), `body` (the host's encoding of the rest), `reactions` (the bytes of `MessageReactionsCodec`, null without any); index `cached_messages_updated` on (`chat_id`, `updated_at`) |
 | `complete_spans` | `chat_id`, `from_id` | `to_id`; disjoint, a write merges the spans it touches |
 | `chat_bounds` | `chat_id` | `oldest_id`, `newest_id`, `reached_oldest`, `reached_newest` |
 | `catch_up_cursors` | `chat_id` | `cursor`, the server's opaque catch-up cursor |
 | `sync_state` | `id` (always 0: one row) | `pts`, `server_date`; none before the first sync or after a reset |
-| `chat_summaries` | `chat_id` | `title`, `kind` (`direct` / `group` / `channel`), `avatar_version`, `top_message` (JSON), the server's counters (`unread_count`, `unread_mentions`, `unread_reactions`), `read_inbox_max_id`, `read_outbox_max_id`, `marked_unread`, `pinned_rank`, `folder`, `draft` (JSON), `muted` |
+| `chat_summaries` | `chat_id` | `title`, `kind` (`direct` / `group` / `channel`), `avatar_version`, `top_message` (JSON), the server's counters (`unread_count`, `unread_mentions`, `unread_reactions`), `read_inbox_max_id`, `read_outbox_max_id`, `marked_unread`, `pinned_rank`, `folder`, `draft` (JSON), `muted`, `peer_user_id`, `contact`, `bot` |
+| `chat_filters` | `id` | `position`, `title`, `kinds`, `exclude_muted`, `exclude_read`, `exclude_archived`, `always_chats`, `never_chats`, `pinned_chats` (JSON arrays) |
 
 The chat list is read whole and sorted on the device by the summary's order
 (pinned rank, date, chat id); the table keeps no order column. The two JSON
-columns are versioned objects (`{"v": 1, ...}`); the draft's text is the
+columns of a summary are versioned objects (`{"v": 1, ...}`); the draft's text is the
 rich-text wire of `RichText.toJson`. A version a build does not read fails the
 read; the table is dropped with the group rather than migrated in place.
 
