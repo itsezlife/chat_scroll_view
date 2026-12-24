@@ -71,6 +71,9 @@ final class DemoReactions {
     );
   }
 
+  /// Who reacted to the message [id], the newest choice first.
+  List<Reactor> reactorsOf(int id) => [...?_$reactors[id]?.reversed];
+
   /// [user]'s reactions on the message [id] are now [reactions], the whole
   /// set: one they had keeps its date, a new one is dated [at]. Answers
   /// whether anything changed.

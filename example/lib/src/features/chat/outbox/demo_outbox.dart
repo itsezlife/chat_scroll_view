@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_message_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_reactors_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/message_reactions_join.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_message_preview.dart';
 import 'package:content_assets/content_assets.dart'
@@ -205,6 +206,10 @@ final class DemoOutbox {
   /// The id of the account's user, as reactions name it: the in-process
   /// server's, or the backend's own once it is connected.
   UserId Function() me = () => DemoChatServer.me;
+
+  /// Who reacted to a message: the in-process server's word, or the
+  /// backend's own once it is connected.
+  late ReactorsSource reactors = DemoReactorsSource(server);
 
   final DemoLocalIdStore? _localIds;
 
@@ -1415,6 +1420,7 @@ final class DemoOutboxChat {
     chatId: chatId,
     actions: () => _owner.actions,
     me: () => _owner.me(),
+    reactors: () => _owner.reactors,
     serverIdAt: (id) =>
         _$source?.getMessage(id) is! UserChatMessage ||
             isSendingAt(id) ||

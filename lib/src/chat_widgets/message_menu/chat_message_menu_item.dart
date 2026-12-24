@@ -28,6 +28,37 @@ sealed class ChatMessageMenuItem {
     required String id,
     required ChatMessageMenuEntryBuilder builder,
   }) = ChatMessageMenuEntry;
+
+  /// A host-built [row] that opens a [page] in the card in place of the
+  /// rows, over [duration]. The reaction strip goes while the page is
+  /// shown.
+  ///
+  /// A back, Escape or a swipe toward the page's end returns to the rows
+  /// before anything closes the menu; the page draws a way back of its own.
+  const factory ChatMessageMenuItem.page({
+    required ChatMessageMenuPageRowBuilder row,
+    required ChatMessageMenuPageBuilder page,
+    Duration duration,
+  }) = ChatMessageMenuPageItem;
+}
+
+/// Builds the row of a [ChatMessageMenuPageItem]; [open] opens its page.
+typedef ChatMessageMenuPageRowBuilder =
+    Widget Function(BuildContext context, VoidCallback open);
+
+/// Builds the page of a [ChatMessageMenuPageItem]. It reports its intrinsic
+/// width and its height (a `SizedBox` around a list), and takes less height
+/// where the screen has less.
+typedef ChatMessageMenuPageBuilder =
+    Widget Function(BuildContext context, ChatMessageMenuPageHandle page);
+
+/// What a page may ask of the menu it is in.
+abstract interface class ChatMessageMenuPageHandle {
+  /// Returns to the menu's rows.
+  void back();
+
+  /// Closes the menu, nothing chosen.
+  void close();
 }
 
 /// Builds a [ChatMessageMenuEntry]; [onSelect] chooses it.
@@ -91,6 +122,26 @@ final class ChatMessageMenuEntry extends ChatMessageMenuItem {
 
   /// Builds the row in the action card.
   final ChatMessageMenuEntryBuilder builder;
+}
+
+/// Host-built row that opens a page.
+@immutable
+final class ChatMessageMenuPageItem extends ChatMessageMenuItem {
+  /// Creates a page row.
+  const ChatMessageMenuPageItem({
+    required this.row,
+    required this.page,
+    this.duration = const Duration(milliseconds: 300),
+  }) : super._();
+
+  /// Builds the row in the action card.
+  final ChatMessageMenuPageRowBuilder row;
+
+  /// Builds the page.
+  final ChatMessageMenuPageBuilder page;
+
+  /// How long the page turns; zero turns it at once.
+  final Duration duration;
 }
 
 /// Outcome of [ChatMessageMenu.show].

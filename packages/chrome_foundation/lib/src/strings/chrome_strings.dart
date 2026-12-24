@@ -10,12 +10,14 @@ import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
+import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 
 /// All **chrome strings**: grouped, host-provided text for the panel, the
 /// composer, the formatting menu, the pointer menu, the pack sheets, the
 /// bulletins, the attach sheet, message media, the connection status, the
-/// chat list, presence, message notifications and assistive technology.
+/// chat list, presence, message notifications, who reacted and assistive
+/// technology.
 ///
 /// Labels are never tokens and no package here owns a language: the host fills
 /// this from its own localisation or server language packs and supplies it
@@ -24,7 +26,7 @@ import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 ///
 /// The UI locale is independent of the search language set.
 final class ChromeStrings {
-  /// Strings made of the thirteen groups.
+  /// Strings made of the fourteen groups.
   const ChromeStrings({
     required this.panel,
     required this.composer,
@@ -38,6 +40,7 @@ final class ChromeStrings {
     required this.chatList,
     required this.presence,
     required this.notification,
+    required this.reaction,
     required this.semantics,
   });
 
@@ -78,6 +81,9 @@ final class ChromeStrings {
   /// Message notifications: their words, actions, channels and the in-app
   /// banner.
   final NotificationStrings notification;
+
+  /// Who reacted to a message: the menu's row, its page and its dates.
+  final ReactionStrings reaction;
 
   /// Announcements and labels for assistive technology.
   final SemanticsStrings semantics;

@@ -520,6 +520,10 @@ _Avoid_: Emoji picker, reaction sheet, desktop-only reaction product
 One **reaction** drawn on a message with its count or its few reactors' pictures, marked when it is the user's own. A message's chips are its **effective reactions**, in an order the client works out (the server's order is not the drawn one).
 _Avoid_: Reaction button, reaction bubble, reaction badge (that is the chat list's heart)
 
+**Reactors list**:
+Who chose a message's **reactions**, the newest first, read in pages. Shown as a page inside the **message menu** (everyone, with tabs by reaction when there are many) or in a popup from one **reaction chip** (that reaction alone). Offered only where the user may read it.
+_Avoid_: Likers, reaction viewers, seen by
+
 **Reaction flight**:
 One run of a chosen **reaction** from where it was picked to its **reaction chip**: the emoji grows, plays, lands on the chip's picture, with an effect around it. The chip is there from the start with its picture hidden until the landing. A flight with no origin plays in place on the chip. Its landing place follows the chip while the chat scrolls; it ends at once when its chip is gone. See [ADR 061](docs/adr/061-message-reactions.md).
 _Avoid_: Reaction animation (too wide), send animation, fly-in

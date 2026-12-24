@@ -19,15 +19,18 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_reactors.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_media_bubble.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_reaction.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chrome_foundation/testing.dart' show expectChromeText;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
@@ -51,6 +54,8 @@ void main() {
   late ChatSelectionController selection;
   late ValueNotifier<bool> cut;
   late List<int> tapped;
+  late List<ReactionChipPerson> opened;
+  late List<int> clicked;
 
   setUp(() {
     scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
@@ -67,6 +72,8 @@ void main() {
     );
     source = GeneratedChatDataSource(messageCount: 1);
     tapped = [];
+    opened = [];
+    clicked = [];
     addTearDown(scope.dispose);
     addTearDown(emoji.dispose);
     addTearDown(state.dispose);
@@ -105,9 +112,10 @@ void main() {
       policy: emoji,
       media: media,
       kind: ChatKind.group,
+      onOpenUser: (person) => opened.add(person),
     );
     selection = ChatSelectionController(
-      policy: const ChatSelectionPolicy.mobile(),
+      policy: ChatSelectionPolicy.forPlatform(),
     );
     final controller = ChatScrollController();
     addTearDown(media.dispose);
@@ -135,6 +143,8 @@ void main() {
                   controller: controller,
                   selectionController: selection,
                   onIdleMessageTap: (request) => tapped.add(request.messageId),
+                  onSecondaryMessageTap: (request) =>
+                      clicked.add(request.messageId),
                   messageBuilder: (context, id, message, status, runLayout) =>
                       switch (message) {
                         final message? => DemoMessageBubble(
@@ -411,6 +421,141 @@ void main() {
     expect(bound.reactions.effectiveAt(0).own, isEmpty);
     expect(selection.isSelectionMode, isFalse);
   });
+
+  testWidgets("a chip's long press opens who chose it, and starts no "
+      'selection of the message under it', (tester) async {
+    await show(tester, message('hello'));
+    await peerChooses(tester, const [_heart, _thumb, _thumb]);
+
+    await tester.longPress(chip(_thumb));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReactorRow), findsNWidgets(2));
+    expect(selection.isSelectionMode, isFalse);
+    expect(tapped, isEmpty);
+    expect(bound.reactions.effectiveAt(0).own, isEmpty);
+
+    await tester.tap(find.byType(ReactorRow).first);
+    await tester.pumpAndSettle();
+    expect(opened, [ReactionChipPerson.member(UserId(_peer.value + 2))]);
+    expect(find.byType(ReactorRow), findsNothing);
+  });
+
+  testWidgets("in a selection a chip's long press is the message's", (
+    tester,
+  ) async {
+    await show(tester, message('hello'));
+    await peerChooses(tester, const [_heart]);
+    selection.toggle(0);
+    await tester.pump();
+    await tester.longPress(chip(_heart));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReactorsList), findsNothing);
+    expect(selection.isSelectionMode, isFalse);
+  });
+
+  testWidgets("where nobody may read who reacted, a chip's long press opens "
+      'nothing', (tester) async {
+    server.anonymousReactions.add(_chat);
+    await show(tester, message('hello'));
+    await peerChooses(tester, const [_heart]);
+    await tester.longPress(chip(_heart));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReactorsList), findsNothing);
+  });
+
+  testWidgets('a secondary click on a chip opens who chose it, on the message '
+      'its menu; on a chip nobody may read, the menu too', (tester) async {
+    Future<void> click(Finder at) async {
+      await tester.tap(
+        at,
+        buttons: kSecondaryButton,
+        kind: PointerDeviceKind.mouse,
+      );
+      await tester.pumpAndSettle();
+    }
+
+    await show(tester, message('hello'));
+    await peerChooses(tester, const [_heart, _thumb]);
+    await click(chip(_heart));
+    expect(find.byType(ReactorRow), findsOneWidget);
+    expect(clicked, isEmpty);
+    await tester.tapAt(const Offset(5, 5));
+    await tester.pumpAndSettle();
+    expect(find.byType(ReactorRow), findsNothing);
+
+    await click(find.byType(ChatMarkdownBody));
+    expect(clicked, [0]);
+
+    server.anonymousReactions.add(_chat);
+    await peerChooses(tester, const [_heart, _thumb, _thumb]);
+    await click(chip(_heart));
+    expect(find.byType(ReactorRow), findsNothing);
+    expect(clicked, [0, 0]);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
+  for (final platform in [TargetPlatform.android, TargetPlatform.macOS])
+    testWidgets('the message menu has a row of who reacted: its page opens in '
+        'the menu and a person closes it, then opens', (tester) async {
+      await show(tester, message('hello'));
+      await peerChooses(tester, const [_heart, _thumb, _thumb]);
+      final context = tester.element(find.byType(DemoMessageBubble));
+      final host = tester
+          .widget<DemoMessageBubble>(find.byType(DemoMessageBubble))
+          .host!;
+      final menu = MessageMenu(
+        dataSource: source,
+        selection: selection,
+        clipboard: FakeRichClipboard(),
+        reactors: MessageMenuReactors(
+          of: (id) => bound.reactions.reactorsAt(id, kind: ChatKind.group),
+          host: host,
+        ),
+        actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
+      );
+      Future<void> open() async {
+        menu
+            .present(
+              context,
+              ChatMessageMenuRequest(
+                gesture: platform == TargetPlatform.macOS
+                    ? ChatMessageMenuGesture.secondaryTap
+                    : ChatMessageMenuGesture.primaryTap,
+                messageId: 0,
+                slotGlobal: const Rect.fromLTWH(0, 200, 420, 60),
+                tapGlobal: const Offset(140, 230),
+              ),
+            )
+            .ignore();
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      expect(find.byType(ReactorsMenuRow), findsOneWidget);
+      await tester.tap(find.byType(ReactorsMenuRow));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReactorRow), findsNWidgets(3));
+      expectChromeText(tester, within: find.byType(ReactorsMenuPage));
+      await tester.tap(find.byType(ReactorRow).first);
+      await tester.pumpAndSettle();
+      expect(opened, hasLength(1));
+      expect(find.byType(ReactorsMenuPage), findsNothing);
+      expect(menu.isPresenting, isFalse);
+
+      for (var i = 0; i < 3; i++) {
+        server.react(
+          _chat,
+          0,
+          user: UserId(_peer.value + i),
+          reactions: const [],
+        );
+      }
+      showReactions(null);
+      await tester.pumpAndSettle();
+      await open();
+      expect(menu.isPresenting, isTrue);
+      expect(find.byType(ReactorsMenuRow), findsNothing);
+      expect(tester.takeException(), isNull);
+    }, variant: TargetPlatformVariant.only(platform));
 
   testWidgets('a choice in the menu\'s strip shows as a chip at once; the '
       'server refusing it takes it off', (tester) async {
