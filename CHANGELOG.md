@@ -1,5 +1,10 @@
 ## Unreleased
 
+### Chat list: files dragged over the rows
+- **ADDED**: `ChatListController.dropTarget` (`lightDropTarget`, its
+  listeners), the one row lit for a drag, and `chatAt`, the chat whose row is
+  at a position on the screen (a skin gives its rows with `attachRows`).
+
 ### Chat list: the archive pull's clock
 - **CHANGED**: `ChatListArchivePull` times a pull with one clock from the
   moment the row is `holdFrom` into view; it stops only once the row is

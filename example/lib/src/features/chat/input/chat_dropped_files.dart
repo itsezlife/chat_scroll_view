@@ -2,11 +2,12 @@ import 'package:flutter/widgets.dart';
 import 'package:mpx_library/mpx_library.dart';
 
 /// Files let go on a chat's row, on their way into the chat the row opens:
-/// the row's page adds them once they are read, the chat takes them once it
-/// can show its confirm box. One of the two may be ready long before the
+/// the row's page adds them once they are read, or why they are not to come;
+/// the chat takes them once it can show its confirm box. One of the two may be ready long before the
 /// other.
 final class ChatDroppedFiles extends ChangeNotifier {
   List<IntakeFile> _files = const [];
+  List<DropRefusal> _refusals = const [];
 
   /// Adds files that were read.
   void add(List<IntakeFile> files) {
@@ -14,11 +15,19 @@ final class ChatDroppedFiles extends ChangeNotifier {
     notifyListeners();
   }
 
-  /// The files not taken yet, each handed out once.
-  List<IntakeFile> take() {
-    final files = _files;
+  /// Adds why something let go gave no file: told in the chat, as a notice on
+  /// the row's page would be under it.
+  void refuse(DropRefusal reason) {
+    _refusals = [..._refusals, reason];
+    notifyListeners();
+  }
+
+  /// What was not taken yet, each handed out once.
+  ({List<IntakeFile> files, List<DropRefusal> refusals}) take() {
+    final taken = (files: _files, refusals: _refusals);
     _files = const [];
-    return files;
+    _refusals = const [];
+    return taken;
   }
 }
 
@@ -46,12 +55,16 @@ class ChatDroppedFilesReceiver extends StatefulWidget {
   /// Receives for [child].
   const ChatDroppedFilesReceiver({
     required this.onFiles,
+    required this.onRefused,
     required this.child,
     super.key,
   });
 
   /// Called with the files, in the receiver's own context.
   final void Function(BuildContext context, List<IntakeFile> files) onFiles;
+
+  /// Called with why something let go gave no file.
+  final ValueChanged<DropRefusal> onRefused;
 
   /// The chat.
   final Widget child;
@@ -85,7 +98,8 @@ class _ChatDroppedFilesReceiverState extends State<ChatDroppedFilesReceiver> {
 
   void _take() {
     if (!mounted || !(_opening?.isCompleted ?? true)) return;
-    final files = _files!.take();
+    final (:files, :refusals) = _files!.take();
+    refusals.forEach(widget.onRefused);
     if (files.isNotEmpty) widget.onFiles(context, files);
   }
 

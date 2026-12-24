@@ -153,7 +153,8 @@ import 'package:listen/listen.dart' as listen;
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart'
     show MediaLoadingStyleScope, MediaStageStyle, PreparedMedia;
-import 'package:mpx_library/mpx_library.dart' show IntakeFile, PlatformIntake;
+import 'package:mpx_library/mpx_library.dart'
+    show DropRefusal, IntakeFile, PlatformIntake;
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource, SourceBytes;
 import 'package:mpx_ui/mpx_ui.dart'
     show
@@ -2299,23 +2300,26 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         maxFileBytes: _rights.value.limits.fileSize,
         onDrop: (files, zone) =>
             unawaited(_onDrop(context, files, asFiles: zone.meaning.asFiles)),
-        onRefused: (reason, _) => _surfaces.show(
-          ChatDropBulletins.refused(
-            reason,
-            ChatDropStrings.demo,
-            isEditing: _input.editing.value != null,
-          ),
-        ),
+        onRefused: (reason, _) => _onDropRefused(reason),
         // Files let go on the chat's row open the box as the user last sent.
         child: ChatDroppedFilesReceiver(
           onFiles: (context, files) =>
               unawaited(_onDrop(context, files, asFiles: null)),
+          onRefused: _onDropRefused,
           child: child!,
         ),
       ),
       child: chat,
     );
   }
+
+  void _onDropRefused(DropRefusal reason) => _surfaces.show(
+    ChatDropBulletins.refused(
+      reason,
+      ChatDropStrings.demo,
+      isEditing: _input.editing.value != null,
+    ),
+  );
 
   // Files dropped while a message is edited go into it, others are sent.
   Future<void> _onDrop(

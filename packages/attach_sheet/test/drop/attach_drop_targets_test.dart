@@ -16,7 +16,7 @@ const _link = DropOffer(
   items: [DropOfferItem(isLocalFile: false)],
 );
 
-final IntakeFile _file = IntakeFile(
+const IntakeFile _file = IntakeFile(
   source: IntakeSource.path('/p/a.jpg'),
   name: 'a.jpg',
   size: 1,
@@ -159,7 +159,7 @@ void main() {
       ..enter(_row(0))
       ..source.add(release)
       ..shift = 1
-      ..source.add(DropDone([_file], release: release));
+      ..source.add(const DropDone([_file], release: release));
     expect(rig.log, ['release 0', 'drop 1 on 0']);
   });
 

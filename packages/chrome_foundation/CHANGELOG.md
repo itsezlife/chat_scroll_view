@@ -13,6 +13,8 @@ package is pre-1.0.
   `dropAsFiles`, `dropAsMedia` and `dropAdd`.
 - `AttachTokens.dropCard`, `dropText`, `dropTextTarget` and `dropShadow`
   (required; `fromPalette` maps them).
+- `ChatListTokens.dropTarget`: the row files are dragged over; `pressed` by
+  default.
 
 ### Added (replacing media)
 

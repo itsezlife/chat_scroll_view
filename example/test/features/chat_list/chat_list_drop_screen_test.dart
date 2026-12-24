@@ -68,6 +68,7 @@ void main() {
               title: entry.title,
               onFiles: (files) =>
                   log.add('${entry.id}: ${files.map((f) => f.name).join()}'),
+              onRefused: (reason) => log.add('${entry.id}: ${reason.name}'),
             ),
           ),
         ),
@@ -148,7 +149,7 @@ void main() {
     await settle(tester);
   });
 
-  testWidgets('a file that cannot be read is told on the chat it was to go '
+  testWidgets('a file that cannot be read is told in the chat it was to go '
       'to', (tester) async {
     await pumpList(tester);
     source.drop(
@@ -157,20 +158,28 @@ void main() {
       offer: _photos,
       refusals: const [DropRefusal.unreadable],
     );
+    expect(log, isEmpty, reason: 'the chat has not slid in');
     await settle(tester);
-    expect(find.byType(_Chat), findsOneWidget);
-    expect(find.text(ChatDropStrings.demo.unreadable), findsOneWidget);
-    await tester.pump(const Duration(seconds: 6));
-    await settle(tester);
+    expect(log, ['ada: unreadable']);
+    expect(
+      find.text(ChatDropStrings.demo.unreadable, skipOffstage: false),
+      findsNothing,
+      reason: 'not on the list, under the chat',
+    );
   });
 }
 
 // A chat ready at once.
 class _Chat extends StatefulWidget {
-  const _Chat({required this.title, required this.onFiles});
+  const _Chat({
+    required this.title,
+    required this.onFiles,
+    required this.onRefused,
+  });
 
   final String title;
   final ValueChanged<List<IntakeFile>> onFiles;
+  final ValueChanged<DropRefusal> onRefused;
 
   @override
   State<_Chat> createState() => _ChatState();
@@ -189,6 +198,7 @@ class _ChatState extends State<_Chat> {
   Widget build(BuildContext context) => BulletinSurface(
     child: ChatDroppedFilesReceiver(
       onFiles: (_, files) => widget.onFiles(files),
+      onRefused: widget.onRefused,
       child: Center(child: Text('chat ${widget.title}')),
     ),
   );

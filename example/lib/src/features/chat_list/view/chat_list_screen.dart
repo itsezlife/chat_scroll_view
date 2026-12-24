@@ -8,8 +8,7 @@ import 'package:bulletins/bulletins.dart'
         BulletinAction,
         BulletinLeading,
         BulletinScope,
-        BulletinSurface,
-        BulletinSurfaces;
+        BulletinSurface;
 import 'package:chat_outbox/chat_outbox.dart'
     show OutgoingStatus, OutgoingStatus$Failed;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
@@ -1000,13 +999,14 @@ class _ChatListScreenState extends State<ChatListScreen>
     unawaited(open.whenComplete(() => _dropped.remove(chat)));
   }
 
+  // One that turns out unreadable is told in the chat its drop opened.
   void _onDropRefused(DropRefusal reason) {
-    final notice = ChatDropBulletins.refused(reason, ChatDropStrings.demo);
-    // The chat may be open by the time a file turns out unreadable.
-    if (BulletinSurfaces.maybeOf(context) case final surfaces?) {
-      surfaces.show(notice);
+    if (_dropped.values.lastOrNull case final dropped?) {
+      dropped.refuse(reason);
     } else if (_surfaceKey.currentContext case final surface?) {
-      BulletinScope.of(surface).show(notice);
+      BulletinScope.of(
+        surface,
+      ).show(ChatDropBulletins.refused(reason, ChatDropStrings.demo));
     }
   }
 

@@ -1259,6 +1259,17 @@ message's file from the entry until its job has ended; keep the attach draft of
 an ordinary send out of it. "Send as new" is a send, so it asks `sending` and
 slow mode, not `editing`.
 
+### Files dragged to a chat
+
+One `PlatformIntake.dropSource(directory:)` per region (the chat, each chat
+list): pictures without a file are written into `directory`, so give the attach
+work folder, whose sweep deletes them. Over a chat list wrap the rows in
+`AttachDropTargets`; open the chat at `onRelease` and hand it the files of
+`onDrop` when it can show its confirm box, as a promised file may come seconds
+later. Tell every `onRefused`, on the surface on top: once a drop has opened the
+chat, in the chat. The web preset takes no drops on rows, as a browser tells its
+drags to the whole page.
+
 ### Editing picked photos and videos
 
 A host whose attach sheet edits media ([ADR 060](adr/060-media-editor-wiring.md))

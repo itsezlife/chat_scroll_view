@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `ChatListView` lights the row files are dragged over (`ChatListController.dropTarget`, colour `ChatListTokens.dropTarget`); `ChatListRowCell` and `ChatListCell` take `dropTarget`.
+
 - `ChatViewerChrome.actionsFor` offers Edit with `onEdit` (and `editLabel`): the host gets the item and the open viewer, edits over it and closes it once the item was replaced.
 
 - The archive pull turned back up: the band, then the row, go with the finger pixel for pixel, then the list scrolls. A lift past the row is the platform's fling (or rest), never a settle back to the row; a lift flung up with the row or band still out and not armed flings the list on while the band goes back, and only a fling too weak to pass the row settles under it. The list used to spring back to the row's height, the header re-opening, the fling lost.

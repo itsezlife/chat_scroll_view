@@ -43,6 +43,7 @@ Decisions: [ADR 046](../../docs/adr/046-media-picker.md).
 | `AttachDropOverlay` | The drop zones over the chat region on `mpx_library`'s `IntakeDropRegion`: the cards that fit what is dragged. |
 | `DropZonePolicy`, `DropZoneStyle` | Which cards a drag gets, and how they look, lie and move. Presets for the desktop, the web, an open box and an edited message; `DropZonePolicy.none()` where nothing may be sent. |
 | `DropZoneLayout`, `DropContent` | The same without widgets, for a host that draws the cards itself. |
+| `AttachDropTargets`, `DropTargetsPolicy` | Files dragged over places that lead to a chat (a chat list's rows): one is lit, opens when a drag rests on it, takes a drop. Desktop only by preset. `DropTargetsSession` is the same without widgets. |
 | `ConfirmBoxStyle`, `ConfirmBoxReorder` | The box's values per family (`AttachSheetPolicy.$Desktop`, `$Web`). |
 
 ## Changing the drop cards
@@ -66,6 +67,29 @@ AttachDropOverlay(
 Colours are `AttachTokens.dropCard`, `dropText`, `dropTextTarget` and
 `dropShadow`; words are `AttachStrings.drop`. Not there: cards that change with
 a keyboard modifier, and one that sends a folder or several files as an archive.
+
+## Dropping on a chat list
+
+```dart
+AttachDropTargets<CachedChatId>(
+  source: listDropSource, // its own, not the chat's
+  policy: policy,
+  // Another wait, or DropTargetsPolicy.none for no drops on rows.
+  targets: policy.dropTargets.copyWith(
+    opensAfter: const Duration(milliseconds: 600),
+  ),
+  targetAt: rowAt,
+  takes: mayGetFiles,
+  onLit: list.lightDropTarget,
+  onOpen: openChat,
+  onRelease: openChat, // before the files are read
+  onDrop: (files, chat) => giveTo(chat, files),
+  onRefused: (reason, chat) => tell(reason),
+  child: ChatListView(...),
+)
+```
+
+The lit row's colour is `ChatListTokens.dropTarget`.
 
 ## Host contract
 

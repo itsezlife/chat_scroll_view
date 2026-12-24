@@ -18,6 +18,18 @@ package is pre-1.0.
   `dropZones`, `boxDropZones`, `dropZoneStyle`.
 - Breaking: `boxOpen` is gone (give `policy.boxDropZones(...)` as `zones`), and
   `onDrop` gets the `DropZone`, whose `meaning.asFiles` is the former `asFiles`.
+- A picture without a file and a file its source writes only after the drop get
+  cards of their kind.
+- `AttachDropOverlay.onRefused` hears of every refusal: files let go where no
+  card takes them, too large ones and things that do not go together too. A
+  link is still refused by the pointer alone.
+
+### Added (files dragged over a chat list)
+
+- `AttachDropTargets`: the place under a drag is lit, opens when the drag rests
+  on it, and takes the files let go on it. `DropTargetsPolicy`
+  (`AttachSheetPolicy.dropTargets`) says whether and after how long;
+  `DropTargetsSession` is the same without widgets.
 
 ### Added (a photo with something moving)
 
