@@ -4,6 +4,8 @@
 /// lie, how they come and go, what a drop does, and what a host can change.
 library;
 
+import 'dart:math' as math;
+
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
@@ -142,6 +144,37 @@ void main() {
       expect(line.bottom - title.top, 72);
       expect((title.top + line.bottom) / 2, 155);
       expect(title.center.dx, 450);
+    });
+
+    testWidgets('where the words of one do not fit, all shrink alike', (
+      tester,
+    ) async {
+      final rig = _Rig(tester);
+      await rig.pump(size: const Size(900, 600));
+      await rig.enter(_photos, _onFiles);
+      await tester.pumpAndSettle();
+      const lines = [
+        'Drop images here',
+        'to send them without compression',
+        'Drop photos here',
+        'to send them in a quick way',
+      ];
+      double width(String text) => tester.getRect(find.text(text)).width;
+      final whole = {for (final line in lines) line: width(line)};
+      final widest = whole.values.reduce(math.max);
+
+      // The cards are 40 narrower than the region, the words 20 more.
+      const room = 200.0;
+      await rig.pump(size: const Size(room + 60, 600));
+      await tester.pumpAndSettle();
+      for (final line in lines) {
+        expect(
+          width(line) / whole[line]!,
+          closeTo(room / widest, 1e-3),
+          reason: line,
+        );
+      }
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('a region with no room for them throws nothing', (
@@ -453,10 +486,11 @@ void main() {
     testWidgets('a whole card, told whether it is the target', (tester) async {
       final rig = _Rig(tester);
       await rig.pump(
-        cardBuilder: (context, zone, {required isTarget}) => Text(
-          '${zone.id.value} $isTarget',
-          style: const TextStyle(fontSize: 10),
-        ),
+        cardBuilder: (context, zone, {required isTarget, required textScale}) =>
+            Text(
+              '${zone.id.value} $isTarget',
+              style: const TextStyle(fontSize: 10),
+            ),
       );
       await rig.enter(_photos, _onMedia);
       expect(find.text('files false'), findsOneWidget);

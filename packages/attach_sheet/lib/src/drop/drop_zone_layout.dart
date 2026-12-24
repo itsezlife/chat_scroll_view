@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:attach_sheet/src/drop/drop_content.dart';
 import 'package:attach_sheet/src/drop/drop_zone.dart';
 import 'package:attach_sheet/src/policy/drop_zone_policy.dart';
@@ -59,6 +61,43 @@ final class DropZoneLayout {
     final meaning = files.any(_isMedia) ? DropMeaning.media : DropMeaning.files;
     return zones.where((zone) => zone.meaning == meaning).firstOrNull ??
         zones.firstOrNull;
+  }
+
+  /// How much the words shrink to fit: one scale for every card, that of the
+  /// card with the least room for its own; 1 where all fit.
+  ///
+  /// [text] is the style the lines of [style] are laid over.
+  double textScale(
+    DropZoneStyle style, {
+    required TextStyle text,
+    required TextDirection textDirection,
+    TextScaler textScaler = TextScaler.noScaling,
+  }) {
+    Size sizeOf(String line, TextStyle look) {
+      final painter = TextPainter(
+        text: TextSpan(text: line, style: text.merge(look)),
+        textDirection: textDirection,
+        textScaler: textScaler,
+      )..layout();
+      final size = painter.size;
+      painter.dispose();
+      return size;
+    }
+
+    var scale = 1.0;
+    for (final (index, zone) in zones.indexed) {
+      final title = sizeOf(zone.title, style.title);
+      final subtitle = switch (zone.subtitle) {
+        final line? => sizeOf(line, style.subtitle),
+        null => Size.zero,
+      };
+      final width = math.max(title.width, subtitle.width);
+      final height = math.max(style.textHeight, title.height + subtitle.height);
+      final room = style.textPadding.deflateSize(cards[index].size);
+      if (width > 0) scale = math.min(scale, room.width / width);
+      if (height > 0) scale = math.min(scale, room.height / height);
+    }
+    return math.max(0, scale);
   }
 
   static bool _isMedia(IntakeFile file) =>

@@ -12,6 +12,7 @@ class DropZoneCard extends StatelessWidget {
     required this.zone,
     required this.isTarget,
     required this.style,
+    required this.textScale,
     super.key,
   });
 
@@ -23,6 +24,10 @@ class DropZoneCard extends StatelessWidget {
 
   /// How it looks.
   final DropZoneStyle style;
+
+  /// How much the words shrink, the same for all cards shown together; see
+  /// `DropZoneLayout.textScale`.
+  final double textScale;
 
   @override
   Widget build(BuildContext context) {
@@ -57,11 +62,16 @@ class DropZoneCard extends StatelessWidget {
               final outline? => _OutlinePainter(outline, color),
               null => null,
             },
-            child: Center(
-              child: Padding(
-                padding: style.textPadding,
-                child: FittedBox(
-                  fit: BoxFit.scaleDown,
+            // Laid out whole and then scaled, past the card if need be.
+            child: Padding(
+              padding: style.textPadding,
+              child: OverflowBox(
+                minWidth: 0,
+                minHeight: 0,
+                maxWidth: double.infinity,
+                maxHeight: double.infinity,
+                child: Transform.scale(
+                  scale: textScale,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: style.textHeight),
                     child: Column(

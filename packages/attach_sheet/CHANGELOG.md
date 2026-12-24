@@ -11,7 +11,8 @@ package is pre-1.0.
 - `AttachDropOverlay` shows the cards that fit what is dragged: two for photos
   and videos, one for a file, mixed files or a folder, none for a link or a
   file over the limit. They fade in and out from where they are, and hide at
-  once on a drop.
+  once on a drop. Where the words of one do not fit, all cards' words shrink
+  alike.
 - `DropZonePolicy` picks the cards, `DropZoneStyle` their look and motion,
   `cardBuilder` replaces a card. `AttachSheetPolicy` has the presets:
   `dropZones`, `boxDropZones`, `dropZoneStyle`.

@@ -12,13 +12,15 @@ import 'package:mpx_library/mpx_library.dart';
 typedef AttachDropped = void Function(List<IntakeFile> files, DropZone zone);
 
 /// Builds a whole **drop card** for [zone]. [isTarget] is whether the pointer
-/// is over it; a drop there is taken. The card is laid out in the place the
-/// style gives it.
+/// is over it; a drop there is taken. [textScale] is how much words in the
+/// style's own sizes shrink to fit, one for all cards. The card is laid out in
+/// the place the style gives it.
 typedef DropZoneCardBuilder =
     Widget Function(
       BuildContext context,
       DropZone zone, {
       required bool isTarget,
+      required double textScale,
     });
 
 /// The **drop zones** over the host's chat region: while files are dragged
@@ -232,6 +234,14 @@ class _DropCardsState extends State<_DropCards>
   Widget build(BuildContext context) {
     if (_shown.isEmpty) return const SizedBox.expand();
     final cards = widget.style.cardsIn(widget.size, _shown.length);
+    final textScale = DropZoneLayout(_shown, cards).textScale(
+      widget.style,
+      text: DefaultTextStyle.of(
+        context,
+      ).style.merge(ChromeTypography.of(context)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+    );
     return FadeTransition(
       opacity: _fade.drive(CurveTween(curve: widget.style.fade.curve)),
       child: Stack(
@@ -240,20 +250,35 @@ class _DropCardsState extends State<_DropCards>
             Positioned.fromRect(
               key: ValueKey(zone.id),
               rect: cards[index],
-              child: _card(context, zone, isTarget: zone.id == widget.target),
+              child: _card(
+                context,
+                zone,
+                isTarget: zone.id == widget.target,
+                textScale: textScale,
+              ),
             ),
         ],
       ),
     );
   }
 
-  Widget _card(BuildContext context, DropZone zone, {required bool isTarget}) =>
-      switch (widget.cardBuilder) {
-        final builder? => builder(context, zone, isTarget: isTarget),
-        null => DropZoneCard(
-          zone: zone,
-          isTarget: isTarget,
-          style: widget.style,
-        ),
-      };
+  Widget _card(
+    BuildContext context,
+    DropZone zone, {
+    required bool isTarget,
+    required double textScale,
+  }) => switch (widget.cardBuilder) {
+    final builder? => builder(
+      context,
+      zone,
+      isTarget: isTarget,
+      textScale: textScale,
+    ),
+    null => DropZoneCard(
+      zone: zone,
+      isTarget: isTarget,
+      style: widget.style,
+      textScale: textScale,
+    ),
+  };
 }

@@ -125,7 +125,8 @@ final class DropZoneStyle {
   /// The radius of a card's corners.
   final double radius;
 
-  /// The space around the text block, which shrinks to fit a small card.
+  /// The space around the text block, which shrinks to fit a small card, in
+  /// all cards alike.
   final EdgeInsets textPadding;
 
   /// The least height of the text block: the first line at its top, the

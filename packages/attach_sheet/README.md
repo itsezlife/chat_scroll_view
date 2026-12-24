@@ -56,7 +56,7 @@ AttachDropOverlay(
   // How they look, lie and move.
   style: policy.dropZoneStyle.copyWith(radius: 16, gap: 12),
   // A whole card of your own.
-  cardBuilder: (context, zone, {required isTarget}) =>
+  cardBuilder: (context, zone, {required isTarget, required textScale}) =>
       MyCard(zone.title, isLit: isTarget),
   onDrop: (files, zone) => openBox(files, asFiles: zone.meaning.asFiles),
   child: chat,
