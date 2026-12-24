@@ -23,7 +23,8 @@ void main() {
     test('the stock icons are font glyphs, so any two can morph', () {
       final glyphs = [
         for (final id in ChromeIconId.stockIds)
-          if (!ChromeIconId.markIds.contains(id))
+          if (!ChromeIconId.markIds.contains(id) &&
+              !ChromeIconId.strokeIds.contains(id))
             switch (registry.painterFor(id)) {
               ChromeIconPainter$Font(:final icon, turn: 0, scale: 1) => icon,
               _ => fail('${id.value} is not an upright, unscaled font glyph'),
@@ -40,6 +41,23 @@ void main() {
         ('Lucide', 'chrome_foundation'),
       });
     });
+  });
+
+  test('a control\'s stroke is one closed line within its box', () {
+    for (final id in ChromeIconId.strokeIds) {
+      switch (ChromeIconRegistry.stock.painterFor(id)) {
+        case ChromeIconPainter$Stroke(:final glyph, :final weight):
+          final lines = glyph.path.computeMetrics().toList();
+          expect(lines.single.isClosed, isTrue, reason: id.value);
+          final drawn = glyph.path.getBounds().inflate(weight / 2);
+          expect(drawn.left, greaterThan(0));
+          expect(drawn.top, greaterThan(0));
+          expect(drawn.right, lessThan(glyph.grid));
+          expect(drawn.bottom, lessThan(glyph.grid));
+        case _:
+          fail('${id.value} is not a stroke');
+      }
+    }
   });
 
   group('filled marks', () {

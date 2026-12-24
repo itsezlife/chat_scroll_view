@@ -97,6 +97,10 @@ final class ChromeIconRegistry {
     // Filled marks Lucide has no glyph for; they cross-fade, never morph.
     ChromeIconId.pinned: ChromeIconPainter.paint(ChromePinnedGlyph.paint),
     ChromeIconId.reorder: ChromeIconPainter.paint(ChromeReorderGlyph.paint),
+    ChromeIconId.nextReaction: ChromeIconPainter.stroke(
+      ChromeReactionGlyph.outline,
+      weight: 1.7,
+    ),
     ChromeIconId.reaction: ChromeIconPainter.paint(ChromeReactionGlyph.paint),
   });
 

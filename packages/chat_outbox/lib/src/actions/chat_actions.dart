@@ -32,7 +32,7 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// | any | [put], one in its server call | queued behind it ([ActionPut.behind]); once that one is applied it is the new one's base |
 /// | read mark | [put] not above the pending one | [ActionPut.ignored] |
 /// | read reactions | [put], one queued | [ActionPut.replaced]: one call with the messages of both |
-/// | read reactions | [put] naming no message the pending one lacks | [ActionPut.ignored] |
+/// | read reactions | [put] naming no message the queued one lacks | [ActionPut.ignored] |
 /// | read all reactions | [put] while read reactions of the chat are queued | those are `ActionSettlement.dropped` |
 /// | delete | [put] while other actions on its message are queued | those are `ActionSettlement.dropped` |
 /// | delete chat | [put] while other chat-level actions of the chat are queued | those are `ActionSettlement.dropped` |

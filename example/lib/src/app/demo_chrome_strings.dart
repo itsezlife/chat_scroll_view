@@ -554,6 +554,9 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     todayAt: (time) => 'сегодня в $time',
     yesterdayAt: (time) => 'вчера в $time',
     dateAt: (date, time) => '$date в $time',
+    unread: (count) =>
+        '$count ${RussianPlural.wordOf(count, 'непрочитанная реакция', 'непрочитанные реакции', 'непрочитанных реакций')}',
+    readAll: 'Прочитать все реакции',
   ),
   semantics: SemanticsStrings(
     panelOpened: 'Панель открыта',

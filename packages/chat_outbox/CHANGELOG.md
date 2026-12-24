@@ -20,7 +20,8 @@ this package is pre-1.0.
   either is version 5 (`PendingActionRecordCodec.reactionsReadVersion`).
 - `ChatActions.reactionReadsOf(chatId)`: the reads of a chat's reactions not
   confirmed yet (`PendingReactionReads`), of every call; `pendingOf` answers
-  the newest alone.
+  the newest alone. A message read again while its read is out goes again: a
+  new reaction may have come after that call.
 
 ### Added (a folder's pinned order)
 
