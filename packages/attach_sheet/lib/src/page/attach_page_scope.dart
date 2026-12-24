@@ -7,8 +7,9 @@ import 'package:flutter/widgets.dart';
 /// it. A page gets its own in its builder, and `AttachPageScope.of(context)`
 /// finds it below.
 ///
-/// Settings (pan, top offset, header items, dismiss guard, main button,
-/// panel hidden) are the page's own and apply while its tab is shown.
+/// Settings (pan, top offset, header items, bottom slot, dismiss guard, main
+/// button, tab bar hidden, panel hidden) are the page's own and apply while
+/// its tab is shown.
 abstract interface class AttachPageScope {
   /// The scope of the page above [context].
   static AttachPageScope of(BuildContext context) {
@@ -55,6 +56,16 @@ abstract interface class AttachPageScope {
   /// menu); null for none.
   set headerItems(Widget? value);
 
+  /// The page's widget at the sheet's bottom (a search field); null for none.
+  ///
+  /// It stands on the soft keyboard, or the bottom safe area while none is
+  /// up, and above the attach panel while something is selected, moving with
+  /// each. The page's scrollable keeps clear of it by its bottom padding. It
+  /// takes the tab bar's place: a page that shows one also sets
+  /// [tabBarHidden]. It comes and goes at once; a motion of its own is the
+  /// widget's.
+  set bottomSlot(Widget? value);
+
   /// Asked before the sheet closes while this page is shown; false keeps it
   /// open. Null for none.
   set dismissGuard(Future<bool> Function()? value);
@@ -66,6 +77,10 @@ abstract interface class AttachPageScope {
   /// The button shown in place of the tab bar while this page is shown
   /// (host pages); null for the tabs.
   set mainButton(AttachMainButton? value);
+
+  /// Whether the tab bar is away while this page is shown, on the motion it
+  /// leaves by for a selection. The attach panel and a [mainButton] stay.
+  set tabBarHidden(bool value);
 
   /// Whether the bottom panel hides while this page is shown (host pages).
   set panelHidden(bool value);

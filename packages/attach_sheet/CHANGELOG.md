@@ -6,6 +6,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (what a page places at the sheet's bottom)
+
+- `AttachPageScope.bottomSlot`: the page's widget over the soft keyboard (or
+  the safe area) and above the attach panel, which it rises with as the
+  first item is selected. `AttachPageScope.tabBarHidden`: the tab bar away
+  while the page is shown, on its hide motion. Both are the page's own, so a
+  page can put a search field at the bottom without touching the others.
+  Code that implements `AttachPageScope` gains two setters.
+- `AttachPanelReveal.slot`: what stands above the panel's place.
+
 ### Added (a library item of kind file)
 
 - A library photo or video picked to go as a file (`AttachItem.asFile`) is

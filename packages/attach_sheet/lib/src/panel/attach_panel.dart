@@ -8,6 +8,7 @@ import 'package:attach_sheet/src/policy/attach_selection_header_style.dart';
 import 'package:attach_sheet/src/sheet/attach_sheet.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:mpx_ui/mpx_ui.dart'
     show LibraryAlbumCover, LibraryAlbumMenu, PresentedMenu;
@@ -849,10 +850,15 @@ final class _AlbumMenu implements PresentedMenu {
 /// when the selection empties.
 class AttachPanelReveal extends StatefulWidget {
   /// The reveal of [controller]'s panel.
-  const AttachPanelReveal({required this.controller, super.key});
+  const AttachPanelReveal({required this.controller, this.slot, super.key});
 
   /// The panel's state.
   final AttachSendController controller;
+
+  /// What stands above the panel's place (a page's bottom slot), its value
+  /// null for nothing: on the keyboard or the safe area while the panel is
+  /// away, rising with the panel as it comes in under it.
+  final ValueListenable<Widget?>? slot;
 
   @override
   State<AttachPanelReveal> createState() => _AttachPanelRevealState();
@@ -892,8 +898,9 @@ class _AttachPanelRevealState extends State<AttachPanelReveal>
   Widget build(BuildContext context) {
     final rise = widget.controller.policy.panel.revealRise;
     final curved = CurvedAnimation(parent: _$shown, curve: _curve);
+    final slot = widget.slot;
     return AnimatedBuilder(
-      animation: _$shown,
+      animation: Listenable.merge([_$shown, slot]),
       // The composer's island floats over the page as it does over the
       // chat; the sheet's bottom fade is under it, not a band.
       child: Column(
@@ -919,21 +926,49 @@ class _AttachPanelRevealState extends State<AttachPanelReveal>
       ),
       builder: (context, panel) {
         final t = _curve.transform(_$shown.value);
-        return Offstage(
-          offstage: _$shown.value == 0,
-          child: IgnorePointer(
-            ignoring: _$shown.value < 1,
-            child: Opacity(
-              key: const ValueKey('attach-panel'),
-              opacity: t.clamp(0.0, 1.0),
-              child: Transform.translate(
-                offset: Offset(0, rise * (1 - t)),
-                child: panel,
+        final share = t.clamp(0.0, 1.0);
+        final above = slot?.value;
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            if (above != null) ...[
+              KeyedSubtree(key: const ValueKey('attach-slot'), child: above),
+              SizedBox(height: _slotRest(context) * (1 - share)),
+            ],
+            // Under a slot the panel's place grows with its reveal, so the
+            // slot rises from where it stood instead of jumping over it.
+            Align(
+              key: const ValueKey('attach-panel-place'),
+              alignment: Alignment.bottomCenter,
+              heightFactor: above == null ? 1 : share,
+              child: Offstage(
+                offstage: _$shown.value == 0,
+                child: IgnorePointer(
+                  ignoring: _$shown.value < 1,
+                  child: Opacity(
+                    key: const ValueKey('attach-panel'),
+                    opacity: share,
+                    child: Transform.translate(
+                      offset: Offset(0, rise * (1 - t)),
+                      child: panel,
+                    ),
+                  ),
+                ),
               ),
             ),
-          ),
+          ],
         );
       },
     );
   }
+
+  // How far the slot stands above the bar's bottom while the panel is away:
+  // the safe area a keyboard does not cover, and the keyboard itself where
+  // the bar stands under it (over a dock) instead of on it.
+  double _slotRest(BuildContext context) =>
+      MediaQuery.paddingOf(context).bottom +
+      switch (widget.controller.captionDock) {
+        null => 0,
+        _ => MediaQuery.viewInsetsOf(context).bottom,
+      };
 }
