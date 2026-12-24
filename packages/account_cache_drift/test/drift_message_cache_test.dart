@@ -54,7 +54,8 @@ void main() {
   });
 
   test('reactions bytes that do not decode read as none, the message '
-      'kept', () async {
+      'kept and the event told', () async {
+    final diagnostics = RecordingDiagnostics.install();
     const chat = CachedChatId('c');
     final message = CachedMessage(
       id: 1,
@@ -69,6 +70,14 @@ void main() {
     );
 
     expect((await cache.read(chat, 0, 63)).messages, [message]);
+    expect(diagnostics.events, [
+      isChatEvent(
+        level: ChatEventLevel.warning,
+        op: AccountCacheOp.reactionsUnreadable,
+        correlation: const ChatCorrelation(chatId: 'c', scrollId: '1'),
+        error: isFormatException,
+      ),
+    ]);
   });
 
   test('the tables are STRICT: a value of another type is refused', () async {
