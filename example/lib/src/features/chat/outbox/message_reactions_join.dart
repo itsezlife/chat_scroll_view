@@ -112,14 +112,25 @@ final class MessageReactionsJoin {
     );
   }
 
-  /// The user chose [reaction] through [trigger] on the message at row [id].
-  /// Answers what the policy decided; unchanged for a row the server does
-  /// not store.
-  ReactionTapResult react(int id, Reaction reaction, ReactionTrigger trigger) {
-    final serverId = serverIdAt(id);
-    if (serverId == null) return const ReactionTapResult.unchanged();
+  /// The user's quick reaction in the chat: the [preferred] one, or the first
+  /// the chat offers from its list or [setOrder]; null with reactions off.
+  Reaction? quickReaction(
+    Reaction? preferred, {
+    required List<Reaction> setOrder,
+  }) => switch (capabilities().reactionsMode) {
+    ReactionsMode$None() => null,
+    ReactionsMode$List(:final reactions) => preferred ?? reactions.firstOrNull,
+    ReactionsMode$All() => preferred ?? setOrder.firstOrNull,
+  };
+
+  /// What [react] would do, without doing it.
+  ReactionTapResult resultOf(
+    int id,
+    Reaction reaction,
+    ReactionTrigger trigger,
+  ) {
     final rights = capabilities();
-    final result = ReactionTap.of(
+    return ReactionTap.of(
       effective: effectiveAt(id),
       trigger: trigger,
       reaction: reaction,
@@ -128,6 +139,15 @@ final class MessageReactionsJoin {
       canReact: rights.canReact.isAllowed,
       customAvailable: rights.customReactions.isAllowed,
     );
+  }
+
+  /// The user chose [reaction] through [trigger] on the message at row [id].
+  /// Answers what the policy decided; unchanged for a row the server does
+  /// not store.
+  ReactionTapResult react(int id, Reaction reaction, ReactionTrigger trigger) {
+    final serverId = serverIdAt(id);
+    if (serverId == null) return const ReactionTapResult.unchanged();
+    final result = resultOf(id, reaction, trigger);
     switch (result) {
       case ReactionTapResult$Set(:final reactions):
         final target = EditTarget.sent(serverId);

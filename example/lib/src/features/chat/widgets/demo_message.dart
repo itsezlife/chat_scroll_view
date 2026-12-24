@@ -418,6 +418,9 @@ class DemoMessageBubble extends StatelessWidget {
             style: errorBadge,
           ),
         ),
+      (_Bubble(), _, _, _, _) =>
+        host?.quickReaction(id: message.id, own: outgoing, bubble: bubble) ??
+            bubble,
       _ => bubble,
     };
     return MessageRowFrame(
@@ -487,6 +490,14 @@ extension on DemoMessageBubble {
       delivery: delivery,
       errorBadge: errorBadge,
       hasReactions: !reactions.isEmpty,
+      quickReaction: switch (this.host) {
+        final host? => (bubble) => host.quickReaction(
+          id: message.id,
+          own: outgoing,
+          bubble: bubble,
+        ),
+        null => null,
+      },
       reactionsBuilder: switch (this.host) {
         final host? =>
           (

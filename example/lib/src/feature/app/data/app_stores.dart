@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/chat_center_band
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_draft_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/message_corner_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/quick_reaction_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/shipped_packs_seed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat_list/data/archive_hidden_setting.dart';
@@ -25,6 +26,7 @@ typedef LoadedStores = ({
   ArchiveHiddenSetting archiveHidden,
   ArchiveHintSetting archiveHint,
   SwipeActionSetting swipeAction,
+  QuickReactionSetting quickReaction,
   ChatCenterBandStore centerBands,
   ChatDraftStore drafts,
   ShippedPacksSeed packSeed,
@@ -78,6 +80,9 @@ abstract final class AppStores {
     final swipeActionLoad = SwipeActionSetting.load(
       storage,
     ).then((setting) => teardowns.own(setting, (setting) => setting.dispose()));
+    final quickReactionLoad = QuickReactionSetting.load(
+      storage,
+    ).then((setting) => teardowns.own(setting, (setting) => setting.dispose()));
     final (
       recents,
       library,
@@ -124,6 +129,7 @@ abstract final class AppStores {
     final archiveHidden = await archiveHiddenLoad;
     final archiveHint = await archiveHintLoad;
     final swipeAction = await swipeActionLoad;
+    final quickReaction = await quickReactionLoad;
     return (
       recents: recents,
       library: library,
@@ -136,6 +142,7 @@ abstract final class AppStores {
       archiveHidden: archiveHidden,
       archiveHint: archiveHint,
       swipeAction: swipeAction,
+      quickReaction: quickReaction,
       centerBands: ChatCenterBandStore(storage),
       drafts: ChatDraftStore(storage),
       packSeed: packSeed,

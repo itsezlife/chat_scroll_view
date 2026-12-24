@@ -11,6 +11,7 @@ import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_reactions.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_scrim.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_layout.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_pre_ime_back.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/overlay_back_button_listener.dart';
 import 'package:content_model/content_model.dart' show Reaction;
@@ -209,7 +210,9 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
       presentation: config.presentation,
       hasReactions: config.reactions.isNotEmpty,
     );
+    final stripLayout = ChatMessageMenuStripLayout.of(config.presentation);
     final slots = ChatMessageMenuSlots(
+      stripLayout: stripLayout,
       items: config.items,
       reactions: config.reactions,
       onSelectItem: (id) => _close(ChatMessageMenuResult.item(id)),
@@ -236,6 +239,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
           ? const SizedBox.shrink()
           : ChatMessageMenuReactions(
               reactions: config.reactions,
+              layout: stripLayout,
               onReaction: _onReaction,
               reactionBuilder: config.reactionBuilder,
               surfaceBuilder: config.surfaceBuilder,

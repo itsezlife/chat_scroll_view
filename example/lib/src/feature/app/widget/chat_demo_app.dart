@@ -233,6 +233,7 @@ class _ChatDemoAppState extends State<ChatDemoApp> {
             largeEmoji: _dependencies.largeEmoji,
             messageCorners: _dependencies.messageCorners,
             swipeAction: _dependencies.swipeAction,
+            quickReaction: _dependencies.quickReaction,
             clipboard: _dependencies.clipboard,
             journal: _dependencies.journal,
             // The whole account cache goes together: messages, chat list

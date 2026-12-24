@@ -113,6 +113,8 @@ export 'src/presence/chat_status_subtitle.dart';
 export 'src/presence/presence_strings_wording.dart';
 export 'src/presence/send_action_indicator.dart';
 export 'src/presence/status_line_switcher.dart';
+export 'src/reactions/quick_reaction_controller.dart';
+export 'src/reactions/quick_reaction_layer.dart';
 export 'src/reactions/reaction_chips.dart';
 export 'src/reactions/reaction_chips_geometry.dart';
 export 'src/reactions/reaction_flight.dart';

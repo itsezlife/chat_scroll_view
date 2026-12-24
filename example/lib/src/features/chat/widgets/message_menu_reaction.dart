@@ -1,5 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show ChatMessageMenuReactionBuilder, ChatMessageMenuReactions;
+    show ChatMessageMenuReactionBuilder, ChatMessageMenuStripLayout;
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
 import 'package:chat_ui/chat_ui.dart'
     show ReactionFlight, ReactionFlightOrigin, ReactionPicture;
@@ -14,21 +14,26 @@ class MessageMenuReaction extends StatelessWidget {
   const MessageMenuReaction({
     required this.reaction,
     required this.onSelect,
+    required this.layout,
     this.flight,
     super.key,
   });
 
-  /// The strip's slot builder in a chat with [flight].
-  static ChatMessageMenuReactionBuilder slotsOf(ReactionFlight? flight) =>
+  /// The slot builder of a strip laid out by [layout], in a chat with
+  /// [flight].
+  static ChatMessageMenuReactionBuilder slotsOf(
+    ReactionFlight? flight, {
+    required ChatMessageMenuStripLayout layout,
+  }) =>
       (context, reaction, onSelect) => MessageMenuReaction(
         reaction: reaction,
         onSelect: onSelect,
         flight: flight,
+        layout: layout,
       );
 
-  /// The picture's place in a slot at [slot].
-  static Rect pictureIn(Rect slot) =>
-      Rect.fromCenter(center: slot.center, width: _picture, height: _picture);
+  /// The strip's measures.
+  final ChatMessageMenuStripLayout layout;
 
   /// The reaction.
   final Reaction reaction;
@@ -39,12 +44,10 @@ class MessageMenuReaction extends StatelessWidget {
   /// The chat's flight: a picture on its way is out of its slot.
   final ReactionFlight? flight;
 
-  static const double _picture = 26;
-
   Widget get _still => ReactionPicture(
     reaction: reaction,
     set: const DemoReactionSet(),
-    extent: _picture,
+    extent: layout.picture,
   );
 
   @override
@@ -58,12 +61,10 @@ class MessageMenuReaction extends StatelessWidget {
     onTap: onSelect,
     child: ChromeInk(
       color: ChromeThemeScope.paletteOf(context).onSurface.withAlpha(0x14),
-      borderRadius: const BorderRadius.all(
-        Radius.circular(ChatMessageMenuReactions.slot / 2),
-      ),
+      borderRadius: BorderRadius.circular(layout.slot.width / 2),
       onTap: onSelect,
-      child: SizedBox.square(
-        dimension: ChatMessageMenuReactions.slot,
+      child: SizedBox.fromSize(
+        size: layout.slot,
         child: Center(
           child: switch (flight) {
             final flight? => ReactionFlightOrigin(

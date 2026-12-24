@@ -18,7 +18,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/document_embed.
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/reference_media_sizes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_play_memory.dart';
-import 'package:chat_ui/chat_ui.dart' show ReactionFlight;
+import 'package:chat_ui/chat_ui.dart' show QuickReactionArea, ReactionFlight;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -67,7 +67,8 @@ final class ChatBodyHost {
   ///
   /// [reactionSet] draws the messages' reactions, whose chips are ordered for
   /// a chat of [kind] and show [ownName] and [peerName]'s initials.
-  /// [reactionFlight] is the chat's, whose runs land at them.
+  /// [reactionFlight] is the chat's, whose runs land at them, and
+  /// [quickReactionsOf] what a message offers at its corner under a pointer.
   ChatBodyHost({
     required ContentAssetScope assets,
     required this.policy,
@@ -86,6 +87,7 @@ final class ChatBodyHost {
     this.media,
     this.reactionSet = const DemoReactionSet(),
     this.reactionFlight,
+    this.quickReactionsOf,
     this.kind = ChatKind.direct,
     this.ownName = 'Я',
     this.peerName = 'Собеседник',
@@ -178,6 +180,26 @@ final class ChatBodyHost {
 
   /// Takes a chosen reaction to its chip; null for a chat without one.
   final ReactionFlight? reactionFlight;
+
+  /// What the quick reaction control of a message offers now, the quick
+  /// reaction first; without it a message has no control.
+  final List<Reaction> Function(int id)? quickReactionsOf;
+
+  /// The bubble of the message at row [id], [own] when it is the user's,
+  /// with its quick reaction control.
+  Widget quickReaction({
+    required int id,
+    required bool own,
+    required Widget bubble,
+  }) => switch (quickReactionsOf) {
+    final of? => QuickReactionArea(
+      message: id,
+      onLeft: own,
+      reactionsOf: () => of(id),
+      child: bubble,
+    ),
+    null => bubble,
+  };
 
   /// The kind of the chat.
   final ChatKind kind;

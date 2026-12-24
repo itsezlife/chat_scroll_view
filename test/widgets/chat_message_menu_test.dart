@@ -182,7 +182,7 @@ void main() {
       result,
       ChatMessageMenuResult.reaction(
         const Reaction.emoji('👍'),
-        slot: Rect.fromCenter(center: centre, width: 36, height: 36),
+        slot: Rect.fromCenter(center: centre, width: 36, height: 48),
       ),
     );
     expect(find.text('Edit'), findsNothing);
@@ -252,10 +252,7 @@ void main() {
     ) async {
       await pumpStrip(tester, reactions: const [custom, Reaction.emoji('👍')]);
 
-      expect(
-        tester.getSize(find.byType(ChatMessageMenuReactions)).width,
-        ChatMessageMenuReactions.contentWidthForCount(1),
-      );
+      expect(tester.getSize(find.byType(ChatMessageMenuReactions)).width, 52);
     });
   });
 
@@ -276,7 +273,7 @@ void main() {
       final actions = tester.getRect(find.byType(ChatMessageMenuActionList));
       expect(reactions.width, lessThan(actions.width));
       expect(reactions.right - actions.right, 48);
-      expect(reactions.height, 44);
+      expect(reactions.height, 48);
       expect(
         tester.getCenter(find.text('❤️')).dx,
         greaterThan(tester.getCenter(find.text('👍')).dx),
@@ -591,10 +588,10 @@ void main() {
         },
       );
 
-      expect(radii, containsAll(<double>[12, 22]));
+      expect(radii, containsAll(<double>[12, 24]));
       expect(
         find.descendant(
-          of: find.byKey(const ValueKey('surface-22.0')),
+          of: find.byKey(const ValueKey('surface-24.0')),
           matching: find.text('👍'),
         ),
         findsOneWidget,
@@ -1147,9 +1144,64 @@ void main() {
       );
 
       expect(
-        tester.getTopLeft(find.byType(ChatMessageMenuColumn)),
+        tester.getTopLeft(find.byType(ChatMessageMenuActionList)),
         tap + const Offset(5, 0),
       );
+    });
+
+    testWidgets("a popup's strip is 40 high, 49 above the card, 21 before "
+        'it and 39 past it', (tester) async {
+      await _openMenu(
+        tester,
+        onDone: (_) {},
+        presentation: ChatMessageMenuPresentation.popup,
+        tapGlobal: const Offset(220, 140),
+      );
+
+      final strip = tester.getRect(find.byType(ChatMessageMenuReactions));
+      final card = tester.getRect(find.byType(ChatMessageMenuActionList));
+      expect(strip.height, 40);
+      expect(card.top - strip.top, 49);
+      expect(card.left - strip.left, 21);
+      expect(strip.right - card.right, 39);
+      expect(tester.getCenter(find.text('👍')).dx, strip.left + 7 + 16);
+    });
+
+    testWidgets("a popup's card makes room for seven slots, and the rest "
+        'are scrolled to', (tester) async {
+      await _openMenu(
+        tester,
+        onDone: (_) {},
+        presentation: ChatMessageMenuPresentation.popup,
+        tapGlobal: const Offset(120, 140),
+        reactions: [for (var i = 0; i < 30; i++) Reaction.emoji('$i')],
+      );
+
+      final strip = tester.getRect(find.byType(ChatMessageMenuReactions));
+      expect(strip.width, greaterThanOrEqualTo(7 * 32 + 14));
+      expect(strip.width, lessThanOrEqualTo(360));
+      expect(find.text('29'), findsNothing);
+    });
+
+    testWidgets("a popup's slot grows under the pointer", (tester) async {
+      await _openMenu(
+        tester,
+        onDone: (_) {},
+        presentation: ChatMessageMenuPresentation.popup,
+        tapGlobal: const Offset(220, 140),
+      );
+      final slot = find.text('👍');
+      final width = tester.getRect(slot).width;
+      final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+      addTearDown(mouse.removePointer);
+
+      await mouse.addPointer(location: tester.getCenter(slot));
+      await tester.pumpAndSettle();
+      expect(tester.getRect(slot).width, moreOrLessEquals(width * 1.24));
+
+      await mouse.moveTo(Offset.zero);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(slot).width, moreOrLessEquals(width));
     });
   });
 }

@@ -1,4 +1,3 @@
-import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_reactions.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
 import 'package:flutter/widgets.dart';
 
@@ -21,16 +20,16 @@ class ChatMessageMenuColumn extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (slots.reactions.isNotEmpty) ...<Widget>[
-          Align(alignment: Alignment.centerRight, child: slots.reactionStrip),
-          const SizedBox(height: ChatMessageMenuReactions.gap),
+          if (slots.stripLayout.shownAtRest == null)
+            Align(alignment: Alignment.centerRight, child: slots.reactionStrip)
+          else
+            slots.reactionStrip,
+          SizedBox(height: slots.stripLayout.gap),
         ],
         Padding(
           padding: slots.reactions.isEmpty
               ? EdgeInsets.zero
-              : const EdgeInsets.only(
-                  left: ChatMessageMenuReactions.startOverhang,
-                  right: ChatMessageMenuReactions.endOverhang,
-                ),
+              : slots.stripLayout.cardInsets,
           child: slots.actionList,
         ),
       ],

@@ -332,6 +332,8 @@ import 'features/notifications/push_notices_test.dart'
 import 'features/presence/backend_presence_source_test.dart'
     as backend_presence_source_test;
 import 'features/presence/demo_presence_test.dart' as demo_presence_test;
+import 'features/quick_reaction_settings_test.dart'
+    as quick_reaction_settings_test;
 import 'features/streaming/streaming_screen_test.dart' as streaming_screen_test;
 import 'flicker/gif_return_test.dart' as flicker_gif_return_test;
 import 'flicker/hidden_panel_textures_test.dart'
@@ -524,6 +526,10 @@ void main() {
     backend_presence_source_test.main,
   );
   group('features/presence/demo_presence_test.dart', demo_presence_test.main);
+  group(
+    'features/quick_reaction_settings_test.dart',
+    quick_reaction_settings_test.main,
+  );
   group('flicker/gif_return_test.dart', flicker_gif_return_test.main);
   group(
     'flicker/hidden_panel_textures_test.dart',

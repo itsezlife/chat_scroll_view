@@ -133,6 +133,14 @@ A chosen reaction flies to its chip through the chat's `ReactionFlight`:
 | Wraps the picture chosen from in a `ReactionFlightOrigin` | Leaves it out while it is on its way |
 | Calls `cancelAll` when a message is sent | Fades what runs; nothing stays hidden |
 
+Under a pointer a message has a quick reaction control at its corner:
+
+| The host | The package |
+| --- | --- |
+| Owns one `QuickReactionController` a chat, and wraps the chat in a `QuickReactionLayer` | Shows, grows, scrolls and hides the control; none on a phone or while `enabled` is false |
+| Wraps each bubble in a `QuickReactionArea`, with what it offers now (nothing for a message not sent, or during a selection) | Follows the bubble as the chat scrolls |
+| Sets the reaction in `onChosen`, and starts a flight from the picture | Goes at the press, so a second one finds nothing |
+
 The rules themselves (`ReactionChipForm`, `ReactionChipLayout`,
 `ReactionChipPolicy`) have no widgets and are in `chat_scroll_view`.
 `ReactionChipsGeometry.policyOf` picks the platform's: a phone's or a

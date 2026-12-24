@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/deferred_library
 import 'package:chat_scroll_view_example/src/features/chat/data/giphy_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/message_corner_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/quick_reaction_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
@@ -184,6 +185,9 @@ class Dependencies {
 
   /// The user's one swipe action for the chat list.
   late final SwipeActionSetting swipeAction;
+
+  /// The user's quick reaction, and what a double press on a message does.
+  late final QuickReactionSetting quickReaction;
 
   /// How round the message bubbles' corners are.
   late final MessageCornerSetting messageCorners;

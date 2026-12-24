@@ -21,6 +21,7 @@ export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_request.dart';
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_scrim.dart';
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
+export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_layout.dart';
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_theme.dart';
 
 /// The message menu: one session over a message — reactions, actions,

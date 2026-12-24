@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_item.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_layout.dart';
 import 'package:content_model/content_model.dart' show Reaction;
 import 'package:flutter/widgets.dart';
 
@@ -141,6 +142,7 @@ final class ChatMessageMenuSlots {
     required this.onSelectReaction,
     required this.actionList,
     required this.reactionStrip,
+    this.stripLayout = ChatMessageMenuStripLayout.sheet,
   });
 
   /// Host action rows for this session.
@@ -160,4 +162,7 @@ final class ChatMessageMenuSlots {
 
   /// Default reaction pill, or [SizedBox.shrink] when [reactions] is empty.
   final Widget reactionStrip;
+
+  /// The strip's measures, and how it sits against the action card.
+  final ChatMessageMenuStripLayout stripLayout;
 }
