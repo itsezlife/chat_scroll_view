@@ -14,7 +14,6 @@ package is pre-1.0.
   to put.
 - `ChromeBoxLayer` takes a `transition`, a `barrierCurve` and a
   `reverseTransitionDuration`.
-
 - `AttachStrings.box` (required): `AttachBoxStrings`, the words of the confirm
   box's own controls: one document, rename, a file's caption, the edit hint,
   several files brought to an edit.
