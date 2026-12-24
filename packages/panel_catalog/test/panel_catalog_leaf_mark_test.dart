@@ -77,9 +77,7 @@ void main() {
       const CatalogSection(
         id: 'a',
         title: 'Title',
-        leaves: [
-          CatalogLeaf.more(12, key: ContentKey.document('hidden')),
-        ],
+        leaves: [CatalogLeaf.more(12, key: ContentKey.document('hidden'))],
       ),
     ]);
     await tester.pump();
