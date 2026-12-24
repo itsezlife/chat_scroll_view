@@ -553,11 +553,13 @@ class _ReactionPickerState extends State<ReactionPicker>
         : 1.0;
     final picture = Center(
       child: Transform.scale(
-        scale: scale * lerpDouble(1, to.width / from.width, p)!,
+        scale: scale * lerpDouble(from.width, to.width, p)! / _pictureSide,
         child: ReactionStripPicture(
           reaction: reaction,
           set: widget.set,
-          extent: from.width,
+          // The cell's own size: the two are one piece of content, which
+          // goes on where it is as the cell takes over.
+          extent: _pictureSide,
           loops: true,
         ),
       ),

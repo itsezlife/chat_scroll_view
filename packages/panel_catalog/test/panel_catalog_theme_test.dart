@@ -120,6 +120,22 @@ void main() {
     expect(resolved.sectionHeaderStartInset, data.sectionHeaderStartInset);
   });
 
+  test('centred titles reach the paint snapshot and tell it apart', () {
+    const data = PanelCatalogThemeData.light;
+    final centred = data.copyWith(sectionHeaderCentered: true);
+    expect(data.sectionHeaderCentered, isFalse);
+    expect(centred, isNot(data));
+    final resolved = CatalogLeafPaintTheme.resolve(
+      centred,
+      devicePixelRatio: 1,
+    );
+    expect(resolved.sectionHeaderCentered, isTrue);
+    expect(
+      resolved,
+      isNot(CatalogLeafPaintTheme.resolve(data, devicePixelRatio: 1)),
+    );
+  });
+
   group('hover highlight', () {
     test('is off in the presets and is a rounded 8 px wash inset by 2', () {
       for (final data in [
