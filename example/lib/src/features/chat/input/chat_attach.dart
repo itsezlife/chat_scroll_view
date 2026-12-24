@@ -19,11 +19,11 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.
 import 'package:chat_scroll_view_example/src/features/chat/utils/document_embed.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:l/l.dart';
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
-import 'package:mpx_ui/mpx_ui.dart';
 
 /// Turns a send plan into the demo chat's messages: one message per planned
 /// send, a send group as one message listing its items, the caption on the
@@ -299,7 +299,8 @@ final class ChatAttach extends AttachSheetHost {
     final source = _$source ??=
         PlatformFileSource.create(appFolder: saves) ??
         CombinedFileSource(const []);
-    final sent = dependencies.openSentFiles();
+    final sent = dependencies.openSentHistory();
+    final pictures = dependencies.filePictures;
     // One text: the caption starts as the chat's text, which stays in the
     // chat's field (nothing clears or blinks); see [_finish].
     final caption = composer.richText;
@@ -373,20 +374,13 @@ final class ChatAttach extends AttachSheetHost {
               sent,
             ],
             search: sent,
-            thumbnailOf: sent.pictureOf,
-            notice: (context, notice) => switch (notice) {
-              FileBrowserNotice$NoFiles() ||
-              FileBrowserNotice$EmptyFolder() ||
-              FileBrowserNotice$NoResults() => FilesNoticeSticker(
-                notice: notice,
-                style: policy.fileBrowser.notice,
-              ),
-              // It has a button, which the stock one brings.
-              FileBrowserNotice$NoAccess() => null,
+            // A sent one as it was sent, any other image from its file.
+            thumbnailOf: (file) => sent.pictureOf(file) ?? pictures.of(file),
+            noticePicture: FilesNoticeSticker.of,
+            onOpenSettings: switch (library) {
+              final library? => () => unawaited(library.openSettings()),
+              null => null,
             },
-            onOpenSettings: library == null
-                ? null
-                : () => unawaited(library.openSettings()),
             label: 'Файл',
             icon: const Icon(Icons.insert_drive_file_outlined),
           ),
@@ -661,6 +655,8 @@ final class ChatAttach extends AttachSheetHost {
         },
       AttachInteraction$Refused(reason: AttachRefusal.emptyFile) =>
         'Пустой файл',
+      AttachInteraction$Refused(reason: AttachRefusal.unreadable) =>
+        'Не удалось открыть файл',
       AttachInteraction$VideoRefused(reason: AttachVideoRefusal.notAllowed) =>
         demoChromeStrings.attach.captureVideoNotAllowed,
       AttachInteraction$VideoRefused(reason: AttachVideoRefusal.microphone) =>
@@ -709,6 +705,18 @@ final class ChatAttach extends AttachSheetHost {
   /// Releases what the host made.
   void dispose() {
     boxOpen.dispose();
-    _$source?.dispose().ignore();
+    if (_$source case final source?) unawaited(_release(source));
+  }
+
+  static Future<void> _release(FileSource source) async {
+    try {
+      await source.dispose();
+    } on Object catch (error, stackTrace) {
+      // A platform error's text can hold a path: its type is enough.
+      l.w(
+        'Attach: the file source was not released: ${error.runtimeType}',
+        stackTrace,
+      );
+    }
   }
 }

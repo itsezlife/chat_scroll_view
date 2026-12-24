@@ -35,6 +35,11 @@ enum ChatSaveOp implements DiagnosticOp {
   /// error's `errorType` and no job, when the demo item could not be read.
   debugSave,
 
+  /// The platform did not say where saves to Downloads land (warning, with
+  /// the failure's `errorType` and, for a platform error, its `errorCode`):
+  /// that folder is not offered as a place to pick files from.
+  folderUnknown,
+
   /// A menu or the selection bar offers a save entry (debug): the items'
   /// `kind` (`mixed` for several kinds), the `platform`, the entry's
   /// `destination` and the `batch` (`single`, `album`, `selection`).
@@ -104,7 +109,7 @@ abstract final class ChatSaveWiring {
 
   /// Where the example's saves to Downloads land on Android, whether or not
   /// anything was saved yet; null elsewhere, and when the platform does not
-  /// say.
+  /// say, which is reported ([ChatSaveOp.folderUnknown]).
   static Future<String?> savesFolder() async {
     if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
     try {
@@ -112,12 +117,30 @@ abstract final class ChatSaveWiring {
         final downloads? => '$downloads/$subfolder',
         null => null,
       };
-    } on MissingPluginException {
-      return null;
-    } on PlatformException {
-      return null;
+    } on MissingPluginException catch (error, stackTrace) {
+      _folderUnknown(error, stackTrace);
+    } on PlatformException catch (error, stackTrace) {
+      _folderUnknown(error, stackTrace);
     }
+    return null;
   }
+
+  static void _folderUnknown(Object error, StackTrace stackTrace) =>
+      ChatDiagnostics.current.emit(
+        ChatEventLevel.warning,
+        ChatEventCategory.save,
+        ChatSaveOp.folderUnknown,
+        stackTrace: stackTrace,
+        fields: () => _failureFields(error),
+      );
+
+  // The error's type and code: a platform error's message is native text that
+  // can hold a path.
+  static Map<String, Object> _failureFields(Object error) => {
+    'errorType': ChatEvent.clip(error.runtimeType.toString()),
+    if (error case PlatformException(:final code))
+      'errorCode': ChatEvent.clip(code),
+  };
 
   /// The platform's saver, downloading what is not local through
   /// [transfers] first.
@@ -186,12 +209,7 @@ abstract final class ChatSaveWiring {
         'transfers': transfers,
         'subfolder': subfolder.isNotEmpty,
         'define': define,
-        // The error's type and code: a platform error's message is native
-        // text that can hold a path.
-        if (failure != null)
-          'errorType': ChatEvent.clip(failure.runtimeType.toString()),
-        if (failure case PlatformException(:final code))
-          'errorCode': ChatEvent.clip(code),
+        if (failure case final failure?) ..._failureFields(failure),
       },
     );
   }
