@@ -9,6 +9,9 @@ import 'package:mpx_core/mpx_core.dart' show AssetPlayback, AssetStage;
 /// and its [ReactionRole.idle] content once each time a pointer comes over
 /// it. In between it rests on the first frame of what it played last.
 ///
+/// One that [loops] draws what a picker's cell does instead, on and on: the
+/// strip's picture on its way to its cell.
+///
 /// The still picture ([ReactionPicture]) stands in until a role's content has
 /// a frame, for a role without content, and where the platform asks for no
 /// animation.
@@ -18,6 +21,7 @@ class ReactionStripPicture extends StatefulWidget {
     required this.reaction,
     required this.set,
     required this.extent,
+    this.loops = false,
     super.key,
   });
 
@@ -29,6 +33,9 @@ class ReactionStripPicture extends StatefulWidget {
 
   /// The side.
   final double extent;
+
+  /// Whether it plays as a picker's cell does.
+  final bool loops;
 
   @override
   State<ReactionStripPicture> createState() => _ReactionStripPictureState();
@@ -59,6 +66,7 @@ class _ReactionStripPictureState extends State<ReactionStripPicture> {
   void didUpdateWidget(ReactionStripPicture oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.reaction != oldWidget.reaction ||
+        widget.loops != oldWidget.loops ||
         widget.extent != oldWidget.extent) {
       _restart();
     }
@@ -84,7 +92,9 @@ class _ReactionStripPictureState extends State<ReactionStripPicture> {
   // One pass of the content for [role]. A pass under way is left to end.
   void _play(ReactionRole role) {
     final scope = _$scope;
-    final content = widget.set.contentOf(widget.reaction, role);
+    final content = widget.loops
+        ? ReactionPicture.playingContentOf(widget.reaction, widget.set)
+        : widget.set.contentOf(widget.reaction, role);
     if (scope == null || content == null || _$coming != null) return;
     if (_$shown case final shown?) {
       if (shown.embed.playback == AssetPlayback.playing) return;
@@ -98,10 +108,15 @@ class _ReactionStripPictureState extends State<ReactionStripPicture> {
       embed: ContentEmbed(
         scope: scope,
         content: content,
-        preset: ContentAssetPresets.emojiSticker(
-          extent: widget.extent,
-          devicePixelRatio: _ratio,
-        ),
+        preset: widget.loops
+            ? ContentAssetPresets.keyboardCell(
+                extent: widget.extent,
+                devicePixelRatio: _ratio,
+              )
+            : ContentAssetPresets.emojiSticker(
+                extent: widget.extent,
+                devicePixelRatio: _ratio,
+              ),
       ),
     );
     coming.embed.addListener(_onEmbed);
@@ -128,7 +143,7 @@ class _ReactionStripPictureState extends State<ReactionStripPicture> {
   @override
   Widget build(BuildContext context) => MouseRegion(
     opaque: false,
-    onEnter: (_) => _play(ReactionRole.idle),
+    onEnter: widget.loops ? null : (_) => _play(ReactionRole.idle),
     child: switch (_$shown) {
       final shown? => CustomPaint(
         size: Size.square(widget.extent),

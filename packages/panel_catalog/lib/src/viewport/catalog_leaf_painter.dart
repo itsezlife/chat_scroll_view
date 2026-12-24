@@ -217,7 +217,8 @@ final class CatalogLeafPainter {
     if (_theme == value) return;
     final headerPaintChanged =
         _theme.sectionHeaderStyle != value.sectionHeaderStyle ||
-        _theme.sectionHeaderStartInset != value.sectionHeaderStartInset;
+        _theme.sectionHeaderStartInset != value.sectionHeaderStartInset ||
+        _theme.sectionHeaderCentered != value.sectionHeaderCentered;
     _theme = value;
     _applyTheme(value);
     if (headerPaintChanged) {
@@ -322,7 +323,9 @@ final class CatalogLeafPainter {
   /// [CatalogLeafPaintTheme.sectionHeaderStartInset] in from the band's start
   /// edge (left in a left-to-right header, right in a right-to-left one) and
   /// ends where the action's hit area begins, or at the band's end edge when
-  /// there is no action; the action sits at the end edge.
+  /// there is no action; the action sits at the end edge. Under
+  /// [CatalogLeafPaintTheme.sectionHeaderCentered] the title of a header with
+  /// no action sits in the middle of the band, as far in at both ends.
   ///
   /// Under a theme with a hover wash, a painted action icon has ink:
   /// [actionHovered] fills the circle it sits in with the hover wash, and
@@ -341,16 +344,20 @@ final class CatalogLeafPainter {
     final ltr = direction == TextDirection.ltr;
     final action = _actionLayout(header);
     final bandEnd = header.left + header.width;
+    final centered = theme.sectionHeaderCentered && action == null;
     // The title's box, from its end-side limit to its start-side limit.
-    final titleLeft = ltr
+    final titleLeft = ltr || centered
         ? header.left + inset
         : action?.hit.right ?? header.left;
-    final titleRight = ltr ? action?.hit.left ?? bandEnd : bandEnd - inset;
+    final titleRight = ltr && !centered
+        ? action?.hit.left ?? bandEnd
+        : bandEnd - inset;
     final paragraph = _paragraph(
       header.title,
       theme.sectionHeaderStyle,
       width: math.max<double>(0, titleRight - titleLeft),
       direction: direction,
+      align: centered ? TextAlign.center : null,
     );
     final textY = header.top + (header.height - paragraph.height) / 2;
     canvas.drawParagraph(

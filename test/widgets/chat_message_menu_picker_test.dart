@@ -37,6 +37,22 @@ Finder _emoji(int i) => find.text(String.fromCharCode(0x1F600 + i));
 void main() {
   tearDown(ChatPreImeBackBinding.debugReset);
 
+  test("a phone's pull: 0.6 of the finger up to its way of 42, a twentieth "
+      'past it, all of it back', () {
+    const pull = ChatMessageMenuStripPull();
+    expect(pull.after(0, 35), closeTo(0.5, 1e-9));
+    expect(pull.after(0, 70), closeTo(1, 1e-9));
+    expect(pull.after(1.1, 42), closeTo(1.15, 1e-9));
+    expect(pull.after(1.95, 420), 2);
+    expect(pull.after(1, -21), 0.5);
+    expect(pull.after(0.2, -42), 0);
+    expect(pull.opens(0.95), isFalse);
+    expect(pull.opens(0.96), isTrue);
+    expect(pull.grownBy(1), 6);
+    expect(pull.nextScale(0.4), 0.4);
+    expect(pull.nextScale(1.4), 1);
+  });
+
   group('the strip that expands', () {
     late int expanded;
     late ChatMessageMenuStripSlots? slots;
@@ -92,8 +108,11 @@ void main() {
       expect(_emoji(6), findsOneWidget);
       expect(_emoji(7), findsNothing);
       expect(_expand, findsOneWidget);
-      // Eight slots of 36, 2 at each side.
-      expect(tester.getSize(find.byType(ChatMessageMenuReactions)).width, 292);
+      // Eight slots of 36.
+      expect(
+        tester.getSize(find.byType(ChatMessageMenuReactions)),
+        const Size(288, 48),
+      );
     });
 
     testWidgets('a narrow phone shows as many as it has room for', (
@@ -143,8 +162,13 @@ void main() {
       expect(slots!.slots.keys, _set.take(7));
       expect(
         slots!.slots[_set.first],
-        Rect.fromLTWH(strip.left + 2, strip.top, 36, 48),
+        Rect.fromLTWH(strip.left, strip.top, 36, 48),
       );
+      expect(
+        slots!.control!.slot,
+        Rect.fromLTWH(strip.left + 252, strip.top, 36, 48),
+      );
+      expect(slots!.atRest, same(slots));
       await tester.pump(const Duration(milliseconds: 300));
     });
 
@@ -189,6 +213,58 @@ void main() {
         await gesture.up();
         await tester.pump();
         expect(expanded, 1);
+        await tester.pump(const Duration(milliseconds: 300));
+      });
+
+      testWidgets('its slots make room, the next comes out between the last '
+          'and the control, and the strip grows', (tester) async {
+        await pump(tester);
+        final rest = tester.getRect(find.byType(ChatMessageMenuReactions));
+        Rect disc() => tester.getRect(
+          find.descendant(of: _expand, matching: find.byType(DecoratedBox)),
+        );
+        Rect material() => tester.getRect(
+          find
+              .descendant(
+                of: find.byType(ChatMessageMenuReactions),
+                matching: find.byType(Material),
+              )
+              .first,
+        );
+        expect(disc().size, const Size.square(30));
+        final gesture = await hold(tester);
+        await gesture.moveBy(const Offset(-kTouchSlop - 1, 0));
+        // 70 of the finger is 42 of the strip: 1.
+        await gesture.moveBy(const Offset(-70, 0));
+        await tester.pump();
+
+        expect(_emoji(0).evaluate(), isNotEmpty);
+        expect(tester.getCenter(_emoji(0)).dx, closeTo(rest.left + 18, 0.5));
+        // The seventh from 216 by 216 / 286 of 46; the eighth's picture, 34
+        // wide, from 248 by 248 / 286 of 32; the control stays.
+        expect(tester.getCenter(_emoji(6)).dx, closeTo(rest.left + 199.3, 0.5));
+        expect(
+          tester.getCenter(_emoji(7)).dx,
+          closeTo(rest.left + 220.25 + 17, 0.5),
+        );
+        expect(disc().center, Offset(rest.left + 270, rest.center.dy));
+        expect(disc().size, const Size(30, 42));
+        expect(material(), rest.inflate(6).intersect(material()));
+        expect(material().height, 60);
+        expect(tester.getRect(find.byType(ChatMessageMenuReactions)), rest);
+
+        await gesture.up();
+        await tester.pump();
+        final held = slots!;
+        expect(held.strip.height, 60);
+        expect(held.slots.keys, _set.take(8));
+        expect(held.slots[_set[6]]!.left, closeTo(rest.left + 181.3, 0.5));
+        expect(held.atRest.strip, rest);
+        expect(held.atRest.slots.keys, _set.take(7));
+        expect(
+          held.atRest.slots[_set[6]]!.left,
+          closeTo(rest.left + 216, 0.01),
+        );
         await tester.pump(const Duration(milliseconds: 300));
       });
 
@@ -275,6 +351,8 @@ void main() {
           ChatMessageMenuPresentation.sheet,
       bool Function()? onBack,
       Widget Function(BuildContext context, Widget session)? rootBuilder,
+      ChatMessageMenuStripLayout? stripLayout,
+      bool expand = true,
     }) async {
       results = [];
       picker = null;
@@ -291,6 +369,7 @@ void main() {
                   presentation: presentation,
                   reactions: _set,
                   rootBuilder: rootBuilder,
+                  stripLayout: stripLayout,
                   items: const [
                     ChatMessageMenuItem(
                       id: 'edit',
@@ -317,9 +396,60 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
+      if (!expand) return;
       await tester.tap(_expand);
       await tester.pump();
     }
+
+    final strip = find.byType(ChatMessageMenuReactions);
+    final card = find.byType(ChatMessageMenuActionList);
+
+    testWidgets('the strip is 10 above the card, which stands in from the '
+        "menu's start by a quarter of what the strip leaves it", (
+      tester,
+    ) async {
+      await open(tester, expand: false);
+      final over = tester.getRect(strip);
+      final under = tester.getRect(card);
+      expect(over.size, const Size(288, 48));
+      expect(under.width, 200);
+      expect(under.top - over.bottom, 10);
+      // The menu's box, 336 wide, ends 20 before the press: the strip 4
+      // before that, the card 24 and (336 - 200) / 4 from its start.
+      expect(over.right, 500 - 20 - 4);
+      expect(under.left, 500 - 20 - 336 + 24 + 34);
+    });
+
+    testWidgets('what is under a strip that is pulled goes down with its '
+        'edge', (tester) async {
+      await open(tester, expand: false);
+      final rest = tester.getRect(card);
+      final gesture = await tester.startGesture(tester.getCenter(_emoji(4)));
+      await gesture.moveBy(const Offset(-kTouchSlop - 1, 0));
+      await gesture.moveBy(const Offset(-35, 0));
+      await tester.pump();
+      expect(tester.getRect(card).top - rest.top, closeTo(3, 0.01));
+      await gesture.up();
+      await tester.pumpAndSettle();
+      expect(tester.getRect(card), rest);
+      expect(picker, isNull);
+    });
+
+    testWidgets("a host's own measures are the strip's and the menu's", (
+      tester,
+    ) async {
+      await open(
+        tester,
+        stripLayout: const ChatMessageMenuStripLayout$Sheet(
+          slot: Size(40, 52),
+          gap: 14,
+          mostShown: 5,
+        ),
+      );
+      final over = tester.getRect(strip);
+      expect(over.size, const Size(240, 52));
+      expect(tester.getRect(card).top - over.bottom, 14);
+    });
 
     testWidgets("the host's root is around the menu and the picker", (
       tester,

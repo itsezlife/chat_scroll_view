@@ -8,14 +8,21 @@ import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:panel_catalog/panel_catalog.dart';
+import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_shell/panel_shell.dart';
 
 import 'reaction_support.dart';
 
 final _set = pickerReactions;
+
+// The packs' first row: two rows of the first reactions, a title and a row of
+// the rest, a title.
+const double _cats = 90 + 2 * 36.25 + 30 + 36.25 + 30 + 18;
 
 void main() {
   late List<ChatMessageMenuResult?> results;
@@ -38,6 +45,9 @@ void main() {
     TextDirection direction = TextDirection.ltr,
     Size screen = const Size(400, 800),
     Rect message = const Rect.fromLTWH(40, 200, 200, 48),
+    ReactionSet? set,
+    ValueListenable<double>? keyboard,
+    ReactionStyle style = const ReactionStyle(),
   }) => openReactionPicker(
     tester,
     onResult: results.add,
@@ -50,6 +60,9 @@ void main() {
     direction: direction,
     screen: screen,
     message: message,
+    set: set,
+    keyboard: keyboard,
+    style: style,
   );
 
   final viewport = find.byType(PanelCatalogViewport);
@@ -97,11 +110,14 @@ void main() {
     await tester.pumpAndSettle();
     final first = surface(tester);
     expect(first.size, const Size(300, 300));
-    expect(first.top + 50 + 18, slots.values.first.center.dy);
-    expect(
-      first.left + 5 + 36.25 / 2,
-      closeTo(slots.values.first.center.dx, 2),
-    );
+    final strip = tester
+        .widget<ReactionPicker>(find.byType(ReactionPicker))
+        .session
+        .origin
+        .strip;
+    // The tabs (36), the field's row (52), 2 over the rows.
+    expect(first.top + 90 + 36.25 / 2, slots.values.first.center.dy);
+    expect(first.left, strip.left - 14);
   });
 
   testWidgets("the strip's pictures are out of their cells until they are "
@@ -110,23 +126,23 @@ void main() {
     await tester.pump(const Duration(milliseconds: 200));
     expect(leaf(tester, _set.first).mark, CatalogLeafMark.away);
     expect(leaf(tester, _set[7]).mark, CatalogLeafMark.none);
-    expect(find.byType(ReactionPicture), findsNWidgets(7));
+    expect(find.byType(ReactionStripPicture), findsNWidgets(7));
     await tester.pumpAndSettle();
     expect(leaf(tester, _set.first).mark, CatalogLeafMark.none);
-    expect(find.byType(ReactionPicture), findsNothing);
+    expect(find.byType(ReactionStripPicture), findsNothing);
   });
 
   testWidgets('a press chooses once, with where the picture was', (
     tester,
   ) async {
     await open(tester);
-    final at = surface(tester).topLeft + const Offset(5 + 36.25 * 1.5, 50 + 18);
+    final at = surface(tester).topLeft + const Offset(5 + 36.25 * 1.5, 90 + 18);
     await tester.tapAt(at);
     await tester.tapAt(at + const Offset(36, 0));
     await tester.pumpAndSettle();
     final result = results.single! as ChatMessageMenuReactionResult;
     expect(result.reaction, _set[1]);
-    expect(result.picture!.size, const Size(34, 34));
+    expect(result.picture!.size, const Size(34.25, 34.25));
     expect((result.picture!.center - at).distance, lessThan(1));
     expect(result.source, PickSource.collection);
     expect(find.byType(ReactionPicker), findsNothing);
@@ -175,8 +191,7 @@ void main() {
     await open(tester, customAvailable: false);
     expect(leaf(tester, custom).mark, CatalogLeafMark.locked);
     // Two rows of the first, the title and a row of the rest, the title.
-    final at =
-        surface(tester).topLeft + const Offset(23, 50 + 72 + 66 + 30 + 18);
+    final at = surface(tester).topLeft + const Offset(23, _cats);
     await tester.tapAt(at);
     await tester.tapAt(at);
     await tester.pumpAndSettle();
@@ -193,9 +208,7 @@ void main() {
       onMessage: const [ReactionCount(custom, count: 1)],
     );
     expect(leaf(tester, custom).mark, CatalogLeafMark.none);
-    await tester.tapAt(
-      surface(tester).topLeft + const Offset(23, 50 + 72 + 66 + 30 + 18),
-    );
+    await tester.tapAt(surface(tester).topLeft + const Offset(23, _cats));
     await tester.pumpAndSettle();
     expect(denied, isEmpty);
     expect((results.single! as ChatMessageMenuReactionResult).reaction, custom);
@@ -214,19 +227,19 @@ void main() {
     await open(tester, flat: true);
     expect(titles(tester), ['']);
     expect(find.byType(PanelSearchField), findsNothing);
-    expect(surface(tester).height, 3 * 36 + 8);
+    expect(surface(tester).height, 3 * 36.25 + 8);
   });
 
   testWidgets('rises over the keyboard', (tester) async {
     await open(tester, message: const Rect.fromLTWH(40, 420, 200, 48));
     tester.view.viewInsets = const FakeViewPadding(bottom: 350);
     await tester.pumpAndSettle();
-    expect(surface(tester).bottom, lessThanOrEqualTo(800 - 350 - 32));
+    expect(surface(tester).bottom, lessThanOrEqualTo(800 - 350 - 16));
   });
 
   testWidgets('right to left it starts at the right', (tester) async {
     await open(tester, direction: TextDirection.rtl);
-    await tester.tapAt(surface(tester).topRight + const Offset(-23, 68));
+    await tester.tapAt(surface(tester).topRight + const Offset(-23, 90 + 18));
     await tester.pumpAndSettle();
     expect(
       (results.single! as ChatMessageMenuReactionResult).reaction,
@@ -250,6 +263,179 @@ void main() {
     await tester.pumpAndSettle();
     expect(results, [null]);
     expect(find.byType(ReactionPicker), findsNothing);
+  });
+
+  testWidgets('half way every picture is half way from its slot to its cell, '
+      'and the control goes with the end, fading', (tester) async {
+    await open(tester, settle: false);
+    final origin = tester
+        .widget<ReactionPicker>(find.byType(ReactionPicker))
+        .session
+        .origin;
+    // Half of the curve: 50 ms of waiting, then half of the way in value.
+    var at = 0.0;
+    while (Curves.ease.transform(at) < .5) {
+      at += .001;
+    }
+    await tester.pump(Duration(milliseconds: 50 + (350 * at).round()));
+    final p = Curves.ease.transform((350 * at).round() / 350);
+    final page = surface(tester);
+    final strip = origin.strip;
+    final open0 = Offset(strip.left - 14, strip.top - 84.125);
+    for (final (index, slot) in origin.slots.values.indexed) {
+      final cell = open0 + Offset(5 + (index + .5) * 36.25, 90 + 36.25 / 2);
+      expect(
+        (tester.getCenter(find.byType(ReactionStripPicture).at(index)) -
+                Offset.lerp(slot.center, cell, p)!)
+            .distance,
+        lessThan(.6),
+      );
+    }
+    // The page comes with them.
+    final shift = origin.slots.values.first.center.dx - (open0.dx + 23.125);
+    expect(
+      page.left,
+      moreOrLessEquals(open0.dx + shift * (1 - p), epsilon: .6),
+    );
+    await tester.pumpAndSettle();
+  });
+
+  testWidgets('every cell of the set plays what the set plays, in each '
+      'section and in a search', (tester) async {
+    ContentKey idleOf(Reaction reaction) =>
+        ContentKey.document('idle ${reaction.key}');
+    await open(
+      tester,
+      set: FakeReactionSet(
+        _set,
+        content: {
+          for (final reaction in _set)
+            (reaction, ReactionRole.idle): idleOf(reaction),
+        },
+      ),
+    );
+    bool plays(CatalogLeaf leaf) => switch (leaf.tag) {
+      final Reaction$Emoji reaction =>
+        leaf.animated && leaf.key == idleOf(reaction),
+      _ => true,
+    };
+    expect(leaves(tester).where((leaf) => !plays(leaf)), isEmpty);
+    expect(leaves(tester).length, _set.length + 1);
+    await tester.enterText(find.byType(EditableText), 'x');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(leaves(tester).single.tag, _set[18]);
+    expect(plays(leaves(tester).single), isTrue);
+  });
+
+  group('the tabs', () {
+    final strip = find.byType(EmojiCategoryStrip);
+
+    testWidgets('are one for the reactions and one for each pack, and a press '
+        'goes to it', (tester) async {
+      await open(tester, screen: const Size(400, 360));
+      final top = surface(tester).topLeft;
+      expect(tester.getRect(strip), top & const Size(300, 36));
+      final semantics = tester.ensureSemantics();
+      expect(find.bySemanticsLabel('Recently used'), findsOneWidget);
+      expect(find.bySemanticsLabel('Cats'), findsWidgets);
+      semantics.dispose();
+      for (var i = 0; i < 4; i++) {
+        await tester.tapAt(top + const Offset(5 + 33 + 15, 18));
+      }
+      await tester.pumpAndSettle();
+      // The strip stays; what is under it has moved.
+      expect(tester.getRect(strip), top & const Size(300, 36));
+      expect(
+        tester.getTopLeft(find.byType(PanelSearchField)).dy,
+        lessThan(top.dy + 36),
+      );
+      expect(results, isEmpty);
+    });
+
+    testWidgets('are not there over a list of the chat', (tester) async {
+      await open(tester, flat: true);
+      expect(strip, findsNothing);
+    });
+  });
+
+  testWidgets('a search changes what is in it and nothing of its size, and '
+      'has no title', (tester) async {
+    await open(tester);
+    final box = surface(tester);
+    final browsed = titles(tester);
+    final field = find.byType(EditableText);
+    await tester.tap(field);
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.enterText(field, 'x');
+    await tester.pump(const Duration(milliseconds: 400));
+    // Nothing has come yet: what was there still is.
+    expect(titles(tester), browsed);
+    expect(surface(tester).size, box.size);
+
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.pumpAndSettle();
+    expect(titles(tester), ['']);
+    expect(surface(tester), box);
+    expect(tester.getTopLeft(find.byType(PanelSearchField)), box.topLeft);
+
+    await tester.enterText(field, 'zz');
+    await tester.pump(const Duration(milliseconds: 500));
+    await tester.pumpAndSettle();
+    expect(find.text('No reactions found'), findsOneWidget);
+    expectChromeText(tester, within: find.byType(ReactionPicker));
+    expect(surface(tester), box);
+
+    await tester.enterText(field, '');
+    await tester.pumpAndSettle();
+    expect(titles(tester), browsed);
+    expect(find.text('No reactions found'), findsNothing);
+    expect(surface(tester), box);
+  });
+
+  testWidgets('goes with a keyboard the host tells of, on the same frame and '
+      'as large as it was', (tester) async {
+    final keyboard = ValueNotifier<double>(0);
+    addTearDown(keyboard.dispose);
+    await open(
+      tester,
+      keyboard: keyboard,
+      message: const Rect.fromLTWH(40, 420, 200, 48),
+    );
+    final box = surface(tester);
+    for (final height in [100.0, 200.0, 350.0]) {
+      keyboard.value = height;
+      await tester.pump();
+      final bottom = 800 - height - 16;
+      expect(surface(tester).bottom, bottom < box.bottom ? bottom : box.bottom);
+      expect(surface(tester).size, box.size);
+    }
+    keyboard.value = 0;
+    await tester.pump();
+    expect(surface(tester), box);
+  });
+
+  testWidgets("its measures and its strip's are the host's, in the one "
+      'style of the reactions', (tester) async {
+    await open(
+      tester,
+      style: const ReactionStyle(
+        mobilePicker: ReactionPickerLayout$Mobile(
+          strip: ChatMessageMenuStripLayout$Sheet(slot: Size(36, 44)),
+          extent: 280,
+          columns: 7,
+          beforeStrip: 0,
+        ),
+      ),
+    );
+    final strip = tester
+        .widget<ReactionPicker>(find.byType(ReactionPicker))
+        .session
+        .origin
+        .strip;
+    expect(strip.height, 44);
+    expect(surface(tester).size, const Size(280, 280));
+    expect(surface(tester).left, strip.left);
   });
 
   testWidgets('without motion it is there at once', (tester) async {

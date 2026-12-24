@@ -106,6 +106,9 @@ final class CatalogPageModel {
   var _searchOpen = false;
   var _query = '';
   CollectionId? _announced;
+
+  // The last results that came, while the policy has the page wait for them.
+  Collection? _settled;
   var _disposed = false;
 
   /// What the viewport shows. A new snapshot per change, never an edit.
@@ -188,7 +191,7 @@ final class CatalogPageModel {
   }
 
   void _onResultsChanged() {
-    if (_showsResults.value) _republish();
+    if (_query.isNotEmpty) _republish();
     _announceResults();
   }
 
@@ -274,26 +277,43 @@ final class CatalogPageModel {
   }
 
   CatalogSnapshot _build() {
-    final results = _searchSource != null && _query.isNotEmpty;
+    final waits = _policy.searchTakeover.waitsForResults;
+    final found = _searchSource != null && _query.isNotEmpty
+        ? (waits ? _settledFor(_query) : _resultsFor(_query))
+        : null;
+    if (found == null) _settled = null;
+    final results = found != null;
     _showsResults.value = results;
-    final collections = results
-        ? [_resultsFor(_query)]
-        : _policy.visibleCollections(_source.collections.value);
+    final browsed = _policy.visibleCollections(_source.collections.value);
+    final collections = found == null ? browsed : [found];
     final snapshot = _builder.build(
       collections,
       strings: _strings,
       arrangement: _arrangement,
     );
-    _entries.value = results
+    // A strip that the page rises over stays whole under it.
+    _entries.value = results && !waits
         ? const []
         : List.unmodifiable([
-            for (final collection in collections)
+            for (final collection in browsed)
               CatalogStripEntry(
                 sectionId: _policy.sectionIdOf(collection),
                 collection: collection,
               ),
           ]);
     return snapshot;
+  }
+
+  // The results of [query], or of the query before it until they come; null
+  // before the first.
+  Collection? _settledFor(String query) {
+    final current = _searchSource!.results.value;
+    return switch (current.contents) {
+      CollectionContents$Loaded()
+          when current.id == CollectionId.query(query) =>
+        _settled = current,
+      _ => _settled,
+    };
   }
 
   Collection _resultsFor(String query) {

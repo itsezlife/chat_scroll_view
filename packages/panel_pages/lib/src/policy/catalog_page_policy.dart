@@ -5,6 +5,7 @@ import 'package:flutter/gestures.dart';
 import 'package:flutter/widgets.dart';
 import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_pages/src/page/catalog_strip.dart';
+import 'package:panel_pages/src/policy/catalog_search_takeover.dart';
 import 'package:panel_pages/src/theme/chrome_catalog_theme.dart';
 import 'package:panel_shell/panel_shell.dart';
 
@@ -214,6 +215,12 @@ abstract class CatalogPagePolicy {
   /// content (the sticker list's titles sit 15 in, the emoji list's 5).
   double? get headerStartInset => null;
 
+  /// Whether the titles of section headers sit in the middle of their bands.
+  bool get headersCentered => false;
+
+  /// The size of section titles, or null for the viewport's default.
+  double? get headerFontSize => null;
+
   /// How the cells answer the mouse, a press and a preview: an emoji's by
   /// default. A list of another kind of content says so (the sticker list's
   /// hover box is the whole cell, and a touch press on it draws nothing).
@@ -419,6 +426,15 @@ abstract class CatalogPagePolicy {
   /// open that is not keeps the place of every page. The default keeps it.
   bool get restartsOnFreshOpen => false;
 
+  // --- Search ---------------------------------------------------------------
+
+  /// How search takes the page over: at once by default.
+  CatalogSearchTakeover get searchTakeover => CatalogSearchTakeover.atOnce;
+
+  /// What stands in the middle of the page while a search found nothing, or
+  /// null for the message [emptyMessageOf] gives in the results' section.
+  Widget? buildNothingFound(BuildContext context) => null;
+
   // --- Chrome inside the page -----------------------------------------------
 
   /// Whether the strip is pinned at the bottom of the page, below the
@@ -446,6 +462,10 @@ abstract class CatalogPagePolicy {
   /// sets (stickers) keeps it in reach; one read by category (emoji) gives
   /// the room back to the content. The default slides.
   bool get stripSlidesAway => true;
+
+  /// Whether the hairline under the strip shows at all times, rather than
+  /// while content passes beneath.
+  bool get stripKeepsHairline => false;
 
   /// The strip (a category or set strip) shown with the catalogue while
   /// browsing, or null for none: over the top of it, or below it where

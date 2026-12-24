@@ -6,6 +6,10 @@ is pre-1.0.
 
 ## [Unreleased]
 
+- `PanelCatalogThemeData.sectionHeaderCentered`: section titles without an
+  action sit in the middle of their bands.
+- A `chosen` cell's content is 0.84 of its own size (was 0.95).
+
 ### Added (a mark on a cell)
 
 - `CatalogLeaf.mark` (`CatalogLeafMark`): what the host says of a cell beyond

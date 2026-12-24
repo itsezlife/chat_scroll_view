@@ -2,6 +2,7 @@ import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_picker.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_layout.dart';
 import 'package:content_model/content_model.dart' show Reaction;
 import 'package:flutter/material.dart';
 
@@ -31,6 +32,7 @@ final class ChatMessageMenuPresentConfig {
     this.chosenReactions = const {},
     this.expandBuilder,
     this.pickerBuilder,
+    this.stripLayout,
     this.rootBuilder,
   }) : assert(
          pickerBuilder == null || expandBuilder != null,
@@ -112,6 +114,9 @@ final class ChatMessageMenuPresentConfig {
 
   /// The full picker. Null for a strip that does not expand.
   final ChatMessageMenuPickerBuilder? pickerBuilder;
+
+  /// The strip's measures. Null uses the presentation's own.
+  final ChatMessageMenuStripLayout? stripLayout;
 
   /// Optional layer around the whole session: the scrim, the menu and the
   /// picker. A host's own feedback over all of them goes there.

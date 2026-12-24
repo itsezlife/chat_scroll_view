@@ -35,6 +35,14 @@
   Back (`answerBack`), and `choose`, which ends the menu with where the
   picture was and how it was found (`ChatMessageMenuResult.reaction`'s
   `picture` and `source`).
+- **CHANGED**: pulling a phone's strip brings the next reaction in by the
+  control and grows the strip by the pull (`ChatMessageMenuStripPull`); a lift
+  near its end opens the picker, an earlier one lets it back.
+- **ADDED**: `ChatMessageMenu.show(stripLayout:)`: a host's own measures of
+  the strip, every one a field of `ChatMessageMenuStripLayout`.
+  `ChatMessageMenuPicker.origin` is a `ChatMessageMenuStripSlots`: the
+  strip, its slots and its control, and the same at rest. The host's piece
+  under the action card is `ChatMessageMenuColumn.below`.
 - **ADDED**: `chosenReactions` marks the user's own in a phone's strip.
 - **ADDED**: `rootBuilder`, the host's layer around the menu and its picker:
   where feedback raised over either shows.

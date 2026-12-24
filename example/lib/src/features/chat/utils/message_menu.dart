@@ -20,7 +20,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_po
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_reactors.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_reaction.dart';
-import 'package:chat_ui/chat_ui.dart' show ReactionFlight;
+import 'package:chat_ui/chat_ui.dart' show ReactionFlight, ReactionStyleScope;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIconId, ChromeInputClass;
 import 'package:content_model/content_model.dart'
@@ -848,7 +848,8 @@ final class MessageMenu {
     final presentation = AppPlatformPolicy.current().messageMenuPresentationFor(
       selectPolicy,
     );
-    final stripLayout = ChatMessageMenuStripLayout.of(presentation);
+    final style = ReactionStyleScope.of(context);
+    final stripLayout = style.stripOf(presentation);
     final surfaceBuilder = MessageMenuChrome.surfaceBuilderFor(presentation);
     // The Android menu holds the contains-emoji entry in its own card,
     // under a gap band, and the desktop menu under a separator; elsewhere
@@ -931,7 +932,9 @@ final class MessageMenu {
         strip,
         chosen: chosen,
         flight: reactionFlight,
+        layout: style.pickerOf(presentation),
       ),
+      stripLayout: stripLayout,
       reactionBuilder: MessageMenuReaction.slotsOf(
         reactionFlight,
         layout: stripLayout,
@@ -1225,8 +1228,8 @@ final class MessageMenu {
 /// The default menu column with the contains-emoji entry under the action
 /// card, 8 px apart.
 ///
-/// As wide as the column: the entry wraps its text to the card's width and
-/// does not widen the menu.
+/// As wide as the card: the entry wraps its text to it and does not widen the
+/// menu.
 class _WithEmojiPacks extends StatelessWidget {
   const _WithEmojiPacks({required this.slots, required this.button});
 
@@ -1234,18 +1237,9 @@ class _WithEmojiPacks extends StatelessWidget {
   final Widget button;
 
   @override
-  Widget build(BuildContext context) => IntrinsicWidth(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ChatMessageMenuColumn(slots: slots),
-        const SizedBox(height: 8),
-        _NoIntrinsicWidth(
-          child: Padding(padding: slots.stripLayout.cardInsets, child: button),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => ChatMessageMenuColumn(
+    slots: slots,
+    below: _NoIntrinsicWidth(child: button),
   );
 }
 

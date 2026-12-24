@@ -7,6 +7,7 @@ import 'package:chrome_foundation/testing.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -121,6 +122,9 @@ Future<void> openReactionPicker(
   TextDirection direction = TextDirection.ltr,
   Size screen = const Size(400, 800),
   Rect message = const Rect.fromLTWH(40, 200, 200, 48),
+  ReactionSet? set,
+  ValueListenable<double>? keyboard,
+  ReactionStyle style = const ReactionStyle(),
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -162,6 +166,7 @@ Future<void> openReactionPicker(
               tapGlobal: message.centerRight,
               presentation: presentation,
               reactions: shown,
+              stripLayout: style.stripOf(presentation),
               items: const [
                 ChatMessageMenuItem(id: 'e', label: 'Edit', icon: Icons.edit),
               ],
@@ -176,25 +181,29 @@ Future<void> openReactionPicker(
               ),
               pickerBuilder: (context, session) => Directionality(
                 textDirection: direction,
-                child: ReactionPicker(
-                  session: session,
-                  reactions: shown,
-                  set: FakeReactionSet(shown),
-                  assets: assets,
-                  flat: flat,
-                  packs: packs,
-                  search: search,
-                  chosen: effective.own.toSet(),
-                  resultOf: (reaction) => ReactionTap.of(
-                    effective: effective,
-                    trigger: ReactionTrigger.pick,
-                    reaction: reaction,
-                    mode: flat
-                        ? ReactionsMode.list(shown)
-                        : const ReactionsMode.all(),
-                    customAvailable: customAvailable,
+                child: ReactionStyleScope(
+                  style: style,
+                  child: ReactionPicker(
+                    session: session,
+                    reactions: shown,
+                    set: set ?? FakeReactionSet(shown),
+                    keyboard: keyboard,
+                    assets: assets,
+                    flat: flat,
+                    packs: packs,
+                    search: search,
+                    chosen: effective.own.toSet(),
+                    resultOf: (reaction) => ReactionTap.of(
+                      effective: effective,
+                      trigger: ReactionTrigger.pick,
+                      reaction: reaction,
+                      mode: flat
+                          ? ReactionsMode.list(shown)
+                          : const ReactionsMode.all(),
+                      customAvailable: customAvailable,
+                    ),
+                    onDenied: onDenied,
                   ),
-                  onDenied: onDenied,
                 ),
               ),
             ).then((result) => onResult?.call(result)),

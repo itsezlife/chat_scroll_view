@@ -78,6 +78,9 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
   /// The full picker, while it shows.
   ChatMessageMenuPicker? _picker;
 
+  /// How much a pull has the strip grown over what is under it.
+  final ValueNotifier<double> _stripGrown = ValueNotifier(0);
+
   /// Runs while the menu stays after a reaction was chosen.
   Timer? _$stay;
 
@@ -115,6 +118,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     _$stay?.cancel();
     _scrim?.dispose();
     _picker?.dispose();
+    _stripGrown.dispose();
     _pages.dispose();
     super.dispose();
   }
@@ -139,6 +143,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
       : _stripLayout.height + _stripLayout.gap;
 
   ChatMessageMenuStripLayout get _stripLayout =>
+      widget.config.stripLayout ??
       ChatMessageMenuStripLayout.of(widget.config.presentation);
 
   void _measureMenu() {
@@ -291,6 +296,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
       safePadding: config.safePadding,
       presentation: config.presentation,
       hasReactions: config.reactions.isNotEmpty,
+      stripLayout: _stripLayout,
     );
     final expands = config.pickerBuilder != null;
     final stripLayout = expands ? _stripLayout.expanding : _stripLayout;
@@ -301,26 +307,29 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
       reactions: config.reactions,
       onSelectItem: (id) => _close(ChatMessageMenuResult.item(id)),
       onSelectReaction: _onReaction,
-      actionList: ChatMessageMenuActionList(
-        items: config.items,
-        onSelect: (id) => _close(ChatMessageMenuResult.item(id)),
-        itemBuilder: config.itemBuilder,
-        surfaceBuilder: config.surfaceBuilder,
-        pages: _pages,
-        // Whatever else the menu shows keeps its room.
-        maxPageHeight: math.max(0, _roomOf(config).height - _besidesCard),
-        // A popup's card is as wide as the desktop pointer menu allows.
-        minWidth: switch (config.presentation) {
-          ChatMessageMenuPresentation.sheet =>
-            ChatMessageMenuCard.defaultMinWidth,
-          ChatMessageMenuPresentation.popup =>
-            ChatMessageMenuCard.popupMinWidth,
-        },
-        maxWidth: switch (config.presentation) {
-          ChatMessageMenuPresentation.sheet => double.infinity,
-          ChatMessageMenuPresentation.popup =>
-            ChatMessageMenuCard.popupMaxWidth,
-        },
+      actionList: _UnderStrip(
+        grown: _stripGrown,
+        child: ChatMessageMenuActionList(
+          items: config.items,
+          onSelect: (id) => _close(ChatMessageMenuResult.item(id)),
+          itemBuilder: config.itemBuilder,
+          surfaceBuilder: config.surfaceBuilder,
+          pages: _pages,
+          // Whatever else the menu shows keeps its room.
+          maxPageHeight: math.max(0, _roomOf(config).height - _besidesCard),
+          // A popup's card is as wide as the desktop pointer menu allows.
+          minWidth: switch (config.presentation) {
+            ChatMessageMenuPresentation.sheet =>
+              ChatMessageMenuCard.defaultMinWidth,
+            ChatMessageMenuPresentation.popup =>
+              ChatMessageMenuCard.popupMinWidth,
+          },
+          maxWidth: switch (config.presentation) {
+            ChatMessageMenuPresentation.sheet => double.infinity,
+            ChatMessageMenuPresentation.popup =>
+              ChatMessageMenuCard.popupMaxWidth,
+          },
+        ),
       ),
       reactionStrip: config.reactions.isEmpty
           ? const SizedBox.shrink()
@@ -336,6 +345,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
                 chosen: config.chosenReactions,
                 expandBuilder: config.expandBuilder,
                 onExpand: expands ? _onExpand : null,
+                grown: _stripGrown,
               ),
             ),
     );
@@ -504,5 +514,21 @@ class _UnderPage extends StatelessWidget {
       ignoring: hidden || pages.shown != null,
       child: ExcludeSemantics(excluding: pages.shown != null, child: child),
     ),
+  );
+}
+
+/// What is under the strip, moved down by as much as a pull has it grown.
+class _UnderStrip extends StatelessWidget {
+  const _UnderStrip({required this.grown, required this.child});
+
+  final ValueNotifier<double> grown;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ValueListenableBuilder(
+    valueListenable: grown,
+    child: child,
+    builder: (context, grown, child) =>
+        Transform.translate(offset: Offset(0, grown), child: child),
   );
 }

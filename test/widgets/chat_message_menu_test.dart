@@ -282,7 +282,7 @@ void main() {
       final reactions = tester.getRect(find.byType(ChatMessageMenuReactions));
       final actions = tester.getRect(find.byType(ChatMessageMenuActionList));
       expect(reactions.width, lessThan(actions.width));
-      expect(reactions.right - actions.right, 48);
+      expect(reactions.right - actions.right, 40);
       expect(reactions.height, 48);
       expect(
         tester.getCenter(find.text('❤️')).dx,
@@ -306,7 +306,9 @@ void main() {
     final reactions = tester.getRect(find.byType(ChatMessageMenuReactions));
     final actions = tester.getRect(find.byType(ChatMessageMenuActionList));
     expect(actions.left - reactions.left, 24);
-    expect(reactions.right - actions.right, 48);
+    // The strip makes the menu wide: the card keeps its own 200.
+    expect(reactions.width, 280);
+    expect(actions.width, 200);
   });
 
   testWidgets('hole tap dismisses with null', (tester) async {

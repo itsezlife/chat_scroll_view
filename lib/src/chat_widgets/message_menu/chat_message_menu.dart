@@ -7,6 +7,7 @@ import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_picker.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_layout.dart';
 import 'package:content_model/content_model.dart' show Reaction;
 import 'package:flutter/material.dart';
 
@@ -24,6 +25,7 @@ export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_scrim.dart';
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_layout.dart';
+export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_pull.dart';
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_theme.dart';
 
 /// The message menu: one session over a message — reactions, actions,
@@ -82,6 +84,7 @@ abstract final class ChatMessageMenu {
   /// With a [pickerBuilder] the strip ends in the host's control
   /// ([expandBuilder], needed then) that opens the full picker over the menu; what is chosen there is this
   /// session's result. [chosenReactions] are the user's own of the message.
+  /// [stripLayout] are the strip's measures, the presentation's own when null.
   /// [rootBuilder] lays the host's own layer (its feedback, say) around all
   /// of the session, the picker too.
   static Future<ChatMessageMenuResult?> show({
@@ -106,6 +109,7 @@ abstract final class ChatMessageMenu {
     Set<Reaction> chosenReactions = const <Reaction>{},
     ChatMessageMenuExpandBuilder? expandBuilder,
     ChatMessageMenuPickerBuilder? pickerBuilder,
+    ChatMessageMenuStripLayout? stripLayout,
     Widget Function(BuildContext context, Widget session)? rootBuilder,
   }) async {
     final media = MediaQuery.of(context);
@@ -136,6 +140,7 @@ abstract final class ChatMessageMenu {
       chosenReactions: chosenReactions,
       expandBuilder: expandBuilder,
       pickerBuilder: pickerBuilder,
+      stripLayout: stripLayout,
       rootBuilder: rootBuilder,
     );
 

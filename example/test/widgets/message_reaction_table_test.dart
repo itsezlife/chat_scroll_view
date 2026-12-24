@@ -13,7 +13,7 @@ import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
-import 'package:panel_catalog/panel_catalog.dart';
+import 'package:panel_shell/panel_shell.dart';
 
 import '../support/reaction_chat_rig.dart';
 
@@ -102,8 +102,8 @@ void main() {
           if (fromPicker) {
             await rig.openPicker();
             await tester.tapAt(
-              tester.getTopLeft(find.byType(PanelCatalogViewport)) +
-                  const Offset(23, 68),
+              tester.getBottomLeft(find.byType(PanelSearchField)) +
+                  const Offset(23, 18),
             );
           } else {
             await tester.tap(rig.slot(_set.first));

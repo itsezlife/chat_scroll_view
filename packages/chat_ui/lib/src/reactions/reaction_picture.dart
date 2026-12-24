@@ -38,6 +38,13 @@ class ReactionPicture extends StatelessWidget {
   static ContentKey contentOf(Reaction reaction, ReactionSet set) =>
       set.contentOf(reaction, ReactionRole.still) ?? reaction.key;
 
+  /// What draws [reaction] where it plays on under [set], a picker's cell:
+  /// its idle content, else what it appears with, else what it is at rest.
+  static ContentKey playingContentOf(Reaction reaction, ReactionSet set) =>
+      set.contentOf(reaction, ReactionRole.idle) ??
+      set.contentOf(reaction, ReactionRole.appear) ??
+      contentOf(reaction, set);
+
   @override
   Widget build(BuildContext context) => SizedBox.square(
     dimension: extent,

@@ -64,7 +64,8 @@ class MessageMenuReaction extends StatelessWidget {
     onTap: onSelect,
     child: ChromeInk(
       color: ChromeThemeScope.paletteOf(context).onSurface.withAlpha(0x14),
-      borderRadius: BorderRadius.circular(layout.slot.width / 2),
+      // On the picture, not on the taller slot.
+      circleRadius: layout.pressRadius,
       onTap: onSelect,
       child: SizedBox.fromSize(
         size: layout.slot,
@@ -105,14 +106,14 @@ class MessageMenuReactionExpand extends StatelessWidget {
       onTap: slot.onExpand,
       child: ChromeInk(
         color: palette.onSurface.withAlpha(0x14),
-        borderRadius: BorderRadius.circular(slot.layout.slot.width / 2),
+        circleRadius: slot.layout.controlPressRadius,
         onTap: slot.onExpand,
         child: slot.framed(
           color: palette.onSurface.withValues(alpha: discAlpha),
           icon: ChromeIcon(
             ChromeIconId.expand,
             size: 20,
-            color: slot.layout.hasControlDisc
+            color: slot.layout.controlDisc != null
                 ? palette.surface
                 : palette.onSurfaceMuted,
           ),

@@ -35,7 +35,7 @@ final class ChatMessageMenuPlacement {
   ///   [hasReactions]) ends [sheetPressGap] left of the press, kept
   ///   [sheetScreenInset] inside the screen and its safe insets. The card is
   ///   taken to sit in [menuSize] as the default column lays it out
-  ///   ([ChatMessageMenuStripLayout.cardInsets] beside it). Outgoing vs
+  ///   ([ChatMessageMenuStripLayout.cardInsets] of [stripLayout] beside it). Outgoing vs
   ///   incoming does not change X.
   /// - **Y:** start at tap Y; if the stack is taller than 240dp, shift up by
   ///   `240 - (height + 48)`; then clamp into the overlay.
@@ -49,7 +49,9 @@ final class ChatMessageMenuPlacement {
     ChatMessageMenuPresentation presentation =
         ChatMessageMenuPresentation.sheet,
     bool hasReactions = false,
+    ChatMessageMenuStripLayout? stripLayout,
   }) {
+    final strip = stripLayout ?? ChatMessageMenuStripLayout.of(presentation);
     final tap = tapGlobal ?? messageRect.center;
     final kb = keyboardHeight < 0 ? 0.0 : keyboardHeight;
     final bottomInset = kb > safePadding.bottom ? kb : safePadding.bottom;
@@ -60,11 +62,7 @@ final class ChatMessageMenuPlacement {
         tap: tap,
         size: menuSize,
         card: hasReactions
-            ? ChatMessageMenuStripLayout.popup.cardInsets.copyWith(
-                top:
-                    ChatMessageMenuStripLayout.popup.height +
-                    ChatMessageMenuStripLayout.popup.gap,
-              )
+            ? strip.cardInsets.copyWith(top: strip.height + strip.gap)
             : EdgeInsets.zero,
         bounds: Rect.fromLTRB(
           safePadding.left,
@@ -79,7 +77,7 @@ final class ChatMessageMenuPlacement {
       menuWidth: menuSize.width,
       screenWidth: screenSize.width,
       safePadding: safePadding,
-      hasReactions: hasReactions,
+      column: hasReactions ? strip.cardInsets : null,
     );
 
     final minY = safePadding.top + 24;
@@ -143,16 +141,13 @@ final class ChatMessageMenuPlacement {
     required double menuWidth,
     required double screenWidth,
     required EdgeInsets safePadding,
-    required bool hasReactions,
+    required EdgeInsets? column,
   }) {
     // The default column sets the card in the strip's overhangs only when
     // there is a strip.
-    final columnStart = hasReactions
-        ? ChatMessageMenuStripLayout.sheet.cardInsets.left
-        : 0.0;
-    final columnEnd = hasReactions
-        ? ChatMessageMenuStripLayout.sheet.cardInsets.right
-        : 0.0;
+    final hasReactions = column != null;
+    final columnStart = column?.left ?? 0;
+    final columnEnd = column?.right ?? 0;
     final cardWidth = math.max(0, menuWidth - columnStart - columnEnd);
     final cardStart = cardShadowInset + (hasReactions ? reactionsCardStart : 0);
     final cardEnd = cardShadowInset + (hasReactions ? reactionsCardEnd : 0);

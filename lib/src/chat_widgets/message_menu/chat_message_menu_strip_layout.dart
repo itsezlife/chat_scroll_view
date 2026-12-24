@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_pull.dart';
 import 'package:flutter/widgets.dart';
 
 /// The measures of the reaction strip above a message menu, and how it sits
@@ -10,18 +11,35 @@ import 'package:flutter/widgets.dart';
 /// | --- | --- | --- |
 /// | slot | 36 × 48 | 32 × 32 |
 /// | picture | 34 | 26 |
-/// | between slots | 2 | 0 |
+/// | press feedback, a circle of radius | 17 | 16 |
+/// | the control's | 14 | 16 |
+/// | before the first slot and after the last | 8, 0 beside a control | 7 |
+/// | between slots | 2, 0 beside a control | 0 |
 /// | height | 48 | 40 |
-/// | past the card, start / end | 24 / 48 | 21 / 39 |
-/// | above the card | 12 | 9 |
+/// | past the card, start / end | 24 / 40 | 21 / 39 |
+/// | above the card | 10 | 9 |
 /// | a slot under the pointer | as it is | grows to 1.24 |
-/// | the control on a strip that expands | on a disc | bare |
+/// | the control on a strip that expands | on a disc of 30 | bare |
 /// | slots | come in one after another | are there at once |
+///
+/// These are the defaults: a host gives its own to `ChatMessageMenu.show`.
 ///
 /// A strip that [expanding] is laid out for ends in the control that opens the
 /// full picker. A phone's then has slots without room between them.
 sealed class ChatMessageMenuStripLayout {
-  const ChatMessageMenuStripLayout._();
+  const ChatMessageMenuStripLayout._({
+    required this.slot,
+    required this.picture,
+    required this.padding,
+    required this.spacing,
+    required this.gap,
+    required this.cardInsets,
+    required this.chosenScale,
+    required this.hoverScale,
+    required this.pressRadius,
+    required this.controlPressRadius,
+    required this.controlDisc,
+  });
 
   /// The strip of a menu shown as [presentation].
   factory ChatMessageMenuStripLayout.of(
@@ -50,38 +68,52 @@ sealed class ChatMessageMenuStripLayout {
 
   /// The size of the picture of a reaction the user has set, as a part of its
   /// own: a phone marks it with a disc; 1 for no mark.
-  double get chosenScale;
+  final double chosenScale;
 
   /// Whether the strip takes the menu's width; otherwise it is as wide as its
   /// slots.
   bool get fillsMenu;
 
-  /// Whether the control sits on a disc, which grows as the strip is pulled.
-  bool get hasControlDisc;
+  /// The disc the control sits on, which grows as the strip is pulled; null
+  /// for a bare control.
+  final double? controlDisc;
 
   /// Whether the slots come in one after another.
   bool get hasSlotAppear;
 
+  /// How the strip is pulled open; null for one that is not.
+  ChatMessageMenuStripPull? get pull;
+
   /// A slot.
-  Size get slot;
+  final Size slot;
 
   /// The side of the picture in a slot.
-  double get picture;
+  final double picture;
 
   /// The room between the strip's edge and its slots.
-  EdgeInsets get padding;
+  final EdgeInsets padding;
 
   /// The room between two slots.
-  double get spacing;
+  final double spacing;
 
   /// The room between the strip and the action card under it.
-  double get gap;
+  final double gap;
 
   /// How far the strip may reach past the action card on each side.
-  EdgeInsets get cardInsets;
+  final EdgeInsets cardInsets;
+
+  /// The room the menu keeps before the strip.
+  double get leadRoom;
 
   /// The size of a slot under the pointer, as a part of its own.
-  double get hoverScale;
+  final double hoverScale;
+
+  /// The press feedback of a slot is a circle of this radius around its
+  /// picture.
+  final double pressRadius;
+
+  /// The press feedback of the control is a circle of this radius.
+  final double controlPressRadius;
 
   /// How long a slot takes to [hoverScale] and back.
   static const Duration hoverDuration = Duration(milliseconds: 200);
@@ -100,71 +132,136 @@ sealed class ChatMessageMenuStripLayout {
     width: picture * slot.width / this.slot.width,
     height: picture * slot.width / this.slot.width,
   );
+
+  /// How much further from the menu's start an action card [card] wide sits
+  /// than its [cardInsets] say, in a menu [menu] wide.
+  double cardShift({required double card, required double menu});
 }
 
 /// A phone's strip.
 final class ChatMessageMenuStripLayout$Sheet
     extends ChatMessageMenuStripLayout {
   /// The strip at the end of a phone's menu.
-  const ChatMessageMenuStripLayout$Sheet() : _expands = false, super._();
+  const ChatMessageMenuStripLayout$Sheet({
+    super.slot = const Size(36, 48),
+    super.picture = 34,
+    super.padding = const EdgeInsets.symmetric(horizontal: 8),
+    super.spacing = 2,
+    super.gap = 10,
+    super.cardInsets = const EdgeInsets.only(left: 24, right: 40),
+    super.chosenScale = 0.76,
+    super.pressRadius = 17,
+    super.controlPressRadius = 14,
+    super.controlDisc = 30,
+    this.pull = const ChatMessageMenuStripPull(),
+    this.mostShown = 7,
+    this.controlPadding = EdgeInsets.zero,
+    this.controlSpacing = 0,
+    this.controlLeadRoom = 44,
+    this.cardShiftPart = 0.25,
+    this.leastOverhang = 60,
+  }) : _expands = false,
+       super._(hoverScale: 1);
 
-  const ChatMessageMenuStripLayout$Sheet._expanding()
-    : _expands = true,
-      super._();
+  ChatMessageMenuStripLayout$Sheet._expanding(
+    ChatMessageMenuStripLayout$Sheet of,
+  ) : pull = of.pull,
+      mostShown = of.mostShown,
+      controlPadding = of.controlPadding,
+      controlSpacing = of.controlSpacing,
+      controlLeadRoom = of.controlLeadRoom,
+      cardShiftPart = of.cardShiftPart,
+      leastOverhang = of.leastOverhang,
+      _expands = true,
+      super._(
+        slot: of.slot,
+        picture: of.picture,
+        padding: of.controlPadding,
+        spacing: of.controlSpacing,
+        gap: of.gap,
+        cardInsets: of.cardInsets,
+        chosenScale: of.chosenScale,
+        hoverScale: of.hoverScale,
+        pressRadius: of.pressRadius,
+        controlPressRadius: of.controlPressRadius,
+        controlDisc: of.controlDisc,
+      );
 
   final bool _expands;
 
   @override
+  final ChatMessageMenuStripPull pull;
+
+  /// The most reactions beside the control.
+  final int mostShown;
+
+  /// [padding] of a strip that ends in the control.
+  final EdgeInsets controlPadding;
+
+  /// [spacing] of a strip that ends in the control.
+  final double controlSpacing;
+
+  /// [leadRoom] of a strip that ends in the control.
+  final double controlLeadRoom;
+
+  /// The part of the menu's room beside its card that is put before the card
+  /// under a strip that ends in the control.
+  final double cardShiftPart;
+
+  /// How far such a strip reaches past the card's end at the least; a card
+  /// that would leave less is not moved.
+  final double leastOverhang;
+
+  @override
   ChatMessageMenuStripLayout get expanding =>
-      const ChatMessageMenuStripLayout$Sheet._expanding();
+      _expands ? this : ChatMessageMenuStripLayout$Sheet._expanding(this);
 
   @override
   int shownBesideControl(int count, {required double width}) =>
-      math.min(count, ((width - 36) ~/ 34).clamp(1, 7));
-
-  @override
-  double get chosenScale => 0.76;
+      math.min(count, ((width - slot.width) ~/ picture).clamp(1, mostShown));
 
   @override
   bool get fillsMenu => false;
 
   @override
-  bool get hasControlDisc => true;
-
-  @override
   bool get hasSlotAppear => true;
 
   @override
-  Size get slot => const Size(36, 48);
+  double get leadRoom => _expands ? controlLeadRoom : 0;
 
   @override
-  double get picture => 34;
+  double cardShift({required double card, required double menu}) {
+    // Only where the strip, not the card, is what makes the menu wide.
+    if (!_expands || card + cardInsets.horizontal >= menu) return 0;
+    final shift = (menu + _boxEnd - card) * cardShiftPart;
+    final overhang = menu - cardInsets.left - shift - card;
+    return overhang < leastOverhang ? 0 : shift;
+  }
 
-  @override
-  EdgeInsets get padding => EdgeInsets.symmetric(horizontal: _expands ? 2 : 8);
-
-  @override
-  double get spacing => _expands ? 0 : 2;
-
-  @override
-  double get gap => 12;
-
-  @override
-  EdgeInsets get cardInsets => const EdgeInsets.only(left: 24, right: 48);
-
-  @override
-  double get hoverScale => 1;
+  // The menu's box ends this far past the strip.
+  static const double _boxEnd = 4;
 }
 
 /// A pointer menu's strip.
 final class ChatMessageMenuStripLayout$Popup
     extends ChatMessageMenuStripLayout {
   /// The strip over a pointer menu's card.
-  const ChatMessageMenuStripLayout$Popup() : super._();
+  const ChatMessageMenuStripLayout$Popup({
+    super.slot = const Size.square(32),
+    super.picture = 26,
+    super.padding = const EdgeInsets.symmetric(horizontal: 7, vertical: 4),
+    super.spacing = 0,
+    super.gap = 9,
+    super.cardInsets = const EdgeInsets.only(left: 21, right: 39),
+    super.hoverScale = 1.24,
+    super.pressRadius = 16,
+    super.controlPressRadius = 16,
+    this.shownAtRest = 7,
+  }) : super._(chosenScale: 1, controlDisc: null);
 
   /// The most slots the strip asks room for; the rest are scrolled to, or in
   /// the picker.
-  int get shownAtRest => 7;
+  final int shownAtRest;
 
   @override
   ChatMessageMenuStripLayout get expanding => this;
@@ -176,36 +273,17 @@ final class ChatMessageMenuStripLayout$Popup
   );
 
   @override
-  double get chosenScale => 1;
-
-  @override
   bool get fillsMenu => true;
-
-  @override
-  bool get hasControlDisc => false;
 
   @override
   bool get hasSlotAppear => false;
 
   @override
-  Size get slot => const Size.square(32);
+  ChatMessageMenuStripPull? get pull => null;
 
   @override
-  double get picture => 26;
+  double get leadRoom => 0;
 
   @override
-  EdgeInsets get padding =>
-      const EdgeInsets.symmetric(horizontal: 7, vertical: 4);
-
-  @override
-  double get spacing => 0;
-
-  @override
-  double get gap => 9;
-
-  @override
-  EdgeInsets get cardInsets => const EdgeInsets.only(left: 21, right: 39);
-
-  @override
-  double get hoverScale => 1.24;
+  double cardShift({required double card, required double menu}) => 0;
 }

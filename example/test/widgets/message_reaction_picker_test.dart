@@ -154,7 +154,7 @@ void main() {
     await rig.openPicker();
     final grid = tester.getRect(find.byType(PanelCatalogViewport));
     // The tenth of the set: the second cell of the second row.
-    final at = grid.topLeft + const Offset(5 + 36.25 * 1.5, 50 + 18 + 36);
+    final at = grid.topLeft + const Offset(5 + 36.25 * 1.5, 90 + 18 + 36);
     await tester.tapAt(at);
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 60));
@@ -270,7 +270,7 @@ void main() {
       expect(leaf.mark, CatalogLeafMark.locked);
       // The packs' one row ends at the padding of the grid's end.
       final grid = tester.getRect(viewport);
-      await tester.tapAt(grid.bottomLeft + const Offset(23, -8 - 18));
+      await tester.tapAt(grid.bottomLeft + const Offset(23, -38 - 18));
       await tester.pump(const Duration(milliseconds: 400));
       expect(
         rig.toldOnPicker(ReactionDenial.customUnavailable),
@@ -300,7 +300,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(rig.sections.last.leaves.single.mark, CatalogLeafMark.none);
       final grid = tester.getRect(viewport);
-      await tester.tapAt(grid.bottomLeft + const Offset(23, -8 - 18));
+      await tester.tapAt(grid.bottomLeft + const Offset(23, -38 - 18));
       await tester.pumpAndSettle();
       await rig.heard();
       expect(rig.told(ReactionDenial.customUnavailable), findsNothing);

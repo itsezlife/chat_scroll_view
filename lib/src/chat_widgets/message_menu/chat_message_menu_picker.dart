@@ -10,18 +10,38 @@ import 'package:flutter/widgets.dart';
 typedef ChatMessageMenuPickerBuilder =
     Widget Function(BuildContext context, ChatMessageMenuPicker picker);
 
-/// Where a strip and its slots are on the screen as it expands.
+/// Where a strip and what is in it are on the screen as it expands.
+///
+/// A strip that is pulled open says where the pull has them, the next
+/// reaction that came out among the [slots]; [atRest] says where they are
+/// once it is let back.
 @immutable
 final class ChatMessageMenuStripSlots {
-  /// A [strip] and its [slots].
-  const ChatMessageMenuStripSlots({required this.strip, required this.slots});
+  /// A [strip], its [slots] and its [control].
+  const ChatMessageMenuStripSlots({
+    required this.strip,
+    required this.slots,
+    this.control,
+    ChatMessageMenuStripSlots? atRest,
+  }) : _atRest = atRest;
 
   /// The strip.
   final Rect strip;
 
   /// Each shown reaction's slot, in the strip's order.
   final Map<Reaction, Rect> slots;
+
+  /// The control the strip ends in.
+  final ChatMessageMenuStripControl? control;
+
+  /// The strip as it is without a pull: where a picker goes back to.
+  ChatMessageMenuStripSlots get atRest => _atRest ?? this;
+  final ChatMessageMenuStripSlots? _atRest;
 }
+
+/// The control of a strip that expanded: its slot, and its picture as it was
+/// left, which takes no press.
+typedef ChatMessageMenuStripControl = ({Rect slot, WidgetBuilder picture});
 
 /// Where a [ChatMessageMenuPicker] is in its life.
 ///

@@ -42,7 +42,7 @@ enum CatalogLeafMark {
   away;
 
   /// The size of a [chosen] cell's content, as a part of its own.
-  static const double chosenScale = 0.95;
+  static const double chosenScale = 0.84;
 
   /// The corners of the box behind a [chosen] cell.
   static const double chosenRadius = 4;
