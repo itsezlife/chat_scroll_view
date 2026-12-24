@@ -35,6 +35,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_editabi
 import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
 import 'package:content_model/content_model.dart' as content;
 import 'package:content_model/content_model.dart' hide RichText;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -385,6 +386,24 @@ final class _Rig {
     await rest();
     surface.accept();
     await rest();
+  }
+
+  /// Finishes the edit as the platform saves it: with Done, and on a desktop
+  /// with Save in the box Done goes on to.
+  Future<void> save() async {
+    surface.done();
+    if (defaultTargetPlatform == TargetPlatform.macOS) {
+      await until(() => find.byType(ConfirmBoxView).evaluate().isNotEmpty);
+      await rest();
+      expect(edits, 0, reason: 'the box saves, not Done');
+      await tester.tap(find.byKey(const ValueKey('attach-send')));
+    }
+    await until(() => !media.isBusy);
+    // The box prepares what it shows, and a test has no native side for it.
+    expect(
+      '${tester.takeException() ?? 'no native side'}',
+      contains('no native side'),
+    );
   }
 
   Finder get newButton => find.bySemanticsLabel(_strings.sendAsNew);
@@ -759,8 +778,7 @@ void main() {
       await rig.editorOpen();
       expect(rig.input.set.composer.hasFocus, isFalse);
       await rig.draw();
-      rig.surface.done();
-      await rig.until(() => !rig.media.isBusy);
+      await rig.save();
 
       expect(rig.edits, 1);
       expect(rig.row().content, 'edited caption');
@@ -994,8 +1012,7 @@ void main() {
       );
       expect(rig.source.newestKnownId, _history);
 
-      rig.surface.done();
-      await rig.until(() => !rig.media.isBusy);
+      await rig.save();
       expect(rig.edits, 1);
       expect(rig.source.newestKnownId, _history);
       handle.dispose();
