@@ -280,13 +280,14 @@ final class ChatMediaEdit {
   /// it. Saved with the text.
   void toggleSpoiler() {
     final subject = _subject;
-    if (_isBusy || subject == null || !(_offer.value?.hides ?? false)) return;
-    final item = subject.item!;
-    final spoiler = !_isHidden(subject);
-    _hiding = spoiler == item.spoiler
-        ? null
-        : (message: subject.message.id, item: item.id, spoiler: spoiler);
-    _refresh();
+    if (_isBusy || !(_offer.value?.hides ?? false)) return;
+    if (subject case _Subject(:final item?)) {
+      final spoiler = !_isHidden(subject);
+      _hiding = spoiler == item.spoiler
+          ? null
+          : (message: subject.message.id, item: item.id, spoiler: spoiler);
+      _refresh();
+    }
   }
 
   /// The spoilers the edit of the message [id] changes, by item; none leaves
@@ -568,12 +569,12 @@ final class ChatMediaEdit {
     // Before the lease: an edit applied while it is asked for would take the
     // file.
     final letFilesGo = chat.holdFiles();
-    _HeldFile? file;
+    _HeldFile? held;
     var isMade = false;
     // Only an edit's job reads the held file; a new message has its own.
     var isRead = false;
     try {
-      file = await _fileHeldOf(media);
+      final file = held = await _fileHeldOf(media);
       if (!context.mounted) return false;
       final allowed = _mediaEdit(
         subject,
@@ -586,17 +587,17 @@ final class ChatMediaEdit {
             null => const DenialReason.notEditable(EditObstacle.notDownloaded),
             _ => null,
           };
-      if (reason != null) {
+      if (reason != null || file == null) {
         if (file == null) {
           transfers()?.download(media.descriptor.key.mediaKey);
         }
-        _deny(_actionOf(reason, kind), reason, consumer);
+        if (reason != null) _deny(_actionOf(reason, kind), reason, consumer);
         return false;
       }
       final item = await _attachItemOf(
         media,
         kind,
-        file!,
+        file,
         spoiler: _isHidden(subject),
       );
       if (!context.mounted) return false;
@@ -632,7 +633,7 @@ final class ChatMediaEdit {
             isMade = await _sendNew(
               subject,
               result,
-              file: file!,
+              file: file,
               caption: caption,
               consumer: consumer,
             );
@@ -664,7 +665,7 @@ final class ChatMediaEdit {
       return isMade;
     } finally {
       letFilesGo();
-      if (file?.release case final release?) {
+      if (held?.release case final release?) {
         isRead
             ? chat.releaseWhenSettled(release, edited: subject.message.id)
             : release();

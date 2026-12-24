@@ -83,11 +83,11 @@ class _ChatDroppedFilesReceiverState extends State<ChatDroppedFilesReceiver> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      _files = context
+      final files = _files = context
           .getInheritedWidgetOfExactType<ChatDroppedFilesScope>()
           ?.files;
-      if (_files == null) return;
-      _files!.addListener(_take);
+      if (files == null) return;
+      files.addListener(_take);
       _opening = ModalRoute.of(context)?.animation
         ?..addStatusListener(_onOpening);
       _take();
@@ -97,8 +97,10 @@ class _ChatDroppedFilesReceiverState extends State<ChatDroppedFilesReceiver> {
   void _onOpening(AnimationStatus _) => _take();
 
   void _take() {
-    if (!mounted || !(_opening?.isCompleted ?? true)) return;
-    final (:files, :refusals) = _files!.take();
+    final dropped = _files;
+    if (!mounted || dropped == null) return;
+    if (!(_opening?.isCompleted ?? true)) return;
+    final (:files, :refusals) = dropped.take();
     refusals.forEach(widget.onRefused);
     if (files.isNotEmpty) widget.onFiles(context, files);
   }

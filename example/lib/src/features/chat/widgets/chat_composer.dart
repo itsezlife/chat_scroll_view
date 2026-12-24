@@ -308,12 +308,15 @@ class _ChatComposerState extends State<ChatComposer> {
           onReplaceMedia: () => unawaited(widget.mediaEdit?.replace(context)),
           onOpenMessage: widget.onOpenMessage,
           onEditMenu: (at) => unawaited(_openEditMenu(at)),
-          editPicture: (item, {required label, onEdit}) => ChatEditPicture.of(
-            item,
-            side: _editBar!.preview,
-            label: label,
-            onEdit: onEdit,
-          ),
+          editPicture: (item, {required label, onEdit}) => switch (_editBar) {
+            final bar? => ChatEditPicture.of(
+              item,
+              side: bar.preview,
+              label: label,
+              onEdit: onEdit,
+            ),
+            null => null,
+          },
           editBar: _editBar,
           suggestions: ChatSuggestions.header(
             composer.query.value,

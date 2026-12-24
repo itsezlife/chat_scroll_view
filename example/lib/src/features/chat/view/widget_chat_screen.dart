@@ -2319,7 +2319,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onFiles: (context, files) =>
               unawaited(_onDrop(context, files, asFiles: null)),
           onRefused: _onDropRefused,
-          child: child!,
+          child: child ?? const SizedBox.shrink(),
         ),
       ),
       child: chat,

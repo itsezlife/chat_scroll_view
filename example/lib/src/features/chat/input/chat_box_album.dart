@@ -1,9 +1,8 @@
 import 'dart:math' as math;
 
 import 'package:attach_sheet/attach_sheet.dart';
-import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_spoiler_dust.dart';
 import 'package:content_model/content_model.dart';
-import 'package:flutter/scheduler.dart';
 import 'package:flutter/widgets.dart';
 import 'package:message_media/message_media.dart';
 
@@ -31,7 +30,7 @@ abstract final class ChatBoxAlbum {
         _ => null,
       },
       spoiler: (context, item) =>
-          _Particles(look: look, seed: item.id.hashCode),
+          ChatSpoilerDust(look: look, seed: item.id.hashCode),
     );
   }
 
@@ -70,47 +69,4 @@ abstract final class ChatBoxAlbum {
       height: arranged.size.height,
     );
   }
-}
-
-class _Particles extends StatefulWidget {
-  const _Particles({required this.look, required this.seed});
-
-  final MediaSpoilerLook look;
-  final int seed;
-
-  @override
-  State<_Particles> createState() => _ParticlesState();
-}
-
-class _ParticlesState extends State<_Particles>
-    with SingleTickerProviderStateMixin {
-  final ValueNotifier<Duration> _time = ValueNotifier(Duration.zero);
-  late final Ticker _ticker = createTicker((elapsed) => _time.value = elapsed);
-
-  @override
-  void didChangeDependencies() {
-    super.didChangeDependencies();
-    final isStill = ChromeMotionScope.of(context).speed.isInstant;
-    if (isStill) {
-      _ticker.stop();
-    } else if (!_ticker.isActive) {
-      _ticker.start().ignore();
-    }
-  }
-
-  @override
-  void dispose() {
-    _ticker.dispose();
-    _time.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => RepaintBoundary(
-    child: MediaSpoilerParticles(
-      look: widget.look,
-      seed: widget.seed,
-      elapsed: _time,
-    ),
-  );
 }

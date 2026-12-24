@@ -993,12 +993,16 @@ class _ChatListViewState extends State<ChatListView>
   // The chat whose row is at [global], as the rows are once they have slid to
   // their places.
   CachedChatId? _chatAt(Offset global) {
-    final list = _listKey.currentContext?.findRenderObject();
-    if (list is! RenderBox || !list.hasSize || !_scroll.hasClients) return null;
-    final at = list.globalToLocal(global);
-    if (!widget.padding.deflateRect(Offset.zero & list.size).contains(at)) {
-      return null;
-    }
+    final under = switch (_listKey.currentContext?.findRenderObject()) {
+      final RenderBox list when list.hasSize && _scroll.hasClients => (
+        at: list.globalToLocal(global),
+        list: Offset.zero & list.size,
+      ),
+      _ => null,
+    };
+    if (under == null) return null;
+    final (:at, :list) = under;
+    if (!widget.padding.deflateRect(list).contains(at)) return null;
     final index = (at.dy - widget.padding.top + _scroll.offset) ~/ _extent;
     return switch (_keys.elementAtOrNull(index)) {
       final CachedChatId chat => chat,

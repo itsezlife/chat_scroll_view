@@ -22,6 +22,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/dependencies
 import 'package:chat_scroll_view_example/src/features/chat/input/box_emoji_popup.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
+import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' as content;
 import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
@@ -35,6 +36,7 @@ import 'package:mpx_library/testing.dart' show FakeDropSource;
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource$Prepare;
 import 'package:mpx_ui/mpx_ui.dart';
 import 'package:panel_pages/panel_pages.dart' show EmojiPage;
+import 'package:panel_presentation/panel_presentation.dart';
 
 import '../../../support/editor_forms.dart';
 import '../../../support/test_dependencies.dart';
@@ -586,6 +588,7 @@ void main() {
       await app.rest();
       expect(box.popup!.isOpen.value, isTrue);
       expect(find.byType(EmojiPage), findsOneWidget);
+      expectChromeText(tester, within: find.byType(PanelPresentationView));
       (box.popup! as BoxEmojiPopup).shell
           .hostFor('emoji')
           .pick(
