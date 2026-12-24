@@ -708,6 +708,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         documentStyle: _documentStyle,
         media: _media,
         kind: _modelKind,
+        peerName: widget.title,
       );
     }
     // The chat's stickers and GIFs composite as texture layers: the pool is

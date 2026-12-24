@@ -12,6 +12,11 @@
   of a choice is dropped, whichever slot it lands on.
 - **ADDED**: `ChatMessageLastLine`: a render box in a message's content that
   says where its last line ends, for the meta to pack after.
+- **ADDED**: the rules of a message's reaction chips, without widgets:
+  `ReactionChipForm` (a count, or the pictures of who reacted, by the chat's
+  kind), `ReactionChipLayout` (each chip's place, the lines, the time) and
+  `ReactionChipPolicy` (`$Mobile`, `$Desktop`; the web by width and input
+  class).
 - **ADDED**: `CachedChatHistory.applyUpdates` refetches the loaded rows of
   `SyncChatChanges.reacted` from the cache.
 

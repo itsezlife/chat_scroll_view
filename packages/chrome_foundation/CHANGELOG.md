@@ -8,9 +8,12 @@ package is pre-1.0.
 
 ### Added (reaction chips)
 
-- `ReactionChipTokens`, `ReactionChipColors`: the colours of the chips under
-  a message (incoming, outgoing, outside a bubble; plain and chosen).
-  Provisional: read with `fromPalette`, not a group of the theme yet.
+- `ReactionChipTokens`: the colours of the chips under a message, a group of
+  the theme (`ChromeThemeScope.reactionChipOf`). A family for phones and one
+  for desktops, each by whose message it is and whether the chips are outside
+  its bubble; plain and chosen.
+- `SemanticsStrings.reactionChip` (required): a chip's label, from the emoji
+  (null for a custom one), the count and whether it is the user's own.
 
 ### Changed (archive pull)
 

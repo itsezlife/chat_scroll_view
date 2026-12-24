@@ -37,10 +37,11 @@ void main() {
 
   Rect pill(WidgetTester t) => t.getRect(find.byType(EmojiMetaPill));
   Rect header(WidgetTester t) => t.getRect(find.byType(EmojiHeaderPanel));
+  // From left to right, whichever way the row runs.
   List<Rect> chips(WidgetTester t) => [
     for (final ReactionCount(:reaction) in emojiMenuReactions.counts)
       t.getRect(find.byKey(ReactionChips.chipKey(reaction))),
-  ];
+  ]..sort((a, b) => a.left.compareTo(b.left));
 
   // Black at 0.2 on a dark scheme, as Android's `dimBehindView(true)`.
   const dim = Color.fromRGBO(0, 0, 0, 0.2);

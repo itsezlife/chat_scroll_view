@@ -68,6 +68,8 @@ import 'presence/presence_strings_wording_test.dart'
     as presence_presence_strings_wording_test;
 import 'presence/send_action_indicator_test.dart'
     as presence_send_action_indicator_test;
+import 'reactions/reaction_chips_golden_test.dart'
+    as reactions_reaction_chips_golden_test;
 import 'reactions/reaction_chips_test.dart' as reactions_reaction_chips_test;
 
 void main() {
@@ -182,6 +184,10 @@ void main() {
   group(
     'presence_send_action_indicator_test',
     presence_send_action_indicator_test.main,
+  );
+  group(
+    'reactions_reaction_chips_golden_test',
+    reactions_reaction_chips_golden_test.main,
   );
   group('reactions_reaction_chips_test', reactions_reaction_chips_test.main);
 }

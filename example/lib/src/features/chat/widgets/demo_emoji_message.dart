@@ -8,10 +8,9 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_surface_parts.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/gif_badge.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_reactions.dart';
-import 'package:chat_ui/chat_ui.dart'
-    show ReactionChipPlace, ReactionChipsGeometry;
+import 'package:chat_ui/chat_ui.dart' show ReactionChipsGeometry;
 import 'package:content_model/content_model.dart'
-    show EmojiOnly, MessageReactions, ReactionChipOrder, ReactionCount;
+    show EmojiOnly, MessageReactions, Reaction;
 import 'package:flutter/material.dart';
 
 /// What desktop recolours the glyphs of a selected emoji-only message with
@@ -126,20 +125,7 @@ class DemoEmojiMessage extends StatefulWidget {
 class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
   /// The reactions in the order drawn, as the chips row orders them: the
   /// chrome is placed before the row is built.
-  late List<ReactionCount> _counts = _ordered(const []);
-
-  List<ReactionCount> _ordered(List<ReactionCount> drawn) =>
-      ReactionChipOrder.of(
-        widget.reactions ?? MessageReactions.none,
-        kind: widget.host.kind,
-        lastDrawn: [for (final count in drawn) count.reaction],
-      );
-
-  @override
-  void didUpdateWidget(DemoEmojiMessage oldWidget) {
-    super.didUpdateWidget(oldWidget);
-    if (oldWidget.reactions != widget.reactions) _counts = _ordered(_counts);
-  }
+  List<Reaction> _drawn = const [];
 
   /// A primary mouse click on the pill, which the pill's tap barrier keeps from
   /// the viewport: on desktop, a click on the date: select the
@@ -241,9 +227,18 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
                     : besideLimit.clamp(40, double.infinity),
                 direction: direction,
               );
-        final chips = _counts.isEmpty
-            ? null
-            : ReactionChipsGeometry.of(context, _counts, maxWidth: rowWidth);
+        final chips = switch (widget.reactions) {
+          final reactions? when !reactions.isEmpty => ReactionChipsGeometry.of(
+            context,
+            reactions,
+            kind: widget.host.kind,
+            message: ReactionMessageKind.emojiOnly,
+            maxWidth: rowWidth,
+            lastDrawn: _drawn,
+          ),
+          _ => null,
+        };
+        _drawn = chips?.drawn ?? const [];
 
         var layout = chrome.layout(
           EmojiChromeInput(
@@ -389,7 +384,8 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
                     child: DemoReactionChips(
                       messageId: widget.messageId,
                       reactions: widget.reactions ?? MessageReactions.none,
-                      place: ReactionChipPlace.outside,
+                      message: ReactionMessageKind.emojiOnly,
+                      own: widget.isOutgoing,
                       host: widget.host,
                       outbox: widget.outbox,
                       selection: widget.selection,

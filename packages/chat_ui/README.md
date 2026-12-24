@@ -112,12 +112,21 @@ itself.
 
 | The host | The row |
 | --- | --- |
-| Gives the effective reactions, the `ReactionSet`, the chat's kind and the row's place (`ReactionChipPlace`: in another user's bubble, in the user's own, outside a bubble) | Orders the chips, draws a picture and a count each, wraps, colours the user's own |
+| Gives the effective reactions, the `ReactionSet`, the chat's kind, what the message is (`ReactionMessageKind`) and whether it is the user's | Orders the chips, chooses a count or people's pictures, wraps, colours by the theme's `ReactionChipTokens` |
+| Draws a person (`personBuilder`) | Asks for one per picture, at the size the platform draws |
 | Runs `ReactionTap` on a press and puts the set in its action log | Reports every press, unguarded, and a long press with the chip's rectangle |
 | Passes no `onPressed` while messages are being selected | Leaves the press to the message |
+| Wraps the text and the row in `ReactionsBelow` | Keeps the platform's distance; the text stays mounted |
+| Puts the row last in the message's content (`ChatMessageBody`), or gives it the `time` | Says where its last line ends, or places the time itself |
 | Places a row outside a bubble with `ReactionChipsGeometry` | Has the same size and chip rectangles |
-| Puts the row last in the message's content (`ChatMessageBody`) | Says where its last line ends, for the time to pack after |
 | Draws a reaction elsewhere (the menu's strip) with `ReactionPicture` | |
+
+The rules themselves (`ReactionChipForm`, `ReactionChipLayout`,
+`ReactionChipPolicy`) have no widgets and are in `chat_scroll_view`.
+`ReactionChipsGeometry.policyOf` picks the platform's: a phone's or a
+desktop's; on the web, by the window's width and input classes.
+`ReactionChipPolicy.inBubble` says whether a kind of message has its chips in
+the bubble.
 
 ## Opening a page with its content
 

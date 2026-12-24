@@ -9,6 +9,7 @@
 library;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_emoji_message.dart';
@@ -86,7 +87,7 @@ void main() {
       MaterialApp(
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.light(),
-          child: child!,
+          child: ChromeStringsScope(strings: demoChromeStrings, child: child!),
         ),
         home: Directionality(
           textDirection: direction,

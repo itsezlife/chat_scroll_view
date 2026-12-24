@@ -82,8 +82,10 @@ class DemoReactionChips extends StatelessWidget {
   const DemoReactionChips({
     required this.messageId,
     required this.reactions,
-    required this.place,
+    required this.message,
+    required this.own,
     required this.host,
+    this.time,
     this.outbox,
     this.selection,
     super.key,
@@ -95,8 +97,14 @@ class DemoReactionChips extends StatelessWidget {
   /// What it shows.
   final MessageReactions reactions;
 
-  /// Where the row is.
-  final ReactionChipPlace place;
+  /// What the message is.
+  final ReactionMessageKind message;
+
+  /// Whether it is the user's.
+  final bool own;
+
+  /// The message's time, when the row places it.
+  final Widget? time;
 
   /// The chat screen's seams: the reaction set and the chat's kind.
   final ChatBodyHost host;
@@ -116,11 +124,35 @@ class DemoReactionChips extends StatelessWidget {
     null => _chips(pressed: true),
   };
 
+  Widget _person(BuildContext context, ReactionChipPerson person, double size) {
+    final (id, title) = switch (person) {
+      ReactionChipPerson$Me() => ('me', host.ownName),
+      ReactionChipPerson$Peer() => ('peer', host.peerName),
+      // The chat's rows name their senders, not their ids: a letter of its
+      // own tells one member from another.
+      ReactionChipPerson$Member(:final user) => (
+        '$user',
+        String.fromCharCode(0x41 + user.value % 26),
+      ),
+    };
+    return ChatAvatar(
+      chat: id,
+      title: title,
+      size: size,
+      textSize: size * 0.45,
+      saved: false,
+      picture: false,
+    );
+  }
+
   Widget _chips({required bool pressed}) => ReactionChips(
     reactions: reactions,
     set: host.reactionSet,
     kind: host.kind,
-    place: place,
+    message: message,
+    own: own,
+    personBuilder: _person,
+    time: time,
     onPressed: switch (outbox) {
       final outbox? when pressed => (reaction) => outbox.reactions.react(
         messageId,

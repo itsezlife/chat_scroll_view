@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_status_mo
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_error_badge.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
+import 'package:chat_ui/chat_ui.dart' show ReactionChipsGeometry;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
 import 'package:content_model/markdown.dart' show RichTextMarkdown;
@@ -56,7 +57,7 @@ class DemoMediaBubble extends StatefulWidget {
     this.delivery,
     this.onRetry,
     this.errorBadge = const DemoErrorBadgeStyle.android(),
-    this.reactions,
+    this.reactionsBuilder,
     super.key,
   });
 
@@ -122,9 +123,13 @@ class DemoMediaBubble extends StatefulWidget {
   /// non-text body with it.
   final ChatSelectionController? selection;
 
-  /// The message's reaction chips, under everything else in the bubble,
-  /// beside the time; null for none.
-  final Widget? reactions;
+  /// Builds the message's reaction chips, for what the message is and with
+  /// the time that goes after them; null for none.
+  ///
+  /// They are under everything else in the bubble, or, for media without a
+  /// caption where the platform says so, under the bubble.
+  final Widget Function(ReactionMessageKind kind, Widget? time)?
+  reactionsBuilder;
 
   /// The narrowest the line of the chips and the time is laid out.
   static const double _minReactionsWidth = 160;
@@ -272,11 +277,21 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
           ? constraints.maxWidth
           : screen.width;
       final invertMedia = LinkPreviewWire.readInvertMedia(widget.payload);
+      final chipPolicy = ReactionChipsGeometry.policyOf(context);
+      // A link preview's card is under a text; media without words is alone.
+      final kind = switch ((widget.items.isEmpty, widget.caption)) {
+        (true, _) => ReactionMessageKind.text,
+        (false, _?) => ReactionMessageKind.caption,
+        (false, null) => ReactionMessageKind.media,
+      };
+      final inBubble = chipPolicy.inBubble(kind);
+      final reactions = widget.reactionsBuilder;
+      final reactionsInside = inBubble ? reactions : null;
       final composition = MediaBubbleComposition(
         invertMedia: invertMedia,
         hasCaption: widget.caption != null,
         hasHeader: widget.header != null,
-        reactionsBelow: widget.reactions != null,
+        reactionsBelow: reactionsInside != null,
       );
       final correlation = ChatCorrelation(
         chatId: widget.host.chatId,
@@ -370,8 +385,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         badgeSize: errorBadge.size,
       );
       final caption = switch ((widget.caption, placement)) {
-        (final caption?, MediaBubbleTime.inText)
-            when widget.reactions == null =>
+        (final caption?, MediaBubbleTime.inText) when reactionsInside == null =>
           Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -475,31 +489,34 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
               PositionedDirectional(end: 10, bottom: 8, child: meta),
             ],
           ),
-          _ when widget.reactions != null => Column(
+          _ => Column(
             mainAxisSize: MainAxisSize.min,
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               content,
-              SizedBox(
-                width: math.max(
-                  layout.size.width,
-                  DemoMediaBubble._minReactionsWidth,
-                ),
-                child: Padding(
-                  padding: widget.textPadding,
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Expanded(child: widget.reactions!),
-                      const SizedBox(width: 8),
-                      meta,
-                    ],
+              if (reactionsInside case final chips?)
+                SizedBox(
+                  width: math.max(
+                    layout.size.width,
+                    DemoMediaBubble._minReactionsWidth,
+                  ),
+                  child: Padding(
+                    // The gap counts from the caption, whose own padding is
+                    // above the row already.
+                    padding: widget.textPadding.copyWith(
+                      top: math.max(
+                        0,
+                        chipPolicy.gapAbove(kind) -
+                            (kind == ReactionMessageKind.media
+                                ? 0
+                                : widget.textPadding.bottom),
+                      ),
+                    ),
+                    child: chips(kind, meta),
                   ),
                 ),
-              ),
             ],
           ),
-          _ => content,
         },
       );
       final surface = switch (widget.selection) {
@@ -511,12 +528,26 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         ),
         null => bubble,
       };
+      final below = switch (reactions) {
+        final chips? when !inBubble => Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: widget.isOutgoing
+              ? CrossAxisAlignment.end
+              : CrossAxisAlignment.start,
+          children: [
+            surface,
+            SizedBox(height: chipPolicy.gapAbove(kind)),
+            chips(kind, null),
+          ],
+        ),
+        _ => surface,
+      };
       // Beside the bubble the badge still answers through the media's hit
       // order: the message's row is where a press is looked up.
       return switch ((failedBadge, errorBadge.placement)) {
         (final badge?, DemoErrorBadgePlacement.besideBubble) =>
-          DemoErrorBadgeBeside(bubble: surface, badge: badge),
-        _ => surface,
+          DemoErrorBadgeBeside(bubble: below, badge: badge),
+        _ => below,
       };
     },
   );

@@ -559,6 +559,11 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     variantsAction: 'Показать варианты',
     categoryStripLabel: 'Категории',
     stickerPackStripLabel: 'Наборы стикеров',
+    reactionChip: (reaction, count, {required mine}) =>
+        '${switch (reaction) {
+          final emoji? => 'реакция $emoji',
+          null => 'реакция своим эмодзи',
+        }}, $count${mine ? ', выбрана вами' : ''}',
   ),
 );
 

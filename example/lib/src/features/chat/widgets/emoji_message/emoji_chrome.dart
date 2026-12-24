@@ -1054,7 +1054,7 @@ final class EmojiChrome$Desktop extends EmojiChrome {
   static const double viewsSpace = 8;
 
   /// The space between the element and the reactions below it.
-  static const double unverifiedReactionsGap = 4;
+  static const double reactionsGap = 5;
 
   /// A custom emoji line of more than this many items shows an outgoing time
   /// always.
@@ -1280,7 +1280,7 @@ final class EmojiChrome$Desktop extends EmojiChrome {
     if (reactionsSize != null) {
       reactions = Rect.fromLTWH(
         outgoing ? bodyLeft + body.size.width - reactionsSize.width : bodyLeft,
-        elementHeight + unverifiedReactionsGap,
+        elementHeight + reactionsGap,
         reactionsSize.width,
         reactionsSize.height,
       );

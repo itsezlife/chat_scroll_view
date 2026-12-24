@@ -249,6 +249,37 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('on a desktop a photo without a caption has its chips under '
+      'the bubble, one with a caption in it', (tester) async {
+    final photo = [
+      MediaItem(
+        id: const MediaItemId('p'),
+        descriptor: const ContentDescriptor(
+          key: ContentKey.document('p'),
+          mimeType: 'image/jpeg',
+          size: ContentSize(400, 300),
+        ),
+        kind: MediaItemKind.photo,
+      ),
+    ];
+    for (final (caption, outside) in [('', true), ('a caption', false)]) {
+      await show(tester, message(caption, media: photo));
+      await peerChooses(tester, const [_heart]);
+      final row = tester.widget<ReactionChips>(find.byType(ReactionChips));
+      expect(
+        row.message,
+        outside ? ReactionMessageKind.media : ReactionMessageKind.caption,
+      );
+      expect(row.time, outside ? isNull : isNotNull);
+      final media = tester.getRect(find.byType(MessageMediaBubbleLayout));
+      expect(
+        tester.getRect(chip(_heart)).top,
+        greaterThanOrEqualTo(media.bottom),
+      );
+    }
+    expect(tester.takeException(), isNull);
+  }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
+
   testWidgets('a burst on a chip changes what it shows at every press and '
       'sends the last set once; the message takes no tap', (tester) async {
     await show(tester, message('hello'));
@@ -265,7 +296,19 @@ void main() {
         [2, 1][i % 2],
       );
     }
-    expect(find.text('2'), findsOneWidget);
+    // A small group shows who: the peer, and now the user.
+    expect(
+      tester
+          .widget<ReactionChips>(find.byType(ReactionChips))
+          .reactions
+          .countOf(_heart)!
+          .isMine,
+      isTrue,
+    );
+    expect(
+      find.descendant(of: chip(_heart), matching: find.byType(ChatAvatar)),
+      findsNWidgets(2),
+    );
     expect(tapped, isEmpty);
     expect(sent, 0);
 

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
@@ -144,27 +145,30 @@ final class EmojiMenuRig {
       // message menu's glass reads it from its route.
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
-        child: MaterialApp(
-          debugShowCheckedModeBanner: false,
-          theme: ThemeData.dark(),
-          home: Directionality(
-            textDirection: direction,
-            child: Scaffold(
-              backgroundColor: background,
-              body: Align(
-                alignment: Alignment.topLeft,
-                // Room above the message for its reply, as in a list.
-                child: Padding(
-                  padding: const EdgeInsets.only(top: 120),
-                  child: SizedBox(
-                    key: rowKey,
-                    width: rowWidth,
-                    child: Align(
-                      heightFactor: 1,
-                      alignment: outgoing
-                          ? Alignment.centerRight
-                          : Alignment.centerLeft,
-                      child: message,
+        child: ChromeStringsScope(
+          strings: demoChromeStrings,
+          child: MaterialApp(
+            debugShowCheckedModeBanner: false,
+            theme: ThemeData.dark(),
+            home: Directionality(
+              textDirection: direction,
+              child: Scaffold(
+                backgroundColor: background,
+                body: Align(
+                  alignment: Alignment.topLeft,
+                  // Room above the message for its reply, as in a list.
+                  child: Padding(
+                    padding: const EdgeInsets.only(top: 120),
+                    child: SizedBox(
+                      key: rowKey,
+                      width: rowWidth,
+                      child: Align(
+                        heightFactor: 1,
+                        alignment: outgoing
+                            ? Alignment.centerRight
+                            : Alignment.centerLeft,
+                        child: message,
+                      ),
                     ),
                   ),
                 ),

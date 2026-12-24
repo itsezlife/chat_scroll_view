@@ -582,6 +582,11 @@ abstract final class ChromeStringsPresets {
       variantsAction: 'Show variants',
       categoryStripLabel: 'Categories',
       stickerPackStripLabel: 'Sticker packs',
+      reactionChip: (reaction, count, {required mine}) =>
+          '${switch (reaction) {
+            final emoji? => 'reaction $emoji',
+            null => 'custom reaction',
+          }}, $count${mine ? ', chosen by you' : ''}',
     ),
   );
 
@@ -1140,6 +1145,11 @@ abstract final class ChromeStringsPresets {
       variantsAction: 'Показать варианты',
       categoryStripLabel: 'Категории',
       stickerPackStripLabel: 'Наборы стикеров',
+      reactionChip: (reaction, count, {required mine}) =>
+          '${switch (reaction) {
+            final emoji? => 'реакция $emoji',
+            null => 'реакция своим эмодзи',
+          }}, $count${mine ? ', выбрана вами' : ''}',
     ),
   );
 }

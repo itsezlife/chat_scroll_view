@@ -977,7 +977,7 @@ void main() {
       );
 
       expect(p.layout.reactions!.left, 0);
-      expect(p.layout.reactions!.top, closeTo(38 + 4, 1e-9));
+      expect(p.layout.reactions!.top, closeTo(38 + 5, 1e-9));
     });
 
     test('everything mirrors in a right-to-left chat, selection recolours the '
@@ -1009,7 +1009,7 @@ void main() {
       expect(EmojiChrome$Ios.unverifiedHeaderHeight, 40);
       expect(EmojiChrome$Desktop.unverifiedRadius, 6);
       expect(EmojiChrome$Desktop.unverifiedTickSize, 12);
-      expect(EmojiChrome$Desktop.unverifiedReactionsGap, 4);
+      expect(EmojiChrome$Desktop.reactionsGap, 5);
     });
   });
 }

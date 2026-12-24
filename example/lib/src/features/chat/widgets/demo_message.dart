@@ -22,7 +22,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_row_hover.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_reactions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_row_frame.dart';
-import 'package:chat_ui/chat_ui.dart' show ReactionChipPlace;
+import 'package:chat_ui/chat_ui.dart' show ReactionsBelow;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTypography;
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart'
@@ -329,9 +329,8 @@ class DemoMessageBubble extends StatelessWidget {
         DemoReactionChips(
           messageId: message.id,
           reactions: reactions,
-          place: outgoing
-              ? ReactionChipPlace.outgoing
-              : ReactionChipPlace.incoming,
+          message: ReactionMessageKind.text,
+          own: outgoing,
           host: host,
           outbox: outbox,
           selection: selection,
@@ -352,7 +351,7 @@ class DemoMessageBubble extends StatelessWidget {
           layout: layout,
           delivery: delivery,
           errorBadge: errorBadge,
-          reactions: chips,
+          reactions: reactions,
         ),
       (final emoji?, final controller?, final host?) => DemoEmojiMessage(
         messageId: message.id,
@@ -454,7 +453,7 @@ extension on DemoMessageBubble {
     required ChatMessageThemeData layout,
     required DemoDelivery? delivery,
     required DemoErrorBadgeStyle errorBadge,
-    required Widget? reactions,
+    required MessageReactions reactions,
   }) {
     final textStyle = demoBubbleTextStyle(outgoing: outgoing);
     final body = markdown?.markdown ?? '';
@@ -486,7 +485,20 @@ extension on DemoMessageBubble {
       selection: registersMedia ? selection : null,
       delivery: delivery,
       errorBadge: errorBadge,
-      reactions: reactions,
+      reactionsBuilder: switch (this.host) {
+        final host? when !reactions.isEmpty =>
+          (kind, time) => DemoReactionChips(
+            messageId: message.id,
+            reactions: reactions,
+            message: kind,
+            own: outgoing,
+            time: time,
+            host: host,
+            outbox: outbox,
+            selection: this.selection,
+          ),
+        _ => null,
+      },
       onRetry: switch (outbox) {
         final outbox? => () => unawaited(outbox.retryAt(message.id)),
         null => null,
@@ -548,9 +560,6 @@ class _Bubble extends StatelessWidget {
 
   /// The message's reaction chips, under its text; null for none.
   final Widget? reactions;
-
-  /// The gap between the text and the chips.
-  static const double _reactionsGap = 8;
 
   /// Stable id for body registration and selection.
   final int messageId;
@@ -713,19 +722,12 @@ class _Bubble extends StatelessWidget {
       ),
       _ => null,
     },
-    // One column with or without chips, so the text body stays mounted (and
-    // its selection with it) as they come and go.
-    content: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        body,
-        if (reactions case final reactions?)
-          Padding(
-            padding: const EdgeInsets.only(top: _reactionsGap),
-            child: reactions,
-          ),
-      ],
+    // The text body stays mounted (and its selection with it) as chips come
+    // and go.
+    content: ReactionsBelow(
+      message: ReactionMessageKind.text,
+      body: body,
+      chips: reactions,
     ),
     // The time is status chrome, not the message: a mouse click on it is
     // neither a toggle of the row nor a message tap.
