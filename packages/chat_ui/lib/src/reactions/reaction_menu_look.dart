@@ -1,24 +1,34 @@
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show
+        ReactionChipPolicy,
+        ReactionChipPolicy$Desktop,
+        ReactionChipPolicy$Mobile;
+import 'package:chat_ui/src/reactions/reaction_chips_geometry.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
 
 /// The look of the reactions' small menus: a phone's zooms out of its place
-/// over a dimmed chat, a desktop's grows. The web goes by the window's input
-/// class.
+/// over a dimmed chat, a desktop's grows.
 abstract final class ReactionMenuLook {
-  /// The look under [context], its rows in [style].
-  static ClassicMenuLook of(BuildContext context, ChromeMenuStyle style) {
-    final phone = switch (defaultTargetPlatform) {
-      _ when kIsWeb => ChromeInputClass.of(context).isTouch,
-      TargetPlatform.android ||
-      TargetPlatform.iOS ||
-      TargetPlatform.fuchsia => true,
-      _ => false,
-    };
-    return ClassicMenuLook(
+  /// The look under [context], its rows in [style]: of the family the chips
+  /// there are of ([ReactionChipsGeometry.policyOf]).
+  static ClassicMenuLook of(BuildContext context, ChromeMenuStyle style) =>
+      withChips(ReactionChipsGeometry.policyOf(context), style);
+
+  /// The look that goes with [chips].
+  static ClassicMenuLook withChips(
+    ReactionChipPolicy chips,
+    ChromeMenuStyle style,
+  ) => switch (chips) {
+    ReactionChipPolicy$Mobile() => ClassicMenuLook(
       style: style,
-      motion: phone ? const AppearMotion.zoom() : const AppearMotion.grow(),
-      dim: phone ? 0.2 : 0,
-    );
-  }
+      motion: const AppearMotion.zoom(),
+      dim: 0.2,
+    ),
+    ReactionChipPolicy$Desktop() => ClassicMenuLook(
+      style: style,
+      motion: const AppearMotion.grow(),
+      dim: 0,
+    ),
+  };
 }
