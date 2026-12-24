@@ -6,6 +6,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ReactionChipBox,
         ReactionChipForm,
         ReactionChipForm$Count,
+        ReactionChipForm$Pictures,
         ReactionChipLayout,
         ReactionChipPerson,
         ReactionChipPolicy,
@@ -727,8 +728,8 @@ class _ChipState extends State<_Chip> {
               builder: (context, child) {
                 final landing = _target?.value ?? ReactionLanding.none;
                 final waits = landing.flying && _isNew;
-                final desktop = policy is ReactionChipPolicy$Desktop;
-                final chosen = desktop && landing.flying && !_isNew
+                final follows = policy.followsFlight;
+                final chosen = follows && landing.flying && !_isNew
                     ? 0.0
                     : chip.chosen.at(progress.value);
                 final ink = Color.lerp(colors.text, colors.chosenText, chosen)!;
@@ -741,7 +742,7 @@ class _ChipState extends State<_Chip> {
                   },
                   onTap: press,
                   child: _grown(
-                    waits && desktop ? landing.progress : 1,
+                    waits && follows ? landing.progress : 1,
                     color: Color.lerp(colors.fill, colors.chosenFill, chosen)!,
                     corners: corners,
                     children: [
@@ -758,9 +759,13 @@ class _ChipState extends State<_Chip> {
         ),
       ),
     );
-    if (!policy.showsExactCount ||
+    final counts = switch (chip.form) {
+      ReactionChipForm$Count() => true,
+      ReactionChipForm$Pictures() => false,
+    };
+    if (!counts ||
+        !policy.showsExactCount ||
         !policy.shortens(count) ||
-        chip.form is! ReactionChipForm$Count ||
         Overlay.maybeOf(context) == null) {
       return target;
     }
@@ -840,7 +845,6 @@ class _ChipState extends State<_Chip> {
 
   Widget _picture(ReactionChipBox box) {
     final reaction = chip.reaction;
-    final custom = reaction is Reaction$Custom;
     final rect = _pictureIn(box);
     final picture = ReactionPicture(
       reaction: reaction,
@@ -853,12 +857,13 @@ class _ChipState extends State<_Chip> {
       top: rect.top,
       width: rect.width,
       height: rect.height,
-      child: custom
-          ? ClipRRect(
-              borderRadius: BorderRadius.circular(policy.metrics.customCorner),
-              child: picture,
-            )
-          : picture,
+      child: switch (reaction) {
+        Reaction$Custom() => ClipRRect(
+          borderRadius: BorderRadius.circular(policy.metrics.customCorner),
+          child: picture,
+        ),
+        Reaction$Emoji() => picture,
+      },
     );
   }
 

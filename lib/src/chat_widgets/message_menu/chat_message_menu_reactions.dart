@@ -355,7 +355,10 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
   Widget build(BuildContext context) {
     final reactions = [
       for (final reaction in widget.reactions)
-        if (reaction is Reaction$Emoji || widget.reactionBuilder != null)
+        if (switch (reaction) {
+          Reaction$Emoji() => true,
+          Reaction$Custom() => widget.reactionBuilder != null,
+        })
           reaction,
     ];
     if (reactions.isEmpty) return const SizedBox.shrink();
