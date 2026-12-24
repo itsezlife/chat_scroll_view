@@ -27,7 +27,7 @@ void main() {
   Future<void> open(WidgetTester tester) async {
     refused = 0;
     rights = ChatCapabilitiesHost.forRights(
-      const DemoChatRights(),
+      DemoChatRights.member,
       chatId: chat,
       bulletins: BulletinSurfaces(),
     );

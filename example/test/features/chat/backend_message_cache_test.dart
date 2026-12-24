@@ -90,6 +90,36 @@ void main() {
       );
     });
 
+    test("a span read from the server keeps its messages' reactions, in the "
+        'chat and in the cache', () async {
+      const heart = Reaction.emoji('❤️');
+      server.react(70, {
+        'counts': [
+          {'reaction': heart.key.encoded, 'count': 2, 'chosen_order': 0},
+        ],
+        'recent': <Object?>[],
+        'can_see_list': true,
+      });
+      final online = await open();
+      Map<Reaction, int> countsOf(MessageReactions? reactions) => {
+        for (final ReactionCount(:reaction, :count)
+            in reactions?.counts ?? const [])
+          reaction: count,
+      };
+
+      final read = await online.fetchRange(fromId: 64, toId: 127);
+      expect(countsOf((read.last as UserChatMessage).reactions), {heart: 2});
+      expect((read.first as UserChatMessage).reactions, isNull);
+      await settle();
+      online.dispose();
+
+      server.offline = true;
+      final offline = await open();
+      addTearDown(offline.dispose);
+      final cached = await offline.fetchRange(fromId: 64, toId: 127);
+      expect(countsOf((cached.last as UserChatMessage).reactions), {heart: 2});
+    });
+
     test('a server that answers within the open\'s deadline opens the chat '
         'as before, with nothing cached too', () async {
       final fresh = await open();

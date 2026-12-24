@@ -2151,6 +2151,7 @@ final class _ServerSender
 /// | takes the user's reactions on a message | applied |
 /// | refuses them (a `rejectReaction` armed) | rejected with its code: the message goes back to the server's reactions |
 /// | reactions read, some or all | applied: the user has seen every one of the chat |
+/// | reactions, set or read, in a chat of the backend | the chat state writer's answer |
 /// | a read mark | applied (the in-process server keeps no read mark of the user) |
 /// | a chat list command (mark unread, mute, pin, archive, delete chat, pinned order), or a read mark the writer takes | the chat state writer's answer (`DemoOutbox.chatStateWriter`) |
 /// | any other kind | rejected: the demo has no such action |
@@ -2170,7 +2171,7 @@ final class _ActionSender implements ChatActionSender {
     // not; a read mark too where the writer takes them (the backend's, for
     // a chat no open source sends for).
     if (_owner._$chats[chatId]?._$backend case final backend?) {
-      if (_isCommand(action)) return _toWriter(chatId, action);
+      if (_isWriters(action)) return _toWriter('${backend.chatId}', action);
       return _onBackend(backend, action);
     }
     if (_owner._$chatState?.write(chatId, action) case final answer?) {
@@ -2221,13 +2222,18 @@ final class _ActionSender implements ChatActionSender {
       _owner.server.idOfClientMessage(chatId, '$clientMessageId'),
   };
 
-  static bool _isCommand(ChatAction action) => switch (action) {
+  // The chat list's commands and the reactions: the writer's in a chat of
+  // the backend.
+  static bool _isWriters(ChatAction action) => switch (action) {
     ChatAction$MarkUnread() ||
     ChatAction$Mute() ||
     ChatAction$PinChat() ||
     ChatAction$Archive() ||
     ChatAction$DeleteChat() ||
-    ChatAction$PinnedOrder() => true,
+    ChatAction$PinnedOrder() ||
+    ChatAction$Reactions() ||
+    ChatAction$ReadReactions() ||
+    ChatAction$ReadAllReactions() => true,
     _ => false,
   };
 

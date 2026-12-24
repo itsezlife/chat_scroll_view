@@ -176,17 +176,3 @@ abstract final class _Key {
   static const String mine = 'mine';
   static const String unread = 'unread';
 }
-
-/// The codes a server refuses a choice of reactions with, each the denial it
-/// stands for.
-abstract final class ReactionRefusal {
-  static const String _prefix = 'reaction.';
-
-  /// The code of [denial].
-  static String codeOf(ReactionDenial denial) => '$_prefix${denial.name}';
-
-  /// The denial [code] stands for; null for any other code.
-  static ReactionDenial? denialOf(String code) => code.startsWith(_prefix)
-      ? ReactionDenial.values.asNameMap()[code.substring(_prefix.length)]
-      : null;
-}

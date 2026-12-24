@@ -1048,10 +1048,13 @@ final class DemoChatServer {
   /// The chats that do not tell who reacted (channels).
   final Set<String> anonymousReactions = {};
 
+  // As the demo backend names it.
+  static const String _reactionRefusedCode = 'reaction_not_allowed';
+
   /// Answers the user's choice of [reactions] on the message [id] of
   /// [chatId], the whole set: null once applied (the same set again changes
   /// nothing, so a resent choice is applied once in effect), else the code
-  /// it is refused with ([ReactionRefusal]), which a
+  /// it is refused with (the backend's own slug), which a
   /// [DemoServerScript.rejectReaction] armed for the chat makes the next
   /// choice.
   ///
@@ -1061,7 +1064,7 @@ final class DemoChatServer {
     if (chat.armed == DemoServerScript.rejectReaction) {
       chat.armed = null;
       _report(chatId, DemoServerScript.rejectReaction, null);
-      return ReactionRefusal.codeOf(ReactionDenial.notAllowed);
+      return _reactionRefusedCode;
     }
     if (chat.reactions.choose(
       id,

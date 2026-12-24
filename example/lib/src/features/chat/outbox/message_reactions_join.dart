@@ -1,6 +1,6 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart';
-import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_reactions.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_reactions_adapter.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 
@@ -161,7 +161,7 @@ final class MessageReactionsJoin {
         case ActionSettlement$Applied():
           keep(serverId, reactions);
         case ActionSettlement$Rejected(:final code):
-          if (ReactionRefusal.denialOf(code) case final denial?) {
+          if (BackendReactionsAdapter.denialOf(code) case final denial?) {
             _deny(denial);
           }
         case ActionSettlement$Dropped():
