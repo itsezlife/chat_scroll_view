@@ -16,6 +16,8 @@ this package is pre-1.0.
   gains that case.
 - `ChatOutbox.edits(onLetGo:)` with `EditLetGo`: which version of a message
   nothing needs any more, so the host deletes its files.
+- `ChatOutbox.acceptsEditItem`: the chat's file size limit for an item an
+  edit brings, by the rule of a send.
 - A text edit made behind an edit with media whose call went out depends on
   it (`PendingActionRecord.after`, record version 5): refused, both go.
 

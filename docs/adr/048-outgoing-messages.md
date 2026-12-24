@@ -586,7 +586,8 @@ and *uploading* are the engine's steps before the edit's first server call;
 | Base | When an edit is applied, the base of the one behind it is written to that one's record at once. Before, only memory had it, and a refusal after a restart went back one version too far. |
 | Cancel | Takes every edit of the message that has no call out. Before, an edit held behind the newest one stayed and was applied later. |
 | Unsent message | An edit with media is never folded into a send: it waits for it. The edit rule refuses one before the send is done (ADR 049, row 1); the job asks nothing. |
-| Files | The outbox deletes none. `onLetGo` gives the host each content no longer needed (a replaced, refused or cancelled edit; the old base once an edit is applied) with the contents still in use, after `onSettled`. Until then both sides are the host's to keep. |
+| File size | `ChatOutbox.acceptsEditItem` holds an item against the chat's limits by the rule of a send (`SendCheck`), without slow mode: an edit is no send unit. The host asks it before the edit. |
+| Files | The outbox deletes none. `onLetGo` gives the host each content no longer needed (a replaced, refused or cancelled edit; the old base once an edit is applied) with the contents still in use, after `onSettled` and once no job on its way names it. Until then both sides are the host's to keep; the host's sweep at start covers an app that went in between. |
 | Failed while the chat was closed | An edit with media whose upload failed before its chat was restored is settled `rejected` at the restore. A text edit is still cleared silently: only the server refuses one, and that run told it. |
 
 **Rejected.** Uploading in a job of its own and editing in a second one (two

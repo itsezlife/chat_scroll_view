@@ -52,6 +52,15 @@ abstract final class SendCheck {
     required bool inFlight,
   }) => _slowMode(capabilities.slowMode, now: now, inFlight: inFlight);
 
+  /// The refusal of an edit that brings [item] in [form] under
+  /// [capabilities], or null when it may: the limits alone, since an edit is
+  /// no send unit.
+  static SendRefusal? ofEdit(
+    AttachItem item,
+    SendForm form,
+    ChatCapabilities capabilities,
+  ) => _limits(PlannedSend.single(item, form: form), capabilities.limits);
+
   static SendRefusal? _slowMode(
     SlowMode slowMode, {
     required DateTime now,

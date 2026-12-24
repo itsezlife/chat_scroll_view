@@ -51,7 +51,9 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// | any | a restart | it goes on from the step it was in, and is applied once |
 ///
 /// The files are the host's: the edits delete none, and tell `onLetGo` which
-/// version of a message nothing needs any more.
+/// version of a message nothing needs any more, once no job on its way names
+/// it. An app that goes before that is told nothing at the next start: the
+/// host's own sweep of its files covers it.
 ///
 /// The edits of one message publish one after another (an ordering group
 /// per message), so the server applies them in the order made; edits of
@@ -108,6 +110,9 @@ final class ChatEdits<E> {
   /// Every edit this run knows that has not settled, the newest and the
   /// ones whose call is out behind it, by edit id.
   final Map<EditId, _Entry<E>> _$entries = {};
+
+  /// The versions let go whose edit's job is not done yet.
+  final Map<PublishJobId, List<(_Entry<E>, E, E?)>> _$lettingGo = {};
 
   /// Each chat's restore, run once.
   final Map<ChatId, Future<List<PendingEdit<E>>>> _$restores = {};
@@ -218,7 +223,7 @@ final class ChatEdits<E> {
       'behindCall': false,
       'items': current.items.length,
     });
-    _letGo(current, before.edit);
+    _tellLetGo(current, before.edit, null);
     return true;
   }
 
@@ -544,8 +549,19 @@ final class ChatEdits<E> {
 
   /// Tells the host that [content], a version [entry] held, is needed no
   /// more; [shown] is what the message shows or the server holds when no
-  /// edit is left to say so.
+  /// edit is left to say so. While the journal still holds the edit's job,
+  /// which names [content], the host hears of it once that job is done
+  /// ([_ended]).
   void _letGo(_Entry<E> entry, E content, {E? shown}) {
+    if (_onLetGo == null) return;
+    if (_transfers.payloadOf(entry.job) == null) {
+      _tellLetGo(entry, content, shown);
+    } else {
+      (_$lettingGo[entry.job] ??= []).add((entry, content, shown));
+    }
+  }
+
+  void _tellLetGo(_Entry<E> entry, E content, E? shown) {
     final onLetGo = _onLetGo;
     if (onLetGo == null) return;
     final PendingEdit(:chatId, :target) = entry.pending;
@@ -752,6 +768,16 @@ final class ChatEdits<E> {
               job.items.length < entry.items.length) {
             cancel(entry.pending.chatId, entry.pending.target);
           }
+      }
+    }
+    final completed = {
+      for (final job in jobs)
+        if (job.state case PublishJobState$Completed()) job.id,
+    };
+    for (final id in [..._$lettingGo.keys]) {
+      if (!completed.contains(id) && _transfers.payloadOf(id) != null) continue;
+      for (final (entry, content, shown) in _$lettingGo.remove(id)!) {
+        _tellLetGo(entry, content, shown);
       }
     }
   }

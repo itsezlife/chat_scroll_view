@@ -515,6 +515,16 @@ void main() {
   );
 
   group('versions let go:', () {
+    test('told once no job on its way names them', () async {
+      await reach(_Step.inCall);
+      server.answer(const OutgoingEditAnswer.rejected('no'));
+      while (letGo.isEmpty) {
+        await Future<void>.delayed(Duration.zero);
+      }
+      expect(await jobs(), isEmpty);
+      expect(settled, hasLength(1));
+    });
+
     /// Each as `<let go>, kept <still in use>`.
     List<String> versions() => [
       for (final one in letGo)

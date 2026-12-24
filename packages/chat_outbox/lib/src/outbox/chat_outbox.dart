@@ -633,6 +633,24 @@ final class ChatOutbox<M> {
     );
   }
 
+  /// Whether an edit of a message of [chatId] may bring [item], sent in
+  /// [form]: a refusal by the chat's limits (an item over the file size)
+  /// is reported and heard by `onDenied`, as a send's is. Slow mode does not
+  /// count edits. The host asks it before `ChatEdits.edit`, which asks
+  /// nothing.
+  bool acceptsEditItem(
+    ChatId chatId,
+    AttachItem item, {
+    SendForm form = SendForm.media,
+  }) {
+    final capabilities = _capabilitiesOf?.call(chatId)?.value;
+    if (capabilities == null) return true;
+    final refusal = SendCheck.ofEdit(item, form, capabilities);
+    if (refusal == null) return true;
+    _refuse(chatId, refusal, ChatCorrelation(chatId: chatId));
+    return false;
+  }
+
   /// Refuses a send, or a [retry] of a failed message, for [refusal]:
   /// reported, and the host's `onDenied` hears of it.
   void _refuse(

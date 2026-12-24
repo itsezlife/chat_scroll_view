@@ -183,7 +183,8 @@ message's cells read the progress by the item's media key, as for a send.
 | its call out | the server answers `reuploadItems` | uploaded again, once |
 | any step | restart | goes on from there, applied once |
 
-The outbox deletes no file. `edits(onLetGo:)` hears of each version of a
+The job asks no rule: ask `outbox.acceptsEditItem` (the chat's limits) and the
+edit policy before. The outbox deletes no file. `edits(onLetGo:)` hears of each version of a
 message nothing needs any more (a replaced, refused or cancelled edit, or the
 old version once an edit is applied) and which ones are still in use: the host
 deletes the files only the first one names.
