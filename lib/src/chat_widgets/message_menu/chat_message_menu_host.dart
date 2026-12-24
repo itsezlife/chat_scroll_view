@@ -6,6 +6,7 @@ import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_column.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_config.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_item.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_page.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_placement.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_reactions.dart';
@@ -54,11 +55,15 @@ class ChatMessageMenuHost extends StatefulWidget {
 }
 
 class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
-    with SingleTickerProviderStateMixin {
+    with TickerProviderStateMixin {
   final GlobalKey _menuKey = GlobalKey();
   final GlobalKey<ChatMessageMenuAppearanceState> _appearanceKey =
       GlobalKey<ChatMessageMenuAppearanceState>();
 
+  late final ChatMessageMenuPages _pages = ChatMessageMenuPages(
+    vsync: this,
+    onClose: () => _close(null),
+  );
   AnimationController? _scrim;
   late final ChatPreImeBackClaim _backClaim;
   Size _menuSize = const Size(220, 200);
@@ -100,6 +105,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     _backClaim.pop();
     _$stay?.cancel();
     _scrim?.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
@@ -108,6 +114,22 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     if (isPresent == null) return;
     if (!isPresent()) _close(null);
   }
+
+  // Where the menu may be: the screen less its bars and margins.
+  static Rect _roomOf(ChatMessageMenuPresentConfig config) => config.safePadding
+      .copyWith(
+        bottom: math.max(config.safePadding.bottom, config.keyboardHeight),
+      )
+      .deflateRect(Offset.zero & config.screenSize)
+      .deflate(ChatMessageMenuPlacement.sheetScreenInset);
+
+  // The strip and its gap, over the card.
+  double get _besidesCard => widget.config.reactions.isEmpty
+      ? 0
+      : _stripLayout.height + _stripLayout.gap;
+
+  ChatMessageMenuStripLayout get _stripLayout =>
+      ChatMessageMenuStripLayout.of(widget.config.presentation);
 
   void _measureMenu() {
     final box = _menuKey.currentContext?.findRenderObject() as RenderBox?;
@@ -147,7 +169,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
   }
 
   Future<bool> _onBackButtonPressed() async {
-    if (_closing) return true;
+    if (_closing || _pages.stepBack()) return true;
     // Do not await leave animation — [WidgetsBinding.handlePopRoute]
     // would deadlock waiting on Tickers that need another frame.
     _close(null).ignore();
@@ -157,7 +179,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
   bool _onHardwareKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
-    if (_closing) return true;
+    if (_closing || _pages.stepBack()) return true;
     _close(null);
     return true;
   }
@@ -210,7 +232,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
       presentation: config.presentation,
       hasReactions: config.reactions.isNotEmpty,
     );
-    final stripLayout = ChatMessageMenuStripLayout.of(config.presentation);
+    final stripLayout = _stripLayout;
     final slots = ChatMessageMenuSlots(
       stripLayout: stripLayout,
       items: config.items,
@@ -222,6 +244,9 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
         onSelect: (id) => _close(ChatMessageMenuResult.item(id)),
         itemBuilder: config.itemBuilder,
         surfaceBuilder: config.surfaceBuilder,
+        pages: _pages,
+        // Whatever else the menu shows keeps its room.
+        maxPageHeight: math.max(0, _roomOf(config).height - _besidesCard),
         // A popup's card is as wide as the desktop pointer menu allows.
         minWidth: switch (config.presentation) {
           ChatMessageMenuPresentation.sheet =>
@@ -237,12 +262,15 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
       ),
       reactionStrip: config.reactions.isEmpty
           ? const SizedBox.shrink()
-          : ChatMessageMenuReactions(
-              reactions: config.reactions,
-              layout: stripLayout,
-              onReaction: _onReaction,
-              reactionBuilder: config.reactionBuilder,
-              surfaceBuilder: config.surfaceBuilder,
+          : _UnderPage(
+              pages: _pages,
+              child: ChatMessageMenuReactions(
+                reactions: config.reactions,
+                layout: stripLayout,
+                onReaction: _onReaction,
+                reactionBuilder: config.reactionBuilder,
+                surfaceBuilder: config.surfaceBuilder,
+              ),
             ),
     );
 
@@ -262,31 +290,36 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
             clipBehavior: Clip.hardEdge,
             children: <Widget>[
               _buildDismissLayer(screenSize),
-              Positioned(
-                left: placement.menuOrigin.dx,
-                top: placement.menuOrigin.dy,
-                child: ChatMessageMenuAppearance(
-                  key: _appearanceKey,
-                  presentation: config.presentation,
-                  origin: placement.origin,
-                  rows: config.items.length,
-                  hasReactions: config.reactions.isNotEmpty,
-                  transitionBuilder: config.transitionBuilder,
-                  child: KeyedSubtree(
-                    key: _menuKey,
-                    // As wide as its widest row, up to the screen.
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        maxWidth: math.max(
-                          0,
-                          screenSize.width -
-                              config.safePadding.horizontal -
-                              2 * ChatMessageMenuPlacement.sheetScreenInset,
+              Positioned.fill(
+                child: CustomSingleChildLayout(
+                  delegate: _MenuPlace(
+                    origin: placement.menuOrigin,
+                    room: _roomOf(config),
+                    pages: _pages,
+                  ),
+                  child: ChatMessageMenuAppearance(
+                    key: _appearanceKey,
+                    presentation: config.presentation,
+                    origin: placement.origin,
+                    rows: config.items.length,
+                    hasReactions: config.reactions.isNotEmpty,
+                    transitionBuilder: config.transitionBuilder,
+                    child: KeyedSubtree(
+                      key: _menuKey,
+                      // As wide as its widest row, up to the screen.
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          maxWidth: math.max(
+                            0,
+                            screenSize.width -
+                                config.safePadding.horizontal -
+                                2 * ChatMessageMenuPlacement.sheetScreenInset,
+                          ),
                         ),
+                        child:
+                            config.menuBuilder?.call(context, slots) ??
+                            ChatMessageMenuColumn(slots: slots),
                       ),
-                      child:
-                          config.menuBuilder?.call(context, slots) ??
-                          ChatMessageMenuColumn(slots: slots),
                     ),
                   ),
                 ),
@@ -297,4 +330,56 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
       ),
     );
   }
+}
+
+/// Puts the menu at [origin]; one with a page open moves as far as keeps it
+/// in [room].
+class _MenuPlace extends SingleChildLayoutDelegate {
+  _MenuPlace({required this.origin, required this.room, required this.pages});
+
+  final Offset origin;
+  final Rect room;
+  final ChatMessageMenuPages pages;
+
+  @override
+  BoxConstraints getConstraintsForChild(BoxConstraints constraints) =>
+      const BoxConstraints();
+
+  @override
+  Offset getPositionForChild(Size size, Size childSize) {
+    if (pages.shown == null) return origin;
+    double fit(double at, double extent, double start, double end) =>
+        math.max(math.min(at, end - extent), math.min(at, start));
+    return Offset(
+      fit(origin.dx, childSize.width, room.left, room.right),
+      fit(origin.dy, childSize.height, room.top, room.bottom),
+    );
+  }
+
+  @override
+  bool shouldRelayout(_MenuPlace oldDelegate) =>
+      oldDelegate.origin != origin ||
+      oldDelegate.room != room ||
+      !identical(oldDelegate.pages, pages);
+}
+
+/// What goes while a page is shown: [child] fades as the page comes.
+class _UnderPage extends StatelessWidget {
+  const _UnderPage({required this.pages, required this.child});
+
+  final ChatMessageMenuPages pages;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: pages,
+    child: FadeTransition(
+      opacity: ReverseAnimation(pages.progress),
+      child: child,
+    ),
+    builder: (context, child) => IgnorePointer(
+      ignoring: pages.shown != null,
+      child: ExcludeSemantics(excluding: pages.shown != null, child: child),
+    ),
+  );
 }

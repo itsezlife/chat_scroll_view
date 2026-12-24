@@ -255,9 +255,13 @@ class QuickReactionController extends ChangeNotifier {
 
   /// [message] is no longer in the chat's tree.
   void forget(Object message) {
-    if (_disposed) return;
-    if (_next?.message == message || _spot?.message == message) hide();
+    if (!_disposed && holds(message)) hide();
   }
+
+  /// Whether the control is at [message], or is about to be.
+  bool holds(Object message) =>
+      _next?.message == message ||
+      (_stage != QuickReactionStage.hidden && _spot?.message == message);
 
   void _show() {
     _spot = _next;

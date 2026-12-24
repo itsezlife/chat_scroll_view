@@ -218,4 +218,17 @@ void main() {
     await tester.pump(_ms(500));
     expect(control.stage, QuickReactionStage.hidden);
   });
+
+  testWidgets('does not come for a message gone from the chat', (tester) async {
+    control
+      ..pointerAt(_spot(), _inside)
+      ..forget(1);
+    await tester.pump(_ms(500));
+    expect(control.stage, QuickReactionStage.hidden);
+    await show(tester);
+    control.forget(2);
+    expect(control.stage, QuickReactionStage.shown);
+    control.forget(1);
+    expect(control.stage, QuickReactionStage.hidden);
+  });
 }

@@ -36,6 +36,10 @@
 - **ADDED**: `ChatMessageChangeTransition.boundsIdentity`: a message that
   changes size with its text the same (its reactions) moves its bubble and
   its time to their new place, with no crossfade.
+- **ADDED**: `ChatMessageMenuItem.page`: a row whose page takes the menu's
+  place inside the same card. The page slides in over the leaving rows while
+  the card goes to its size; back, Escape or a swipe returns to the rows. The
+  page gets a `ChatMessageMenuPageHandle` (`back`, `close`).
 - **ADDED**: `CachedChatHistory.applyUpdates` refetches the loaded rows of
   `SyncChatChanges.reacted` from the cache.
 

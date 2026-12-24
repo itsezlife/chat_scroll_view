@@ -12,6 +12,7 @@ import 'package:chrome_foundation/src/strings/notification_strings.dart';
 import 'package:chrome_foundation/src/strings/pack_sheet_strings.dart';
 import 'package:chrome_foundation/src/strings/panel_strings.dart';
 import 'package:chrome_foundation/src/strings/presence_strings.dart';
+import 'package:chrome_foundation/src/strings/reaction_strings.dart';
 import 'package:chrome_foundation/src/strings/semantics_strings.dart';
 
 /// English and Russian [ChromeStrings] for tests and demos.
@@ -567,6 +568,15 @@ abstract final class ChromeStringsPresets {
       inApp: 'In-app notifications',
       other: 'Other',
       bannerHint: 'Opens the chat',
+    ),
+    reaction: ReactionStrings(
+      reactions: (count) => count == 1 ? '1 reaction' : '$count reactions',
+      everyone: 'Everyone',
+      back: 'Back',
+      loadFailed: "Couldn't load. Tap to retry",
+      todayAt: (time) => 'today at $time',
+      yesterdayAt: (time) => 'yesterday at $time',
+      dateAt: (date, time) => '$date at $time',
     ),
     semantics: SemanticsStrings(
       panelOpened: 'Panel opened',
@@ -1130,6 +1140,16 @@ abstract final class ChromeStringsPresets {
       inApp: 'Уведомления в приложении',
       other: 'Другое',
       bannerHint: 'Открывает чат',
+    ),
+    reaction: ReactionStrings(
+      reactions: (count) =>
+          _ru(count, '$count реакция', '$count реакции', '$count реакций'),
+      everyone: 'Все',
+      back: 'Назад',
+      loadFailed: 'Не загрузилось. Нажмите, чтобы повторить',
+      todayAt: (time) => 'сегодня в $time',
+      yesterdayAt: (time) => 'вчера в $time',
+      dateAt: (date, time) => '$date в $time',
     ),
     semantics: SemanticsStrings(
       panelOpened: 'Панель открыта',

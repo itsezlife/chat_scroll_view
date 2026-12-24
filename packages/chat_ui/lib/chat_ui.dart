@@ -59,6 +59,10 @@
 ///
 /// A message's reactions are chips under it (`ReactionChips`), drawn from its
 /// effective reactions; what a press does is the host's.
+///
+/// Who chose them (`MessageReactors`, `ReactorsLists`) is a page inside the
+/// message menu (`ReactorsMenuRow`, `ReactorsMenuPage`) and a popup from a
+/// chip (`ReactorsPopup`).
 library;
 
 export 'src/chat_list/chat_avatar.dart';
@@ -123,3 +127,10 @@ export 'src/reactions/reaction_flight_policy.dart';
 export 'src/reactions/reaction_picture.dart';
 export 'src/reactions/reaction_swarm.dart';
 export 'src/reactions/reactions_below.dart';
+export 'src/reactions/reactors_controller.dart';
+export 'src/reactions/reactors_list.dart';
+export 'src/reactions/reactors_menu_page.dart';
+export 'src/reactions/reactors_menu_row.dart';
+export 'src/reactions/reactors_people.dart';
+export 'src/reactions/reactors_popup.dart';
+export 'src/reactions/reactors_state.dart';

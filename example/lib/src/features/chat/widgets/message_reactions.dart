@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/message_reaction_choice.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/demo_reactor_people.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
@@ -76,7 +77,8 @@ class _MessageReactionsBuilderState extends State<MessageReactionsBuilder> {
 }
 
 /// The reaction chips of the message [messageId], pressed through the chat's
-/// reactions (`ReactionTrigger.chip`). While messages are being selected a
+/// reactions (`ReactionTrigger.chip`); a long press or a secondary click opens
+/// who chose the reaction, where that is readable. While messages are being selected a
 /// press is the message's.
 class DemoReactionChips extends StatelessWidget {
   /// The chips of [reactions].
@@ -129,39 +131,38 @@ class DemoReactionChips extends StatelessWidget {
   Widget build(BuildContext context) => switch (selection) {
     final selection? => ListenableBuilder(
       listenable: selection,
-      builder: (context, _) => _chips(pressed: !selection.isSelectionMode),
+      builder: (context, _) =>
+          _chips(context, pressed: !selection.isSelectionMode),
     ),
-    null => _chips(pressed: true),
+    null => _chips(context, pressed: true),
   };
 
-  Widget _person(BuildContext context, ReactionChipPerson person, double size) {
-    final (id, title) = switch (person) {
-      ReactionChipPerson$Me() => ('me', host.ownName),
-      ReactionChipPerson$Peer() => ('peer', host.peerName),
-      // The chat's rows name their senders, not their ids: a letter of its
-      // own tells one member from another.
-      ReactionChipPerson$Member(:final user) => (
-        '$user',
-        String.fromCharCode(0x41 + user.value % 26),
-      ),
-    };
-    return ChatAvatar(
-      chat: id,
-      title: title,
-      size: size,
-      textSize: size * 0.45,
-      saved: false,
-      picture: false,
+  // Opens who chose the chip's reaction; null where that is not readable,
+  // which leaves a secondary click to the message's menu.
+  ReactionChipLongPress? _reactors(BuildContext context) {
+    final reactors = outbox?.reactions.reactorsAt(messageId, kind: host.kind);
+    if (reactors == null ||
+        !reactions.counts.any((entry) => reactors.opensFrom(entry.reaction))) {
+      return null;
+    }
+    final people = DemoReactorPeople(host);
+    return (reaction, chip) => ReactorsPopup.show(
+      context,
+      reactors: reactors,
+      reaction: reaction,
+      chip: chip,
+      people: people.people,
+      onOpenUser: (reactor) => people.open(reactors, reactor),
     );
   }
 
-  Widget _chips({required bool pressed}) => ReactionChips(
+  Widget _chips(BuildContext context, {required bool pressed}) => ReactionChips(
     reactions: reactions,
     set: host.reactionSet,
     kind: host.kind,
     message: message,
     own: own,
-    personBuilder: _person,
+    personBuilder: DemoReactorPeople(host).picture,
     time: time,
     padding: padding,
     resizes: resizes,
@@ -174,5 +175,6 @@ class DemoReactionChips extends StatelessWidget {
       ).choose(messageId, reaction, ReactionTrigger.chip),
       _ => null,
     },
+    onLongPress: pressed ? _reactors(context) : null,
   );
 }

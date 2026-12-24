@@ -5,7 +5,8 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatMediaKind,
         ChatMediaOverlayBuilder,
         ChatMediaSizePolicy,
-        ChatStickerPlayback;
+        ChatStickerPlayback,
+        ReactionChipPerson;
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/lab_media_trace.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
@@ -69,6 +70,7 @@ final class ChatBodyHost {
   /// a chat of [kind] and show [ownName] and [peerName]'s initials.
   /// [reactionFlight] is the chat's, whose runs land at them, and
   /// [quickReactionsOf] what a message offers at its corner under a pointer.
+  /// A person pressed in a list of who reacted goes to [onOpenUser].
   ChatBodyHost({
     required ContentAssetScope assets,
     required this.policy,
@@ -91,6 +93,7 @@ final class ChatBodyHost {
     this.kind = ChatKind.direct,
     this.ownName = 'Я',
     this.peerName = 'Собеседник',
+    this.onOpenUser,
   }) : embedResolver = _resolverFor(
          DocumentEmbedResolver(
            scope: assets,
@@ -209,6 +212,9 @@ final class ChatBodyHost {
 
   /// The other user's name in a direct chat.
   final String peerName;
+
+  /// Opens a person who reacted; null opens nobody.
+  final ValueChanged<ReactionChipPerson>? onOpenUser;
 
   /// The host's decision for each message, live: the user's setting changes
   /// it while the screen is open.

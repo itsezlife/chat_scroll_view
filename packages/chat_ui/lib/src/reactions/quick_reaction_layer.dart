@@ -165,7 +165,7 @@ class _QuickReactionAreaState extends State<QuickReactionArea> {
   // The tree is being built or taken down: the control hears of it after.
   void _forget(Object message) {
     final controller = _scope?.controller;
-    if (controller == null || controller.spot == null) return;
+    if (controller == null || !controller.holds(message)) return;
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => controller.forget(message),
     );

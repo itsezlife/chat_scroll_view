@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_emoji_p
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_icons.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_reactors.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_reaction.dart';
 import 'package:chat_ui/chat_ui.dart' show ReactionFlight;
@@ -485,6 +486,7 @@ final class MessageMenu {
     this.excludeActionIds,
     this.canEdit,
     this.emojiPacks,
+    this.reactors,
     this.contentOf,
     this.protectionOf,
     this.writeAccess,
@@ -526,6 +528,10 @@ final class MessageMenu {
   /// The packs of a message's custom emoji, offered under the actions of a
   /// sent message that is not part of a selection; null offers none.
   final MessageEmojiPacks? emojiPacks;
+
+  /// Who reacted, a row and its page in the menu of a message outside a
+  /// selection; null offers none.
+  final MessageMenuReactors? reactors;
 
   /// The sticker or GIF the message with the given id is, or null.
   final MessageMenuContent? Function(int messageId)? contentOf;
@@ -813,6 +819,7 @@ final class MessageMenu {
     for (final entry in answer.entries) {
       if (MessageMenuCatalog.idOf(entry) case final id?) entryOf[id] = entry;
     }
+    final reacted = idle ? reactors?.open(request.messageId) : null;
     final presentation = AppPlatformPolicy.current().messageMenuPresentationFor(
       selectPolicy,
     );
@@ -835,6 +842,37 @@ final class MessageMenu {
               const DemoReactionSet().order)
         : const <Reaction>[];
 
+    final items = [
+      ...MessageMenuCatalog.excluding(rows, excludeActionIds),
+      if (actions.onMessageLogs != null && idle)
+        ChatMessageMenuItem(
+          id: MessageMenuActionId.messageLogs,
+          label: 'Logs of this message',
+          icon: MessageMenuIcons.of(ChromeIconId.log),
+        ),
+      if (packsInCard && packs.isNotEmpty && packsSource != null) ...[
+        ChatMessageMenuItem.custom(
+          builder: (_) => switch (packsLook) {
+            MessageContainsEmojiLook.pointerRow =>
+              const MessageMenuPointerSeparator(),
+            _ => const MessageMenuGapBand(),
+          },
+        ),
+        ChatMessageMenuItem.entry(
+          id: MessageMenuActionId.emojiPacks,
+          // Wraps to the card's width; it does not widen it.
+          builder: (context, onSelect) => _NoIntrinsicWidth(
+            child: MessageContainsEmojiButton(
+              packs: packs,
+              source: packsSource,
+              onTap: onSelect,
+              look: packsLook,
+            ),
+          ),
+        ),
+      ],
+    ];
+
     // Closes when the row's message leaves or moves (a provisional
     // outgoing row the tail move shifts).
     final row = dataSource.rowPresence(request.messageId);
@@ -848,36 +886,8 @@ final class MessageMenu {
       surfaceRect: request.surfaceGlobal,
       surfaceShape: request.surfaceShape,
       visibleRect: request.bandGlobal,
-      items: [
-        ...MessageMenuCatalog.excluding(rows, excludeActionIds),
-        if (actions.onMessageLogs != null && idle)
-          ChatMessageMenuItem(
-            id: MessageMenuActionId.messageLogs,
-            label: 'Logs of this message',
-            icon: MessageMenuIcons.of(ChromeIconId.log),
-          ),
-        if (packsInCard && packs.isNotEmpty && packsSource != null) ...[
-          ChatMessageMenuItem.custom(
-            builder: (_) => switch (packsLook) {
-              MessageContainsEmojiLook.pointerRow =>
-                const MessageMenuPointerSeparator(),
-              _ => const MessageMenuGapBand(),
-            },
-          ),
-          ChatMessageMenuItem.entry(
-            id: MessageMenuActionId.emojiPacks,
-            // Wraps to the card's width; it does not widen it.
-            builder: (context, onSelect) => _NoIntrinsicWidth(
-              child: MessageContainsEmojiButton(
-                packs: packs,
-                source: packsSource,
-                onTap: onSelect,
-                look: packsLook,
-              ),
-            ),
-          ),
-        ],
-      ],
+      items:
+          reacted?.withRow(context, items, presentation: presentation) ?? items,
       reactions: reactions,
       reactionBuilder: MessageMenuReaction.slotsOf(
         reactionFlight,
@@ -907,6 +917,7 @@ final class MessageMenu {
       isPresent: () => row.isPresent,
     );
     surface.leave(surfaces);
+    reacted?.end();
     if (!context.mounted || result == null) return;
     await _dispatch(
       request: request,

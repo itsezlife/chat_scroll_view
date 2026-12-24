@@ -6,13 +6,13 @@ library;
 import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/message_corner_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/quick_reaction_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_chat_theme.dart';
 import 'package:chat_scroll_view_example/src/features/settings/view/settings_page.dart';
 import 'package:chat_scroll_view_example/src/features/settings/widgets/settings_rows.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -27,11 +27,16 @@ void main() {
     addTearDown(setting.dispose);
     addTearDown(emoji.dispose);
     addTearDown(corners.dispose);
+    // The whole page, nothing of it under the header.
+    tester.view
+      ..physicalSize = const Size(800, 2400)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         builder: (context, child) => ChromeThemeScope(
           palette: const ChromePalette.dark(),
-          child: child!,
+          child: DemoChatTheme(child: child!),
         ),
         home: SettingsPage(
           largeEmoji: emoji,
@@ -53,13 +58,11 @@ void main() {
 
     for (final action in [DoublePressAction.nothing, DoublePressAction.reply]) {
       final chip = find.byKey(SettingsChoiceRow.chipKey(action));
-      await tester.ensureVisible(chip);
       await tester.tap(chip);
       await tester.pumpAndSettle();
       expect(setting.action.value, action);
     }
     final reaction = find.byKey(SettingsChoiceRow.chipKey(heart));
-    await tester.ensureVisible(reaction);
     await tester.tap(reaction);
     await tester.pumpAndSettle();
     expect(setting.reaction.value, heart);
@@ -72,11 +75,6 @@ void main() {
       final setting = await pump(tester);
       expect(setting.action.value, DoublePressAction.reply);
       final row = find.byKey(SettingsPage.quickReactionControlKey);
-      await tester.scrollUntilVisible(
-        row,
-        100,
-        scrollable: find.byType(Scrollable).first,
-      );
       await tester.tap(row);
       await tester.pumpAndSettle();
       expect(setting.control.value, isFalse);
