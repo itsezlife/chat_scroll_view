@@ -1101,9 +1101,15 @@ final class DemoChatServer {
     if (changed) _reacted(chatId, id);
   }
 
-  /// The user saw every reaction in [chatId]; whether one was unread.
-  bool seeReactions(String chatId) {
-    final seen = _$chats[chatId]?.reactions.see() ?? const [];
+  /// The oldest message of [chatId] with a reaction the user has not seen;
+  /// null for none.
+  int? oldestUnreadReactionIn(String chatId) =>
+      _$chats[chatId]?.reactions.oldestUnread;
+
+  /// The user saw the reactions of [messages] in [chatId], or every one;
+  /// whether one was unread.
+  bool seeReactions(String chatId, [Set<int>? messages]) {
+    final seen = _$chats[chatId]?.reactions.see(messages) ?? const [];
     for (final id in seen) {
       _reacted(chatId, id);
     }

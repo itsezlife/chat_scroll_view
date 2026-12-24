@@ -63,6 +63,10 @@
 /// Who chose them (`MessageReactors`, `ReactorsLists`) is a page inside the
 /// message menu (`ReactorsMenuRow`, `ReactorsMenuPage`) and a popup from a
 /// chip (`ReactorsPopup`).
+///
+/// The reactions the user has not seen (`UnreadReactionsController`) are read
+/// as their messages come into view; a side control
+/// (`UnreadReactionsControl`) counts them and goes to the next.
 library;
 
 export 'src/chat_list/chat_avatar.dart';
@@ -124,6 +128,7 @@ export 'src/reactions/reaction_chips_geometry.dart';
 export 'src/reactions/reaction_flight.dart';
 export 'src/reactions/reaction_flight_overlay.dart';
 export 'src/reactions/reaction_flight_policy.dart';
+export 'src/reactions/reaction_people_throw.dart';
 export 'src/reactions/reaction_picker.dart';
 export 'src/reactions/reaction_picker_layout.dart';
 export 'src/reactions/reaction_picker_policy.dart';
@@ -137,3 +142,8 @@ export 'src/reactions/reactors_menu_row.dart';
 export 'src/reactions/reactors_people.dart';
 export 'src/reactions/reactors_popup.dart';
 export 'src/reactions/reactors_state.dart';
+export 'src/reactions/unread_reactions_control.dart';
+export 'src/reactions/unread_reactions_controller.dart';
+export 'src/reactions/unread_reactions_policy.dart';
+export 'src/reactions/unread_reactions_sight.dart';
+export 'src/reactions/unread_reactions_state.dart';

@@ -457,6 +457,50 @@ void main() {
     expect(actions.pendingIn(chat), isEmpty);
   });
 
+  test('a message read again while its read is out: a new reaction may have '
+      'come after it, so it goes again', () async {
+    await open(online: true);
+    server.hold = true;
+    final (:actions, outbox: _, edits: _) = over(harness.transfers);
+    final read = ChatAction.readReactions(const {5});
+    actions.put(chat, read);
+    await pumpEventQueue();
+    expect(actions.put(chat, read), ActionPut.behind);
+    expect(actions.put(chat, read), ActionPut.ignored);
+
+    server.answer(const ChatActionAnswer.applied());
+    await pumpEventQueue();
+    server.answer(const ChatActionAnswer.applied());
+    await pumpEventQueue();
+    expect(server.applied, [read, read]);
+  });
+
+  test('the reactions read on the way: every message, of the call that is '
+      'out too', () async {
+    await open(online: true);
+    server.hold = true;
+    final (:actions, outbox: _, edits: _) = over(harness.transfers);
+    expect(actions.reactionReadsOf(chat), PendingReactionReads.none);
+    actions.put(chat, ChatAction.readReactions(const {5}));
+    await pumpEventQueue();
+    actions
+      ..put(chat, ChatAction.readReactions(const {6}))
+      ..put(const ChatId('c2'), ChatAction.readReactions(const {9}));
+    expect(
+      actions.reactionReadsOf(chat),
+      const PendingReactionReads(messages: {5, 6}),
+    );
+
+    server.answer(const ChatActionAnswer.applied());
+    await pumpEventQueue();
+    expect(
+      actions.reactionReadsOf(chat),
+      const PendingReactionReads(messages: {6}),
+    );
+    actions.put(chat, const ChatAction.readAllReactions());
+    expect(actions.reactionReadsOf(chat).all, isTrue);
+  });
+
   test('every reaction read: the queued ones of its chat are dropped, what '
       'is read later still goes', () async {
     await open(online: false);

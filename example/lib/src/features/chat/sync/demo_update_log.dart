@@ -662,8 +662,7 @@ final class DemoUpdateLog implements SyncSource {
   MessageReactions? reactionsOn(String chatId, int id) =>
       _server.reactionsOf(chatId, id);
 
-  /// The user saw [chatId]'s reactions (they opened it): none unread;
-  /// nothing when none were.
+  /// The user saw every reaction in [chatId]; nothing when none was unread.
   void readReactions(String chatId) {
     if (_$disposed) return;
     _server.seeReactions(chatId);

@@ -156,7 +156,16 @@ class DemoReactionChips extends StatelessWidget {
     );
   }
 
-  Widget _chips(BuildContext context, {required bool pressed}) => ReactionChips(
+  Widget _chips(BuildContext context, {required bool pressed}) =>
+      UnreadReactionsSight(
+        controller: host.unreadReactions,
+        message: outbox?.reactions.serverIdAt(messageId),
+        id: messageId,
+        reactions: reactions,
+        child: _row(context, pressed: pressed),
+      );
+
+  Widget _row(BuildContext context, {required bool pressed}) => ReactionChips(
     reactions: reactions,
     set: host.reactionSet,
     kind: host.kind,

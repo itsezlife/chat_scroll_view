@@ -373,6 +373,9 @@ abstract final class ChromeStringsSnapshot {
       'presence.lastSeenPrivacyInfo': presence.lastSeenPrivacyInfo,
       for (final n in _pluralSamples)
         if (n > 0) 'reaction.reactions[$n]': reaction.reactions(n),
+      for (final n in _pluralSamples)
+        if (n > 0) 'reaction.unread[$n]': reaction.unread(n),
+      'reaction.readAll': reaction.readAll,
       'reaction.everyone': reaction.everyone,
       'reaction.back': reaction.back,
       'reaction.loadFailed': reaction.loadFailed,

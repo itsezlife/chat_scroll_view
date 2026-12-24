@@ -38,6 +38,8 @@
   where feedback raised over either shows.
 - **CHANGED**: the strip shows the slots its width holds, a phone's at most
   seven beside the control; a phone's slots come in one after another.
+- **FIXED**: `ChatListLocalChange.read` and `readUpTo` leave a chat's unread
+  reactions: they are read apart from the messages.
 - **ADDED**: `ChatMessageLastLine`: a render box in a message's content that
   says where its last line ends, for the meta to pack after; one with no
   line (null) is passed over.

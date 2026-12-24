@@ -1,5 +1,6 @@
-/// Strings of a message's reactions: the full picker, and who reacted (the
-/// message menu's row, its page and the popup from a reaction chip).
+/// Strings of a message's reactions: the full picker, who reacted (the
+/// message menu's row, its page and the popup from a reaction chip) and a
+/// chat's unread reactions.
 ///
 /// Supplied by the host as part of `ChromeStrings`; this package ships no
 /// translation. A date is made of the chat list's times and dates
@@ -19,6 +20,8 @@ final class ReactionStrings {
     required this.todayAt,
     required this.yesterdayAt,
     required this.dateAt,
+    required this.unread,
+    required this.readAll,
   });
 
   /// The menu's row over a message with [count] reactions, at least 1.
@@ -59,4 +62,12 @@ final class ReactionStrings {
 
   /// Reacted on [date] at [time].
   final String Function(String date, String time) dateAt;
+
+  /// The spoken name of the control that goes to the next unread reaction,
+  /// [count] messages with one left, at least 1. Plural rules are the host
+  /// language's.
+  final String Function(int count) unread;
+
+  /// The entry of that control's menu that reads every reaction of the chat.
+  final String readAll;
 }

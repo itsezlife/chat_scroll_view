@@ -5,7 +5,8 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/side_controls
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 
-/// Drop-in side-controls overlay: search up/down + page-down in one stack.
+/// Drop-in side-controls overlay: search up/down, unread reactions and
+/// page-down in one stack.
 ///
 /// While [searching] is true, search chevrons animate in and page-down
 /// animates out (search mode). Slots share one layout so they
@@ -16,6 +17,9 @@ class ChatSideControlsBar extends StatelessWidget {
     required this.pageDown,
     required this.pageDownVisible,
     required this.searching,
+    this.pageDownHasBadge = false,
+    this.reactions,
+    this.reactionsVisible = false,
     this.bottomInset,
     this.onSearchUp,
     this.onSearchDown,
@@ -30,6 +34,15 @@ class ChatSideControlsBar extends StatelessWidget {
 
   /// Page-down chrome show-intent (from [ChatScrollToBottomButton]).
   final bool pageDownVisible;
+
+  /// Whether the page-down shows a count, which stands in the gap over it.
+  final bool pageDownHasBadge;
+
+  /// The unread reactions control; null keeps its slot empty.
+  final Widget? reactions;
+
+  /// Whether there are unread reactions to go to.
+  final bool reactionsVisible;
 
   /// When true, show search up/down and hide page-down chrome.
   final bool searching;
@@ -54,13 +67,19 @@ class ChatSideControlsBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Bottom → top: page-down, search-down, search-up.
+    // Bottom → top: page-down, reactions, search-down, search-up.
     return ChatSideControlsStack(
       bottomInset: bottomInset,
       slots: [
         ChatSideControlSlot(
           visible: pageDownVisible && !searching,
+          gap: pageDownHasBadge ? ChatSideControlFab.stackGapWithBadge : null,
           child: pageDown,
+        ),
+        ChatSideControlSlot(
+          visible: reactionsVisible,
+          gap: ChatSideControlFab.stackGapWithBadge,
+          child: reactions ?? const SizedBox.shrink(),
         ),
         ChatSideControlSlot(
           visible: searching,

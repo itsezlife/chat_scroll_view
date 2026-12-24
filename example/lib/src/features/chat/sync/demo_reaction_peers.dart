@@ -66,6 +66,18 @@ final class DemoReactionPeers {
     return true;
   }
 
+  /// Two peers react to the user's oldest message among the recent ones: one
+  /// scrolled away, for the way to an unread reaction. False when the user
+  /// has none.
+  bool reactToOlder() {
+    final own = recent().where((message) => message.own).lastOrNull;
+    if (own == null) return false;
+    final set = [reactions[_$mine++ % reactions.length]];
+    _react(own, _peer(0), set);
+    _react(own, _peer(1), set);
+    return true;
+  }
+
   /// Fills the newest message up to [distinct] different reactions, a peer
   /// each. False for an empty chat.
   bool fill(int distinct) {

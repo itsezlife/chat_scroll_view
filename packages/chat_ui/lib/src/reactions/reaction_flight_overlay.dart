@@ -1,8 +1,12 @@
 import 'dart:math' as math;
 
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ReactionChipPerson;
+import 'package:chat_ui/src/reactions/reaction_chips.dart'
+    show ReactionPersonBuilder;
 import 'package:chat_ui/src/reactions/reaction_chips_geometry.dart';
 import 'package:chat_ui/src/reactions/reaction_flight.dart';
 import 'package:chat_ui/src/reactions/reaction_flight_policy.dart';
+import 'package:chat_ui/src/reactions/reaction_people_throw.dart';
 import 'package:chat_ui/src/reactions/reaction_picture.dart';
 import 'package:chat_ui/src/reactions/reaction_swarm.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -22,11 +26,15 @@ class ReactionFlightOverlay extends StatefulWidget {
   const ReactionFlightOverlay({
     required this.flight,
     required this.child,
+    this.personBuilder,
     super.key,
   });
 
   /// The chat's flight; the host's, which disposes it.
   final ReactionFlight flight;
+
+  /// Draws a person thrown out beside an effect; null throws nobody.
+  final ReactionPersonBuilder? personBuilder;
 
   /// The chat.
   final Widget child;
@@ -97,7 +105,12 @@ class _ReactionFlightOverlayState extends State<ReactionFlightOverlay> {
     final flight = widget.flight;
     final layer = ChromeTextRoot(
       child: IgnorePointer(
-        child: ExcludeSemantics(child: _FlightLayer(flight: flight)),
+        child: ExcludeSemantics(
+          child: _FlightLayer(
+            flight: flight,
+            personBuilder: widget.personBuilder,
+          ),
+        ),
       ),
     );
     final entry = _entry = OverlayEntry(
@@ -150,9 +163,10 @@ class ReactionFlightOrigin extends StatelessWidget {
 }
 
 class _FlightLayer extends StatelessWidget {
-  const _FlightLayer({required this.flight});
+  const _FlightLayer({required this.flight, required this.personBuilder});
 
   final ReactionFlight flight;
+  final ReactionPersonBuilder? personBuilder;
 
   @override
   Widget build(BuildContext context) => ValueListenableBuilder(
@@ -161,7 +175,12 @@ class _FlightLayer extends StatelessWidget {
       fit: StackFit.expand,
       children: [
         for (final run in runs)
-          _RunLayer(key: ObjectKey(run), flight: flight, run: run),
+          _RunLayer(
+            key: ObjectKey(run),
+            flight: flight,
+            run: run,
+            personBuilder: personBuilder,
+          ),
       ],
     ),
   );
@@ -171,10 +190,16 @@ class _FlightLayer extends StatelessWidget {
 /// is made once at its largest and placed as it is painted, after the chat's
 /// layout, so the run holds to a chip that moves in the same frame.
 class _RunLayer extends StatelessWidget {
-  const _RunLayer({required this.flight, required this.run, super.key});
+  const _RunLayer({
+    required this.flight,
+    required this.run,
+    required this.personBuilder,
+    super.key,
+  });
 
   final ReactionFlight flight;
   final ReactionFlightRun run;
+  final ReactionPersonBuilder? personBuilder;
 
   @override
   Widget build(BuildContext context) {
@@ -208,6 +233,15 @@ class _RunLayer extends StatelessWidget {
             RepaintBoundary(child: picture(swarm.largest)),
         if (run.origin case final origin?)
           RepaintBoundary(child: picture(origin.width)),
+        if ((personBuilder, run.thrown) case (final build?, final thrown?))
+          for (final user in run.people)
+            RepaintBoundary(
+              child: build(
+                context,
+                ReactionChipPerson.member(user),
+                thrown.largest,
+              ),
+            ),
       ],
     );
   }
@@ -258,6 +292,25 @@ class _RunDelegate extends FlowDelegate {
             scale: 1,
             opacity: opacity,
           );
+      }
+    }
+    if ((run.effect, run.thrown) case (
+      ReactionFlightEffect(:final box, :final elapsed),
+      final ReactionPeopleThrow thrown,
+    )) {
+      final corner = box.topLeft - origin;
+      final first = parts + (run.origin == null ? 0 : 1);
+      for (var i = 0; first + i < context.childCount; i++) {
+        final person = thrown.pictureAt(i, elapsed);
+        if (person.size <= 0) continue;
+        _paint(
+          context,
+          first + i,
+          center: corner + person.center,
+          scale: person.size / thrown.largest,
+          opacity: opacity,
+          angle: person.angle,
+        );
       }
     }
     if (run.picture case final picture?) {

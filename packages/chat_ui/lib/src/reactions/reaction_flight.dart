@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:chat_ui/src/reactions/reaction_flight_policy.dart';
+import 'package:chat_ui/src/reactions/reaction_people_throw.dart';
 import 'package:chat_ui/src/reactions/reaction_swarm.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -98,7 +99,18 @@ final class ReactionFlightRun {
     required this.policy,
     required this.content,
     required this.swarm,
-  });
+    required this.people,
+    required math.Random random,
+  }) {
+    thrown = people.isEmpty
+        ? null
+        : ReactionPeopleThrow(
+            count: people.length,
+            extent: policy.effectExtent,
+            lasts: _effectLasts,
+            random: random,
+          );
+  }
 
   /// The message's id.
   final int message;
@@ -118,6 +130,12 @@ final class ReactionFlightRun {
 
   /// The effect of a reaction without [content] for one, null with it.
   final ReactionSwarm? swarm;
+
+  /// Whose pictures are thrown beside the effect.
+  final List<UserId> people;
+
+  /// How they are; null for nobody.
+  late final ReactionPeopleThrow? thrown;
 
   Duration get _effectLasts =>
       swarm?.duration ?? ReactionFlightPolicy.effectCap;
@@ -237,8 +255,15 @@ final class ReactionFlight extends ChangeNotifier {
 
   /// Sends [reaction] to its chip under [message] from [origin], the
   /// picture's rectangle on the screen; without one the effect plays in
-  /// place. Call it for a reaction that was added, not for one taken away.
-  void start(int message, Reaction reaction, {Rect? origin}) {
+  /// place, with the pictures of [people] thrown out where the family does
+  /// so ([ReactionFlightPolicy.throwsPeople]). Call it for a reaction that was
+  /// added, not for one taken away.
+  void start(
+    int message,
+    Reaction reaction, {
+    Rect? origin,
+    List<UserId> people = const [],
+  }) {
     if (!_animates) return;
     final policy = _policy;
     for (final run in _runs.value) {
@@ -255,6 +280,8 @@ final class ReactionFlight extends ChangeNotifier {
       policy: policy,
       content: content,
       swarm: content == null ? ReactionSwarm.of(policy, _random) : null,
+      people: policy.throwsPeople ? List.unmodifiable(people) : const [],
+      random: _random,
     );
     _meet(run, _targets[(message, reaction)]);
     _show([

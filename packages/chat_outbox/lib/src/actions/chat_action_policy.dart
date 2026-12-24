@@ -218,7 +218,8 @@ final class ChatActionPolicy {
         ChatAction$ReadReactions(messages: final a),
         ChatAction$ReadReactions(messages: final b),
       ) =>
-        !b.containsAll(a),
+        // A call that is out may have passed the newest reaction by.
+        newestInCall || !b.containsAll(a),
       _ => true,
     };
     if (!changes) return ActionPut.ignored;

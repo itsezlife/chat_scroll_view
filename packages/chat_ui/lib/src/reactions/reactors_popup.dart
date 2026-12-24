@@ -1,11 +1,11 @@
 import 'dart:async';
 
+import 'package:chat_ui/src/reactions/reaction_menu_look.dart';
 import 'package:chat_ui/src/reactions/reactors_controller.dart';
 import 'package:chat_ui/src/reactions/reactors_list.dart';
 import 'package:chat_ui/src/reactions/reactors_people.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/widgets.dart';
 
 /// Who chose one reaction, in a popup from its chip: a long press on a
@@ -40,13 +40,6 @@ abstract final class ReactorsPopup {
     final height = ReactorsList.heightOf(expected) + 2 * padding;
     final screen = MediaQuery.sizeOf(context).height;
     final above = height < screen / 2 && chip.center.dy > screen / 2;
-    final phone = switch (defaultTargetPlatform) {
-      _ when kIsWeb => ChromeInputClass.of(context).isTouch,
-      TargetPlatform.android ||
-      TargetPlatform.iOS ||
-      TargetPlatform.fuchsia => true,
-      _ => false,
-    };
     final rtl = Directionality.of(context) == TextDirection.rtl;
     late final ChromeMenuHandle handle;
     List<ChromeMenuEntry> entries(int count) => [
@@ -68,14 +61,13 @@ abstract final class ReactorsPopup {
     handle = ChromeMenu.show(
       context,
       anchor: chip.shift(Offset(rtl ? startOffset : -startOffset, 0)),
-      look: ClassicMenuLook(
-        style: ChromeMenuStyle.standard.copyWith(
+      look: ReactionMenuLook.of(
+        context,
+        ChromeMenuStyle.standard.copyWith(
           minWidth: width,
           maxWidth: width,
           verticalPadding: padding,
         ),
-        motion: phone ? const AppearMotion.zoom() : const AppearMotion.grow(),
-        dim: phone ? 0.2 : 0,
       ),
       placement: ChromeMenuPlacement(
         side: above ? ChromeMenuSide.above : ChromeMenuSide.below,

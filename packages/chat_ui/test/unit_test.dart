@@ -81,6 +81,8 @@ import 'reactions/reaction_flight_overlay_test.dart'
     as reactions_reaction_flight_overlay_test;
 import 'reactions/reaction_flight_session_test.dart'
     as reactions_reaction_flight_session_test;
+import 'reactions/reaction_people_throw_test.dart'
+    as reactions_reaction_people_throw_test;
 import 'reactions/reaction_picker_golden_test.dart'
     as reactions_reaction_picker_golden_test;
 import 'reactions/reaction_picker_test.dart' as reactions_reaction_picker_test;
@@ -89,6 +91,12 @@ import 'reactions/reactors_controller_test.dart'
 import 'reactions/reactors_golden_test.dart' as reactions_reactors_golden_test;
 import 'reactions/reactors_menu_test.dart' as reactions_reactors_menu_test;
 import 'reactions/reactors_popup_test.dart' as reactions_reactors_popup_test;
+import 'reactions/unread_reactions_control_test.dart'
+    as reactions_unread_reactions_control_test;
+import 'reactions/unread_reactions_controller_test.dart'
+    as reactions_unread_reactions_controller_test;
+import 'reactions/unread_reactions_sight_test.dart'
+    as reactions_unread_reactions_sight_test;
 
 void main() {
   group(
@@ -240,4 +248,20 @@ void main() {
   group('reactions_reactors_golden_test', reactions_reactors_golden_test.main);
   group('reactions_reactors_menu_test', reactions_reactors_menu_test.main);
   group('reactions_reactors_popup_test', reactions_reactors_popup_test.main);
+  group(
+    'reactions_reaction_people_throw_test',
+    reactions_reaction_people_throw_test.main,
+  );
+  group(
+    'reactions_unread_reactions_control_test',
+    reactions_unread_reactions_control_test.main,
+  );
+  group(
+    'reactions_unread_reactions_controller_test',
+    reactions_unread_reactions_controller_test.main,
+  );
+  group(
+    'reactions_unread_reactions_sight_test',
+    reactions_unread_reactions_sight_test.main,
+  );
 }
