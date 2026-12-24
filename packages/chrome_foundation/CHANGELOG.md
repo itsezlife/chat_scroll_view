@@ -6,6 +6,12 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (reaction chips)
+
+- `ReactionChipTokens`, `ReactionChipColors`: the colours of the chips under
+  a message (incoming, outgoing, outside a bubble; plain and chosen).
+  Provisional: read with `fromPalette`, not a group of the theme yet.
+
 ### Changed (archive pull)
 
 - `ChatListTokens.fromPalette`: `archivePull` is opaque, the idle icon

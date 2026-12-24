@@ -104,6 +104,19 @@ ConnectionStatusLine(
 );
 ```
 
+## Reactions under a message
+
+`ReactionChips` draws a message's effective reactions (`content_model`): the
+server's picture with the user's pending choice over it. It changes nothing
+itself.
+
+| The host | The row |
+| --- | --- |
+| Gives the effective reactions, the `ReactionSet`, the chat's kind and the row's place (`ReactionChipPlace`: in another user's bubble, in the user's own, outside a bubble) | Orders the chips, draws a picture and a count each, wraps, colours the user's own |
+| Runs `ReactionTap` on a press and puts the set in its action log | Reports every press, unguarded, and a long press with the chip's rectangle |
+| Passes no `onPressed` while messages are being selected | Leaves the press to the message |
+| Places a row outside a bubble with `ReactionChipsGeometry` | Has the same size and chip rectangles |
+
 ## Opening a page with its content
 
 A chat should slide in with its messages already laid out, never as an

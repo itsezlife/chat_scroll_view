@@ -56,6 +56,9 @@
 /// The chat list's actions on whole chats ask before a delete
 /// (`ChatDeleteDialog`, per kind of chat) and offer the mute durations
 /// (`ChatMuteChoices`).
+///
+/// A message's reactions are chips under it (`ReactionChips`), drawn from its
+/// effective reactions; what a press does is the host's.
 library;
 
 export 'src/chat_list/chat_avatar.dart';
@@ -110,3 +113,6 @@ export 'src/presence/chat_status_subtitle.dart';
 export 'src/presence/presence_strings_wording.dart';
 export 'src/presence/send_action_indicator.dart';
 export 'src/presence/status_line_switcher.dart';
+export 'src/reactions/reaction_chip_place.dart';
+export 'src/reactions/reaction_chips.dart';
+export 'src/reactions/reaction_chips_geometry.dart';
