@@ -1,9 +1,13 @@
 PODS:
+  - app_badge_plus (1.3.5):
+    - FlutterMacOS
   - app_links (6.4.1):
     - FlutterMacOS
   - device_info_plus (0.0.1):
     - FlutterMacOS
   - file_selector_macos (0.0.1):
+    - FlutterMacOS
+  - flutter_local_notifications (0.0.1):
     - FlutterMacOS
   - FlutterMacOS (1.0.0)
   - irondash_engine_context (0.0.1):
@@ -14,6 +18,7 @@ PODS:
   - mpx_capture (0.0.1):
     - Flutter
     - FlutterMacOS
+    - mpx_core
   - mpx_core (0.0.1):
     - Flutter
     - FlutterMacOS
@@ -21,6 +26,10 @@ PODS:
     - Flutter
     - FlutterMacOS
   - mpx_player (0.0.1):
+    - Flutter
+    - FlutterMacOS
+    - mpx_core
+  - mpx_segmentation (0.0.1):
     - Flutter
     - FlutterMacOS
   - mpx_transfer (0.0.1):
@@ -39,9 +48,11 @@ PODS:
     - FlutterMacOS
 
 DEPENDENCIES:
+  - app_badge_plus (from `Flutter/ephemeral/.symlinks/plugins/app_badge_plus/macos`)
   - app_links (from `Flutter/ephemeral/.symlinks/plugins/app_links/macos`)
   - device_info_plus (from `Flutter/ephemeral/.symlinks/plugins/device_info_plus/macos`)
   - file_selector_macos (from `Flutter/ephemeral/.symlinks/plugins/file_selector_macos/macos`)
+  - flutter_local_notifications (from `Flutter/ephemeral/.symlinks/plugins/flutter_local_notifications/macos`)
   - FlutterMacOS (from `Flutter/ephemeral`)
   - irondash_engine_context (from `Flutter/ephemeral/.symlinks/plugins/irondash_engine_context/macos`)
   - mpx (from `Flutter/ephemeral/.symlinks/plugins/mpx/darwin`)
@@ -49,6 +60,7 @@ DEPENDENCIES:
   - mpx_core (from `Flutter/ephemeral/.symlinks/plugins/mpx_core/darwin`)
   - mpx_library (from `Flutter/ephemeral/.symlinks/plugins/mpx_library/darwin`)
   - mpx_player (from `Flutter/ephemeral/.symlinks/plugins/mpx_player/darwin`)
+  - mpx_segmentation (from `Flutter/ephemeral/.symlinks/plugins/mpx_segmentation/darwin`)
   - mpx_transfer (from `Flutter/ephemeral/.symlinks/plugins/mpx_transfer/darwin`)
   - rich_clipboard (from `Flutter/ephemeral/.symlinks/plugins/rich_clipboard/macos`)
   - share_plus (from `Flutter/ephemeral/.symlinks/plugins/share_plus/macos`)
@@ -57,12 +69,16 @@ DEPENDENCIES:
   - url_launcher_macos (from `Flutter/ephemeral/.symlinks/plugins/url_launcher_macos/macos`)
 
 EXTERNAL SOURCES:
+  app_badge_plus:
+    :path: Flutter/ephemeral/.symlinks/plugins/app_badge_plus/macos
   app_links:
     :path: Flutter/ephemeral/.symlinks/plugins/app_links/macos
   device_info_plus:
     :path: Flutter/ephemeral/.symlinks/plugins/device_info_plus/macos
   file_selector_macos:
     :path: Flutter/ephemeral/.symlinks/plugins/file_selector_macos/macos
+  flutter_local_notifications:
+    :path: Flutter/ephemeral/.symlinks/plugins/flutter_local_notifications/macos
   FlutterMacOS:
     :path: Flutter/ephemeral
   irondash_engine_context:
@@ -77,6 +93,8 @@ EXTERNAL SOURCES:
     :path: Flutter/ephemeral/.symlinks/plugins/mpx_library/darwin
   mpx_player:
     :path: Flutter/ephemeral/.symlinks/plugins/mpx_player/darwin
+  mpx_segmentation:
+    :path: Flutter/ephemeral/.symlinks/plugins/mpx_segmentation/darwin
   mpx_transfer:
     :path: Flutter/ephemeral/.symlinks/plugins/mpx_transfer/darwin
   rich_clipboard:
@@ -91,16 +109,19 @@ EXTERNAL SOURCES:
     :path: Flutter/ephemeral/.symlinks/plugins/url_launcher_macos/macos
 
 SPEC CHECKSUMS:
+  app_badge_plus: e2be5ea6fb82cf5b0812203845d0dfaa4501a21f
   app_links: 05a6ec2341985eb05e9f97dc63f5837c39895c3f
   device_info_plus: 4fb280989f669696856f8b129e4a5e3cd6c48f76
   file_selector_macos: 9e9e068e90ebee155097d00e89ae91edb2374db7
+  flutter_local_notifications: 1fc7ffb10a83d6a2eeeeddb152d43f1944b0aad0
   FlutterMacOS: d0db08ddef1a9af05a5ec4b724367152bb0500b1
   irondash_engine_context: 893c7d96d20ce361d7e996f39d360c4c2f9869ba
   mpx: ee4afd6125f6ec5d05f9bf3da39c91adde91c282
-  mpx_capture: 94cc85d1c7410a320e2ade3781a33651e3e15246
-  mpx_core: 9ae8d0a68d78b47367b4bb8dd47d555532abb832
+  mpx_capture: 69eac42b668b78e2df95ac4933c790450bef5c8c
+  mpx_core: 711d889f9451225da18dd9200d806ce331157da6
   mpx_library: d6b1109c3e147aa0656bc9b1e40f3b016a287935
-  mpx_player: ac175bf85c8d8d97bcfdff9479c3056f8a06184a
+  mpx_player: bb392ebd2d528d339531684a4127e27cd87e8975
+  mpx_segmentation: 8b3b296b93f61e81686de30ffee2627daed2c763
   mpx_transfer: 2ef9a79af836e4ec0d3fb183a818ccf94bc670b5
   rich_clipboard: c490dc6e8dbb8f4813d8f80ff592c6add6b19d3a
   share_plus: 510bf0af1a42cd602274b4629920c9649c52f4cc
