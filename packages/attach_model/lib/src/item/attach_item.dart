@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
 
@@ -265,54 +267,140 @@ final class AttachTimer {
       isOnce ? 'AttachTimer.once()' : 'AttachTimer.after($after)';
 }
 
-/// An editor's recipe for an **edited item**: opaque to the model.
+/// The name of a file an editor's result owns: a rendered photo, a mask, a
+/// picked cover.
 ///
-/// The editor that wrote it reads it back; [version] lets it migrate or
-/// drop a recipe it no longer knows. No editor ships in v1, so nothing
-/// writes one yet; the slot is reserved so an editor adds a writer and no
-/// model change.
+/// A plain file name, never a path: the host decides the directory and may
+/// find it elsewhere on the next run, so a stored path would not survive.
+/// Letters, digits, `_`, `-` and `.`, not starting with a dot, so joining it
+/// to a directory cannot lead out of it.
+extension type const EditFile._(String name) {
+  /// The file called [name]; throws an [ArgumentError] when it is not a
+  /// plain file name.
+  EditFile(String name)
+    : this._(
+        isValid(name)
+            ? name
+            : throw ArgumentError.value(name, 'name', 'Not a file name'),
+      );
+
+  static final RegExp _shape = RegExp(r'^[A-Za-z0-9_-][A-Za-z0-9._-]*$');
+
+  /// Whether [name] can name a file.
+  static bool isValid(String name) => _shape.hasMatch(name);
+}
+
+/// An editor's accepted result for an **edited item**: opaque to the model.
+///
+/// The editor that wrote [recipe] and [settings] reads them back, and their
+/// encoded forms carry their own versions. The model keeps the bytes,
+/// compares them and names the [files] that go when the edits do; it never
+/// decodes.
 @immutable
 final class ItemEdits {
-  /// A recipe of the editor's [version].
-  const ItemEdits({required this.version, required this.recipe});
+  /// A result of the encoded [recipe] and [settings], owning [files]. The
+  /// bytes are copied.
+  ItemEdits({
+    required List<int> recipe,
+    List<int>? settings,
+    Iterable<EditFile> files = const [],
+  }) : recipe = _frozen(recipe),
+       settings = settings == null ? null : _frozen(settings),
+       files = List.unmodifiable(
+         files.toSet().toList()..sort((a, b) => a.name.compareTo(b.name)),
+       );
 
-  /// The recipe's schema version, the editor's own.
-  final int version;
+  /// The encoded recipe. Unmodifiable.
+  final Uint8List recipe;
 
-  /// The recipe, in the editor's own form. Compared by `==`.
-  final Object recipe;
+  /// The encoded export settings, when the user chose any. Unmodifiable.
+  final Uint8List? settings;
+
+  /// The files the result owns, each once, ordered by name: the rendered
+  /// photo and the files the recipe names. No other result owns them.
+  final List<EditFile> files;
+
+  // A recipe can hold hundreds of kilobytes, and an item's hash reads it.
+  late final int _$hash = Object.hash(
+    Object.hashAll(recipe),
+    switch (settings) {
+      final settings? => Object.hashAll(settings),
+      null => null,
+    },
+    Object.hashAll(files),
+  );
+
+  static Uint8List _frozen(List<int> bytes) =>
+      Uint8List.fromList(bytes).asUnmodifiableView();
+
+  static bool _same<T>(List<T>? a, List<T>? b) {
+    if (identical(a, b)) return true;
+    if (a == null || b == null || a.length != b.length) return false;
+    for (var i = 0; i < a.length; i++) {
+      if (a[i] != b[i]) return false;
+    }
+    return true;
+  }
+
+  /// Whether [other] holds the same [recipe], whatever its settings and
+  /// files.
+  bool hasRecipeOf(ItemEdits other) => _same(recipe, other.recipe);
 
   @override
   bool operator ==(Object other) =>
-      other is ItemEdits && other.version == version && other.recipe == recipe;
+      identical(this, other) ||
+      other is ItemEdits &&
+          hasRecipeOf(other) &&
+          _same(settings, other.settings) &&
+          _same(files, other.files);
 
   @override
-  int get hashCode => Object.hash(version, recipe);
+  int get hashCode => _$hash;
+
+  @override
+  String toString() =>
+      'ItemEdits(${recipe.length} bytes, ${files.length} files)';
 }
 
-/// The output an editor rendered for an **edited item**: what the send plan
+/// What an **edited item** is sent as and drawn with: what the send plan
 /// and preparation read in place of the source.
+///
+/// Keys are the stable form of a local key, as in [AttachSource.captured].
 @immutable
 final class DerivedOutput {
-  /// An output at [localKey].
+  /// An output, rendered at [localKey] or still to be made.
   const DerivedOutput({
-    required this.localKey,
+    this.localKey,
+    this.thumbnailKey,
+    this.coverKey,
+    this.kind,
     this.dimensions,
     this.duration,
     this.muted = false,
     this.animated = false,
   });
 
-  /// The stable form of the rendered output's local key.
-  final String localKey;
+  /// The rendered output's key. Null when nothing is rendered before the
+  /// send: a video is prepared from its source and the item's edits.
+  final String? localKey;
 
-  /// The rendered pixel size.
+  /// The key of the edited thumbnail; null to draw the source's.
+  final String? thumbnailKey;
+
+  /// The key of the cover chosen for a video; null for none.
+  final String? coverKey;
+
+  /// What the item is after the edit, when that is not what it was picked
+  /// as (a photo that became a short video).
+  final AttachKind? kind;
+
+  /// The pixel size after the edit.
   final AttachDimensions? dimensions;
 
-  /// The rendered running time (a trimmed video).
+  /// The running time after the edit (a trimmed video).
   final Duration? duration;
 
-  /// Whether the rendered video has no sound.
+  /// Whether the video has no sound after the edit.
   final bool muted;
 
   /// Whether the output is an animation (a painted scene that moves).
@@ -322,14 +410,25 @@ final class DerivedOutput {
   bool operator ==(Object other) =>
       other is DerivedOutput &&
       other.localKey == localKey &&
+      other.thumbnailKey == thumbnailKey &&
+      other.coverKey == coverKey &&
+      other.kind == kind &&
       other.dimensions == dimensions &&
       other.duration == duration &&
       other.muted == muted &&
       other.animated == animated;
 
   @override
-  int get hashCode =>
-      Object.hash(localKey, dimensions, duration, muted, animated);
+  int get hashCode => Object.hash(
+    localKey,
+    thumbnailKey,
+    coverKey,
+    kind,
+    dimensions,
+    duration,
+    muted,
+    animated,
+  );
 }
 
 /// One **attach item**: a thing picked to send, its kind, facts and the
@@ -374,14 +473,18 @@ final class AttachItem {
   /// The item's own caption, apart from the batch caption.
   final RichText? caption;
 
-  /// The editor's recipe, when the item is an edited item.
+  /// The editor's result, when the item is an edited item.
   final ItemEdits? edits;
 
-  /// The editor's rendered output, read in place of the source.
+  /// What the edits make of the item, read in place of the source.
   final DerivedOutput? derived;
 
   /// Whether an editor touched this item.
   bool get isEdited => edits != null || derived != null;
+
+  /// What the item sends as: its kind after the edit when the derived output
+  /// names one, else [kind].
+  AttachKind get effectiveKind => derived?.kind ?? kind;
 
   /// The pixel size to send: the derived output's when present.
   AttachDimensions? get effectiveDimensions =>
@@ -390,10 +493,10 @@ final class AttachItem {
   /// The running time to send: the derived output's when present.
   Duration? get effectiveDuration => derived?.duration ?? facts.duration;
 
-  /// Whether the item sends as an animation: its kind, or a derived output
-  /// that moves.
+  /// Whether the item sends as an animation: its effective kind, or a
+  /// derived output that moves.
   bool get isAnimated =>
-      kind == AttachKind.animation || (derived?.animated ?? false);
+      effectiveKind == AttachKind.animation || (derived?.animated ?? false);
 
   /// Whether the item sends as a video with no sound (from its derived
   /// output; the intake's silent videos are already [AttachKind.animation]).
@@ -425,6 +528,11 @@ final class AttachItem {
     edits: clearEdits ? null : edits ?? this.edits,
     derived: clearDerived ? null : derived ?? this.derived,
   );
+
+  /// The item as it was picked, its edits and derived output gone and the
+  /// rest kept. The result's files stay until whoever stores the item lets
+  /// them go (`AttachDraftStore.write`).
+  AttachItem withoutEdits() => copyWith(clearEdits: true, clearDerived: true);
 
   @override
   bool operator ==(Object other) =>

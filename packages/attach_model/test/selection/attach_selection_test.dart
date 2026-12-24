@@ -214,7 +214,7 @@ void main() {
         spoiler: true,
         timer: const AttachTimer.once(),
         caption: const RichText.plain('first'),
-        edits: const ItemEdits(version: 2, recipe: 'crop'),
+        edits: ItemEdits(recipe: const [2]),
       );
       final selection = selectionOf(const AttachPolicy.desktop())
         ..toggle(edited)
@@ -232,7 +232,7 @@ void main() {
       expect(moved.spoiler, isTrue);
       expect(moved.timer, const AttachTimer.once());
       expect(moved.caption, const RichText.plain('first'));
-      expect(moved.edits, const ItemEdits(version: 2, recipe: 'crop'));
+      expect(moved.edits, ItemEdits(recipe: const [2]));
       expect(selection.orderOf(photos[0].id), 3);
     });
 

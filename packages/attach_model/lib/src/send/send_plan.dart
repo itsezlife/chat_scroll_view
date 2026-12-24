@@ -348,7 +348,7 @@ AttachItem _asSent(
 }
 
 SendForm _formOf(AttachItem item, {required bool asFiles}) =>
-    switch (item.kind) {
+    switch (item.effectiveKind) {
       AttachKind.audio => SendForm.audio,
       AttachKind.file => SendForm.file,
       AttachKind.photo ||

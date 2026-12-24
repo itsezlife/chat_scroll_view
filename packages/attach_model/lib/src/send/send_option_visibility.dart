@@ -54,10 +54,12 @@ final class SendOptionVisibility {
   /// The host's limits.
   final AttachLimits limits;
 
-  bool get _hasMedia => items.any((item) => item.kind.isMedia);
+  bool get _hasMedia => items.any((item) => item.effectiveKind.isMedia);
 
   bool get _hasPhotoOrVideo => items.any(
-    (item) => item.kind == AttachKind.photo || item.kind == AttachKind.video,
+    (item) =>
+        item.effectiveKind == AttachKind.photo ||
+        item.effectiveKind == AttachKind.video,
   );
 
   /// "Send as file(s)": some media, allowed by the limits, and on a policy
@@ -77,13 +79,13 @@ final class SendOptionVisibility {
     HighQualityOffer.allUneditedPhotos =>
       items.isNotEmpty &&
           items.every(
-            (item) => item.kind == AttachKind.photo && !item.isEdited,
+            (item) => item.effectiveKind == AttachKind.photo && !item.isEdited,
           ),
     HighQualityOffer.largePhoto =>
       !options.asFiles &&
           items.any(
             (item) =>
-                item.kind == AttachKind.photo &&
+                item.effectiveKind == AttachKind.photo &&
                 (item.effectiveDimensions?.longSide ?? 0) >
                     policy.standardPhotoSide,
           ),
@@ -95,7 +97,7 @@ final class SendOptionVisibility {
       !caption.isEmpty &&
       !options.asFiles &&
       items.isNotEmpty &&
-      items.every((item) => item.kind.isMedia);
+      items.every((item) => item.effectiveKind.isMedia);
 
   /// "Spoiler": some media sent as media, allowed by the limits.
   bool get spoiler => limits.spoilerAllowed && !options.asFiles && _hasMedia;
@@ -106,7 +108,9 @@ final class SendOptionVisibility {
   bool get groupCheckbox {
     if (!limits.groupingAllowed) return false;
     for (var i = 1; i < items.length; i++) {
-      if (_canShare(items[i - 1].kind, items[i].kind)) return true;
+      if (_canShare(items[i - 1].effectiveKind, items[i].effectiveKind)) {
+        return true;
+      }
     }
     return false;
   }

@@ -9,7 +9,7 @@ void main() {
     test('reads its derived output in place of the source', () {
       final source = AttachItems.video('v');
       final edited = source.copyWith(
-        edits: const ItemEdits(version: 1, recipe: {'trim': 3}),
+        edits: ItemEdits(recipe: const [1, 2, 3]),
         derived: const DerivedOutput(
           localKey: 'local:v-edit',
           dimensions: AttachDimensions(848, 478),
@@ -40,11 +40,129 @@ void main() {
     test('without a derived output the source facts stand', () {
       final photo = AttachItems.photo(
         'p',
-      ).copyWith(edits: const ItemEdits(version: 1, recipe: 'paint'));
+      ).copyWith(edits: ItemEdits(recipe: const [1]));
 
       expect(photo.isEdited, isTrue);
       expect(photo.effectiveDimensions, const AttachDimensions(1280, 960));
+      expect(photo.effectiveKind, AttachKind.photo);
     });
+
+    for (final (kind, effective, animated) in const [
+      (null, AttachKind.photo, false),
+      (AttachKind.photo, AttachKind.photo, false),
+      (AttachKind.video, AttachKind.video, false),
+      (AttachKind.animation, AttachKind.animation, true),
+    ]) {
+      test('a photo whose edit makes it ${kind?.name ?? 'no other kind'} '
+          'sends as ${effective.name}', () {
+        final photo = AttachItems.photo('p').copyWith(
+          derived: DerivedOutput(localKey: 'local:p', kind: kind),
+        );
+
+        expect(photo.kind, AttachKind.photo);
+        expect(photo.effectiveKind, effective);
+        expect(photo.isAnimated, animated);
+      });
+    }
+
+    test('goes back to its source with withoutEdits, keeping the rest', () {
+      final photo = AttachItems.photo('p', spoiler: true);
+      final edited = photo.copyWith(
+        edits: ItemEdits(recipe: const [1]),
+        derived: const DerivedOutput(localKey: 'local:p'),
+      );
+
+      expect(edited.withoutEdits(), photo);
+    });
+  });
+
+  group("an editor's result", () {
+    ItemEdits edits({
+      List<int> recipe = const [1, 2, 3],
+      List<int>? settings = const [9],
+      List<String> files = const ['a.jpg', 'b.png'],
+    }) => ItemEdits(
+      recipe: recipe,
+      settings: settings,
+      files: [for (final name in files) EditFile(name)],
+    );
+
+    test('is equal by its bytes and files, in any order of the files', () {
+      expect(edits(), edits());
+      expect(edits().hashCode, edits().hashCode);
+      expect(edits(files: ['b.png', 'a.jpg', 'a.jpg']), edits());
+      expect(edits(files: ['b.png', 'a.jpg']).hashCode, edits().hashCode);
+
+      expect(edits(recipe: [1, 2, 4]), isNot(edits()));
+      expect(edits(recipe: [1, 2]), isNot(edits()));
+      expect(edits(settings: [8]), isNot(edits()));
+      expect(edits(settings: null), isNot(edits()));
+      expect(edits(settings: null), isNot(edits(settings: [])));
+      expect(edits(files: ['a.jpg']), isNot(edits()));
+    });
+
+    test('keeps its own bytes, closed to changes', () {
+      final given = [1, 2, 3];
+      final result = edits(recipe: given);
+      given[0] = 7;
+
+      expect(result.recipe, [1, 2, 3]);
+      expect(() => result.recipe[0] = 7, throwsUnsupportedError);
+      expect(result.files.clear, throwsUnsupportedError);
+    });
+
+    for (final name in ['', '.', '..', '.hidden', '../a', 'a/b', r'a\b']) {
+      test('takes no file named "$name"', () {
+        expect(() => edits(files: [name]), throwsArgumentError);
+      });
+    }
+
+    test('says nothing of its content', () {
+      expect(edits().toString(), 'ItemEdits(3 bytes, 2 files)');
+    });
+  });
+
+  test('a derived output is equal by every field', () {
+    const base = DerivedOutput(
+      localKey: 'local:k',
+      thumbnailKey: 'local:t',
+      coverKey: 'local:c',
+      kind: AttachKind.video,
+    );
+
+    expect(
+      base,
+      const DerivedOutput(
+        localKey: 'local:k',
+        thumbnailKey: 'local:t',
+        coverKey: 'local:c',
+        kind: AttachKind.video,
+      ),
+    );
+    for (final other in const [
+      DerivedOutput(
+        thumbnailKey: 'local:t',
+        coverKey: 'local:c',
+        kind: AttachKind.video,
+      ),
+      DerivedOutput(
+        localKey: 'local:k',
+        coverKey: 'local:c',
+        kind: AttachKind.video,
+      ),
+      DerivedOutput(
+        localKey: 'local:k',
+        thumbnailKey: 'local:t',
+        kind: AttachKind.video,
+      ),
+      DerivedOutput(
+        localKey: 'local:k',
+        thumbnailKey: 'local:t',
+        coverKey: 'local:c',
+      ),
+    ]) {
+      expect(other, isNot(base));
+    }
   });
 
   test('copyWith clears what it is told to', () {
@@ -65,13 +183,13 @@ void main() {
     ]);
   });
 
-  test('no library file imports Flutter or dart:io', () {
+  test('no library file imports Flutter, dart:io or a media package', () {
     final offenders = <String>[];
     for (final file in Directory('lib').listSync(recursive: true)) {
       if (file is! File || !file.path.endsWith('.dart')) continue;
       for (final line in file.readAsLinesSync()) {
         if (RegExp(
-          "^(import|export) '(package:flutter/|package:flutter_test/|dart:io|dart:ui)",
+          "^(import|export) '(package:flutter/|package:flutter_test/|package:mpx|dart:io|dart:ui)",
         ).hasMatch(line)) {
           offenders.add('${file.path}: $line');
         }

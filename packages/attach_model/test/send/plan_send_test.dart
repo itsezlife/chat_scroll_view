@@ -637,4 +637,26 @@ void main() {
       }
     }
   });
+
+  group('an item is planned as what its edit made of it', () {
+    AttachItem edited(AttachKind kind) =>
+        AttachItems.photo('e').copyWith(derived: DerivedOutput(kind: kind));
+    final others = _photos(2);
+
+    for (final policy in _all) {
+      test('an animation goes alone (${policy.runtimeType})', () {
+        expect(
+          _plan(policy, [others[0], edited(AttachKind.animation), others[1]]),
+          ['S(p0)', 'S(e)', 'S(p1)'],
+        );
+      });
+
+      test('a video stays in the album (${policy.runtimeType})', () {
+        expect(
+          _plan(policy, [others[0], edited(AttachKind.video), others[1]]),
+          ['G(p0,e,p1)'],
+        );
+      });
+    }
+  });
 }
