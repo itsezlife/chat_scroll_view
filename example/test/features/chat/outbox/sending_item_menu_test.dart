@@ -150,7 +150,7 @@ void main() {
     for (final other in ['Reply', 'Copy', 'Forward', 'Pin', 'Edit', 'Delete']) {
       expect(find.text(other), findsNothing, reason: other);
     }
-    expect(find.text(MessageMenuCatalog.mobileReactions.first), findsNothing);
+    expect(find.byType(ChatMessageMenuReactions), findsNothing);
     await tester.runAsync(demo.dispose);
   }, variant: _android);
 
@@ -192,7 +192,7 @@ void main() {
     for (final other in ['Reply', 'Forward', 'Pin', 'Edit', 'Delete']) {
       expect(find.text(other), findsNothing, reason: other);
     }
-    expect(find.text(MessageMenuCatalog.mobileReactions.first), findsNothing);
+    expect(find.byType(ChatMessageMenuReactions), findsNothing);
     await tester.runAsync(demo.dispose);
   }, variant: _android);
 

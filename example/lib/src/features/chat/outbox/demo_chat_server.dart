@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 
 import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_reactions.dart';
 import 'package:collection/collection.dart' show DeepCollectionEquality;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -49,6 +50,10 @@ enum DemoServerScript {
   /// chat drops the delete silently (the row stays gone until the chat
   /// reads the message again).
   rejectDelete,
+
+  /// The next choice of reactions is refused: the message goes back to the
+  /// server's reactions, and the chat says why.
+  rejectReaction,
 
   /// The next send waits [DemoChatServer.answerHold] before the server
   /// handles it and answers: a publish after a long upload stays out that
@@ -276,8 +281,8 @@ final class _RowDecoder
 }
 
 /// One chat of the fake server as a store keeps it: its counter, how far a
-/// peer has read it, its messages, and the changes it keeps to the history
-/// the client shipped with.
+/// peer has read it, its messages, the changes it keeps to the history the
+/// client shipped with, and the reactions.
 @immutable
 final class DemoServerLog {
   /// A chat whose next message takes [nextId].
@@ -286,6 +291,7 @@ final class DemoServerLog {
     this.readUpTo,
     this.messages = const [],
     this.changes = const {},
+    this.reactions = const {},
   });
 
   /// The id the chat's next message takes.
@@ -301,13 +307,17 @@ final class DemoServerLog {
   /// client's shipped history), by message id.
   final Map<int, HistoryChange> changes;
 
+  /// The reactions, the shipped messages' too ([DemoReactions.toJson]).
+  final Map<String, Object?> reactions;
+
   @override
   bool operator ==(Object other) =>
       other is DemoServerLog &&
       other.nextId == nextId &&
       other.readUpTo == readUpTo &&
       listEquals(other.messages, messages) &&
-      mapEquals(other.changes, changes);
+      mapEquals(other.changes, changes) &&
+      jsonEncode(other.reactions) == jsonEncode(reactions);
 
   @override
   int get hashCode => Object.hash(
@@ -317,6 +327,7 @@ final class DemoServerLog {
     Object.hashAllUnordered(
       changes.entries.map((entry) => Object.hash(entry.key, entry.value)),
     ),
+    jsonEncode(reactions),
   );
 }
 
@@ -333,6 +344,7 @@ final class DemoServerLog {
 /// | `readUpTo` | [DemoServerLog.readUpTo], an int; left out when null |
 /// | `messages` | [DemoServerLog.messages], a list of [DemoServerMessageCodec] objects |
 /// | `changes` | [DemoServerLog.changes], an object of [HistoryChangeCodec] objects by message id; left out when empty |
+/// | `reactions` | [DemoServerLog.reactions], [DemoReactions]' form; left out when empty |
 ///
 /// Text that is not that shape throws a [FormatException] naming the
 /// field.
@@ -358,6 +370,7 @@ abstract final class _LogKey {
   static const String readUpTo = 'readUpTo';
   static const String messages = 'messages';
   static const String changes = 'changes';
+  static const String reactions = 'reactions';
 }
 
 final class _StateEncoder
@@ -379,6 +392,7 @@ final class _StateEncoder
             for (final MapEntry(:key, :value) in value.changes.entries)
               '$key': const HistoryChangeCodec().encode(value),
           },
+        if (value.reactions.isNotEmpty) _LogKey.reactions: value.reactions,
       },
   });
 }
@@ -430,6 +444,8 @@ final class _StateDecoder
             },
         ],
         changes: _changes(chatId, value[_LogKey.changes]),
+        // Checked here, so a value that does not decode is the log's.
+        reactions: DemoReactions.fromJson(value[_LogKey.reactions]).toJson(),
       ),
     _ => throw FormatException(
       'Server chat $chatId needs an int "${_LogKey.nextId}" and a list '
@@ -493,6 +509,14 @@ sealed class DemoServerChange {
   const factory DemoServerChange.userRead(String chatId, int upTo) =
       DemoServerChange$UserRead;
 
+  /// The reactions of the message [id] of [chatId] are now [reactions], as
+  /// the user is told them; null for none.
+  const factory DemoServerChange.reacted(
+    String chatId,
+    int id,
+    MessageReactions? reactions,
+  ) = DemoServerChange$Reacted;
+
   const DemoServerChange._(this.chatId);
 
   /// The chat.
@@ -542,6 +566,19 @@ final class DemoServerChange$UserRead extends DemoServerChange {
 
   /// The newest message read.
   final int upTo;
+}
+
+/// See [DemoServerChange.reacted].
+final class DemoServerChange$Reacted extends DemoServerChange {
+  /// See [DemoServerChange.reacted].
+  const DemoServerChange$Reacted(super.chatId, this.id, this.reactions)
+    : super._();
+
+  /// The message, by its server id.
+  final int id;
+
+  /// Its reactions now; null for none.
+  final MessageReactions? reactions;
 }
 
 /// One send as a client hands it to the fake server.
@@ -916,6 +953,7 @@ final class DemoChatServer {
     final chat = _chat(chatId);
     final deleted = ids.toList();
     for (final id in deleted) {
+      chat.reactions.forget(id);
       if (chat.remove(id)) continue;
       chat.changes.record(id, const HistoryChange.deleted());
     }
@@ -992,6 +1030,82 @@ final class DemoChatServer {
     deleteMessages(chatId, [id]);
     return true;
   }
+
+  /// The reactions of the message [id] of [chatId], stored or shipped with
+  /// the client, as the user is told them; null for none.
+  MessageReactions? reactionsOf(String chatId, int id) => _$chats[chatId]
+      ?.reactions
+      .pictureOf(id, named: !anonymousReactions.contains(chatId));
+
+  /// The messages of [chatId] with a reaction.
+  Iterable<int> reactedIn(String chatId) =>
+      _$chats[chatId]?.reactions.messages ?? const [];
+
+  /// How many messages of [chatId] have a reaction the user has not seen.
+  int unreadReactionsIn(String chatId) =>
+      _$chats[chatId]?.reactions.unreadMessages ?? 0;
+
+  /// The chats that do not tell who reacted (channels).
+  final Set<String> anonymousReactions = {};
+
+  /// Answers the user's choice of [reactions] on the message [id] of
+  /// [chatId], the whole set: null once applied (the same set again changes
+  /// nothing, so a resent choice is applied once in effect), else the code
+  /// it is refused with ([ReactionRefusal]), which a
+  /// [DemoServerScript.rejectReaction] armed for the chat makes the next
+  /// choice.
+  ///
+  /// Reports `fakeServer` (`rejectReaction`) for a refusal.
+  String? applyReactions(String chatId, int id, List<Reaction> reactions) {
+    final chat = _chat(chatId);
+    if (chat.armed == DemoServerScript.rejectReaction) {
+      chat.armed = null;
+      _report(chatId, DemoServerScript.rejectReaction, null);
+      return ReactionRefusal.codeOf(ReactionDenial.notAllowed);
+    }
+    if (chat.reactions.choose(
+      id,
+      me,
+      reactions,
+      at: _serverNow(),
+      mine: true,
+    )) {
+      _reacted(chatId, id);
+    }
+    return null;
+  }
+
+  /// [user]'s reactions on the message [id] of [chatId] are now [reactions];
+  /// a new one is [unread] when the message is the user's own.
+  void react(
+    String chatId,
+    int id, {
+    required UserId user,
+    required List<Reaction> reactions,
+    bool unread = false,
+  }) {
+    final changed = _chat(
+      chatId,
+    ).reactions.choose(id, user, reactions, at: _serverNow(), unread: unread);
+    if (changed) _reacted(chatId, id);
+  }
+
+  /// The user saw every reaction in [chatId]; whether one was unread.
+  bool seeReactions(String chatId) {
+    final seen = _$chats[chatId]?.reactions.see() ?? const [];
+    for (final id in seen) {
+      _reacted(chatId, id);
+    }
+    return seen.isNotEmpty;
+  }
+
+  void _reacted(String chatId, int id) {
+    _persist();
+    _changed(DemoServerChange.reacted(chatId, id, reactionsOf(chatId, id)));
+  }
+
+  /// The user the server answers: no peer shares its id.
+  static const UserId me = UserId(1);
 
   /// The id [chatId] stores the message sent under [clientMessageId] at,
   /// or null when it stores none (not sent yet, or deleted).
@@ -1092,6 +1206,7 @@ final class DemoChatServer {
           DemoServerScript.reupload ||
           DemoServerScript.rejectEdit ||
           DemoServerScript.rejectDelete ||
+          DemoServerScript.rejectReaction ||
           null:
         break;
     }
@@ -1194,9 +1309,15 @@ final class DemoChatServer {
 
 /// One chat on the fake server: its rows by id, in their stored form.
 final class _ChatLog {
-  _ChatLog(this.id, this.nextId, {int? readUpTo, HistoryChanges? changes})
-    : readUpTo = ValueNotifier(readUpTo),
-      changes = changes ?? HistoryChanges();
+  _ChatLog(
+    this.id,
+    this.nextId, {
+    int? readUpTo,
+    HistoryChanges? changes,
+    DemoReactions? reactions,
+  }) : readUpTo = ValueNotifier(readUpTo),
+       changes = changes ?? HistoryChanges(),
+       reactions = reactions ?? DemoReactions();
 
   /// The chat as [log] kept it.
   factory _ChatLog.of(String id, DemoServerLog log) {
@@ -1205,6 +1326,7 @@ final class _ChatLog {
       log.nextId,
       readUpTo: log.readUpTo,
       changes: HistoryChanges(log.changes),
+      reactions: DemoReactions.fromJson(log.reactions),
     );
     log.messages.forEach(chat.add);
     return chat;
@@ -1222,6 +1344,9 @@ final class _ChatLog {
 
   /// The deletes and edits of messages the chat does not store.
   final HistoryChanges changes;
+
+  /// The reactions of every message, stored or not.
+  final DemoReactions reactions;
   DemoServerScript? armed;
 
   /// Stores [message] at its id, the counter after it.
@@ -1250,6 +1375,7 @@ final class _ChatLog {
     readUpTo: readUpTo.value,
     messages: messages,
     changes: changes.all,
+    reactions: reactions.toJson(),
   );
 
   void close() {

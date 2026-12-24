@@ -120,8 +120,12 @@ import 'features/chat/composer_keyboard_intent_host_test.dart'
     as composer_keyboard_intent_host_test;
 import 'features/chat/corpus_sticker_pack_test.dart'
     as corpus_sticker_pack_test;
+import 'features/chat/data/demo_reaction_set_test.dart'
+    as demo_reaction_set_test;
 import 'features/chat/debug/chat_debug_sheet_test.dart'
     as chat_debug_sheet_test;
+import 'features/chat/debug/reaction_debug_sheet_test.dart'
+    as reaction_debug_sheet_test;
 import 'features/chat/deferred_library_view_test.dart'
     as deferred_library_view_test;
 import 'features/chat/demo_video_sources_test.dart' as demo_video_sources_test;
@@ -205,6 +209,8 @@ import 'features/chat/outbox/failed_meta_row_test.dart'
 import 'features/chat/outbox/library_upload_reuse_test.dart'
     as outbox_library_upload_reuse_test;
 import 'features/chat/outbox/media_send_test.dart' as outbox_media_send_test;
+import 'features/chat/outbox/message_reactions_test.dart'
+    as message_reactions_test;
 import 'features/chat/outbox/outbox_debug_actions_test.dart'
     as outbox_outbox_debug_actions_test;
 import 'features/chat/outbox/outbox_debug_panel_test.dart'
@@ -277,6 +283,8 @@ import 'features/chat/sync/chat_list_sync_test.dart'
     as sync_chat_list_sync_test;
 import 'features/chat/sync/demo_outbox_sync_test.dart'
     as sync_demo_outbox_sync_test;
+import 'features/chat/sync/demo_reaction_peers_test.dart'
+    as demo_reaction_peers_test;
 import 'features/chat/sync/demo_update_log_test.dart'
     as sync_demo_update_log_test;
 import 'features/chat/sync/observed_backend_transport_test.dart'
@@ -410,6 +418,8 @@ import 'widgets/message_menu_album_item_test.dart'
     as message_menu_album_item_test;
 import 'widgets/message_menu_media_test.dart' as message_menu_media_test;
 import 'widgets/message_menu_test.dart' as message_menu_test;
+import 'widgets/message_reaction_chips_test.dart'
+    as message_reaction_chips_test;
 import 'widgets/message_row_frame_test.dart' as message_row_frame_test;
 import 'widgets/notes_dialog_test.dart' as notes_dialog_test;
 import 'widgets/panel_keeps_composer_focus_test.dart'
@@ -1223,5 +1233,25 @@ void main() {
   group(
     'features/chat/chat_attach_ownership_test.dart',
     chat_attach_ownership_test.main,
+  );
+  group(
+    'features/chat/data/demo_reaction_set_test.dart',
+    demo_reaction_set_test.main,
+  );
+  group(
+    'features/chat/debug/reaction_debug_sheet_test.dart',
+    reaction_debug_sheet_test.main,
+  );
+  group(
+    'features/chat/outbox/message_reactions_test.dart',
+    message_reactions_test.main,
+  );
+  group(
+    'features/chat/sync/demo_reaction_peers_test.dart',
+    demo_reaction_peers_test.main,
+  );
+  group(
+    'widgets/message_reaction_chips_test.dart',
+    message_reaction_chips_test.main,
   );
 }

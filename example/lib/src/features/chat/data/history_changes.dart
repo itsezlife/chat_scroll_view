@@ -272,28 +272,7 @@ final class HistoryChanges {
       for (final item in message.media)
         if (!removedItems.contains('${item.id}')) item,
     ];
-    return switch (body) {
-      final body? => UserChatMessage(
-        id: message.id,
-        sender: message.sender,
-        createdAt: message.createdAt,
-        updatedAt: editedAt,
-        content: body,
-        isProtected: message.isProtected,
-        media: media,
-        payload: message.payload,
-      ),
-      null => UserChatMessage.preParsed(
-        id: message.id,
-        sender: message.sender,
-        createdAt: message.createdAt,
-        updatedAt: editedAt,
-        body: message.body,
-        isProtected: message.isProtected,
-        media: media,
-        payload: message.payload,
-      ),
-    };
+    return message.copyWith(updatedAt: editedAt, content: body, media: media);
   }
 }
 

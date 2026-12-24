@@ -99,7 +99,7 @@ final class DemoPresence implements PresenceSource {
   ];
 
   /// The demo account's own user: no peer shares its id.
-  static const UserId user = UserId(1);
+  static const UserId user = DemoChatServer.me;
 
   /// How many members the demo group [chatId] has (the header's count).
   static int membersOf(String chatId) => chatId.length * 7 + 3;

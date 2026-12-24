@@ -515,7 +515,7 @@ void main() {
       clipboard: FakeRichClipboard(),
       policy: (_) => const MessageMenuPolicy.desktop(),
       // The card alone at the pointer: no reaction row above it.
-      reactions: const [],
+      reactionsOf: (_) => const [],
     );
     const click = Offset(300, 200);
     await tester.pumpWidget(
@@ -605,17 +605,14 @@ void main() {
 
       await openAt(ChatMessageMenuPointState.inside);
       expect(find.text('Reply'), findsOneWidget);
-      expect(
-        find.text(MessageMenuCatalog.mobileReactions.first),
-        findsOneWidget,
-      );
+      expect(find.byType(ChatMessageMenuReactions), findsOneWidget);
       await tester.sendKeyEvent(LogicalKeyboardKey.escape);
       await tester.pumpAndSettle();
 
       await openAt(ChatMessageMenuPointState.outside);
       expect(find.text('Select'), findsOneWidget);
       expect(find.text('Reply'), findsNothing);
-      expect(find.text(MessageMenuCatalog.mobileReactions.first), findsNothing);
+      expect(find.byType(ChatMessageMenuReactions), findsNothing);
     },
     variant: TargetPlatformVariant.only(TargetPlatform.macOS),
   );
@@ -636,7 +633,7 @@ void main() {
         actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
         clipboard: FakeRichClipboard(),
         // The card alone at the pointer: no reaction row above it.
-        reactions: const [],
+        reactionsOf: (_) => const [],
       );
       const click = Offset(300, 200);
       await tester.pumpWidget(

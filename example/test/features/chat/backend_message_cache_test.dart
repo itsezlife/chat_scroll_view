@@ -349,6 +349,32 @@ void main() {
     const codec = ChatMessageCacheCodec();
     final time = DateTime.utc(2026, 3, 4, 5, 6, 7, 8, 9);
 
+    test("keeps the message's reactions, the user's among them", () {
+      const heart = Reaction.emoji('❤️');
+      final reactions = MessageReactions(const [
+        ReactionCount(heart, count: 2, chosenOrder: 0),
+        ReactionCount(Reaction.emoji('👍'), count: 1),
+      ]);
+      final message = UserChatMessage(
+        id: 4,
+        sender: 'ada',
+        createdAt: time,
+        updatedAt: time,
+        content: 'hi',
+        reactions: reactions,
+      );
+
+      final row = codec.encode(message);
+      expect(row.reactions, reactions);
+      expect((codec.decode(row) as UserChatMessage).reactions, reactions);
+      expect(
+        (codec.decode(codec.encode(message.withReactions(null)))
+                as UserChatMessage)
+            .reactions,
+        isNull,
+      );
+    });
+
     test('round-trips a user message with its payload and protection', () {
       final message = UserChatMessage(
         id: 4,

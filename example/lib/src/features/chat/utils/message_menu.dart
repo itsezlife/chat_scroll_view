@@ -5,6 +5,7 @@ import 'package:chat_capabilities/chat_capabilities.dart'
     show ProtectionFlags, WriteAccess;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart'
     show DemoErrorBadgePart;
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entries.dart';
@@ -16,11 +17,12 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_ic
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_reaction.dart';
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIconId, ChromeInputClass;
-import 'package:content_model/content_model.dart' as model show RichText;
 import 'package:content_model/content_model.dart'
-    show LibraryEdit, MediaItem, MediaItemKind, PackId, RichClipboard;
+    show LibraryEdit, MediaItem, MediaItemKind, PackId, Reaction, RichClipboard;
+import 'package:content_model/content_model.dart' as model show RichText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -122,18 +124,6 @@ abstract final class MessageMenuActionId {
 /// platform labels it. Which entries a menu has, and in which order, is
 /// [MessageMenuPolicy]'s.
 abstract final class MessageMenuCatalog {
-  /// Default reaction glyphs for the reaction row.
-  static const List<String> mobileReactions = <String>[
-    '👍',
-    '❤️',
-    '🔥',
-    '🥰',
-    '👏',
-    '😁',
-    '🤔',
-    '🎉',
-  ];
-
   /// The id of [entry]'s row; null for [MessageMenuEntry.media], which the
   /// per-item rows fill ([MessageMenuMediaRows]).
   static String? idOf(MessageMenuEntry entry) => switch (entry) {
@@ -422,8 +412,9 @@ final class MessageMenuActions {
   /// over-selection.
   final void Function(int messageId, List<int> selectedIds)? onForward;
 
-  /// Optional reaction handler; default feedback when null.
-  final ValueChanged<String>? onReact;
+  /// The user chose a reaction for the message with the given id in the
+  /// strip, `slot` where it was on the screen; default feedback when null.
+  final void Function(int messageId, Reaction reaction, Rect slot)? onReact;
 
   /// After [MessageMenuActionId.copy] wrote the clipboard (message body or
   /// selected set as text). Receives the copied plain text.
@@ -478,9 +469,7 @@ final class MessageMenu {
   /// Creates a host message menu bound to [dataSource] and [actions].
   ///
   /// [policy] picks the entries' platform for a present; null picks the
-  /// running one ([policyOf]). [reactions] `null` shows
-  /// [MessageMenuCatalog.mobileReactions] where the policy shows the row; an
-  /// empty list omits it; a non-empty list replaces the glyphs.
+  /// running one ([policyOf]).
   ///
   /// [excludeActionIds] drops rows by id after the policy answered (e.g.
   /// omit Reply / Forward where the chat cannot support them).
@@ -490,7 +479,7 @@ final class MessageMenu {
     required this.clipboard,
     this.selection,
     this.policy,
-    List<String>? reactions,
+    this.reactionsOf,
     this.excludeActionIds,
     this.canEdit,
     this.emojiPacks,
@@ -505,7 +494,7 @@ final class MessageMenu {
     this.isFailed,
     this.isSending,
     this.isEditPending,
-  }) : _reactionsOverride = reactions;
+  });
 
   /// Presence + copy text source.
   final ChatDataSource dataSource;
@@ -587,7 +576,10 @@ final class MessageMenu {
   /// applied yet. Null has none.
   final bool Function(int messageId)? isEditPending;
 
-  final List<String>? _reactionsOverride;
+  /// The reactions the strip offers over the message with the given id, in
+  /// order, where the policy shows the strip; none leaves it out. Null
+  /// offers the whole set. Read as the menu opens.
+  final List<Reaction> Function(int messageId)? reactionsOf;
 
   var _sessionOpen = false;
 
@@ -832,8 +824,9 @@ final class MessageMenu {
     final packsInCard = packsLook != MessageContainsEmojiLook.card;
     final packsSource = emojiPacks?.source;
     final reactions = answer.reactions
-        ? (_reactionsOverride ?? MessageMenuCatalog.mobileReactions)
-        : const <String>[];
+        ? (reactionsOf?.call(request.messageId) ??
+              const DemoReactionSet().order)
+        : const <Reaction>[];
 
     // Closes when the row's message leaves or moves (a provisional
     // outgoing row the tail move shifts).
@@ -879,6 +872,7 @@ final class MessageMenu {
         ],
       ],
       reactions: reactions,
+      reactionBuilder: MessageMenuReaction.slot,
       selectionPolicy: selectPolicy,
       menuBuilder: switch ((packs, emojiPacks)) {
         _ when packsInCard => null,
@@ -941,9 +935,9 @@ final class MessageMenu {
     required Map<String, MessageMenuEntry> entryOf,
   }) async {
     switch (result) {
-      case ChatMessageMenuReactionResult(:final reaction):
+      case ChatMessageMenuReactionResult(:final reaction, :final slot):
         if (actions.onReact case final onReact?) {
-          onReact(reaction);
+          onReact(request.messageId, reaction, slot);
           return;
         }
         actions.onNotice?.call('Reacted $reaction');

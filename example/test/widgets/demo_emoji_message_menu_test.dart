@@ -12,7 +12,7 @@ library;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_header_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_meta_pill.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_reactions_row.dart';
+import 'package:chat_ui/chat_ui.dart' show ReactionChips;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -38,14 +38,8 @@ void main() {
   Rect pill(WidgetTester t) => t.getRect(find.byType(EmojiMetaPill));
   Rect header(WidgetTester t) => t.getRect(find.byType(EmojiHeaderPanel));
   List<Rect> chips(WidgetTester t) => [
-    for (final chip
-        in find
-            .descendant(
-              of: find.byType(EmojiReactionsRow),
-              matching: find.byType(DecoratedBox),
-            )
-            .evaluate())
-      t.getRect(find.byElementPredicate((e) => e == chip)),
+    for (final ReactionCount(:reaction) in emojiMenuReactions.counts)
+      t.getRect(find.byKey(ReactionChips.chipKey(reaction))),
   ];
 
   // Black at 0.2 on a dark scheme, as Android's `dimBehindView(true)`.

@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_message_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/message_reactions_join.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_message_preview.dart';
 import 'package:content_assets/content_assets.dart'
     show ContentKeyMedia, MediaKeyContent;
@@ -201,6 +202,10 @@ final class DemoOutbox {
   /// The user the demo sends as.
   final String sender;
 
+  /// The id of the account's user, as reactions name it: the in-process
+  /// server's, or the backend's own once it is connected.
+  UserId Function() me = () => DemoChatServer.me;
+
   final DemoLocalIdStore? _localIds;
 
   /// The outbox itself: statuses, lookups, cancel, retry and delete.
@@ -284,11 +289,12 @@ final class DemoOutbox {
   };
 
   /// [message] as the chat's row, at local id [id] (its server id unless
-  /// given), showing [media].
+  /// given), showing [media] and the server's [reactions].
   static UserChatMessage rowOfServer(
     DemoServerMessage message, {
     int? id,
     List<MediaItem> media = const [],
+    MessageReactions? reactions,
   }) {
     final at = message.sentAt.toLocal();
     return UserChatMessage(
@@ -299,6 +305,7 @@ final class DemoOutbox {
       content: message.body,
       payload: message.extras,
       media: media,
+      reactions: reactions,
     );
   }
 
@@ -815,6 +822,7 @@ final class DemoOutboxChat {
           message,
           id: localId,
           media: _owner._mediaOfServer(message),
+          reactions: _owner.server.reactionsOf(chatId, message.id),
         ),
       );
     }
@@ -846,6 +854,7 @@ final class DemoOutboxChat {
       message,
       id: strategy.nextIncomingId,
       media: _owner._mediaOfServer(message),
+      reactions: _owner.server.reactionsOf(chatId, message.id),
     );
     _mapIds(serverId: message.id, localId: row.id);
     if (!strategy.incoming([row])) {
@@ -1360,16 +1369,7 @@ final class DemoOutboxChat {
   ) {
     final updatedAt = content.editedAt?.toLocal() ?? row.createdAt;
     if (row.content == content.body && row.updatedAt == updatedAt) return;
-    final edited = UserChatMessage(
-      id: row.id,
-      sender: row.sender,
-      createdAt: row.createdAt,
-      updatedAt: updatedAt,
-      content: content.body,
-      isProtected: row.isProtected,
-      media: row.media,
-      payload: row.payload,
-    );
+    final edited = row.copyWith(updatedAt: updatedAt, content: content.body);
     if (_$identities[row] case final clientMessageId?) {
       _$identities[edited] = clientMessageId;
     }
@@ -1388,10 +1388,13 @@ final class DemoOutboxChat {
   bool _$editsScheduled = false;
 
   // A data change may be a fetch that brought a row back with the server's
-  // text: the pending edits show again, once the change is through.
+  // text, or a shipped row, which is read without the reactions the server
+  // keeps of it: both show again, once the change is through.
   void _onData() {
     if (_$editsScheduled ||
-        (_owner.edits.pendingIn(chatId).isEmpty && _pendingDeletes.isEmpty)) {
+        (_owner.edits.pendingIn(chatId).isEmpty &&
+            _pendingDeletes.isEmpty &&
+            _owner.server.reactedIn(chatId).isEmpty)) {
       return;
     }
     _$editsScheduled = true;
@@ -1400,8 +1403,74 @@ final class DemoOutboxChat {
       if (_$source != null) {
         _showPendingEdits();
         _hidePendingDeletes();
+        _showServerReactions();
       }
     });
+  }
+
+  // --- Reactions -------------------------------------------------------------
+
+  /// The chat's reactions: what each message shows and what a choice does.
+  late final MessageReactionsJoin reactions = MessageReactionsJoin(
+    chatId: chatId,
+    actions: () => _owner.actions,
+    me: () => _owner.me(),
+    serverIdAt: (id) =>
+        _$source?.getMessage(id) is! UserChatMessage ||
+            isSendingAt(id) ||
+            isFailedAt(id)
+        ? null
+        : serverIdOf(id),
+    serverReactionsAt: (id) => switch (_$source?.getMessage(id)) {
+      UserChatMessage(:final reactions) => reactions,
+      _ => null,
+    },
+    keep: _keepReactions,
+    capabilities: () =>
+        (_capabilities?.value ?? const ChatCapabilities()).reactions,
+    feedback: _feedback,
+  );
+
+  // The server took the user's [set] on the message [serverId]: the row
+  // shows it as the server's from here on, before the server's own picture
+  // comes through account sync.
+  void _keepReactions(int serverId, List<Reaction> set) {
+    final id = _$localIds[serverId] ?? serverId;
+    if (_$source?.getMessage(id) case final UserChatMessage row?) {
+      _showReactions(
+        id,
+        _$backend == null
+            ? _owner.server.reactionsOf(chatId, serverId)
+            : reactions.over(row.reactions, set, DateTime.now()),
+      );
+    }
+  }
+
+  /// The row at [id] holds [picture] as the server's reactions.
+  void _showReactions(int id, MessageReactions? picture) {
+    final source = _$source;
+    if (source?.getMessage(id) case final UserChatMessage row?) {
+      final shown = (picture?.isEmpty ?? true) ? null : picture;
+      if (row.reactions == shown) return;
+      final reacted = row.withReactions(shown);
+      if (_$identities[row] case final clientMessageId?) {
+        _$identities[reacted] = clientMessageId;
+      }
+      source!.updateMessage(reacted, reason: 'reactions');
+    }
+  }
+
+  // Each row the in-process server keeps reactions of, wherever the chat
+  // holds it.
+  void _showServerReactions() {
+    if (_$backend != null) return;
+    final server = _owner.server;
+    for (final serverId in server.reactedIn(chatId).toList()) {
+      _showReactions(
+        _$localIds[serverId] ?? serverId,
+        server.reactionsOf(chatId, serverId),
+      );
+    }
   }
 
   /// The messages a pending delete names.
@@ -1436,6 +1505,8 @@ final class DemoOutboxChat {
     }
     _showPendingEdits();
     _hidePendingDeletes();
+    _showServerReactions();
+    reactions.refresh();
     _$statusRevision.value++;
   }
 
@@ -1443,6 +1514,7 @@ final class DemoOutboxChat {
   // row's ids; a refusal is dropped silently (the row stays gone until
   // the chat reads the message again).
   void _onActionSettled(ActionSettlement settlement) {
+    reactions.onSettled(settlement);
     switch (settlement) {
       case ActionSettlement$Applied(
         pending: PendingAction(action: ChatAction$Delete(:final message)),
@@ -1506,16 +1578,7 @@ final class DemoOutboxChat {
         );
       }
       _source.updateMessage(
-        UserChatMessage.preParsed(
-          id: message.id,
-          sender: message.sender,
-          createdAt: message.createdAt,
-          updatedAt: DateTime.now(),
-          body: message.body,
-          isProtected: message.isProtected,
-          media: rest,
-          payload: message.payload,
-        ),
+        message.copyWith(updatedAt: DateTime.now(), media: rest),
         reason: 'demo-delete-item',
       );
     }
@@ -1781,16 +1844,7 @@ final class DemoOutboxChat {
           when row.createdAt.isBefore(at)) {
         final identity = _$identities[row];
         if (identity == null) continue;
-        final moved = UserChatMessage.preParsed(
-          id: row.id,
-          sender: row.sender,
-          createdAt: at,
-          updatedAt: at,
-          body: row.body,
-          payload: row.payload,
-          isProtected: row.isProtected,
-          media: row.media,
-        );
+        final moved = row.copyWith(createdAt: at, updatedAt: at);
         _$identities[moved] = identity;
         raised.add(moved);
       }
@@ -1824,14 +1878,7 @@ final class DemoOutboxChat {
     final source = _$source;
     final message = dropped.message;
     if (source?.getMessage(message.position) case final UserChatMessage row?) {
-      final updated = UserChatMessage.preParsed(
-        id: row.id,
-        sender: row.sender,
-        createdAt: row.createdAt,
-        updatedAt: row.updatedAt,
-        body: row.body,
-        payload: row.payload,
-        isProtected: row.isProtected,
+      final updated = row.copyWith(
         media: [
           for (final item in row.media)
             if (item.id != dropped.item.id) item,
@@ -1900,6 +1947,7 @@ final class DemoOutboxChat {
       for (final message in _owner.server.history('$chatId')) {
         if (!_$localIds.containsKey(message.id)) _placeEcho(message);
       }
+      _showServerReactions();
       _$historyStale.value++;
     }
     for (final id in changes.upserted.toList()..sort()) {
@@ -1912,6 +1960,12 @@ final class DemoOutboxChat {
       for (final id in changes.deleted) ?_$localIds[id],
     ].where((localId) => source.getMessage(localId) != null).toList();
     if (gone.isNotEmpty) source.removeMessages(gone, reason: 'sync-delete');
+    for (final id in changes.reacted) {
+      _showReactions(
+        _$localIds[id] ?? id,
+        _owner.server.reactionsOf(chatId, id),
+      );
+    }
     if (changes.readInboxMaxId case final mark? when mark > _$ownReadMark) {
       _$readElsewhere.value++;
     }
@@ -1951,6 +2005,7 @@ final class DemoOutboxChat {
     _$readElsewhere.dispose();
     _$historyStale.dispose();
     _$statusRevision.dispose();
+    reactions.dispose();
     if (_$followsEdits) _$source?.removeDataListener(_onData);
     unawaited(_$deliveries?.cancel());
     _$source?.dispose();
@@ -2093,6 +2148,9 @@ final class _ServerSender
 /// | offline, or cut off by the debug panel, at the call or by its end | unreachable: the action stays pending and goes again once online |
 /// | deletes the message, or no longer stores it | applied |
 /// | refuses the delete (a `rejectDelete` armed) | rejected: dropped silently |
+/// | takes the user's reactions on a message | applied |
+/// | refuses them (a `rejectReaction` armed) | rejected with its code: the message goes back to the server's reactions |
+/// | reactions read, some or all | applied: the user has seen every one of the chat |
 /// | a read mark | applied (the in-process server keeps no read mark of the user) |
 /// | a chat list command (mark unread, mute, pin, archive, delete chat, pinned order), or a read mark the writer takes | the chat state writer's answer (`DemoOutbox.chatStateWriter`) |
 /// | any other kind | rejected: the demo has no such action |
@@ -2126,11 +2184,7 @@ final class _ActionSender implements ChatActionSender {
     final server = _owner.server;
     switch (request.action) {
       case ChatAction$Delete(:final message):
-        final id = switch (message) {
-          EditTarget$Sent(:final serverMessageId) => serverMessageId,
-          EditTarget$Outgoing(:final clientMessageId) =>
-            server.idOfClientMessage(chatId, '$clientMessageId'),
-        };
+        final id = _serverIdOf(chatId, message);
         // Gone already: a resend of a delete applied before.
         if (id == null) return const ChatActionAnswer.applied();
         return server.applyDelete(chatId, id)
@@ -2139,10 +2193,18 @@ final class _ActionSender implements ChatActionSender {
       case ChatAction$ReadMark(:final upTo):
         server.markReadByUser(chatId, upTo);
         return const ChatActionAnswer.applied();
+      case ChatAction$Reactions(:final message, :final reactions):
+        final id = _serverIdOf(chatId, message);
+        // The message was deleted: nothing to react to.
+        if (id == null) return const ChatActionAnswer.applied();
+        return switch (server.applyReactions(chatId, id, reactions)) {
+          final code? => ChatActionAnswer.rejected(code),
+          null => const ChatActionAnswer.applied(),
+        };
+      case ChatAction$ReadReactions() || ChatAction$ReadAllReactions():
+        server.seeReactions(chatId);
+        return const ChatActionAnswer.applied();
       case ChatAction$State() ||
-          ChatAction$Reactions() ||
-          ChatAction$ReadReactions() ||
-          ChatAction$ReadAllReactions() ||
           ChatAction$MarkUnread() ||
           ChatAction$Mute() ||
           ChatAction$PinChat() ||
@@ -2152,6 +2214,12 @@ final class _ActionSender implements ChatActionSender {
         return const ChatActionAnswer.rejected(_unsupportedCode);
     }
   }
+
+  int? _serverIdOf(String chatId, EditTarget message) => switch (message) {
+    EditTarget$Sent(:final serverMessageId) => serverMessageId,
+    EditTarget$Outgoing(:final clientMessageId) =>
+      _owner.server.idOfClientMessage(chatId, '$clientMessageId'),
+  };
 
   static bool _isCommand(ChatAction action) => switch (action) {
     ChatAction$MarkUnread() ||
