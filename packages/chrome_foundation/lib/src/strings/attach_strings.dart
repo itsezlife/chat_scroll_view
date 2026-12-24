@@ -1,3 +1,5 @@
+import 'package:chrome_foundation/src/strings/attach_files_strings.dart';
+
 /// Strings of the attach sheet's own chrome: the questions asked before a
 /// selection is thrown away, and its stock page labels.
 ///
@@ -46,6 +48,7 @@ final class AttachStrings {
     required this.chooseFromGallery,
     required this.chooseFromFiles,
     required this.recentFiles,
+    required this.files,
     required this.sendPhoto,
     required this.sendVideo,
     required this.sendFile,
@@ -223,6 +226,9 @@ final class AttachStrings {
 
   /// The header of the Files page's recent files.
   final String recentFiles;
+
+  /// The file browser and its file rows.
+  final AttachFilesStrings files;
 
   /// The confirm box title for one photo.
   final String sendPhoto;

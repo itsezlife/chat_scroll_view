@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (attach file browser)
+
+- `AttachStrings.files` (required): `AttachFilesStrings`, the words of the
+  attach sheet's file browser and the units of a file's size. A host's
+  `AttachStrings` must now supply them.
+- `AttachTokens.files` (required): `AttachFilesTokens`, its cards, root discs
+  and file badges; `fromPalette` derives them.
+
 ### Changed (archive pull)
 
 - `ChatListTokens.fromPalette`: `archivePull` is opaque, the idle icon

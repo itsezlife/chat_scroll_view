@@ -7,8 +7,8 @@ import 'package:flutter/widgets.dart';
 /// it. A page gets its own in its builder, and `AttachPageScope.of(context)`
 /// finds it below.
 ///
-/// Settings (pan, top offset, header items, bottom slot, dismiss guard, main
-/// button, tab bar hidden, panel hidden) are the page's own and apply while
+/// Settings (pan, top offset, header items, header leads, bottom slot, dismiss
+/// guard, main button, tab bar hidden, panel hidden) are the page's own and apply while
 /// its tab is shown.
 abstract interface class AttachPageScope {
   /// The scope of the page above [context].
@@ -55,6 +55,11 @@ abstract interface class AttachPageScope {
   /// The page's items in the sheet's pinned header (an album switcher, a
   /// menu); null for none.
   set headerItems(Widget? value);
+
+  /// Whether [headerItems] lead with a back button of their own. The pinned
+  /// header then draws no close button, and theirs closes the sheet once the
+  /// page has nothing left to go back from.
+  set headerLeads(bool value);
 
   /// The page's widget at the sheet's bottom (a search field); null for none.
   ///

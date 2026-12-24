@@ -753,17 +753,22 @@ abstract final class AttachMenu {
   ///
   /// A raised keyboard (the caption's) goes down as it opens and stays down
   /// when it closes ([SurfaceKeyboard.closeForOpen]).
+  ///
+  /// [byHold] when a held press opened it: it plays the platform's
+  /// long-press feedback, and the press takes no further part.
   static Future<void> show(
     BuildContext context, {
     required Rect anchor,
     required List<AttachMenuEntry> entries,
     ChromeMenuLook look = overflowLook,
+    bool byHold = false,
   }) {
     SurfaceKeyboard.closeForOpen();
     final handle = ChromeMenu.show(
       context,
       anchor: anchor,
       look: look,
+      byHold: byHold,
       entries: [
         for (final entry in entries)
           ChromeMenuEntry.action(
@@ -775,6 +780,7 @@ abstract final class AttachMenu {
           ),
       ],
     );
+    if (byHold) handle.cancel();
     return handle.closed;
   }
 

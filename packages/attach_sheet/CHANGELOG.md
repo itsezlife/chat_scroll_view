@@ -6,6 +6,27 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (the Files page is a file browser)
+
+- `FilesPage.create` hosts `mpx_ui`'s file browser and requires a `source`
+  (`FileSource`); `recent` is now `recents`, a list of `RecentFiles` asked in
+  order. New and optional: `search`, `actions`, `thumbnailOf`, `notice`,
+  `onOpenSettings`. `RecentFilesSource` is removed.
+- A photo or video of the gallery root joins as a file and no longer turns the
+  whole send into files. Where the platform sends a tapped file at once, and
+  in an open for one item, the page selects it and sends.
+- `AttachInteraction.filesUnavailable` (a folder or the system file picker
+  did not open): a host's exhaustive `switch` gains a case.
+
+### Added (the Files page is a file browser)
+
+- `AttachFileSelection`, `AttachFileSkin`, `AttachSheetPolicy.fileBrowser`.
+- `AttachPageScope.headerLeads`: the page's header items bring their own back
+  button, so the pinned bar draws no close button. Code that implements
+  `AttachPageScope` gains a setter.
+- `AttachMenu.show(byHold:)`: the long-press feedback for a menu a held press
+  opened.
+
 ### Added (what a page places at the sheet's bottom)
 
 - `AttachPageScope.bottomSlot`: the page's widget over the soft keyboard (or

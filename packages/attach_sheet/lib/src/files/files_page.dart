@@ -1,39 +1,66 @@
 import 'dart:async';
 
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/src/files/attach_file_skin.dart';
+import 'package:attach_sheet/src/files/files_session.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
 import 'package:attach_sheet/src/gallery/gallery_page.dart';
 import 'package:attach_sheet/src/limits/attach_denied_page.dart';
 import 'package:attach_sheet/src/limits/attach_op.dart';
 import 'package:attach_sheet/src/page/attach_page.dart';
 import 'package:attach_sheet/src/page/attach_page_scope.dart';
+import 'package:attach_sheet/src/panel/attach_panel.dart';
 import 'package:attach_sheet/src/panel/attach_send_controller.dart';
 import 'package:attach_sheet/src/policy/attach_sheet_policy.dart';
+import 'package:attach_sheet/src/sheet/attach_sheet.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:mpx_core/mpx_core.dart' show MediaKey;
 import 'package:mpx_library/mpx_library.dart';
+import 'package:mpx_ui/mpx_ui.dart';
 
-/// Where the Files page's recent files come from: the host's (the files the
-/// user sent before, a downloads folder).
-abstract interface class RecentFilesSource {
-  /// The recent files, newest first.
-  Future<List<IntakeFile>> load();
-}
+/// Builds a state the **file browser** shows in place of files (an empty
+/// folder, a search without results); an answer of null is the stock one.
+typedef FilesNoticeBuilder =
+    Widget? Function(BuildContext context, FileBrowserNotice notice);
 
-/// The stock **Files page**: "Choose from gallery" (the gallery as files),
-/// "Choose from files" (the system file dialog), and the host's recent
-/// files. Picks join the open's attach selection as files or audio, checked
-/// against the attach limits.
+/// The stock **Files page**: the **file browser** of the sheet's platform
+/// over the host's file source, its picks joined to the open's **attach
+/// selection** as files or audio, checked against the attach limits.
+///
+/// - The browser's header is the page's: pinned at the sheet's top, back
+///   closing the search, then a level, then the sheet. Entering a level or
+///   searching raises the sheet where the header shows only at its top.
+/// - Where the platform searches from the bottom, the field stands in the
+///   page's bottom slot and the tab bar is away while it is open.
+/// - A file the browser delivers (a tap where the platform sends at once, an
+///   open for one item) is selected and sent through the panel.
+/// - A chat that denies files shows the denial in the browser's place.
 abstract final class FilesPage {
-  /// The Files page over [intake]; [library] enables "Choose from
-  /// gallery", [recent] the recent files section.
+  /// The Files page over [source], which stays the host's, as every source
+  /// here does.
+  ///
+  /// [recents] are asked in order, the first with files shown; [search] adds
+  /// results from beyond the device. [library] is behind the source's
+  /// gallery root, which is left out without one. [items] is shared with the
+  /// send, so the host reads a file back by its item.
+  ///
+  /// [actions] are the host's rows after the roots, [thumbnailOf] a file's
+  /// picture, [notice] the host's own empty states, and [onOpenSettings]
+  /// leads to the system's settings from a root whose access was refused.
   static AttachPage create({
+    required FileSource source,
     required FileIntake intake,
     required String label,
     required Widget icon,
+    List<RecentFiles> recents = const [],
+    FileSearchSource? search,
     MediaLibrary? library,
-    RecentFilesSource? recent,
     IntakeItems? items,
+    List<FileBrowserAction> actions = const [],
+    MediaKey? Function(IntakeFile file)? thumbnailOf,
+    FilesNoticeBuilder? notice,
+    VoidCallback? onOpenSettings,
   }) {
     final known = items ?? IntakeItems();
     return AttachPage(
@@ -42,407 +69,316 @@ abstract final class FilesPage {
       icon: icon,
       builder: (context, scope) => _FilesView(
         scope: scope,
-        intake: intake,
+        open: () => FilesSession(
+          panel: scope.panel,
+          source: source,
+          intake: intake,
+          items: known,
+          gallery: library != null,
+          recents: recents,
+          search: search,
+        ),
         library: library,
-        recent: recent,
-        items: known,
+        actions: actions,
+        thumbnailOf: thumbnailOf,
+        notice: notice,
+        onOpenSettings: onOpenSettings,
       ),
     );
-  }
-}
-
-/// Adds [files] to [panel]'s selection as files or audio; each refusal
-/// goes to the host.
-void _addFiles(
-  AttachSendController panel,
-  IntakeItems items,
-  Iterable<IntakeFile> files,
-) {
-  for (final file in files) {
-    final item = items.itemOf(file, asMedia: false);
-    if (panel.selection.contains(item.id)) continue;
-    if (panel.selection.toggle(item) case AttachToggle$Refused(:final reason)) {
-      panel.refused(item, reason);
-    }
   }
 }
 
 class _FilesView extends StatefulWidget {
   const _FilesView({
     required this.scope,
-    required this.intake,
+    required this.open,
     required this.library,
-    required this.recent,
-    required this.items,
+    required this.actions,
+    required this.thumbnailOf,
+    required this.notice,
+    required this.onOpenSettings,
   });
 
   final AttachPageScope scope;
-  final FileIntake intake;
+  final FilesSession Function() open;
   final MediaLibrary? library;
-  final RecentFilesSource? recent;
-  final IntakeItems items;
+  final List<FileBrowserAction> actions;
+  final MediaKey? Function(IntakeFile file)? thumbnailOf;
+  final FilesNoticeBuilder? notice;
+  final VoidCallback? onOpenSettings;
 
   @override
   State<_FilesView> createState() => _FilesViewState();
 }
 
 class _FilesViewState extends State<_FilesView> {
-  late final Future<List<IntakeFile>>? _$recent = widget.recent?.load();
+  late final FilesSession _session = widget.open();
+  // The album of the gallery level, chosen in the header.
+  final LibraryAlbumChoice _albums = LibraryAlbumChoice();
+  late final AppLifecycleListener _$lifecycle;
+  // The gallery level's own, sharing the sheet's drag: during a level change
+  // the list that leaves still holds the page's.
+  ScrollController? _$gridScroll;
+  // The bottom field stays for its motion after the search closed.
+  Timer? _$fieldLeaves;
+  bool _searching = false;
+  bool _placing = false;
 
-  AttachSendController get _panel => widget.scope.panel;
+  AttachPageScope get _scope => widget.scope;
+  AttachSendController get _panel => _scope.panel;
+  AttachSheetPolicy get _policy => _panel.policy;
+  FileBrowserController get _browser => _session.browser;
 
-  Future<void> _pickFiles() async {
-    final files = await widget.intake.pickFiles(
-      multiple: !_panel.selection.limits.singleSelect,
-    );
-    if (!mounted) return;
-    _addFiles(_panel, widget.items, files);
-  }
+  bool get _fieldAtBottom =>
+      _browser.policy.searchPlacement == FileSearchPlacement.bottom;
 
-  Future<void> _pickFromGallery() async {
-    final library = widget.library;
-    if (library == null) return;
-    // The gallery is a page over the files page: the caption's keyboard
-    // goes down and does not come back with the files page.
-    SurfaceKeyboard.closeForOpen();
-    final send = await Navigator.of(context).push<bool>(
-      PageRouteBuilder<bool>(
-        pageBuilder: (context, _, _) => ChromeTextRoot(
-          child: _GalleryAsFiles(library: library, panel: _panel),
-        ),
-        transitionDuration: Duration.zero,
-        reverseTransitionDuration: Duration.zero,
-      ),
-    );
-    if (send ?? false) _panel.send((o) => o.copyWith(asFiles: true));
+  // Whether the header shows only while the sheet is at its top.
+  bool get _headerAtTop => _policy.selectionHeader.closeInPinnedBar;
+
+  @override
+  void initState() {
+    super.initState();
+    _browser.levels.addListener(_levelsChanged);
+    _browser.search.addListener(_searchChanged);
+    _scope.isActive.addListener(_activeChanged);
+    _panel.capabilities?.sending.addListener(_rightsChanged);
+    // Files come and go while the user is elsewhere.
+    _$lifecycle = AppLifecycleListener(onResume: _browser.refresh);
+    _place();
   }
 
   @override
-  Widget build(BuildContext context) {
-    final strings = ChromeStringsScope.attachOf(context);
-    final palette = ChromeThemeScope.paletteOf(context);
-    final gate = _panel.capabilities;
-    return ListenableBuilder(
-      // The chat's rights by group: a slow mode tick does not reach here.
-      listenable: Listenable.merge([
-        ListenableBridge(_panel.selection.changes),
-        ?gate?.sending,
-      ]),
-      builder: (context, _) => switch (gate) {
-        // Files denied: the tab stays, its content is the denial text.
-        final gate? when gate.denies(AttachKind.file) => AttachDeniedPage(
-          key: const ValueKey('attach-files-denied'),
-          text: gate.denialText(
-            AttachKind.file,
-            form: switch (_panel.policy.deniedForm) {
-              AttachDeniedForm.text => AttachDenialForm.filesPage,
-              AttachDeniedForm.emptyState => AttachDenialForm.filesEmptyState,
-            },
-          ),
-          form: _panel.policy.deniedForm,
-          controller: widget.scope.scrollController,
-        ),
-        _ => _content(context, strings, palette),
-      },
-    );
+  void dispose() {
+    _$fieldLeaves?.cancel();
+    _$lifecycle.dispose();
+    _panel.capabilities?.sending.removeListener(_rightsChanged);
+    _scope.isActive.removeListener(_activeChanged);
+    _session.dispose();
+    _albums.dispose();
+    _$gridScroll?.dispose();
+    super.dispose();
   }
 
-  Widget _content(
-    BuildContext context,
-    AttachStrings strings,
-    ChromePalette palette,
-  ) => ListView(
-    controller: widget.scope.scrollController,
-    padding: const EdgeInsets.only(top: 16, bottom: 120),
-    children: [
-      if (widget.library != null)
-        _ActionRow(
-          key: const ValueKey('attach-files-gallery'),
-          label: strings.chooseFromGallery,
-          palette: palette,
-          onTap: () => unawaited(_pickFromGallery()),
+  // --- Placement in the sheet ---
+
+  /// Hands the sheet the page's parts after the frame: they are built above
+  /// the page.
+  void _place() {
+    if (_placing) return;
+    _placing = true;
+    WidgetsBinding.instance
+      ..addPostFrameCallback((_) {
+        _placing = false;
+        if (mounted) _placeNow();
+      })
+      ..ensureVisualUpdate();
+  }
+
+  void _placeNow() {
+    final browses = !_session.denied;
+    final field = browses && (_$fieldLeaves != null || _fieldShown);
+    _scope
+      ..headerItems = browses
+          ? _FilesHeader(browser: _browser, albums: _albums, onClose: _close)
+          : null
+      ..headerLeads = browses
+      ..dismissGuard = browses ? _back : null
+      ..tabBarHidden = browses && _fieldShown
+      ..bottomSlot = field ? _FilesSearchField(browser: _browser) : null;
+  }
+
+  bool get _fieldShown => _fieldAtBottom && _searching;
+
+  Future<bool> _back() async => !_browser.back();
+
+  // The header's back at the root: the sheet's own, which asks before it
+  // drops a selection.
+  void _close() =>
+      unawaited(AttachSheetController.of(context).requestDismiss());
+
+  void _levelsChanged() {
+    if (_headerAtTop && _browser.level is! FileBrowserLevel$Root) {
+      _scope.requestExpansion();
+    }
+  }
+
+  void _searchChanged() {
+    final searching = _browser.search.value.isOpen;
+    if (searching == _searching) return;
+    _searching = searching;
+    _$fieldLeaves?.cancel();
+    _$fieldLeaves = null;
+    if (searching) {
+      _scope.requestExpansion();
+    } else if (_fieldAtBottom) {
+      _$fieldLeaves = Timer(_browser.policy.searchField.enterDuration, () {
+        _$fieldLeaves = null;
+        _place();
+      });
+    }
+    _place();
+  }
+
+  // A search left open would raise the keyboard as its page comes back.
+  void _activeChanged() {
+    if (!_scope.isActive.value) _browser.closeSearch();
+  }
+
+  // The chat's rights by group: a slow mode tick does not reach here.
+  void _rightsChanged() {
+    if (_session.denied) _browser.closeSearch();
+    _place();
+    setState(() {});
+  }
+
+  // --- Content ---
+
+  void _offerSelect(IntakeFile file, Rect row) => unawaited(
+    AttachMenu.show(
+      context,
+      anchor: row,
+      byHold: true,
+      entries: [
+        AttachMenuEntry(
+          id: 'files-select',
+          label: ChromeStringsScope.attachOf(context).librarySelect,
+          onSelected: (_) async => _browser.select(file),
         ),
-      _ActionRow(
-        key: const ValueKey('attach-files-dialog'),
-        label: strings.chooseFromFiles,
-        palette: palette,
-        onTap: () => unawaited(_pickFiles()),
-      ),
-      for (final item in _panel.selection.items)
-        if (widget.items.fileOf(item.id) != null)
-          // A pick of a kind the chat denied since is marked: the send
-          // is refused while it is there.
-          Opacity(
-            key: ValueKey('attach-files-picked-${item.id}'),
-            opacity: _panel.capabilities?.isDeniedPick(item) ?? false ? 0.5 : 1,
-            child: _FileRow(
-              name: item.facts.name ?? '',
-              size: item.facts.byteSize,
-              order: _panel.selection.orderOf(item.id),
-              palette: palette,
-              onTap: () => _panel.selection.remove(item.id),
-            ),
-          ),
-      if (_$recent case final recent?)
-        FutureBuilder<List<IntakeFile>>(
-          future: recent,
-          builder: (context, snapshot) => _Recent(
-            header: strings.recentFiles,
-            files: snapshot.data,
-            palette: palette,
-            orderOf: (file) => _panel.selection.orderOf(
-              widget.items.itemOf(file, asMedia: false).id,
-            ),
-            onTap: (file) {
-              final item = widget.items.itemOf(file, asMedia: false);
-              if (_panel.selection.contains(item.id)) {
-                _panel.selection.remove(item.id);
-              } else {
-                _addFiles(_panel, widget.items, [file]);
-              }
-            },
-          ),
-        ),
-    ],
-  );
-}
-
-class _Recent extends StatelessWidget {
-  const _Recent({
-    required this.header,
-    required this.files,
-    required this.palette,
-    required this.orderOf,
-    required this.onTap,
-  });
-
-  /// Rows of placeholder while the source loads.
-  static const int loadingRows = 11;
-
-  final String header;
-  final List<IntakeFile>? files;
-  final ChromePalette palette;
-  final int? Function(IntakeFile file) orderOf;
-  final ValueChanged<IntakeFile> onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final files = this.files;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        Padding(
-          padding: const EdgeInsets.fromLTRB(16, 16, 16, 8),
-          child: Text(
-            header,
-            style: ChromeTypography.of(
-              context,
-            ).copyWith(color: palette.onSurfaceMuted, fontSize: 13),
-          ),
-        ),
-        if (files == null)
-          for (var i = 0; i < loadingRows; i++)
-            Container(
-              key: ValueKey('attach-files-shimmer-$i'),
-              height: 40,
-              margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 6),
-              decoration: BoxDecoration(
-                color: palette.surfaceDim,
-                borderRadius: BorderRadius.circular(8),
-              ),
-            )
-        else
-          for (final file in files)
-            _FileRow(
-              key: ValueKey('attach-files-recent-${file.name}'),
-              name: file.name,
-              size: file.size,
-              order: orderOf(file),
-              palette: palette,
-              onTap: () => onTap(file),
-            ),
       ],
+    ),
+  );
+
+  @override
+  Widget build(BuildContext context) => switch (_panel.capabilities) {
+    // Files denied: the tab stays, its content is the denial text.
+    final gate? when _session.denied => AttachDeniedPage(
+      key: const ValueKey('attach-files-denied'),
+      text: gate.denialText(
+        AttachKind.file,
+        form: switch (_policy.deniedForm) {
+          AttachDeniedForm.text => AttachDenialForm.filesPage,
+          AttachDeniedForm.emptyState => AttachDenialForm.filesEmptyState,
+        },
+      ),
+      form: _policy.deniedForm,
+      controller: _scope.scrollController,
+    ),
+    _ => _list(context),
+  };
+
+  // What the header, or the grabber's band under it, takes of the top.
+  double get _top => _headerAtTop
+      ? _policy.selectionHeader.band
+      : _browser.policy.header.height;
+
+  Widget _list(BuildContext context) => FileBrowserList(
+    key: const ValueKey('attach-files-browser'),
+    controller: _browser,
+    skin: AttachFileSkin.of(context, policy: _browser.policy),
+    scrollController: _scope.scrollController,
+    // The sheet's bottom padding already counts the tabs, the panel, the
+    // search field and the keyboard.
+    padding: EdgeInsets.only(
+      top: _top,
+      bottom: MediaQuery.paddingOf(context).bottom,
+    ),
+    actions: widget.actions,
+    gallery: widget.library == null ? null : _gallery,
+    thumbnailOf: widget.thumbnailOf,
+    notice: widget.notice,
+    onOfferSelect: _offerSelect,
+    onOpenSettings: widget.onOpenSettings,
+  );
+
+  Widget _gallery(BuildContext context, FileBrowserLevel$Gallery level) {
+    final strings = ChromeStringsScope.attachOf(context);
+    return Padding(
+      padding: EdgeInsets.only(top: _top),
+      child: FileGalleryLevel(
+        controller: _browser,
+        library: widget.library!,
+        labels: GalleryView.gridLabelsOf(strings),
+        stateLabels: GalleryView.stateLabelsOf(strings),
+        tokens: AttachFileSkin.gridTokensOf(context),
+        albums: _albums,
+        scrollController: _$gridScroll ??= AttachSheetController.of(
+          context,
+        ).createScrollController(),
+      ),
     );
   }
 }
 
-class _ActionRow extends StatelessWidget {
-  const _ActionRow({
-    required this.label,
-    required this.palette,
-    required this.onTap,
-    super.key,
+/// The browser's header as the page's items in the sheet's pinned header.
+class _FilesHeader extends StatelessWidget {
+  const _FilesHeader({
+    required this.browser,
+    required this.albums,
+    required this.onClose,
   });
 
-  final String label;
-  final ChromePalette palette;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-        child: Text(
-          label,
-          style: ChromeTypography.of(
-            context,
-          ).copyWith(color: palette.accent, fontSize: 16),
-        ),
-      ),
-    ),
-  );
-}
-
-class _FileRow extends StatelessWidget {
-  const _FileRow({
-    required this.name,
-    required this.size,
-    required this.order,
-    required this.palette,
-    required this.onTap,
-    super.key,
-  });
-
-  final String name;
-  final int? size;
-  final int? order;
-  final ChromePalette palette;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    selected: order != null,
-    child: GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-        child: Row(
-          children: [
-            Container(
-              width: 24,
-              height: 24,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: order == null ? null : palette.accent,
-                border: Border.all(color: palette.accent, width: 1.5),
-              ),
-              child: order == null
-                  ? null
-                  : Text(
-                      '$order',
-                      style: ChromeTypography.of(
-                        context,
-                      ).copyWith(color: palette.onAccent, fontSize: 12),
-                    ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ChromeTypography.of(
-                  context,
-                ).copyWith(color: palette.onSurface, fontSize: 15),
-              ),
-            ),
-            if (size case final size?)
-              Text(
-                _sizeOf(size),
-                style: ChromeTypography.of(
-                  context,
-                ).copyWith(color: palette.onSurfaceMuted, fontSize: 13),
-              ),
-          ],
-        ),
-      ),
-    ),
-  );
-
-  static String _sizeOf(int bytes) => switch (bytes) {
-    < 1024 => '$bytes B',
-    < 1024 * 1024 => '${(bytes / 1024).toStringAsFixed(1)} KB',
-    _ => '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB',
-  };
-}
-
-/// The gallery as files, over the sheet: picks join the same selection and
-/// Send closes it and sends everything as files.
-class _GalleryAsFiles extends StatelessWidget {
-  const _GalleryAsFiles({required this.library, required this.panel});
-
-  final MediaLibrary library;
-  final AttachSendController panel;
+  final FileBrowserController browser;
+  final LibraryAlbumChoice albums;
+  final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
-    final tokens = ChromeThemeScope.attachOf(context);
-    final palette = ChromeThemeScope.paletteOf(context);
     final strings = ChromeStringsScope.attachOf(context);
-    return ColoredBox(
-      color: tokens.background,
-      child: Column(
-        children: [
-          Expanded(
-            child: GalleryView(
-              library: library,
-              panel: panel,
-              showsOverflow: false,
+    final skin = AttachFileSkin.of(context, policy: browser.policy);
+    return _FieldRoot(
+      child: FileBrowserHeader(
+        key: const ValueKey('attach-files-header'),
+        controller: browser,
+        skin: skin,
+        onBack: onClose,
+        title: (context, level) => switch (level) {
+          FileBrowserLevel$Gallery() => FileGalleryTitle(
+            albums: albums,
+            labels: GalleryView.stateLabelsOf(strings),
+            policy: browser.policy.grid,
+            tokens: AttachFileSkin.gridTokensOf(context),
+            albumMenu: AttachMenu.presentAlbums,
+            child: FileBrowserTitle(
+              controller: browser,
+              skin: skin,
+              level: level,
             ),
           ),
-          SafeArea(
-            top: false,
-            child: Row(
-              children: [
-                GestureDetector(
-                  key: const ValueKey('attach-files-gallery-back'),
-                  behavior: HitTestBehavior.opaque,
-                  onTap: () => Navigator.of(context).pop(false),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Text(
-                      strings.cancelAction,
-                      style: ChromeTypography.of(
-                        context,
-                      ).copyWith(color: palette.accent, fontSize: 16),
-                    ),
-                  ),
-                ),
-                const Spacer(),
-                ListenableBuilder(
-                  listenable: ListenableBridge(panel.selection.changes),
-                  builder: (context, _) => GestureDetector(
-                    key: const ValueKey('attach-files-gallery-send'),
-                    behavior: HitTestBehavior.opaque,
-                    onTap: panel.selection.isEmpty
-                        ? null
-                        : () => Navigator.of(context).pop(true),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Text(
-                        '${strings.sendAction} (${panel.selection.length})',
-                        style: ChromeTypography.of(context).copyWith(
-                          color: panel.selection.isEmpty
-                              ? palette.onSurfaceMuted
-                              : palette.accent,
-                          fontSize: 16,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
+          _ => null,
+        },
       ),
     );
   }
+}
+
+/// The browser's search field in the page's bottom slot.
+class _FilesSearchField extends StatelessWidget {
+  const _FilesSearchField({required this.browser});
+
+  final FileBrowserController browser;
+
+  @override
+  Widget build(BuildContext context) => _FieldRoot(
+    child: FileBrowserSearchField(
+      key: const ValueKey('attach-files-search'),
+      controller: browser,
+      skin: AttachFileSkin.of(context, policy: browser.policy),
+    ),
+  );
+}
+
+/// Text under the chrome's style for a browser's part that holds the search
+/// field: the field's style stands alone, so it has to name its baseline.
+class _FieldRoot extends StatelessWidget {
+  const _FieldRoot({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => DefaultTextStyle(
+    style: ChromeTypography.of(
+      context,
+    ).copyWith(textBaseline: TextBaseline.alphabetic),
+    child: child,
+  );
 }

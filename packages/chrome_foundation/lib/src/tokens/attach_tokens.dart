@@ -1,6 +1,7 @@
 import 'dart:ui' show Brightness, Color;
 
 import 'package:chrome_foundation/src/palette/chrome_palette.dart';
+import 'package:chrome_foundation/src/tokens/attach_files_tokens.dart';
 import 'package:meta/meta.dart';
 
 /// Colours of the **attach sheet**: the mobile container a user picks media
@@ -21,6 +22,7 @@ final class AttachTokens {
     required this.tabUnselected,
     required this.tabIndicator,
     required this.tabPressed,
+    required this.files,
   });
 
   /// The group derived from [palette]: the sheet on the raised surface, a
@@ -40,6 +42,7 @@ final class AttachTokens {
     tabUnselected: palette.onSurface,
     tabIndicator: palette.accent.withValues(alpha: 0.09),
     tabPressed: palette.onSurface.withAlpha(0x0F),
+    files: AttachFilesTokens.fromPalette(palette),
   );
 
   /// The colour dimming the screen behind the sheet, at full strength; the
@@ -70,6 +73,9 @@ final class AttachTokens {
   /// The wash over a tab held down.
   final Color tabPressed;
 
+  /// The file browser and its file rows.
+  final AttachFilesTokens files;
+
   /// A copy with the named fields replaced.
   AttachTokens copyWith({
     Color? scrim,
@@ -81,6 +87,7 @@ final class AttachTokens {
     Color? tabUnselected,
     Color? tabIndicator,
     Color? tabPressed,
+    AttachFilesTokens? files,
   }) => AttachTokens(
     scrim: scrim ?? this.scrim,
     background: background ?? this.background,
@@ -91,6 +98,7 @@ final class AttachTokens {
     tabUnselected: tabUnselected ?? this.tabUnselected,
     tabIndicator: tabIndicator ?? this.tabIndicator,
     tabPressed: tabPressed ?? this.tabPressed,
+    files: files ?? this.files,
   );
 
   /// Interpolates every field between [a] and [b].
@@ -111,6 +119,7 @@ final class AttachTokens {
         tabUnselected: Color.lerp(a.tabUnselected, b.tabUnselected, t)!,
         tabIndicator: Color.lerp(a.tabIndicator, b.tabIndicator, t)!,
         tabPressed: Color.lerp(a.tabPressed, b.tabPressed, t)!,
+        files: AttachFilesTokens.lerp(a.files, b.files, t),
       );
 
   @override
@@ -125,7 +134,8 @@ final class AttachTokens {
           tabSelectedLabel == other.tabSelectedLabel &&
           tabUnselected == other.tabUnselected &&
           tabIndicator == other.tabIndicator &&
-          tabPressed == other.tabPressed;
+          tabPressed == other.tabPressed &&
+          files == other.files;
 
   @override
   int get hashCode => Object.hash(
@@ -138,6 +148,7 @@ final class AttachTokens {
     tabUnselected,
     tabIndicator,
     tabPressed,
+    files,
   );
 
   @override

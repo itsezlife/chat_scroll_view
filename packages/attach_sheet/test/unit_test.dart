@@ -10,6 +10,7 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'box/attach_surface_keyboard_test.dart' as attach_surface_keyboard_test;
 import 'box/confirm_box_test.dart' as confirm_box_test;
+import 'files/attach_file_selection_test.dart' as attach_file_selection_test;
 import 'files/files_page_test.dart' as files_page_test;
 import 'gallery/gallery_captures_test.dart' as gallery_captures_test;
 import 'gallery/gallery_page_test.dart' as gallery_page_test;
@@ -46,6 +47,10 @@ void main() {
     attach_surface_keyboard_test.main,
   );
   group('box/confirm_box_test.dart', confirm_box_test.main);
+  group(
+    'files/attach_file_selection_test.dart',
+    attach_file_selection_test.main,
+  );
   group('files/files_page_test.dart', files_page_test.main);
   group('gallery/gallery_captures_test.dart', gallery_captures_test.main);
   group('gallery/gallery_page_test.dart', gallery_page_test.main);

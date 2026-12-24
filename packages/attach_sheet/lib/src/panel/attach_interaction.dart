@@ -34,6 +34,26 @@ sealed class AttachInteraction {
   /// The camera took no video, for [reason].
   const factory AttachInteraction.videoRefused(AttachVideoRefusal reason) =
       AttachInteraction$VideoRefused;
+
+  /// A folder on the Files page could not be listed any more (its storage was
+  /// taken away), or the system file picker did not open.
+  const factory AttachInteraction.filesUnavailable() =
+      AttachInteraction$FilesUnavailable;
+}
+
+/// [AttachInteraction.filesUnavailable].
+final class AttachInteraction$FilesUnavailable extends AttachInteraction {
+  /// Files that could not be reached.
+  const AttachInteraction$FilesUnavailable() : super._();
+
+  @override
+  bool operator ==(Object other) => other is AttachInteraction$FilesUnavailable;
+
+  @override
+  int get hashCode => (AttachInteraction$FilesUnavailable).hashCode;
+
+  @override
+  String toString() => 'AttachInteraction.filesUnavailable()';
 }
 
 /// [AttachInteraction.oneSendRefused].
