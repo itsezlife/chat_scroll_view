@@ -195,6 +195,7 @@ void main() {
       WidgetTester tester, {
       List<Reaction> reactions = _reactions,
       ChatMessageMenuReactionBuilder? reactionBuilder,
+      ChatMessageMenuStripLayout layout = ChatMessageMenuStripLayout.sheet,
     }) async {
       final chosen = <(Reaction, Rect)>[];
       await tester.pumpWidget(
@@ -202,6 +203,7 @@ void main() {
           home: Center(
             child: ChatMessageMenuReactions(
               reactions: reactions,
+              layout: layout,
               reactionBuilder: reactionBuilder,
               onReaction: (reaction, slot) => chosen.add((reaction, slot)),
             ),
@@ -211,20 +213,26 @@ void main() {
       return chosen;
     }
 
-    testWidgets('a burst of taps on its slots chooses once', (tester) async {
-      final chosen = await pumpStrip(tester);
+    for (final (name, layout) in const [
+      ('sheet', ChatMessageMenuStripLayout.sheet),
+      ('popup', ChatMessageMenuStripLayout.popup),
+    ])
+      testWidgets("a burst of taps on a $name's slots chooses once", (
+        tester,
+      ) async {
+        final chosen = await pumpStrip(tester, layout: layout);
 
-      await tester.tap(find.text('👍'));
-      await tester.tap(find.text('❤️'));
-      await tester.pump(const Duration(milliseconds: 299));
-      await tester.tap(find.text('❤️'));
-      expect(chosen.map((c) => c.$1), const [Reaction.emoji('👍')]);
+        await tester.tap(find.text('👍'));
+        await tester.tap(find.text('❤️'));
+        await tester.pump(const Duration(milliseconds: 299));
+        await tester.tap(find.text('❤️'));
+        expect(chosen.map((c) => c.$1), const [Reaction.emoji('👍')]);
 
-      await tester.pump(const Duration(milliseconds: 1));
-      await tester.tap(find.text('❤️'));
-      expect(chosen.map((c) => c.$1), _reactions);
-      await tester.pump(const Duration(milliseconds: 300));
-    });
+        await tester.pump(const Duration(milliseconds: 1));
+        await tester.tap(find.text('❤️'));
+        expect(chosen.map((c) => c.$1), _reactions);
+        await tester.pump(const Duration(milliseconds: 300));
+      });
 
     testWidgets("a slot of the host's reports its own rect", (tester) async {
       final chosen = await pumpStrip(

@@ -1,3 +1,5 @@
+import 'dart:ui' as ui;
+
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -5,6 +7,7 @@ import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'reaction_support.dart';
@@ -149,6 +152,50 @@ void main() {
       });
     }
   });
+
+  for (final (variant, family, text) in [
+    (TargetPlatformVariant.only(TargetPlatform.android), 'phone', '1.2K'),
+    (_desktop, 'desktop', '12.3K'),
+  ])
+    testWidgets('right to left the picture leads, and the count reads left to '
+        'right, a $family', (tester) async {
+      for (final direction in TextDirection.values) {
+        await pump(tester, direction: direction, const [
+          ReactionCount(thumb, count: 1234, chosenOrder: 0),
+          ReactionCount(heart, count: 12345),
+        ]);
+        await tester.pumpAndSettle();
+        final shown = chip(family == 'phone' ? thumb : heart);
+        final glyph = find.descendant(
+          of: shown,
+          matching: find.byType(ReactionPicture),
+        );
+        final middle = tester.getCenter(shown).dx;
+        expect(
+          tester.getCenter(glyph).dx,
+          direction == TextDirection.ltr
+              ? lessThan(middle)
+              : greaterThan(middle),
+        );
+        final lefts = switch (family) {
+          'phone' => _paintedLefts(tester, shown, text),
+          _ => [
+            for (var i = 0; i < text.length; i++)
+              tester
+                  .renderObject<RenderParagraph>(
+                    find.descendant(of: shown, matching: find.text(text)),
+                  )
+                  .getBoxesForSelection(
+                    TextSelection(baseOffset: i, extentOffset: i + 1),
+                  )
+                  .single
+                  .left,
+          ],
+        };
+        expect(lefts, hasLength(text.length), reason: '$direction');
+        expect(lefts, [...lefts]..sort());
+      }
+    }, variant: variant);
 
   testWidgets('a press and a long press are reported, each once', (
     tester,
@@ -306,4 +353,36 @@ void main() {
     expect(tester.getSize(below), const Size(80, 20));
     expect(tester.element(find.byKey(const ValueKey('body'))), same(body));
   });
+}
+
+/// Where each character of [text] is in the rolling count of [chip], as it
+/// paints it.
+List<double> _paintedLefts(WidgetTester tester, Finder chip, String text) {
+  final count = find.descendant(
+    of: find.descendant(of: chip, matching: find.byType(ChromeCounterBadge)),
+    matching: find.byType(CustomPaint),
+  );
+  final canvas = _ParagraphCanvas(text.length);
+  tester
+      .widget<CustomPaint>(count)
+      .painter!
+      .paint(canvas, tester.getSize(count));
+  return canvas.lefts;
+}
+
+/// Reads the paragraphs drawn while they live.
+class _ParagraphCanvas implements Canvas {
+  _ParagraphCanvas(this.length);
+
+  final int length;
+  final List<double> lefts = [];
+
+  @override
+  void drawParagraph(ui.Paragraph paragraph, Offset offset) => lefts.addAll([
+    for (var i = 0; i < length; i++)
+      paragraph.getBoxesForRange(i, i + 1).single.left,
+  ]);
+
+  @override
+  void noSuchMethod(Invocation invocation) {}
 }

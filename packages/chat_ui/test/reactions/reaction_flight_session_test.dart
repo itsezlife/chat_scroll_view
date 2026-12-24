@@ -49,9 +49,9 @@ void main() {
     policy: const ReactionFlightPolicy.mobile(),
     animates: animates,
   );
-  void desktop() => flight.configure(
+  void desktop({bool animates = true}) => flight.configure(
     policy: const ReactionFlightPolicy.desktop(),
-    animates: true,
+    animates: animates,
   );
 
   ReactionFlightRun run() => flight.runs.value.single;
@@ -263,6 +263,24 @@ void main() {
       expect(flight.runs.value, hasLength(1));
     });
 
+    flightTest('the tick is guarded for 200 ms from the last one', (
+      tester,
+    ) async {
+      _Chip(flight);
+      flight.start(_message, thumb);
+      await after(tester, 0);
+      expect(effects, 1);
+      await after(tester, 199);
+      flight.start(_message, thumb);
+      await after(tester, 0);
+      expect(effects, 1);
+
+      await after(tester, 1);
+      flight.start(_message, thumb);
+      await after(tester, 0);
+      expect(effects, 2);
+    });
+
     flightTest('an effect ends at 2000 ms, whatever its content', (
       tester,
     ) async {
@@ -326,6 +344,37 @@ void main() {
       expect(run().picture, isNull);
       expect(run().effect!.box.size, const Size.square(64));
       expect(effects, 1);
+    });
+
+    flightTest('lands where the chat has scrolled the chip to', (tester) async {
+      final chip = _Chip(flight);
+      flight.start(_message, thumb, origin: _slot);
+      await after(tester, 0);
+      await after(tester, 100);
+      chip.place = _place.translate(0, -60);
+      await after(tester, 199);
+      expect(run().picture!.center.dy, closeTo(350, 3));
+
+      await after(tester, 1);
+      expect(run().effect!.box.center, chip.place.center);
+      chip.place = _place;
+      await after(tester, 16);
+      expect(run().effect!.box.center, _place.center);
+    });
+
+    flightTest('runs nothing with motion off, from a slot or in place', (
+      tester,
+    ) async {
+      desktop(animates: false);
+      final chip = _Chip(flight);
+      flight
+        ..start(_message, thumb, origin: _slot)
+        ..start(_message, thumb);
+      await after(tester, 0);
+
+      expect(flight.runs.value, isEmpty);
+      expect(chip.waits, isFalse);
+      expect(effects, 0);
     });
 
     flightTest('runs one on each chip', (tester) async {
