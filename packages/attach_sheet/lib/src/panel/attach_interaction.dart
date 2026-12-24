@@ -45,6 +45,11 @@ sealed class AttachInteraction {
   const factory AttachInteraction.editNotFinished() =
       AttachInteraction$EditNotFinished;
 
+  /// The edits of [items] kept from the last time are lost: they are in the
+  /// selection as they were picked.
+  const factory AttachInteraction.editsLost({required int items}) =
+      AttachInteraction$EditsLost;
+
   /// Something that moved in the editor of the confirm box is not in the edit
   /// as it was, by [loss].
   const factory AttachInteraction.motionLost(MotionLoss loss) =
@@ -68,6 +73,25 @@ final class AttachInteraction$MotionLost extends AttachInteraction {
 
   @override
   String toString() => 'AttachInteraction.motionLost(${loss.name})';
+}
+
+/// [AttachInteraction.editsLost].
+final class AttachInteraction$EditsLost extends AttachInteraction {
+  /// The edits of [items] lost.
+  const AttachInteraction$EditsLost({required this.items}) : super._();
+
+  /// How many items came back without them.
+  final int items;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AttachInteraction$EditsLost && other.items == items;
+
+  @override
+  int get hashCode => Object.hash(AttachInteraction$EditsLost, items);
+
+  @override
+  String toString() => 'AttachInteraction.editsLost(items: $items)';
 }
 
 /// [AttachInteraction.editNotFinished].

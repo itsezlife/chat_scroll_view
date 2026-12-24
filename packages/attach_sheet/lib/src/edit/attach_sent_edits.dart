@@ -135,6 +135,15 @@ final class AttachSentEdits {
   Future<AttachEditRemake> make(RecipeAssetId file) =>
       _once(file, () => _make(file));
 
+  /// As [make], for [item] of a draft, which is not kept here: true to its own
+  /// edits. An item whose edits are applied when it is prepared has no such
+  /// file, and what it misses is lost.
+  Future<AttachEditRemake> makeOf(model.AttachItem item) async =>
+      switch (AttachEditResults.fileOf(item.derived?.localKey)) {
+        final file? => await _once(file, () => _make(file, item: item)),
+        null => AttachEditRemake.lost,
+      };
+
   /// Renders the encoded [picture] as an unedited photo into [file]: what the
   /// user chose in place of an edit that is lost. False when it is no picture
   /// or cannot be written.
@@ -175,22 +184,29 @@ final class AttachSentEdits {
     });
   }
 
-  Future<AttachEditRemake> _make(RecipeAssetId file) async {
+  // Of [item], or of the one kept with [file].
+  Future<AttachEditRemake> _make(
+    RecipeAssetId file, {
+    model.AttachItem? item,
+  }) async {
     final path = pathOf(file);
     if (path == null) return AttachEditRemake.lost;
     if (File(path).existsSync()) return AttachEditRemake.made;
     void Function()? release;
     try {
-      final kept = await _records.read(_keyOf(model.EditFile(file.value)));
-      final item = kept?.items.firstOrNull;
-      final result = item == null ? null : AttachEditResults.resultOf(item);
-      if (item == null || result == null) {
+      final edited =
+          item ??
+          (await _records.read(
+            _keyOf(model.EditFile(file.value)),
+          ))?.items.firstOrNull;
+      final result = edited == null ? null : AttachEditResults.resultOf(edited);
+      if (edited == null || result == null) {
         return _failed(const AttachOriginalMissing(), StackTrace.current);
       }
       final original = await AttachOriginals(
         library: _library?.call(),
         capturedFile: _capturedFile,
-      ).leaseOf(item);
+      ).leaseOf(edited);
       release = original.release;
       await _render(
         file,
@@ -253,6 +269,7 @@ final class AttachSentEdits {
       AttachOriginalMissing() ||
       LibraryAssetUnavailable() ||
       UnsupportedError() ||
+      FormatException() ||
       editor.EditRenderFailed(
         code: editor.EditRenderFailed.unreadableSource ||
             editor.EditRenderFailed.missingAsset,
@@ -297,10 +314,10 @@ final class AttachSentEdits {
 }
 
 // The files of the drafts, whose deletes wait to be taken.
-final class _Released implements model.EditFiles {
+final class _Released implements model.DraftFiles {
   _Released(this._inner);
 
-  final model.EditFiles _inner;
+  final model.DraftFiles _inner;
   Set<model.EditFile> _files = {};
 
   Set<model.EditFile> take() {

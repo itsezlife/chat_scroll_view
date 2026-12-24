@@ -487,6 +487,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     send: _sendInChat,
     sendPlanned: _sendPlanned,
     chatTitle: widget.title,
+    allowsCover: widget.kind.takesCovers,
     capabilities: _rights.attach,
     yieldKeyboard: _input.yieldKeyboardToPanel,
     returnKeyboard: _input.handOffToKeyboard,
@@ -1373,6 +1374,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         // shows on whatever surface is on top, as a denial does.
         onEditRejected: () =>
             _surfaces.show(ChatBulletins.editFailed(ChatBulletinStrings.demo)),
+        onEditLost: () =>
+            _surfaces.show(ChatBulletins.editLost(ChatBulletinStrings.demo)),
       );
       if (!mounted) return;
       // An edit ends when its message is deleted.

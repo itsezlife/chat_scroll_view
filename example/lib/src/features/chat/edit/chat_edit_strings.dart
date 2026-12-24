@@ -17,6 +17,7 @@ final class ChatEditStrings {
     required this.captionTooLong,
     required this.notReplaced,
     required this.onlyOneFile,
+    required this.notSent,
   });
 
   /// The demo's Russian, the language of its chrome strings.
@@ -31,6 +32,7 @@ final class ChatEditStrings {
     captionTooLong: _captionTooLong,
     notReplaced: 'Не удалось изменить сообщение',
     onlyOneFile: 'В сообщение можно вставить только один файл',
+    notSent: 'Не удалось отправить сообщение',
   );
 
   /// The button that brings a text its first media.
@@ -62,6 +64,9 @@ final class ChatEditStrings {
 
   /// Several files were brought to an edit, which takes one.
   final String onlyOneFile;
+
+  /// A new message could not be made of what was edited.
+  final String notSent;
 
   static String _noun(MediaKind kind) => switch (kind) {
     MediaKind.photo => 'фото',

@@ -2,7 +2,7 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:attach_model/attach_model.dart' hide EditFiles;
+import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_send_op.dart';
 import 'package:attach_sheet/src/edit/attach_edit_results.dart';
 import 'package:attach_sheet/src/edit/attach_sent_edits.dart';

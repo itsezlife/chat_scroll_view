@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:attach_model/attach_model.dart' hide EditFiles;
+import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -13,6 +13,7 @@ import 'package:mpx_library/testing.dart';
 import 'package:mpx_player/mpx_player.dart';
 import 'package:mpx_player/testing.dart';
 import 'package:mpx_ui/mpx_ui.dart';
+import 'package:mpx_ui/testing.dart';
 
 /// A fake library whose originals are pictures the editor can read.
 base class PictureLibrary implements MediaLibrary {
@@ -136,20 +137,6 @@ final class DiskPixelEncoder implements PixelEncoder {
   }
 }
 
-final class _Page implements PickerEditPage {
-  @override
-  bool hold(void Function() onBack) => true;
-
-  @override
-  void release() {}
-
-  @override
-  Future<void> whenAtRest() async {}
-
-  @override
-  Future<void> prepare(MediaKey key, EditedPicture? picture) async {}
-}
-
 /// Drives an [AttachEditor] without its surfaces, over real files in a
 /// temporary directory. Made and used within a widget test.
 final class AttachEditDriver {
@@ -252,6 +239,7 @@ final class AttachEditDriver {
     CapturedFileOf? capturedFile,
     AttachVideoEditing? video,
     EntityPicture? entityPicture,
+    int lostEdits = 0,
   }) {
     final editor = AttachEditor(
       selection: selection,
@@ -262,6 +250,7 @@ final class AttachEditDriver {
       drafted: drafted,
       video: video,
       entityPicture: entityPicture,
+      lostEdits: lostEdits,
     );
     addTearDown(editor.dispose);
     return editor;
@@ -301,7 +290,7 @@ final class AttachEditDriver {
   };
 
   /// The page [draw] works on.
-  final PickerEditPage page = _Page();
+  final PickerEditPage page = FakePickerEditPage();
 
   /// Draws on [asset] and leaves the tool up.
   Future<void> draw(AttachEditor editor, LibraryAsset asset) async {

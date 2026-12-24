@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:ui' show FlutterView;
 
-import 'package:attach_model/attach_model.dart' hide EditFiles;
+import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
@@ -196,9 +196,13 @@ final class ChatAttach extends AttachSheetHost {
     this.capabilities,
     this.picker,
     this.chatKey,
+    this.allowsCover = false,
     this.encoder = const PlatformPixelEncoder(),
     this.transcoder = const PlatformTranscoder(),
   });
+
+  /// Whether a video sent to this chat may have a cover the user chooses.
+  final bool allowsCover;
 
   /// Writes the edited photos: the platform's encoder, which a test
   /// replaces.
@@ -333,11 +337,21 @@ final class ChatAttach extends AttachSheetHost {
     // One text: the caption starts as the chat's text, which stays in the
     // chat's field (nothing clears or blinks); see [_finish]. A kept draft's
     // own caption is the later of the two.
-    if (await draft?.read(lost: _lost) case final kept?) {
+    var lostEdits = 0;
+    if (await draft?.read(
+          lost: _lost,
+          remake: dependencies.outbox.sentEdits?.makeOf,
+          onEditsLost: (_) => lostEdits++,
+        )
+        case final kept?) {
       selection.restoreDraft(kept);
       if (!kept.caption.isEmpty) caption = kept.caption;
     }
-    final editor = await _editorOver(selection, drafted: draft?.named);
+    final editor = await _editorOver(
+      selection,
+      drafted: draft?.named,
+      lostEdits: lostEdits,
+    );
     draft?.follow(selection);
     return _AttachOpen(
       selection: selection,
@@ -351,6 +365,7 @@ final class ChatAttach extends AttachSheetHost {
   Future<AttachEditor> _editorOver(
     AttachSelection selection, {
     Future<Set<EditFile>> Function()? drafted,
+    int lostEdits = 0,
     EditSkin skin = DemoEditorSkin.russian,
   }) async {
     final intake = await _$intake;
@@ -363,6 +378,7 @@ final class ChatAttach extends AttachSheetHost {
       files: edits.files,
       encoder: encoder,
       drafted: drafted,
+      lostEdits: lostEdits,
       library: device.library,
       capturedFile: _capturedFile,
       video: device.canEditVideos
@@ -371,6 +387,7 @@ final class ChatAttach extends AttachSheetHost {
               probe: transcoder.probe,
               files: device.pickedVideos,
               excerpts: await _excerpts(),
+              allowsCover: allowsCover,
             )
           : null,
       skin: skin,
@@ -1100,6 +1117,8 @@ final class ChatAttach extends AttachSheetHost {
         'В медленном режиме можно отправить один альбом',
       AttachInteraction$EditNotOpened() => 'Не удалось открыть файл',
       AttachInteraction$EditNotFinished() => 'Изменения не сохранены',
+      AttachInteraction$EditsLost(items: 1) => 'Правки фото не сохранились',
+      AttachInteraction$EditsLost() => 'Правки некоторых фото не сохранились',
       AttachInteraction$MotionLost(:final loss) => DemoEditorSkin.motionLost(
         loss,
       ),

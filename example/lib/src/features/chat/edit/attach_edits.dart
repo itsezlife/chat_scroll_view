@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:convert';
 
-import 'package:attach_model/attach_model.dart' hide EditFiles;
+import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:content_model/content_model.dart';
 import 'package:mpx_editor/mpx_editor.dart';

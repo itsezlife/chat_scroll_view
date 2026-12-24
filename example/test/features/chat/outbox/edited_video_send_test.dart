@@ -10,7 +10,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:attach_model/attach_model.dart' hide EditFiles;
+import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';

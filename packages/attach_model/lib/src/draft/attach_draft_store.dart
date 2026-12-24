@@ -1,14 +1,14 @@
 import 'package:attach_model/src/draft/attach_draft.dart';
 import 'package:attach_model/src/draft/attach_draft_codec.dart';
 import 'package:attach_model/src/draft/attach_draft_op.dart';
-import 'package:attach_model/src/draft/edit_files.dart';
+import 'package:attach_model/src/draft/draft_files.dart';
 import 'package:attach_model/src/item/attach_item.dart';
 import 'package:attach_model/src/store/send_option_store.dart';
 import 'package:content_model/content_model.dart';
 
 /// The attach drafts of the chats, kept across restarts: one record per
 /// chat in the host's [KeyValueStore], and the files of the edits beside it
-/// in the host's [EditFiles].
+/// in the host's [DraftFiles].
 ///
 /// A chat key is a key-value name (letters, digits, `_`, `.`, `-`) and must
 /// stay stable across launches.
@@ -35,11 +35,18 @@ import 'package:content_model/content_model.dart';
 /// Calls run one after another, so a [read] sees every [write] made before
 /// it. A call that fails leaves the stored draft as it was and does not stop
 /// the next.
+///
+/// ## A record that cannot be read
+///
+/// One of another [version] or with damage is not "no draft": what it names
+/// is not known. Every call on it fails with a [FormatException], a [write]
+/// too, so neither it nor its files are lost to a sweep or to the next pick.
+/// Only a [discard] ends it, and leaves its files to the sweep.
 final class AttachDraftStore {
   /// A store over [storage] and [files].
   AttachDraftStore(
     KeyValueStore storage, {
-    required EditFiles files,
+    required DraftFiles files,
     this.inlineRecipeLimit = defaultInlineRecipeLimit,
   }) : _storage = storage,
        _files = files;
@@ -48,8 +55,8 @@ final class AttachDraftStore {
   /// key is `draft.` and the chat key.
   static const String namespace = SendOptionStore.namespace;
 
-  /// The schema version of a record; one of another version reads as no
-  /// draft.
+  /// The schema version of a record; one of another version is not
+  /// read.
   static const int version = 1;
 
   /// [inlineRecipeLimit] when the host sets none: crops, adjustments and
@@ -59,7 +66,7 @@ final class AttachDraftStore {
   static const _codec = AttachDraftCodec();
 
   final KeyValueStore _storage;
-  final EditFiles _files;
+  final DraftFiles _files;
 
   /// The longest recipe a record holds itself, in bytes.
   final int inlineRecipeLimit;
@@ -70,12 +77,14 @@ final class AttachDraftStore {
 
   Future<void> _$tail = Future.value();
 
-  /// The draft kept for [chatKey], or null when there is none or its record
-  /// cannot be read.
+  /// The draft kept for [chatKey], or null when there is none.
   ///
-  /// An item whose recipe file is gone comes back without its edits: a
-  /// result is applied whole or not at all.
-  Future<AttachDraft?> read(String chatKey) => _inOrder(() async {
+  /// An item whose recipe file is gone comes back without its edits, and is
+  /// given to [onEditsLost]: a result is applied whole or not at all.
+  Future<AttachDraft?> read(
+    String chatKey, {
+    void Function(AttachItem item)? onEditsLost,
+  }) => _inOrder(() async {
     final record = await _record(chatKey);
     if (record == null) return null;
     final recipes = <AttachItemId, _RecipeFile>{};
@@ -90,6 +99,7 @@ final class AttachDraftStore {
       final recipe = await _files.read(file);
       if (recipe == null) {
         _report(chatKey, AttachDraftOp.recipeMissing);
+        onEditsLost?.call(item);
         items.add(item.withoutEdits());
         continue;
       }
@@ -153,9 +163,14 @@ final class AttachDraftStore {
 
   /// Drops the draft of [chatKey] and deletes every file it named.
   Future<void> discard(String chatKey) => _inOrder(() async {
-    final before = await _keptOf(chatKey);
+    var files = const <EditFile>{};
+    try {
+      files = (await _keptOf(chatKey)).files;
+    } on FormatException {
+      // Told by then; what it named is the sweep's.
+    }
     await _remove(chatKey);
-    await _release(chatKey, before.files);
+    await _release(chatKey, files);
   });
 
   /// Drops the draft of [chatKey] because it was sent, and returns the files
@@ -179,19 +194,16 @@ final class AttachDraftStore {
       _inOrder(() async => {...(await _keptOf(chatKey)).files});
 
   /// The paths of the files the items of the stored draft of [chatKey] were
-  /// picked as; null when there is no draft. Fails with a [FormatException]
-  /// when it cannot be read: what it names is then not known.
-  Future<Set<String>?> pathsOf(String chatKey) => _inOrder(() async {
-    final stored = await _storage.read(namespace, _keyOf(chatKey));
-    if (stored == null) return null;
-    if (stored.version != version) {
-      throw FormatException('A draft of version ${stored.version}');
-    }
-    return {
-      for (final item in _codec.decode(stored.value).draft.items)
-        if (item.source case AttachSource$File(:final path)) path,
-    };
-  });
+  /// picked as; null when there is no draft.
+  Future<Set<String>?> pathsOf(String chatKey) => _inOrder(
+    () async => switch (await _record(chatKey)) {
+      final record? => {
+        for (final item in record.draft.items)
+          if (item.source case AttachSource$File(:final path)) path,
+      },
+      null => null,
+    },
+  );
 
   // --- Machinery ---
 
@@ -216,15 +228,10 @@ final class AttachDraftStore {
   Future<AttachDraftRecord?> _record(String chatKey) async {
     final stored = await _storage.read(namespace, _keyOf(chatKey));
     if (stored == null) return null;
-    if (stored.version != version) {
-      _report(
-        chatKey,
-        AttachDraftOp.draftDecodeFailed,
-        fields: () => {'reason': 'version ${stored.version}'},
-      );
-      return null;
-    }
     try {
+      if (stored.version != version) {
+        throw FormatException('version ${stored.version}');
+      }
       return _codec.decode(stored.value);
     } on FormatException catch (error) {
       _report(
@@ -232,7 +239,7 @@ final class AttachDraftStore {
         AttachDraftOp.draftDecodeFailed,
         fields: () => {'reason': error.message},
       );
-      return null;
+      rethrow;
     }
   }
 

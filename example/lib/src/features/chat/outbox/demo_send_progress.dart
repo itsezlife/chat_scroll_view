@@ -34,7 +34,8 @@ final class DemoSendProgress implements TrackedTransfers {
 
   // The share of each item prepared in this run, kept through its upload.
   final Map<MediaKey, double> _$shares = {};
-  final Map<MediaKey, _Watch> _$watches = {};
+  // Those with listeners, and the last one asked for without any.
+  final Map<MediaKey, List<_Watch>> _$watches = {};
 
   /// Reads the shares from [jobs] (the engine's `watchJobs`) until the
   /// subscription is cancelled.
@@ -58,7 +59,9 @@ final class DemoSendProgress implements TrackedTransfers {
     }
     _$shares.removeWhere((key, _) => !there.contains(key));
     for (final key in moved) {
-      _$watches[key]?.update();
+      for (final watch in [...?_$watches[key]]) {
+        watch.update();
+      }
     }
   }
 
@@ -84,7 +87,7 @@ final class DemoSendProgress implements TrackedTransfers {
 
   @override
   ValueListenable<AssetTransfer> watch(MediaKey key) =>
-      _$watches[key] ??= _Watch(this, key);
+      (_$watches[key] ??= [_Watch(this, key)]).first;
 
   @override
   void download(MediaKey key, {TransferOrigin origin = TransferOrigin.user}) =>
@@ -123,6 +126,9 @@ final class _Watch extends ChangeNotifier
   @override
   void addListener(VoidCallback listener) {
     if (!hasListeners) {
+      // Taken out when its last listener left.
+      final watches = _view._$watches[_key] ??= [];
+      if (!watches.contains(this)) watches.add(this);
       _engine = _view._engine.watch(_key)..addListener(update);
       _last = value;
     }
@@ -135,6 +141,7 @@ final class _Watch extends ChangeNotifier
     if (hasListeners) return;
     _engine?.removeListener(update);
     _engine = null;
-    if (identical(_view._$watches[_key], this)) _view._$watches.remove(_key);
+    final watches = _view._$watches[_key]?..remove(this);
+    if (watches?.isEmpty ?? false) _view._$watches.remove(_key);
   }
 }

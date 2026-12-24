@@ -216,7 +216,10 @@ final class _KeptEditsDecoder extends Converter<String, KeptEditsRecord> {
     };
     return KeptPicture(
       file: fileIn(_Key.file),
-      animation: json[_Key.animation] == null ? null : fileIn(_Key.animation),
+      animation: switch (json[_Key.animation]) {
+        null => null,
+        _ => fileIn(_Key.animation),
+      },
       width: side(_Key.width),
       height: side(_Key.height),
       color: switch (json[_Key.color]) {
@@ -236,8 +239,9 @@ final class _KeptEditsDecoder extends Converter<String, KeptEditsRecord> {
 /// is what it drew before. A picture let go of keeps its file until the next
 /// start's sweep, as something may still draw it.
 final class KeptEdits implements ValueListenable<KeptEditsRecord> {
-  KeptEdits._(this._storage, KeptEditsRecord record)
-    : _record = ValueNotifier(record);
+  KeptEdits._(this._storage, KeptEditsRecord? record)
+    : _isRead = record != null,
+      _record = ValueNotifier(record ?? const KeptEditsRecord());
 
   /// The key-value namespace of the record.
   static const String namespace = 'kept_edits';
@@ -245,18 +249,23 @@ final class KeptEdits implements ValueListenable<KeptEditsRecord> {
   /// The key of the record.
   static const String key = 'record';
 
+  /// Where a record that could not be read lies once another was stored.
+  static const String unreadKey = 'unread';
+
   /// The schema version of the record.
   static const int version = 1;
 
   final KeyValueStore _storage;
   final ValueNotifier<KeptEditsRecord> _record;
   Future<void> _$tail = Future.value();
+  bool _isRead;
   bool _isDisposed = false;
 
   /// Reads the record from [storage]. One that cannot be read shows as
-  /// nothing kept; its files stay, as [files] fails then.
+  /// nothing kept; its files stay, as [files] fails then and from then on:
+  /// the first change puts it aside as it is.
   static Future<KeptEdits> load(KeyValueStore storage) async {
-    var record = const KeptEditsRecord();
+    KeptEditsRecord? record;
     try {
       record = await _read(storage);
     } on Object catch (error, stackTrace) {
@@ -290,17 +299,21 @@ final class KeptEdits implements ValueListenable<KeptEditsRecord> {
   void removeListener(VoidCallback listener) =>
       _record.removeListener(listener);
 
-  /// Every file that is kept, for the sweep. Fails when the record cannot be
-  /// read: what it names is not known, so nothing may be deleted.
-  Future<Set<EditFile>> files() async => {
-    ...(await _read(_storage)).files,
-    ...value.files,
-  };
+  /// Every file that is kept, for the sweep. Fails when the record or an
+  /// earlier one cannot be read: what it names is not known, so nothing may be
+  /// deleted.
+  Future<Set<EditFile>> files() async {
+    if (await _storage.read(namespace, unreadKey) != null) {
+      throw const FormatException('Earlier kept edits could not be read');
+    }
+    return {...(await _read(_storage)).files, ...value.files};
+  }
 
   /// Stores what [change] makes of the record, then shows it. Fails, with
   /// nothing changed, when it cannot be stored. Changes go one after another.
   Future<void> update(KeptEditsRecord Function(KeptEditsRecord) change) {
     final updated = _$tail.then((_) async {
+      if (!_isRead) await _readAgain();
       final next = change(value);
       if (next == value) return;
       await _storage.write(
@@ -312,6 +325,21 @@ final class KeptEdits implements ValueListenable<KeptEditsRecord> {
     });
     _$tail = updated.then<void>((_) {}, onError: (Object _, StackTrace _) {});
     return updated;
+  }
+
+  // Before the first write: what could not be read at the start is not written
+  // over. Fails while the storage does.
+  Future<void> _readAgain() async {
+    try {
+      final record = await _read(_storage);
+      if (!_isDisposed) _record.value = record;
+    } on FormatException {
+      final stored = await _storage.read(namespace, key);
+      if (stored != null && await _storage.read(namespace, unreadKey) == null) {
+        await _storage.write(namespace, unreadKey, stored);
+      }
+    }
+    _isRead = true;
   }
 
   /// Ends the notifications.

@@ -8,7 +8,7 @@ library;
 import 'dart:convert';
 import 'dart:io';
 
-import 'package:attach_model/attach_model.dart' hide EditFiles;
+import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -121,6 +121,25 @@ void main() {
       () => Future.wait([for (var i = 0; i < 5; i++) edits.make(file)]),
     );
     expect(d.encoder.inner.requests, hasLength(made + 1));
+  });
+
+  testWidgets("a draft's photo is made again from its own edits", (
+    tester,
+  ) async {
+    final item = await edited(tester);
+    final file = AttachEditResults.fileOf(item.derived!.localKey)!;
+    final edits = sentEdits();
+    rendered(file).deleteSync();
+    expect(await d.real(() => edits.makeOf(item)), AttachEditRemake.made);
+    expect(rendered(file).existsSync(), isTrue);
+
+    expect(
+      await d.real(
+        () => edits.makeOf(item.copyWith(derived: const DerivedOutput())),
+      ),
+      AttachEditRemake.lost,
+      reason: 'applied when it is prepared: it has no picture of its own',
+    );
   });
 
   testWidgets('a picture chosen for a lost edit takes its file; what is no '

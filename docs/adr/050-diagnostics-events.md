@@ -228,7 +228,8 @@ their own closed enum `AttachEditOp` (2026-12-24,
 `attach_model`'s draft store emits under the same category with its own closed
 enum `AttachDraftOp` (2026-12-24, [ADR 060](060-media-editor-wiring.md)), all
 warnings, correlated by the draft's chat key: `draftDecodeFailed` (`reason`,
-the field at fault), `recipeMissing`, `fileNotReleased` (the error).
+the field at fault; the record stays until it is discarded),
+`recipeMissing`, `fileNotReleased` (the error).
 
 ## Amendment (2026-11-30, proposed): the `presentation` category
 

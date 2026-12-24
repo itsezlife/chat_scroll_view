@@ -1,11 +1,11 @@
 import 'dart:typed_data';
 
-import 'package:attach_model/src/draft/edit_files.dart';
+import 'package:attach_model/src/draft/draft_files.dart';
 import 'package:attach_model/src/item/attach_item.dart';
 
-/// An in-memory [EditFiles] for tests, with a switch that makes the
+/// An in-memory [DraftFiles] for tests, with a switch that makes the
 /// directory fail.
-final class FakeEditFiles implements EditFiles {
+final class FakeDraftFiles implements DraftFiles {
   final _files = <EditFile, Uint8List>{};
   int _minted = 0;
 

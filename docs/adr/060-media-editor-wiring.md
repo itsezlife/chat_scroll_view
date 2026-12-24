@@ -67,12 +67,17 @@ its sheet.
   shared by the whole app, and in a browser it has a quota of about 5 MB. With
   the fallback the same ten photos keep a record of 1.4 KB.
 - A result names its files, never paths: the directory is the host's
-  (`EditFiles`) and may move between runs.
+  (`DraftFiles`) and may move between runs.
 - **The store lets files go**: a file the draft named and names no more is
   deleted after the new record is written. A crash in between leaves a file
   for the sweep, never a draft that names a missing one. A sent draft hands
   its rendered files to the caller, who deletes them once uploaded.
-- An item whose recipe file is missing is read without its edits.
+- An item whose recipe file is missing is made again from its recipe and its
+  original (`AttachSentEdits.makeOf`), or else read without its edits, which is
+  told on the open picker (`editsLost`).
+- **A record that cannot be read is left alone.** Every call but `discard`
+  fails on it, so no sweep takes its files and no new draft replaces it. The
+  picker opens without a draft, and that open neither writes nor ends one.
 
 ## Amendment: photos end to end (2026-12-24)
 
@@ -131,6 +136,10 @@ edit with an empty recipe is a chosen quality, and counts.
 **The files are found where they are.** The journal holds the folder of the
 edits, which may have moved when the job goes on after a restart: the
 preparation looks for them in the folder of now.
+
+**A cover** is offered for the user's own chat and for a channel
+(`AttachVideoEditing.allowsCover`), for a video that keeps its sound: without it
+it goes as an animation, which has none.
 
 **The limit.** The editor tells of a video that would be too large at each
 change and keeps the edit; the send refuses it, and so does the outbox. All

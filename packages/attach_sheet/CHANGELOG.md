@@ -31,6 +31,28 @@ package is pre-1.0.
   (`AttachSheetPolicy.dropTargets`) says whether and after how long;
   `DropTargetsSession` is the same without widgets.
 
+### Fixed (edited videos)
+
+- The size of an edited video is held to the limit with the margin of the
+  policy its editor had, not always the phone's.
+- A muted video names no cover: it goes as an animation.
+
+### Fixed (the confirm box)
+
+- A file put in the place of an item is held against the size limit as it is
+  sent.
+- Under a finger an item's buttons take the touches around them.
+
+### Changed (a kept draft)
+
+- A draft that could not be read is left alone: the open neither writes over it
+  nor drops it.
+- `AttachDraftSession.read` asks `remake` for a photo whose file is gone
+  (`AttachSentEdits.makeOf`) and gives the items whose edit stays lost to
+  `onEditsLost`. With `AttachEditor.lostEdits` the sheet and the box tell it,
+  as `AttachInteraction.editsLost` (breaking for a host that switches over the
+  interactions).
+
 ### Added (a photo with something moving)
 
 - A photo with an animated sticker or emoji over it goes as a short video

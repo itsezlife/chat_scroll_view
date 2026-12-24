@@ -61,6 +61,13 @@ final class AttachSendController {
         host.interaction(const AttachInteraction.editNotFinished());
     editor?.onMotionLost ??= (loss) =>
         host.interaction(AttachInteraction.motionLost(loss));
+    // Once the surface is there to say it on.
+    if (editor case AttachEditor(lostEdits: final lost) when lost > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_$disposed) return;
+        host.interaction(AttachInteraction.editsLost(items: lost));
+      });
+    }
     caption.focusNode.addListener(_captionFocus);
     caption.text.addListener(_captionChanged);
     selection.captionChanges.addListener(_sharedCaptionChanged);
@@ -365,13 +372,13 @@ final class AttachSendController {
     return true;
   }
 
-  // The first item whose edit would make it too large. One not edited was held
-  // against the limit as it joined.
+  // The first item over the limit. One is held against it as it joins, but its
+  // edit or a file put in its place may be larger.
   AttachItem? get _tooLarge {
     final limit = selection.limits.fileSizeLimit;
     if (limit == null) return null;
     for (final item in selection.items) {
-      if (item.isEdited && (item.effectiveByteSize ?? 0) > limit) return item;
+      if ((item.effectiveByteSize ?? 0) > limit) return item;
     }
     return null;
   }

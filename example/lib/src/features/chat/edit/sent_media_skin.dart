@@ -23,7 +23,12 @@ final class SentMediaFinish {
 
   /// Leaves [surface] for a new message, or tells why it cannot be.
   void sendNew(EditSurfaceController surface) {
-    if (surface.session.value is! EditSessionState$Editing) return;
+    switch (surface.session.value) {
+      case EditSessionState$Editing():
+        break;
+      case _:
+        return;
+    }
     if (denyNew() case final reason?) {
       surface.tell(EditNotice.text(reason));
       return;
@@ -137,7 +142,7 @@ class _SendNewButtonState extends State<_SendNewButton> {
   }
 
   void _onSession() {
-    if (widget.surface.session.value is EditSessionState$Editing) {
+    if (widget.surface.session.value case EditSessionState$Editing()) {
       widget.finish.resumed();
     }
   }

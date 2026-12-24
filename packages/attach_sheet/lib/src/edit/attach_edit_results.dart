@@ -97,7 +97,7 @@ abstract final class AttachEditResults {
       kind: model.AttachKind.animation,
       dimensions: _dimensionsOf(output),
       duration: output.duration,
-      byteSize: _mostBytesOf(output),
+      byteSize: _mostBytesOf(output, result),
       muted: true,
       animated: true,
     );
@@ -108,11 +108,11 @@ abstract final class AttachEditResults {
     return model.AttachDimensions(width, height);
   }
 
-  static int? _mostBytesOf(VideoOutput output) =>
+  static int? _mostBytesOf(VideoOutput output, EditResult result) =>
       switch (output.estimatedBytes) {
         final bytes? when output.compression.passthrough => bytes,
         // As the editor holds it against the limit.
-        final bytes? => (bytes * VideoEditPolicy.$Android.uploadMargin).ceil(),
+        final bytes? => (bytes * result.uploadMargin).ceil(),
         null => null,
       };
 
@@ -131,10 +131,14 @@ abstract final class AttachEditResults {
     final part = result.recipe.video;
     return model.DerivedOutput(
       thumbnailKey: key,
-      coverKey: part?.cover == null ? null : key,
+      coverKey: switch (part) {
+        // An animation has no cover.
+        VideoPart(muted: false, cover: _?) => key,
+        _ => null,
+      },
       dimensions: _dimensionsOf(output),
       duration: output.duration,
-      byteSize: _mostBytesOf(output),
+      byteSize: _mostBytesOf(output, result),
       muted: part?.muted ?? false,
     );
   }

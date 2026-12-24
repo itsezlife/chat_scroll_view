@@ -46,10 +46,10 @@ final class AttachWorkFiles {
       // Listed first: the work of asking is for a folder with something in it.
       final old = await _ofEarlierRuns();
       if (old.isEmpty) return;
-      final kept = {for (final path in await named()) _nameOf(path)};
+      final kept = {for (final path in await named()) nameOf(path)};
       var gone = 0;
       for (final file in old) {
-        if (kept.contains(_nameOf(file.path))) continue;
+        if (kept.contains(nameOf(file.path))) continue;
         if (await _delete(file)) gone++;
       }
       ChatDiagnostics.current.emit(
@@ -89,7 +89,9 @@ final class AttachWorkFiles {
     }
   }
 
-  static String _nameOf(String path) => path.split(RegExp(r'[/\\]')).last;
+  /// The file name at the end of [path], whichever way its folders are told
+  /// apart.
+  static String nameOf(String path) => path.split(RegExp(r'[/\\]')).last;
 
   static void _tell(Object error, StackTrace stackTrace) =>
       ChatDiagnostics.current.emit(

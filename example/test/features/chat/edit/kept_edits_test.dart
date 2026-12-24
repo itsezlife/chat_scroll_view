@@ -138,4 +138,43 @@ void main() {
       await expectLater(kept.files(), throwsFormatException);
     }
   });
+
+  test('what is made after such a record is kept, and its files are still '
+      'not free', () async {
+    final storage = FakeKeyValueStore();
+    const stored = StoredValue('{"later":1}', version: KeptEdits.version + 1);
+    await storage.write(KeptEdits.namespace, KeptEdits.key, stored);
+    await (await KeptEdits.load(
+      storage,
+    )).update((record) => record.withAvatar(avatar));
+
+    final again = await KeptEdits.load(storage);
+    expect(again.value.avatar, avatar);
+    await expectLater(again.files(), throwsFormatException);
+    await again.update((record) => record.withSticker(sticker));
+    expect(storage.entries.values, contains(stored), reason: 'as it was');
+  });
+
+  test(
+    'a store that failed at the start loses nothing to the next change',
+    () async {
+      final storage = FakeKeyValueStore();
+      await (await KeptEdits.load(
+        storage,
+      )).update((record) => record.withAvatar(avatar));
+      storage.failure = Exception('busy');
+      final kept = await KeptEdits.load(storage);
+      expect(kept.value, const KeptEditsRecord());
+      await expectLater(
+        kept.update((record) => record.withSticker(sticker)),
+        throwsException,
+      );
+      expect(kept.value, const KeptEditsRecord());
+
+      storage.failure = null;
+      await kept.update((record) => record.withSticker(sticker));
+      expect(kept.value, KeptEditsRecord(avatar: avatar, stickers: [sticker]));
+      expect(await kept.files(), hasLength(2));
+    },
+  );
 }

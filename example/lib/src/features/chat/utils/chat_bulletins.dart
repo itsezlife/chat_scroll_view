@@ -34,6 +34,7 @@ final class ChatBulletinStrings {
     required this.formatOffer,
     required this.notSent,
     required this.editFailed,
+    required this.editLost,
   });
 
   /// The English texts.
@@ -53,6 +54,9 @@ final class ChatBulletinStrings {
     formatOffer: 'Apply formatting',
     notSent: _englishNotSent,
     editFailed: "Sorry, you can't edit this message.",
+    editLost:
+        'Not sent: the video or the edits made to it are gone. It is never '
+        'sent without them.',
   );
 
   /// The demo's Russian.
@@ -72,6 +76,9 @@ final class ChatBulletinStrings {
     formatOffer: 'Применить форматирование',
     notSent: _russianNotSent,
     editFailed: 'К сожалению, это сообщение нельзя изменить.',
+    editLost:
+        'Не отправлено: исходного видео или правок больше нет. Без правок оно '
+        'не отправляется.',
   );
 
   /// The set the demo shows: [russian], the language of its chrome strings.
@@ -122,6 +129,10 @@ final class ChatBulletinStrings {
   /// The server refused an edit of a message, which went back to its text
   /// before the edit.
   final String editFailed;
+
+  /// An edited video could not be made again to be sent, and was not sent as
+  /// it was picked.
+  final String editLost;
 }
 
 String _englishFavouritesLimit(int limit) => 'Limit of $limit Stickers Reached';
@@ -284,6 +295,11 @@ abstract final class ChatBulletins {
   /// An edit the server refused: an [error] in [strings]' words.
   static Bulletin editFailed(ChatBulletinStrings strings) =>
       error(strings.editFailed);
+
+  /// An edited video that cannot be sent any more: an [error] in [strings]'
+  /// words.
+  static Bulletin editLost(ChatBulletinStrings strings) =>
+      error(strings.editLost);
 
   /// A plain notice; the factory's length rule picks its duration.
   static Bulletin notice(String message) => Bulletin(message: message);

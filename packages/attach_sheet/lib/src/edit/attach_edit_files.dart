@@ -47,7 +47,7 @@ final class AttachEditFiles {
   int _minted = 0;
 
   /// The files as the attach draft store writes and deletes them.
-  late final model.EditFiles drafts = _DraftFiles(this);
+  late final model.DraftFiles drafts = _DraftFiles(this);
 
   /// Opens the files to an editor, holding [files] (those of the results it
   /// starts with). [drafted] answers the files the draft of its chat names.
@@ -173,7 +173,7 @@ final class AttachEditHold implements editor.EditFiles {
   }
 }
 
-final class _DraftFiles implements model.EditFiles {
+final class _DraftFiles implements model.DraftFiles {
   _DraftFiles(this._owner);
 
   final AttachEditFiles _owner;

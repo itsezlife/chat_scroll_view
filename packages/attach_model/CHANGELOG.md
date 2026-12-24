@@ -6,6 +6,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (a draft that cannot be read)
+
+- `AttachDraftStore` no longer takes a record of another version or with
+  damage for "no draft": every call on it fails with a `FormatException`, a
+  `write` too, so its files are not swept. A `discard` still ends it.
+- `AttachDraftStore.read` gives the items whose recipe file is gone to
+  `onEditsLost`.
+- The files seam is named `DraftFiles` (was `EditFiles`), its fake
+  `FakeDraftFiles` and its contract `DraftFilesContract` (breaking).
+
 ### Added (what moves in an edit)
 
 - `ItemEdits.motion`: the encoded description of what moves over a photo or a

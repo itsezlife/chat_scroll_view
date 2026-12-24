@@ -1285,10 +1285,12 @@ depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
    the attach host and for the publish jobs alike.
 4. **An outgoing row** reads `AttachItem.derived.localKey` before the item's
    source, the `effective*` getters, and `AttachPreparation.fileNameOf`.
-5. **Each open of the picker**: read the `AttachDraftSession`, restore the
-   selection, make the `AttachEditor` (labels in your language as its `skin`,
-   your stickers through `slots.pickEntity` and `entityPicture`), then
-   `follow`. After the close `discard`, or, once every message is journaled,
+5. **Each open of the picker**: read the `AttachDraftSession` with `remake`
+   (`AttachSentEdits.makeOf`) and `onEditsLost`, restore the selection, make
+   the `AttachEditor` (labels in your language as its `skin`, your stickers
+   through `slots.pickEntity` and `entityPicture`, the lost count as
+   `lostEdits`, which the picker tells), then `follow`. After the close
+   `discard`, or, once every message is journaled,
    `handOver`; then dispose the editor.
 6. **At start**, `AttachEditFiles.sweep` with the files of every chat's draft.
    A key-value store lists no keys: keep the chats that have drafts yourself.
@@ -1300,6 +1302,7 @@ depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
    `AttachPreparation.inputOf` and `intentOf`. Until the job is done the row
    shows `derived.thumbnailKey`; its content is the file the job made, never
    the source. `sent` names every file of a job, not only the cover.
+   `allowsCover` says whether this chat takes covers.
    With `excerpts` (mpx's `CaptureVideoExcerpts` on the same transcoder, in a
    folder of the cache; Android, iOS and macOS) a chosen quality is shown.
    Sweep that folder at start: `AttachWorkFiles(folder).sweep()`.
