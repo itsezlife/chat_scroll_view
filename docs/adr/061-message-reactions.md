@@ -109,7 +109,12 @@ where it leaves its reference.
     allows it. A device setting picks react, reply or nothing; defaults are
     react on phones, reply on desktop and web. A single press waits for the
     double press window only while the setting has an action that is
-    possible in this chat.
+    possible on this message. The event is a callback of the viewport
+    beside its single press, not a selection interaction: it selects
+    nothing. It is told as the second press ends, so a link, a chip or
+    media that takes the press is respected without the viewport knowing
+    of it. The desktop window is 400 ms, since the framework does not say
+    what the system's is.
 12. **The flight is a session.** One headless session per chat owns the run
     from the chosen slot to the chip's picture. The strip reports the
     slot's rectangle and knows nothing more; chips register where their

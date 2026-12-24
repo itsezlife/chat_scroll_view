@@ -439,7 +439,11 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
             maxWidth: bounds.width,
             minHeight: bounds.height,
             maxHeight: bounds.height,
-            child: message,
+            child: widget.host.quickReaction(
+              id: widget.messageId,
+              own: widget.isOutgoing,
+              bubble: message,
+            ),
           ),
         );
       },

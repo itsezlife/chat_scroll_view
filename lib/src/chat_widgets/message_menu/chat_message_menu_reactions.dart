@@ -4,9 +4,11 @@ import 'dart:math' as math;
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_theme.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_actions.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_layout.dart';
 import 'package:content_model/content_model.dart'
     show Reaction, Reaction$Custom, Reaction$Emoji;
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 
 /// Horizontal reactions strip above the action card.
 ///
@@ -17,6 +19,7 @@ class ChatMessageMenuReactions extends StatefulWidget {
   const ChatMessageMenuReactions({
     required this.reactions,
     required this.onReaction,
+    this.layout = ChatMessageMenuStripLayout.sheet,
     this.maxWidth,
     this.reactionBuilder,
     this.surfaceBuilder,
@@ -30,6 +33,9 @@ class ChatMessageMenuReactions extends StatefulWidget {
   /// Called when a slot is chosen, with where it is on the screen.
   final ChatMessageMenuReactionSelect onReaction;
 
+  /// The strip's measures.
+  final ChatMessageMenuStripLayout layout;
+
   /// Optional width cap. Defaults to [ChatMessageMenuCard.defaultMaxWidth].
   final double? maxWidth;
 
@@ -42,35 +48,9 @@ class ChatMessageMenuReactions extends StatefulWidget {
   /// How long after a choice another press is dropped.
   static const Duration guardWindow = Duration(milliseconds: 300);
 
-  /// Slot size.
-  static const double slot = 36;
-
-  /// Horizontal padding inside the reactions pill.
-  static const double pad = 4;
-
-  /// Gap between emoji slots.
-  static const double gapSlots = 2;
-
-  /// Reactions strip height.
-  static const double height = 44;
-
-  /// Vertical padding inside the pill (`(height - slot) / 2`).
-  static const double padVertical = 4;
-
-  /// Gap between the reactions pill and the action card.
-  static const double gap = 12;
-
-  /// How far the reactions pill can extend past the action card on the start.
-  static const double startOverhang = 24;
-
-  /// How far the reactions pill can extend past the action card on the end.
-  static const double endOverhang = 48;
-
-  /// Content width for [count] emoji slots including padding.
-  static double contentWidthForCount(int count) {
-    if (count <= 0) return 0;
-    return count * slot + (count - 1) * gapSlots + pad * 2;
-  }
+  /// How long a phone's menu stays after a reaction is chosen: the picture
+  /// leaves its slot as the menu begins to go.
+  static const Duration stay = Duration(milliseconds: 50);
 
   @override
   State<ChatMessageMenuReactions> createState() =>
@@ -105,9 +85,26 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions> {
     final menuTheme = ChatScrollTheme.menuOf(context);
     final colorScheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.all(
-      Radius.circular(
-        menuTheme.reactionsRadius ?? ChatMessageMenuReactions.height / 2,
+      Radius.circular(menuTheme.reactionsRadius ?? widget.layout.height / 2),
+    );
+
+    final layout = widget.layout;
+    Widget slotOf(int index) => _HoverSlot(
+      layout: layout,
+      child: _ReactionSlot(
+        reaction: reactions[index],
+        builder: widget.reactionBuilder,
+        layout: layout,
+        onSelect: _onSelect,
       ),
+    );
+    final contentWidth = layout.widthFor(reactions.length);
+    final scrolled = ListView.separated(
+      scrollDirection: Axis.horizontal,
+      padding: layout.padding,
+      itemCount: reactions.length,
+      separatorBuilder: (_, _) => SizedBox(width: layout.spacing),
+      itemBuilder: (context, index) => slotOf(index),
     );
 
     // Sized from the screen, not from the room it is given, so the strip
@@ -119,58 +116,36 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions> {
         MediaQuery.widthOf(context) - 12,
       ),
     );
-    final contentWidth = ChatMessageMenuReactions.contentWidthForCount(
-      reactions.length,
-    );
-    final width = math.min(contentWidth, maxAvailable);
-    final fits = contentWidth <= maxAvailable;
-
-    Widget slots;
-    if (fits) {
-      slots = Row(
-        mainAxisSize: MainAxisSize.min,
-        children: <Widget>[
-          for (var i = 0; i < reactions.length; i++) ...<Widget>[
-            if (i > 0) const SizedBox(width: ChatMessageMenuReactions.gapSlots),
-            _ReactionSlot(
-              reaction: reactions[i],
-              builder: widget.reactionBuilder,
-              onSelect: _onSelect,
-            ),
-          ],
-        ],
+    final Widget content;
+    if (layout.shownAtRest case final shown?) {
+      content = _FillsMenu(
+        size: Size(
+          math.min(
+            layout.widthFor(math.min(reactions.length, shown)),
+            maxAvailable,
+          ),
+          layout.height,
+        ),
+        child: scrolled,
       );
     } else {
-      slots = ListView.separated(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.symmetric(
-          horizontal: ChatMessageMenuReactions.pad,
-          vertical: ChatMessageMenuReactions.padVertical,
-        ),
-        itemCount: reactions.length,
-        separatorBuilder: (_, _) =>
-            const SizedBox(width: ChatMessageMenuReactions.gapSlots),
-        itemBuilder: (context, index) => _ReactionSlot(
-          reaction: reactions[index],
-          builder: widget.reactionBuilder,
-          onSelect: _onSelect,
-        ),
+      content = SizedBox(
+        width: math.min(contentWidth, maxAvailable),
+        height: layout.height,
+        child: contentWidth <= maxAvailable
+            ? Padding(
+                padding: layout.padding,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: layout.spacing,
+                  children: [
+                    for (var i = 0; i < reactions.length; i++) slotOf(i),
+                  ],
+                ),
+              )
+            : scrolled,
       );
     }
-
-    final content = SizedBox(
-      width: width,
-      height: ChatMessageMenuReactions.height,
-      child: Padding(
-        padding: !fits
-            ? EdgeInsets.zero
-            : const EdgeInsets.symmetric(
-                horizontal: ChatMessageMenuReactions.pad,
-                vertical: ChatMessageMenuReactions.padVertical,
-              ),
-        child: slots,
-      ),
-    );
     if (widget.surfaceBuilder case final builder?) {
       return builder(
         context,
@@ -211,11 +186,13 @@ class _ReactionSlot extends StatelessWidget {
   const _ReactionSlot({
     required this.reaction,
     required this.builder,
+    required this.layout,
     required this.onSelect,
   });
 
   final Reaction reaction;
   final ChatMessageMenuReactionBuilder? builder;
+  final ChatMessageMenuStripLayout layout;
   final ChatMessageMenuReactionSelect onSelect;
 
   // The slot's rect is read at the press: a strip that scrolls or is still
@@ -237,6 +214,7 @@ class _ReactionSlot extends StatelessWidget {
       (final builder?, _) => builder(context, reaction, select),
       (null, Reaction$Emoji(:final emoji)) => _EmojiSlot(
         emoji: emoji,
+        layout: layout,
         onTap: select,
       ),
       (null, Reaction$Custom()) => const SizedBox.shrink(),
@@ -245,9 +223,14 @@ class _ReactionSlot extends StatelessWidget {
 }
 
 class _EmojiSlot extends StatelessWidget {
-  const _EmojiSlot({required this.emoji, required this.onTap});
+  const _EmojiSlot({
+    required this.emoji,
+    required this.layout,
+    required this.onTap,
+  });
 
   final String emoji;
+  final ChatMessageMenuStripLayout layout;
   final VoidCallback onTap;
 
   @override
@@ -255,20 +238,106 @@ class _EmojiSlot extends StatelessWidget {
     elevation: 0,
     shadowColor: Colors.transparent,
     surfaceTintColor: Colors.transparent,
-    borderRadius: const BorderRadius.all(
-      Radius.circular(ChatMessageMenuReactions.slot / 2),
-    ),
+    borderRadius: BorderRadius.circular(layout.slot.width / 2),
     color: Colors.transparent,
     child: InkWell(
       onTap: onTap,
-      borderRadius: const BorderRadius.all(
-        Radius.circular(ChatMessageMenuReactions.slot / 2),
-      ),
-      child: SizedBox(
-        width: ChatMessageMenuReactions.slot,
-        height: ChatMessageMenuReactions.slot,
-        child: Center(child: Text(emoji, style: const TextStyle(fontSize: 20))),
+      borderRadius: BorderRadius.circular(layout.slot.width / 2),
+      child: SizedBox.fromSize(
+        size: layout.slot,
+        child: Center(
+          child: Text(
+            emoji,
+            textScaler: TextScaler.noScaling,
+            style: TextStyle(fontSize: layout.picture * 0.8, height: 1),
+          ),
+        ),
       ),
     ),
   );
+}
+
+/// A slot that grows under the pointer where the strip's layout says so.
+class _HoverSlot extends StatefulWidget {
+  const _HoverSlot({required this.layout, required this.child});
+
+  final ChatMessageMenuStripLayout layout;
+  final Widget child;
+
+  @override
+  State<_HoverSlot> createState() => _HoverSlotState();
+}
+
+class _HoverSlotState extends State<_HoverSlot> {
+  bool _hovered = false;
+
+  void _hover({required bool on}) => setState(() => _hovered = on);
+
+  @override
+  Widget build(BuildContext context) {
+    final layout = widget.layout;
+    if (layout.hoverScale == 1) return widget.child;
+    return MouseRegion(
+      onEnter: (_) => _hover(on: true),
+      onExit: (_) => _hover(on: false),
+      child: AnimatedScale(
+        scale: _hovered ? layout.hoverScale : 1,
+        duration: MediaQuery.disableAnimationsOf(context)
+            ? Duration.zero
+            : ChatMessageMenuStripLayout.hoverDuration,
+        curve: Curves.easeInOutSine,
+        child: widget.child,
+      ),
+    );
+  }
+}
+
+/// Asks for [size] and takes the width the menu gives, so a scrolled strip,
+/// which has no width of its own, sits in a menu that wraps its rows.
+class _FillsMenu extends SingleChildRenderObjectWidget {
+  const _FillsMenu({required this.size, required super.child});
+
+  final Size size;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) =>
+      _RenderFillsMenu(size);
+
+  @override
+  void updateRenderObject(BuildContext context, _RenderFillsMenu renderObject) {
+    renderObject.asked = size;
+  }
+}
+
+class _RenderFillsMenu extends RenderProxyBox {
+  _RenderFillsMenu(this._asked);
+
+  Size _asked;
+  set asked(Size value) {
+    if (value == _asked) return;
+    _asked = value;
+    markNeedsLayout();
+  }
+
+  @override
+  double computeMinIntrinsicWidth(double height) => _asked.width;
+
+  @override
+  double computeMaxIntrinsicWidth(double height) => _asked.width;
+
+  @override
+  double computeMinIntrinsicHeight(double width) => _asked.height;
+
+  @override
+  double computeMaxIntrinsicHeight(double width) => _asked.height;
+
+  @override
+  Size computeDryLayout(BoxConstraints constraints) =>
+      constraints.constrain(_asked);
+
+  @override
+  void performLayout() {
+    size = constraints.constrain(_asked);
+    child?.layout(BoxConstraints.tight(size));
+  }
 }

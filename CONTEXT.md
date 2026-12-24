@@ -520,12 +520,20 @@ _Avoid_: Emoji picker, reaction sheet, desktop-only reaction product
 One **reaction** drawn on a message with its count or its few reactors' pictures, marked when it is the user's own. A message's chips are its **effective reactions**, in an order the client works out (the server's order is not the drawn one).
 _Avoid_: Reaction button, reaction bubble, reaction badge (that is the chat list's heart)
 
+**Double press**:
+Two presses on a message so close that they are one gesture. The viewport says when it is one, by the platform; the host says whether it does anything and what (a **quick reaction**, a reply). Where it does something, a phone's single press waits for the second. Over text a desktop's double click selects a word and is not one.
+_Avoid_: Double tap (a pointer clicks), double click reaction
+
+**Quick reaction control**:
+The button at a message's corner under a pointer that sets the **quick reaction**, and grows into a list of others while the pointer is on it. None on a phone.
+_Avoid_: Corner button, hover menu, reaction bar
+
 **Reactors list**:
 Who chose a message's **reactions**, the newest first, read in pages. Shown as a page inside the **message menu** (everyone, with tabs by reaction when there are many) or in a popup from one **reaction chip** (that reaction alone). Offered only where the user may read it.
 _Avoid_: Likers, reaction viewers, seen by
 
 **Reaction flight**:
-One run of a chosen **reaction** from where it was picked to its **reaction chip**: the emoji grows, plays, lands on the chip's picture, with an effect around it. The chip is there from the start with its picture hidden until the landing. A flight with no origin plays in place on the chip. Its landing place follows the chip while the chat scrolls; it ends at once when its chip is gone. See [ADR 061](docs/adr/061-message-reactions.md).
+One run of a chosen **reaction** from where it was picked to its **reaction chip**: the picture goes there in one move (straight on a phone, an arc on a desktop) and lands as the chip's own, with an effect around it. The chip is there from the start with its picture hidden until the landing. A flight with no origin plays in place on the chip. Its landing place follows the chip while the chat scrolls; it ends at once when its chip is gone. See [ADR 061](docs/adr/061-message-reactions.md).
 _Avoid_: Reaction animation (too wide), send animation, fly-in
 
 **Asset cache**:

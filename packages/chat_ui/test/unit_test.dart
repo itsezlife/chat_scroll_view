@@ -68,11 +68,19 @@ import 'presence/presence_strings_wording_test.dart'
     as presence_presence_strings_wording_test;
 import 'presence/send_action_indicator_test.dart'
     as presence_send_action_indicator_test;
+import 'reactions/quick_reaction_controller_test.dart'
+    as reactions_quick_reaction_controller_test;
+import 'reactions/quick_reaction_layer_test.dart'
+    as reactions_quick_reaction_layer_test;
 import 'reactions/reaction_chips_golden_test.dart'
     as reactions_reaction_chips_golden_test;
 import 'reactions/reaction_chips_test.dart' as reactions_reaction_chips_test;
 import 'reactions/reaction_chips_transition_test.dart'
     as reactions_reaction_chips_transition_test;
+import 'reactions/reaction_flight_overlay_test.dart'
+    as reactions_reaction_flight_overlay_test;
+import 'reactions/reaction_flight_session_test.dart'
+    as reactions_reaction_flight_session_test;
 import 'reactions/reactors_controller_test.dart'
     as reactions_reactors_controller_test;
 import 'reactions/reactors_golden_test.dart' as reactions_reactors_golden_test;
@@ -80,6 +88,14 @@ import 'reactions/reactors_menu_test.dart' as reactions_reactors_menu_test;
 import 'reactions/reactors_popup_test.dart' as reactions_reactors_popup_test;
 
 void main() {
+  group(
+    'reactions/quick_reaction_controller_test.dart',
+    reactions_quick_reaction_controller_test.main,
+  );
+  group(
+    'reactions/quick_reaction_layer_test.dart',
+    reactions_quick_reaction_layer_test.main,
+  );
   group('chat_list_chat_avatar_test', chat_list_chat_avatar_test.main);
   group(
     'chat_list_chat_list_archive_help_test',
@@ -195,6 +211,14 @@ void main() {
   group(
     'reactions_reaction_chips_golden_test',
     reactions_reaction_chips_golden_test.main,
+  );
+  group(
+    'reactions_reaction_flight_overlay_test',
+    reactions_reaction_flight_overlay_test.main,
+  );
+  group(
+    'reactions_reaction_flight_session_test',
+    reactions_reaction_flight_session_test.main,
   );
   group('reactions_reaction_chips_test', reactions_reaction_chips_test.main);
   group(

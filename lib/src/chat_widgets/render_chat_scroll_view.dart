@@ -26,6 +26,7 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_selection_controller.dart'
 import 'package:chat_scroll_view/src/chat_scroll/chat_sender_run_layout.dart';
 import 'package:chat_scroll_view/src/chat_scroll/navigation_placement.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_data_source_ext.dart';
+import 'package:chat_scroll_view/src/chat_widgets/chat_message_double_press.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_opacity_paint.dart';
 import 'package:chat_scroll_view/src/chat_widgets/chat_row_chrome.dart'
     show RenderChatRowChrome;
@@ -225,6 +226,8 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     VoidCallback? onBackgroundTap,
     ChatMessageMenuRequestCallback? onSecondaryMessageTap,
     ChatMessageLongPressCallback? onMessageLongPress,
+    bool Function(int messageId)? hasDoublePress,
+    ValueChanged<ChatMessageDoublePress>? onDoublePress,
     bool Function(IChatMessage message)? isSelfMessage,
     ViewportScrollPhysics physics = const ViewportScrollPhysics.stretch(),
   }) : _motion = ViewportScrollMotion(physics),
@@ -235,6 +238,8 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
        _onBackgroundTap = onBackgroundTap,
        _onSecondaryMessageTap = onSecondaryMessageTap,
        _onMessageLongPress = onMessageLongPress,
+       _hasDoublePress = hasDoublePress,
+       _onDoublePress = onDoublePress,
        _isSelfMessage = isSelfMessage,
        _cacheExtent = cacheExtent,
        _extraBuildExtent = extraBuildExtent,
@@ -492,6 +497,22 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     _selectionPointer?.onMessageLongPress = value == null
         ? null
         : _dispatchMessageLongPress;
+  }
+
+  bool Function(int messageId)? _hasDoublePress;
+  set hasDoublePress(bool Function(int messageId)? value) {
+    if (identical(_hasDoublePress, value)) return;
+    _hasDoublePress = value;
+    _selectionPointer?.hasDoublePress = value;
+  }
+
+  ValueChanged<ChatMessageDoublePress>? _onDoublePress;
+  set onDoublePress(ValueChanged<ChatMessageDoublePress>? value) {
+    if (identical(_onDoublePress, value)) return;
+    _onDoublePress = value;
+    _selectionPointer?.onDoublePress = value == null
+        ? null
+        : _dispatchDoublePress;
   }
 
   /// See [ChatScrollView.isSelfMessage].
@@ -1872,7 +1893,9 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
           : _dispatchSecondaryMessageTap
       ..onMessageLongPress = _onMessageLongPress == null
           ? null
-          : _dispatchMessageLongPress;
+          : _dispatchMessageLongPress
+      ..hasDoublePress = _hasDoublePress
+      ..onDoublePress = _onDoublePress == null ? null : _dispatchDoublePress;
     _displayRefreshHz = _readDisplayRefreshHz();
     _seedTailNavigationOnAttach();
   }
@@ -5796,6 +5819,10 @@ class RenderChatScrollView extends RenderBox implements ChatTailFoldHost {
     if (request == null) return false;
     return callback(request);
   }
+
+  void _dispatchDoublePress(int id, Offset local) => _onDoublePress?.call(
+    ChatMessageDoublePress(messageId: id, global: localToGlobal(local)),
+  );
 
   /// Slot, surface, and band geometry + viewport-known menu context for [id]
   /// at [local].

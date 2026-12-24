@@ -123,6 +123,24 @@ itself.
 | Places a row outside a bubble with `ReactionChipsGeometry` | Has the same size and chip rectangles |
 | Draws a reaction elsewhere (the menu's strip) with `ReactionPicture` | |
 
+A chosen reaction flies to its chip through the chat's `ReactionFlight`:
+
+| The host | The package |
+| --- | --- |
+| Owns one `ReactionFlight` a chat, and wraps the chat in a `ReactionFlightOverlay` | Follows the platform and the motion speed; draws over menus and bubbles |
+| Gives each row the flight and its message's id (`ReactionChips.flight`, `messageId`) | Lands at the chip wherever the chat has scrolled it; leaves out of the chip what is on its way |
+| Calls `start` when a reaction was added, with the picture's rectangle, or without one to play in place | Runs one in a chat on a phone, one on a chip on a desktop; shows the set's `around` content or a `ReactionSwarm` |
+| Wraps the picture chosen from in a `ReactionFlightOrigin` | Leaves it out while it is on its way |
+| Calls `cancelAll` when a message is sent | Fades what runs; nothing stays hidden |
+
+Under a pointer a message has a quick reaction control at its corner:
+
+| The host | The package |
+| --- | --- |
+| Owns one `QuickReactionController` a chat, and wraps the chat in a `QuickReactionLayer` | Shows, grows, scrolls and hides the control; none on a phone or while `enabled` is false |
+| Wraps each bubble in a `QuickReactionArea`, with what it offers now (nothing for a message not sent, or during a selection) | Follows the bubble as the chat scrolls |
+| Sets the reaction in `onChosen`, and starts a flight from the picture | Goes at the press, so a second one finds nothing |
+
 ### Who reacted
 
 | The host | The package |

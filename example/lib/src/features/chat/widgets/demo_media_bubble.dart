@@ -59,6 +59,7 @@ class DemoMediaBubble extends StatefulWidget {
     this.errorBadge = const DemoErrorBadgeStyle.android(),
     this.reactionsBuilder,
     this.hasReactions = false,
+    this.quickReaction,
     super.key,
   });
 
@@ -126,6 +127,9 @@ class DemoMediaBubble extends StatefulWidget {
 
   /// Whether the message has reactions now.
   final bool hasReactions;
+
+  /// Puts the quick reaction control at the bubble; none without it.
+  final Widget Function(Widget bubble)? quickReaction;
 
   /// Builds the row of the message's reaction chips, for what the message is
   /// and with the time that goes after them; null for a message that cannot
@@ -552,7 +556,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
           ],
         ),
       );
-      final surface = switch (widget.selection) {
+      final marked = switch (widget.selection) {
         final controller? => ChatMessageSurfaceBounds(
           controller: controller,
           messageId: widget.messageId,
@@ -561,6 +565,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         ),
         null => bubble,
       };
+      final surface = widget.quickReaction?.call(marked) ?? marked;
       final below = switch (widget.reactionsBuilder) {
         final chips? when !inBubble && widget.hasReactions => Column(
           mainAxisSize: MainAxisSize.min,

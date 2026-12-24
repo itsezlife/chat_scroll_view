@@ -1,7 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
-import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_reactions.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_layout.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/painting.dart';
 
@@ -21,8 +21,8 @@ final class ChatMessageMenuPlacement {
   /// **Y follows the tap**, not `messageRect.top`.
   ///
   /// A [ChatMessageMenuPresentation.popup] is placed as a desktop pointer
-  /// menu is: its top left [popupPointerGap] right of the pointer, at the
-  /// pointer's height; left of the pointer instead when it would pass the
+  /// menu is: its action card's top left [popupPointerGap] right of the
+  /// pointer, at the pointer's height, a reaction strip over that; left of the pointer instead when it would pass the
   /// right edge, above it (its bottom at the pointer) when it would pass the
   /// bottom; then kept inside the screen, its safe insets and the IME. Its
   /// [origin] is the corner at the pointer. The rest of this applies to a
@@ -35,8 +35,7 @@ final class ChatMessageMenuPlacement {
   ///   [hasReactions]) ends [sheetPressGap] left of the press, kept
   ///   [sheetScreenInset] inside the screen and its safe insets. The card is
   ///   taken to sit in [menuSize] as the default column lays it out
-  ///   ([ChatMessageMenuReactions.startOverhang] /
-  ///   [ChatMessageMenuReactions.endOverhang] beside it). Outgoing vs
+  ///   ([ChatMessageMenuStripLayout.cardInsets] beside it). Outgoing vs
   ///   incoming does not change X.
   /// - **Y:** start at tap Y; if the stack is taller than 240dp, shift up by
   ///   `240 - (height + 48)`; then clamp into the overlay.
@@ -60,6 +59,13 @@ final class ChatMessageMenuPlacement {
       return ChatMessageMenuPlacement._popup(
         tap: tap,
         size: menuSize,
+        card: hasReactions
+            ? ChatMessageMenuStripLayout.popup.cardInsets.copyWith(
+                top:
+                    ChatMessageMenuStripLayout.popup.height +
+                    ChatMessageMenuStripLayout.popup.gap,
+              )
+            : EdgeInsets.zero,
         bounds: Rect.fromLTRB(
           safePadding.left,
           safePadding.top,
@@ -106,14 +112,17 @@ final class ChatMessageMenuPlacement {
   factory ChatMessageMenuPlacement._popup({
     required Offset tap,
     required Size size,
+    required EdgeInsets card,
     required Rect bounds,
   }) {
-    var left = tap.dx + popupPointerGap;
-    var top = tap.dy;
+    // [card] is the strip's room around the action card, which is what is at
+    // the pointer.
+    var left = tap.dx + popupPointerGap - card.left;
+    var top = tap.dy - card.top;
     var onLeft = true;
     var onTop = true;
     if (left + size.width > bounds.right) {
-      left = tap.dx - popupPointerGap - size.width;
+      left = tap.dx - popupPointerGap - size.width + card.right;
       onLeft = false;
     }
     if (top + size.height > bounds.bottom) {
@@ -139,9 +148,11 @@ final class ChatMessageMenuPlacement {
     // The default column sets the card in the strip's overhangs only when
     // there is a strip.
     final columnStart = hasReactions
-        ? ChatMessageMenuReactions.startOverhang
+        ? ChatMessageMenuStripLayout.sheet.cardInsets.left
         : 0.0;
-    final columnEnd = hasReactions ? ChatMessageMenuReactions.endOverhang : 0.0;
+    final columnEnd = hasReactions
+        ? ChatMessageMenuStripLayout.sheet.cardInsets.right
+        : 0.0;
     final cardWidth = math.max(0, menuWidth - columnStart - columnEnd);
     final cardStart = cardShadowInset + (hasReactions ? reactionsCardStart : 0);
     final cardEnd = cardShadowInset + (hasReactions ? reactionsCardEnd : 0);

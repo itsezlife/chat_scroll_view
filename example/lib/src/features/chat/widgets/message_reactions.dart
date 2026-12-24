@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/message_reaction_choice.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/demo_reactor_people.dart';
 import 'package:chat_ui/chat_ui.dart';
@@ -165,12 +166,13 @@ class DemoReactionChips extends StatelessWidget {
     time: time,
     padding: padding,
     resizes: resizes,
+    flight: host.reactionFlight,
+    messageId: messageId,
     onPressed: switch (outbox) {
-      final outbox? when pressed => (reaction) => outbox.reactions.react(
-        messageId,
-        reaction,
-        ReactionTrigger.chip,
-      ),
+      final outbox? when pressed => (reaction) => MessageReactionChoice(
+        reactions: outbox.reactions,
+        flight: host.reactionFlight,
+      ).choose(messageId, reaction, ReactionTrigger.chip),
       _ => null,
     },
     onLongPress: pressed ? _reactors(context) : null,

@@ -15,8 +15,10 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/message_corner_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/quick_reaction_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
@@ -32,7 +34,12 @@ import 'package:chat_scroll_view_example/src/features/settings/widgets/settings_
 import 'package:chat_ui/chat_ui.dart' show ChatListSwipePreview;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart'
-    show NotificationPolicy, RichClipboard;
+    show
+        NotificationPolicy,
+        Reaction,
+        Reaction$Custom,
+        Reaction$Emoji,
+        RichClipboard;
 import 'package:flutter/foundation.dart' show defaultTargetPlatform, kIsWeb;
 import 'package:flutter/material.dart' show Icons, Material, MaterialType;
 import 'package:flutter/widgets.dart';
@@ -59,6 +66,7 @@ class SettingsPage extends StatefulWidget {
     this.clearMessageCache,
     this.lastSeen,
     this.swipeAction,
+    this.quickReaction,
     this.folders = false,
     this.foldersPage,
     this.contactsPage,
@@ -95,6 +103,14 @@ class SettingsPage extends StatefulWidget {
 
   /// The chat list's swipe action; no section when null.
   final SwipeActionSetting? swipeAction;
+
+  /// The quick reaction and the double press; no section when null.
+  final QuickReactionSetting? quickReaction;
+
+  /// Key of the switch of the pointer's quick reaction control.
+  static const ValueKey<String> quickReactionControlKey = ValueKey<String>(
+    'settings-quick-reaction-control',
+  );
 
   /// Whether the account has folders: "Change folder" is offered, and is
   /// the default.
@@ -179,6 +195,7 @@ class SettingsPage extends StatefulWidget {
     Future<void> Function()? clearMessageCache,
     LastSeenPrivacySetting? lastSeen,
     SwipeActionSetting? swipeAction,
+    QuickReactionSetting? quickReaction,
     bool folders = false,
     Route<void> Function()? foldersPage,
     Route<void> Function()? contactsPage,
@@ -194,6 +211,7 @@ class SettingsPage extends StatefulWidget {
       clearMessageCache: clearMessageCache,
       lastSeen: lastSeen,
       swipeAction: swipeAction,
+      quickReaction: quickReaction,
       folders: folders,
       foldersPage: foldersPage,
       contactsPage: contactsPage,
@@ -247,6 +265,8 @@ class _SettingsPageState extends State<SettingsPage> {
                   ),
                   children: [
                     _messagesSection(),
+                    if (widget.quickReaction case final setting?)
+                      _reactionsSection(context, setting),
                     if (widget.swipeAction case final setting?)
                       ?_chatListSection(context, setting),
                     ?_foldersSection(),
@@ -357,6 +377,56 @@ class _SettingsPageState extends State<SettingsPage> {
         ),
     ],
   );
+
+  // How many of the set's reactions the quick one is chosen from.
+  static const int _quickChoices = 10;
+
+  Widget _reactionsSection(BuildContext context, QuickReactionSetting setting) {
+    final choices = const DemoReactionSet().order.take(_quickChoices).toList();
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        setting.action,
+        setting.reaction,
+        setting.control,
+      ]),
+      builder: (context, _) => SettingsSection(
+        title: 'Double tap on a message',
+        footer: setting.action.value == DoublePressAction.react
+            ? 'A single tap waits a moment for the second one before the '
+                  'menu opens.'
+            : null,
+        rows: [
+          SettingsChoiceRow<DoublePressAction>(
+            choices: DoublePressAction.values,
+            selected: setting.action.value,
+            labelOf: (action) => switch (action) {
+              DoublePressAction.react => 'React',
+              DoublePressAction.reply => 'Reply',
+              DoublePressAction.nothing => 'Nothing',
+            },
+            onSelected: (action) => unawaited(setting.setAction(action)),
+          ),
+          const SettingsRow(title: 'Quick reaction'),
+          SettingsChoiceRow<Reaction>(
+            choices: choices,
+            selected: setting.reaction.value ?? choices.first,
+            labelOf: (reaction) => switch (reaction) {
+              Reaction$Emoji(:final emoji) => emoji,
+              Reaction$Custom() => '',
+            },
+            onSelected: (reaction) => unawaited(setting.setReaction(reaction)),
+          ),
+          if (!ChromeInputClass.of(context).isTouch)
+            SettingsSwitchRow(
+              key: SettingsPage.quickReactionControlKey,
+              title: 'Reaction button on messages',
+              value: setting.control.value,
+              onChanged: (shown) => unawaited(setting.setControl(shown: shown)),
+            ),
+        ],
+      ),
+    );
+  }
 
   // The chat list's one swipe action, with a preview; none where rows do
   // not swipe.

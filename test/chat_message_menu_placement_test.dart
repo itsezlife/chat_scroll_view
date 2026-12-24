@@ -147,5 +147,24 @@ void main() {
       final placement = at(const Offset(120, 100), keyboard: 650);
       expect(placement.menuOrigin.dy, 0);
     });
+
+    test('its card, not the strip over it, is at the pointer', () {
+      ChatMessageMenuPlacement at(Offset pointer) =>
+          ChatMessageMenuPlacement.compute(
+            screenSize: const Size(400, 800),
+            keyboardHeight: 0,
+            messageRect: const Rect.fromLTWH(0, 200, 400, 40),
+            menuSize: const Size(240, 200),
+            tapGlobal: pointer,
+            presentation: ChatMessageMenuPresentation.popup,
+            hasReactions: true,
+          );
+      expect(at(const Offset(120, 210)).menuOrigin, const Offset(104, 161));
+      // Left of the pointer, the strip's end is past it.
+      expect(at(const Offset(390, 210)).menuOrigin.dx, 160);
+      expect(at(const Offset(330, 210)).menuOrigin.dx, 330 - 5 - 240 + 39);
+      expect(at(const Offset(120, 790)).menuOrigin.dy, 590);
+      expect(at(const Offset(120, 20)).menuOrigin.dy, 0);
+    });
   });
 }

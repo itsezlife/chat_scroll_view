@@ -10,6 +10,21 @@
   host's `reactionBuilder`.
 - **ADDED**: `ChatMessageMenuReactions.guardWindow`: a press within 300 ms
   of a choice is dropped, whichever slot it lands on.
+- **CHANGED**: a phone's message menu stays for 50 ms after a reaction is
+  chosen (`ChatMessageMenuReactions.stay`), for the picture to leave its slot;
+  the choice is still reported at the press.
+- **ADDED**: `ChatScrollView.onDoublePress`, `hasDoublePress`: a double
+  press on a message by the platform's `ChatDoublePressPolicy`. Where the
+  host says one does something, a phone's single press waits 220 ms for the
+  second; everywhere else it is reported at once, as before. A press that
+  the row takes itself, a selection, and on a desktop a click over text are
+  none.
+- **CHANGED (breaking)**: the menu's strip is measured by
+  `ChatMessageMenuStripLayout`, one for each presentation, in place of the
+  constants of `ChatMessageMenuReactions`. A phone's slot is 36 × 48 with a
+  picture of 34; a popup's strip is 40 high over its card, 21 before it and
+  39 past it, its slots grow under the pointer, and the popup's card, not
+  the strip, opens at the pointer.
 - **ADDED**: `ChatMessageLastLine`: a render box in a message's content that
   says where its last line ends, for the meta to pack after; one with no
   line (null) is passed over.

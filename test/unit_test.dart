@@ -14,6 +14,7 @@ import 'chat_animator_test.dart' as chat_animator_test;
 import 'chat_chrome_delegate_test.dart' as chat_chrome_delegate_test;
 import 'chat_chunk_fetch_scheduler_test.dart'
     as chat_chunk_fetch_scheduler_test;
+import 'chat_double_press_policy_test.dart' as chat_double_press_policy_test;
 import 'chat_floating_header_controller_test.dart'
     as chat_floating_header_controller_test;
 import 'chat_list/chat_list_actions_test.dart'
@@ -139,6 +140,8 @@ import 'widgets/chat_message_change_params_test.dart'
     as chat_message_change_params_test;
 import 'widgets/chat_message_change_transition_test.dart'
     as chat_message_change_transition_test;
+import 'widgets/chat_message_double_press_test.dart'
+    as chat_message_double_press_test;
 import 'widgets/chat_message_long_press_test.dart'
     as chat_message_long_press_test;
 import 'widgets/chat_message_menu_page_test.dart'
@@ -223,6 +226,10 @@ import 'widgets/trace_seam_test.dart' as trace_seam_test;
 import 'widgets/vs_listview_bench_test.dart' as vs_listview_bench_test;
 
 void main() {
+  group(
+    'chat_double_press_policy_test.dart',
+    chat_double_press_policy_test.main,
+  );
   group('animate_to_disposition_test.dart', animate_to_disposition_test.main);
   group('benchmark/listview_bench_test.dart', listview_bench_test.main);
   group('chat_animator_test.dart', chat_animator_test.main);
@@ -472,6 +479,10 @@ void main() {
   group(
     'widgets/chat_message_surface_parts_test.dart',
     chat_message_surface_parts_test.main,
+  );
+  group(
+    'widgets/chat_message_double_press_test.dart',
+    chat_message_double_press_test.main,
   );
   group(
     'widgets/chat_message_tap_barrier_test.dart',

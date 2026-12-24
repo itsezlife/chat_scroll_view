@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_actions.dart';
@@ -11,6 +12,7 @@ import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_reactions.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_scrim.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_layout.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_pre_ime_back.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/overlay_back_button_listener.dart';
 import 'package:content_model/content_model.dart' show Reaction;
@@ -67,6 +69,9 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
   Size _menuSize = const Size(220, 200);
   var _closing = false;
 
+  /// Runs while the menu stays after a reaction was chosen.
+  Timer? _$stay;
+
   @override
   void initState() {
     super.initState();
@@ -98,6 +103,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     widget.config.presence?.removeListener(_onPresence);
     HardwareKeyboard.instance.removeHandler(_onHardwareKey);
     _backClaim.pop();
+    _$stay?.cancel();
     _scrim?.dispose();
     _pages.dispose();
     super.dispose();
@@ -120,7 +126,10 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
   // The strip and its gap, over the card.
   double get _besidesCard => widget.config.reactions.isEmpty
       ? 0
-      : ChatMessageMenuReactions.height + ChatMessageMenuReactions.gap;
+      : _stripLayout.height + _stripLayout.gap;
+
+  ChatMessageMenuStripLayout get _stripLayout =>
+      ChatMessageMenuStripLayout.of(widget.config.presentation);
 
   void _measureMenu() {
     final box = _menuKey.currentContext?.findRenderObject() as RenderBox?;
@@ -130,13 +139,27 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     setState(() => _menuSize = size);
   }
 
-  void _onReaction(Reaction reaction, Rect slot) =>
-      _close(ChatMessageMenuResult.reaction(reaction, slot: slot));
+  void _onReaction(Reaction reaction, Rect slot) => _close(
+    ChatMessageMenuResult.reaction(reaction, slot: slot),
+    // The host's picture leaves the slot before the strip does.
+    stays: switch (widget.config.presentation) {
+      ChatMessageMenuPresentation.sheet => ChatMessageMenuReactions.stay,
+      ChatMessageMenuPresentation.popup => Duration.zero,
+    },
+  );
 
-  Future<void> _close(ChatMessageMenuResult? result) async {
+  Future<void> _close(
+    ChatMessageMenuResult? result, {
+    Duration stays = Duration.zero,
+  }) async {
     if (_closing) return;
     _closing = true;
     widget.onResult(result);
+    if (stays > Duration.zero) {
+      final stayed = Completer<void>();
+      _$stay = Timer(stays, stayed.complete);
+      await stayed.future;
+    }
     await Future.wait<void>([
       _appearanceKey.currentState?.dismiss() ?? Future<void>.value(),
       _scrim?.reverse() ?? Future<void>.value(),
@@ -209,7 +232,9 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
       presentation: config.presentation,
       hasReactions: config.reactions.isNotEmpty,
     );
+    final stripLayout = _stripLayout;
     final slots = ChatMessageMenuSlots(
+      stripLayout: stripLayout,
       items: config.items,
       reactions: config.reactions,
       onSelectItem: (id) => _close(ChatMessageMenuResult.item(id)),
@@ -241,6 +266,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
               pages: _pages,
               child: ChatMessageMenuReactions(
                 reactions: config.reactions,
+                layout: stripLayout,
                 onReaction: _onReaction,
                 reactionBuilder: config.reactionBuilder,
                 surfaceBuilder: config.surfaceBuilder,

@@ -19,6 +19,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_po
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_reactors.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_reaction.dart';
+import 'package:chat_ui/chat_ui.dart' show ReactionFlight;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIconId, ChromeInputClass;
 import 'package:content_model/content_model.dart'
@@ -415,7 +416,7 @@ final class MessageMenuActions {
 
   /// The user chose a reaction for the message with the given id in the
   /// strip, `slot` where it was on the screen; default feedback when null.
-  final void Function(int messageId, Reaction reaction, Rect slot)? onReact;
+  final void Function(int messageId, Reaction reaction, Rect picture)? onReact;
 
   /// After [MessageMenuActionId.copy] wrote the clipboard (message body or
   /// selected set as text). Receives the copied plain text.
@@ -481,6 +482,7 @@ final class MessageMenu {
     this.selection,
     this.policy,
     this.reactionsOf,
+    this.reactionFlight,
     this.excludeActionIds,
     this.canEdit,
     this.emojiPacks,
@@ -586,6 +588,10 @@ final class MessageMenu {
   /// order, where the policy shows the strip; none leaves it out. Null
   /// offers the whole set. Read as the menu opens.
   final List<Reaction> Function(int messageId)? reactionsOf;
+
+  /// The chat's reaction flight, which takes a chosen picture out of the
+  /// strip.
+  final ReactionFlight? reactionFlight;
 
   var _sessionOpen = false;
 
@@ -817,6 +823,7 @@ final class MessageMenu {
     final presentation = AppPlatformPolicy.current().messageMenuPresentationFor(
       selectPolicy,
     );
+    final stripLayout = ChatMessageMenuStripLayout.of(presentation);
     final surfaceBuilder = MessageMenuChrome.surfaceBuilderFor(presentation);
     // The Android menu holds the contains-emoji entry in its own card,
     // under a gap band, and the desktop menu under a separator; elsewhere
@@ -882,7 +889,10 @@ final class MessageMenu {
       items:
           reacted?.withRow(context, items, presentation: presentation) ?? items,
       reactions: reactions,
-      reactionBuilder: MessageMenuReaction.slot,
+      reactionBuilder: MessageMenuReaction.slotsOf(
+        reactionFlight,
+        layout: stripLayout,
+      ),
       selectionPolicy: selectPolicy,
       menuBuilder: switch ((packs, emojiPacks)) {
         _ when packsInCard => null,
@@ -918,6 +928,7 @@ final class MessageMenu {
       mediaTargets: mediaTargets,
       saveEntry: saveEntry,
       entryOf: entryOf,
+      stripLayout: stripLayout,
     );
   }
 
@@ -944,11 +955,12 @@ final class MessageMenu {
     required List<MediaItem> mediaTargets,
     required ChatSaveEntry? saveEntry,
     required Map<String, MessageMenuEntry> entryOf,
+    required ChatMessageMenuStripLayout stripLayout,
   }) async {
     switch (result) {
       case ChatMessageMenuReactionResult(:final reaction, :final slot):
         if (actions.onReact case final onReact?) {
-          onReact(request.messageId, reaction, slot);
+          onReact(request.messageId, reaction, stripLayout.pictureIn(slot));
           return;
         }
         actions.onNotice?.call('Reacted $reaction');
@@ -1175,13 +1187,7 @@ class _WithEmojiPacks extends StatelessWidget {
         ChatMessageMenuColumn(slots: slots),
         const SizedBox(height: 8),
         _NoIntrinsicWidth(
-          child: Padding(
-            padding: const EdgeInsets.only(
-              left: ChatMessageMenuReactions.startOverhang,
-              right: ChatMessageMenuReactions.endOverhang,
-            ),
-            child: button,
-          ),
+          child: Padding(padding: slots.stripLayout.cardInsets, child: button),
         ),
       ],
     ),

@@ -50,6 +50,7 @@ export 'src/chat_scroll/animate_to_disposition.dart';
 export 'src/chat_scroll/animate_to_load_policy.dart';
 export 'src/chat_scroll/chat_data_source.dart';
 export 'src/chat_scroll/chat_day_header_delegate.dart';
+export 'src/chat_scroll/chat_double_press_policy.dart';
 export 'src/chat_scroll/chat_fast_scroll_target.dart';
 export 'src/chat_scroll/chat_mutations.dart';
 export 'src/chat_scroll/chat_overscroll_sink.dart'
@@ -91,6 +92,7 @@ export 'src/chat_widgets/chat_message_body.dart';
 export 'src/chat_widgets/chat_message_body_layout.dart'
     show ChatMessageLastLine;
 export 'src/chat_widgets/chat_message_change_transition.dart';
+export 'src/chat_widgets/chat_message_double_press.dart';
 export 'src/chat_widgets/chat_message_surface_bounds.dart';
 export 'src/chat_widgets/chat_message_surface_parts.dart';
 export 'src/chat_widgets/chat_message_tap_barrier.dart';

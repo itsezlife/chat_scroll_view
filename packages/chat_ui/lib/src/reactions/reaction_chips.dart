@@ -14,6 +14,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ReactionMessageKind;
 import 'package:chat_ui/src/reactions/reaction_chip_change.dart';
 import 'package:chat_ui/src/reactions/reaction_chips_geometry.dart';
+import 'package:chat_ui/src/reactions/reaction_flight.dart';
 import 'package:chat_ui/src/reactions/reaction_picture.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
@@ -61,6 +62,11 @@ typedef ReactionPersonBuilder =
 /// (`ChatMessageChangeTransition.boundsIdentity`), or grows and shrinks
 /// itself when it [resizes].
 ///
+/// Given the chat's [flight], each chip is a landing place of its message's
+/// runs: a new chip of the user's leaves its picture out until the one on
+/// its way lands; on a desktop its pill grows with the way from a circle,
+/// and a chip that was there takes the chosen colours at the landing.
+///
 /// A mouse press on a chip is not a press on the message
 /// ([ChatMessageTapBarrier]).
 class ReactionChips extends StatefulWidget {
@@ -77,8 +83,13 @@ class ReactionChips extends StatefulWidget {
     this.resizes = false,
     this.onPressed,
     this.onLongPress,
+    this.flight,
+    this.messageId,
     super.key,
-  });
+  }) : assert(
+         flight == null || messageId != null,
+         'a flight finds its chips by the message',
+       );
 
   /// The message's effective reactions.
   final MessageReactions reactions;
@@ -119,6 +130,12 @@ class ReactionChips extends StatefulWidget {
   /// Called for a long press or a secondary click on a chip; null leaves
   /// both to the message.
   final ReactionChipLongPress? onLongPress;
+
+  /// The chat's flight, whose runs land at the chips; null for none.
+  final ReactionFlight? flight;
+
+  /// The message's id, by which [flight] finds its chips.
+  final int? messageId;
 
   /// The key of the chip of [reaction].
   static ValueKey<Reaction> chipKey(Reaction reaction) => ValueKey(reaction);
@@ -521,7 +538,7 @@ class _RenderChipRow extends RenderBox
       defaultHitTestChildren(result, position: position);
 }
 
-class _Chip extends StatelessWidget {
+class _Chip extends StatefulWidget {
   const _Chip({
     required this.chip,
     required this.progress,
@@ -541,8 +558,105 @@ class _Chip extends StatelessWidget {
   /// The chips' widget, for what the host gave them.
   final ReactionChips row;
 
+  @override
+  State<_Chip> createState() => _ChipState();
+}
+
+class _ChipState extends State<_Chip> {
+  ReactionChipChange get chip => widget.chip;
+  Animation<double> get progress => widget.progress;
+  ReactionChipPolicy get policy => widget.policy;
+  TextStyle get countStyle => widget.countStyle;
+  ReactionChipColors get colors => widget.colors;
+  ReactionChips get row => widget.row;
+
+  ReactionFlightTarget? _target;
+
+  @override
+  void initState() {
+    super.initState();
+    _attach();
+  }
+
+  @override
+  void didUpdateWidget(_Chip oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (!identical(oldWidget.row.flight, row.flight) ||
+        oldWidget.row.messageId != row.messageId ||
+        oldWidget.chip.leaves != chip.leaves) {
+      _detach(oldWidget.row.flight);
+      _attach();
+    }
+    _target?.mine = chip.form.mine;
+  }
+
+  // Not at the dispose: the frame that takes the chip out is painted first,
+  // and a run asks where the chip is as it is painted.
+  @override
+  void deactivate() {
+    _detach(row.flight);
+    super.deactivate();
+  }
+
+  @override
+  void activate() {
+    super.activate();
+    _attach();
+  }
+
+  // A chip that leaves is no landing place.
+  void _attach() {
+    if ((row.flight, row.messageId) case (
+      final flight?,
+      final message?,
+    ) when !chip.leaves) {
+      flight.attach(
+        _target = ReactionFlightTarget(
+          message: message,
+          reaction: chip.reaction,
+          picture: _pictureOnScreen,
+          mine: chip.form.mine,
+        ),
+      );
+    }
+  }
+
+  void _detach(ReactionFlight? flight) {
+    if (_target case final target?) {
+      flight?.detach(target);
+      target.dispose();
+    }
+    _target = null;
+  }
+
+  // Of the chip at its place, whatever its own scale is now.
+  Rect? _pictureOnScreen() {
+    if (!mounted) return null;
+    final render = context.findRenderObject();
+    if (render is! RenderBox || !render.hasSize || !render.attached) {
+      return null;
+    }
+    final place = _pictureIn(chip.box);
+    return MatrixUtils.transformRect(
+      render.getTransformTo(null),
+      switch (Directionality.of(context)) {
+        TextDirection.ltr => place,
+        TextDirection.rtl => Rect.fromLTWH(
+          render.size.width - place.right,
+          place.top,
+          place.width,
+          place.height,
+        ),
+      },
+    );
+  }
+
   /// The size of a chip, or of a person's picture, that is not there yet.
   static const double _smallest = 0.5;
+
+  /// A chip only the user has chosen is there for the picture on its way;
+  /// one with others' reactions keeps its own.
+  bool get _isNew => chip.form.mine && chip.form.count == 1;
 
   /// A phone's chip gives under the finger.
   static const ChromeInkBounce _press = ChromeInkBounce(
@@ -609,9 +723,14 @@ class _Chip extends StatelessWidget {
           child: _shown(
             chip.shown,
             AnimatedBuilder(
-              animation: progress,
+              animation: Listenable.merge([progress, _target]),
               builder: (context, child) {
-                final chosen = chip.chosen.at(progress.value);
+                final landing = _target?.value ?? ReactionLanding.none;
+                final waits = landing.flying && _isNew;
+                final desktop = policy is ReactionChipPolicy$Desktop;
+                final chosen = desktop && landing.flying && !_isNew
+                    ? 0.0
+                    : chip.chosen.at(progress.value);
                 final ink = Color.lerp(colors.text, colors.chosenText, chosen)!;
                 return ChromeInk(
                   color: ink.withValues(alpha: alpha),
@@ -621,20 +740,16 @@ class _Chip extends StatelessWidget {
                     ReactionChipPolicy$Desktop() => null,
                   },
                   onTap: press,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: Color.lerp(colors.fill, colors.chosenFill, chosen),
-                      borderRadius: corners,
-                    ),
-                    child: Stack(
-                      clipBehavior: Clip.none,
-                      children: [
-                        _picture(chip.box),
-                        ?_count(ink),
-                        for (var i = chip.people.length - 1; i >= 0; i--)
-                          _person(context, i),
-                      ],
-                    ),
+                  child: _grown(
+                    waits && desktop ? landing.progress : 1,
+                    color: Color.lerp(colors.fill, colors.chosenFill, chosen)!,
+                    corners: corners,
+                    children: [
+                      if (!waits) _picture(chip.box),
+                      ?_count(ink),
+                      for (var i = chip.people.length - 1; i >= 0; i--)
+                        _person(context, i),
+                    ],
                   ),
                 );
               },
@@ -668,6 +783,40 @@ class _Chip extends StatelessWidget {
     );
   }
 
+  // The pill, [grown] of the way from a circle at its start, what is in it
+  // showing as much.
+  Widget _grown(
+    double grown, {
+    required Color color,
+    required BorderRadius corners,
+    required List<Widget> children,
+  }) {
+    final content = Stack(clipBehavior: Clip.none, children: children);
+    final decoration = BoxDecoration(color: color, borderRadius: corners);
+    if (grown == 1) return DecoratedBox(decoration: decoration, child: content);
+    final height = policy.metrics.height;
+    return LayoutBuilder(
+      builder: (context, constraints) => Stack(
+        clipBehavior: Clip.none,
+        children: [
+          PositionedDirectional(
+            start: 0,
+            top: 0,
+            bottom: 0,
+            width: height + (constraints.maxWidth - height) * grown,
+            child: Opacity(
+              opacity: grown,
+              child: DecoratedBox(decoration: decoration),
+            ),
+          ),
+          Positioned.fill(
+            child: Opacity(opacity: grown, child: content),
+          ),
+        ],
+      ),
+    );
+  }
+
   // [child] as much there as [run] says.
   Widget _shown(ReactionChipRun run, Widget child) => ScaleTransition(
     scale: progress.drive(
@@ -682,14 +831,17 @@ class _Chip extends StatelessWidget {
     ),
   );
 
+  Rect _pictureIn(ReactionChipBox box) =>
+      switch (ReactionPicture.contentOf(chip.reaction, row.set)) {
+        // A glyph has no margin of its own.
+        ContentKey$Unicode() => box.box,
+        _ => box.picture,
+      };
+
   Widget _picture(ReactionChipBox box) {
     final reaction = chip.reaction;
     final custom = reaction is Reaction$Custom;
-    final rect = switch (ReactionPicture.contentOf(reaction, row.set)) {
-      // A glyph has no margin of its own.
-      ContentKey$Unicode() => box.box,
-      _ => box.picture,
-    };
+    final rect = _pictureIn(box);
     final picture = ReactionPicture(
       reaction: reaction,
       set: row.set,
