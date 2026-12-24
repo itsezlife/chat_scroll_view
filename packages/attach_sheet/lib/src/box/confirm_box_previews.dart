@@ -4,6 +4,7 @@ import 'dart:ui' as ui;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/box/confirm_box_album.dart';
+import 'package:attach_sheet/src/box/confirm_box_album_drag.dart';
 import 'package:attach_sheet/src/box/confirm_box_controller.dart';
 import 'package:attach_sheet/src/box/confirm_box_controls.dart';
 import 'package:attach_sheet/src/box/confirm_box_dialogs.dart';
@@ -21,7 +22,6 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show defaultTargetPlatform;
 import 'package:flutter/material.dart' hide RichText;
-import 'package:flutter/scheduler.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_ui/mpx_ui.dart' show EditedMark;
 
@@ -604,7 +604,7 @@ class _Single extends StatefulWidget {
 }
 
 class _SingleState extends State<_Single> {
-  final _Reading _reading = _Reading();
+  final ConfirmBoxReading _reading = ConfirmBoxReading();
 
   @override
   Widget build(BuildContext context) {
@@ -665,7 +665,7 @@ class _SingleState extends State<_Single> {
 
 /// Tells a picture whose size is read for the first time, which takes its place
 /// at once, from one that got another size and settles.
-final class _Reading {
+final class ConfirmBoxReading {
   Set<AttachItemId> _unread = const {};
 
   /// Whether one of [sizes] was not known the last time and is now.
@@ -694,112 +694,32 @@ class _Group extends StatefulWidget {
 
 class _GroupState extends State<_Group> with SingleTickerProviderStateMixin {
   final ConfirmBoxAlbum _album = ConfirmBoxAlbum(ConfirmBoxGroupStyle.$Desktop);
-  late final Ticker _ticker = createTicker(_tick);
-  final _Reading _reading = _Reading();
-  Duration _started = Duration.zero;
-
-  // The list around the group while a picture of it is held.
-  ScrollPosition? _list;
-  EdgeDraggingAutoScroller? _edge;
-  Offset _pointer = Offset.zero;
+  late final ConfirmBoxAlbumDrag _drag = ConfirmBoxAlbumDrag(
+    album: _album,
+    selection: ConfirmBoxScope.of(context).box.selection,
+    vsync: this,
+    toGroup: (global) => switch (context.findRenderObject()) {
+      final RenderBox group => group.globalToLocal(global),
+      _ => global,
+    },
+  );
+  final ConfirmBoxReading _reading = ConfirmBoxReading();
 
   @override
   void dispose() {
-    _letListGo();
-    _ticker.dispose();
+    _drag.dispose();
     _album.dispose();
     super.dispose();
   }
 
-  void _takeList() {
-    final style = _album.style;
-    final list = Scrollable.maybeOf(context);
-    if (list == null) return;
-    _list = list.position..addListener(_follow);
-    if (style.scrollSpeed <= 0) return;
-    _edge = EdgeDraggingAutoScroller(
-      list,
-      // It goes 20 a step at the most.
-      velocityScalar: style.scrollSpeed / 20,
-      onScrollViewScrolled: _pushEdge,
-    );
-  }
+  // Drawn anew: the one that is lifted goes over the others.
+  void _lift(AttachItemId id, Offset pressed) => setState(
+    () => _drag.lift(id, pressed, list: Scrollable.maybeOf(context)),
+  );
 
-  void _letListGo() {
-    _list?.removeListener(_follow);
-    _edge?.stopAutoScroll();
-    _list = null;
-    _edge = null;
-  }
+  void _drop() => setState(_drag.drop);
 
-  // The list scrolled under the pointer, by the edge or by the wheel.
-  void _follow() {
-    _album.move(_inGroup(_pointer));
-    _run();
-  }
-
-  void _pushEdge() {
-    final edge = _edge;
-    if (edge == null) return;
-    // Taken out of the box while it was held.
-    if (_album.held == null) return _letListGo();
-    // No more than the list itself, or it would scroll both ways.
-    final reach = math.min(
-      _album.style.scrollEdge,
-      (_list?.viewportDimension ?? 0) / 3,
-    );
-    edge.startAutoScrollIfNecessary(
-      Rect.fromCenter(center: _pointer, width: 0, height: 2 * reach),
-    );
-  }
-
-  void _tick(Duration elapsed) {
-    _album.advance(_started + elapsed);
-    if (!_album.isMoving) _ticker.stop();
-  }
-
-  // The album has something to move.
-  void _run() {
-    if (_ticker.isActive || !_album.isMoving) return;
-    _started = _album.now;
-    unawaited(_ticker.start());
-  }
-
-  Offset _inGroup(Offset global) =>
-      (context.findRenderObject()! as RenderBox).globalToLocal(global);
-
-  void _lift(AttachItemId id, Offset pressed) {
-    // Drawn anew: it goes over the others.
-    setState(() => _album.grab(id, _inGroup(pressed)));
-    _pointer = pressed;
-    _takeList();
-    _run();
-  }
-
-  void _carry(Offset position) {
-    _pointer = position;
-    _follow();
-    _pushEdge();
-  }
-
-  void _drop() {
-    // The group is a part of the selection: move by the items' places in it.
-    final ids = [for (final item in widget.items) item.id];
-    _letListGo();
-    final moved = _album.drop();
-    setState(() {});
-    _run();
-    if (moved == null) return;
-    final selection = ConfirmBoxScope.of(context).box.selection;
-    final all = [for (final item in selection.items) item.id];
-    selection.reorder(all.indexOf(ids[moved.from]), all.indexOf(ids[moved.to]));
-  }
-
-  void _cancel() {
-    _letListGo();
-    setState(_album.release);
-    _run();
-  }
+  void _cancel() => setState(_drag.cancel);
 
   @override
   Widget build(BuildContext context) {
@@ -815,7 +735,7 @@ class _GroupState extends State<_Group> with SingleTickerProviderStateMixin {
         };
         final group = layout([...sizes.values], widget.width);
         _album.show([...sizes.keys], group, settles: !_reading.reads(sizes));
-        _run();
+        _drag.run();
         final cells = [
           for (final (index, item) in widget.items.indexed)
             LayoutId(
@@ -875,7 +795,7 @@ class _GroupState extends State<_Group> with SingleTickerProviderStateMixin {
                   ..hold = style.hold
                   ..hasClick = box.canEdit(item)
                   ..onLift = ((pressed) => _lift(item.id, pressed))
-                  ..onCarry = _carry
+                  ..onCarry = _drag.carry
                   ..onDrop = _drop
                   ..onCancel = _cancel,
               ),

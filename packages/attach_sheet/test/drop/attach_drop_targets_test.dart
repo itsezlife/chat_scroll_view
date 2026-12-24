@@ -204,7 +204,7 @@ void main() {
     final rig = _Rig(tester);
     await rig.pump(
       targets: DropTargetsPolicy.$Desktop.copyWith(
-        opensAfter: const Duration(milliseconds: 300),
+        opensAfter: () => const Duration(milliseconds: 300),
       ),
     );
     rig.enter(_row(0));
@@ -212,7 +212,7 @@ void main() {
     expect(rig.log, ['open 0']);
 
     await rig.pump(
-      targets: const DropTargetsPolicy(takesDrops: true, opensAfter: null),
+      targets: DropTargetsPolicy.$Desktop.copyWith(opensAfter: () => null),
     );
     rig.over(_row(1));
     expect(rig.lit, 1);

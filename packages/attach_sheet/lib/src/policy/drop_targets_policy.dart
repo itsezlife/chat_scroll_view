@@ -1,4 +1,4 @@
-import 'package:meta/meta.dart';
+import 'package:flutter/foundation.dart';
 
 /// Whether places outside the chat (the rows of a chat list) take files
 /// dragged over them, and how long a drag rests on one before it opens.
@@ -27,12 +27,15 @@ final class DropTargetsPolicy {
   /// anew; null for never.
   final Duration? opensAfter;
 
-  /// This policy with some values changed.
-  DropTargetsPolicy copyWith({bool? takesDrops, Duration? opensAfter}) =>
-      DropTargetsPolicy(
-        takesDrops: takesDrops ?? this.takesDrops,
-        opensAfter: opensAfter ?? this.opensAfter,
-      );
+  /// This policy with some values changed; `opensAfter: () => null` for places
+  /// that never open.
+  DropTargetsPolicy copyWith({
+    bool? takesDrops,
+    ValueGetter<Duration?>? opensAfter,
+  }) => DropTargetsPolicy(
+    takesDrops: takesDrops ?? this.takesDrops,
+    opensAfter: opensAfter == null ? this.opensAfter : opensAfter(),
+  );
 
   @override
   bool operator ==(Object other) =>

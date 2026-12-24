@@ -15,6 +15,7 @@ import 'package:attach_sheet/src/policy/attach_sheet_policy.dart';
 import 'package:attach_sheet/src/policy/confirm_box_part_styles.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
 import 'package:attach_sheet/src/prepare/attach_preparation.dart';
+import 'package:attach_sheet/src/sheet/attach_outcome.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show AttachStrings;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -52,6 +53,12 @@ final class ConfirmBoxSubmit {
 /// open and sends every later route (the dialog again, a drop, a paste) to
 /// [addFiles] rather than opening a second box. [isOpen] says whether it is
 /// still up.
+///
+/// `ConfirmBox.show` shows one. A box of the host's own listens with
+/// [onOutcome] while it is up and closes with what comes, puts [submit] on its
+/// button and [cancel] where it is given up, and shows [preparing]: what the
+/// options remember, the preparation of the items and that a box ends once are
+/// done here.
 final class ConfirmBoxController {
   /// A box under [policy] over [selection].
   ConfirmBoxController({
@@ -80,7 +87,7 @@ final class ConfirmBoxController {
       host: host,
       initialCaption: initialCaption,
       initialOptions: SendOptions(asFiles: asFiles ?? false),
-      onSend: (request) => _$onSend?.call(request),
+      onSend: (request) => unawaited(_send(request)),
       capabilities: capabilities,
       editor: editor,
       clipboard: host.captionClipboard,
@@ -148,8 +155,7 @@ final class ConfirmBoxController {
     AttachSheetPolicy policy, {
     required bool isReplacing,
   }) {
-    final style =
-        policy.confirmBox ?? const AttachSheetPolicy.desktop().confirmBox!;
+    final style = policy.confirmBox ?? ConfirmBoxStyle.$Desktop;
     return isReplacing ? style.editing : style;
   }
 
@@ -303,13 +309,14 @@ final class ConfirmBoxController {
   bool _isDisposed = false;
 
   SendOptions _$initial = const SendOptions();
-  ValueChanged<SendRequest>? _$onSend;
+  ValueChanged<AttachOutcome>? _$onOutcome;
+  bool _hasEnded = false;
 
   /// Whether "Remember" is ticked.
   final ValueNotifier<bool> remember = ValueNotifier(false);
 
   /// Whether the box is up, or about to be.
-  bool get isOpen => _$onSend != null || _isOpening;
+  bool get isOpen => _$onOutcome != null || _isOpening;
   bool _isOpening = false;
 
   /// Whether the box is on its way: [isOpen] before there is something to see.
@@ -518,16 +525,46 @@ final class ConfirmBoxController {
     panel.options.value = panel.options.value.copyWith(asFiles: asFiles);
   }
 
-  /// Binds the box's close to a send; the box view sets it while it is up.
-  @internal
-  set sendHandler(ValueChanged<SendRequest>? onSend) => _$onSend = onSend;
+  /// Hears how the box ends, once: a send with its items prepared, or a cancel
+  /// with the caption to give back. What shows the box sets it while it is up,
+  /// which makes it [isOpen], and null as it goes.
+  // What is set is not read by anyone else.
+  // ignore: avoid_setters_without_getters
+  set onOutcome(ValueChanged<AttachOutcome>? onOutcome) {
+    _$onOutcome = onOutcome;
+    if (onOutcome != null) _hasEnded = false;
+  }
 
-  /// Saves the options when "Remember" is ticked, for a send.
-  @internal
-  void remembered(SendOptions sent) {
+  /// Gives the box up, also while it prepares a send.
+  void cancel() => _end(AttachOutcome.cancelled(panel.caption.richText));
+
+  void _end(AttachOutcome outcome) {
+    final onOutcome = _$onOutcome;
+    if (_hasEnded || onOutcome == null) return;
+    _hasEnded = true;
+    onOutcome(outcome);
+  }
+
+  // Send waits for every item to be prepared, but for the edited videos: the
+  // message shows how far those are.
+  Future<void> _send(SendRequest request) async {
+    if (preparing.value != null || _hasEnded || _$onOutcome == null) return;
     if (store case final store?) {
-      unawaited(store.save(sent, remember: remember.value));
+      unawaited(store.save(request.options, remember: remember.value));
     }
+    final preparation = this.preparation;
+    if (preparation == null) return _end(AttachOutcome.send(request));
+    preparing.value = 0;
+    final prepared = await preparation.prepareAll(
+      request,
+      leavesEditedVideos: true,
+      onProgress: (share) {
+        if (!_isDisposed) preparing.value = share;
+      },
+    );
+    if (_isDisposed) return;
+    preparing.value = null;
+    _end(AttachOutcome.send(request, prepared: prepared));
   }
 
   /// Releases the panel.

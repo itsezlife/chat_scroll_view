@@ -1,8 +1,10 @@
 import 'package:attach_sheet/src/policy/confirm_box_group_styles.dart';
 import 'package:attach_sheet/src/policy/confirm_box_part_styles.dart';
+import 'package:attach_sheet/src/policy/confirm_box_shortcut.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
+import 'package:mpx_editor/mpx_editor.dart' show EditKeys;
 
 /// How the confirm box offers the send options.
 enum ConfirmBoxOptions {
@@ -347,6 +349,7 @@ final class ConfirmBoxStyle {
     required this.edit,
     required this.nameLimit,
     required this.dedupesByFacts,
+    required this.shortcuts,
     required this.printableKeyFocusesCaption,
     required this.analysedAtOnce,
   });
@@ -394,6 +397,7 @@ final class ConfirmBoxStyle {
     edit: ConfirmBoxEditStyle.$Desktop,
     nameLimit: 64,
     dedupesByFacts: false,
+    shortcuts: ConfirmBoxShortcut.standard,
     printableKeyFocusesCaption: false,
     analysedAtOnce: 10,
   );
@@ -440,6 +444,7 @@ final class ConfirmBoxStyle {
     edit: null,
     nameLimit: 64,
     dedupesByFacts: true,
+    shortcuts: ConfirmBoxShortcut.standard,
     printableKeyFocusesCaption: true,
     analysedAtOnce: 10,
   );
@@ -567,6 +572,9 @@ final class ConfirmBoxStyle {
   /// not added twice.
   final bool dedupesByFacts;
 
+  /// The keys of the box, by what they ask for.
+  final Map<ConfirmBoxShortcut, List<EditKeys>> shortcuts;
+
   /// Whether a printable key pressed outside the caption focuses it.
   final bool printableKeyFocusesCaption;
 
@@ -625,6 +633,7 @@ final class ConfirmBoxStyle {
     ValueGetter<ConfirmBoxEditStyle?>? edit,
     int? nameLimit,
     bool? dedupesByFacts,
+    Map<ConfirmBoxShortcut, List<EditKeys>>? shortcuts,
     bool? printableKeyFocusesCaption,
     int? analysedAtOnce,
   }) => ConfirmBoxStyle(
@@ -667,6 +676,7 @@ final class ConfirmBoxStyle {
     edit: edit == null ? this.edit : edit(),
     nameLimit: nameLimit ?? this.nameLimit,
     dedupesByFacts: dedupesByFacts ?? this.dedupesByFacts,
+    shortcuts: shortcuts ?? this.shortcuts,
     printableKeyFocusesCaption:
         printableKeyFocusesCaption ?? this.printableKeyFocusesCaption,
     analysedAtOnce: analysedAtOnce ?? this.analysedAtOnce,
@@ -714,6 +724,7 @@ final class ConfirmBoxStyle {
       other.edit == edit &&
       other.nameLimit == nameLimit &&
       other.dedupesByFacts == dedupesByFacts &&
+      ConfirmBoxShortcut.areSame(other.shortcuts, shortcuts) &&
       other.printableKeyFocusesCaption == printableKeyFocusesCaption &&
       other.analysedAtOnce == analysedAtOnce;
 
@@ -758,6 +769,7 @@ final class ConfirmBoxStyle {
     edit,
     nameLimit,
     dedupesByFacts,
+    Object.hashAllUnordered(shortcuts.keys),
     printableKeyFocusesCaption,
     analysedAtOnce,
   ]);

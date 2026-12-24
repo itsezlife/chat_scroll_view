@@ -9,12 +9,14 @@ import 'package:attach_sheet/src/box/confirm_box_slots.dart';
 import 'package:attach_sheet/src/drop/attach_drop_overlay.dart';
 import 'package:attach_sheet/src/panel/attach_panel.dart';
 import 'package:attach_sheet/src/policy/attach_panel_style.dart';
+import 'package:attach_sheet/src/policy/confirm_box_shortcut.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
 import 'package:attach_sheet/src/policy/drop_zone_policy.dart';
 import 'package:attach_sheet/src/sheet/attach_outcome.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:mpx_editor/mpx_editor.dart' show EditShortcut;
 
 /// The **confirm box**: the desktop and web modal every intake route leads
 /// to, with the family's previews, options, reorder, per-item actions,
@@ -140,7 +142,7 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
   @override
   void initState() {
     super.initState();
-    _box.sendHandler = (request) => unawaited(_sent(request));
+    _box.onOutcome = _close;
     _box.selection.changes.addListener(_selectionChanged);
     _box.panel.options.addListener(_rebuild);
     _box.remember.addListener(_rebuild);
@@ -151,7 +153,7 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
 
   @override
   void dispose() {
-    _box.sendHandler = null;
+    _box.onOutcome = null;
     _box.selection.changes.removeListener(_selectionChanged);
     _box.panel.options.removeListener(_rebuild);
     _box.remember.removeListener(_rebuild);
@@ -167,38 +169,13 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
     if (!mounted) return;
     // Deleting the last item closes the box and returns the caption.
     if (_box.selection.isEmpty) {
-      _cancel();
+      _box.cancel();
       return;
     }
     setState(() {});
   }
 
-  Future<void> _sent(SendRequest request) async {
-    if (_box.preparing.value != null) return;
-    _box.remembered(request.options);
-    final preparation = _box.preparation;
-    if (preparation == null) {
-      Navigator.of(context).pop(AttachOutcome.send(request));
-      return;
-    }
-    // Send waits for every item to be prepared, but for the edited videos: the
-    // message shows how far those are.
-    _box.preparing.value = 0;
-    final prepared = await preparation.prepareAll(
-      request,
-      leavesEditedVideos: true,
-      onProgress: (share) {
-        if (mounted) _box.preparing.value = share;
-      },
-    );
-    if (!mounted) return;
-    _box.preparing.value = null;
-    Navigator.of(context).pop(AttachOutcome.send(request, prepared: prepared));
-  }
-
-  void _cancel() => Navigator.of(
-    context,
-  ).pop(AttachOutcome.cancelled(_box.panel.caption.richText));
+  void _close(AttachOutcome outcome) => Navigator.of(context).pop(outcome);
 
   bool get _composing {
     final value = _box.panel.caption.text.value;
@@ -206,45 +183,51 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
   }
 
   KeyEventResult _key(FocusNode node, KeyEvent event) {
-    if (event is! KeyDownEvent) return KeyEventResult.ignored;
-    final key = event.logicalKey;
     final keys = HardwareKeyboard.instance;
-    if (key == LogicalKeyboardKey.escape) {
-      if (!(_box.popup?.close() ?? false)) _cancel();
-      return KeyEventResult.handled;
-    }
-    if ((key == LogicalKeyboardKey.enter ||
-            key == LogicalKeyboardKey.numpadEnter) &&
-        !keys.isShiftPressed) {
-      // Never while an input method is composing.
-      if (_composing) return KeyEventResult.ignored;
-      _box.submit.run();
-      return KeyEventResult.handled;
-    }
-    final isCommand = keys.isControlPressed || keys.isMetaPressed;
-    if (_box.editStyle != null && isCommand) {
-      if (key == LogicalKeyboardKey.keyO) {
-        _box.itemMenu?.call();
-        return KeyEventResult.handled;
-      }
-      if (_box.selection.items.firstOrNull case final item?
-          when key == LogicalKeyboardKey.keyE && _box.canEdit(item)) {
-        unawaited(_edit(item));
-        return KeyEventResult.handled;
-      }
-    }
-    if (key == LogicalKeyboardKey.keyO && isCommand) {
-      unawaited(_box.pickAndAdd());
-      return KeyEventResult.handled;
-    }
-    if (_style.printableKeyFocusesCaption &&
-        !_box.panel.caption.focusNode.hasFocus &&
-        (event.character?.trim().isNotEmpty ?? false) &&
-        !keys.isControlPressed &&
-        !keys.isMetaPressed) {
+    final asked = ConfirmBoxShortcut.of(
+      event,
+      held: keys.logicalKeysPressed,
+      isApple: EditShortcut.isOnApple,
+      shortcuts: _style.shortcuts,
+    );
+    // The first of them that the box offers now.
+    if (asked.any(_does)) return KeyEventResult.handled;
+    if (event case KeyDownEvent(:final character?)
+        when _style.printableKeyFocusesCaption &&
+            !_box.panel.caption.focusNode.hasFocus &&
+            character.trim().isNotEmpty &&
+            !keys.isControlPressed &&
+            !keys.isMetaPressed) {
       _box.panel.caption.focusNode.requestFocus();
     }
     return KeyEventResult.ignored;
+  }
+
+  // Whether the box offers [shortcut], done if so.
+  bool _does(ConfirmBoxShortcut shortcut) {
+    final isEdit = _box.editStyle != null;
+    switch (shortcut) {
+      case ConfirmBoxShortcut.cancel:
+        if (!(_box.popup?.close() ?? false)) _box.cancel();
+        return true;
+      case ConfirmBoxShortcut.submit:
+        if (_composing) return false;
+        _box.submit.run();
+        return true;
+      case ConfirmBoxShortcut.add:
+        if (isEdit) return false;
+        unawaited(_box.pickAndAdd());
+        return true;
+      case ConfirmBoxShortcut.itemMenu:
+        if (!isEdit) return false;
+        _box.itemMenu?.call();
+        return true;
+      case ConfirmBoxShortcut.editItem:
+        final item = _box.selection.items.firstOrNull;
+        if (!isEdit || item == null || !_box.canEdit(item)) return false;
+        unawaited(_edit(item));
+        return true;
+    }
   }
 
   // The parts are under the box's scope, which this state's context is not.
@@ -456,7 +439,7 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
                   padding: EdgeInsets.symmetric(horizontal: sides),
                   child: const ConfirmBoxError(),
                 ),
-              ConfirmBoxButtons(onCancel: _cancel),
+              ConfirmBoxButtons(onCancel: _box.cancel),
             ] else ...[
               _progress(colors),
               AttachCaptionBar(controller: _box.panel),

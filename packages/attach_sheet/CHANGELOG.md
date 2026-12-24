@@ -13,6 +13,24 @@ package is pre-1.0.
   `ConfirmBoxController.onDropRefused` (`DropRefusal.notHere`). They were lost
   without a word.
 
+- A box that is given up while it prepares a send ends once: the preparation
+  that ended after it closed the page under the box.
+
+### Added (a box of the host's own)
+
+- `ConfirmBoxStyle.shortcuts` (`ConfirmBoxShortcut`, with `EditKeys` of
+  `mpx_editor`): the keys of the box, as `EditPolicy.shortcuts` are the
+  editor's. On a Mac Cmd+O adds, no longer Ctrl+O; elsewhere the other way
+  round.
+- `ConfirmBoxController.onOutcome` and `cancel`: the controller remembers the
+  options, prepares the items and ends the box, so a host's own box only
+  listens.
+- `ConfirmBoxAlbum` is exported, with `ConfirmBoxAlbumDrag`: the clock, the
+  scrolling at the edge of the list and the drop into the selection.
+- Breaking: `DropTargetsPolicy.copyWith(opensAfter:)` takes a getter, so that
+  `() => null` clears it.
+- Breaking: the full constructor of `ConfirmBoxStyle` takes `shortcuts`.
+
 ### Changed (what the send box knows, and its numbers)
 
 - `ConfirmBoxController.readFacts` reads the size of a picture and the size and

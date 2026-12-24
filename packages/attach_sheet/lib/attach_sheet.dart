@@ -8,6 +8,8 @@
 library;
 
 export 'src/box/confirm_box.dart';
+export 'src/box/confirm_box_album.dart';
+export 'src/box/confirm_box_album_drag.dart';
 export 'src/box/confirm_box_controller.dart';
 export 'src/box/confirm_box_edit_hint.dart';
 export 'src/box/confirm_box_group.dart';
@@ -56,6 +58,7 @@ export 'src/policy/attach_sheet_policy.dart';
 export 'src/policy/attach_tab_bar_style.dart';
 export 'src/policy/confirm_box_group_styles.dart';
 export 'src/policy/confirm_box_part_styles.dart';
+export 'src/policy/confirm_box_shortcut.dart';
 export 'src/policy/confirm_box_style.dart';
 export 'src/policy/drop_targets_policy.dart';
 export 'src/policy/drop_zone_policy.dart';

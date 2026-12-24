@@ -12,6 +12,7 @@ import 'box/attach_surface_keyboard_test.dart' as attach_surface_keyboard_test;
 import 'box/confirm_box_album_test.dart' as confirm_box_album_test;
 import 'box/confirm_box_edit_test.dart' as confirm_box_edit_test;
 import 'box/confirm_box_facts_test.dart' as confirm_box_facts_test;
+import 'box/confirm_box_host_test.dart' as confirm_box_host_test;
 import 'box/confirm_box_lift_test.dart' as confirm_box_lift_test;
 import 'box/confirm_box_media_test.dart' as confirm_box_media_test;
 import 'box/confirm_box_send_test.dart' as confirm_box_send_test;
@@ -65,6 +66,7 @@ void main() {
   group('box/confirm_box_album_test.dart', confirm_box_album_test.main);
   group('box/confirm_box_edit_test.dart', confirm_box_edit_test.main);
   group('box/confirm_box_facts_test.dart', confirm_box_facts_test.main);
+  group('box/confirm_box_host_test.dart', confirm_box_host_test.main);
   group('box/confirm_box_lift_test.dart', confirm_box_lift_test.main);
   group('box/confirm_box_media_test.dart', confirm_box_media_test.main);
   group('box/confirm_box_send_test.dart', confirm_box_send_test.main);
