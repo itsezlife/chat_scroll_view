@@ -138,10 +138,12 @@ class _AttachPagesSheetState extends State<AttachPagesSheet> {
           child: AttachBottomFade(
             selection: widget.selection,
             policy: widget.policy,
+            slot: _$model.bottomSlot,
+            tabBarHidden: _$model.tabBarHidden,
           ),
         ),
         AttachTabBar(model: _$model),
-        AttachPanelReveal(controller: _$send),
+        AttachPanelReveal(controller: _$send, slot: _$model.bottomSlot),
       ],
     ),
     builder: (context, _) => _AttachPageArea(model: _$model),
@@ -180,6 +182,12 @@ final class AttachPagesModel {
 
   /// The shown page's main button.
   final ValueNotifier<AttachMainButton?> mainButton = ValueNotifier(null);
+
+  /// The shown page's bottom slot.
+  final ValueNotifier<Widget?> bottomSlot = ValueNotifier(null);
+
+  /// Whether the shown page hides the tab bar.
+  final ValueNotifier<bool> tabBarHidden = ValueNotifier(false);
 
   /// Whether the shown page hides the panel.
   final ValueNotifier<bool> panelHidden = ValueNotifier(false);
@@ -262,6 +270,8 @@ final class AttachPagesModel {
       };
     header.value = slot._headerItems;
     mainButton.value = slot._mainButton;
+    bottomSlot.value = slot._bottomSlot;
+    tabBarHidden.value = slot._tabBarHidden;
     panelHidden.value = slot._panelHidden;
   }
 
@@ -278,6 +288,8 @@ final class AttachPagesModel {
     active.dispose();
     header.dispose();
     mainButton.dispose();
+    bottomSlot.dispose();
+    tabBarHidden.dispose();
     panelHidden.dispose();
   }
 }
@@ -303,6 +315,8 @@ final class PageSlot implements AttachPageScope {
   Future<bool> Function()? _dismissGuard;
   VoidCallback? _onScrollToTop;
   AttachMainButton? _mainButton;
+  Widget? _bottomSlot;
+  bool _tabBarHidden = false;
   bool _panelHidden = false;
 
   /// The page's content, built once.
@@ -359,6 +373,18 @@ final class PageSlot implements AttachPageScope {
   @override
   set mainButton(AttachMainButton? value) {
     _mainButton = value;
+    _model._changed(this);
+  }
+
+  @override
+  set bottomSlot(Widget? value) {
+    _bottomSlot = value;
+    _model._changed(this);
+  }
+
+  @override
+  set tabBarHidden(bool value) {
+    _tabBarHidden = value;
     _model._changed(this);
   }
 
@@ -660,15 +686,24 @@ extension on _AttachPageAreaState {
 /// toward the bar, whichever bar is up (the tab bar or the caption).
 ///
 /// It drops [zone] out of sight while no bar is up (the tab bar gone at the
-/// sheet's top on a policy that hides it there, and no caption), on the
-/// tab bar's pinned motion.
+/// sheet's top on a policy that hides it there, or hidden by the shown page,
+/// and no caption and no bottom slot), on the tab bar's pinned motion, or
+/// its hide motion where it has none.
 class AttachBottomFade extends StatefulWidget {
   /// The fade under the bar of a sheet over [selection].
   const AttachBottomFade({
     required this.selection,
     required this.policy,
+    required this.slot,
+    required this.tabBarHidden,
     super.key,
   });
+
+  /// The shown page's bottom slot.
+  final ValueListenable<Widget?> slot;
+
+  /// Whether the shown page hides the tab bar.
+  final ValueListenable<bool> tabBarHidden;
 
   /// The open's selection: the caption is up while it is not empty.
   final AttachSelection selection;
@@ -695,6 +730,8 @@ class _AttachBottomFadeState extends State<AttachBottomFade>
   void initState() {
     super.initState();
     widget.selection.changes.addListener(_update);
+    widget.slot.addListener(_update);
+    widget.tabBarHidden.addListener(_update);
   }
 
   @override
@@ -710,6 +747,8 @@ class _AttachBottomFadeState extends State<AttachBottomFade>
   @override
   void dispose() {
     widget.selection.changes.removeListener(_update);
+    widget.slot.removeListener(_update);
+    widget.tabBarHidden.removeListener(_update);
     _sheet?.top.removeListener(_update);
     _$shown.dispose();
     super.dispose();
@@ -718,7 +757,8 @@ class _AttachBottomFadeState extends State<AttachBottomFade>
   bool get _barUp {
     final hidesTabs = widget.policy.tabBar.pinnedHide != null;
     final pinned = _sheet?.isExpanded ?? false;
-    return widget.selection.isNotEmpty || !(hidesTabs && pinned);
+    final tabsUp = !widget.tabBarHidden.value && !(hidesTabs && pinned);
+    return widget.selection.isNotEmpty || widget.slot.value != null || tabsUp;
   }
 
   double _target = 1;
@@ -732,8 +772,7 @@ class _AttachBottomFadeState extends State<AttachBottomFade>
 
   void _animate(double target) {
     final motion =
-        widget.policy.tabBar.pinnedHide ??
-        const MotionSpec(Duration.zero, Curves.linear);
+        widget.policy.tabBar.pinnedHide ?? widget.policy.tabBar.hideMotion;
     final spec = motion.withSpeed(ChromeMotionScope.of(context).speed);
     unawaited(
       _$shown.animateTo(target, duration: spec.duration, curve: spec.curve),

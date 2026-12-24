@@ -18,7 +18,8 @@ enum AttachKind {
   /// A music or voice file.
   audio,
 
-  /// Any other file, or media picked to go as a document.
+  /// Any other file, or media picked to go as a document
+  /// ([AttachItem.asFile]).
   file;
 
   /// Whether this kind is drawn as media (photo, video, animation) rather
@@ -398,6 +399,21 @@ final class AttachItem {
   /// Whether the item sends as a video with no sound (from its derived
   /// output; the intake's silent videos are already [AttachKind.animation]).
   bool get isMuted => derived?.muted ?? false;
+
+  /// The same pick to go as a file: kind [AttachKind.file], the source, the
+  /// facts and the caption kept, so a library photo or video is sent as its
+  /// original. What only media has (a spoiler, a timer, an editor's edits)
+  /// goes.
+  ///
+  /// The id is kept too: an attach selection holds an asset once, as media
+  /// or as a file, whichever was picked first.
+  AttachItem asFile() => copyWith(
+    kind: AttachKind.file,
+    spoiler: false,
+    clearTimer: true,
+    clearEdits: true,
+    clearDerived: true,
+  );
 
   /// A copy with the named fields replaced. [timer], [caption], [edits] and
   /// [derived] are cleared by passing [clearTimer], [clearCaption],
