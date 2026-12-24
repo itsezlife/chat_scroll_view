@@ -597,8 +597,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/http_bytes_cache"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.1.0"
@@ -823,8 +823,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -832,8 +832,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_capture"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -841,8 +841,8 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/mpx_core"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -850,8 +850,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_editor"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -859,8 +859,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_library"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -868,8 +868,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_lottie"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -877,8 +877,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_player"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -886,8 +886,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_segmentation"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -895,8 +895,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_svg"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -904,8 +904,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_transfer"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -913,8 +913,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_ui"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -922,8 +922,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_video_decoder"
-      ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
-      resolved-ref: a0c7ebcfeb6c949b12e28d34c6a6430bee19d46e
+      ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
+      resolved-ref: eda64a4d8eac9098387761371988c6b91c9c7cb1
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
