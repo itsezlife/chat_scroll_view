@@ -122,6 +122,7 @@ class CatalogPage extends StatefulWidget {
     this.padding = EdgeInsets.zero,
     this.sectionNearExtent,
     this.searchDebounce = DebouncedSearch.defaultDebounce,
+    this.leafScale,
     super.key,
   });
 
@@ -166,6 +167,10 @@ class CatalogPage extends StatefulWidget {
 
   /// How long typing pauses before a search runs.
   final Duration searchDebounce;
+
+  /// How large each cell is drawn, for a page that comes in cell by cell; null
+  /// draws every cell at its own size.
+  final CatalogLeafScale? leafScale;
 
   @override
   State<CatalogPage> createState() => _CatalogPageState();
@@ -831,6 +836,7 @@ class _CatalogPageState extends State<CatalogPage>
                               onLeafLongPressEnd: _onLongPressEnd,
                               pinnedLeaf: _pinned,
                               leafPreview: _mark.value,
+                              leafScale: widget.leafScale,
                               onSectionAction: _onSectionAction,
                             ),
                           ),

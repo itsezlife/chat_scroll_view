@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart' show listEquals;
+import 'package:flutter/foundation.dart' show ValueListenable, listEquals;
 import 'package:flutter/widgets.dart';
 import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_pages/src/emoji/emoji_categories.dart';
@@ -59,6 +59,8 @@ class EmojiCategoryStrip extends StatefulWidget {
     this.tabs = EmojiCategories.tabs,
     this.inset = padH,
     this.pillRadius,
+    this.coverSize = iconSize,
+    this.tabScale,
     super.key,
   });
 
@@ -81,6 +83,13 @@ class EmojiCategoryStrip extends StatefulWidget {
 
   /// The corners of the active tab's pill there, or null for round ends.
   final double? pillRadius;
+
+  /// The side of a pack's cover there.
+  final double coverSize;
+
+  /// How large the tabs' pictures are drawn there, as a part of their own
+  /// size, for a strip that comes in; null for their own size.
+  final ValueListenable<double>? tabScale;
 
   /// Height of the strip.
   static const double height = 36;
@@ -365,6 +374,8 @@ class _EmojiCategoryStripState extends State<EmojiCategoryStrip> {
           assets: widget.assets,
           inset: widget.inset,
           pillRadius: widget.pillRadius,
+          coverSize: widget.coverSize,
+          scale: widget.tabScale,
           onChoose: _choose,
         ),
       ),

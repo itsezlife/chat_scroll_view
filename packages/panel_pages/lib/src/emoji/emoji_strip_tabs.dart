@@ -4,6 +4,7 @@ import 'dart:ui' show lerpDouble;
 
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:panel_pages/src/emoji/emoji_category_strip.dart';
 import 'package:panel_pages/src/emoji/emoji_strip_footer.dart';
@@ -52,6 +53,8 @@ class EmojiStripTabs extends StatefulWidget {
     this.assets,
     this.inset = EmojiCategoryStrip.padH,
     this.pillRadius,
+    this.coverSize = EmojiCategoryStrip.iconSize,
+    this.scale,
     super.key,
   });
 
@@ -76,6 +79,13 @@ class EmojiStripTabs extends StatefulWidget {
   /// The corners of the pill, or null for round ends.
   final double? pillRadius;
 
+  /// The side of a pack's cover.
+  final double coverSize;
+
+  /// How large what the tabs show is drawn, as a part of its own size; null for
+  /// its own size. The pill keeps its own.
+  final ValueListenable<double>? scale;
+
   /// The id of a tab the user chose.
   final ValueChanged<String> onChoose;
 
@@ -96,16 +106,17 @@ class EmojiStripTabs extends StatefulWidget {
 // stickers strip: 30 px tabs 3 px apart from 11 px in, pictures 24 px, the
 // pill swelling as the strip draws it, and a pack's cover
 // a still of its first frame.
-PanelStripMetrics _metricsOf(double inset) => PanelStripMetrics(
-  tabWidth: EmojiCategoryStrip.cell,
-  tabHeight: EmojiCategoryStrip.cell,
-  gap: EmojiCategoryStrip.gap,
-  padH: inset,
-  iconSize: EmojiCategoryStrip.iconSize,
-  coverSize: EmojiCategoryStrip.iconSize,
-  swell: PanelStripSwell.emoji,
-  coverPlays: false,
-);
+PanelStripMetrics _metricsOf(double inset, double coverSize) =>
+    PanelStripMetrics(
+      tabWidth: EmojiCategoryStrip.cell,
+      tabHeight: EmojiCategoryStrip.cell,
+      gap: EmojiCategoryStrip.gap,
+      padH: inset,
+      iconSize: EmojiCategoryStrip.iconSize,
+      coverSize: coverSize,
+      swell: PanelStripSwell.emoji,
+      coverPlays: false,
+    );
 
 class _EmojiStripTabsState extends State<EmojiStripTabs>
     with TickerProviderStateMixin {
@@ -156,7 +167,7 @@ class _EmojiStripTabsState extends State<EmojiStripTabs>
 
   int get _tabCount => _packsIndex + widget.packs.length;
 
-  late PanelStripMetrics _metrics = _metricsOf(widget.inset);
+  late PanelStripMetrics _metrics = _metricsOf(widget.inset, widget.coverSize);
 
   double get _groupOpenWidth =>
       EmojiStripTabs.groupPitch *
@@ -191,7 +202,10 @@ class _EmojiStripTabsState extends State<EmojiStripTabs>
   @override
   void didUpdateWidget(EmojiStripTabs oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.inset != widget.inset) _metrics = _metricsOf(widget.inset);
+    if (oldWidget.inset != widget.inset ||
+        oldWidget.coverSize != widget.coverSize) {
+      _metrics = _metricsOf(widget.inset, widget.coverSize);
+    }
     final moved =
         oldWidget.active != widget.active ||
         oldWidget.recents?.id != widget.recents?.id ||
@@ -313,15 +327,29 @@ class _EmojiStripTabsState extends State<EmojiStripTabs>
     final colorDuration = _still
         ? Duration.zero
         : PanelStripMetrics.slideDuration;
-    Widget tab(EmojiFooterIcon icon) => _Tab(
-      icon: icon,
-      selected: icon.id == widget.active,
-      tokens: tokens,
-      assets: widget.assets,
-      metrics: _metrics,
-      pressRadius: widget.pillRadius,
-      duration: colorDuration,
-      onTap: () => widget.onChoose(icon.id),
+    Widget scaled(Widget child) => switch (widget.scale) {
+      final scale? => ValueListenableBuilder(
+        valueListenable: scale,
+        child: child,
+        builder: (context, scale, child) => Transform.scale(
+          scale: scale,
+          transformHitTests: false,
+          child: child,
+        ),
+      ),
+      null => child,
+    };
+    Widget tab(EmojiFooterIcon icon) => scaled(
+      _Tab(
+        icon: icon,
+        selected: icon.id == widget.active,
+        tokens: tokens,
+        assets: widget.assets,
+        metrics: _metrics,
+        pressRadius: widget.pillRadius,
+        duration: colorDuration,
+        onTap: () => widget.onChoose(icon.id),
+      ),
     );
 
     return SingleChildScrollView(
