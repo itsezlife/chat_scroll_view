@@ -6,6 +6,22 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (photo editor)
+
+- Photos are edited where they are picked: in the Gallery's viewer, the
+  camera's viewer and the confirm box, through the `AttachEditor` a host
+  passes to `AttachSheet.show` or `ConfirmBoxController`. The grid, the
+  selected preview, the viewer and the box show the edited photo, and the
+  edited photo is what is sent.
+- Send and close wait for an edit still being finished; a send whose edit
+  failed does not go.
+- `AttachEditFiles`, `AttachDraftSession`, `AttachEditResults`,
+  `AttachEditOp`; `AttachPreparation.withPreparer(edits:)` and
+  `AttachPreparation.fileNameOf`.
+- `AttachInteraction.editNotOpened` (a new case for exhaustive switches).
+- The captures of a restored draft are listed ahead of the library.
+
+
 - The attach sheet's route opts out of the chrome sheet's default pull
   (`draggable: false`): the sheet's own drag moves it, and no second owner
   translates it under the same finger.

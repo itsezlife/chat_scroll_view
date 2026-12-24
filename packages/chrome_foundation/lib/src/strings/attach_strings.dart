@@ -9,6 +9,7 @@ final class AttachStrings {
   const AttachStrings({
     required this.discardSelectionTitle,
     required this.libraryHighQuality,
+    required this.libraryEdited,
     required this.discardSelectionMessage,
     required this.discardSelectionConfirm,
     required this.discardSelectionKeep,
@@ -112,6 +113,9 @@ final class AttachStrings {
 
   /// The mark on a checked photo sent in high quality ("HD").
   final String libraryHighQuality;
+
+  /// What a screen reader adds to a photo the user edited.
+  final String libraryEdited;
 
   /// The line under it ("Do you want to close the attach menu?").
   final String discardSelectionMessage;

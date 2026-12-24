@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_log.dart';
 import 'package:attach_sheet/src/debug/attach_send_op.dart';
+import 'package:attach_sheet/src/edit/attach_editor.dart';
 import 'package:attach_sheet/src/header/attach_selection_header.dart';
 import 'package:attach_sheet/src/host/attach_caption_dock.dart';
 import 'package:attach_sheet/src/host/attach_sheet_host.dart';
@@ -13,9 +14,9 @@ import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/attach_sheet_policy.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide RichText;
-import 'package:meta/meta.dart';
 
 /// The state behind the **attach panel**: the caption, the send options, the
 /// menus' entries, and the send itself.
@@ -37,6 +38,7 @@ final class AttachSendController {
     RichText initialCaption = RichText.empty,
     SendOptions initialOptions = const SendOptions(),
     this.store,
+    this.editor,
     AttachCapabilities? capabilities,
   }) : options = ValueNotifier(initialOptions),
        capabilities = switch (capabilities) {
@@ -54,6 +56,7 @@ final class AttachSendController {
     );
     caption.restore(initialCaption);
     selection.caption = caption.richText;
+    editor?.onRefused ??= refused;
     caption.focusNode.addListener(_captionFocus);
     caption.text.addListener(_captionChanged);
     selection.captionChanges.addListener(_sharedCaptionChanged);
@@ -80,6 +83,9 @@ final class AttachSendController {
 
   /// Where the options are remembered; null for nowhere.
   final SendOptionStore? store;
+
+  /// The open's photo editor, the host's to dispose; null for none.
+  final AttachEditor? editor;
 
   /// The chat's rights over this open, when the host gave them: they narrow
   /// the selection's limits live, and the pages read them to draw a denied
@@ -220,6 +226,10 @@ final class AttachSendController {
 
   bool _$disposed = false;
 
+  /// Whether a send waits for the last edit to be finished.
+  ValueListenable<bool> get isWaiting => _waiting;
+  final ValueNotifier<bool> _waiting = ValueNotifier(false);
+
   /// The caption's limit in code points.
   int get captionLimit => selection.limits.captionLength;
 
@@ -288,12 +298,28 @@ final class AttachSendController {
   /// ([AttachInteraction.oneSendRefused]). Nothing selected and no caption
   /// is no send: nothing happens (a viewer whose shown item was refused has
   /// already reported it), and the sheet never closes on an empty request.
-  /// Returns whether it was sent.
+  ///
+  /// While an accepted edit is still becoming a file the press is held and
+  /// goes on by itself once it has ([isWaiting]); a second press meanwhile is
+  /// ignored. An edit that could not be made ends the wait without a send.
+  /// Returns whether it was sent now.
   bool send([SendOptions Function(SendOptions options)? change]) {
     // One send per open: a second press (a spammed Send, the send menu
     // after Send) is ignored.
     if (_$disposed) return false;
     if (this.sent != null) return _pressed('alreadySent');
+    if (_waiting.value) return _pressed('waiting');
+    if (editor case final editor? when editor.isBusy) {
+      _waiting.value = true;
+      unawaited(
+        editor.settled.then((finished) {
+          if (_$disposed) return;
+          _waiting.value = false;
+          if (finished) send(change);
+        }),
+      );
+      return _pressed('waiting');
+    }
     final over = caption.length - captionLimit;
     if (over > 0) {
       _refuse();
@@ -450,6 +476,7 @@ final class AttachSendController {
     caption.focusNode.dispose();
     _captionText?.dispose();
     options.dispose();
+    _waiting.dispose();
     refusals.dispose();
   }
 }

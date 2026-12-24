@@ -219,6 +219,7 @@ abstract final class ChromeStringsPresets {
     attach: AttachStrings(
       discardSelectionTitle: 'Discard selection?',
       libraryHighQuality: 'HD',
+      libraryEdited: 'edited',
       discardSelectionMessage: 'Do you want to close the attach menu?',
       discardSelectionConfirm: 'Discard',
       discardSelectionKeep: 'Cancel',
@@ -783,6 +784,7 @@ abstract final class ChromeStringsPresets {
     attach: AttachStrings(
       discardSelectionTitle: 'Отменить выбор?',
       libraryHighQuality: 'HD',
+      libraryEdited: 'изменено',
       discardSelectionMessage: 'Закрыть меню вложений?',
       discardSelectionConfirm: 'Отменить',
       discardSelectionKeep: 'Назад',

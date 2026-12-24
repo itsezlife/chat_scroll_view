@@ -6,6 +6,12 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (photo editor)
+
+- `AttachStrings.libraryEdited` (required): what a screen reader adds to an
+  edited photo.
+
+
 ### Changed (archive pull)
 
 - `ChatListTokens.fromPalette`: `archivePull` is opaque, the idle icon

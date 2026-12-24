@@ -2,8 +2,9 @@ import 'dart:async';
 import 'dart:io';
 import 'dart:math' as math;
 
-import 'package:attach_model/attach_model.dart';
+import 'package:attach_model/attach_model.dart' hide EditFiles;
 import 'package:attach_sheet/src/debug/attach_send_op.dart';
+import 'package:attach_sheet/src/edit/attach_edit_results.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
 import 'package:content_model/content_model.dart'
     show ChatCorrelation, ChatDiagnostics, ChatEventCategory, ChatEventLevel;
@@ -16,8 +17,11 @@ import 'package:mpx_core/mpx_core.dart'
         PreparationFailed,
         PreparationInput,
         PreparationIntent,
-        PreparedMedia;
+        PreparedMedia,
+        RecipeAssetId;
+import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_library/mpx_library.dart';
+import 'package:mpx_ui/mpx_ui.dart' show EditedKeys;
 
 /// Prepares one source file for an intent; [AttachPreparation.withPreparer]
 /// runs `mpx_capture`'s `MediaPreparer`.
@@ -58,6 +62,8 @@ final class AttachPreparation {
     this.library,
     this.items,
     this.capturedFile,
+    this.editedFile,
+    this.prepareRendered,
     this.outputDirectory,
     this.concurrency = 10,
   });
@@ -65,32 +71,49 @@ final class AttachPreparation {
   /// A preparation over [preparer] under [policy]. With [thumbnailFile] a
   /// thumbnail the preparer makes is written beside the output too
   /// (`PreparedMedia.thumbnailPath`), for a journal that keeps the prepared
-  /// item past a restart (a publish job's).
+  /// item past a restart (a publish job's). [edits] holds the files of the
+  /// edited photos.
   factory AttachPreparation.withPreparer(
     MediaPreparer preparer,
     PreparationPolicy policy, {
     MediaLibrary? library,
     IntakeItems? items,
     CaptureCache? captures,
+    EditFiles? edits,
     int concurrency = 10,
     bool thumbnailFile = false,
-  }) => AttachPreparation(
-    prepare: (input, intent) => preparer
-        .prepare(input, intent, policy, thumbnailFile: thumbnailFile)
-        .result,
-    library: library,
-    items: items,
-    capturedFile: switch (captures) {
-      final cache? => (key) async {
-        final lease = await cache.store.leaseFile(CaptureCache.cacheKeyOf(key));
-        if (lease == null) return null;
-        return (path: lease.path, release: () async => lease.release());
+  }) {
+    final rendered = PreparationPolicy(
+      stills: _keepsRendered,
+      thumbnail: policy.thumbnail,
+      video: policy.video,
+      concurrency: policy.concurrency,
+      videoConcurrency: policy.videoConcurrency,
+    );
+    return AttachPreparation(
+      prepare: (input, intent) => preparer
+          .prepare(input, intent, policy, thumbnailFile: thumbnailFile)
+          .result,
+      library: library,
+      items: items,
+      capturedFile: switch (captures) {
+        final cache? => (key) async {
+          final lease = await cache.store.leaseFile(
+            CaptureCache.cacheKeyOf(key),
+          );
+          if (lease == null) return null;
+          return (path: lease.path, release: () async => lease.release());
+        },
+        null => null,
       },
-      null => null,
-    },
-    outputDirectory: preparer.outputDirectory,
-    concurrency: concurrency,
-  );
+      editedFile: edits?.pathOf,
+      prepareRendered: (input, intent) => preparer
+          .prepare(input, intent, rendered, thumbnailFile: thumbnailFile)
+          .result,
+      outputDirectory: preparer.outputDirectory,
+      concurrency: concurrency,
+    );
+  }
 
   /// Prepares one file.
   final PrepareFile prepare;
@@ -104,6 +127,15 @@ final class AttachPreparation {
   /// The files of captures, by their local key; null leaves captures out.
   final CapturedFileOf? capturedFile;
 
+  /// The path of an edited photo's rendered file; null leaves edited photos
+  /// out.
+  final String? Function(RecipeAssetId file)? editedFile;
+
+  /// Prepares an edited photo's rendered file, which the editor already made
+  /// at the size and quality to send: a second encoding would only cost
+  /// detail. [prepare] when null.
+  final PrepareFile? prepareRendered;
+
   /// Where an output that is a leased input is copied to outlive its
   /// lease: the preparer's output directory, whose files the host deletes
   /// once uploaded. Null where nothing is written (the web): the output is
@@ -113,12 +145,24 @@ final class AttachPreparation {
   /// How many items are prepared at once.
   final int concurrency;
 
+  // The rule for a photo that is already as it is to be sent: no size, weight
+  // or format of the editor's makes it encode again.
+  static const StillRule _keepsRendered = StillRule.reencodeWhenNeeded(
+    side: 0x7fffffff,
+    quality: 87,
+    heavyQuality: 87,
+    heavyMimeTypes: {},
+    heavyBytes: 0x7fffffff,
+    acceptedMimeTypes: {'image/jpeg', 'image/png', 'image/webp'},
+    maxBytes: 0x7fffffff,
+  );
+
   int _kept = 0;
 
   /// The intent of [item] under [options].
   static PreparationIntent intentOf(AttachItem item, SendOptions options) {
     if (options.asFiles) return const PreparationIntent.file();
-    return switch (item.kind) {
+    return switch (item.effectiveKind) {
       AttachKind.photo => PreparationIntent.photo(
         highQuality: options.highQuality,
       ),
@@ -126,6 +170,18 @@ final class AttachPreparation {
       AttachKind.animation => const PreparationIntent.video(),
       AttachKind.audio || AttachKind.file => const PreparationIntent.file(),
     };
+  }
+
+  /// The file name [item] is sent under, null when it has none: the source's,
+  /// and for an edited photo with the ending of its rendered file (an edited
+  /// HEIC goes as a JPEG).
+  static String? fileNameOf(AttachItem item) {
+    final name = item.facts.name;
+    final file = AttachEditResults.fileOf(item.derived?.localKey)?.value;
+    if (name == null || file == null || !file.contains('.')) return name;
+    final dot = name.lastIndexOf('.');
+    final stem = dot > 0 ? name.substring(0, dot) : name;
+    return '$stem${file.substring(file.lastIndexOf('.'))}';
   }
 
   /// Prepares every item of [request], reporting the share done to
@@ -179,7 +235,13 @@ final class AttachPreparation {
   /// for a blob [items] does not hold). [prepareInput] reads it; a publish
   /// job keeps it in its journal and prepares it later, through
   /// [AttachMediaPreparation].
+  ///
+  /// An edited photo is prepared from its rendered file, named by the derived
+  /// output's key, never from its source.
   PreparationInput? inputOf(AttachItem item) {
+    if (item.derived?.localKey case final rendered?) {
+      return PreparationInput(rendered);
+    }
     final facts = item.facts;
     return switch (item.source) {
       AttachSource$Library(:final assetId) => PreparationInput(
@@ -240,6 +302,9 @@ final class AttachPreparation {
   ) async {
     final key = MediaKey.tryParse(input.path);
     if (key != null) {
+      if (EditedKeys.read(key) case final file?) {
+        return _prepareEdited(file, intent);
+      }
       if (LibraryKeys.read(key) case LibraryKeyTarget(
         :final asset,
         isThumbnail: false,
@@ -275,6 +340,20 @@ final class AttachPreparation {
       },
       fields: () => {'source': source, 'result': result},
     );
+  }
+
+  Future<PreparedMedia> _prepareEdited(
+    RecipeAssetId file,
+    PreparationIntent intent,
+  ) {
+    final path = editedFile?.call(file);
+    if (path == null || !File(path).existsSync()) {
+      _resolved('edited', 'missing');
+      // Never the original in its place: the user sent the edited one.
+      throw const PreparationFailed('sourceLost', cause: _SourceUnread());
+    }
+    _resolved('edited', 'asIs');
+    return (prepareRendered ?? prepare)(PreparationInput(path), intent);
   }
 
   Future<PreparedMedia> _prepareLibrary(

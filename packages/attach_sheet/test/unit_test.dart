@@ -10,6 +10,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'box/attach_surface_keyboard_test.dart' as attach_surface_keyboard_test;
 import 'box/confirm_box_test.dart' as confirm_box_test;
+import 'edit/attach_draft_session_test.dart' as attach_draft_session_test;
+import 'edit/attach_edit_files_test.dart' as attach_edit_files_test;
+import 'edit/attach_editor_test.dart' as attach_editor_test;
+import 'edit/attach_sheet_edit_test.dart' as attach_sheet_edit_test;
 import 'files/files_page_test.dart' as files_page_test;
 import 'gallery/gallery_captures_test.dart' as gallery_captures_test;
 import 'gallery/gallery_page_test.dart' as gallery_page_test;
@@ -43,6 +47,10 @@ void main() {
     attach_surface_keyboard_test.main,
   );
   group('box/confirm_box_test.dart', confirm_box_test.main);
+  group('edit/attach_draft_session_test.dart', attach_draft_session_test.main);
+  group('edit/attach_edit_files_test.dart', attach_edit_files_test.main);
+  group('edit/attach_editor_test.dart', attach_editor_test.main);
+  group('edit/attach_sheet_edit_test.dart', attach_sheet_edit_test.main);
   group('files/files_page_test.dart', files_page_test.main);
   group('gallery/gallery_captures_test.dart', gallery_captures_test.main);
   group('gallery/gallery_page_test.dart', gallery_page_test.main);

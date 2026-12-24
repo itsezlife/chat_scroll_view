@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
@@ -11,12 +12,20 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart'
     show
+        AssetCacheProvider,
+        AssetCacheScope,
+        AssetView,
+        PlaybackClock,
         PreparationIntent,
         PreparationIntent$Photo,
         PreparedKind,
         PreparedMedia;
+import 'package:mpx_core/testing.dart'
+    show FakeAssetProducer, ManualPlaybackTickSource;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
+
+import '../edit/attach_edit_driver.dart';
 
 IntakeFile _photo(String name) => IntakeFile(
   source: IntakeSource.path('/p/$name'),
@@ -59,6 +68,10 @@ final class _Rig {
     content.RichText caption = content.RichText.empty,
     GroupPreviewBuilder? groupPreview,
     AttachPreparation? preparation,
+    AttachSelection? selection,
+    AttachEditor? editor,
+    AttachSheetHost host = const AttachSheetHost(),
+    Widget Function(Widget app)? wrap,
   }) async {
     tester.view
       ..physicalSize = const Size(1200, 1600)
@@ -66,7 +79,10 @@ final class _Rig {
     addTearDown(tester.view.reset);
     final box = ConfirmBoxController(
       policy: policy,
-      selection: AttachSelection(policy: attachPolicy, limits: limits),
+      selection:
+          selection ?? AttachSelection(policy: attachPolicy, limits: limits),
+      editor: editor,
+      host: host,
       intake: intake ?? FakeFileIntake(),
       store: store,
       preparation: preparation,
@@ -80,7 +96,7 @@ final class _Rig {
           palette: const ChromePalette.light(),
           child: ChromeStringsScope(
             strings: ChromeStringsPresets.english,
-            child: child!,
+            child: wrap == null ? child! : wrap(child!),
           ),
         ),
         home: Builder(
@@ -490,4 +506,107 @@ void main() {
     expect(outcome.prepared, hasLength(12));
     expect(outcome.prepared.values.first.path, '/out/0.jpg');
   });
+
+  group('editing', () {
+    Future<(AttachEditDriver, AttachEditor, _Rig, _Refusals)> openWith(
+      WidgetTester tester,
+    ) async {
+      final d = await AttachEditDriver.create(tester);
+      final editor = d.editor();
+      final host = _Refusals();
+      final clock = PlaybackClock(ticks: ManualPlaybackTickSource());
+      final scope = AssetCacheScope(
+        producer: FakeAssetProducer(),
+        clock: clock,
+      );
+      addTearDown(() {
+        scope.dispose();
+        clock.dispose();
+      });
+      final rig = await _Rig.open(
+        tester,
+        selection: d.selection,
+        editor: editor,
+        host: host,
+        wrap: (app) => AssetCacheProvider(scope: scope, child: app),
+        files: [
+          IntakeFile(
+            source: IntakeSource.path(d.picture),
+            name: 'original.png',
+            size: 900,
+            mimeType: 'image/png',
+          ),
+          _doc('a.pdf'),
+        ],
+      );
+      return (d, editor, rig, host);
+    }
+
+    Finder edit(AttachItem item) =>
+        find.byKey(ValueKey('confirm-box-edit-${item.id}'));
+
+    testWidgets('a photo has the entry and a document has none; a burst opens '
+        'one editor; what comes back is drawn and sent', (tester) async {
+      final (d, editor, rig, _) = await openWith(tester);
+      final photo = d.selection.items.first;
+      expect(edit(d.selection.items.last), findsNothing);
+      expect(find.byKey(const ValueKey('confirm-box-edited')), findsNothing);
+      expectChromeText(tester);
+
+      await tester.tap(edit(photo));
+      await tester.tap(edit(photo), warnIfMissed: false);
+      await d.editInRoute(editor);
+
+      final edited = d.selection.items.first;
+      expect(edited.isEdited, isTrue);
+      expect(find.byKey(const ValueKey('confirm-box-edited')), findsOneWidget);
+      expect(
+        tester.widget<AssetView>(find.byType(AssetView)).content.encoded,
+        edited.derived!.thumbnailKey,
+      );
+
+      rig.box.panel.send();
+      await tester.pumpAndSettle();
+      final sent = rig.outcome! as AttachOutcome$Send;
+      expect(sent.request.items.first, edited);
+    });
+
+    testWidgets('as files there is no entry; the edit of a deleted photo goes '
+        'with it', (tester) async {
+      final (d, editor, rig, _) = await openWith(tester);
+      final photo = d.selection.items.first;
+      await tester.tap(edit(photo));
+      await d.editInRoute(editor);
+      expect(d.names, isNotEmpty);
+
+      rig.box.panel.options.value = const SendOptions(asFiles: true);
+      await tester.pumpAndSettle();
+      expect(edit(photo), findsNothing);
+      expect(rig.box.canEdit(photo), isFalse);
+
+      rig.box.remove(photo.id);
+      expect(editor.edited(photo).isEdited, isFalse);
+      await d.until(() => d.names.isEmpty);
+    });
+
+    testWidgets('a photo whose file is gone is told over the box', (
+      tester,
+    ) async {
+      final (d, _, _, host) = await openWith(tester);
+      File(d.picture).deleteSync();
+      await tester.tap(edit(d.selection.items.first));
+      await d.until(() => host.interactions.isNotEmpty);
+      expect(host.interactions, [const AttachInteraction.editNotOpened()]);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+    });
+  });
+}
+
+final class _Refusals extends AttachSheetHost {
+  final List<AttachInteraction> interactions = [];
+
+  @override
+  void interaction(AttachInteraction interaction) =>
+      interactions.add(interaction);
 }

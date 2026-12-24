@@ -34,6 +34,25 @@ sealed class AttachInteraction {
   /// The camera took no video, for [reason].
   const factory AttachInteraction.videoRefused(AttachVideoRefusal reason) =
       AttachInteraction$VideoRefused;
+
+  /// A photo of the confirm box could not be opened in the editor.
+  const factory AttachInteraction.editNotOpened() =
+      AttachInteraction$EditNotOpened;
+}
+
+/// [AttachInteraction.editNotOpened].
+final class AttachInteraction$EditNotOpened extends AttachInteraction {
+  /// A photo that could not be opened.
+  const AttachInteraction$EditNotOpened() : super._();
+
+  @override
+  bool operator ==(Object other) => other is AttachInteraction$EditNotOpened;
+
+  @override
+  int get hashCode => (AttachInteraction$EditNotOpened).hashCode;
+
+  @override
+  String toString() => 'AttachInteraction.editNotOpened()';
 }
 
 /// [AttachInteraction.oneSendRefused].

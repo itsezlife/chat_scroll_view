@@ -1,15 +1,18 @@
 import 'dart:async';
 
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/src/edit/attach_editor.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
 import 'package:attach_sheet/src/host/attach_sheet_host.dart';
 import 'package:attach_sheet/src/limits/attach_capabilities.dart';
+import 'package:attach_sheet/src/panel/attach_interaction.dart';
 import 'package:attach_sheet/src/panel/attach_send_controller.dart';
 import 'package:attach_sheet/src/policy/attach_sheet_policy.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
 import 'package:attach_sheet/src/prepare/attach_preparation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:mpx_library/mpx_library.dart';
 
 /// The state of one **confirm box**: the open's selection, the panel
@@ -32,6 +35,7 @@ final class ConfirmBoxController {
     bool? asFiles,
     IntakeItems? items,
     AttachCapabilities? capabilities,
+    AttachEditor? editor,
   }) : items = items ?? IntakeItems(),
        style =
            policy.confirmBox ?? const AttachSheetPolicy.desktop().confirmBox! {
@@ -43,6 +47,7 @@ final class ConfirmBoxController {
       initialOptions: SendOptions(asFiles: asFiles ?? false),
       onSend: (request) => _$onSend?.call(request),
       capabilities: capabilities,
+      editor: editor,
     );
     _$initial = panel.options.value;
     if (store case final store?) {
@@ -134,6 +139,31 @@ final class ConfirmBoxController {
     },
   );
 
+  /// Whether the box offers to edit [item]: a photo of the box, with the
+  /// host's editor, going as a photo.
+  bool canEdit(AttachItem item) =>
+      preparing.value == null &&
+      !panel.options.value.asFiles &&
+      (panel.editor?.canOpen(item) ?? false);
+
+  /// Opens [item] in the editor over [context]; one at a time. A photo that
+  /// cannot be opened is raised to the host.
+  Future<void> edit(BuildContext context, AttachItem item) async {
+    if (!canEdit(item)) return;
+    final opened = await panel.editor?.open(context, item) ?? true;
+    if (!opened) host.interaction(const AttachInteraction.editNotOpened());
+  }
+
+  /// Takes the item [id] out of the box, and its edit with it.
+  void remove(AttachItemId id) {
+    for (final item in selection.items) {
+      if (item.id != id) continue;
+      selection.remove(id);
+      panel.editor?.drop(item);
+      return;
+    }
+  }
+
   /// Opens the file dialog and adds what comes back.
   Future<void> pickAndAdd() async => addFiles(
     await intake.pickFiles(multiple: !selection.limits.singleSelect),
@@ -147,12 +177,19 @@ final class ConfirmBoxController {
   Future<void> replace(AttachItemId id) async {
     final picked = await intake.pickFiles(multiple: false);
     if (picked.isEmpty) return;
-    final next = items.itemOf(picked.first, asMedia: true);
+    final file = items.itemOf(picked.first, asMedia: true);
+    // The same file again keeps its edit.
+    final next = panel.editor?.edited(file) ?? file;
+    final replaced = [
+      for (final item in selection.items)
+        if (item.id == id && item.id != next.id) item,
+    ];
     selection.restore(
       AttachSelectionSnapshot([
         for (final item in selection.items) item.id == id ? next : item,
       ]),
     );
+    if (panel.editor case final editor?) replaced.forEach(editor.drop);
   }
 
   /// Ticks or clears "Group items"; nothing where the rights forbid it.

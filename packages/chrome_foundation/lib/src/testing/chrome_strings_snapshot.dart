@@ -203,6 +203,7 @@ abstract final class ChromeStringsSnapshot {
       'bulletin.dismissAction': bulletin.dismissAction,
       'attach.discardSelectionTitle': attach.discardSelectionTitle,
       'attach.libraryHighQuality': attach.libraryHighQuality,
+      'attach.libraryEdited': attach.libraryEdited,
       'attach.discardSelectionMessage': attach.discardSelectionMessage,
       'attach.discardSelectionConfirm': attach.discardSelectionConfirm,
       'attach.discardSelectionKeep': attach.discardSelectionKeep,

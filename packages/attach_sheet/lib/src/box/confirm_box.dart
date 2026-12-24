@@ -11,6 +11,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/services.dart';
+import 'package:mpx_core/mpx_core.dart';
 
 /// Draws a send group's media in the box: the host's album layout (the
 /// chat's message mosaic) for [items] laid out [width] wide.
@@ -210,15 +211,17 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
     final items = _box.selection.items;
     final n = items.length;
     final asFiles = _box.panel.options.value.asFiles;
-    final allMedia = !asFiles && items.every((i) => i.kind.isMedia);
+    final allMedia = !asFiles && items.every((i) => i.effectiveKind.isMedia);
     final allPhotos =
-        !asFiles && items.every((i) => i.kind == AttachKind.photo);
+        !asFiles && items.every((i) => i.effectiveKind == AttachKind.photo);
     final allVideos =
-        !asFiles && items.every((i) => i.kind == AttachKind.video);
+        !asFiles && items.every((i) => i.effectiveKind == AttachKind.video);
     switch (_style.titles) {
       case ConfirmBoxTitles.selected:
         if (n == 1) {
-          return switch (asFiles ? AttachKind.file : items.single.kind) {
+          return switch (asFiles
+              ? AttachKind.file
+              : items.single.effectiveKind) {
             AttachKind.photo => strings.sendPhoto,
             AttachKind.video || AttachKind.animation => strings.sendVideo,
             AttachKind.audio || AttachKind.file => strings.sendFile,
@@ -226,7 +229,9 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
         }
         return allMedia ? strings.photosSelected(n) : strings.filesSelected(n);
       case ConfirmBoxTitles.sendCount:
-        if (n == 1 && !asFiles && items.single.kind == AttachKind.animation) {
+        if (n == 1 &&
+            !asFiles &&
+            items.single.effectiveKind == AttachKind.animation) {
           return strings.sendGif;
         }
         if (n == 1) {
@@ -624,6 +629,9 @@ Widget _thumb(
   ItemThumbnailBuilder? builder,
   AttachItem item,
 ) {
+  if (_editedOf(item) case final picture?) {
+    return _EditedThumb(picture: picture);
+  }
   if (builder != null) return builder(context, item);
   final palette = ChromeThemeScope.paletteOf(context);
   return ColoredBox(
@@ -635,6 +643,83 @@ Widget _thumb(
         AttachKind.audio => Icons.music_note_outlined,
         AttachKind.file => Icons.insert_drive_file_outlined,
       }, color: palette.iconIdle),
+    ),
+  );
+}
+
+MediaDescriptor? _editedOf(AttachItem item) =>
+    switch (item.derived?.thumbnailKey) {
+      final text? => switch (MediaKey.tryParse(text)) {
+        final key? => MediaDescriptor(
+          key: key,
+          kind: MediaKind.still,
+          dimensions: switch (item.effectiveDimensions) {
+            final d? => MediaDimensions(d.width, d.height),
+            null => null,
+          },
+        ),
+        null => null,
+      },
+      null => null,
+    };
+
+/// An edited photo as it will be sent, with the mark of an edit: the box
+/// draws it itself, since the host's picture is the source's.
+class _EditedThumb extends StatefulWidget {
+  const _EditedThumb({required this.picture});
+
+  final MediaDescriptor picture;
+
+  @override
+  State<_EditedThumb> createState() => _EditedThumbState();
+}
+
+class _EditedThumbState extends State<_EditedThumb> {
+  void _tell() => AssetCacheProvider.of(context).know(widget.picture);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _tell();
+  }
+
+  @override
+  void didUpdateWidget(_EditedThumb oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.picture != widget.picture) _tell();
+  }
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    label: ChromeStringsScope.attachOf(context).libraryEdited,
+    child: ColoredBox(
+      color: ChromeThemeScope.paletteOf(context).surfaceDim,
+      child: LayoutBuilder(
+        builder: (context, constraints) => Stack(
+          fit: StackFit.expand,
+          children: [
+            AssetView(
+              content: widget.picture.key,
+              preset: AssetPresets.media(
+                size: constraints.biggest,
+                devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
+                profile: const AssetProfile(fit: AssetFit.cover),
+              ),
+            ),
+            const PositionedDirectional(
+              start: 6,
+              bottom: 6,
+              child: Icon(
+                Icons.edit_outlined,
+                key: ValueKey('confirm-box-edited'),
+                size: 14,
+                color: Color(0xFFFFFFFF),
+                shadows: [Shadow(blurRadius: 4)],
+              ),
+            ),
+          ],
+        ),
+      ),
     ),
   );
 }
@@ -774,8 +859,7 @@ class _StripState extends State<_Strip> {
   }
 }
 
-/// A preview with its actions: the family's pill (delete; the editor is not
-/// in v1) and, on desktop, a right-click menu.
+/// A preview with its actions: the family's pill (edit, delete) and, on desktop, a right-click menu.
 class _ItemFrame extends StatefulWidget {
   const _ItemFrame({
     required this.box,
@@ -796,7 +880,9 @@ class _ItemFrameState extends State<_ItemFrame> {
 
   ConfirmBoxController get _box => widget.box;
 
-  void _delete() => _box.selection.remove(widget.item.id);
+  void _delete() => _box.remove(widget.item.id);
+
+  void _edit() => unawaited(_box.edit(context, widget.item));
 
   void _menu(Offset at) {
     final strings = ChromeStringsScope.attachOf(context);
@@ -806,6 +892,12 @@ class _ItemFrameState extends State<_ItemFrame> {
         context,
         anchor: at & const Size(1, 1),
         entries: [
+          if (_box.canEdit(item))
+            AttachMenuEntry(
+              id: 'item-edit',
+              label: strings.editItem,
+              onSelected: (_) async => _edit(),
+            ),
           AttachMenuEntry(
             id: 'item-delete',
             label: strings.deleteItem,
@@ -845,6 +937,7 @@ class _ItemFrameState extends State<_ItemFrame> {
   @override
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
+    final strings = ChromeStringsScope.attachOf(context);
     final style = _box.style;
     final pill = switch (style.itemActions) {
       ConfirmBoxItemActions.pillAndMenu => true,
@@ -874,6 +967,13 @@ class _ItemFrameState extends State<_ItemFrame> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
+                        if (_box.canEdit(widget.item))
+                          _PillButton(
+                            key: ValueKey('confirm-box-edit-${widget.item.id}'),
+                            icon: Icons.edit_outlined,
+                            label: strings.editItem,
+                            onTap: _edit,
+                          ),
                         if (style.itemActions ==
                                 ConfirmBoxItemActions.hoverPill &&
                             widget.item.kind.isMedia)
@@ -882,6 +982,9 @@ class _ItemFrameState extends State<_ItemFrame> {
                               'confirm-box-spoiler-${widget.item.id}',
                             ),
                             icon: Icons.blur_on,
+                            label: widget.item.spoiler
+                                ? strings.disableSpoiler
+                                : strings.enableSpoiler,
                             onTap: () => _box.selection.update(
                               widget.item.id,
                               (i) => i.copyWith(spoiler: !i.spoiler),
@@ -890,6 +993,7 @@ class _ItemFrameState extends State<_ItemFrame> {
                         _PillButton(
                           key: ValueKey('confirm-box-delete-${widget.item.id}'),
                           icon: Icons.delete_outline,
+                          label: strings.deleteItem,
                           onTap: _delete,
                         ),
                       ],
@@ -905,19 +1009,30 @@ class _ItemFrameState extends State<_ItemFrame> {
 }
 
 class _PillButton extends StatelessWidget {
-  const _PillButton({required this.icon, required this.onTap, super.key});
+  const _PillButton({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+    super.key,
+  });
 
   final IconData icon;
+  final String label;
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => GestureDetector(
-    behavior: HitTestBehavior.opaque,
-    onTap: onTap,
-    child: SizedBox(
-      width: 24,
-      height: 26,
-      child: Icon(icon, size: 16, color: const Color(0xFFFFFFFF)),
+  Widget build(BuildContext context) => Semantics(
+    button: true,
+    label: label,
+    child: ChromeInk(
+      color: const Color(0x40FFFFFF),
+      circleRadius: 12,
+      onTap: onTap,
+      child: SizedBox(
+        width: 24,
+        height: 26,
+        child: Icon(icon, size: 16, color: const Color(0xFFFFFFFF)),
+      ),
     ),
   );
 }

@@ -202,6 +202,7 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
   attach: AttachStrings(
     discardSelectionTitle: 'Отменить выбор?',
     libraryHighQuality: 'HD',
+    libraryEdited: 'изменено',
     discardSelectionMessage: 'Закрыть меню вложений?',
     discardSelectionConfirm: 'Отменить',
     discardSelectionKeep: 'Назад',
