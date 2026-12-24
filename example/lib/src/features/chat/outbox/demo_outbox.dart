@@ -2140,6 +2140,9 @@ final class _ActionSender implements ChatActionSender {
         server.markReadByUser(chatId, upTo);
         return const ChatActionAnswer.applied();
       case ChatAction$State() ||
+          ChatAction$Reactions() ||
+          ChatAction$ReadReactions() ||
+          ChatAction$ReadAllReactions() ||
           ChatAction$MarkUnread() ||
           ChatAction$Mute() ||
           ChatAction$PinChat() ||

@@ -123,6 +123,7 @@ final class ChatDenialStrings {
     DenialReason$NoWriteAccess(access: WriteAccess$RequestToJoin()) =>
       requestToJoin,
     DenialReason$NoWriteAccess() ||
+    DenialReason$Reaction() ||
     DenialReason$Other() => unavailable(subject(action)),
     DenialReason$Everyone() => everyone(subject(action)),
     DenialReason$Restricted(:final until?) => restrictedUntil(
@@ -159,6 +160,7 @@ String _englishSubject(CapabilityAction action) => switch (action) {
   CapabilityAction.copy => 'copying',
   CapabilityAction.forward => 'forwarding',
   CapabilityAction.save => 'saving',
+  CapabilityAction.react => 'reacting',
 };
 
 String _capitalised(String text) =>
@@ -208,6 +210,7 @@ String _russianSubject(CapabilityAction action) => switch (action) {
   CapabilityAction.copy => 'копирование',
   CapabilityAction.forward => 'пересылку',
   CapabilityAction.save => 'сохранение',
+  CapabilityAction.react => 'реакции',
 };
 
 String _russianEveryone(String subject) =>
