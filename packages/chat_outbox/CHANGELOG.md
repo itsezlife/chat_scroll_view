@@ -18,6 +18,9 @@ this package is pre-1.0.
   union of their messages (`ActionCoalescing.union`,
   `ChatActionPolicy.replacing`); `readAllReactions` drops them. A record of
   either is version 5 (`PendingActionRecordCodec.reactionsReadVersion`).
+- `ChatActions.reactionReadsOf(chatId)`: the reads of a chat's reactions not
+  confirmed yet (`PendingReactionReads`), of every call; `pendingOf` answers
+  the newest alone.
 
 ### Added (a folder's pinned order)
 

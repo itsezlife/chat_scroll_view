@@ -18,6 +18,9 @@ package is pre-1.0.
     with a fake and a contract.
   - `SemanticKind.reaction`: the reactions' own recents list. **Breaking**
     for an exhaustive switch over `SemanticKind`.
+- `ChatListPatch`: a `readInbox` no longer clears
+  `ChatSummary.unreadReactions`: reactions are read by message, not by the
+  read mark.
 - `CachedMessage.reactions` and `withReactions`. A put or a write replaces
   the row whole, reactions included, so an adapter's rows carry them.
 - `SyncUpdate.messageReactions`: applied to the row held, in the

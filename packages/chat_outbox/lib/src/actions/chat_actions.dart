@@ -289,6 +289,25 @@ final class ChatActions {
     return highest;
   }
 
+  /// The reads of [chatId]'s reactions not confirmed yet, of every call:
+  /// [pendingOf] answers the newest alone, and one may be out before it.
+  PendingReactionReads reactionReadsOf(ChatId chatId) {
+    final messages = <int>{};
+    var all = false;
+    for (final _Entry(:pending) in _$entries.values) {
+      if (pending.chatId != chatId) continue;
+      switch (pending.action) {
+        case ChatAction$ReadReactions(messages: final read):
+          messages.addAll(read);
+        case ChatAction$ReadAllReactions():
+          all = true;
+        case _:
+          break;
+      }
+    }
+    return PendingReactionReads(messages: messages, all: all);
+  }
+
   // --- Publishing ------------------------------------------------------------
 
   /// Registers the host's [sender] as the publisher of every pending
@@ -637,6 +656,37 @@ final class ChatActions {
         _$random.nextInt(256).toRadixString(16).padLeft(2, '0'),
     ].join(),
   );
+}
+
+/// The reads of one chat's reactions that wait for the server:
+/// `ChatActions.reactionReadsOf`.
+@immutable
+final class PendingReactionReads {
+  /// The reads of [messages], and of [all] of them.
+  const PendingReactionReads({this.messages = const {}, this.all = false});
+
+  /// Nothing on its way.
+  static const PendingReactionReads none = PendingReactionReads();
+
+  /// The server ids of the messages whose reactions were read one by one.
+  final Set<int> messages;
+
+  /// Whether every reaction of the chat was read at once.
+  final bool all;
+
+  @override
+  bool operator ==(Object other) =>
+      other is PendingReactionReads &&
+      other.all == all &&
+      other.messages.length == messages.length &&
+      other.messages.containsAll(messages);
+
+  @override
+  int get hashCode => Object.hash(all, Object.hashAllUnordered(messages));
+
+  @override
+  String toString() =>
+      'PendingReactionReads(${messages.length} messages, all: $all)';
 }
 
 typedef _Key = (ChatId, PendingActionKind, String);

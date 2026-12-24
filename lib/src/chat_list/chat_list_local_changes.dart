@@ -29,7 +29,8 @@ enum ChatListLocalSlot {
 sealed class ChatListLocalChange {
   const ChatListLocalChange._();
 
-  /// Read: nothing unread, no mention, not marked unread.
+  /// Read: nothing unread, no mention, not marked unread. The unread
+  /// reactions stay: they are read apart from the messages.
   const factory ChatListLocalChange.read() = ChatListLocalChange$Read;
 
   /// Read up to [upTo], the message id the chat's read mark names, from
@@ -150,7 +151,6 @@ final class ChatListLocalChange$ReadUpTo extends ChatListLocalChange {
       unreadMentions: summary.unreadMentions < unread
           ? summary.unreadMentions
           : unread,
-      unreadReactions: unread == 0 ? 0 : null,
       markedUnread: false,
       readInboxMaxId: upTo,
     );
@@ -614,7 +614,6 @@ final class ChatListLocalChanges extends ChangeNotifier {
           result = result.copyWith(
             unreadCount: 0,
             unreadMentions: 0,
-            unreadReactions: 0,
             markedUnread: false,
             readInboxMaxId: top > result.readInboxMaxId
                 ? top
