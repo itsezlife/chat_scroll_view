@@ -6,6 +6,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (a kept draft)
+
+- A draft that could not be read is left alone: the open neither writes over it
+  nor drops it.
+- `AttachDraftSession.read` asks `remake` for a photo whose file is gone
+  (`AttachSentEdits.makeOf`) and gives the items whose edit stays lost to
+  `onEditsLost`. With `AttachEditor.lostEdits` the sheet and the box tell it,
+  as `AttachInteraction.editsLost` (breaking for a host that switches over the
+  interactions).
+
 ### Added (a photo with something moving)
 
 - A photo with an animated sticker or emoji over it goes as a short video

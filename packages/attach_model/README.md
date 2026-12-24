@@ -25,11 +25,11 @@ Decisions: [ADR 046](../../docs/adr/046-media-picker.md).
 | `planSend`, `SendPlan`, `PlannedSend`, `SendForm` | `planSend(request, policy, limits)` is pure: a `SendPlan$Ready` of `single(item, caption?)`, `group(items, captionIndex?)` and `text(caption)` sends, or a `SendPlan$Rejected` (`empty`, `captionTooLong`, `timerWithSchedule`, `scheduleNotAllowed`). |
 | `SendOptionVisibility` | Which options a menu or box shows for a selection: send as file, without grouping, high quality, caption above, spoiler, and the confirm box's group / as-documents / remember checkboxes. |
 | `SendOptionStore` | Remembers options between opens over a `KeyValueStore` (namespace `attach_model`), per the policy's `SendOptionPersistence`. |
-| `AttachDraft`, `AttachDraftStore` | An unsent selection with its captions and edits, kept per chat over a `KeyValueStore`. A long recipe goes to a file in the host's `EditFiles`; a result's files are deleted once no draft names them. |
+| `AttachDraft`, `AttachDraftStore` | An unsent selection with its captions and edits, kept per chat over a `KeyValueStore`. A long recipe goes to a file in the host's `DraftFiles`; a result's files are deleted once no draft names them. |
 | `AttachPolicy` (`$Android`, `$IOS`, `$Desktop`, `$Web`) | The rules per platform family; `forPlatform(AttachHostPlatform, isWeb:)` picks one. Not sealed: extend a stock family to change one rule. |
 
-`testing.dart`: `AttachItems` (an item per kind for tests), `FakeEditFiles`,
-and the suites `AttachPolicyContract` and `EditFilesContract` every policy and
+`testing.dart`: `AttachItems` (an item per kind for tests), `FakeDraftFiles`,
+and the suites `AttachPolicyContract` and `DraftFilesContract` every policy and
 every files directory passes.
 
 ## Host contract
@@ -40,7 +40,7 @@ every files directory passes.
 | Policy | `AttachPolicy.forPlatform(platform, isWeb: kIsWeb)`, or a family it extends. |
 | Send | Calls `planSend` with the selection's items, the caption and the options; maps each planned send to a message (ids, reply, upload) and prepares media per the plan's options. The plan never names a message type. |
 | Options | Restores `SendOptions` through a `SendOptionStore` on open and saves them after a send (`remember:` from the box's checkbox). |
-| Drafts | Makes one `AttachDraftStore` over its key-value store and an `EditFiles` directory shared with the editor; writes `selection.draft` as the selection changes, `restoreDraft`s it on reopening, calls `handOver` on a send (the rendered files are then the host's to delete once uploaded) and sweeps the directory at start by `filesOf`. |
+| Drafts | Makes one `AttachDraftStore` over its key-value store and an `DraftFiles` directory shared with the editor; writes `selection.draft` as the selection changes, `restoreDraft`s it on reopening, calls `handOver` on a send (the rendered files are then the host's to delete once uploaded) and sweeps the directory at start by `filesOf`. |
 | Selection | One `AttachSelection(policy:, limits:)` per open; every source of the open (library, camera, files, paste) toggles into it. |
 | Refusals | Turns `AttachToggle.refused(reason)` into its feedback (a bulletin, a haptic). |
 

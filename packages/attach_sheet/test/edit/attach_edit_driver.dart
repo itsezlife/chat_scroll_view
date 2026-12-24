@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:ui' as ui;
 
-import 'package:attach_model/attach_model.dart' hide EditFiles;
+import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -252,6 +252,7 @@ final class AttachEditDriver {
     CapturedFileOf? capturedFile,
     AttachVideoEditing? video,
     EntityPicture? entityPicture,
+    int lostEdits = 0,
   }) {
     final editor = AttachEditor(
       selection: selection,
@@ -262,6 +263,7 @@ final class AttachEditDriver {
       drafted: drafted,
       video: video,
       entityPicture: entityPicture,
+      lostEdits: lostEdits,
     );
     addTearDown(editor.dispose);
     return editor;

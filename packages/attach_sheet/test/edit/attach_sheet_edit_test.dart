@@ -4,7 +4,7 @@ library;
 
 import 'dart:async';
 
-import 'package:attach_model/attach_model.dart' hide EditFiles;
+import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart' show RichText;
@@ -46,9 +46,10 @@ final class _Sheet {
     WidgetTester tester, {
     AttachEditDriver? driver,
     AttachSheetHost host = const AttachSheetHost(),
+    int lostEdits = 0,
   }) async {
     final d = driver ?? await AttachEditDriver.create(tester);
-    final editor = d.editor();
+    final editor = d.editor(lostEdits: lostEdits);
     final producer = FakeAssetProducer();
     final clock = PlaybackClock(ticks: ManualPlaybackTickSource());
     final scope = AssetCacheScope(producer: producer, clock: clock);
@@ -122,7 +123,24 @@ final class _Discards extends AttachSheetHost {
   }
 }
 
+/// Notes what the sheet tells, and whether it was up by then.
+final class _Told extends AttachSheetHost {
+  final List<(AttachInteraction, bool)> told = [];
+
+  @override
+  void interaction(AttachInteraction interaction) =>
+      told.add((interaction, find.byType(AttachSheet).evaluate().isNotEmpty));
+}
+
 void main() {
+  testWidgets('edits that did not come back with the draft are told once, over '
+      'the sheet', (tester) async {
+    final host = _Told();
+    final s = await _Sheet.open(tester, host: host, lostEdits: 2);
+    await s.frames();
+    expect(host.told, [(const AttachInteraction.editsLost(items: 2), true)]);
+  });
+
   testWidgets('the viewer has the tools, an accepted edit is drawn in the '
       'grid with its number, and the sheet sends it', (tester) async {
     final s = await _Sheet.open(tester);

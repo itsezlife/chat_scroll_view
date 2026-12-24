@@ -1,7 +1,7 @@
 import 'dart:async';
 import 'dart:io' show File;
 
-import 'package:attach_model/attach_model.dart' hide EditFiles;
+import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_edit_op.dart';
 import 'package:attach_sheet/src/edit/attach_edit_files.dart';
 import 'package:attach_sheet/src/edit/attach_edit_results.dart';
@@ -78,6 +78,7 @@ final class AttachEditor {
     this.onUnfinished,
     this.onMotionLost,
     this.onDisposed,
+    this.lostEdits = 0,
     EditSkin skin = const EditorSkin(),
     EditSlots slots = const EditSlots(),
     EditPolicy Function(EditPolicy preset)? policy,
@@ -162,6 +163,11 @@ final class AttachEditor {
   /// [open] as it was; the editor is closed by then. The picker's viewer says
   /// so itself.
   void Function(MotionLoss loss)? onMotionLost;
+
+  /// How many items of the restored draft came back without their edits
+  /// (`AttachDraftSession.read`). The sheet and the box tell the host once
+  /// they are open.
+  final int lostEdits;
 
   /// Called once the editor is gone with its surfaces: what the host gave it
   /// for this open (the text's panel, the content's renderers) may go too.

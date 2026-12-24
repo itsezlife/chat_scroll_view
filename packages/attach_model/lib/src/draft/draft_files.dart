@@ -14,7 +14,7 @@ import 'package:attach_model/src/item/attach_item.dart';
 ///
 /// A future fails when the directory cannot be reached. A file that is not
 /// there is no failure: [read] answers null and [delete] does nothing.
-abstract interface class EditFiles {
+abstract interface class DraftFiles {
   /// Writes [bytes] to a new file and returns its name, one no other file
   /// has or had. The file is whole on disk when the future completes; a
   /// failed write leaves none.

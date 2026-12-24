@@ -61,6 +61,13 @@ final class AttachSendController {
         host.interaction(const AttachInteraction.editNotFinished());
     editor?.onMotionLost ??= (loss) =>
         host.interaction(AttachInteraction.motionLost(loss));
+    // Once the surface is there to say it on.
+    if (editor case AttachEditor(lostEdits: final lost) when lost > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (_$disposed) return;
+        host.interaction(AttachInteraction.editsLost(items: lost));
+      });
+    }
     caption.focusNode.addListener(_captionFocus);
     caption.text.addListener(_captionChanged);
     selection.captionChanges.addListener(_sharedCaptionChanged);

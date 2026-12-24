@@ -23,12 +23,12 @@ void main() {
   }
 
   group('as the drafts use them, on disk', () {
-    model_testing.EditFilesContract.run(
+    model_testing.DraftFilesContract.run(
       () => AttachEditFiles(EditFiles.directory(temporary().path)).drafts,
     );
   });
   group('as the drafts use them, in memory', () {
-    model_testing.EditFilesContract.run(
+    model_testing.DraftFilesContract.run(
       () => AttachEditFiles(EditFiles.memory()).drafts,
     );
   });

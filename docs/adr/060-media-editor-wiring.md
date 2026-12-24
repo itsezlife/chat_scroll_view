@@ -67,7 +67,7 @@ its sheet.
   shared by the whole app, and in a browser it has a quota of about 5 MB. With
   the fallback the same ten photos keep a record of 1.4 KB.
 - A result names its files, never paths: the directory is the host's
-  (`EditFiles`) and may move between runs.
+  (`DraftFiles`) and may move between runs.
 - **The store lets files go**: a file the draft named and names no more is
   deleted after the new record is written. A crash in between leaves a file
   for the sweep, never a draft that names a missing one. A sent draft hands

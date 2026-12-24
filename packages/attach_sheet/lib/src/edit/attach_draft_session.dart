@@ -4,6 +4,7 @@ import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_edit_op.dart';
 import 'package:attach_sheet/src/edit/attach_edit_files.dart';
 import 'package:attach_sheet/src/edit/attach_edit_results.dart';
+import 'package:attach_sheet/src/edit/attach_sent_edits.dart';
 import 'package:content_model/content_model.dart'
     show ChatCorrelation, ChatDiagnostics, ChatEventCategory, ChatEventLevel;
 import 'package:flutter/foundation.dart';
@@ -26,7 +27,11 @@ import 'package:flutter/foundation.dart';
 /// written at once, typing in a caption when it pauses.
 ///
 /// Keeping a draft is never what a user waits for or hears about: a failure
-/// is a diagnostics event.
+/// is a diagnostics event. Only what the user made and does not get back they
+/// are told: the edits [read] reports.
+///
+/// A draft that could not be read is still there. This open leaves it alone:
+/// [follow], [handOver] and [discard] do nothing then.
 final class AttachDraftSession {
   /// The draft of [chatKey] in [store], its files in [files].
   AttachDraftSession({
@@ -50,48 +55,65 @@ final class AttachDraftSession {
   Timer? _captionTimer;
   bool _isScheduled = false;
   AttachDraft? _written;
+  bool _isUnread = false;
 
-  /// The files the kept draft names.
+  /// The files the kept draft names. Fails when it cannot be read.
   Future<Set<EditFile>> named() => _store.filesOf(chatKey);
 
-  /// The draft kept, or null when there is none.
+  /// The draft kept; null when there is none, or when it cannot be read.
   ///
   /// [lost] answers the items whose source is gone (an asset deleted, a
-  /// capture evicted, a browser's file after a reload): they are left out. An
-  /// edit whose files are gone or that cannot be read is left out of its
-  /// item, which comes back as it was picked.
+  /// capture evicted, a browser's file after a reload): they are left out.
+  ///
+  /// An edit with a file missing is asked of [remake], which makes the
+  /// picture again. One that is not made, or cannot be read, is left out of
+  /// its item, which comes back as it was picked and is given to
+  /// [onEditsLost], for the host to tell the user.
   Future<AttachDraft?> read({
     Future<Set<AttachItemId>> Function(List<AttachItem> items)? lost,
+    Future<AttachEditRemake> Function(AttachItem item)? remake,
+    void Function(AttachItem item)? onEditsLost,
   }) async {
     try {
-      final kept = await _store.read(chatKey);
+      final broken = <AttachItemId, AttachItem>{};
+      final kept = await _store.read(
+        chatKey,
+        onEditsLost: (item) => broken[item.id] = item,
+      );
       if (kept == null) return null;
       final gone = await lost?.call(kept.items) ?? const {};
       final there = {
         for (final name in await _files.directory.list()) EditFile(name.value),
       };
-      var unedited = 0;
+      Future<bool> isWhole(AttachItem item) async =>
+          !item.isEdited ||
+          AttachEditResults.resultOf(item) != null &&
+              (there.containsAll(item.edits!.files) ||
+                  await remake?.call(item) == AttachEditRemake.made);
       final items = <AttachItem>[];
       for (final item in kept.items) {
-        if (gone.contains(item.id)) continue;
-        final isWhole =
-            !item.isEdited ||
-            (AttachEditResults.resultOf(item) != null &&
-                there.containsAll(item.edits!.files));
-        if (!isWhole) unedited++;
-        items.add(isWhole ? item : item.withoutEdits());
+        if (gone.contains(item.id)) {
+          broken.remove(item.id);
+        } else if (await isWhole(item)) {
+          items.add(item);
+        } else {
+          broken[item.id] = item;
+          items.add(item.withoutEdits());
+        }
       }
-      if (gone.isNotEmpty || unedited > 0) {
+      if (onEditsLost != null) broken.values.forEach(onEditsLost);
+      if (gone.isNotEmpty || broken.isNotEmpty) {
         _emit(
           ChatEventLevel.debug,
           AttachEditOp.draftRestored,
-          fields: () => {'lost': gone.length, 'unedited': unedited},
+          fields: () => {'lost': gone.length, 'unedited': broken.length},
         );
       }
       return items.isEmpty
           ? null
           : AttachDraft(items: items, caption: kept.caption);
     } on Object catch (error, stackTrace) {
+      _isUnread = true;
       _failed(error, stackTrace);
       return null;
     }
@@ -100,6 +122,7 @@ final class AttachDraftSession {
   /// Writes [selection] from now on, whenever it changes.
   void follow(AttachSelection selection) {
     _unfollow();
+    if (_isUnread) return;
     _selection = selection;
     selection.changes.addListener(_itemsChanged);
     selection.captionChanges.addListener(_captionChanged);
@@ -109,6 +132,7 @@ final class AttachDraftSession {
   /// those of its files the send does not read are deleted.
   Future<void> handOver() async {
     _unfollow();
+    if (_isUnread) return;
     try {
       await _files.letGo(await _store.handOver(chatKey));
     } on Object catch (error, stackTrace) {
@@ -119,6 +143,7 @@ final class AttachDraftSession {
   /// The user let the draft go.
   Future<void> discard() async {
     _unfollow();
+    if (_isUnread) return;
     try {
       await _store.discard(chatKey);
     } on Object catch (error, stackTrace) {

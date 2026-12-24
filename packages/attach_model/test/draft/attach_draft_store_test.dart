@@ -15,7 +15,7 @@ const _chat = 'chat-7';
 
 void main() {
   late FakeKeyValueStore storage;
-  late FakeEditFiles files;
+  late FakeDraftFiles files;
   late AttachDraftStore store;
 
   // A process of its own over the same disk.
@@ -23,7 +23,7 @@ void main() {
 
   setUp(() {
     storage = FakeKeyValueStore();
-    files = FakeEditFiles();
+    files = FakeDraftFiles();
     store = started();
   });
 
@@ -247,10 +247,15 @@ void main() {
       );
       await files.delete(EditFile(files.names.single));
 
+      final unedited = <String>[];
       expect(
-        await started().read(_chat),
+        await started().read(
+          _chat,
+          onEditsLost: (item) => unedited.add(item.id.value),
+        ),
         draft([AttachItems.photo('p'), edited('q')]),
       );
+      expect(unedited, ['p']);
       expect(events.whereOp(AttachDraftOp.recipeMissing), hasLength(1));
     });
 
@@ -459,33 +464,50 @@ void main() {
             (map) => part(firstItem(map), 'edits')['files'] = ['../../x'],
           ),
         ]) {
-      test('$name reads as no draft', () async {
+      test('$name fails, and is not written over', () async {
         final events = RecordingDiagnostics.install();
         await store.write(_chat, draft([edited('p')]));
         final map = decoded();
         damage(map);
         await putRecord(jsonEncode(map));
 
-        expect(await started().read(_chat), isNull);
+        await expectLater(started().read(_chat), throwsFormatException);
         final event = events.whereOp(AttachDraftOp.draftDecodeFailed).single;
         expect(event.correlation.chatId, _chat);
 
-        await started().write(_chat, draft([edited('q')]));
-        expect(await started().read(_chat), draft([edited('q')]));
+        final damaged = record();
+        await expectLater(
+          started().write(_chat, draft([edited('q')])),
+          throwsFormatException,
+        );
+        expect(record(), damaged);
       });
     }
 
-    test('text that is not JSON reads as no draft', () async {
-      await putRecord('{');
-      expect(await store.read(_chat), isNull);
-    });
+    for (final (name, value, version) in [
+      ('text that is not JSON', '{', 1),
+      ('another version', '{}', 99),
+    ]) {
+      test('$name: nothing says what it names, and only a discard ends it, '
+          'which leaves its files', () async {
+        file('render.jpg');
+        await putRecord(value, version: version);
 
-    test('another version reads as no draft', () async {
-      await store.write(_chat, draft([edited('p')]));
-      await putRecord(record(), version: 99);
-      expect(await started().read(_chat), isNull);
-    });
+        await expectLater(store.read(_chat), throwsFormatException);
+        await expectLater(store.filesOf(_chat), throwsFormatException);
+        await expectLater(store.pathsOf(_chat), throwsFormatException);
+        await expectLater(store.handOver(_chat), throwsFormatException);
+
+        await store.discard(_chat);
+        expect(files.names, {'render.jpg'});
+        expect(await store.read(_chat), isNull);
+        expect(await store.filesOf(_chat), isEmpty);
+      });
+    }
   });
 
-  group('the files seam fake', () => EditFilesContract.run(FakeEditFiles.new));
+  group(
+    'the files seam fake',
+    () => DraftFilesContract.run(FakeDraftFiles.new),
+  );
 }

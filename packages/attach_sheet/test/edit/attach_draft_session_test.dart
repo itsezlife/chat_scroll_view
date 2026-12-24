@@ -5,7 +5,7 @@ library;
 import 'dart:typed_data';
 
 import 'package:attach_model/attach_model.dart' as model;
-import 'package:attach_model/attach_model.dart' hide EditFiles;
+import 'package:attach_model/attach_model.dart';
 import 'package:attach_model/testing.dart' show AttachItems;
 import 'package:attach_sheet/attach_sheet.dart';
 import 'package:content_model/content_model.dart';
@@ -88,6 +88,102 @@ void main() {
       ('a', true),
       ('b', false),
     ]);
+  });
+
+  test('an edit whose file is gone is made again; one that cannot be is told, '
+      'one of an item that is gone is not', () async {
+    await store.write(
+      'c1',
+      AttachDraft(
+        items: [
+          edited('gone', withFile: false),
+          edited('a', withFile: false),
+          edited('b', withFile: false),
+          edited('c', withFile: false),
+          edited('d'),
+        ],
+      ),
+    );
+    final asked = <String>[];
+    final told = <String>[];
+    final draft = await session().read(
+      lost: (items) async => {items.first.id},
+      remake: (item) async {
+        asked.add(item.id.value);
+        return switch (item.id.value) {
+          'a' => AttachEditRemake.made,
+          'b' => AttachEditRemake.lost,
+          _ => AttachEditRemake.unavailable,
+        };
+      },
+      onEditsLost: (item) => told.add(item.id.value),
+    );
+    expect(asked, ['a', 'b', 'c']);
+    expect(told, ['b', 'c']);
+    expect(draft!.items.map((item) => (item.id.value, item.isEdited)), [
+      ('a', true),
+      ('b', false),
+      ('c', false),
+      ('d', true),
+    ]);
+  });
+
+  test('an edit whose long recipe is gone is told too', () async {
+    await store.write(
+      'c1',
+      AttachDraft(
+        items: [
+          AttachItems.photo('a').copyWith(
+            edits: ItemEdits(
+              recipe: Uint8List(AttachDraftStore.defaultInlineRecipeLimit + 1),
+            ),
+          ),
+        ],
+      ),
+    );
+    directory.files.clear();
+    store = reopened();
+    final told = <String>[];
+    await session().read(onEditsLost: (item) => told.add(item.id.value));
+    expect(told, ['a']);
+  });
+
+  group('a draft that cannot be read is left as it is by', () {
+    for (final (name, end)
+        in <(String, Future<void> Function(AttachDraftSession))>[
+          ('a pick', (_) async {}),
+          ('a dismissal', (draft) => draft.discard()),
+          ('a send', (draft) => draft.handOver()),
+        ]) {
+      for (final isDamaged in [true, false]) {
+        test(
+          '$name, ${isDamaged ? 'damaged' : 'the storage failing'}',
+          () async {
+            await store.write('c1', AttachDraft(items: [edited('a')]));
+            if (isDamaged) {
+              await storage.write(
+                AttachDraftStore.namespace,
+                'draft.c1',
+                const StoredValue('{}', version: 99),
+              );
+            }
+            final before = storage.entries;
+            store = reopened();
+            final draft = session();
+            if (!isDamaged) storage.failure = Exception('busy');
+            expect(await draft.read(), isNull);
+            storage.failure = null;
+
+            draft.follow(selection);
+            selection.toggle(AttachItems.photo('b'));
+            await pumpEventQueue();
+            await end(draft);
+            expect(storage.entries, before);
+            expect(directory.files, hasLength(1));
+          },
+        );
+      }
+    }
   });
 
   test('a draft with nothing left is none', () async {

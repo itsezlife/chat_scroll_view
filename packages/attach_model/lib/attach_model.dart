@@ -11,7 +11,7 @@ library;
 export 'src/draft/attach_draft.dart';
 export 'src/draft/attach_draft_op.dart';
 export 'src/draft/attach_draft_store.dart';
-export 'src/draft/edit_files.dart';
+export 'src/draft/draft_files.dart';
 export 'src/item/attach_item.dart';
 export 'src/item/attach_limits.dart';
 export 'src/policy/attach_policy.dart';

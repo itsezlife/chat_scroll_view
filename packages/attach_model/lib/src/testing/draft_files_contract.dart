@@ -1,17 +1,17 @@
 import 'dart:typed_data';
 
-import 'package:attach_model/src/draft/edit_files.dart';
+import 'package:attach_model/src/draft/draft_files.dart';
 import 'package:attach_model/src/item/attach_item.dart';
 import 'package:test/test.dart';
 
-/// The behaviour every [EditFiles] must have, as a test suite to run against
+/// The behaviour every [DraftFiles] must have, as a test suite to run against
 /// an implementation.
-abstract final class EditFilesContract {
+abstract final class DraftFilesContract {
   /// Runs the contract against the directories [create] returns, a new and
   /// empty one per test.
-  static void run(EditFiles Function() create) {
-    group('EditFiles contract', () {
-      late EditFiles files;
+  static void run(DraftFiles Function() create) {
+    group('DraftFiles contract', () {
+      late DraftFiles files;
 
       setUp(() => files = create());
 
