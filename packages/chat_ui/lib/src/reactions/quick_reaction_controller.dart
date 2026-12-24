@@ -2,7 +2,8 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:content_model/content_model.dart';
-import 'package:flutter/foundation.dart';
+import 'package:flutter/foundation.dart'
+    show ValueChanged, clampDouble, immutable;
 import 'package:flutter/rendering.dart';
 
 /// How much of the quick reaction's control shows.
@@ -74,7 +75,11 @@ final class QuickReactionSpot {
 ///
 /// It draws nothing: `QuickReactionLayer` does, and `QuickReactionArea`
 /// reports the pointer. A second press of a burst finds the control gone.
-class QuickReactionController extends ChangeNotifier {
+///
+/// Who creates it MUST [dispose] it; every call after that is a silent no-op.
+/// A listener is told once however often it was added, MAY add and remove
+/// listeners while told, and hears nothing of a call that changes nothing.
+final class QuickReactionController {
   /// A control telling [onChosen] what was pressed.
   QuickReactionController({required this.onChosen});
 
@@ -131,8 +136,42 @@ class QuickReactionController extends ChangeNotifier {
   QuickReactionStage _stage = QuickReactionStage.hidden;
   bool _up = false;
   bool _onControl = false;
-  bool _disposed = false;
   double _scroll = 0;
+
+  final List<ValueChanged<QuickReactionStage>> _stageListeners = [];
+  final List<ValueChanged<double>> _scrollListeners = [];
+  bool _isDisposed = false;
+
+  /// Whether [dispose] was called.
+  bool get isDisposed => _isDisposed;
+
+  /// Calls [listener] with each new [stage]; [spot] and the places are those
+  /// of it by then.
+  void addStageListener(ValueChanged<QuickReactionStage> listener) =>
+      _add(_stageListeners, listener);
+
+  /// Stops [addStageListener].
+  void removeStageListener(ValueChanged<QuickReactionStage> listener) =>
+      _stageListeners.remove(listener);
+
+  /// Calls [listener] with each new [scroll] of the open list.
+  void addScrollListener(ValueChanged<double> listener) =>
+      _add(_scrollListeners, listener);
+
+  /// Stops [addScrollListener].
+  void removeScrollListener(ValueChanged<double> listener) =>
+      _scrollListeners.remove(listener);
+
+  void _add<T>(List<ValueChanged<T>> listeners, ValueChanged<T> listener) {
+    if (_isDisposed || listeners.contains(listener)) return;
+    listeners.add(listener);
+  }
+
+  static void _tell<T>(List<ValueChanged<T>> listeners, T value) {
+    for (final listener in List.of(listeners, growable: false)) {
+      listener(value);
+    }
+  }
 
   /// The message the control is at, or was before it went.
   QuickReactionSpot? get spot => _spot;
@@ -193,6 +232,7 @@ class QuickReactionController extends ChangeNotifier {
     Offset pointer, {
     bool onControl = false,
   }) {
+    if (_isDisposed) return;
     if (onControl) _onControl = true;
     final moved = pointer != _pointer;
     _pointer = pointer;
@@ -228,12 +268,14 @@ class QuickReactionController extends ChangeNotifier {
 
   /// The wheel turned by [delta] over the list; whether it scrolled it.
   bool turn(double delta) {
-    if (_stage != QuickReactionStage.open || maxScroll == 0) return false;
+    if (_isDisposed || _stage != QuickReactionStage.open || maxScroll == 0) {
+      return false;
+    }
     final by = clampDouble(delta, -maxTurn, maxTurn);
     final to = clampDouble(_scroll + (_up ? -by : by), 0, maxScroll);
     if (to != _scroll) {
       _scroll = to;
-      notifyListeners();
+      _tell(_scrollListeners, to);
     }
     return true;
   }
@@ -255,7 +297,7 @@ class QuickReactionController extends ChangeNotifier {
 
   /// [message] is no longer in the chat's tree.
   void forget(Object message) {
-    if (!_disposed && holds(message)) hide();
+    if (holds(message)) hide();
   }
 
   /// Whether the control is at [message], or is about to be.
@@ -272,17 +314,14 @@ class QuickReactionController extends ChangeNotifier {
     final bounds = _spot!.bounds;
     // Up where there is room, and where there is none below either.
     _up = rest.top - added >= bounds.top || rest.bottom + added > bounds.bottom;
-    _stage = QuickReactionStage.shown;
     _update(moved: true);
-    notifyListeners();
   }
 
   void _go() {
     _$open?.cancel();
     _$hide?.cancel();
     _onControl = false;
-    _stage = QuickReactionStage.hidden;
-    notifyListeners();
+    _to(QuickReactionStage.hidden);
   }
 
   void _update({required bool moved}) {
@@ -304,17 +343,21 @@ class QuickReactionController extends ChangeNotifier {
   }
 
   void _to(QuickReactionStage stage) {
-    if (stage == _stage) return;
+    if (_isDisposed || stage == _stage) return;
     _stage = stage;
-    notifyListeners();
+    _tell(_stageListeners, stage);
   }
 
-  @override
+  /// Takes the control away for good; nobody is told.
   void dispose() {
-    _disposed = true;
+    if (_isDisposed) return;
+    _isDisposed = true;
+    _next = null;
+    _stage = QuickReactionStage.hidden;
     _$show?.cancel();
     _$open?.cancel();
     _$hide?.cancel();
-    super.dispose();
+    _stageListeners.clear();
+    _scrollListeners.clear();
   }
 }
