@@ -6,6 +6,7 @@ import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_item.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
+import 'package:content_model/content_model.dart' show Reaction;
 import 'package:flutter/material.dart';
 
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_actions.dart';
@@ -82,7 +83,7 @@ abstract final class ChatMessageMenu {
     Rect? surfaceRect,
     ShapeBorder? surfaceShape,
     Rect? visibleRect,
-    List<String> reactions = const <String>[],
+    List<Reaction> reactions = const <Reaction>[],
     bool keepKeyboardVisible = true,
     Listenable? presence,
     bool Function()? isPresent,

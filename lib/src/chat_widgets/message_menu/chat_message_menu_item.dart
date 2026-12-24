@@ -1,3 +1,4 @@
+import 'package:content_model/content_model.dart' show Reaction;
 import 'package:flutter/widgets.dart';
 
 /// One host-defined row in a message menu.
@@ -103,9 +104,11 @@ sealed class ChatMessageMenuResult {
   const factory ChatMessageMenuResult.item(String itemId) =
       ChatMessageMenuItemResult;
 
-  /// A reaction emoji was chosen.
-  const factory ChatMessageMenuResult.reaction(String reaction) =
-      ChatMessageMenuReactionResult;
+  /// A reaction was chosen from the strip, its slot at [slot] on the screen.
+  const factory ChatMessageMenuResult.reaction(
+    Reaction reaction, {
+    required Rect slot,
+  }) = ChatMessageMenuReactionResult;
 }
 
 /// An action row was chosen.
@@ -125,19 +128,25 @@ final class ChatMessageMenuItemResult extends ChatMessageMenuResult {
   int get hashCode => itemId.hashCode;
 }
 
-/// A reaction emoji was chosen.
+/// A reaction was chosen.
 @immutable
 final class ChatMessageMenuReactionResult extends ChatMessageMenuResult {
   /// Creates a reaction result.
-  const ChatMessageMenuReactionResult(this.reaction);
+  const ChatMessageMenuReactionResult(this.reaction, {required this.slot});
 
-  /// Selected reaction emoji.
-  final String reaction;
+  /// The chosen reaction.
+  final Reaction reaction;
+
+  /// Where the chosen slot was, in global coordinates, as it was pressed:
+  /// what the reaction can fly from once the menu has gone.
+  final Rect slot;
 
   @override
   bool operator ==(Object other) =>
-      other is ChatMessageMenuReactionResult && other.reaction == reaction;
+      other is ChatMessageMenuReactionResult &&
+      other.reaction == reaction &&
+      other.slot == slot;
 
   @override
-  int get hashCode => reaction.hashCode;
+  int get hashCode => Object.hash(reaction, slot);
 }

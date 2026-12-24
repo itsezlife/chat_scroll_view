@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:content_model/content_model.dart' show ContentKey, Reaction;
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -15,10 +16,12 @@ const _items = <ChatMessageMenuItem>[
   ),
 ];
 
+const _reactions = <Reaction>[Reaction.emoji('👍'), Reaction.emoji('❤️')];
+
 Future<void> _openMenu(
   WidgetTester tester, {
   required void Function(ChatMessageMenuResult? result) onDone,
-  List<String> reactions = const <String>['👍', '❤️'],
+  List<Reaction> reactions = _reactions,
   Listenable? presence,
   bool Function()? isPresent,
   bool keepKeyboardVisible = true,
@@ -157,23 +160,101 @@ void main() {
     expect(find.text('Edit'), findsOneWidget);
   });
 
-  testWidgets('choosing a reaction completes with that reaction', (
+  testWidgets('choosing a reaction completes with it and where its slot was', (
     tester,
   ) async {
     ChatMessageMenuResult? result;
     await _openMenu(tester, onDone: (value) => result = value);
 
     expect(find.text('👍'), findsOneWidget);
+    final centre = tester.getCenter(find.text('👍'));
     await tester.tap(find.text('👍'));
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 350));
 
-    expect(result, const ChatMessageMenuResult.reaction('👍'));
+    expect(
+      result,
+      ChatMessageMenuResult.reaction(
+        const Reaction.emoji('👍'),
+        slot: Rect.fromCenter(center: centre, width: 36, height: 36),
+      ),
+    );
     expect(find.text('Edit'), findsNothing);
   });
 
+  group('the reaction strip alone', () {
+    const custom = Reaction.custom(ContentKey.document('7'));
+
+    Future<List<(Reaction, Rect)>> pumpStrip(
+      WidgetTester tester, {
+      List<Reaction> reactions = _reactions,
+      ChatMessageMenuReactionBuilder? reactionBuilder,
+    }) async {
+      final chosen = <(Reaction, Rect)>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Center(
+            child: ChatMessageMenuReactions(
+              reactions: reactions,
+              reactionBuilder: reactionBuilder,
+              onReaction: (reaction, slot) => chosen.add((reaction, slot)),
+            ),
+          ),
+        ),
+      );
+      return chosen;
+    }
+
+    testWidgets('a burst of taps on its slots chooses once', (tester) async {
+      final chosen = await pumpStrip(tester);
+
+      await tester.tap(find.text('👍'));
+      await tester.tap(find.text('❤️'));
+      await tester.pump(const Duration(milliseconds: 299));
+      await tester.tap(find.text('❤️'));
+      expect(chosen.map((c) => c.$1), const [Reaction.emoji('👍')]);
+
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.tap(find.text('❤️'));
+      expect(chosen.map((c) => c.$1), _reactions);
+      await tester.pump(const Duration(milliseconds: 300));
+    });
+
+    testWidgets("a slot of the host's reports its own rect", (tester) async {
+      final chosen = await pumpStrip(
+        tester,
+        reactions: const [custom],
+        reactionBuilder: (context, reaction, onSelect) => GestureDetector(
+          key: ValueKey(reaction),
+          onTap: onSelect,
+          child: const SizedBox.square(
+            dimension: 30,
+            child: ColoredBox(color: Color(0xFF00FF00)),
+          ),
+        ),
+      );
+      final slot = tester.getRect(find.byKey(const ValueKey(custom)));
+
+      await tester.tap(find.byKey(const ValueKey(custom)));
+
+      expect(chosen, [(custom, slot)]);
+      await tester.pump(const Duration(milliseconds: 300));
+    });
+
+    testWidgets('leaves a custom emoji out when the host draws none', (
+      tester,
+    ) async {
+      await pumpStrip(tester, reactions: const [custom, Reaction.emoji('👍')]);
+
+      expect(
+        tester.getSize(find.byType(ChatMessageMenuReactions)).width,
+        ChatMessageMenuReactions.contentWidthForCount(1),
+      );
+    });
+  });
+
   testWidgets('empty reactions omit the reaction strip', (tester) async {
-    await _openMenu(tester, onDone: (_) {}, reactions: const <String>[]);
+    await _openMenu(tester, onDone: (_) {}, reactions: const <Reaction>[]);
 
     expect(find.text('Edit'), findsOneWidget);
     expect(find.text('👍'), findsNothing);
@@ -183,11 +264,7 @@ void main() {
   testWidgets(
     'few reactions wrap to content, hang past the action card, and stay short',
     (tester) async {
-      await _openMenu(
-        tester,
-        onDone: (_) {},
-        reactions: const <String>['👍', '❤️'],
-      );
+      await _openMenu(tester, onDone: (_) {}, reactions: _reactions);
 
       final reactions = tester.getRect(find.byType(ChatMessageMenuReactions));
       final actions = tester.getRect(find.byType(ChatMessageMenuActionList));
@@ -207,7 +284,10 @@ void main() {
     await _openMenu(
       tester,
       onDone: (_) {},
-      reactions: const <String>['👍', '❤️', '🔥', '🥰', '👏', '😁', '🤔', '🎉'],
+      reactions: [
+        for (final emoji in ['👍', '❤️', '🔥', '🥰', '👏', '😁', '🤔', '🎉'])
+          Reaction.emoji(emoji),
+      ],
     );
 
     final reactions = tester.getRect(find.byType(ChatMessageMenuReactions));
@@ -841,7 +921,7 @@ void main() {
         tester,
         onDone: (_) {},
         presentation: ChatMessageMenuPresentation.popup,
-        reactions: const <String>[],
+        reactions: const <Reaction>[],
         items: const <ChatMessageMenuItem>[
           ChatMessageMenuItem(id: 'a', label: 'Copy', icon: Icons.copy),
         ],
@@ -855,7 +935,7 @@ void main() {
         tester,
         onDone: (_) {},
         presentation: ChatMessageMenuPresentation.popup,
-        reactions: const <String>[],
+        reactions: const <Reaction>[],
         items: const <ChatMessageMenuItem>[
           ChatMessageMenuItem(id: 'a', label: long, icon: Icons.copy),
         ],
@@ -1041,7 +1121,7 @@ void main() {
         tester,
         onDone: (_) {},
         presentation: ChatMessageMenuPresentation.popup,
-        reactions: const <String>[],
+        reactions: const <Reaction>[],
       );
 
       expect(find.byType(ChatMessageMenuScrim), findsNothing);

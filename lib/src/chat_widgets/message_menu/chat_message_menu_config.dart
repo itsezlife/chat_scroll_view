@@ -1,6 +1,7 @@
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_item.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
+import 'package:content_model/content_model.dart' show Reaction;
 import 'package:flutter/material.dart';
 
 /// Snapshot used to present a message menu session.
@@ -34,8 +35,8 @@ final class ChatMessageMenuPresentConfig {
   /// Action rows.
   final List<ChatMessageMenuItem> items;
 
-  /// Reaction emojis. Empty omits the strip.
-  final List<String> reactions;
+  /// The strip's reactions. Empty omits the strip.
+  final List<Reaction> reactions;
 
   /// IME height ([MediaQuery.viewInsets.bottom]) at session start.
   final double keyboardHeight;
