@@ -13,6 +13,7 @@ import 'controller/panel_shell_controller_test.dart'
 import 'event/panel_event_test.dart' as panel_event_test;
 import 'goldens/panel_shell_golden_test.dart' as panel_shell_golden_test;
 import 'page/panel_page_test.dart' as panel_page_test;
+import 'page/standalone_panel_page_test.dart' as standalone_panel_page_test;
 import 'scroll/bottom_bar_visibility_test.dart' as bottom_bar_visibility_test;
 import 'search/debounced_search_test.dart' as debounced_search_test;
 import 'testing/page_controller_registry_test.dart'
@@ -32,6 +33,10 @@ void main() {
   group('event/panel_event_test.dart', panel_event_test.main);
   group('goldens/panel_shell_golden_test.dart', panel_shell_golden_test.main);
   group('page/panel_page_test.dart', panel_page_test.main);
+  group(
+    'page/standalone_panel_page_test.dart',
+    standalone_panel_page_test.main,
+  );
   group(
     'scroll/bottom_bar_visibility_test.dart',
     bottom_bar_visibility_test.main,

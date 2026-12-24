@@ -100,8 +100,6 @@ class ReactionPicker extends StatefulWidget {
 
 class _ReactionPickerState extends State<ReactionPicker>
     with TickerProviderStateMixin {
-  static const String _pageId = 'reactions';
-
   late final ReactionPickerLayout _layout = ReactionPickerLayout.of(
     widget.session.presentation,
   );
@@ -116,20 +114,10 @@ class _ReactionPickerState extends State<ReactionPicker>
     ),
     _ => null,
   };
-  late final PanelShellController _shell = PanelShellController(
-    pages: [
-      PanelPage(
-        id: _pageId,
-        tab: const PanelTab(icon: ChromeIconId.search, labelKey: _pageId),
-        // The page is built below, not by a shell.
-        builder: (_, _) => const SizedBox.shrink(),
-        capabilities: ReactionPickerPolicy.capabilitiesOf(
-          search: _search != null,
-        ),
-      ),
-    ],
-  )..updatePresence(visible: true, opening: false);
-  late final PanelPageHost _host = _shell.hostFor(_pageId);
+  late final StandalonePanelPage _page = StandalonePanelPage(
+    id: 'reactions',
+    capabilities: ReactionPickerPolicy.capabilitiesOf(search: _search != null),
+  );
   late final StreamSubscription<PanelEvent> _$events;
 
   // 0 in the strip, 1 open.
@@ -156,9 +144,9 @@ class _ReactionPickerState extends State<ReactionPicker>
   @override
   void initState() {
     super.initState();
-    _$events = _shell.events.listen(_onEvent);
+    _$events = _page.events.listen(_onEvent);
     widget.session
-      ..onBack = _shell.handleBack
+      ..onBack = _page.handleBack
       ..addListener(_onLeave);
     widget.flight?.addListener(_onFlight);
     _open.addListener(_onProgress);
@@ -191,7 +179,7 @@ class _ReactionPickerState extends State<ReactionPicker>
     unawaited(_$events.cancel());
     _open.dispose();
     _shown.dispose();
-    _shell.dispose();
+    _page.dispose();
     _search?.dispose();
     _collections.dispose();
     super.dispose();
@@ -255,10 +243,10 @@ class _ReactionPickerState extends State<ReactionPicker>
   }
 
   Future<void> _leaveToStrip() async {
-    _shell.closeSearch();
+    _page.closeSearch();
     // The pictures go back from the first rows.
-    _shell.controllers
-        .obtain(_pageId, CatalogPageController.new)
+    _page.host.controllers
+        .obtain(_page.host.pageId, CatalogPageController.new)
         .catalog
         .jumpTo(0);
     setState(() => _moving = true);
@@ -274,7 +262,7 @@ class _ReactionPickerState extends State<ReactionPicker>
   }
 
   Future<void> _leaveWithMenu() async {
-    _shell.releaseSearchFocus();
+    _page.releaseSearchFocus();
     if (_still) {
       _shown.value = 0;
     } else {
@@ -370,11 +358,10 @@ class _ReactionPickerState extends State<ReactionPicker>
       },
       child: PanelBackgroundScope(
         color: const Color(0x00000000),
-        child: PanelSearchFieldScope(
-          controller: _shell,
+        child: _page.fieldScope(
           contextMenuBuilder: widget.contextMenuBuilder,
           child: CatalogPage(
-            host: _host,
+            host: _page.host,
             source: _collections,
             searchSource: _search,
             assets: widget.assets,

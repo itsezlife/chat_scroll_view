@@ -60,15 +60,15 @@ final class PanelShellController {
   /// Creates a controller over [pages], in tab order.
   ///
   /// [preferences] is already loaded, so the remembered page is known
-  /// synchronously; without it no page is remembered (a panel of one page).
-  /// [controllers] lets a test or host supply the registry; when omitted the
-  /// controller creates one and disposes it. A supplied registry is left to
-  /// its owner. Each page starts at its registered [PanelPage.availability].
+  /// synchronously. [controllers] lets a test or host supply the registry;
+  /// when omitted the controller creates one and disposes it. A supplied
+  /// registry is left to its owner. Each page starts at its registered
+  /// [PanelPage.availability].
   ///
   /// Throws an [ArgumentError] for an empty [pages] or a repeated page id.
   factory PanelShellController({
     required List<PanelPage> pages,
-    PreferenceStore? preferences,
+    required PreferenceStore preferences,
     PageControllerRegistry? controllers,
     Duration deniedRepeatWindow = defaultDeniedRepeatWindow,
   }) {
@@ -82,6 +82,20 @@ final class PanelShellController {
       controllers ?? owned!,
       owned,
       deniedRepeatWindow,
+    );
+  }
+
+  /// The state of [page] alone, which has nothing to remember; for
+  /// `StandalonePanelPage`.
+  @internal
+  factory PanelShellController.ofOne(PanelPage page) {
+    final controllers = PanelPageControllers();
+    return PanelShellController._(
+      [page],
+      null,
+      controllers,
+      controllers,
+      defaultDeniedRepeatWindow,
     );
   }
 
@@ -131,6 +145,7 @@ final class PanelShellController {
   /// presentation switch restores scroll offsets and loaded collections.
   final PageControllerRegistry controllers;
 
+  // Null for a page alone.
   final PreferenceStore? _preferences;
   final PanelPageControllers? _ownedControllers;
   final _byId = <String, PanelPage>{};

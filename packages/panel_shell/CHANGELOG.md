@@ -11,8 +11,8 @@ is pre-1.0.
 - **Breaking for hosts of their own:** `PanelPageHost.pick` takes `bounds`, and
   `ContentPicked.bounds` tells where the picked cell was on the screen, for a
   host that moves the content from there.
-- `PanelShellController.preferences` is optional: a panel of one page
-  remembers none.
+- `StandalonePanelPage`: the host, events and search of one page shown on a
+  surface of its own, with no shell around it.
 
 ### Changed (morph glyphs)
 
