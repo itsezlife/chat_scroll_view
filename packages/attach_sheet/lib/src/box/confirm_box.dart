@@ -913,12 +913,15 @@ class _PillButton extends StatelessWidget {
   final IconData icon;
   final VoidCallback onTap;
 
+  /// The button's width in the pill.
+  static const double width = 24;
+
   @override
   Widget build(BuildContext context) => GestureDetector(
     behavior: HitTestBehavior.opaque,
     onTap: onTap,
     child: SizedBox(
-      width: 24,
+      width: width,
       height: 26,
       child: Icon(icon, size: 16, color: const Color(0xFFFFFFFF)),
     ),
@@ -945,7 +948,7 @@ class _FileRow extends StatelessWidget {
     final hasSpoiler =
         box.style.itemActions == ConfirmBoxItemActions.hoverPill &&
         item.kind.isMedia;
-    return 24.0 * (hasSpoiler ? 2 : 1) + 5 * 2;
+    return _PillButton.width * (hasSpoiler ? 2 : 1) + 5 * 2;
   }
 
   @override
