@@ -309,7 +309,12 @@ final class PanelStripSlide {
 /// a tint of the icons it sits under.
 class PanelStripPill extends StatelessWidget {
   /// The pill of a strip in [tokens].
-  const PanelStripPill({required this.tokens, required this.height, super.key});
+  const PanelStripPill({
+    required this.tokens,
+    required this.height,
+    this.radius,
+    super.key,
+  });
 
   /// The panel's colours.
   final PanelTokens tokens;
@@ -317,10 +322,13 @@ class PanelStripPill extends StatelessWidget {
   /// The pill's height now, for its round ends.
   final double height;
 
+  /// Its corners, or null for round ends.
+  final double? radius;
+
   @override
   Widget build(BuildContext context) => DecoratedBox(
     decoration: BoxDecoration(
-      borderRadius: BorderRadius.circular(height / 2),
+      borderRadius: BorderRadius.circular(radius ?? height / 2),
       color: tokens.categoryIcon.withValues(
         alpha: tokens.categoryIcon.a * 0.18,
       ),

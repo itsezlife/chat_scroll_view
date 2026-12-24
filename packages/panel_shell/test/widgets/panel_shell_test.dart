@@ -606,7 +606,7 @@ void main() {
         expect(cancel.left, greaterThanOrEqualTo(open.right));
         expect(
           cancel.right,
-          moreOrLessEquals(field.right - PanelSearchField.pillMargin),
+          moreOrLessEquals(field.right - 10),
         );
       });
 
@@ -1275,7 +1275,7 @@ void main() {
       expect(tester.takeException(), isNull);
       expect(
         tester.getSize(find.byType(PanelSearchField)).height,
-        PanelSearchField.height,
+        50,
       );
     });
   });

@@ -21,6 +21,7 @@ class ChromeCatalogTheme extends StatelessWidget {
   const ChromeCatalogTheme({
     required this.child,
     this.headerStartInset,
+    this.headersCentered = false,
     this.cells = CatalogCellFeedback.emoji,
     super.key,
   });
@@ -37,6 +38,9 @@ class ChromeCatalogTheme extends StatelessWidget {
   /// viewport's: a kind of content whose list sets its titles
   /// differently than another's (stickers 15, emoji 5) says so here.
   final double? headerStartInset;
+
+  /// Whether section titles sit in the middle of their bands.
+  final bool headersCentered;
 
   /// The wash of a hovered or focused item on a card, in [palette]: the text
   /// colour at alpha `0x12`. The one recipe the cell hover, the variant
@@ -71,6 +75,7 @@ class ChromeCatalogTheme extends StatelessWidget {
     ChromeThemeData chrome, {
     PanelArrangement arrangement = PanelArrangement.touch,
     double? headerStartInset,
+    bool headersCentered = false,
     CatalogCellFeedback cells = CatalogCellFeedback.emoji,
   }) {
     final pointer = arrangement == PanelArrangement.pointer;
@@ -100,6 +105,7 @@ class ChromeCatalogTheme extends StatelessWidget {
         color: chrome.panel.sectionTitle,
       ),
       sectionHeaderStartInset: headerStartInset,
+      sectionHeaderCentered: headersCentered,
     );
   }
 
@@ -109,6 +115,7 @@ class ChromeCatalogTheme extends StatelessWidget {
       ChromeThemeScope.of(context),
       arrangement: PanelArrangementScope.of(context),
       headerStartInset: headerStartInset,
+      headersCentered: headersCentered,
       cells: cells,
     ),
     child: child,

@@ -28,7 +28,7 @@ final class EmojiCategoryTab {
   /// The category ids (`CollectionId.category`) the tab leads to, in order.
   final List<String> groupIds;
 
-  /// Whether the tab leads to the recents instead.
+  /// Whether the tab leads to the recents: before the groups it names, if any.
   final bool recents;
 
   /// Whether the section of [collection] belongs to this tab.
@@ -39,7 +39,7 @@ final class EmojiCategoryTab {
 
   /// The category id whose title names the tab: the first group's. Recents
   /// have none (the tab is named by the recents title).
-  String? get titleGroup => groupIds.isEmpty ? null : groupIds.first;
+  String? get titleGroup => recents ? null : groupIds.firstOrNull;
 
   @override
   String toString() => 'EmojiCategoryTab($id)';

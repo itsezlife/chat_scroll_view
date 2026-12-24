@@ -25,6 +25,7 @@ export 'src/search/debounced_search.dart';
 export 'src/widgets/panel_arrangement.dart';
 export 'src/widgets/panel_background_scope.dart';
 export 'src/widgets/panel_search_field.dart';
+export 'src/widgets/panel_search_field_metrics.dart';
 export 'src/widgets/panel_section_tabs.dart' show PanelSectionTabsBar;
 export 'src/widgets/panel_shell.dart';
 export 'src/widgets/panel_type_tabs.dart' show PanelTabDisplay;

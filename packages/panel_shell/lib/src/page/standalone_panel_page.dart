@@ -5,6 +5,7 @@ import 'package:panel_shell/src/event/panel_event.dart';
 import 'package:panel_shell/src/page/panel_page.dart';
 import 'package:panel_shell/src/page/panel_page_host.dart';
 import 'package:panel_shell/src/widgets/panel_search_field.dart';
+import 'package:panel_shell/src/widgets/panel_search_field_metrics.dart';
 
 /// The connection of one page shown on a surface of its own, with no shell
 /// around it: no tabs, no other page, no presentation and nothing remembered.
@@ -47,13 +48,15 @@ final class StandalonePanelPage {
   bool handleBack() => _shell.handleBack();
 
   /// [child] with what its inline search field needs, the field's text under
-  /// [contextMenuBuilder].
+  /// [contextMenuBuilder] and the field as [metrics] measure it.
   Widget fieldScope({
     required Widget child,
     EditableTextContextMenuBuilder? contextMenuBuilder,
+    PanelSearchFieldMetrics metrics = const PanelSearchFieldMetrics(),
   }) => PanelSearchFieldScope(
     controller: _shell,
     contextMenuBuilder: contextMenuBuilder,
+    metrics: metrics,
     child: child,
   );
 
