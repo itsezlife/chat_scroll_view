@@ -308,6 +308,42 @@ void main() {
     expect(transcoder.plans.last.duration, const Duration(seconds: 5));
   });
 
+  test('one with a chosen quality alone shows its progress as it is made again '
+      'at the next start', () async {
+    final whole = edited();
+    final item = whole.copyWith(
+      edits: ItemEdits(
+        recipe: const EditRecipeBytesCodec().encode(
+          EditRecipe(
+            source: RecipeSource(_video.dimensions, duration: _video.duration),
+          ),
+        ),
+        settings: whole.edits!.settings,
+      ),
+      derived: const DerivedOutput(
+        dimensions: AttachDimensions(854, 480),
+        byteSize: 1000,
+      ),
+    );
+    final key = send(await boot(), item).items.single.localKey.mediaKey;
+    await until(() => transcoder.requests.isNotEmpty);
+    await close();
+
+    await boot();
+    final watched = progress.watch(key);
+    final shares = <double>{};
+    void heard() {
+      if (watched.value case final AssetTransfer$Sending value) {
+        shares.add(value.fraction!);
+      }
+    }
+
+    watched.addListener(heard);
+    addTearDown(() => watched.removeListener(heard));
+    await untilSent();
+    expect(shares.where((share) => share > 0 && share < 0.5), isNotEmpty);
+  });
+
   test('failed and retried, it is still edited', () async {
     final gone = File(edits().pathOf(_overlay)!)..deleteSync();
     final bound = await boot();

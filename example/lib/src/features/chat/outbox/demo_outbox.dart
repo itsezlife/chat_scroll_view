@@ -427,7 +427,12 @@ final class DemoOutbox {
 
   DemoOutgoingItem _known(DemoOutgoingItem item) {
     if (item.source case final source?) {
-      media.know(item.mediaKey, source, descriptor: item.mediaDescriptor);
+      media.know(
+        item.mediaKey,
+        source,
+        descriptor: item.mediaDescriptor,
+        isMade: item.isMade,
+      );
     }
     return item;
   }
@@ -1072,7 +1077,7 @@ final class DemoOutboxChat {
           source,
           thumbnail: prepared[attachItems[index].id]?.thumbnail,
           descriptor: item.mediaDescriptor,
-          isMade: AttachEditResults.isPreparedWithEdits(attachItems[index]),
+          isMade: item.isMade,
         );
       }
     }
@@ -1188,6 +1193,7 @@ final class DemoOutboxChat {
         _ => null,
       },
       source: _sourceOf(item),
+      isMade: AttachEditResults.isPreparedWithEdits(item),
     );
   }
 
@@ -1997,7 +2003,12 @@ final class DemoOutboxChat {
     final media = _owner.media;
     for (final fact in payload.items) {
       if (fact.source case final source?) {
-        media.know(fact.mediaKey, source, descriptor: fact.mediaDescriptor);
+        media.know(
+          fact.mediaKey,
+          source,
+          descriptor: fact.mediaDescriptor,
+          isMade: fact.isMade,
+        );
       }
     }
     final facts = {for (final item in payload.items) item.mediaKey: item};

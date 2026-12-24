@@ -153,6 +153,7 @@ final class DemoOutgoingItem {
     this.fileName,
     this.source,
     this.form,
+    this.isMade = false,
     this.preview,
   });
 
@@ -186,6 +187,11 @@ final class DemoOutgoingItem {
   /// picture, which only a picture's form decodes. Null takes [kind]'s form.
   final MediaForm? form;
 
+  /// Whether the publish job makes another file of the item than it was picked
+  /// as, applying an edit: its row shows how far that is. A video with a chosen
+  /// quality alone is told by nothing else ([source] is the original).
+  final bool isMade;
+
   /// The item's small preview (`MiniThumbnail.encode`'s form: a PNG at most
   /// 40 px on its long edge, a few hundred bytes to a few KB), made from its
   /// thumbnail when it was sent; null until then, and for an item with no
@@ -215,6 +221,7 @@ final class DemoOutgoingItem {
     fileName: fileName,
     source: source,
     form: form,
+    isMade: isMade,
     preview: preview,
   );
 
@@ -285,6 +292,7 @@ final class DemoOutgoingItem {
       other.fileName == fileName &&
       other.source == source &&
       other.form == form &&
+      other.isMade == isMade &&
       _sameBytes(other.preview, preview);
 
   @override
@@ -298,6 +306,7 @@ final class DemoOutgoingItem {
     fileName,
     source,
     form,
+    isMade,
     preview?.length,
   );
 
@@ -460,11 +469,12 @@ final class _Decoder extends Converter<Uint8List, DemoOutgoingPayload> {
 /// | `name` | the file name, a string; left out when unknown |
 /// | `source` | [DemoOutgoingSource.encoded], a string; left out when none |
 /// | `form` | [DemoOutgoingItem.form]'s `MediaForm` name, a string; left out when none |
+/// | `made` | [DemoOutgoingItem.isMade], a bool; left out when false |
 /// | `preview` | [DemoOutgoingItem.preview], base64, a string; left out when none |
 ///
 /// A missing field, or a value of the wrong type, throws a
-/// [FormatException] naming the field. An item kept before `preview` was
-/// written reads as one without a preview.
+/// [FormatException] naming the field. An item kept before `preview` or `made`
+/// was written reads as one without.
 final class DemoOutgoingItemCodec
     extends Codec<DemoOutgoingItem, Map<String, Object?>> {
   /// The codec.
@@ -489,6 +499,7 @@ abstract final class _ItemKey {
   static const String name = 'name';
   static const String source = 'source';
   static const String form = 'form';
+  static const String made = 'made';
   static const String preview = 'preview';
 }
 
@@ -507,6 +518,7 @@ final class _ItemEncoder
     _ItemKey.name: ?input.fileName,
     _ItemKey.source: ?input.source?.encoded,
     _ItemKey.form: ?input.form?.name,
+    if (input.isMade) _ItemKey.made: true,
     if (input.preview case final bytes?) _ItemKey.preview: base64Encode(bytes),
   };
 }
@@ -558,6 +570,13 @@ final class _ItemDecoder
           _ItemKey.form,
         ),
         null => null,
+      },
+      isMade: switch (input[_ItemKey.made]) {
+        null => false,
+        final bool value => value,
+        _ => throw const FormatException(
+          'Item "${_ItemKey.made}" is not a bool',
+        ),
       },
       preview: switch (optionalText(_ItemKey.preview)) {
         final encoded? => _parsed(

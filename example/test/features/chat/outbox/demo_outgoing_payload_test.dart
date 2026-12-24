@@ -152,6 +152,7 @@ void main() {
           source: DemoOutgoingSource.key(
             MediaKey.local('00000000-0000-4000-8000-000000000001'),
           ),
+          isMade: true,
         ),
         const DemoOutgoingItem(
           mediaKey: MediaKey.remote('local:b'),
@@ -172,6 +173,28 @@ void main() {
     );
 
     expect(codec.decode(codec.encode(payload)), payload);
+  });
+
+  test('that a job makes the item is written only when it does, and read as '
+      'no from before it was written', () {
+    const codec = DemoOutgoingItemCodec();
+    const item = DemoOutgoingItem(
+      mediaKey: MediaKey.remote('local:a'),
+      kind: MediaItemKind.video,
+    );
+    final stored = codec.encode(item);
+    expect(stored, isNot(contains('made')));
+    expect(codec.decode(stored).isMade, isFalse);
+    expect(
+      () => codec.decode({...stored, 'made': 1}),
+      throwsA(
+        isA<FormatException>().having(
+          (error) => error.message,
+          'message',
+          contains('"made"'),
+        ),
+      ),
+    );
   });
 
   test("an item's small preview round-trips and is its descriptor's "
