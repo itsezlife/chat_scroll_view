@@ -42,6 +42,13 @@ import 'notifications/notice_payload_codec_test.dart'
 import 'notifications/notice_text_test.dart' as notice_text_test;
 import 'pack/pack_test.dart' as pack_test;
 import 'presence/presence_test.dart' as presence_test;
+import 'reactions/effective_reactions_test.dart' as effective_reactions_test;
+import 'reactions/reaction_chip_order_test.dart' as reaction_chip_order_test;
+import 'reactions/reaction_seams_test.dart' as reaction_seams_test;
+import 'reactions/reaction_set_codec_test.dart' as reaction_set_codec_test;
+import 'reactions/reaction_strip_order_test.dart' as reaction_strip_order_test;
+import 'reactions/reaction_tap_test.dart' as reaction_tap_test;
+import 'reactions/reaction_test.dart' as reaction_test;
 import 'rich_text/code_block_test.dart' as code_block_test;
 import 'rich_text/entity_detection_test.dart' as entity_detection_test;
 import 'rich_text/list_test.dart' as list_test;
@@ -142,6 +149,22 @@ void main() {
   group('notifications/notice_text_test.dart', notice_text_test.main);
   group('pack/pack_test.dart', pack_test.main);
   group('presence/presence_test.dart', presence_test.main);
+  group(
+    'reactions/effective_reactions_test.dart',
+    effective_reactions_test.main,
+  );
+  group(
+    'reactions/reaction_chip_order_test.dart',
+    reaction_chip_order_test.main,
+  );
+  group('reactions/reaction_seams_test.dart', reaction_seams_test.main);
+  group('reactions/reaction_set_codec_test.dart', reaction_set_codec_test.main);
+  group(
+    'reactions/reaction_strip_order_test.dart',
+    reaction_strip_order_test.main,
+  );
+  group('reactions/reaction_tap_test.dart', reaction_tap_test.main);
+  group('reactions/reaction_test.dart', reaction_test.main);
   group('rich_text/code_block_test.dart', code_block_test.main);
   group('rich_text/entity_detection_test.dart', entity_detection_test.main);
   group('rich_text/list_test.dart', list_test.main);

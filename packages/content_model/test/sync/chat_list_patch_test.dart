@@ -414,6 +414,32 @@ final List<_Row> _table = [
     toFetch: {_absent},
   ),
   (
+    name: 'messageReactions, present: nothing, not fetched',
+    before: [_summary(_a, top: _top(5))],
+    update: SyncUpdate.messageReactions(
+      _a,
+      5,
+      MessageReactions(const [ReactionCount(Reaction.emoji('👍'), count: 1)]),
+    ),
+    after: [_summary(_a, top: _top(5))],
+    upserted: {},
+    removed: {},
+    toFetch: {},
+  ),
+  (
+    name: 'messageReactions, absent: nothing, not fetched',
+    before: [],
+    update: SyncUpdate.messageReactions(
+      _absent,
+      5,
+      MessageReactions(const [ReactionCount(Reaction.emoji('👍'), count: 1)]),
+    ),
+    after: [],
+    upserted: {},
+    removed: {},
+    toFetch: {},
+  ),
+  (
     name: 'unknown: nothing',
     before: [_summary(_a)],
     update: const SyncUpdate.unknown('future.kind'),

@@ -70,13 +70,14 @@ final class SyncCommit {
 @immutable
 final class SyncChatChanges {
   /// The changes of [chat]: messages [upserted] (new or edited) and
-  /// [deleted], the [newestId] that arrived, the read marks moved, and
+  /// [deleted], those whose reactions changed ([reacted]), the [newestId] that arrived, the read marks moved, and
   /// whether the chat's history is [tooLong] to list (rows kept, stale
   /// until shown again). Copied and unmodifiable.
   SyncChatChanges(
     this.chat, {
     Set<int> upserted = const {},
     Set<int> deleted = const {},
+    Set<int> reacted = const {},
     this.newestId,
     this.readInboxMaxId,
     this.stillUnread,
@@ -84,7 +85,8 @@ final class SyncChatChanges {
     this.tooLong = false,
     this.removed = false,
   }) : upserted = Set.unmodifiable(upserted),
-       deleted = Set.unmodifiable(deleted);
+       deleted = Set.unmodifiable(deleted),
+       reacted = Set.unmodifiable(reacted);
 
   /// The chat.
   final CachedChatId chat;
@@ -94,6 +96,11 @@ final class SyncChatChanges {
 
   /// The messages deleted.
   final Set<int> deleted;
+
+  /// The messages whose reactions alone changed: not an edit, and never
+  /// among [upserted] (a row stored brings its reactions) or [deleted]. The
+  /// message cache may not hold one.
+  final Set<int> reacted;
 
   /// The newest message that arrived, or null when none did.
   final int? newestId;
@@ -120,6 +127,7 @@ final class SyncChatChanges {
       other.chat == chat &&
       _sameSet(other.upserted, upserted) &&
       _sameSet(other.deleted, deleted) &&
+      _sameSet(other.reacted, reacted) &&
       other.newestId == newestId &&
       other.readInboxMaxId == readInboxMaxId &&
       other.stillUnread == stillUnread &&
@@ -132,6 +140,7 @@ final class SyncChatChanges {
     chat,
     Object.hashAllUnordered(upserted),
     Object.hashAllUnordered(deleted),
+    Object.hashAllUnordered(reacted),
     newestId,
     readInboxMaxId,
     stillUnread,
@@ -146,7 +155,8 @@ final class SyncChatChanges {
   @override
   String toString() =>
       'SyncChatChanges($chat: ${upserted.length} stored, '
-      '${deleted.length} deleted${tooLong ? ', too long' : ''}'
+      '${deleted.length} deleted, ${reacted.length} reacted'
+      '${tooLong ? ', too long' : ''}'
       '${removed ? ', removed' : ''})';
 }
 

@@ -1,5 +1,6 @@
 import 'package:content_model/src/data/message_cache.dart';
 import 'package:content_model/src/notifications/notification_settings.dart';
+import 'package:content_model/src/reactions/message_reactions.dart';
 import 'package:content_model/src/sync/chat_filter.dart';
 import 'package:content_model/src/sync/chat_summary.dart';
 import 'package:content_model/src/sync/message_preview.dart';
@@ -51,6 +52,15 @@ sealed class SyncUpdate {
     int? unreadCount,
     int? unreadMentions,
   }) = SyncUpdate$DeleteMessages;
+
+  /// The reactions of [message] in [chat] are now [reactions], the whole
+  /// picture; null when it has none left. Not an edit: the message's row
+  /// keeps its text and its date, and its chat its place in the list.
+  const factory SyncUpdate.messageReactions(
+    CachedChatId chat,
+    int message,
+    MessageReactions? reactions,
+  ) = SyncUpdate$MessageReactions;
 
   /// The user read [chat] up to [maxId] (on some device): [stillUnread]
   /// incoming messages remain unread, by the server's count.
@@ -254,6 +264,36 @@ final class SyncUpdate$DeleteMessages extends SyncUpdate {
 
   @override
   String toString() => 'SyncUpdate.deleteMessages($chat, ${ids.length} ids)';
+}
+
+/// [SyncUpdate.messageReactions].
+final class SyncUpdate$MessageReactions extends SyncUpdate {
+  /// See [SyncUpdate.messageReactions].
+  const SyncUpdate$MessageReactions(this.chat, this.message, this.reactions)
+    : super._();
+
+  /// The chat.
+  final CachedChatId chat;
+
+  /// The message's id.
+  final int message;
+
+  /// Its reactions now, or null for none.
+  final MessageReactions? reactions;
+
+  @override
+  bool operator ==(Object other) =>
+      other is SyncUpdate$MessageReactions &&
+      other.chat == chat &&
+      other.message == message &&
+      other.reactions == reactions;
+
+  @override
+  int get hashCode =>
+      Object.hash(SyncUpdate$MessageReactions, chat, message, reactions);
+
+  @override
+  String toString() => 'SyncUpdate.messageReactions($chat, $message)';
 }
 
 /// [SyncUpdate.readInbox].

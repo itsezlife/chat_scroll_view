@@ -64,6 +64,15 @@ final class FakeSyncStore implements SyncStore {
     for (final MapEntry(key: chat, value: ids) in application.deletes.entries) {
       await messages.delete(chat, ids);
     }
+    for (final MapEntry(key: chat, value: pictures)
+        in application.reactions.entries) {
+      for (final MapEntry(key: id, value: reactions) in pictures.entries) {
+        final span = await messages.read(chat, id, id);
+        await messages.put(chat, [
+          for (final row in span.messages) row.withReactions(reactions),
+        ]);
+      }
+    }
     for (final chat in application.removedChats) {
       _$chats.remove(chat);
       await messages.clearChat(chat);

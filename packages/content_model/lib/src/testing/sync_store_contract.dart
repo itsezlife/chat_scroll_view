@@ -187,6 +187,33 @@ abstract final class SyncStoreContract {
         expect(await messageIds(a), [1, 3, 4]);
       });
 
+      test('reactions change the rows held and nothing else', () async {
+        MessageReactions liked(int count) => MessageReactions([
+          ReactionCount(const Reaction.emoji('\u{1F44D}'), count: count),
+        ]);
+        await store.messages.write(a, 0, 63, [
+          message(1),
+          message(2).withReactions(liked(1)),
+          message(3),
+        ]);
+        await store.messages.delete(a, [3]);
+        await store.apply(
+          SyncApplication(
+            state: state(1),
+            reactions: {
+              a: {1: liked(2), 2: null, 3: liked(1), 4: liked(1)},
+              b: {1: liked(1)},
+            },
+          ),
+        );
+
+        final span = await store.messages.read(a, 0, 63);
+        expect(span.messages, [message(1).withReactions(liked(2)), message(2)]);
+        expect(span.complete, isTrue);
+        expect(await messageIds(b), isEmpty);
+        expect(await store.readState(), state(1));
+      });
+
       test('a removed chat loses its summary and its messages', () async {
         await store.apply(
           SyncApplication(
