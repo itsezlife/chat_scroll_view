@@ -35,6 +35,11 @@ import '../support/sends.dart';
 /// | delete of the user's message on its way | its send lands | sent after it |
 /// | delete of the user's message on its way | its send cancelled | `dropped`, no call |
 /// | reaction queued | a delete of its message | the reaction `dropped` |
+/// | reaction on the user's message on its way | its send lands | sent after it |
+/// | reactions read, queued | more read | one call with every message |
+/// | reactions read, in their call | more read | a second call with the rest |
+/// | reactions read, queued | every reaction read | those `dropped`, one call for all |
+/// | every reaction read, queued | more read | both go, in that order |
 /// | delete | the sender throws online | `rejected` |
 void main() {
   const chat = ChatId('c1');
@@ -90,11 +95,10 @@ void main() {
   }
 
   const delete = ChatAction.delete(sent, forEveryone: true);
-  ChatAction reaction(int value) => ChatAction.state(
-    PendingActionKind.reaction,
-    onSent,
-    Uint8List.fromList([value]),
-  );
+  // The user's set of one of three reactions.
+  ChatAction reaction(int which) => ChatAction.reactions(sent, [
+    Reaction.emoji(const {1: '👍', 2: '❤', 3: '🔥'}[which]!),
+  ]);
 
   test('delete online: pending until the server applies it', () async {
     await open(online: true);
@@ -377,6 +381,131 @@ void main() {
     expect(server.applied, [delete]);
   });
 
+  test('a reaction on a message on its way: sent after its send', () async {
+    await open(online: false);
+    final sends = _Sends()..reachable = false;
+    final (:outbox, :actions, edits: _) = over(harness.transfers, sends: sends);
+    await outbox.pendingFor(chat);
+    final message = outbox.sendText(
+      chat,
+      const RichText.plain('hi'),
+      payload: const Note(text: 'hi'),
+    )!;
+    await pumpEventQueue();
+    final action = ChatAction.reactions(
+      EditTarget.outgoing(message.clientMessageId),
+      const [Reaction.emoji('👍')],
+    );
+    actions.put(chat, action);
+    await pumpEventQueue();
+    expect(server.requests, isEmpty);
+
+    sends.reachable = true;
+    harness.transfers.connectivityChanged(online: true);
+    await pumpEventQueue();
+    expect(server.applied, [action]);
+  });
+
+  test('reactions read in a burst: one call with every message', () async {
+    await open(online: false);
+    server.reachable = false;
+    final (:actions, outbox: _, edits: _) = over(harness.transfers);
+    actions.put(chat, ChatAction.readReactions(const {5}));
+    await pumpEventQueue();
+    expect(
+      actions.put(chat, ChatAction.readReactions(const {3, 9})),
+      ActionPut.replaced,
+    );
+    expect(
+      actions.put(chat, ChatAction.readReactions(const {5, 9})),
+      ActionPut.ignored,
+    );
+    expect(
+      actions.pendingIn(chat).single.action,
+      ChatAction.readReactions(const {3, 5, 9}),
+    );
+
+    server.reachable = true;
+    harness.transfers.connectivityChanged(online: true);
+    await pumpEventQueue();
+    expect(server.applied, [
+      ChatAction.readReactions(const {3, 5, 9}),
+    ]);
+  });
+
+  test('reactions read while a call is out: a second call with the '
+      'rest', () async {
+    await open(online: true);
+    server.hold = true;
+    final (:actions, outbox: _, edits: _) = over(harness.transfers);
+    actions.put(chat, ChatAction.readReactions(const {5}));
+    await pumpEventQueue();
+    expect(
+      actions.put(chat, ChatAction.readReactions(const {6})),
+      ActionPut.behind,
+    );
+    actions.put(chat, ChatAction.readReactions(const {7}));
+
+    server.answer(const ChatActionAnswer.applied());
+    await pumpEventQueue();
+    server.answer(const ChatActionAnswer.applied());
+    await pumpEventQueue();
+    expect(server.applied, [
+      ChatAction.readReactions(const {5}),
+      ChatAction.readReactions(const {6, 7}),
+    ]);
+    expect(actions.pendingIn(chat), isEmpty);
+  });
+
+  test('every reaction read: the queued ones of its chat are dropped, what '
+      'is read later still goes', () async {
+    await open(online: false);
+    server.reachable = false;
+    const other = ChatId('c2');
+    const all = ChatAction.readAllReactions();
+    final read = ChatAction.readReactions(const {5});
+    final later = ChatAction.readReactions(const {8});
+    final (:actions, outbox: _, edits: _) = over(harness.transfers);
+    actions
+      ..put(chat, const ChatAction.markUnread(unread: true))
+      ..put(other, read)
+      ..put(chat, read);
+    await pumpEventQueue();
+    actions.put(chat, all);
+    expect(settled.single, isA<ActionSettlement$Dropped>());
+    expect(settled.single.pending.action, read);
+    expect(settled.single.pending.chatId, chat);
+    actions.put(chat, later);
+
+    server.reachable = true;
+    harness.transfers.connectivityChanged(online: true);
+    await pumpEventQueue();
+    expect(server.applied, hasLength(4));
+    expect(server.applied.where((action) => action == all || action == later), [
+      all,
+      later,
+    ]);
+    expect(server.applied, contains(read));
+  });
+
+  test('reactions pending at a restart: read back typed', () async {
+    await open(online: false);
+    server.reachable = false;
+    final actions = over(harness.transfers).actions;
+    final read = ChatAction.readReactions(const {5});
+    actions
+      ..put(chat, reaction(2), base: reaction(1))
+      ..put(chat, read);
+    await pumpEventQueue();
+
+    final restored = await over(harness.transfers).actions.pendingFor(chat);
+    expect(
+      {for (final pending in restored) pending.action},
+      {reaction(2), read},
+    );
+    expect({for (final pending in restored) pending.base}, {reaction(1), null});
+  });
+
   test('chat commands queued, then the chat deleted: the commands are '
       'dropped, the message actions stay, the delete goes', () async {
     await open(online: false);
@@ -440,11 +569,12 @@ void main() {
     actions.put(
       chat,
       ChatAction.state(
-        PendingActionKind.reaction,
-        onSent,
+        PendingActionKind.draft,
+        const ActionTarget.chat(),
         Uint8List.fromList([0x5a, 0x5a, 0x5a]),
       ),
     );
+    actions.flush();
     await pumpEventQueue();
     expect(recorder.whereOp(OutboxOp.actionQueued), hasLength(1));
     expect(recorder.whereOp(OutboxOp.actionApplied), hasLength(1));

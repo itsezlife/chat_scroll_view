@@ -54,7 +54,7 @@ void main() {
   });
 
   final bad = <String, Map<String, Object?> Function()>{
-    'v': () => stored()..['v'] = 5,
+    'v': () => stored()..['v'] = 6,
     'kind': () => stored()..['kind'] = 'react',
     'chat': () => stored()..remove('chat'),
     'target': () => stored()..['target'] = 7,
@@ -92,6 +92,8 @@ void main() {
         PendingActionKind.edit => 1,
         PendingActionKind.markUnread || PendingActionKind.deleteChat => 3,
         PendingActionKind.pinnedOrder => 4,
+        PendingActionKind.readReactions ||
+        PendingActionKind.readAllReactions => 5,
         _ => 2,
       });
       expect(json['kind'], kind.name);
@@ -134,6 +136,23 @@ void main() {
       ),
       throwsFormatException,
     );
+  });
+
+  test('version 4 does not hold the kinds version 5 added', () {
+    for (final kind in ['readReactions', 'readAllReactions']) {
+      expect(
+        () => codec.decode(
+          encodeJson(
+            stored()
+              ..['v'] = 4
+              ..['kind'] = kind
+              ..['target'] = 'chat',
+          ),
+        ),
+        throwsFormatException,
+        reason: kind,
+      );
+    }
   });
 
   test('version 1 holds edits alone', () {

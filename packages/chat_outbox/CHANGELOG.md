@@ -6,6 +6,19 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (message reactions in the action log)
+
+- `ChatAction.reactions(message, reactions)`: the user's whole set on a
+  message, `ReactionSetCodec`'s bytes. The rule is unchanged: latest wins,
+  waits for its send, a refusal goes back to the base. **Breaking**:
+  `ChatAction.state` of `reaction` throws (no host wrote one).
+- `ChatAction.readReactions(messages)` and `ChatAction.readAllReactions()`
+  (`PendingActionKind.readReactions`, `readAllReactions`), chat-level,
+  dropped when refused. Queued `readReactions` of a chat go out as one, the
+  union of their messages (`ActionCoalescing.union`,
+  `ChatActionPolicy.replacing`); `readAllReactions` drops them. A record of
+  either is version 5 (`PendingActionRecordCodec.reactionsReadVersion`).
+
 ### Added (a folder's pinned order)
 
 - `PendingActionKind.pinnedOrder` and `ChatAction.pinnedOrder(folder,

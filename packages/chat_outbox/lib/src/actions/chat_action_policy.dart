@@ -19,6 +19,11 @@ enum ActionCoalescing {
   /// The highest wins (a read mark): a new one not above the pending one
   /// changes nothing.
   highest,
+
+  /// Every one counts (messages whose reactions were read): a new one is
+  /// added to a queued one, which goes out as both; one that adds nothing
+  /// changes nothing.
+  union,
 }
 
 /// What a server refusal does to the target.
@@ -44,7 +49,8 @@ enum ActionPut {
   /// The pending one's server call is out: it is queued behind it.
   behind,
 
-  /// It changes nothing (a read mark not above the pending one).
+  /// It changes nothing (a read mark not above the pending one, reactions
+  /// read that the pending one names already).
   ignored,
 }
 
@@ -117,11 +123,14 @@ final class ChatActionRule {
 /// | mark unread | chat | latest wins | none | no | drop |
 /// | delete chat | chat | latest wins | none | no | drop |
 /// | pinned order | chat (the folder's id) | latest wins | none | no | drop |
+/// | read reactions | chat | union of the messages | none | no | drop |
+/// | read all reactions | chat | latest wins | none | no | drop |
 ///
 /// A new action beside the newest pending one of its kind and target
-/// ([put]): none → queued; one queued → it takes its place (replaced);
-/// one in its server call → queued behind it; a read mark not above the
-/// pending one → ignored.
+/// ([put]): none → queued; one queued → it takes its place (replaced),
+/// as [replacing] makes it; one in its server call → queued behind it; a
+/// read mark not above the pending one, or reactions read that it names
+/// already → ignored.
 @immutable
 final class ChatActionPolicy {
   /// The policy; [readMarkDelay] and [draftDelay] hold a burst of read
@@ -169,9 +178,15 @@ final class ChatActionPolicy {
     PendingActionKind.pinChat ||
     PendingActionKind.markUnread ||
     PendingActionKind.deleteChat ||
-    PendingActionKind.pinnedOrder => const ChatActionRule(
+    PendingActionKind.pinnedOrder ||
+    PendingActionKind.readAllReactions => const ChatActionRule(
       target: ActionTargetForm.chat,
       coalescing: ActionCoalescing.latestWins,
+      onRejected: ActionRejection.drop,
+    ),
+    PendingActionKind.readReactions => const ChatActionRule(
+      target: ActionTargetForm.chat,
+      coalescing: ActionCoalescing.union,
       onRejected: ActionRejection.drop,
     ),
     PendingActionKind.draft => ChatActionRule(
@@ -191,17 +206,36 @@ final class ChatActionPolicy {
     required bool newestInCall,
   }) {
     if (newest == null) return ActionPut.queued;
-    final higher = switch ((next, newest)) {
+    final changes = switch ((ruleOf(next.kind).coalescing, next, newest)) {
       (
+        ActionCoalescing.highest,
         ChatAction$ReadMark(upTo: final a),
         ChatAction$ReadMark(upTo: final b),
       ) =>
         a > b,
+      (
+        ActionCoalescing.union,
+        ChatAction$ReadReactions(messages: final a),
+        ChatAction$ReadReactions(messages: final b),
+      ) =>
+        !b.containsAll(a),
       _ => true,
     };
-    if (ruleOf(next.kind).coalescing == ActionCoalescing.highest && !higher) {
-      return ActionPut.ignored;
-    }
+    if (!changes) return ActionPut.ignored;
     return newestInCall ? ActionPut.behind : ActionPut.replaced;
   }
+
+  /// What goes out once [next] takes the place of [queued]
+  /// ([ActionPut.replaced]): both together for a kind that coalesces by
+  /// union, [next] alone for any other.
+  ChatAction replacing(ChatAction next, ChatAction queued) =>
+      switch ((ruleOf(next.kind).coalescing, next, queued)) {
+        (
+          ActionCoalescing.union,
+          ChatAction$ReadReactions(messages: final a),
+          ChatAction$ReadReactions(messages: final b),
+        ) =>
+          ChatAction.readReactions(a.union(b)),
+        _ => next,
+      };
 }
