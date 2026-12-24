@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert' show jsonDecode;
 import 'dart:ui' show Rect;
 
 import 'package:attach_model/attach_model.dart';
@@ -324,12 +325,12 @@ final class DemoOutbox {
   /// pictures from the same sources their chat's cells do, with no chat
   /// opened first. An item the codec cannot read is skipped.
   void knowServerMedia(Iterable<DemoServerMessage> messages) =>
-      messages.forEach(_mediaOfServer);
+      messages.forEach(mediaOfServer);
 
-  // The media a stored message carries, each item known to the app's
-  // pipeline and route again (a restart forgot them); an item the codec
-  // cannot read is left out.
-  List<MediaItem> _mediaOfServer(DemoServerMessage message) => [
+  /// The media [message] carries, each item known to the app's pipeline and
+  /// route again (a restart forgot them); an item the codec cannot read is
+  /// left out.
+  List<MediaItem> mediaOfServer(DemoServerMessage message) => [
     for (final MapEntry(:key, :value) in message.media.entries)
       if ((MediaItemId.tryParse(key), _storedItem(value)) case (
         final id?,
@@ -337,6 +338,17 @@ final class DemoOutbox {
       ))
         _known(item).toMediaItem(id: id, localKey: localKeyOf(item.mediaKey)),
   ];
+
+  /// The media of the demo server's message [row] keeps for the message
+  /// cache (the account sync's rows of the demo chats), as [mediaOfServer]
+  /// gives it. Throws a [FormatException] for a row in another form.
+  List<MediaItem> mediaOfRow(CachedMessage row) =>
+      switch (jsonDecode(row.body)) {
+        final Map<String, Object?> stored => mediaOfServer(
+          const DemoServerMessageCodec().decode(stored),
+        ),
+        _ => throw const FormatException('The row is not an object'),
+      };
 
   static DemoOutgoingItem? _storedItem(Map<String, Object?> stored) {
     try {
@@ -814,7 +826,7 @@ final class DemoOutboxChat {
         DemoOutbox.rowOfServer(
           message,
           id: localId,
-          media: _owner._mediaOfServer(message),
+          media: _owner.mediaOfServer(message),
         ),
       );
     }
@@ -845,7 +857,7 @@ final class DemoOutboxChat {
     final row = DemoOutbox.rowOfServer(
       message,
       id: strategy.nextIncomingId,
-      media: _owner._mediaOfServer(message),
+      media: _owner.mediaOfServer(message),
     );
     _mapIds(serverId: message.id, localId: row.id);
     if (!strategy.incoming([row])) {

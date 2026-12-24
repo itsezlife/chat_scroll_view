@@ -289,6 +289,15 @@ final class DemoOutgoingMedia implements LocalContentSource {
     }
   }
 
+  /// Where the file the outgoing item [key] was picked as is on the device;
+  /// null for an item picked as anything else (a library asset, a capture),
+  /// for a source not known, and for a file that is gone. Unlike
+  /// [localContentOf] it copies nothing out of the library.
+  Future<String?> pathOf(MediaKey key) async => switch (_$sources[key]) {
+    DemoOutgoingSource$File(:final path) when await $isLocalFile(path) => path,
+    _ => null,
+  };
+
   /// Where a player reads each key's video: an outgoing item plays from its
   /// source, a key one as [otherwise] plays that key (a library asset in
   /// place, a capture from its cache) and a file in place; an outgoing key

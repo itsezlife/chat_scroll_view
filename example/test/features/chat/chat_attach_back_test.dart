@@ -18,7 +18,10 @@ import 'package:flutter_test/flutter_test.dart';
 
 import '../../support/test_dependencies.dart';
 
-const _deviceChannels = ['dev.mpx.device_signals'];
+const _deviceChannels = [
+  'dev.mpx.device_signals',
+  'chat_scroll_view_example/paths',
+];
 
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 10; i++) {

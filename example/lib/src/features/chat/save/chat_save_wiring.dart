@@ -2,7 +2,8 @@ import 'package:chat_scroll_view_example/src/common/local_content_source.dart';
 import 'package:content_assets/content_assets.dart' show MediaKeyContent;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart' show AssetBundle, PlatformException;
+import 'package:flutter/services.dart'
+    show AssetBundle, MethodChannel, MissingPluginException, PlatformException;
 import 'package:mpx_core/mpx_core.dart'
     show
         AssetTransfer,
@@ -96,6 +97,27 @@ abstract final class ChatSaveWiring {
   static const SaveDestination downloads = SaveDestination.downloads(
     subfolder: subfolder,
   );
+
+  static const MethodChannel _paths = MethodChannel(
+    'chat_scroll_view_example/paths',
+  );
+
+  /// Where the example's saves to Downloads land on Android, whether or not
+  /// anything was saved yet; null elsewhere, and when the platform does not
+  /// say.
+  static Future<String?> savesFolder() async {
+    if (kIsWeb || defaultTargetPlatform != TargetPlatform.android) return null;
+    try {
+      return switch (await _paths.invokeMethod<String>('downloadsDir')) {
+        final downloads? => '$downloads/$subfolder',
+        null => null,
+      };
+    } on MissingPluginException {
+      return null;
+    } on PlatformException {
+      return null;
+    }
+  }
 
   /// The platform's saver, downloading what is not local through
   /// [transfers] first.

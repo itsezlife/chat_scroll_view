@@ -35,6 +35,8 @@ package is pre-1.0.
   the size under it. Before, it was a grey tile with an icon and the name
   alone, cut at its end. `ConfirmBox.show`'s `thumbnail` is no longer asked
   for a document's or an audio file's picture.
+- Its colours are the attach tokens' (`AttachTokens.files`), the Files page's
+  own.
 - `ConfirmBoxStyle.fileRow`: the row's measures, from `fileRowHeight` and
   `fileThumb`. A larger text scale grows the row.
 
