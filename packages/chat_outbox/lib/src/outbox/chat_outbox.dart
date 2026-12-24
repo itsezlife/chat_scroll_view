@@ -1353,12 +1353,14 @@ final class ChatOutbox<M> {
   /// [codec] turns the host's edit model [E] into bytes, and [fold] applies
   /// an edit to a message model, for an edit of a message the server has
   /// not heard of yet ([rewrite]). [onSettled] hears how each pending edit
-  /// ended. Call once per host; register the host's edit sender on the
-  /// answer.
+  /// ended, and [onLetGo] which version of a message nothing needs any more,
+  /// so the host lets go of its files. Call once per host; register the
+  /// host's edit sender on the answer.
   ChatEdits<E> edits<E>({
     required OutgoingPayloadCodec<E> codec,
     required M Function(M payload, E edit) fold,
     required void Function(EditSettlement<E> settlement) onSettled,
+    void Function(EditLetGo<E> letGo)? onLetGo,
     EditId Function()? editIds,
   }) {
     _checkNotDisposed();
@@ -1366,6 +1368,7 @@ final class ChatOutbox<M> {
       transfers: _transfers,
       codec: codec,
       onSettled: onSettled,
+      onLetGo: onLetGo,
       editIds: editIds,
       rewrite: (chatId, clientMessageId, edit) =>
           rewrite(chatId, clientMessageId, (payload) => fold(payload, edit)),

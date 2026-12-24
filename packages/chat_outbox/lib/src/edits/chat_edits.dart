@@ -8,6 +8,7 @@ import 'package:chat_outbox/src/edits/pending_action_record.dart';
 import 'package:chat_outbox/src/edits/pending_edit.dart';
 import 'package:chat_outbox/src/message/outgoing_ids.dart';
 import 'package:chat_outbox/src/message/outgoing_payload_codec.dart';
+import 'package:chat_outbox/src/send/outgoing_send_item.dart';
 import 'package:chat_outbox/src/transfers/outbox_transfers.dart';
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
@@ -35,6 +36,23 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// | an edit pending | a restart | [pendingFor] reads it back and it goes on, base and all |
 /// | an edit of the user's message pending | the message is cancelled or deleted before the server had it | `EditSettlement.dropped` |
 ///
+/// An edit may bring media (`items` of [edit]): one job prepares and uploads
+/// it, and the server applies it together with the text. On top of the
+/// table above:
+///
+/// | An edit with media | Trigger | Effect |
+/// | --- | --- | --- |
+/// | preparing or uploading | its preparation or upload fails for good | `EditSettlement.rejected`: back to the base |
+/// | preparing or uploading | its item is cancelled on the message's cell | as [cancel] |
+/// | no call made yet | a text edit | the same job goes on with the new text: [PendingEditOutcome.replaced] |
+/// | a call made | a text edit | queued behind it and depending on it: refused or cancelled, both go, settled once |
+/// | any, no call out | another edit with media | latest wins: its uploads stop, the new one keeps its base |
+/// | its call out | the server lost its uploads | they go up again, once, and the edit goes once more |
+/// | any | a restart | it goes on from the step it was in, and is applied once |
+///
+/// The files are the host's: the edits delete none, and tell `onLetGo` which
+/// version of a message nothing needs any more.
+///
 /// The edits of one message publish one after another (an ordering group
 /// per message), so the server applies them in the order made; edits of
 /// different messages do not wait for each other. A held edit keeps its
@@ -54,10 +72,12 @@ final class ChatEdits<E> {
     required void Function(EditSettlement<E> settlement) onSettled,
     required bool Function(ChatId chatId, ClientMessageId id, E edit) rewrite,
     required Future<bool> Function(ChatId chatId, ClientMessageId id) sendOf,
+    void Function(EditLetGo<E> letGo)? onLetGo,
     EditId Function()? editIds,
   }) : _transfers = transfers,
        _codec = codec,
        _onSettled = onSettled,
+       _onLetGo = onLetGo,
        _rewrite = rewrite,
        _sendOf = sendOf,
        _issueEditId = editIds ?? _$randomEditId;
@@ -77,6 +97,7 @@ final class ChatEdits<E> {
   final OutboxTransfers _transfers;
   final OutgoingPayloadCodec<E> _codec;
   final void Function(EditSettlement<E> settlement) _onSettled;
+  final void Function(EditLetGo<E> letGo)? _onLetGo;
   final bool Function(ChatId chatId, ClientMessageId id, E edit) _rewrite;
   final Future<bool> Function(ChatId chatId, ClientMessageId id) _sendOf;
   final EditId Function() _issueEditId;
@@ -104,69 +125,154 @@ final class ChatEdits<E> {
   /// Edits [target] of [chatId] into [edit]; [base] is the message as the
   /// server holds it now (the host's row before the change). The host shows
   /// [edit] at once with the "edited" mark and the clock while
-  /// [isPending]; see the class table for what happens next.
+  /// [isPending]; see the class tables for what happens next.
+  ///
+  /// [items] is the media the edit brings, by item id: what each one is
+  /// prepared or uploaded from, or a remote source for an item the server
+  /// has. Empty for a text edit, which leaves the media as it is, that of an
+  /// edit still on its way included; [edit] then describes that media too.
+  /// An edit with media is never folded into a send: it waits for it.
   PendingEditOutcome edit(
     ChatId chatId,
     EditTarget target, {
     required E edit,
     required E base,
+    Map<MediaItemId, OutgoingSendItem> items = const {},
   }) {
     _checkNotDisposed();
     final key = (chatId, target.key);
     final current = _$latest[key];
-    if (current == null) {
+    if (current == null && items.isEmpty) {
       if (target case EditTarget$Outgoing(
         :final clientMessageId,
       ) when _rewrite(chatId, clientMessageId, edit)) {
         return PendingEditOutcome.folded;
       }
     }
-    var replaced = false;
-    if (current != null && !current.inCall) {
-      _transfers.cancel(current.job);
-      _$entries.remove(current.pending.id);
-      replaced = true;
+    if (current != null && items.isEmpty && current.hasMedia) {
+      if (_retext(current, edit)) return PendingEditOutcome.replaced;
+      // The new text shows this edit's media: the user goes on from it, so
+      // a cancel that waits for its answer is taken back.
+      current.cancelRequested = false;
     }
-    final pending = PendingEdit<E>(
-      chatId: chatId,
-      target: target,
-      id: _issueEditId(),
-      edit: edit,
-      base: current?.pending.base ?? base,
+    final after = switch (current) {
+      final current? when items.isEmpty =>
+        current.hasMedia ? current.pending.id : current.after,
+      _ => null,
+    };
+    // The new job first: a publish that throws leaves the edits as they were.
+    final entry = _queue(
+      PendingEdit<E>(
+        chatId: chatId,
+        target: target,
+        id: _issueEditId(),
+        edit: edit,
+        base: current?.pending.base ?? base,
+      ),
+      items: items,
+      after: after,
     );
-    final entry = _queue(pending);
+    final replaced = [
+      for (final other in _of(chatId, target))
+        if (!identical(other, entry) &&
+            !other.inCall &&
+            other.pending.id != after)
+          other,
+    ];
+    for (final other in replaced) {
+      _$entries.remove(other.pending.id);
+      _transfers.cancel(other.job);
+    }
     _$latest[key] = entry;
     _watch(chatId);
     _report(ChatEventLevel.info, OutboxOp.editQueued, entry, {
-      'replaced': replaced,
+      'replaced': replaced.isNotEmpty,
       'behindCall': current?.inCall ?? false,
+      if (items.isNotEmpty) 'items': items.length,
+      if (after != null) 'dependent': true,
     });
-    return replaced ? PendingEditOutcome.replaced : PendingEditOutcome.queued;
+    for (final other in replaced) {
+      _letGo(other, other.pending.edit);
+    }
+    return replaced.isEmpty
+        ? PendingEditOutcome.queued
+        : PendingEditOutcome.replaced;
   }
 
-  _Entry<E> _queue(PendingEdit<E> pending) {
-    final payload = const PendingActionRecordCodec().encode(
-      PendingActionRecord(
-        kind: PendingActionKind.edit,
-        chatId: pending.chatId,
-        target: pending.target.key,
-        id: pending.id,
-        payload: _codec.encode(pending.edit),
-        base: _codec.encode(pending.base),
-      ),
-    );
+  /// Gives [current], an edit with media, the text of [edit] in its own job:
+  /// its uploads go on. False once a call of it was made, since the server
+  /// may hold the old text under its id.
+  bool _retext(_Entry<E> current, E edit) {
+    if (current.inCall) return false;
+    final before = current.pending;
+    final pending = before.withEdit(edit);
+    if (!_transfers.setPayload(
+      current.job,
+      _recordOf(pending, after: current.after),
+    )) {
+      return false;
+    }
+    current.pending = pending;
+    _report(ChatEventLevel.info, OutboxOp.editQueued, current, {
+      'replaced': true,
+      'behindCall': false,
+      'items': current.items.length,
+    });
+    _letGo(current, before.edit);
+    return true;
+  }
+
+  Uint8List _recordOf(PendingEdit<E> pending, {EditId? after}) =>
+      const PendingActionRecordCodec().encode(
+        PendingActionRecord(
+          kind: PendingActionKind.edit,
+          chatId: pending.chatId,
+          target: pending.target.key,
+          id: pending.id,
+          payload: _codec.encode(pending.edit),
+          base: _codec.encode(pending.base),
+          after: after,
+        ),
+      );
+
+  _Entry<E> _queue(
+    PendingEdit<E> pending, {
+    required Map<MediaItemId, OutgoingSendItem> items,
+    required EditId? after,
+  }) {
     final job = _transfers.publish(
       PublishRequest(
-        items: const [],
-        payload: payload,
+        items: [
+          for (final MapEntry(key: id, value: item) in items.entries)
+            PublishItem(
+              itemId: '$id',
+              key: item.mediaKey,
+              source: item.source,
+              fingerprint: item.fingerprint,
+              fileName: item.fileName,
+            ),
+        ],
+        payload: _recordOf(pending, after: after),
         publisher: publisherId,
         tag: '${tagPrefixOf(pending.chatId)}${pending.id}',
         orderingGroup: groupOf(pending.chatId, pending.target),
         idempotencyKey: pending.id,
       ),
     );
-    return _$entries[pending.id] = _Entry(pending, job);
+    return _$entries[pending.id] = _Entry(
+      pending,
+      job,
+      items: {for (final id in items.keys) '$id'},
+      after: after,
+    );
   }
+
+  /// The edits of [target] of [chatId] that have not settled, oldest first.
+  List<_Entry<E>> _of(ChatId chatId, EditTarget target) => [
+    for (final entry in _$entries.values)
+      if (entry.pending.chatId == chatId && entry.pending.target == target)
+        entry,
+  ];
 
   /// Whether an edit of [target] of [chatId] is pending: the host's clock.
   bool isPending(ChatId chatId, EditTarget target) =>
@@ -193,16 +299,18 @@ final class ChatEdits<E> {
     final key = (chatId, target.key);
     final latest = _$latest[key];
     if (latest == null) return PendingEditCancelOutcome.none;
+    final entries = _of(chatId, target);
     final inCall = [
-      for (final entry in _$entries.values)
-        if (entry.pending.chatId == chatId &&
-            entry.pending.target == target &&
-            entry.inCall)
-          entry,
+      for (final entry in entries)
+        if (entry.inCall) entry,
     ];
-    if (!latest.inCall) {
-      _transfers.cancel(latest.job);
-      _$entries.remove(latest.pending.id);
+    final cancelled = [
+      for (final entry in entries)
+        if (!entry.inCall) entry,
+    ];
+    for (final entry in cancelled) {
+      _$entries.remove(entry.pending.id);
+      _transfers.cancel(entry.job);
     }
     if (inCall.isEmpty) {
       _$latest.remove(key);
@@ -210,6 +318,9 @@ final class ChatEdits<E> {
         'waits': false,
       });
       _onSettled(EditSettlement.cancelled(latest.pending));
+      for (final entry in cancelled) {
+        _letGo(entry, entry.pending.edit, shown: latest.pending.base);
+      }
       return PendingEditCancelOutcome.cancelled;
     }
     // The call's answer decides: the message shows the cancelled edit's
@@ -221,6 +332,9 @@ final class ChatEdits<E> {
     _report(ChatEventLevel.info, OutboxOp.editCancelled, latest, {
       'waits': true,
     });
+    for (final entry in cancelled) {
+      _letGo(entry, entry.pending.edit);
+    }
     return PendingEditCancelOutcome.pending;
   }
 
@@ -237,6 +351,7 @@ final class ChatEdits<E> {
   Future<PublishOutcome> _publish(
     OutgoingEditSender<E> sender,
     Uint8List payload,
+    Map<String, PublishItemRefs> items,
   ) async {
     final PendingActionRecord record;
     try {
@@ -271,6 +386,7 @@ final class ChatEdits<E> {
     }
     _report(ChatEventLevel.debug, OutboxOp.editAttempt, entry, {
       'waitedForSend': waitedForSend,
+      if (items.isNotEmpty) 'remoteRefs': items.length,
     });
     final OutgoingEditAnswer answer;
     entry.inCall = true;
@@ -281,6 +397,10 @@ final class ChatEdits<E> {
           target: pending.target,
           id: pending.id,
           edit: pending.edit,
+          items: {
+            for (final MapEntry(:key, :value) in items.entries)
+              MediaItemId.parse(key): value,
+          },
         ),
       );
     } on Object {
@@ -298,9 +418,27 @@ final class ChatEdits<E> {
     }
     entry.inCall = false;
     switch (answer) {
-      case OutgoingEditAnswer$Applied():
+      case OutgoingEditAnswer$Applied(:final serverKeys):
         _applied(entry);
-        return PublishOutcome.published();
+        return PublishOutcome.published(
+          serverKeys: {
+            for (final MapEntry(:key, :value) in serverKeys.entries)
+              '$key': value,
+          },
+        );
+      case OutgoingEditAnswer$ReuploadItems(:final itemIds):
+        if (entry.cancelRequested) {
+          _cancelled(entry);
+          return const PublishOutcome.rejected(
+            reason: PublishFailureReason.cancelled,
+          );
+        }
+        _report(ChatEventLevel.warning, OutboxOp.reuploadRequested, entry, {
+          'items': itemIds.length,
+        });
+        return PublishOutcome.reuploadItems([
+          for (final itemId in itemIds) '$itemId',
+        ]);
       case OutgoingEditAnswer$Rejected(:final code):
         if (entry.cancelRequested) {
           _cancelled(entry);
@@ -342,6 +480,17 @@ final class ChatEdits<E> {
     return false;
   }
 
+  /// The edit that builds on [entry], its job cancelled: the media it shows
+  /// goes with [entry]. The caller takes it out and settles it.
+  _Entry<E>? _stopDependent(_Entry<E> entry) {
+    final dependent = _$entries.values
+        .where((other) => other.after == entry.pending.id)
+        .firstOrNull;
+    if (dependent == null) return null;
+    _transfers.cancel(dependent.job);
+    return dependent;
+  }
+
   void _applied(_Entry<E> entry) {
     final key = (entry.pending.chatId, entry.pending.target.key);
     final newest = _remove(entry);
@@ -355,21 +504,33 @@ final class ChatEdits<E> {
         });
       }
       _onSettled(EditSettlement.applied(entry.pending));
-      return;
+    } else if (_$latest[key] case final later?) {
+      // A later edit is pending: the server now holds this one, which that
+      // edit goes back to if it is refused, after a restart too.
+      later
+        ..pending = later.pending.withBase(entry.pending.edit)
+        ..after = later.after == entry.pending.id ? null : later.after;
+      _transfers.setPayload(
+        later.job,
+        _recordOf(later.pending, after: later.after),
+      );
     }
-    // A later edit is pending: the server now holds this one, which that
-    // edit goes back to if it is refused.
-    if (_$latest[key] case final later?) {
-      later.pending = later.pending.withBase(entry.pending.edit);
-    }
+    _letGo(entry, entry.pending.base, shown: entry.pending.edit);
   }
 
   void _rejected(_Entry<E> entry, String code) {
-    final newest = _remove(entry);
+    final dependent = _stopDependent(entry);
+    final alone = _remove(entry);
+    final newest = dependent != null ? _remove(dependent) : alone;
     _report(ChatEventLevel.warning, OutboxOp.editRejected, entry, {
       'superseded': !newest,
     });
-    if (newest) _onSettled(EditSettlement.rejected(entry.pending, code));
+    if (newest) {
+      _onSettled(EditSettlement.rejected((dependent ?? entry).pending, code));
+    }
+    for (final gone in [entry, ?dependent]) {
+      _letGo(gone, gone.pending.edit, shown: entry.pending.base);
+    }
   }
 
   void _cancelled(_Entry<E> entry) {
@@ -378,6 +539,30 @@ final class ChatEdits<E> {
     if (_remove(entry)) {
       _onSettled(EditSettlement.cancelled(entry.pending.withBase(base)));
     }
+    _letGo(entry, entry.pending.edit, shown: base);
+  }
+
+  /// Tells the host that [content], a version [entry] held, is needed no
+  /// more; [shown] is what the message shows or the server holds when no
+  /// edit is left to say so.
+  void _letGo(_Entry<E> entry, E content, {E? shown}) {
+    final onLetGo = _onLetGo;
+    if (onLetGo == null) return;
+    final PendingEdit(:chatId, :target) = entry.pending;
+    onLetGo(
+      EditLetGo(
+        chatId: chatId,
+        target: target,
+        content: content,
+        inUse: [
+          ?shown,
+          for (final other in _of(chatId, target)) ...[
+            other.pending.edit,
+            other.pending.base,
+          ],
+        ],
+      ),
+    );
   }
 
   void _drop(_Entry<E> entry) {
@@ -386,6 +571,7 @@ final class ChatEdits<E> {
       'reason': 'messageGone',
     });
     if (newest) _onSettled(EditSettlement.dropped(entry.pending));
+    _letGo(entry, entry.pending.edit);
   }
 
   // --- Restart and the jobs' end ---------------------------------------------
@@ -397,7 +583,9 @@ final class ChatEdits<E> {
   ///
   /// An edit's job that already ended is not pending: a refused one (the
   /// app went before it was cleared) is cleared now, with no settlement:
-  /// the message the host reads from the server is the base. A record
+  /// the message the host reads from the server is the base. An edit with media
+  /// whose preparation or upload failed while its chat was closed is settled
+  /// as refused, since nobody was told of it. A record
   /// that does not decode is reported (`editRecordUnreadable`) and its job
   /// left alone. Reports `editsRestored`.
   Future<List<PendingEdit<E>>> pendingFor(ChatId chatId) {
@@ -415,22 +603,33 @@ final class ChatEdits<E> {
         )
         .first;
     var settled = 0;
+    final applied = <EditId, E>{};
+    final failed = <(_Entry<E>, PublishFailureReason)>[];
     for (final job in [...jobs]..sort(_byCreation)) {
+      final read = _entryOf(chatId, job);
       switch (job.state) {
         case PublishJobState$Completed():
-          continue;
-        case PublishJobState$Failed():
+          if (read != null) applied[read.pending.id] = read.pending.edit;
+        case PublishJobState$Failed(:final reason):
           settled++;
           _transfers.cancel(job.id);
-          continue;
+          if (read != null) failed.add((read, reason));
         case _:
-          break;
+          if (read == null || _$entries.containsKey(read.pending.id)) continue;
+          // The app went between the answer to the edit before this one and
+          // the write of its new base.
+          if (applied[read.after] case final base?) {
+            read
+              ..pending = read.pending.withBase(base)
+              ..after = null;
+          }
+          _$entries[read.pending.id] = read;
+          // Created in order: the last one of a message is its newest.
+          _$latest[(chatId, read.pending.target.key)] = read;
       }
-      final pending = _pendingOf(chatId, job);
-      if (pending == null || _$entries.containsKey(pending.id)) continue;
-      final entry = _$entries[pending.id] = _Entry(pending, job.id);
-      // Created in order: the last one of a message is its newest.
-      _$latest[(chatId, pending.target.key)] = entry;
+    }
+    for (final (entry, reason) in failed) {
+      _failedBefore(entry, reason);
     }
     _$restoredChats.add(chatId);
     _$restoreWaiters.remove(chatId)?.complete();
@@ -449,7 +648,29 @@ final class ChatEdits<E> {
     return restored;
   }
 
-  PendingEdit<E>? _pendingOf(ChatId chatId, PublishJobSnapshot job) {
+  /// Settles [entry], whose job had failed before its chat was restored.
+  void _failedBefore(_Entry<E> entry, PublishFailureReason reason) {
+    final told = switch (reason) {
+      _rejectedCode || _goneCode || PublishFailureReason.cancelled => true,
+      _ => false,
+    };
+    final dependent = _stopDependent(entry);
+    if (dependent != null) _remove(dependent);
+    final superseded = isPending(entry.pending.chatId, entry.pending.target);
+    if (entry.hasMedia && !told && !superseded) {
+      _report(ChatEventLevel.warning, OutboxOp.editRejected, entry, {
+        'superseded': false,
+      });
+      _onSettled(
+        EditSettlement.rejected((dependent ?? entry).pending, '$reason'),
+      );
+    }
+    for (final gone in [entry, ?dependent]) {
+      _letGo(gone, gone.pending.edit, shown: entry.pending.base);
+    }
+  }
+
+  _Entry<E>? _entryOf(ChatId chatId, PublishJobSnapshot job) {
     final payload = _transfers.payloadOf(job.id);
     if (payload == null) return null;
     try {
@@ -461,12 +682,20 @@ final class ChatEdits<E> {
       if (base == null) {
         throw const FormatException('An edit record needs a "base"');
       }
-      return PendingEdit(
-        chatId: chatId,
-        target: EditTarget.parse(record.target),
-        id: EditId(record.id),
-        edit: _codec.decode(record.payload),
-        base: _codec.decode(base),
+      return _Entry(
+        PendingEdit(
+          chatId: chatId,
+          target: EditTarget.parse(record.target),
+          id: EditId(record.id),
+          edit: _codec.decode(record.payload),
+          base: _codec.decode(base),
+        ),
+        job.id,
+        items: {for (final item in job.items) item.itemId},
+        after: switch (record.after) {
+          final after? => EditId(after),
+          null => null,
+        },
       );
     } on FormatException catch (error) {
       _reportUnreadable(job.id, error, chatId: chatId);
@@ -483,8 +712,10 @@ final class ChatEdits<E> {
       a.createdAt.compareTo(b.createdAt);
 
   /// Follows [chatId]'s edit jobs: one that failed is cleared from the
-  /// journal, and settled as refused when it had not been (the sender
-  /// threw while online).
+  /// journal, and settled as refused when it had not been (its media could
+  /// not be prepared or uploaded, or the sender threw while online). One
+  /// whose item was taken out, by a cancel on the message's cell, is
+  /// cancelled: the edit is one whole.
   void _watch(ChatId chatId) {
     if (_$watches.containsKey(chatId)) return;
     _$watches[chatId] = _transfers
@@ -500,18 +731,27 @@ final class ChatEdits<E> {
   void _ended(List<PublishJobSnapshot> jobs) {
     if (_$disposed) return;
     for (final job in jobs) {
-      if (job.state case PublishJobState$Failed(:final reason)) {
-        final entry = _$entries.values
-            .where((entry) => entry.job == job.id)
-            .firstOrNull;
-        if (entry != null && !entry.inCall) {
-          if (entry.cancelRequested) {
-            _cancelled(entry);
-          } else {
-            _rejected(entry, '$reason');
+      final entry = _$entries.values
+          .where((entry) => entry.job == job.id)
+          .firstOrNull;
+      switch (job.state) {
+        case PublishJobState$Failed(:final reason):
+          if (entry != null && !entry.inCall) {
+            if (entry.cancelRequested) {
+              _cancelled(entry);
+            } else {
+              _rejected(entry, '$reason');
+            }
           }
-        }
-        _transfers.cancel(job.id);
+          _transfers.cancel(job.id);
+        case PublishJobState$Completed():
+          break;
+        case _:
+          if (entry != null &&
+              !entry.inCall &&
+              job.items.length < entry.items.length) {
+            cancel(entry.pending.chatId, entry.pending.target);
+          }
       }
     }
   }
@@ -588,12 +828,22 @@ final class ChatEdits<E> {
 
 /// One edit this run knows, with its job and its call's state.
 final class _Entry<E> {
-  _Entry(this.pending, this.job);
+  _Entry(this.pending, this.job, {this.items = const {}, this.after});
 
   /// The edit; its base moves when an earlier edit of its message is
-  /// applied, or a cancel waits on this one.
+  /// applied, or a cancel waits on this one, and its text when a text edit
+  /// is made over its media.
   PendingEdit<E> pending;
   final PublishJobId job;
+
+  /// The items its job was made with.
+  final Set<String> items;
+
+  bool get hasMedia => items.isNotEmpty;
+
+  /// The edit whose media this text edit shows, refused with it; null once
+  /// the server applied that one.
+  EditId? after;
 
   /// Whether its sender call is out.
   bool inCall = false;
@@ -614,5 +864,5 @@ final class _EditPublisher<E> implements Publisher {
     Uint8List payload,
     Map<String, PublishItemRefs> items,
     String idempotencyKey,
-  ) => _edits._publish(_sender, payload);
+  ) => _edits._publish(_sender, payload, items);
 }

@@ -129,6 +129,15 @@ final class PendingEdit<E> {
   /// still pending, or the last one the server applied.
   final E base;
 
+  /// This edit making the message [edit] instead.
+  PendingEdit<E> withEdit(E edit) => PendingEdit(
+    chatId: chatId,
+    target: target,
+    id: id,
+    edit: edit,
+    base: base,
+  );
+
   /// This edit with [base] in place of its own.
   PendingEdit<E> withBase(E base) => PendingEdit(
     chatId: chatId,
@@ -212,6 +221,37 @@ final class EditSettlement$Dropped<E> extends EditSettlement<E> {
   const EditSettlement$Dropped(super.pending) : super._();
 }
 
+/// A version of a message that no pending edit shows or goes back to any
+/// more, as the host's `onLetGo` hears it: the host lets go of the files
+/// [content] names and [inUse] does not.
+@immutable
+final class EditLetGo<E> {
+  /// [content] of [target] in [chatId] was let go; [inUse] is still needed.
+  const EditLetGo({
+    required this.chatId,
+    required this.target,
+    required this.content,
+    required this.inUse,
+  });
+
+  /// The chat.
+  final ChatId chatId;
+
+  /// The message.
+  final EditTarget target;
+
+  /// The version let go: a replaced, refused, cancelled or dropped edit, or
+  /// the version before an edit the server applied.
+  final E content;
+
+  /// The versions the message shows now or may still go back to.
+  final List<E> inUse;
+
+  // The versions are the user's content.
+  @override
+  String toString() => 'EditLetGo($chatId, $target, ${inUse.length} in use)';
+}
+
 /// What `ChatEdits.edit` did.
 enum PendingEditOutcome {
   /// The message had not gone to the server yet: its send carries the edit
@@ -223,7 +263,9 @@ enum PendingEditOutcome {
   queued,
 
   /// A pending edit was made in place of one of the same message still
-  /// queued, which never goes out; its base stays.
+  /// queued, which never goes out; its base stays. A text edit over an
+  /// edit with media still queued goes on in that edit's job, its uploads
+  /// kept.
   replaced,
 }
 

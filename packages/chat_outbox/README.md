@@ -165,6 +165,29 @@ while `isPending`, the clock (`DeliveryMark.of(editPending: true)`).
 Edits of one message reach the server in the order made; edits of
 different messages do not wait for each other.
 
+### An edit with media
+
+`edit(…, items:)` takes the media the edit brings, by item id, each an
+`OutgoingSendItem` as a send's. One job prepares it, uploads it and sends it
+with the text, so the server applies both or neither; the sender reads the
+uploads in `OutgoingEditRequest.items` (empty: the media stays as it is). The
+message's cells read the progress by the item's media key, as for a send.
+
+| An edit with media | Trigger | Effect |
+| --- | --- | --- |
+| preparing or uploading | it fails for good | `rejected`, back to the base |
+| preparing or uploading | its item is cancelled on the cell | as `cancel` |
+| no call made yet | a text edit | the same upload goes on with the new text (`replaced`) |
+| a call made | a text edit | queued behind it; if the first is refused or cancelled, both go, told once |
+| no call out | another edit with media | latest wins, the first one's upload stops |
+| its call out | the server answers `reuploadItems` | uploaded again, once |
+| any step | restart | goes on from there, applied once |
+
+The outbox deletes no file. `edits(onLetGo:)` hears of each version of a
+message nothing needs any more (a replaced, refused or cancelled edit, or the
+old version once an edit is applied) and which ones are still in use: the host
+deletes the files only the first one names.
+
 ## The action log
 
 `outbox.actions(onSettled:)` makes `ChatActions`, the log of the user's
