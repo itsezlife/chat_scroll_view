@@ -153,6 +153,7 @@ The menu's strip expands into the full picker:
 | The host | The package |
 | --- | --- |
 | Returns a `ReactionPicker` from the menu's `pickerBuilder`, with the strip's order, its content and its packs | Lays out the sections, grows from the strip and goes back into it, keeps over the keyboard |
+| May pass `keyboard`, how far the soft keyboard reaches up on every frame, and a `layout` with measures of its own | Moves with it and keeps its size; without it takes the view's insets |
 | Gives a search of emoji no other surface asks | Narrows it to the set and custom emoji (`ReactionSearch`) |
 | Passes `flat` for a chat with a list of its own | Shows one grid, without a search or packs |
 | Says what a choice would do (`resultOf`, its `ReactionTap`), and shows a denial in `onDenied` | Locks what it denies, and stays open at the press |

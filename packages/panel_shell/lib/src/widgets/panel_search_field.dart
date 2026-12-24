@@ -309,10 +309,9 @@ class _PanelSearchFieldState extends State<PanelSearchField>
     final palette = ChromeThemeScope.paletteOf(context);
     final strings = ChromeStringsScope.of(context);
     final metrics = PanelSearchFieldScope.metricsOf(context);
-    final textStyle = TextStyle(
-      color: panel.searchText,
-      fontSize: metrics.fontSize,
-    );
+    final textStyle = ChromeTypography.of(
+      context,
+    ).copyWith(color: panel.searchText, fontSize: metrics.fontSize);
     final leading = _leading;
     final pointer =
         PanelArrangementScope.of(context) == PanelArrangement.pointer;

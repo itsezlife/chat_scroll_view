@@ -1,28 +1,32 @@
 import 'dart:async';
+import 'dart:ui' show lerpDouble;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
         ChatMessageMenuPicker,
         ChatMessageMenuPickerPhase,
+        ChatMessageMenuStripSlots,
         ChatMessageMenuPresentation;
 import 'package:chat_ui/src/reactions/reaction_flight.dart';
 import 'package:chat_ui/src/reactions/reaction_picker_layout.dart';
 import 'package:chat_ui/src/reactions/reaction_picker_policy.dart';
-import 'package:chat_ui/src/reactions/reaction_picture.dart';
+import 'package:chat_ui/src/reactions/reaction_strip_picture.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
+import 'package:panel_catalog/panel_catalog.dart' show CatalogLeafMark;
 import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_shell/panel_shell.dart';
 
 /// The **full reaction picker** a message menu's strip expands into: a search
 /// field, the strip's reactions first, the rest of them under a title, then
-/// the host's packs of custom emoji.
+/// the host's packs of custom emoji with a tab for each over it all.
 ///
 /// The strip's own pictures go to the first cells while the picker opens out
-/// of the strip, and back as it closes into it. A press on a cell is the
+/// of the strip, and back as it closes into it; the control that opened it
+/// goes with its end and fades. A press on a cell is the
 /// menu's result, with where the picture was, so the host's flight starts
 /// there; the picker fades with the menu, the cell left empty while its
 /// picture is on its way ([flight]). A press on a reaction [resultOf] denies
@@ -30,7 +34,15 @@ import 'package:panel_shell/panel_shell.dart';
 ///
 /// It is the panels' catalogue page with a policy of its own
 /// ([ReactionPickerPolicy]), placed and timed by [ReactionPickerLayout] for
-/// the menu's presentation. Return it from the menu's `pickerBuilder`: it
+/// the menu's presentation, or by the host's [layout].
+///
+/// ## The keyboard
+///
+/// The picker keeps its size and moves up over the keyboard. A host that
+/// hears of the keyboard frame by frame gives [keyboard], and the picker goes
+/// with it; without it the picker takes the view's insets, and moves to them.
+///
+/// Return it from the menu's `pickerBuilder`: it
 /// fills the screen it is given, and what it does not cover lets a press
 /// through.
 class ReactionPicker extends StatefulWidget {
@@ -48,6 +60,8 @@ class ReactionPicker extends StatefulWidget {
     this.onDenied,
     this.flight,
     this.contextMenuBuilder,
+    this.keyboard,
+    this.layout,
     super.key,
   });
 
@@ -91,6 +105,13 @@ class ReactionPicker extends StatefulWidget {
   /// The context menu of the search field's text.
   final EditableTextContextMenuBuilder? contextMenuBuilder;
 
+  /// How far the keyboard reaches up from the screen's end, on every frame of
+  /// its way; null takes the view's insets.
+  final ValueListenable<double>? keyboard;
+
+  /// The measures; null for the presentation's own.
+  final ReactionPickerLayout? layout;
+
   /// How long after a press another is dropped.
   static const Duration guardWindow = Duration(milliseconds: 300);
 
@@ -100,9 +121,15 @@ class ReactionPicker extends StatefulWidget {
 
 class _ReactionPickerState extends State<ReactionPicker>
     with TickerProviderStateMixin {
-  late final ReactionPickerLayout _layout = ReactionPickerLayout.of(
-    widget.session.presentation,
-  );
+  late final ReactionPickerLayout _layout =
+      widget.layout ?? ReactionPickerLayout.of(widget.session.presentation);
+
+  // Whether there are packs to have tabs. Read once: the picker keeps its
+  // place while it is open.
+  late final bool _tabs = switch (widget.packs) {
+    final packs? when !widget.flat => packs.collections.value.isNotEmpty,
+    _ => false,
+  };
   late final ReactionCollections _collections = widget.flat
       ? ReactionCollections.flat(reactions: widget.reactions)
       : ReactionCollections(reactions: widget.reactions, packs: widget.packs);
@@ -129,7 +156,7 @@ class _ReactionPickerState extends State<ReactionPicker>
   late final AnimationController _shown = AnimationController(
     vsync: this,
     value: 1,
-    duration: ReactionPickerLayout.fade,
+    duration: _layout.fade,
   );
 
   // Runs while a press is dropped.
@@ -137,6 +164,9 @@ class _ReactionPickerState extends State<ReactionPicker>
 
   // The strip's pictures are drawn over the cells they go to, not in them.
   bool _moving = true;
+
+  // Where they go from, or back to: a strip that was pulled is let back.
+  late ChatMessageMenuStripSlots _from = widget.session.origin;
   Reaction? _flown;
   ReactionPickerPolicy? _policy;
   bool _started = false;
@@ -252,12 +282,15 @@ class _ReactionPickerState extends State<ReactionPicker>
         .obtain(_page.host.pageId, CatalogPageController.new)
         .catalog
         .jumpTo(0);
-    setState(() => _moving = true);
+    setState(() {
+      _moving = true;
+      _from = widget.session.origin.atRest;
+    });
     final done = await _play(
       to: 0,
-      delay: ReactionPickerLayout.closeDelay,
-      duration: ReactionPickerLayout.close,
-      curve: Curves.ease,
+      delay: _layout.closeDelay,
+      duration: _layout.close,
+      curve: _layout.closeCurve,
     );
     if (done && widget.session.phase == ChatMessageMenuPickerPhase.toStrip) {
       widget.session.hidden();
@@ -308,22 +341,21 @@ class _ReactionPickerState extends State<ReactionPicker>
       reaction,
       Rect.fromCenter(
         center: (cell ?? session.origin.strip).center,
-        width: _layout.strip.picture,
-        height: _layout.strip.picture,
+        width: _pictureSide,
+        height: _pictureSide,
       ),
       source: source,
     );
   }
 
-  ReactionPickerPolicy _policyFor(int columns, ReactionStrings words) {
-    final away = {
-      if (_moving) ...widget.session.origin.slots.keys,
-      if (_out) ?_flown,
-    };
+  double _pictureSide = 0;
+
+  ReactionPickerPolicy _policyFor(double width, ReactionStrings words) {
+    final away = {if (_moving) ..._from.slots.keys, if (_out) ?_flown};
     final known = _policy;
     // A new policy lays every section out again.
     if (known != null &&
-        known.columns == columns &&
+        known.width == width &&
         identical(known.words, words) &&
         setEquals(known.away, away)) {
       return known;
@@ -332,7 +364,9 @@ class _ReactionPickerState extends State<ReactionPicker>
       set: widget.set,
       words: words,
       layout: _layout,
-      columns: columns,
+      width: width,
+      assets: widget.assets,
+      tabs: _tabs,
       search: _search != null,
       chosen: widget.chosen,
       away: away,
@@ -343,17 +377,21 @@ class _ReactionPickerState extends State<ReactionPicker>
   @override
   Widget build(BuildContext context) {
     final words = ChromeStringsScope.of(context).reaction;
-    final room = ReactionPickerRoom(
-      strip: widget.session.origin.strip,
-      screen: MediaQuery.sizeOf(context),
-      padding: MediaQuery.viewPaddingOf(context),
-      keyboard: MediaQuery.viewInsetsOf(context).bottom,
+    final screen = MediaQuery.sizeOf(context);
+    final padding = MediaQuery.viewPaddingOf(context);
+    final direction = Directionality.of(context);
+    ReactionPickerRoom roomOver(double keyboard) => ReactionPickerRoom(
+      strip: _from.strip,
+      screen: screen,
+      padding: padding,
+      keyboard: keyboard,
       count: widget.reactions.length,
-      flat: _search == null,
-      packs: widget.packs != null && !widget.flat,
-      direction: Directionality.of(context),
+      field: _search != null,
+      packs: _tabs,
+      direction: direction,
     );
-    final target = _layout.rectIn(room);
+    final width = _layout.rectIn(roomOver(0)).width;
+    _pictureSide = _layout.pictureSideIn(width);
     final page = PanelArrangementScope(
       arrangement: switch (widget.session.presentation) {
         ChatMessageMenuPresentation.sheet => PanelArrangement.touch,
@@ -363,59 +401,82 @@ class _ReactionPickerState extends State<ReactionPicker>
         color: const Color(0x00000000),
         child: _page.fieldScope(
           contextMenuBuilder: widget.contextMenuBuilder,
+          metrics: _layout.field,
           child: CatalogPage(
             host: _page.host,
             source: _collections,
             searchSource: _search,
             assets: widget.assets,
-            policy: _policyFor(_layout.columnsIn(target.width), words),
-            padding: EdgeInsets.only(
-              top: room.flat ? ReactionPickerLayout.sideRoom : 0,
-              bottom: ReactionPickerLayout.bottomPadding,
-            ),
+            searchDebounce: _layout.searchDelay,
+            policy: _policyFor(width, words),
+            padding: roomOver(0).flat
+                ? EdgeInsets.symmetric(vertical: _layout.flatPadding)
+                : EdgeInsets.only(
+                    top: _layout.gridTop,
+                    bottom: _layout.bottomPadding,
+                  ),
           ),
         ),
       ),
+    );
+    Widget at(Rect open, Widget? page) => AnimatedBuilder(
+      animation: Listenable.merge([_open, _shown]),
+      child: page,
+      builder: (context, page) =>
+          _picker(context, open, roomOver(0), _progress, page!),
     );
     return ChromeTextRoot(
       child: Semantics(
         container: true,
         explicitChildNodes: true,
         label: words.picker,
-        child: FadeTransition(
-          opacity: _shown,
-          child: TweenAnimationBuilder<Rect?>(
-            tween: RectTween(end: target),
-            duration: _still
-                ? Duration.zero
-                : ReactionPickerLayout.keyboardMove,
-            curve: Curves.easeOut,
+        child: switch (widget.keyboard) {
+          final keyboard? => ValueListenableBuilder(
+            valueListenable: keyboard,
             child: page,
-            builder: (context, open, page) => AnimatedBuilder(
-              animation: _open,
-              child: page,
-              builder: (context, page) =>
-                  _picker(open ?? target, room, _progress, page!),
-            ),
+            builder: (context, height, page) =>
+                at(_layout.rectIn(roomOver(height)), page),
           ),
-        ),
+          null => TweenAnimationBuilder<Rect?>(
+            tween: RectTween(
+              end: _layout.rectIn(
+                roomOver(MediaQuery.viewInsetsOf(context).bottom),
+              ),
+            ),
+            duration: _still ? Duration.zero : _layout.keyboardMove,
+            curve: Curves.ease,
+            child: page,
+            builder: (context, open, page) => at(open!, page),
+          ),
+        },
       ),
     );
   }
 
-  Widget _picker(Rect open, ReactionPickerRoom room, double p, Widget page) {
-    final strip = room.strip;
+  Widget _picker(
+    BuildContext context,
+    Rect open,
+    ReactionPickerRoom room,
+    double p,
+    Widget page,
+  ) {
+    final strip = _from.strip;
     final now = Rect.lerp(strip, open, p)!;
-    final slots = widget.session.origin.slots.values;
+    final slots = _from.slots;
+    final gone = (1 - p).clamp(0.0, 1.0);
+    // What is in the picker comes from where the strip had it.
+    final start = switch (slots.values.firstOrNull) {
+      final first? => first.center - _layout.cellAt(0, open, room).center,
+      null => Offset.zero,
+    };
     return Stack(
       children: [
         Positioned.fromRect(
           rect: now,
           child: _Surface(
             presentation: widget.session.presentation,
-            radius:
-                strip.height / 2 +
-                (_layout.radiusOf(room) - strip.height / 2) * p,
+            opacity: _shown.value,
+            radius: lerpDouble(strip.height / 2, _layout.radiusOf(room), p)!,
             // Laid out as it is when open: only what shows of it grows.
             child: OverflowBox(
               alignment: Alignment.topLeft,
@@ -424,31 +485,122 @@ class _ReactionPickerState extends State<ReactionPicker>
               minHeight: open.height,
               maxHeight: open.height,
               child: Transform.translate(
-                offset: open.topLeft - now.topLeft,
+                offset: open.topLeft - now.topLeft + start * (1 - p),
                 child: Opacity(opacity: p.clamp(0.0, 1.0), child: page),
               ),
             ),
           ),
         ),
         if (_moving)
-          for (final (index, slot) in slots.indexed)
-            Positioned.fromRect(
-              rect: Rect.lerp(
-                _layout.strip.pictureIn(slot),
-                _layout.pictureAt(index, open, room),
-                p,
-              )!,
-              child: IgnorePointer(
-                child: ExcludeSemantics(
-                  child: ReactionPicture(
-                    reaction: widget.session.origin.slots.keys.elementAt(index),
-                    set: widget.set,
-                    extent: _layout.strip.picture,
+          Positioned.fill(
+            child: IgnorePointer(
+              child: ExcludeSemantics(
+                child: Opacity(
+                  opacity: _shown.value,
+                  child: Stack(
+                    children: [
+                      for (final MapEntry(key: reaction, value: slot)
+                          in slots.entries)
+                        ?_travelling(context, reaction, slot, open, room, p),
+                      if (_from.control case (
+                        :final slot,
+                        :final picture,
+                      ) when gone > 0)
+                        Positioned.fromRect(
+                          // It keeps to the end of what grows.
+                          rect: slot.shift(
+                            Offset(switch (room.direction) {
+                              TextDirection.ltr => now.right - strip.right,
+                              TextDirection.rtl => now.left - strip.left,
+                            }, 0),
+                          ),
+                          child: Opacity(
+                            opacity: gone,
+                            child: Transform.scale(
+                              scale: gone,
+                              child: Builder(builder: picture),
+                            ),
+                          ),
+                        ),
+                    ],
                   ),
                 ),
               ),
             ),
+          ),
       ],
+    );
+  }
+
+  // The picture of [reaction] on its way from [slot] to its cell; one with no
+  // cell in sight goes where it is.
+  Widget? _travelling(
+    BuildContext context,
+    Reaction reaction,
+    Rect slot,
+    Rect open,
+    ReactionPickerRoom room,
+    double p,
+  ) {
+    final index = widget.reactions.indexOf(reaction);
+    final from = _layout.strip.pictureIn(slot);
+    final chosen = widget.chosen.contains(reaction);
+    final cell = index < 0 ? null : _layout.cellAt(index, open, room);
+    final lands = cell != null && open.contains(cell.center);
+    final to = lands ? _layout.pictureAt(index, open, room) : from;
+    final scale = chosen
+        ? lerpDouble(_layout.strip.chosenScale, CatalogLeafMark.chosenScale, p)!
+        : 1.0;
+    final picture = Center(
+      child: Transform.scale(
+        scale: scale * lerpDouble(1, to.width / from.width, p)!,
+        child: ReactionStripPicture(
+          reaction: reaction,
+          set: widget.set,
+          extent: from.width,
+          loops: true,
+        ),
+      ),
+    );
+    if (!lands) {
+      final gone = (1 - p).clamp(0.0, 1.0);
+      return gone == 0
+          ? null
+          : Positioned.fromRect(
+              rect: slot,
+              child: Opacity(opacity: gone, child: picture),
+            );
+    }
+    final disc = Rect.fromCenter(
+      center: slot.center,
+      width: slot.width - 2,
+      height: slot.width - 2,
+    );
+    final box = Rect.lerp(disc, cell.deflate(1), p)!;
+    return Positioned.fromRect(
+      key: ValueKey(reaction),
+      rect: box,
+      child: DecoratedBox(
+        decoration: BoxDecoration(
+          color: chosen
+              ? ChromeCatalogTheme.pressInkOf(
+                  ChromeThemeScope.paletteOf(context),
+                )
+              : null,
+          borderRadius: BorderRadius.circular(
+            lerpDouble(
+              disc.width / 2,
+              _layout.markRadius,
+              p,
+            )!.clamp(0, double.infinity),
+          ),
+        ),
+        child: OverflowBox(
+          maxWidth: double.infinity,
+          maxHeight: double.infinity,
+          child: picture,
+        ),
+      ),
     );
   }
 }
@@ -457,11 +609,13 @@ class _ReactionPickerState extends State<ReactionPicker>
 class _Surface extends StatelessWidget {
   const _Surface({
     required this.presentation,
+    required this.opacity,
     required this.radius,
     required this.child,
   });
 
   final ChatMessageMenuPresentation presentation;
+  final double opacity;
   final double radius;
   final Widget child;
 
@@ -474,26 +628,30 @@ class _Surface extends StatelessWidget {
         return GlassSurface(
           material: GlassMaterial.menu,
           cornerRadius: radius,
+          opacity: opacity,
           child: body,
         );
       case ChatMessageMenuPresentation.popup:
         final tokens = ChromeThemeScope.pointerMenuOf(context);
         final corners = BorderRadius.circular(radius);
-        return DecoratedBox(
-          decoration: BoxDecoration(
-            borderRadius: corners,
-            color: tokens.background,
-            boxShadow: [
-              BoxShadow(
-                color: tokens.shadow.withValues(
-                  alpha: tokens.shadow.a * PointerMenuMetrics.shadowOpacity,
+        return Opacity(
+          opacity: opacity,
+          child: DecoratedBox(
+            decoration: BoxDecoration(
+              borderRadius: corners,
+              color: tokens.background,
+              boxShadow: [
+                BoxShadow(
+                  color: tokens.shadow.withValues(
+                    alpha: tokens.shadow.a * PointerMenuMetrics.shadowOpacity,
+                  ),
+                  blurRadius: PointerMenuMetrics.shadowBlur,
+                  offset: PointerMenuMetrics.shadowOffset,
                 ),
-                blurRadius: PointerMenuMetrics.shadowBlur,
-                offset: PointerMenuMetrics.shadowOffset,
-              ),
-            ],
+              ],
+            ),
+            child: ClipRRect(borderRadius: corners, child: body),
           ),
-          child: ClipRRect(borderRadius: corners, child: body),
         );
     }
   }

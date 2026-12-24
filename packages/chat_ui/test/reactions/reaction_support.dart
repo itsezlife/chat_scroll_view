@@ -7,6 +7,7 @@ import 'package:chrome_foundation/testing.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -121,6 +122,9 @@ Future<void> openReactionPicker(
   TextDirection direction = TextDirection.ltr,
   Size screen = const Size(400, 800),
   Rect message = const Rect.fromLTWH(40, 200, 200, 48),
+  ReactionSet? set,
+  ValueListenable<double>? keyboard,
+  ReactionPickerLayout? layout,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -179,7 +183,9 @@ Future<void> openReactionPicker(
                 child: ReactionPicker(
                   session: session,
                   reactions: shown,
-                  set: FakeReactionSet(shown),
+                  set: set ?? FakeReactionSet(shown),
+                  keyboard: keyboard,
+                  layout: layout,
                   assets: assets,
                   flat: flat,
                   packs: packs,

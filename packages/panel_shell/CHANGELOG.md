@@ -6,6 +6,14 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the search field's measures)
+
+- `PanelSearchFieldMetrics`: the field's row, pill, icons and text, given
+  through `PanelSearchFieldScope.metrics` or
+  `StandalonePanelPage.fieldScope`. **Breaking:** the constants of
+  `PanelSearchField` it replaces are gone. Its controls show the chrome's
+  press, and its text starts from the chrome typography.
+
 ### Added (where a pick was)
 
 - **Breaking for hosts of their own:** `PanelPageHost.pick` takes `bounds`, and

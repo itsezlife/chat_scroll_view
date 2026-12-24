@@ -16,6 +16,7 @@ import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/panel_trace.dart';
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
+import 'package:chat_scroll_view_example/src/common/soft_keyboard_extent.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/utils/mapped_value_listenable.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
@@ -420,6 +421,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   Timer? _$spinnerGrace;
   String? _errorMessage;
   MessageMenu? _messageMenu;
+
+  // What the reaction picker stands on.
+  double _safeBottom = 0;
+  late final SoftKeyboardExtent _keyboardExtent = SoftKeyboardExtent(
+    widget.softKeyboard,
+    safeBottom: () => _safeBottom,
+  );
 
   /// Highest message id counted as read for [ChatScrollToBottomButton]. Seeded
   /// to stored last-read on off-tail open; advanced by the FAB while scrolling.
@@ -828,6 +836,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     }
     final previewing = preview?.value ?? false;
     final safe = MediaQuery.viewPaddingOf(context);
+    _safeBottom = safe.bottom;
     input
       ..updateEnvironment(
         size: MediaQuery.sizeOf(context),
@@ -1362,6 +1371,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _outboxChat?.detach();
     _disposeOwnSource();
     _messageMenu = null;
+    _keyboardExtent.dispose();
     _bulletinObstruction?.dispose();
     _attach.dispose();
     _rights.dispose();
@@ -1523,6 +1533,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           search: widget.dependencies.reactionSearch,
           resultOf: outboxChat.reactions.resultOfPick,
           onDenied: outboxChat.reactions.deny,
+          keyboard: _keyboardExtent,
         ),
         reactors: MessageMenuReactors(
           of: (id) => outboxChat.reactions.reactorsAt(id, kind: _modelKind),

@@ -1,8 +1,9 @@
 import 'package:chat_ui/src/reactions/reaction_picker_layout.dart';
 import 'package:chat_ui/src/reactions/reaction_picture.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart';
-import 'package:flutter/widgets.dart' show EdgeInsets;
+import 'package:flutter/widgets.dart';
 import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_shell/panel_shell.dart';
@@ -15,7 +16,9 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
     required this.set,
     required this.words,
     required this.layout,
-    required this.columns,
+    required this.width,
+    this.assets,
+    this.tabs = false,
     this.search = true,
     this.chosen = const {},
     this.away = const {},
@@ -31,8 +34,14 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
   /// Its measures.
   final ReactionPickerLayout layout;
 
-  /// How many cells a row has.
-  final int columns;
+  /// How wide the picker is.
+  final double width;
+
+  /// The host's content, for the tabs' covers. Null draws none.
+  final ContentAssetScope? assets;
+
+  /// Whether the packs have tabs.
+  final bool tabs;
 
   /// Whether it has a search field.
   final bool search;
@@ -70,30 +79,102 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
   @override
   String titleOf(Collection collection, PanelStrings strings) =>
       switch (collection.id) {
-        ReactionCollections.first => '',
+        ReactionCollections.first || CollectionId$Query() => '',
         ReactionCollections.recent => words.recentlyUsed,
         ReactionCollections.popular => words.popular,
         _ => super.titleOf(collection, strings),
       };
 
   @override
+  bool get headersCentered => layout.headersCentered;
+
+  @override
+  double? get headerFontSize => layout.headerFontSize;
+
+  @override
+  CatalogSearchTakeover get searchTakeover =>
+      const CatalogSearchTakeover.atResults();
+
+  // Said in the middle of the picker instead.
+  @override
   String? emptyMessageOf(Collection collection, PanelStrings strings) =>
       switch (collection.id) {
-        CollectionId$Query() => words.nothingFound,
+        CollectionId$Query() => null,
         _ => super.emptyMessageOf(collection, strings),
       };
+
+  @override
+  Widget? buildNothingFound(BuildContext context) => Column(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      ExcludeSemantics(
+        child: ReactionPicture(
+          reaction: _nothing,
+          set: set,
+          extent: _nothingExtent,
+        ),
+      ),
+      const SizedBox(height: _nothingGap),
+      Text(
+        words.nothingFound,
+        textAlign: TextAlign.center,
+        style: ChromeTypography.of(context).copyWith(
+          fontSize: _nothingText,
+          color: ChromeThemeScope.panelOf(context).sectionTitle,
+        ),
+      ),
+    ],
+  );
+
+  static const Reaction _nothing = Reaction.emoji('😖');
+  static const double _nothingExtent = 36;
+  static const double _nothingGap = 8;
+  static const double _nothingText = 14;
+
+  // --- The packs' tabs ------------------------------------------------------
+
+  /// The tab of the reactions before the packs.
+  static const EmojiCategoryTab reactionsTab = EmojiCategoryTab(
+    id: 'reactions',
+    icon: ChromeIconId('emoji.recents'),
+    groupIds: ['reactions', 'reactions-recent', 'reactions-popular'],
+    recents: true,
+  );
+
+  @override
+  double get stripExtent => tabs ? layout.tabsExtent : 0;
+
+  @override
+  bool get stripSlidesAway => false;
+
+  @override
+  bool get stripKeepsHairline => true;
+
+  @override
+  Widget? buildStrip(BuildContext context, CatalogStripHandle strip) => tabs
+      ? EmojiTabIconScope(
+          child: EmojiCategoryStrip(
+            handle: strip,
+            assets: assets,
+            tabs: const [reactionsTab],
+            layout: EmojiStripLayout.grouped,
+            inset: layout.tabsInset,
+            pillRadius: layout.tabRadius,
+          ),
+        )
+      : null;
 
   @override
   SectionLayout layoutOf(
     Collection collection, {
     PanelArrangement arrangement = PanelArrangement.touch,
   }) => SectionLayout.grid(
-    spanCount: columns,
-    cellExtent: layout.row,
-    glyphExtent: layout.strip.picture,
+    spanCount: layout.columnsIn(width),
+    cellExtent: layout.rowIn(width),
+    glyphExtent: layout.pictureSideIn(width),
     headerExtent: switch (collection.id) {
       ReactionCollections.first || CollectionId$Query() => 0,
-      _ => ReactionPickerLayout.headerExtent,
+      _ => layout.headerExtent,
     },
     insets: EdgeInsets.symmetric(horizontal: layout.sidePadding),
   );
@@ -107,29 +188,29 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
       _ when chosen.contains(reaction) => CatalogLeafMark.chosen,
       _ => CatalogLeafMark.none,
     };
-    return switch ((item.descriptor, reaction)) {
-      (final descriptor?, _) => CatalogLeaf.fromDescriptor(
+    return switch ((reaction, item.descriptor)) {
+      (Reaction$Emoji(:final emoji), final descriptor) =>
+        switch (ReactionPicture.playingContentOf(reaction, set)) {
+          ContentKey$Unicode(:final sequence) => CatalogLeaf.unicode(
+            sequence,
+            spokenName: descriptor?.spokenName,
+            mark: mark,
+            tag: reaction,
+          ),
+          final key => CatalogLeaf(
+            key: key,
+            animated: true,
+            spokenName: descriptor?.spokenName ?? emoji,
+            mark: mark,
+            tag: reaction,
+          ),
+        },
+      (Reaction$Custom(), final descriptor?) => CatalogLeaf.fromDescriptor(
         descriptor,
         mark: mark,
         tag: reaction,
       ),
-      (null, Reaction$Emoji(:final emoji)) => switch (ReactionPicture.contentOf(
-        reaction,
-        set,
-      )) {
-        ContentKey$Unicode(:final sequence) => CatalogLeaf.unicode(
-          sequence,
-          mark: mark,
-          tag: reaction,
-        ),
-        final key => CatalogLeaf(
-          key: key,
-          spokenName: emoji,
-          mark: mark,
-          tag: reaction,
-        ),
-      },
-      (null, Reaction$Custom(:final key)) => CatalogLeaf(
+      (Reaction$Custom(:final key), null) => CatalogLeaf(
         key: key,
         mark: mark,
         tag: reaction,

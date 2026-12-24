@@ -471,9 +471,8 @@ void main() {
     });
 
     testWidgets('it pops from its bottom right corner, its rows never '
-        'scaling apart from the card, and its card ends 64 left of the press', (
-      tester,
-    ) async {
+        'scaling apart from the card, and its card starts 24 in from its strip, '
+        'which ends 24 left of the press', (tester) async {
       await open(tester);
 
       final appear = tester.widget<ChromeAppear>(find.byType(ChromeAppear));
@@ -481,7 +480,9 @@ void main() {
       expect(appear.origin, Alignment.bottomRight);
       expect(find.byType(AppearContent), findsNothing);
       final card = tester.getRect(find.byType(ChatMessageMenuCard).first);
-      expect(card.right, closeTo(_tap.dx - 64, 0.01));
+      final strip = tester.getRect(find.byType(ChatMessageMenuReactions));
+      expect(strip.right, closeTo(_tap.dx - 24, 0.01));
+      expect(card.left, closeTo(strip.left + 24, 0.01));
     });
 
     for (final (name, at) in <(String, Offset Function(Rect card))>[

@@ -766,6 +766,7 @@ class _CatalogPageState extends State<CatalogPage>
     return ChromeCatalogTheme(
       headerStartInset: widget.policy.headerStartInset,
       headersCentered: widget.policy.headersCentered,
+      headerFontSize: widget.policy.headerFontSize,
       cells: widget.policy.cellFeedback,
       child: CatalogContextMenuHost(
         host: _host,

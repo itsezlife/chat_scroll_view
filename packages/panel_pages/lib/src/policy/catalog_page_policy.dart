@@ -218,6 +218,9 @@ abstract class CatalogPagePolicy {
   /// Whether the titles of section headers sit in the middle of their bands.
   bool get headersCentered => false;
 
+  /// The size of section titles, or null for the viewport's default.
+  double? get headerFontSize => null;
+
   /// How the cells answer the mouse, a press and a preview: an emoji's by
   /// default. A list of another kind of content says so (the sticker list's
   /// hover box is the whole cell, and a touch press on it draws nothing).

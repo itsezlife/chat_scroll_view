@@ -265,6 +265,44 @@ The spec holds every value with its citation. The load-bearing ones:
 | Chip picture hidden during the flight | only when the chip is new and the user's (`RLB:1267`) | a new chip; an existing one is not drawn as chosen until landing (`HVR:485-501`) |
 | Double press window | 220 ms, from the first press's down (`GestureDetectorFixDoubleTap.java:28, 273`, D10) | the platform's double click |
 
+### The strip and the full picker (amended 2026-12-25)
+
+The picker is the phone client's window over the menu, not a panel of its
+own look. `RCL` is `ReactionsContainerLayout.java`, `CEW`
+`CustomEmojiReactionsWindow.java`, `SAE` `SelectAnimatedEmojiDialog.java`,
+`ETS` `EmojiTabsStrip.java`.
+
+| What | Phone |
+| --- | --- |
+| Strip | 288 x 48; slots 36, pictures 34 (`RCL:2011-2013, 2630-2631`) |
+| Pull | over 42; slots move 46 of it, the next picture comes in, the surface grows 6, past 0.95 it opens (`RCL:293-341, 1010-1015, 2564-2566`) |
+| Picker | 300 square, 14 before the strip and 84 over it, corners 24 to 8 (`CEW:383-425, 835-841`) |
+| Opens, closes | 350 ms after 50; 350 ms after 30 (`CEW:309-314, 495-511`) |
+| Pictures | from the slots, as the pull left them, to their cells; one with no cell fades, the control fades and shrinks with the end (`CEW:950-1096`) |
+| Tabs | 36, pinned, a line under them at all times; tabs 30, 3 apart, 5 in, a pill with corners of 8 (`SAE:647-759`, `ETS:479`) |
+| Search field | a row of 52, its pill 8 in on every side (`SAE:1130, 5189`) |
+| Cells | (300 - 10) / 8 = 36.25 square, the picture 1 in; a chosen one 0.84 on a box with corners of 4 (`SAE:787, 2360, 3327-3469`) |
+| Titles | 30 high, 14, in the middle (`SAE:2190, 2958-3000`) |
+| A search | after 425 ms; the page stays until its results, then rises over the tabs in 160 ms and shows them over 320 ms, with no title; nothing found is said in the middle (`SAE:892-913, 1539-1598`) |
+| Keyboard | moves the picker, 16 over it, and changes no size (`CEW:333-351`) |
+
+- Every number is a default of `ReactionPickerLayout` or
+  `ChatMessageMenuStripLayout`; a host passes its own.
+- **One picture.** A cell of the set draws the set's `idle` content (else
+  `appear`, else `still`), in every section and in a search, and so does the
+  strip's picture on its way. At rest both read the `still` role.
+- **The packs' tabs** are the panels' `EmojiCategoryStrip` with one tab of
+  the host for the reactions. The first version had none.
+- **D12.** The phone client moves the picker for the keyboard over 250 ms
+  from its last height. Ours goes with the keyboard frame by frame where the
+  host tells of it: `ReactionPicker.keyboard`, a plain listenable, so
+  `chat_ui` needs neither a plugin nor `panel_presentation`. Without it the
+  view's insets are used, with the 250 ms.
+- **D13.** The phone client shows three rows of a pack and a press for the
+  rest (`SAE:3190-3210`); ours shows the whole pack.
+- **D14.** On strong devices the phone client brings the cells in one after
+  another over 450 ms (`CEW:566-637`); ours has its other form, the 350 ms.
+
 ### Reactors and unread reactions
 
 - The list of reactors is one paged seam: message, optional reaction,
