@@ -37,6 +37,8 @@ abstract final class DemoEditorSkin {
       },
       hoverColor: press.tokens.hoverFill,
       circleRadius: press.radius,
+      // A row's plate may be opaque: over its words it would hide them.
+      behindChild: press.radius == null,
       borderRadius: BorderRadius.circular(press.corners),
       child: press.child,
     );

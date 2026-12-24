@@ -9,7 +9,10 @@ import 'dart:io';
 
 import 'package:chat_scroll_view_example/src/app/demo_editor_skin.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeInk;
+import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart';
@@ -125,6 +128,62 @@ void main() {
     await tester.longPress(find.byType(ChromeInk).first);
     await tester.pumpAndSettle();
     expect((taps, holds), (2, 1));
+  });
+
+  testWidgets('the plate of a row under the pointer is behind its words', (
+    tester,
+  ) async {
+    debugDefaultTargetPlatformOverride = TargetPlatform.macOS;
+    const plate = Color(0xFFFF0000);
+    const words = Color(0xFF0000FF);
+    const picture = Key('picture');
+    await tester.pumpWidget(
+      Directionality(
+        textDirection: TextDirection.ltr,
+        child: Center(
+          child: RepaintBoundary(
+            key: picture,
+            child: EditorPressScope(
+              tokens: look.press.copyWith(hoverFill: plate),
+              child: EditorPress(
+                label: 'Квадрат',
+                fills: true,
+                onPressed: () {},
+                child: const SizedBox(
+                  width: 60,
+                  height: 20,
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: 20),
+                    child: ColoredBox(color: words),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    addTearDown(mouse.removePointer);
+    await mouse.addPointer(location: tester.getCenter(find.byKey(picture)));
+    await tester.pumpAndSettle();
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(picture),
+    );
+    final pixels = await tester.runAsync(() async {
+      final image = await boundary.toImage();
+      final bytes = await image.toByteData();
+      image.dispose();
+      return bytes!;
+    });
+    Color at(int x) => Color.fromARGB(
+      255,
+      pixels!.getUint8((10 * 60 + x) * 4),
+      pixels.getUint8((10 * 60 + x) * 4 + 1),
+      pixels.getUint8((10 * 60 + x) * 4 + 2),
+    );
+    debugDefaultTargetPlatformOverride = null;
+    expect((at(5), at(30)), (plate, words));
   });
 
   test("each platform's own form, in the app's words", () {
