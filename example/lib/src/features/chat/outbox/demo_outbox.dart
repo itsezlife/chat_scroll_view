@@ -411,6 +411,21 @@ final class DemoOutbox {
         _known(item).toMediaItem(id: id, localKey: localKeyOf(item.mediaKey)),
   ];
 
+  // The media the server keeps of the message [serverId] of [chatId] in the
+  // form the user sent it, by item id.
+  Map<String, Map<String, Object?>> _storedMediaOf(
+    ChatId chatId,
+    int serverId,
+  ) {
+    if (server.messageAt('$chatId', serverId) case final message?) {
+      return message.media;
+    }
+    return switch (server.historyChanges('$chatId').all[serverId]) {
+      HistoryChange$Revised(:final media) => media,
+      _ => const {},
+    };
+  }
+
   // An item the server has. No job reads the edit of its video any more, so
   // it is known by its cover alone and the other files may go.
   static DemoOutgoingItem? _storedItem(Map<String, Object?> stored) {
@@ -1580,9 +1595,12 @@ final class DemoOutboxChat {
   /// the server answers. A refusal takes the row back to its text before
   /// and tells the user ([attach]'s `onEditRejected`).
   ///
+  /// The items named by [spoilers] go behind a spoiler, or come from behind
+  /// it, with the same edit.
+  ///
   /// A message that is not sent yet (sending, uploading or failed) is not
   /// edited: nothing happens.
-  void edit(int id, String body) {
+  void edit(int id, String body, {Map<MediaItemId, bool> spoilers = const {}}) {
     if (isSendingAt(id) || isFailedAt(id)) return;
     if (_source.getMessage(id) case final UserChatMessage message) {
       _owner.edits.edit(
@@ -1591,7 +1609,13 @@ final class DemoOutboxChat {
         edit: DemoMessageEdit(
           body: body,
           editedAt: DateTime.now().toUtc(),
-          media: _mediaUnderEdit(id, message),
+          media: [
+            for (final item in _mediaUnderEdit(id, message))
+              switch (spoilers[item.shown.id]) {
+                final spoiler? => item.withSpoiler(spoiler: spoiler),
+                null => item,
+              },
+          ],
         ),
         base: _contentOf(message),
       );
@@ -1648,7 +1672,9 @@ final class DemoOutboxChat {
       PlannedSend.single(item, form: form),
       files,
     );
-    final facts = items.single;
+    final facts = items.single.withSpoiler(
+      spoiler: item.spoiler && form == SendForm.media,
+    );
     if (facts.mediaDescriptor case final descriptor?) {
       // Kept for the server's copy of the message.
       unawaited(_owner.media.readPreview(descriptor));
@@ -1760,7 +1786,7 @@ final class DemoOutboxChat {
   /// [message] as the server holds it: an edit's base.
   DemoMessageEdit _contentOf(UserChatMessage message) {
     final stored = switch (_$backend) {
-      null => _storedMediaOf(serverIdOf(message.id)),
+      null => _owner._storedMediaOf(chatId, serverIdOf(message.id)),
       _ => const <String, Map<String, Object?>>{},
     };
     return DemoMessageEdit(
@@ -1781,19 +1807,6 @@ final class DemoOutboxChat {
     );
   }
 
-  // The media the server keeps of the message [serverId] in the form the
-  // user sent it, by item id.
-  Map<String, Map<String, Object?>> _storedMediaOf(int serverId) {
-    final server = _owner.server;
-    if (server.messageAt('$chatId', serverId) case final message?) {
-      return message.media;
-    }
-    return switch (server.historyChanges('$chatId').all[serverId]) {
-      HistoryChange$Revised(:final media) => media,
-      _ => const {},
-    };
-  }
-
   /// Shows [content] in the row at [id], when the chat holds it and it
   /// shows something else; an outgoing row stays the outbox's. [media] is
   /// what [content] makes of the row's.
@@ -1809,13 +1822,13 @@ final class DemoOutboxChat {
     }
   }
 
-  // An edit on its way over the row at [id]; one of the text alone leaves
-  // the media the row has.
+  // An edit on its way over the row at [id]; one that brings no media leaves
+  // the media the row has, but for its spoilers.
   void _showPending(int id, PendingEdit<DemoMessageEdit> pending) => _showEdit(
     id,
     pending.edit,
     (row) => pending.edit.uploads.isEmpty
-        ? row
+        ? pending.edit.spoilersOver(row, base: pending.base)
         : pending.edit.mediaOver(row, base: pending.base),
   );
 
@@ -2731,10 +2744,12 @@ final class _EditSender implements OutgoingEditSender<DemoMessageEdit> {
       ),
     };
     if (id == null) return const OutgoingEditAnswer.rejected(_notFoundCode);
+    final stored = _owner._storedMediaOf(request.chatId, id);
     final media = {
-      for (final item in request.edit.uploads)
-        if (request.items.containsKey(item.shown.id))
-          if (item.outgoing case final outgoing?)
+      for (final item in request.edit.media ?? const <DemoEditItem>[])
+        if (item.outgoing case final outgoing?)
+          if (request.items.containsKey(item.shown.id) ||
+              _hidesOtherwise(item, stored['${item.shown.id}']))
             '${item.shown.id}': const DemoOutgoingItemCodec().encode(
               _owner._withKeptPreviews([outgoing]).single,
             ),
@@ -2743,6 +2758,17 @@ final class _EditSender implements OutgoingEditSender<DemoMessageEdit> {
         ? const OutgoingEditAnswer.applied()
         : const OutgoingEditAnswer.rejected(_refusedCode);
   }
+
+  // Whether the edit changes the spoiler alone of an item the server keeps.
+  static bool _hidesOtherwise(
+    DemoEditItem item,
+    Map<String, Object?>? stored,
+  ) =>
+      item.upload == null &&
+      switch (stored == null ? null : DemoOutbox._storedItem(stored)) {
+        final stored? => stored.spoiler != item.shown.spoiler,
+        null => false,
+      };
 
   /// One attempt on the backend, under the edit's id, which the backend
   /// applies once. A failure that may pass keeps the edit pending.

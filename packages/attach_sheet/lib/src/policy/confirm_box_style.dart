@@ -322,6 +322,7 @@ final class ConfirmBoxStyle {
     required this.buttons,
     required this.progress,
     required this.hint,
+    required this.edit,
     required this.nameLimit,
     required this.dedupesByFacts,
     required this.printableKeyFocusesCaption,
@@ -365,6 +366,7 @@ final class ConfirmBoxStyle {
     buttons: ConfirmBoxButtonsStyle.$Desktop,
     progress: 2,
     hint: ConfirmBoxHintStyle.$Desktop,
+    edit: ConfirmBoxEditStyle.$Desktop,
     nameLimit: 64,
     dedupesByFacts: false,
     printableKeyFocusesCaption: false,
@@ -407,6 +409,7 @@ final class ConfirmBoxStyle {
     buttons: ConfirmBoxButtonsStyle.$Desktop,
     progress: 2,
     hint: null,
+    edit: null,
     nameLimit: 64,
     dedupesByFacts: true,
     printableKeyFocusesCaption: true,
@@ -514,6 +517,10 @@ final class ConfirmBoxStyle {
   /// The line about editing a photo; null for none.
   final ConfirmBoxHintStyle? hint;
 
+  /// The box of a message being edited; null for this box with a title that
+  /// says what takes the place of what.
+  final ConfirmBoxEditStyle? edit;
+
   /// The longest name a file is given, its ending included.
   final int nameLimit;
 
@@ -526,6 +533,16 @@ final class ConfirmBoxStyle {
 
   /// How many items are analysed at once before the rest stream in.
   final int analysedAtOnce;
+
+  /// This as the box of a message being edited, [edit]'s parts in their
+  /// places; itself without one.
+  ConfirmBoxStyle get editing => switch (edit) {
+    final edit? => copyWith(
+      pill: edit.pill,
+      check: check.copyWith(skip: edit.checkTop),
+    ),
+    null => this,
+  };
 
   /// This with some values changed.
   ConfirmBoxStyle copyWith({
@@ -563,6 +580,7 @@ final class ConfirmBoxStyle {
     ConfirmBoxButtonsStyle? buttons,
     double? progress,
     ValueGetter<ConfirmBoxHintStyle?>? hint,
+    ValueGetter<ConfirmBoxEditStyle?>? edit,
     int? nameLimit,
     bool? dedupesByFacts,
     bool? printableKeyFocusesCaption,
@@ -601,6 +619,7 @@ final class ConfirmBoxStyle {
     buttons: buttons ?? this.buttons,
     progress: progress ?? this.progress,
     hint: hint == null ? this.hint : hint(),
+    edit: edit == null ? this.edit : edit(),
     nameLimit: nameLimit ?? this.nameLimit,
     dedupesByFacts: dedupesByFacts ?? this.dedupesByFacts,
     printableKeyFocusesCaption:
@@ -644,6 +663,7 @@ final class ConfirmBoxStyle {
       other.buttons == buttons &&
       other.progress == progress &&
       other.hint == hint &&
+      other.edit == edit &&
       other.nameLimit == nameLimit &&
       other.dedupesByFacts == dedupesByFacts &&
       other.printableKeyFocusesCaption == printableKeyFocusesCaption &&
@@ -684,6 +704,7 @@ final class ConfirmBoxStyle {
     buttons,
     progress,
     hint,
+    edit,
     nameLimit,
     dedupesByFacts,
     printableKeyFocusesCaption,

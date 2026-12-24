@@ -91,6 +91,10 @@ class ConfirmBoxChecks extends StatelessWidget {
     final strings = ChromeStringsScope.attachOf(context);
     final shown = box.visibility;
     final options = box.panel.options.value;
+    final edit = box.editStyle;
+    final asDocuments =
+        shown.asDocumentsCheckbox &&
+        (edit == null || box.selection.limits.sendAsFileAllowed);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -101,7 +105,7 @@ class ConfirmBoxChecks extends StatelessWidget {
             value: options.grouped,
             onChanged: (v) => box.grouped = v,
           ),
-        if (shown.asDocumentsCheckbox)
+        if (asDocuments)
           _Check(
             id: const ValueKey('confirm-box-as-documents'),
             label: box.selection.length == 1
@@ -110,13 +114,14 @@ class ConfirmBoxChecks extends StatelessWidget {
             value: options.asFiles,
             onChanged: (v) => box.asFiles = v,
           ),
-        if (shown.remember)
+        if (shown.remember && edit == null)
           _Check(
             id: const ValueKey('confirm-box-remember'),
             label: strings.remember,
             value: box.remember.value,
             onChanged: (v) => box.remember.value = v,
           ),
+        if (asDocuments && edit != null) SizedBox(height: edit.checkBottom),
       ],
     );
   }
@@ -469,6 +474,38 @@ class _OverLimit extends StatelessWidget {
   );
 }
 
+/// Why the edited message was not saved, under its caption. Its line is there
+/// without an error too: the buttons stay where they are.
+class ConfirmBoxError extends StatelessWidget {
+  /// The error of the box in scope.
+  const ConfirmBoxError({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final ConfirmBoxScope(:box, :colors) = ConfirmBoxScope.of(context);
+    final style = box.editStyle;
+    if (style == null) return const SizedBox.shrink();
+    return Padding(
+      padding: EdgeInsets.only(top: style.errorTop),
+      child: ValueListenableBuilder(
+        valueListenable: box.error,
+        builder: (context, words, _) => Semantics(
+          liveRegion: true,
+          child: Text(
+            words?.call(ChromeStringsScope.attachOf(context)) ?? '',
+            key: const ValueKey('confirm-box-error'),
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: ChromeTypography.of(
+              context,
+            ).copyWith(color: colors.over).merge(style.error),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// Add at the start; cancel and send at the end.
 class ConfirmBoxButtons extends StatelessWidget {
   /// The buttons of the box in scope; [onCancel] closes it.
@@ -514,9 +551,11 @@ class ConfirmBoxButtons extends StatelessWidget {
                   child: Builder(
                     builder: (context) => _TextButton(
                       key: const ValueKey('attach-send'),
-                      label: strings.sendAction,
-                      onTap: box.panel.send,
-                      onMenu: () => _openMenu(context, box),
+                      label: box.submit.label(strings),
+                      onTap: box.submit.run,
+                      onMenu: box.submit.hasMenu
+                          ? () => _openMenu(context, box)
+                          : null,
                     ),
                   ),
                 ),

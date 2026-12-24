@@ -93,6 +93,31 @@ final class DemoMessageEdit {
     ];
   }
 
+  /// [row] with the spoilers this version has otherwise than [base], and
+  /// nothing else of it: what an edit that brings no media does to a row.
+  List<MediaItem> spoilersOver(
+    List<MediaItem> row, {
+    required DemoMessageEdit base,
+  }) {
+    final before = {
+      for (final item in base.media ?? const <DemoEditItem>[])
+        item.shown.id: item.shown.spoiler,
+    };
+    final changed = {
+      for (final item in media ?? const <DemoEditItem>[])
+        if (before[item.shown.id] case final was?
+            when was != item.shown.spoiler)
+          item.shown.id: item.shown.spoiler,
+    };
+    return [
+      for (final item in row)
+        switch (changed[item.id]) {
+          final spoiler? => DemoEditItem.hiding(item, spoiler: spoiler),
+          null => item,
+        },
+    ];
+  }
+
   @override
   bool operator ==(Object other) =>
       other is DemoMessageEdit &&
@@ -125,6 +150,21 @@ final class DemoEditItem {
   /// Where its bytes come from, for an item the edit brings; null for one
   /// the server has.
   final DemoEditUpload? upload;
+
+  /// This item behind a spoiler, or not.
+  DemoEditItem withSpoiler({required bool spoiler}) => DemoEditItem(
+    shown: hiding(shown, spoiler: spoiler),
+    outgoing: outgoing?.withSpoiler(spoiler: spoiler),
+    upload: upload,
+  );
+
+  /// [item] behind a spoiler, or not.
+  static MediaItem hiding(MediaItem item, {required bool spoiler}) => MediaItem(
+    id: item.id,
+    descriptor: item.descriptor,
+    kind: item.kind,
+    spoiler: spoiler,
+  );
 
   @override
   bool operator ==(Object other) =>

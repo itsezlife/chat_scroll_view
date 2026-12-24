@@ -9,6 +9,7 @@ library;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'box/attach_surface_keyboard_test.dart' as attach_surface_keyboard_test;
+import 'box/confirm_box_edit_test.dart' as confirm_box_edit_test;
 import 'box/confirm_box_send_test.dart' as confirm_box_send_test;
 import 'box/confirm_box_test.dart' as confirm_box_test;
 import 'drop/attach_drop_overlay_test.dart' as attach_drop_overlay_test;
@@ -56,6 +57,7 @@ void main() {
     'box/attach_surface_keyboard_test.dart',
     attach_surface_keyboard_test.main,
   );
+  group('box/confirm_box_edit_test.dart', confirm_box_edit_test.main);
   group('box/confirm_box_send_test.dart', confirm_box_send_test.main);
   group('box/confirm_box_test.dart', confirm_box_test.main);
   group('drop/attach_drop_overlay_test.dart', attach_drop_overlay_test.main);

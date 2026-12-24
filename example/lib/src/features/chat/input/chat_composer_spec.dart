@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/features/chat/edit/chat_edit_string
 import 'package:chat_scroll_view_example/src/features/chat/edit/chat_media_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_model/content_model.dart' show MediaItem;
 import 'package:flutter/foundation.dart';
 
 /// The ids of the composer's actions, so a test and a golden name the same
@@ -24,6 +25,15 @@ abstract final class ChatComposerActions {
   static const String primary = 'primary';
 }
 
+/// The picture of an edited message's [item] for the composer's bar, which
+/// [onEdit] edits as [label] says; null for an item without one.
+typedef ChatEditPictureBuilder =
+    ComposerEditMedia? Function(
+      MediaItem item, {
+      required String label,
+      VoidCallback? onEdit,
+    });
+
 /// Builds the composer's description of the moment from the chat's state.
 ///
 /// Rebuilt by the host whenever the text, the edit, the busy flag or the
@@ -39,6 +49,10 @@ abstract final class ChatComposerActions {
 /// Where the panel replaces the keyboard both stand on the edit's strip, in
 /// place of its lines; where attach is at the start edge the replacement takes
 /// attach's place and a press on the strip opens the editor.
+///
+/// With an [editBar] the strip is a bar instead: [editPicture] draws the media
+/// on it, whose press edits, a press elsewhere goes to the message by
+/// [onOpenMessage], and [onEditMenu] opens the menu of what may be done to it.
 ///
 /// [deniedForms] are the composer's (the platform's by default): where they
 /// dim the emoji toggle with a locked field, the toggle carries the text
@@ -62,6 +76,10 @@ ComposerSpec buildChatComposerSpec({
   ChatMediaEditOffer? mediaEdit,
   VoidCallback? onEditMedia,
   VoidCallback? onReplaceMedia,
+  ComposerEditBarStyle? editBar,
+  ChatEditPictureBuilder? editPicture,
+  ComposerEditMenu? onEditMenu,
+  ValueChanged<int>? onOpenMessage,
   ComposerHeader? suggestions,
   ComposerHeader? linkPreview,
   ComposerLinkPrompt? linkPrompt,
@@ -93,7 +111,26 @@ ComposerSpec buildChatComposerSpec({
     header:
         suggestions ??
         ComposerHeader.prioritised([
-          if (isEditing)
+          if (isEditing && editBar != null)
+            ComposerHeader.edit(
+              style: editBar,
+              preview: editing.preview,
+              onDismiss: onCancelEdit,
+              onOpen: onOpenMessage == null
+                  ? null
+                  : () => onOpenMessage(editing.id),
+              onMenu: (mediaEdit?.hides ?? false) ? onEditMenu : null,
+              media: switch (mediaEdit?.item) {
+                final item? => editPicture?.call(
+                  item,
+                  label: media.editLabel,
+                  onEdit: media.onEdit,
+                ),
+                null => null,
+              },
+              timeLeft: mediaEdit?.timeLeft,
+            )
+          else if (isEditing)
             ComposerHeader.edit(
               preview: media.hint ?? editing.preview,
               onDismiss: onCancelEdit,
@@ -182,7 +219,7 @@ final class _MediaEntries {
     required this.inField,
     VoidCallback? onEdit,
     VoidCallback? onReplace,
-  }) : _edit = offer.edits ? onEdit : null,
+  }) : onEdit = offer.edits ? onEdit : null,
        _replace = offer.replaces ? onReplace : null;
 
   static const ChatEditStrings _strings = ChatEditStrings.demo;
@@ -191,8 +228,16 @@ final class _MediaEntries {
 
   /// Whether the replacement stands in the input row, not on the strip.
   final bool inField;
-  final VoidCallback? _edit;
+
+  /// Opens the media in the editor, where it may be edited.
+  final VoidCallback? onEdit;
   final VoidCallback? _replace;
+
+  /// What [onEdit] does, in words.
+  String get editLabel => switch (offer.holds) {
+    final kind? => _strings.edit(kind),
+    null => '',
+  };
 
   bool get _addsToText => !inField && offer.holds == null && _replace != null;
 
@@ -200,7 +245,7 @@ final class _MediaEntries {
   VoidCallback? get onOpen => _addsToText
       ? _replace
       : inField
-      ? _edit
+      ? onEdit
       : null;
 
   /// The words of [onOpen], in place of the message's own.
@@ -213,7 +258,7 @@ final class _MediaEntries {
   /// The strip's buttons.
   List<ComposerHeaderAction> get actions => [
     if (offer.holds case final kind? when !inField) ...[
-      if (_edit case final onTap?)
+      if (onEdit case final onTap?)
         ComposerHeaderAction(
           icon: ChromeIconId.edit,
           label: _strings.edit(kind),

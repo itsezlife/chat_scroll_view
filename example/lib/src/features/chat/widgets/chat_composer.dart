@@ -4,12 +4,14 @@ import 'package:bulletins/bulletins.dart';
 import 'package:chat_composer/chat_composer.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/chat_edit_picture.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/chat_media_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_composer_spec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_suggestion_bar.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/scheduler.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide RichText;
@@ -37,6 +39,7 @@ class ChatComposer extends StatefulWidget {
     this.onAttachPressed,
     this.onVoicePressed,
     this.mediaEdit,
+    this.onOpenMessage,
     this.onEditLast,
     super.key,
   });
@@ -65,6 +68,9 @@ class ChatComposer extends StatefulWidget {
   /// What of the edited message's media may change, and the entries' ways:
   /// null offers the text alone.
   final ChatMediaEdit? mediaEdit;
+
+  /// Shows a message in the chat: where a press on the bar of its edit goes.
+  final ValueChanged<int>? onOpenMessage;
 
   /// The up arrow in an empty field: true when it was taken. Null leaves the
   /// key to the field.
@@ -232,6 +238,34 @@ class _ChatComposerState extends State<ChatComposer> {
 
   // --- Build ----------------------------------------------------------------
 
+  // The bar of an edit on this platform; null keeps the strip.
+  static ComposerEditBarStyle? get _editBar =>
+      ComposerEditBarStyle.forPlatform(defaultTargetPlatform, isWeb: kIsWeb);
+
+  // The menu of the media under the edit. The field has the keys again after
+  // it, as before it.
+  Future<void> _openEditMenu(Offset at) async {
+    final media = widget.mediaEdit;
+    final offer = media?.offer.value;
+    if (media == null || offer == null || !offer.hides) return;
+    await ChromeMenu.show(
+      context,
+      anchor: at & const Size(1, 1),
+      look: const ChromeMenuLook.classic(),
+      entries: [
+        ChromeMenuEntry.action(
+          id: 'edit-spoiler',
+          label: ChromeStringsScope.attachOf(context).enableSpoiler,
+          checked: offer.item?.spoiler ?? false,
+          onSelected: media.toggleSpoiler,
+        ),
+      ],
+    ).closed;
+    if (mounted && _input.editing.value != null) {
+      _input.composer.focusNode.requestFocus();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_hidden) return const SizedBox.shrink();
@@ -270,6 +304,15 @@ class _ChatComposerState extends State<ChatComposer> {
           mediaEdit: widget.mediaEdit?.offer.value,
           onEditMedia: () => unawaited(widget.mediaEdit?.edit(context)),
           onReplaceMedia: () => unawaited(widget.mediaEdit?.replace(context)),
+          onOpenMessage: widget.onOpenMessage,
+          onEditMenu: (at) => unawaited(_openEditMenu(at)),
+          editPicture: (item, {required label, onEdit}) => ChatEditPicture.of(
+            item,
+            side: _editBar!.preview,
+            label: label,
+            onEdit: onEdit,
+          ),
+          editBar: _editBar,
           suggestions: ChatSuggestions.header(
             composer.query.value,
             onPick: composer.replaceQuery,

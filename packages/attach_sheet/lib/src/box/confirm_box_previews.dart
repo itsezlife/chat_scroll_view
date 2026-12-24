@@ -2,12 +2,14 @@ import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/src/box/confirm_box_controller.dart';
 import 'package:attach_sheet/src/box/confirm_box_controls.dart';
 import 'package:attach_sheet/src/box/confirm_box_dialogs.dart';
 import 'package:attach_sheet/src/box/confirm_box_group.dart';
 import 'package:attach_sheet/src/box/confirm_box_pictures.dart';
 import 'package:attach_sheet/src/box/confirm_box_slots.dart';
 import 'package:attach_sheet/src/panel/attach_panel.dart';
+import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/confirm_box_part_styles.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -570,6 +572,26 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
 
   AttachItem get _item => widget.item;
 
+  // The keys open the menu of the one item of an edit.
+  ConfirmBoxController? _box;
+
+  final GlobalKey _$dots = GlobalKey();
+
+  void _openItemMenu() => _menu((_$dots.currentContext ?? context).globalRect);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final box = ConfirmBoxScope.of(context).box;
+    if (box.editStyle != null) (_box = box).itemMenu = _openItemMenu;
+  }
+
+  @override
+  void dispose() {
+    if (_box?.itemMenu == _openItemMenu) _box?.itemMenu = null;
+    super.dispose();
+  }
+
   void _delete() => ConfirmBoxScope.of(context).box.remove(_item.id);
 
   void _edit() {
@@ -638,12 +660,20 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
                 box.selection.update(item.id, (i) => i.copyWith(timer: timer));
               },
             ),
+          // An edit has no send menu to choose it in.
+          if (box.editStyle != null)
+            ...AttachMenu.sendEntries(
+              context,
+              box.panel,
+              only: const {AttachSendMenuItem.highQuality},
+            ),
           ...?widget.slots.itemEntries?.call(context, item),
-          AttachMenuEntry(
-            id: 'item-delete',
-            label: strings.deleteItem,
-            onSelected: (_) async => _delete(),
-          ),
+          if (box.editStyle == null)
+            AttachMenuEntry(
+              id: 'item-delete',
+              label: strings.deleteItem,
+              onSelected: (_) async => _delete(),
+            ),
         ],
       ),
     );
@@ -660,6 +690,7 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
           icon: const ChromeIcon(ChromeIconId.more),
           label: strings.moreOptions,
           press: press,
+          anchor: _$dots,
           onTap: (button) => _menu(button.globalRect),
         )
       else ...[
@@ -682,15 +713,16 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
             onTap: (_) => _toggleSpoiler(),
           ),
       ],
-      _ItemButton(
-        key: ValueKey('confirm-box-delete-${item.id}'),
-        icon: box.style.itemActions == ConfirmBoxItemActions.pillAndMenu
-            ? const ChromeIcon(ChromeIconId.close)
-            : const Icon(Icons.delete_outline),
-        label: strings.deleteItem,
-        press: press,
-        onTap: (_) => _delete(),
-      ),
+      if (box.editStyle == null)
+        _ItemButton(
+          key: ValueKey('confirm-box-delete-${item.id}'),
+          icon: box.style.itemActions == ConfirmBoxItemActions.pillAndMenu
+              ? const ChromeIcon(ChromeIconId.close)
+              : const Icon(Icons.delete_outline),
+          label: strings.deleteItem,
+          press: press,
+          onTap: (_) => _delete(),
+        ),
     ];
   }
 
@@ -848,9 +880,11 @@ class _ItemButton extends StatelessWidget {
     required this.label,
     required this.press,
     required this.onTap,
+    this.anchor,
     super.key,
   });
 
+  final Key? anchor;
   final Widget icon;
   final String label;
   final Color press;
@@ -865,7 +899,10 @@ class _ItemButton extends StatelessWidget {
         color: press,
         circleRadius: constraints.biggest.shortestSide / 2,
         onTap: () => onTap(context),
-        child: SizedBox.expand(child: Center(child: icon)),
+        child: SizedBox.expand(
+          key: anchor,
+          child: Center(child: icon),
+        ),
       ),
     ),
   );

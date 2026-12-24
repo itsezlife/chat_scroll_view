@@ -286,6 +286,7 @@ abstract final class ChromeStringsPresets {
         editCaption: 'Edit caption',
         save: 'Save',
         editHint: 'Click the photo to edit it.',
+        oneFile: 'A message being edited takes one file.',
       ),
       drop: AttachDropStrings(
         imagesHere: 'Drop images here',
@@ -876,6 +877,7 @@ abstract final class ChromeStringsPresets {
         editCaption: 'Изменить подпись',
         save: 'Сохранить',
         editHint: 'Нажмите на фото, чтобы изменить его.',
+        oneFile: 'В сообщение можно вставить только один файл.',
       ),
       drop: AttachDropStrings(
         imagesHere: 'Перетащите сюда изображения',

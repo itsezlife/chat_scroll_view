@@ -6,6 +6,13 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (the desktop's bar of an edit)
+
+- `ComposerHeader.edit` takes a `style` (`ComposerEditBarStyle`, with
+  `$Desktop` and `forPlatform`), `media` (the message's picture: a press edits
+  it, under the pointer a pencil) and `onMenu` (a secondary click on the bar).
+  Without a style the strip is what it was.
+
 ### Added (media of an edited message)
 
 - `ComposerHeader.edit` takes `actions` (buttons in place of its two lines),

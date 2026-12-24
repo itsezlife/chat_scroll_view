@@ -137,6 +137,8 @@ final class AttachReplacement {
     required this.caption,
     required this.commit,
     this.onCancelled,
+    this.denial,
+    this.spoiler = false,
     this.offersMedia = true,
     this.offersFiles = true,
   });
@@ -160,6 +162,13 @@ final class AttachReplacement {
 
   /// Whether what is picked goes as a file whatever it is.
   bool get asFile => !offersMedia && limits.sendAsFileAllowed;
+
+  /// Whether what is picked starts behind a spoiler, as the media it replaces.
+  final bool spoiler;
+
+  /// Why what is picked cannot take the place now, in words; asked at Save by
+  /// a box for edits, which shows them and stays.
+  final String? Function(AttachItem item, {required bool asFile})? denial;
 
   /// Takes the item at Done.
   final AttachReplaceCommit commit;
@@ -327,14 +336,18 @@ final class ChatAttach extends AttachSheetHost {
 
   /// Starts one open of the picker: its selection, with the chat's kept
   /// draft in it, and the editor over it. One that is [replacing] media starts
-  /// empty.
-  Future<_AttachOpen> _begin({AttachReplacement? replacing}) async {
+  /// with [item] alone, or empty.
+  Future<_AttachOpen> _begin({
+    AttachReplacement? replacing,
+    AttachItem? item,
+  }) async {
     await _$ending;
     final edits = dependencies.attachEdits;
     final selection = _$selection = AttachSelection(
       policy: attachPolicy,
       limits: replacing?.limits ?? limits,
     );
+    if (item != null) selection.toggle(item);
     _$replacing = replacing;
     var caption = replacing?.caption ?? composer.richText;
     if (!edits.isAvailable) {
@@ -786,12 +799,14 @@ final class ChatAttach extends AttachSheetHost {
   }
 
   /// Opens the confirm box with [files], or adds them to the open one. With
-  /// [replacing] the box brings a sent message the first of them.
+  /// [replacing] the box brings a sent message the first of them, or [item],
+  /// which keeps its edits.
   Future<void> openBox(
     BuildContext context,
     List<IntakeFile> files, {
     bool? asFiles,
     AttachReplacement? replacing,
+    AttachItem? item,
   }) async {
     _$context = context;
     if (_$box case final box? when box.isOpen) {
@@ -811,7 +826,7 @@ final class ChatAttach extends AttachSheetHost {
       (intake, directory, open) = await (
         _$intake,
         _$work,
-        _begin(replacing: replacing),
+        _begin(replacing: replacing, item: item),
       ).wait;
     } finally {
       _$joining = null;
@@ -834,6 +849,16 @@ final class ChatAttach extends AttachSheetHost {
           : asFiles,
       items: _$items,
       isReplacing: replacing != null,
+      saveDenial: switch (replacing?.denial) {
+        final denial? => (item, {required asFile}) => switch (denial(
+          item,
+          asFile: asFile,
+        )) {
+          final words? => (_) => words,
+          null => null,
+        },
+        null => null,
+      },
       preparation: _preparation(directory, null),
       dropSource: _$boxDrops,
       onDropRefused: (reason, _) => bulletins.show(
@@ -841,6 +866,11 @@ final class ChatAttach extends AttachSheetHost {
       ),
       hintStore: dependencies.keyValueStore,
     )..addFiles(joining);
+    if (replacing?.spoiler ?? false) {
+      for (final item in box.selection.items) {
+        box.selection.update(item.id, (item) => item.copyWith(spoiler: true));
+      }
+    }
     boxOpen.value = true;
     final outcome = await ConfirmBox.show(
       context,
