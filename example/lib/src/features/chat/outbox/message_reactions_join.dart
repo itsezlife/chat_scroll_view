@@ -1,6 +1,7 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_reactions_adapter.dart';
+import 'package:chat_ui/chat_ui.dart' show MessageReactors;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show Listenable, ValueNotifier;
 
@@ -26,6 +27,7 @@ final class MessageReactionsJoin {
     required this.chatId,
     required this.actions,
     required this.me,
+    required this.reactors,
     required this.serverIdAt,
     required this.serverReactionsAt,
     required this.keep,
@@ -42,6 +44,9 @@ final class MessageReactionsJoin {
 
   /// The account's user.
   final UserId Function() me;
+
+  /// Where the lists of who reacted come from.
+  final ReactorsSource Function() reactors;
 
   /// See [MessageReactionsJoin.new].
   final int? Function(int id) serverIdAt;
@@ -96,6 +101,20 @@ final class MessageReactionsJoin {
     List<Reaction> set,
     DateTime at,
   ) => EffectiveReactions.of(server, set, me: me(), chosenAt: at);
+
+  /// Who reacted to the message at row [id] of this chat of [kind]; null
+  /// for a row the server does not store.
+  MessageReactors? reactorsAt(int id, {required ChatKind kind}) =>
+      switch (serverIdAt(id)) {
+        final serverId? => MessageReactors(
+          source: reactors(),
+          chat: CachedChatId(chatId),
+          message: serverId,
+          reactions: effectiveAt(id),
+          kind: kind,
+        ),
+        null => null,
+      };
 
   /// What the menu's strip offers over the message at row [id]: the host's
   /// set in [setOrder], by the chat's rules and what is on the message.

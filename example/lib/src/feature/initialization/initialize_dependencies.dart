@@ -51,6 +51,7 @@ import 'package:chat_scroll_view_example/src/features/chat/sync/account_cache_ow
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_chat_filter_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_chat_state_writer.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_reaction_sources.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_session.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/observed_backend_transport.dart';
@@ -1257,7 +1258,9 @@ Future<AccountSync> _backendSync(
   );
   // The chat list's commands and the list's read marks are the signed-in
   // user's RPCs.
-  dependencies.outbox.chatStateWriter = BackendChatStateWriter(transport);
+  dependencies.outbox
+    ..chatStateWriter = BackendChatStateWriter(transport)
+    ..reactors = BackendReactorsSource(transport);
   dependencies.chatFilters = BackendChatFilterWriter(transport);
   dependencies.contacts = BackendContactWriter(transport);
   final source = dependencies.backendSync = context.teardowns

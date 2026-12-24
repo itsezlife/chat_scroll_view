@@ -1037,6 +1037,13 @@ final class DemoChatServer {
       ?.reactions
       .pictureOf(id, named: !anonymousReactions.contains(chatId));
 
+  /// Who reacted to the message [id] of [chatId], the newest first; nobody
+  /// in a chat that does not tell.
+  List<Reactor> reactorsOf(String chatId, int id) =>
+      anonymousReactions.contains(chatId)
+      ? const []
+      : _$chats[chatId]?.reactions.reactorsOf(id) ?? const [];
+
   /// The messages of [chatId] with a reaction.
   Iterable<int> reactedIn(String chatId) =>
       _$chats[chatId]?.reactions.messages ?? const [];

@@ -69,6 +69,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_messages_c
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_pack_targets.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_texture_warmer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_viewport_insets.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/demo_reactor_people.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/document_embed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/link_activation.dart';
@@ -79,6 +80,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_me
     show MessageMenuMediaRows;
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart'
     show MessageMenuContent, MessageMenuDelivery;
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_reactors.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_interaction_stub.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/sticker_message_body.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/unread_boundary_sender_run_layout.dart';
@@ -709,6 +711,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         media: _media,
         kind: _modelKind,
         peerName: widget.title,
+        onOpenUser: (person) => _showNotice(
+          'Профиль: ${DemoReactorPeople(_bodies).nameOf(person)}',
+        ),
       );
     }
     // The chat's stickers and GIFs composite as texture layers: the pool is
@@ -1402,6 +1407,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         reactionsOf: (id) => outboxChat.reactions
             .stripAt(id, setOrder: _bodies.reactionSet.order)
             .reactions,
+        reactors: MessageMenuReactors(
+          of: (id) => outboxChat.reactions.reactorsAt(id, kind: _modelKind),
+          host: _bodies,
+        ),
         actions: MessageMenuActions(
           onReact: (id, reaction, _) =>
               outboxChat.reactions.react(id, reaction, ReactionTrigger.pick),
