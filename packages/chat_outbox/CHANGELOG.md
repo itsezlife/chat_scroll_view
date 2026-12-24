@@ -6,6 +6,28 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (edits that carry media)
+
+- `ChatEdits.edit(items:)`: an edit brings new media, prepared and uploaded in
+  its own job and applied together with the text. The sender reads the uploads
+  in `OutgoingEditRequest.items`, and may answer
+  `OutgoingEditAnswer.applied(serverKeys:)` or the new
+  `OutgoingEditAnswer.reuploadItems`. **Breaking**: a `switch` over the answers
+  gains that case.
+- `ChatOutbox.edits(onLetGo:)` with `EditLetGo`: which version of a message
+  nothing needs any more, so the host deletes its files.
+- `ChatOutbox.acceptsEditItem`: the chat's file size limit for an item an
+  edit brings, by the rule of a send.
+- A text edit made behind an edit with media whose call went out depends on
+  it (`PendingActionRecord.after`, record version 5): refused, both go.
+
+### Fixed (edits)
+
+- A refused edit after a restart goes back to the last version the server
+  applied, not to the one before it.
+- Cancel editing takes every edit of the message with no call out. An earlier
+  one waiting for the network used to stay and be applied later.
+
 ### Added (a folder's pinned order)
 
 - `PendingActionKind.pinnedOrder` and `ChatAction.pinnedOrder(folder,

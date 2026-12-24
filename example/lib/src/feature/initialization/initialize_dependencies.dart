@@ -630,6 +630,7 @@ _dependencySteps = <String, _InitializationStep>{
       DemoPictures(dependencies),
       (pictures) => pictures.dispose(),
     );
+    outbox.onEditFilesLetGo = (files) => unawaited(edits.files.letGo(files));
     unawaited(
       context.start(
         "the edits' sweep",

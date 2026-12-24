@@ -1,6 +1,10 @@
+import 'dart:typed_data';
+
 import 'package:attach_model/attach_model.dart' show EditFile;
 import 'package:chat_outbox/chat_outbox.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_message_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
@@ -10,9 +14,13 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// A sent photo is read from its file for as long as its message is there:
 /// by its publish job (a failed one is retried from it), then by the
 /// message's own cell, as the demo's server hands no picture back. So the
-/// files are those that the publish jobs' payloads name, the server's
-/// messages, and the items this run drew (one being sent is in neither for a
-/// moment).
+/// files are those that the payloads of the publish jobs not done yet name,
+/// the server's messages, and the items this run drew (one being sent is in
+/// neither for a moment). A job that is done names nothing more: the server's
+/// message does, and an edit may have replaced its media since.
+///
+/// An edit on its way names the files it brings; the ones it goes back to
+/// are named by the server's message until the server applies it.
 final class DemoSentEdits {
   /// The files named by the jobs of [transfers], the messages of [server]
   /// and the items of [media].
@@ -32,22 +40,42 @@ final class DemoSentEdits {
   /// message cannot be read: what it names is not known, so nothing may be
   /// deleted.
   Future<Set<EditFile>> files() async {
-    final jobs = await _transfers
-        .watchJobs(const PublishJobFilter(publisher: ChatOutbox.publisherId))
-        .first;
+    final sends = await _payloadsOf(ChatOutbox.publisherId);
+    final edits = await _payloadsOf(ChatEdits.publisherId);
     return {
-      for (final job in jobs)
-        if (_transfers.payloadOf(job.id) case final payload?)
-          for (final item
-              in const DemoOutgoingPayloadCodec().decode(payload).items)
-            ?_fileOf(item.source),
-      for (final chatId in _server.chatIds)
+      for (final payload in sends)
+        for (final item
+            in const DemoOutgoingPayloadCodec().decode(payload).items)
+          ?_fileOf(item.source),
+      for (final payload in edits)
+        for (final item
+            in const DemoMessageEditCodec()
+                .decode(
+                  const PendingActionRecordCodec().decode(payload).payload,
+                )
+                .uploads)
+          ?_fileOf(item.outgoing?.source),
+      for (final chatId in _server.chatIds) ...[
         for (final message in _server.history(chatId))
           for (final item in message.media.values)
             ?_fileOf(const DemoOutgoingItemCodec().decode(item).source),
+        for (final change in _server.historyChanges(chatId).all.values)
+          if (change case HistoryChange$Revised(:final media))
+            for (final item in media.values)
+              ?_fileOf(const DemoOutgoingItemCodec().decode(item).source),
+      ],
       for (final source in _media.sources) ?_fileOf(source),
     };
   }
+
+  Future<List<Uint8List>> _payloadsOf(String publisher) async => [
+    for (final job
+        in await _transfers
+            .watchJobs(PublishJobFilter(publisher: publisher))
+            .first)
+      if (job.state is! PublishJobState$Completed)
+        ?_transfers.payloadOf(job.id),
+  ];
 
   static EditFile? _fileOf(DemoOutgoingSource? source) =>
       switch (source?.editedFile) {

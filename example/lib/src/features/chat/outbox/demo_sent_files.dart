@@ -33,11 +33,18 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// it never gives the original of an item that goes out re-encoded. An
 /// item whose job ends its preparation with no file (a reuse of an earlier
 /// upload, a failure, a cancel) answers nothing.
+///
+/// An item no message shows any more (an edit replaced it, or the edit that
+/// brought it came to nothing) takes its file with it ([letGo]).
 final class DemoSentFiles implements LocalContentSource {
-  /// The sent files, kept in [store].
-  DemoSentFiles(this._store);
+  /// The sent files, kept in [store]. The preparation writes in
+  /// [workDirectory]: only files in it are ever deleted, since an item sent
+  /// as it is goes out as the user's own file.
+  DemoSentFiles(this._store, {Future<String> Function()? workDirectory})
+    : _workDirectory = workDirectory;
 
   final KeyValueStore _store;
+  final Future<String> Function()? _workDirectory;
 
   /// The store namespace the files live under: one value per media key,
   /// the file's path as written (user content: never logged).
@@ -46,8 +53,13 @@ final class DemoSentFiles implements LocalContentSource {
   /// The schema version of a written value.
   static const int version = 1;
 
+  // The store key of an item's thumbnail file: its file's, and this.
+  static const String _thumbnailSuffix = '.thumbnail';
+
   // Learnt in this run; the store holds the rest.
   final Map<MediaKey, String> _$paths = {};
+
+  final Map<MediaKey, String> _$thumbnails = {};
 
   // The items whose preparation runs: a read of one waits here.
   final Map<MediaKey, Completer<void>> _$pending = {};
@@ -64,9 +76,10 @@ final class DemoSentFiles implements LocalContentSource {
       for (final item in job.items) {
         switch (item) {
           case PublishItemSnapshot(
-            sent: PreparedMedia(:final path, bytes: null),
+            sent: PreparedMedia(:final path, bytes: null, :final thumbnailPath),
           ):
             _keep(item.key, path);
+            if (thumbnailPath != null) _keepThumbnail(item.key, thumbnailPath);
           case PublishItemSnapshot(
             state: PublishItemState$Waiting() || PublishItemState$Preparing(),
           ):
@@ -91,11 +104,40 @@ final class DemoSentFiles implements LocalContentSource {
     unawaited(_write(key, path));
   }
 
-  Future<void> _write(MediaKey key, String path) async {
+  void _keepThumbnail(MediaKey key, String path) {
+    if (_$thumbnails[key] == path) return;
+    _$thumbnails[key] = path;
+    unawaited(_write(key, path, suffix: _thumbnailSuffix));
+  }
+
+  /// Deletes what the preparation of each of [keys] wrote, and forgets it.
+  Future<void> letGo(Set<MediaKey> keys) async {
+    final directory = await _workDirectory?.call();
+    for (final key in keys) {
+      final files = [
+        _$paths.remove(key) ?? await _stored(key),
+        _$thumbnails.remove(key) ??
+            await _stored(key, suffix: _thumbnailSuffix),
+      ];
+      try {
+        for (final suffix in ['', _thumbnailSuffix]) {
+          await _store.remove(namespace, '${_keyOf(key)}$suffix');
+        }
+        if (directory == null || directory.isEmpty) continue;
+        for (final path in files.nonNulls) {
+          if (path.startsWith('$directory/')) await $deleteLocalFile(path);
+        }
+      } on Object {
+        // The file stays in the work folder, a cache the system may empty.
+      }
+    }
+  }
+
+  Future<void> _write(MediaKey key, String path, {String suffix = ''}) async {
     try {
       await _store.write(
         namespace,
-        _keyOf(key),
+        '${_keyOf(key)}$suffix',
         StoredValue(path, version: version),
       );
     } on Object catch (error, stackTrace) {
@@ -141,16 +183,21 @@ final class DemoSentFiles implements LocalContentSource {
     return present ? FetchedContent.file(path) : null;
   }
 
-  Future<String?> _read(MediaKey key) async {
+  Future<String?> _read(MediaKey key) async => switch (await _stored(key)) {
+    final path? => _$paths[key] = path,
+    null => null,
+  };
+
+  Future<String?> _stored(MediaKey key, {String suffix = ''}) async {
     final StoredValue? stored;
     try {
-      stored = await _store.read(namespace, _keyOf(key));
+      stored = await _store.read(namespace, '${_keyOf(key)}$suffix');
     } on Object {
       return null;
     }
     return switch (stored) {
       StoredValue(:final value, version: version) when value.isNotEmpty =>
-        _$paths[key] = value,
+        value,
       _ => null,
     };
   }

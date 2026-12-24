@@ -182,6 +182,17 @@ final class DemoOutgoingMedia implements LocalContentSource {
     });
   }
 
+  /// Forgets the item under [key]: no message shows it any more. Its
+  /// source and its pictures are not held here from now on.
+  void forget(MediaKey key) {
+    _$sources.remove(key);
+    _$descriptors.remove(key);
+    _$thumbnails.remove(key);
+    _$warmed.remove(key);
+    _$kept.remove(key);
+    _$keeping.remove(key);
+  }
+
   /// The sources of every item known to this run.
   Iterable<DemoOutgoingSource> get sources => _$sources.values;
 

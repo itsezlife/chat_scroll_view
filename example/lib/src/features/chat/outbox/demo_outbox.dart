@@ -22,7 +22,7 @@ import 'package:content_assets/content_assets.dart'
     show ContentKeyMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart'
-    show Listenable, ValueListenable, ValueNotifier;
+    show Listenable, ValueListenable, ValueNotifier, listEquals;
 import 'package:l/l.dart';
 import 'package:listen/listen.dart' as listen;
 import 'package:mpx/mpx.dart' show NetworkClass;
@@ -74,6 +74,9 @@ final class DemoOutbox {
   /// server's clock as the answers of the server taught it, never before
   /// its chat's newest message, and a confirmed row takes the date the
   /// server stored it at.
+  ///
+  /// [onMediaLetGo] hears the keys of the user's items no message shows any
+  /// more: an edit replaced them, or brought them and came to nothing.
   DemoOutbox({
     required OutboxTransfers transfers,
     DemoChatServer? server,
@@ -86,7 +89,9 @@ final class DemoOutbox {
     this.editLatency = defaultEditLatency,
     this.sender = defaultSender,
     OutgoingClock? clock,
-  }) : clock = clock ?? OutgoingClock(),
+    void Function(Set<MediaKey> keys)? onMediaLetGo,
+  }) : _onMediaLetGo = onMediaLetGo,
+       clock = clock ?? OutgoingClock(),
        server = server ?? DemoChatServer(),
        media = media ?? DemoOutgoingMedia(),
        _localIds = localIds,
@@ -126,6 +131,7 @@ final class DemoOutbox {
           throw StateError('An unsent message is not edited: $edit'),
       onSettled: (settlement) =>
           chat('${settlement.pending.chatId}')._onEditSettled(settlement),
+      onLetGo: _onEditLetGo,
     )..registerSender(_EditSender(this));
     actions = outbox.actions(
       onSettled: (settlement) {
@@ -165,6 +171,29 @@ final class DemoOutbox {
 
   /// The server every chat sends to.
   final DemoChatServer server;
+
+  final void Function(Set<MediaKey> keys)? _onMediaLetGo;
+
+  /// Lets go of the files of edited photos no message reads any more, once
+  /// the app's edits are open.
+  void Function(Set<EditFile> files)? onEditFilesLetGo;
+
+  // Takes the user's items that only the version let go showed out of the
+  // registry, and their files with them.
+  void _onEditLetGo(EditLetGo<DemoMessageEdit> letGo) {
+    final inUse = {for (final version in letGo.inUse) ...version.outgoingKeys};
+    final keys = letGo.content.outgoingKeys.difference(inUse);
+    if (keys.isEmpty) return;
+    keys.forEach(media.forget);
+    _onMediaLetGo?.call(keys);
+    final files = {
+      for (final item in letGo.content.media ?? const <DemoEditItem>[])
+        if (keys.contains(item.outgoing?.mediaKey))
+          if (item.outgoing?.source?.editedFile case final file?)
+            EditFile(file.value),
+    };
+    if (files.isNotEmpty) onEditFilesLetGo?.call(files);
+  }
 
   ChatStateWriter? _$chatState;
   final List<void Function(ActionSettlement settlement)> _$settledListeners =
@@ -761,7 +790,16 @@ final class DemoOutboxChat {
       // The deletes and edits of the source's own history an earlier run
       // made: kept by the server, applied to each row the source reads.
       if (source case final HistoryChangesSource shipped) {
-        shipped.followHistoryChanges(server.historyChanges(chatId));
+        final changes = server.historyChanges(chatId);
+        for (final change in changes.all.values) {
+          if (change case HistoryChange$Revised(:final media)) {
+            media.values
+                .map(DemoOutbox._storedItem)
+                .nonNulls
+                .forEach(_owner._known);
+          }
+        }
+        shipped.followHistoryChanges(changes);
       }
       if ((_owner._$sync, _owner._$receipts) case (
         final engine?,
@@ -1307,16 +1345,140 @@ final class DemoOutboxChat {
   void edit(int id, String body) {
     if (isSendingAt(id) || isFailedAt(id)) return;
     if (_source.getMessage(id) case final UserChatMessage message) {
-      final now = DateTime.now();
       _owner.edits.edit(
         chatId,
         _targetOf(id),
-        edit: DemoMessageEdit(body: body, editedAt: now.toUtc()),
+        edit: DemoMessageEdit(
+          body: body,
+          editedAt: DateTime.now().toUtc(),
+          media: _mediaUnderEdit(id, message),
+        ),
         base: _contentOf(message),
       );
-      _showEdit(id, DemoMessageEdit(body: body, editedAt: now.toUtc()));
-      _$statusRevision.value++;
+      _showPendingEditAt(id);
     }
+  }
+
+  /// Puts [item] in the message at [id], in the place of its item
+  /// [replacing], and [body] as its text (its own unless given): one edit,
+  /// which prepares and uploads the item and is applied as one. The row shows
+  /// the new media at once, with its upload's progress, and the clock; a
+  /// failed upload, a refusal or Cancel editing brings back the version
+  /// before. The date and the place in the album stay.
+  ///
+  /// The bytes come from [prepared], or from [source] (prepared in the
+  /// edit's own job), as an item of [sendPlanned]'s. [replacing] may be left
+  /// out for a message with one item, and is for one without any, which gets
+  /// its first.
+  ///
+  /// Null, and nothing changes, when the message cannot take the edit: it is
+  /// not sent yet, the item to replace is gone, the chat's limits refuse the
+  /// new one (the chat's denial feedback says so), or the chat is the
+  /// backend's, which stores text alone. Whether the user may edit at all is
+  /// asked before, by the edit policy.
+  PendingEditOutcome? replaceMedia(
+    int id,
+    AttachItem item, {
+    MediaItemId? replacing,
+    String? body,
+    PreparedMedia? prepared,
+    PublishSource? source,
+    SendForm form = SendForm.media,
+  }) {
+    if (_$backend != null || isSendingAt(id) || isFailedAt(id)) return null;
+    final message = switch (_source.getMessage(id)) {
+      final UserChatMessage message => message,
+      _ => null,
+    };
+    if (message == null) return null;
+    final place = switch ((replacing, message.media)) {
+      (final replacing?, final media)
+          when media.any((item) => item.id == replacing) =>
+        replacing,
+      (_?, _) => null,
+      (null, []) => MediaItemId('edit:${_owner.media.mint().encoded}'),
+      (null, [final only]) => only.id,
+      (null, _) => throw ArgumentError.notNull('replacing'),
+    };
+    if (place == null || !_outbox.acceptsEditItem(chatId, item, form: form)) {
+      return null;
+    }
+    final files = {item.id: ?prepared};
+    final (send: _, :minted, :items) = _stage(
+      PlannedSend.single(item, form: form),
+      files,
+    );
+    final facts = items.single;
+    if (facts.mediaDescriptor case final descriptor?) {
+      // Kept for the server's copy of the message.
+      unawaited(_owner.media.readPreview(descriptor));
+    }
+    final sent = _owner._itemOf(
+      item,
+      form,
+      prepared: files,
+      sources: {item.id: ?source},
+      minted: minted,
+    );
+    final brought = DemoEditItem(
+      shown: facts.toMediaItem(id: place, localKey: sent.localKey),
+      outgoing: facts,
+      upload: DemoEditUpload(sent.source, fingerprint: sent.fingerprint),
+    );
+    final before = _mediaUnderEdit(id, message);
+    final edit = DemoMessageEdit(
+      body: body ?? message.content,
+      editedAt: DateTime.now().toUtc(),
+      media: [
+        for (final item in before) item.shown.id == place ? brought : item,
+        if (!before.any((item) => item.shown.id == place)) brought,
+      ],
+    );
+    final outcome = _owner.edits.edit(
+      chatId,
+      _targetOf(id),
+      edit: edit,
+      base: _contentOf(message),
+      // Every item the server has not confirmed: one an edit still on its
+      // way brought goes with this one, which takes that edit's place.
+      items: {
+        for (final item in edit.uploads)
+          if ((item.outgoing, item.upload) case (
+            final outgoing?,
+            final upload?,
+          ))
+            item.shown.id: OutgoingSendItem(
+              localKey: DemoOutbox.localKeyOf(outgoing.mediaKey),
+              mediaKey: outgoing.mediaKey,
+              source: upload.source,
+              fingerprint: upload.fingerprint,
+              fileName: outgoing.fileName,
+            ),
+      },
+    );
+    _showPendingEditAt(id);
+    return outcome;
+  }
+
+  // The media the row at [id] shows now, with what a pending edit of it
+  // still has to bring.
+  List<DemoEditItem> _mediaUnderEdit(int id, UserChatMessage message) {
+    final pending = _owner.edits.pendingOf(chatId, _targetOf(id))?.edit.media;
+    final byId = {
+      for (final item in pending ?? _contentOf(message).media!)
+        item.shown.id: item,
+    };
+    return [
+      for (final item in message.media)
+        byId[item.id] ?? DemoEditItem(shown: item),
+    ];
+  }
+
+  void _showPendingEditAt(int id) {
+    if (_owner.edits.pendingOf(chatId, _targetOf(id)) case final pending?) {
+      _showPending(id, pending);
+    }
+    _$statusRevision.value++;
   }
 
   /// Whether the message at [id] has an edit the server has not applied
@@ -1326,7 +1488,7 @@ final class DemoOutboxChat {
       _owner.edits.isPending(chatId, _targetOf(id));
 
   /// Cancels the pending edit of the message at [id] (Cancel editing): the
-  /// row goes back to its text before the edit, at once or, with the
+  /// row goes back to its version before the edit, at once or, with the
   /// edit's request out, once the server answers it.
   PendingEditCancelOutcome cancelEditAt(int id) =>
       _owner.edits.cancel(chatId, _targetOf(id));
@@ -1352,31 +1514,80 @@ final class DemoOutboxChat {
           _outbox.byClientMessageId(chatId, clientMessageId)?.position,
   };
 
-  /// The text of [message] as the server holds it: an edit's base.
-  static DemoMessageEdit _contentOf(UserChatMessage message) => DemoMessageEdit(
-    body: message.content,
-    editedAt: message.updatedAt == message.createdAt
-        ? null
-        : message.updatedAt.toUtc(),
-  );
+  /// [message] as the server holds it: an edit's base.
+  DemoMessageEdit _contentOf(UserChatMessage message) {
+    final stored = switch (_$backend) {
+      null => _storedMediaOf(serverIdOf(message.id)),
+      _ => const <String, Map<String, Object?>>{},
+    };
+    return DemoMessageEdit(
+      body: message.content,
+      editedAt: message.updatedAt == message.createdAt
+          ? null
+          : message.updatedAt.toUtc(),
+      media: [
+        for (final item in message.media)
+          DemoEditItem(
+            shown: item,
+            outgoing: switch (stored['${item.id}']) {
+              final stored? => DemoOutbox._storedItem(stored),
+              null => null,
+            },
+          ),
+      ],
+    );
+  }
+
+  // The media the server keeps of the message [serverId] in the form the
+  // user sent it, by item id.
+  Map<String, Map<String, Object?>> _storedMediaOf(int serverId) {
+    final server = _owner.server;
+    if (server.messageAt('$chatId', serverId) case final message?) {
+      return message.media;
+    }
+    return switch (server.historyChanges('$chatId').all[serverId]) {
+      HistoryChange$Revised(:final media) => media,
+      _ => const {},
+    };
+  }
 
   /// Shows [content] in the row at [id], when the chat holds it and it
-  /// shows something else; an outgoing row stays the outbox's.
-  void _showEdit(int id, DemoMessageEdit content) {
+  /// shows something else; an outgoing row stays the outbox's. [media] is
+  /// what [content] makes of the row's.
+  void _showEdit(
+    int id,
+    DemoMessageEdit content,
+    List<MediaItem> Function(List<MediaItem> row) media,
+  ) {
     if (_$source case final source?) {
       if (source.getMessage(id) case final UserChatMessage row) {
-        _showOver(source, row, content);
+        _showOver(source, row, content, media(row.media));
       }
     }
   }
+
+  // An edit on its way over the row at [id]; one of the text alone leaves
+  // the media the row has.
+  void _showPending(int id, PendingEdit<DemoMessageEdit> pending) => _showEdit(
+    id,
+    pending.edit,
+    (row) => pending.edit.uploads.isEmpty
+        ? row
+        : pending.edit.mediaOver(row, base: pending.base),
+  );
 
   void _showOver(
     ChatDataSource source,
     UserChatMessage row,
     DemoMessageEdit content,
+    List<MediaItem> media,
   ) {
     final updatedAt = content.editedAt?.toLocal() ?? row.createdAt;
-    if (row.content == content.body && row.updatedAt == updatedAt) return;
+    if (row.content == content.body &&
+        row.updatedAt == updatedAt &&
+        listEquals(row.media, media)) {
+      return;
+    }
     final edited = UserChatMessage(
       id: row.id,
       sender: row.sender,
@@ -1384,7 +1595,7 @@ final class DemoOutboxChat {
       updatedAt: updatedAt,
       content: content.body,
       isProtected: row.isProtected,
-      media: row.media,
+      media: media,
       payload: row.payload,
     );
     if (_$identities[row] case final clientMessageId?) {
@@ -1398,7 +1609,7 @@ final class DemoOutboxChat {
   /// of a send.
   void _showPendingEdits() {
     for (final pending in _owner.edits.pendingIn(chatId)) {
-      if (_rowIdOf(pending.target) case final id?) _showEdit(id, pending.edit);
+      if (_rowIdOf(pending.target) case final id?) _showPending(id, pending);
     }
   }
 
@@ -1451,6 +1662,12 @@ final class DemoOutboxChat {
       _$followsEdits = true;
       _source.addDataListener(_onData);
     }
+    // The media the edits bring is known to the pipeline again.
+    for (final pending in _owner.edits.pendingIn(chatId)) {
+      for (final item in pending.edit.uploads) {
+        if (item.outgoing case final outgoing?) _owner._known(outgoing);
+      }
+    }
     _showPendingEdits();
     _hidePendingDeletes();
     _$statusRevision.value++;
@@ -1478,23 +1695,31 @@ final class DemoOutboxChat {
     }
   }
 
-  // How a pending edit ended: the row shows the edit, or its text before.
+  // How a pending edit ended: the row shows the edit, or its version before.
   void _onEditSettled(EditSettlement<DemoMessageEdit> settlement) {
     final id = _rowIdOf(settlement.pending.target);
     switch (settlement) {
       case EditSettlement$Applied(:final pending):
         if (id != null) {
-          _showEdit(id, pending.edit);
+          _showEdit(
+            id,
+            pending.edit,
+            (row) => pending.edit.mediaOver(row, base: pending.base),
+          );
           // Confirmed now: the message cache may keep it.
           if (_$source case final CachedChatHistory cached) {
             cached.rememberMessages([?cached.getMessage(id)]);
           }
         }
       case EditSettlement$Rejected(:final pending):
-        if (id != null) _showEdit(id, pending.base);
+        if (id != null) {
+          _showEdit(id, pending.base, pending.base.mediaOver);
+        }
         _onEditRejected?.call();
       case EditSettlement$Cancelled(:final pending):
-        if (id != null) _showEdit(id, pending.base);
+        if (id != null) {
+          _showEdit(id, pending.base, pending.base.mediaOver);
+        }
       case EditSettlement$Dropped():
         break;
     }
@@ -1504,8 +1729,13 @@ final class DemoOutboxChat {
   /// Takes [item] out of the album at [id]; its other items and its
   /// caption stay, and a message left with nothing is deleted
   /// ([deleteMessages]). A confirmed message's change is the server's to
-  /// keep.
+  /// keep. An edit on its way that brings the item is cancelled first.
   void removeItem(int id, MediaItemId item) {
+    final pending = _owner.edits.pendingOf(chatId, _targetOf(id));
+    if (pending?.edit.uploads.any((brought) => brought.shown.id == item) ??
+        false) {
+      cancelEditAt(id);
+    }
     if (_source.getMessage(id) case final UserChatMessage message) {
       final rest = [
         for (final kept in message.media)
@@ -2214,6 +2444,7 @@ final class _ActionSender implements ChatActionSender {
 /// | offline, or cut off by the debug panel, at the call or by its end | unreachable: the edit keeps its clock and goes again once online |
 /// | applies it | applied |
 /// | refuses it (a `rejectEdit` armed), or no longer stores the message | rejected |
+/// | the backend, for an edit with media: it stores text alone | rejected |
 final class _EditSender implements OutgoingEditSender<DemoMessageEdit> {
   _EditSender(this._owner);
 
@@ -2221,6 +2452,7 @@ final class _EditSender implements OutgoingEditSender<DemoMessageEdit> {
 
   static const String _refusedCode = 'demo.edit_refused';
   static const String _notFoundCode = 'demo.message_not_found';
+  static const String _unsupportedCode = 'demo.media_unsupported';
 
   @override
   Future<OutgoingEditAnswer> send(
@@ -2228,7 +2460,9 @@ final class _EditSender implements OutgoingEditSender<DemoMessageEdit> {
   ) async {
     final chatId = '${request.chatId}';
     if (_owner._$chats[chatId]?._$backend case final backend?) {
-      return _editOnBackend(backend, request);
+      return request.items.isEmpty
+          ? _editOnBackend(backend, request)
+          : const OutgoingEditAnswer.rejected(_unsupportedCode);
     }
     if (_owner._cut) return const OutgoingEditAnswer.unreachable();
     await Future<void>.delayed(_owner.editLatency);
@@ -2244,7 +2478,15 @@ final class _EditSender implements OutgoingEditSender<DemoMessageEdit> {
       ),
     };
     if (id == null) return const OutgoingEditAnswer.rejected(_notFoundCode);
-    return server.applyEdit(chatId, id, body: request.edit.body)
+    final media = {
+      for (final item in request.edit.uploads)
+        if (request.items.containsKey(item.shown.id))
+          if (item.outgoing case final outgoing?)
+            '${item.shown.id}': const DemoOutgoingItemCodec().encode(
+              _owner._withKeptPreviews([outgoing]).single,
+            ),
+    };
+    return server.applyEdit(chatId, id, body: request.edit.body, media: media)
         ? const OutgoingEditAnswer.applied()
         : const OutgoingEditAnswer.rejected(_refusedCode);
   }
