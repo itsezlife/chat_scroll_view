@@ -117,12 +117,12 @@ abstract final class SendCheck {
   }
 
   /// The action of sending [item] in [form]: a file or audio send by its
-  /// form, a media send by the item's kind.
+  /// form, a media send by the kind the item is sent as.
   static CapabilityAction actionOf(AttachItem item, SendForm form) =>
       switch (form) {
         SendForm.file => CapabilityAction.sendFile,
         SendForm.audio => CapabilityAction.sendAudio,
-        SendForm.media => switch (item.kind) {
+        SendForm.media => switch (item.effectiveKind) {
           AttachKind.photo => CapabilityAction.sendPhoto,
           AttachKind.video => CapabilityAction.sendVideo,
           AttachKind.animation => CapabilityAction.sendAnimation,
@@ -138,7 +138,7 @@ abstract final class SendCheck {
   static const _albumSize = 'albumSize';
 
   static bool _tooLarge(AttachItem item, ChatLimits limits) =>
-      switch ((item.facts.byteSize, limits.fileSize)) {
+      switch ((item.effectiveByteSize, limits.fileSize)) {
         (final size?, final limit?) => size > limit,
         _ => false,
       };

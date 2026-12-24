@@ -6,6 +6,12 @@ this package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (edited items)
+
+- A send of an edited item is held against the chat's file size limit by the
+  size the edit gives it, and refused as the kind it is sent as (a muted video
+  is an animation).
+
 ### Added (a folder's pinned order)
 
 - `PendingActionKind.pinnedOrder` and `ChatAction.pinnedOrder(folder,

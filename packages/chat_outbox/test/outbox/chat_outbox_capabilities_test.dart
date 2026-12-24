@@ -389,6 +389,31 @@ void main() {
         ),
       ]);
     });
+
+    test('an edited video is held against the limits as what it is sent '
+        'as', () {
+      OutgoingMessage? send(DerivedOutput derived) => outbox.send(
+        const ChatId('c1'),
+        PlannedSend.single(
+          video(
+            'a',
+          ).copyWith(facts: const AttachFacts(byteSize: 500), derived: derived),
+          form: SendForm.media,
+        ),
+        payload: const Note(text: ''),
+      );
+      capabilities.set(
+        const ChatCapabilities(limits: ChatLimits(fileSize: 100)),
+      );
+
+      expect(send(const DerivedOutput(byteSize: 90)), isNotNull);
+      expect(send(const DerivedOutput(byteSize: 101)), isNull);
+      expect(send(const DerivedOutput(byteSize: 101, muted: true)), isNull);
+      expect(
+        [for (final denial in feedback.denials) denial.action],
+        [CapabilityAction.sendVideo, CapabilityAction.sendAnimation],
+      );
+    });
   });
 
   test('a refusal reports refusedBeforeJob and capabilities denied '
