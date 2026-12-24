@@ -145,8 +145,7 @@ abstract final class GalleryPage {
   );
 }
 
-/// The picker of the Gallery page, also shown on its own (the Files page's
-/// "Choose from gallery").
+/// The picker of the Gallery page, which a host may also show on its own.
 class GalleryView extends StatefulWidget {
   /// A picker over [library] picking into [panel]'s selection.
   const GalleryView({
@@ -205,6 +204,35 @@ class GalleryView extends StatefulWidget {
 
   /// The viewer's title: the name of the chat the media goes to.
   final String? viewerTitle;
+
+  /// The library grid's words.
+  @internal
+  static LibraryGridLabels gridLabelsOf(AttachStrings strings) =>
+      _GalleryViewState._labels(strings);
+
+  /// The words of the library's access states, banners and albums.
+  @internal
+  static LibraryPickerLabels stateLabelsOf(AttachStrings strings) =>
+      LibraryPickerLabels(
+        allMedia: strings.albumAllMedia,
+        allPhotos: strings.albumAllPhotos,
+        allVideos: strings.albumAllVideos,
+        cameraAlbum: strings.albumCamera,
+        favourites: strings.albumFavourites,
+        empty: strings.libraryEmpty,
+        deniedTitle: strings.libraryDeniedTitle,
+        deniedText: strings.libraryNoAccess,
+        allowAccess: strings.libraryAllowAccess,
+        openSettings: strings.libraryOpenSettings,
+        camera: strings.libraryCamera,
+        restricted: strings.libraryRestricted,
+        limitedText: strings.libraryLimited,
+        manage: strings.libraryManage,
+        selectMore: strings.librarySelectMore,
+        changeSettings: strings.libraryChangeSettings,
+        partialText: strings.libraryPartial,
+        cameraDeniedText: strings.libraryCameraDenied,
+      );
 
   /// The viewer's info line under the title for [asset]: for a video the
   /// device can compress, what is sent at the default step of the platform's
@@ -1000,26 +1028,7 @@ class _GalleryViewState extends State<GalleryView> {
       // viewer on it.
       captures: _$shots?.list,
       labels: _labels(strings),
-      stateLabels: LibraryPickerLabels(
-        allMedia: strings.albumAllMedia,
-        allPhotos: strings.albumAllPhotos,
-        allVideos: strings.albumAllVideos,
-        cameraAlbum: strings.albumCamera,
-        favourites: strings.albumFavourites,
-        empty: strings.libraryEmpty,
-        deniedTitle: strings.libraryDeniedTitle,
-        deniedText: strings.libraryNoAccess,
-        allowAccess: strings.libraryAllowAccess,
-        openSettings: strings.libraryOpenSettings,
-        camera: strings.libraryCamera,
-        restricted: strings.libraryRestricted,
-        limitedText: strings.libraryLimited,
-        manage: strings.libraryManage,
-        selectMore: strings.librarySelectMore,
-        changeSettings: strings.libraryChangeSettings,
-        partialText: strings.libraryPartial,
-        cameraDeniedText: strings.libraryCameraDenied,
-      ),
+      stateLabels: GalleryView.stateLabelsOf(strings),
       policy: widget.panel.policy.libraryGrid,
       tokens: _tokens(context),
       // The album list in the sheet's classic menu.

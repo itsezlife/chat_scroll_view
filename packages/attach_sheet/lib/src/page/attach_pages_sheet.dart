@@ -119,16 +119,17 @@ class _AttachPagesSheetState extends State<AttachPagesSheet> {
     host: widget.host,
     opening: widget.opening,
     onClosed: _closed,
-    header: ValueListenableBuilder<Widget?>(
+    header: ValueListenableBuilder(
       valueListenable: _$model.header,
       builder: (context, header, _) =>
           widget.policy.selectionHeader.closeInPinnedBar
           ? AttachPinnedBar(
               style: widget.policy.selectionHeader,
               onClose: _$model.closeFromPinnedBar,
-              items: header,
+              items: header.items,
+              itemsLead: header.leads,
             )
-          : header ?? const SizedBox.shrink(),
+          : header.items ?? const SizedBox.shrink(),
     ),
     bottomBarHoldsKeyboard: _$send.captionDock != null,
     bottomBar: Stack(
@@ -177,8 +178,11 @@ final class AttachPagesModel {
   /// The page shown.
   final ValueNotifier<AttachPageId> active;
 
-  /// The shown page's header items.
-  final ValueNotifier<Widget?> header = ValueNotifier(null);
+  /// The shown page's header items, and whether they lead with a back button.
+  final ValueNotifier<({Widget? items, bool leads})> header = ValueNotifier((
+    items: null,
+    leads: false,
+  ));
 
   /// The shown page's main button.
   final ValueNotifier<AttachMainButton?> mainButton = ValueNotifier(null);
@@ -268,7 +272,7 @@ final class AttachPagesModel {
         if (send.captionDock?.handleBack() ?? false) return false;
         return guard == null || await guard();
       };
-    header.value = slot._headerItems;
+    header.value = (items: slot._headerItems, leads: slot._headerLeads);
     mainButton.value = slot._mainButton;
     bottomSlot.value = slot._bottomSlot;
     tabBarHidden.value = slot._tabBarHidden;
@@ -312,6 +316,7 @@ final class PageSlot implements AttachPageScope {
   bool _panEnabled = true;
   double? _topOffset;
   Widget? _headerItems;
+  bool _headerLeads = false;
   Future<bool> Function()? _dismissGuard;
   VoidCallback? _onScrollToTop;
   AttachMainButton? _mainButton;
@@ -358,6 +363,12 @@ final class PageSlot implements AttachPageScope {
   @override
   set headerItems(Widget? value) {
     _headerItems = value;
+    _model._changed(this);
+  }
+
+  @override
+  set headerLeads(bool value) {
+    _headerLeads = value;
     _model._changed(this);
   }
 

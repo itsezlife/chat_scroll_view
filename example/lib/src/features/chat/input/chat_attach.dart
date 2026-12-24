@@ -232,6 +232,11 @@ final class ChatAttach extends AttachSheetHost {
 
   late final Future<FileIntake> _$intake = PlatformIntake.fileIntake();
   late final Future<String> _$work = workDirectory();
+  // Opened with the first sheet. A platform without a source picks through
+  // the confirm box, so its sheet has no roots to offer.
+  FileSource? _$source;
+  FileSource get _$files =>
+      _$source ??= PlatformFileSource.create() ?? CombinedFileSource(const []);
   final IntakeItems _$items = IntakeItems();
   ConfirmBoxController? _$box;
   bool _keyboardWasUp = false;
@@ -352,6 +357,7 @@ final class ChatAttach extends AttachSheetHost {
               ),
             ),
           FilesPage.create(
+            source: _$files,
             intake: intake,
             library: library,
             items: _$items,
@@ -633,6 +639,7 @@ final class ChatAttach extends AttachSheetHost {
         demoChromeStrings.attach.captureVideoNotAllowed,
       AttachInteraction$VideoRefused(reason: AttachVideoRefusal.microphone) =>
         demoChromeStrings.attach.captureMicrophoneDenied,
+      AttachInteraction$FilesUnavailable() => 'Не удалось открыть файлы',
       AttachInteraction$OneSendRefused() =>
         'В медленном режиме можно отправить один альбом',
     };
@@ -674,5 +681,8 @@ final class ChatAttach extends AttachSheetHost {
   }
 
   /// Releases what the host made.
-  void dispose() => boxOpen.dispose();
+  void dispose() {
+    boxOpen.dispose();
+    _$source?.dispose().ignore();
+  }
 }

@@ -12,6 +12,8 @@ export 'src/box/confirm_box.dart';
 export 'src/box/confirm_box_controller.dart';
 export 'src/debug/attach_log.dart';
 export 'src/debug/attach_send_op.dart';
+export 'src/files/attach_file_selection.dart';
+export 'src/files/attach_file_skin.dart';
 export 'src/files/files_page.dart';
 export 'src/files/intake_items.dart';
 export 'src/gallery/attach_picker_selection.dart';

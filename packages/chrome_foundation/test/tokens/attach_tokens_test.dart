@@ -58,6 +58,25 @@ void main() {
     expect(tabs, isNot(base));
   });
 
+  test('files: cards on the sheet, hues kept on every palette', () {
+    final light = AttachTokens.fromPalette(const ChromePalette.light());
+    final dark = AttachTokens.fromPalette(const ChromePalette.dark());
+    for (final tokens in [light, dark]) {
+      expect(tokens.files.background, tokens.background);
+      expect(tokens.files.card, isNot(tokens.background));
+      expect(tokens.files.onColor, const Color(0xFFFFFFFF));
+    }
+    expect(dark.files.storageDisc, light.files.storageDisc);
+    expect(dark.files.badgeRed, light.files.badgeRed);
+
+    final custom = light.copyWith(
+      files: light.files.copyWith(card: const Color(0xFF010203)),
+    );
+    expect(custom.files.card, const Color(0xFF010203));
+    expect(custom.files.divider, light.files.divider);
+    expect(custom, isNot(light));
+  });
+
   test('lerp ends at each side', () {
     final a = AttachTokens.fromPalette(const ChromePalette.light());
     final b = AttachTokens.fromPalette(const ChromePalette.dark());

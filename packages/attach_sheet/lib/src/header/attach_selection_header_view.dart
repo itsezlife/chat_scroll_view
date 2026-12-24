@@ -428,6 +428,7 @@ class AttachPinnedBar extends StatelessWidget {
     required this.style,
     required this.onClose,
     this.items,
+    this.itemsLead = false,
     super.key,
   });
 
@@ -440,6 +441,10 @@ class AttachPinnedBar extends StatelessWidget {
   /// The page's items; null for none.
   final Widget? items;
 
+  /// Whether [items] lead with a back button of their own, in the place of
+  /// the close button.
+  final bool itemsLead;
+
   @override
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
@@ -449,7 +454,7 @@ class AttachPinnedBar extends StatelessWidget {
       height: style.pinnedBarHeight,
       child: Row(
         children: [
-          if (style.closeInPinnedBar)
+          if (style.closeInPinnedBar && !itemsLead)
             Semantics(
               button: true,
               label: strings.closeSheet,
