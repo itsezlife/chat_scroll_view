@@ -33,6 +33,7 @@ Future<InputRig> _openOn(
   WidgetTester tester,
   String pageId, {
   Future<Dependencies> Function()? create,
+  Future<void> Function()? onCreateSticker,
 }) async {
   final dependencies = (await tester.runAsync(
     create ?? createTestDependencies,
@@ -42,6 +43,7 @@ Future<InputRig> _openOn(
     tester,
     dependencies: dependencies,
     policy: const PanelPresentationPolicy$Mobile(),
+    onCreateSticker: onCreateSticker,
   );
   await rig.tapAction(tester, ChatComposerActions.panel);
   await rig.settle(tester);
@@ -80,6 +82,33 @@ final _demoLabels = [
 ];
 
 void main() {
+  testWidgets('the stickers page has the button that makes a sticker, where '
+      'the chat takes one', (tester) async {
+    final semantics = tester.ensureSemantics();
+    var asked = 0;
+    final rig = await _openOn(
+      tester,
+      'stickers',
+      onCreateSticker: () async => asked++,
+    );
+    tester.semantics.tap(find.semantics.byLabel('Создать стикер'));
+    await tester.pump();
+    expect(asked, 1);
+    expect(rig.sent, isEmpty);
+
+    rig.set.shell.selectPage('emoji');
+    await tester.pumpAndSettle(const Duration(milliseconds: 100));
+    expect(_has('Создать стикер'), isFalse);
+    semantics.dispose();
+  });
+
+  testWidgets('without a way to make one it has none', (tester) async {
+    final semantics = tester.ensureSemantics();
+    await _openOn(tester, 'stickers');
+    expect(_has('Создать стикер'), isFalse);
+    semantics.dispose();
+  });
+
   testWidgets('a tap on a corpus sticker of the stickers page sends it and '
       'the panel stays open', (tester) async {
     final semantics = tester.ensureSemantics();

@@ -52,6 +52,7 @@ final class InputRig {
   LinkPreviewDismissalPolicy? _linkPreviewDismissal;
   listen.ValueListenable<ChatCapabilities>? _capabilities;
   DraftOptionsPolicy? _draftOptionsPolicy;
+  Future<void> Function()? _onCreateSticker;
   DraftOptionsBubbleBuilder? _draftBubble;
 
   /// Bodies sent.
@@ -118,6 +119,7 @@ final class InputRig {
     DraftOptionsPolicy? draftOptionsPolicy,
     DraftOptionsBubbleBuilder? draftBubble,
     List<NavigatorObserver> navigatorObservers = const [],
+    Future<void> Function()? onCreateSticker,
   }) async {
     final rig =
         InputRig._(
@@ -130,7 +132,8 @@ final class InputRig {
           .._linkPreviewDismissal = linkPreviewDismissal
           .._capabilities = capabilities
           .._draftOptionsPolicy = draftOptionsPolicy
-          .._draftBubble = draftBubble;
+          .._draftBubble = draftBubble
+          .._onCreateSticker = onCreateSticker;
     addTearDown(() async {
       rig.selection.dispose();
       await rig.keyboard.dispose();
@@ -254,6 +257,7 @@ class _ScreenState extends State<_Screen> {
         _rig.pastedMedia.add(media);
         return true;
       },
+      onCreateSticker: _rig._onCreateSticker,
       onPackRequested: (id) {
         _rig.packsAsked.add(id);
         final sheet = Completer<void>();

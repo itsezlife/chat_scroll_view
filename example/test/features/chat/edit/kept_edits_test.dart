@@ -1,0 +1,127 @@
+/// The app's record of the pictures made for it.
+///
+/// **Seam:** [KeptEditsCodec] and [KeptEdits] over a fake key-value store.
+library;
+
+import 'dart:convert';
+
+import 'package:attach_model/attach_model.dart' show EditFile;
+import 'package:chat_scroll_view_example/src/features/chat/edit/kept_edits.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter/painting.dart' show Color;
+import 'package:flutter_test/flutter_test.dart';
+
+void main() {
+  final avatar = KeptPicture(file: EditFile('a.jpg'), width: 800, height: 800);
+  final wallpaper = KeptPicture(
+    file: EditFile('w.jpg'),
+    width: 1080,
+    height: 2400,
+    color: const Color(0xFF00A0FF),
+  );
+  final sticker = KeptPicture(file: EditFile('s.png'), width: 512, height: 512);
+  final other = KeptPicture(file: EditFile('t.png'), width: 512, height: 512);
+  const codec = KeptEditsCodec();
+
+  group('the record', () {
+    test('comes back as it went', () {
+      for (final record in [
+        const KeptEditsRecord(),
+        KeptEditsRecord(
+          avatar: avatar,
+          wallpaper: wallpaper,
+          stickers: [sticker, other],
+        ),
+      ]) {
+        expect(codec.decode(codec.encode(record)), record);
+      }
+    });
+
+    const good = {'file': 'a.jpg', 'width': 8, 'height': 8};
+    for (final (json, field) in <(Object?, String)>[
+      ([], 'object'),
+      (<String, Object?>{}, 'stickers'),
+      ({'stickers': 3}, 'stickers'),
+      (
+        {
+          'stickers': [
+            {...good, 'width': '8'},
+          ],
+        },
+        'stickers.width',
+      ),
+      ({'stickers': const <Object?>[], 'avatar': 'a.jpg'}, 'avatar'),
+      (
+        {
+          'stickers': const <Object?>[],
+          'avatar': {...good, 'file': ''},
+        },
+        'avatar.file',
+      ),
+      (
+        {
+          'stickers': const <Object?>[],
+          'avatar': {...good, 'height': 0},
+        },
+        'avatar.height',
+      ),
+      ({'stickers': const <Object?>[], 'wallpaper': good}, 'wallpaper.color'),
+      (
+        {
+          'stickers': const <Object?>[],
+          'wallpaper': {...good, 'color': 'red'},
+        },
+        'wallpaper.color',
+      ),
+    ]) {
+      test('is refused, naming $field: ${jsonEncode(json)}', () {
+        expect(
+          () => codec.decode(jsonEncode(json)),
+          throwsA(
+            isA<FormatException>().having(
+              (error) => error.message,
+              'message',
+              contains(field),
+            ),
+          ),
+        );
+      });
+    }
+  });
+
+  test('changes made at once all stay, also after a restart', () async {
+    final storage = FakeKeyValueStore();
+    final kept = await KeptEdits.load(storage);
+    await [
+      kept.update((record) => record.withAvatar(avatar)),
+      kept.update((record) => record.withSticker(sticker)),
+      kept.update((record) => record.withWallpaper(wallpaper)),
+      kept.update((record) => record.withSticker(other)),
+    ].wait;
+
+    final again = await KeptEdits.load(storage);
+    expect(again.value, kept.value);
+    expect(again.value.stickers, [other, sticker]);
+    expect(await again.files(), {
+      for (final name in ['a.jpg', 'w.jpg', 's.png', 't.png']) EditFile(name),
+    });
+
+    await again.update((record) => record.withAvatar(null));
+    expect((await KeptEdits.load(storage)).value.avatar, isNull);
+  });
+
+  test('a record that cannot be read shows nothing, and says of no file that '
+      'it is free', () async {
+    for (final stored in [
+      const StoredValue('{', version: KeptEdits.version),
+      const StoredValue('{"stickers":[]}', version: KeptEdits.version + 1),
+    ]) {
+      final storage = FakeKeyValueStore();
+      await storage.write(KeptEdits.namespace, KeptEdits.key, stored);
+      final kept = await KeptEdits.load(storage);
+      expect(kept.value, const KeptEditsRecord());
+      await expectLater(kept.files(), throwsFormatException);
+    }
+  });
+}

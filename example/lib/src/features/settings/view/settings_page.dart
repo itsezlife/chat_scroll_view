@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/glass_header.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/large_emoji_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/message_corner_setting.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/demo_pictures.dart';
 import 'package:chat_scroll_view_example/src/features/chat/view/chat_page_route.dart';
 import 'package:chat_scroll_view_example/src/features/chat/wallpaper/demo_wallpaper.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
@@ -28,6 +29,7 @@ import 'package:chat_scroll_view_example/src/features/notifications/notification
 import 'package:chat_scroll_view_example/src/features/notifications/notification_settings_store.dart';
 import 'package:chat_scroll_view_example/src/features/presence/last_seen_privacy.dart';
 import 'package:chat_scroll_view_example/src/features/settings/widgets/notification_settings_section.dart';
+import 'package:chat_scroll_view_example/src/features/settings/widgets/pictures_settings_section.dart';
 import 'package:chat_scroll_view_example/src/features/settings/widgets/settings_rows.dart';
 import 'package:chat_ui/chat_ui.dart' show ChatListSwipePreview;
 import 'package:chrome_foundation/chrome_foundation.dart';
@@ -55,6 +57,7 @@ class SettingsPage extends StatefulWidget {
     required this.largeEmoji,
     required this.messageCorners,
     required this.clipboard,
+    this.pictures,
     this.journal,
     this.clearMessageCache,
     this.lastSeen,
@@ -67,6 +70,9 @@ class SettingsPage extends StatefulWidget {
     this.notificationPolicy,
     super.key,
   });
+
+  /// The profile picture and the chats' background; no sections when null.
+  final DemoPictures? pictures;
 
   /// The notification settings; no notification sections when null.
   final NotificationSettingsStore? notificationSettings;
@@ -175,6 +181,7 @@ class SettingsPage extends StatefulWidget {
     required LargeEmojiSetting largeEmoji,
     required MessageCornerSetting messageCorners,
     required RichClipboard clipboard,
+    DemoPictures? pictures,
     DiagnosticsJournal? journal,
     Future<void> Function()? clearMessageCache,
     LastSeenPrivacySetting? lastSeen,
@@ -190,6 +197,7 @@ class SettingsPage extends StatefulWidget {
       largeEmoji: largeEmoji,
       messageCorners: messageCorners,
       clipboard: clipboard,
+      pictures: pictures,
       journal: journal,
       clearMessageCache: clearMessageCache,
       lastSeen: lastSeen,
@@ -246,6 +254,8 @@ class _SettingsPageState extends State<SettingsPage> {
                     bottom: MediaQuery.viewPaddingOf(context).bottom + 16,
                   ),
                   children: [
+                    if (widget.pictures case final pictures?)
+                      PicturesSettingsSections(pictures: pictures),
                     _messagesSection(),
                     if (widget.swipeAction case final setting?)
                       ?_chatListSection(context, setting),

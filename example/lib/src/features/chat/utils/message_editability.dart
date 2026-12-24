@@ -3,6 +3,7 @@ import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/corpus_sticker_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/giphy_content.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/created_stickers.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart'
     show MessageMenuDelivery;
 import 'package:content_model/content_model.dart';
@@ -52,7 +53,11 @@ abstract final class MessageEditability {
     if (key is! ContentKey$Document) return false;
     // Content the host lists but does not bundle is a sticker or a GIF by its
     // key alone: a restart has not described it yet.
-    if (GiphyContent.isKey(key) || CorpusStickerPack.isKey(key)) return true;
+    if (GiphyContent.isKey(key) ||
+        CorpusStickerPack.isKey(key) ||
+        CreatedStickers.isKey(key)) {
+      return true;
+    }
     return switch (BundledPacks.of(key)?.descriptor.semanticKind) {
       SemanticKind.sticker || SemanticKind.gif => true,
       _ => false,

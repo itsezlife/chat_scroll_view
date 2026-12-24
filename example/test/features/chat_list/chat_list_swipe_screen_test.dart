@@ -230,6 +230,16 @@ void main() {
         of: find.byKey(SettingsPage.swipePreviewKey),
         matching: find.byType(ChatListSwipePreview),
       );
+      await tester.scrollUntilVisible(
+        preview,
+        120,
+        scrollable: find
+            .descendant(
+              of: find.byType(SettingsPage),
+              matching: find.byType(Scrollable),
+            )
+            .first,
+      );
       expect(preview, findsOneWidget);
       // Change folder, the default with the demo's folders: the rows
       // page, so the preview swipes nothing.
