@@ -40,7 +40,7 @@ final class ComposerEditBarStyle {
     cover: Color(0x7F000000),
     pencil: 18,
     pencilColor: Color(0xFFFFFFFF),
-    hover: MotionSpec(Duration(milliseconds: 160), Curves.linear),
+    hover: ChromeGlyphTiming.pictureAction,
     title: TextStyle(fontSize: 13, fontWeight: FontWeight.w600, height: 1.2),
     subtitle: TextStyle(fontSize: 13, height: 1.2),
     lineGap: 2,

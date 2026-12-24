@@ -251,6 +251,8 @@ class _ChatComposerState extends State<ChatComposer> {
     await ChromeMenu.show(
       context,
       anchor: at & const Size(1, 1),
+      // From the pointer on, as a context menu.
+      placement: const ChromeMenuPlacement(align: ChromeMenuAlign.start),
       look: const ChromeMenuLook.classic(),
       entries: [
         ChromeMenuEntry.action(
