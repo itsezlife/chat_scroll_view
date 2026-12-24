@@ -1,15 +1,10 @@
-import 'dart:async';
 import 'dart:math' as math;
-import 'dart:ui' show FlutterView;
 
 import 'package:chat_scroll_view_example/src/common/widgets/example_sheet.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
-import 'package:chat_scroll_view_example/src/features/chat/edit/editor_sheet_preferences.dart';
-import 'package:chat_scroll_view_example/src/features/chat/input/emoji_panel_page.dart';
-import 'package:chat_scroll_view_example/src/features/chat/input/media_panel_pages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content_pages.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/material.dart';
-import 'package:glyph_atlas/glyph_atlas.dart';
 import 'package:mpx_editor/mpx_editor.dart' show EditContentKind;
 import 'package:panel_shell/panel_shell.dart';
 
@@ -68,53 +63,28 @@ class EditorContentSheet extends StatefulWidget {
 }
 
 class _EditorContentSheetState extends State<EditorContentSheet> {
-  SchedulerBakeFrameSource? _frames;
-  PanelShellController? _shell;
-  StreamSubscription<PanelEvent>? _events;
-  var _isPicked = false;
+  late final EditorContentPages _pages = EditorContentPages(
+    dependencies: widget.dependencies,
+    kind: widget.kind,
+    view: View.of(context),
+    onPicked: (picked) {
+      if (mounted) Navigator.of(context).pop(picked);
+    },
+  );
 
-  PanelShellController _shellOf(BuildContext context) =>
-      _shell ??= _open(View.of(context));
-
-  PanelShellController _open(FlutterView view) {
-    final dependencies = widget.dependencies;
-    final frames = _frames = SchedulerBakeFrameSource(view: view);
-    final emoji = EmojiPanelPage.of(
-      dependencies: dependencies,
-      frames: frames,
-      // The sheet slides in while the page mounts.
-      deferChrome: () => true,
-    );
-    final stickers = MediaPanelPages.stickers(dependencies: dependencies);
-    final shell = PanelShellController(
-      pages: switch (widget.kind) {
-        EditContentKind.emoji => [emoji, stickers],
-        EditContentKind.sticker || EditContentKind.photo => [stickers, emoji],
-      },
-      preferences: EditorSheetPreferences(dependencies.preferences),
-    );
-    _events = shell.events.listen(_onEvent);
-    return shell;
-  }
-
-  void _onEvent(PanelEvent event) {
-    if (event case final ContentPicked picked when !_isPicked && mounted) {
-      _isPicked = true;
-      Navigator.of(context).pop(picked);
-    }
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _pages;
   }
 
   @override
   void dispose() {
-    unawaited(_events?.cancel());
-    _shell?.dispose();
-    _frames?.dispose();
+    _pages.dispose();
     super.dispose();
   }
 
   @override
-  Widget build(BuildContext context) => PanelShell(
-    controller: _shellOf(context),
-    background: const Color(0x00000000),
-  );
+  Widget build(BuildContext context) =>
+      PanelShell(controller: _pages.shell, background: const Color(0x00000000));
 }

@@ -3,6 +3,7 @@ import 'dart:ui' as ui;
 
 import 'package:chat_scroll_view_example/src/common/environment_specific/local_file.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content_popup.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/moving_content.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeAlert;
@@ -15,7 +16,7 @@ import 'package:mpx_library/mpx_library.dart';
 import 'package:panel_shell/panel_shell.dart' show ContentPicked;
 
 /// The chat's stickers, emoji and photos in the media editor: what the user
-/// lays over a picture ([pick]), and what is drawn there ([picture]).
+/// lays over a picture ([pick], [paste]), and what is drawn there ([picture]).
 ///
 /// A sticker or an emoji is kept in the edit by its content key, so it is
 /// drawn from the app's own content whenever the edit is opened again.
@@ -50,11 +51,20 @@ final class EditorContent {
       };
 
   Future<EntityPick?> _pickContent(EditContentRequest request) async {
-    final picked = await EditorContentSheet.show(
-      request.context,
-      dependencies: dependencies,
-      kind: request.kind,
-    );
+    final EditContentRequest(:context, :kind, :anchor) = request;
+    final picked = await switch (anchor) {
+      final anchor? when _isDesktop => EditorContentPopup.show(
+        context,
+        dependencies: dependencies,
+        kind: kind,
+        anchor: anchor,
+      ),
+      _ => EditorContentSheet.show(
+        context,
+        dependencies: dependencies,
+        kind: kind,
+      ),
+    };
     return switch (picked) {
       ContentPicked(:final key, :final kind) => EntityPick.host(
         content: HostContentKey(key.encoded),
@@ -70,6 +80,29 @@ final class EditorContent {
     };
   }
 
+  static bool get _isDesktop =>
+      switch (EditEnvironment.forPlatform().platform) {
+        EditPlatform.macOS || EditPlatform.desktop => true,
+        EditPlatform.android || EditPlatform.iOS || EditPlatform.web => false,
+      };
+
+  /// The first picture on the clipboard, read as the send box reads it; null
+  /// when it holds none.
+  Future<EntityPick?> paste(EditPasteRequest request) async {
+    final contents = await dependencies.clipboard.readWithMedia();
+    for (final media in contents.media) {
+      final photo = await _photoFrom(
+        () async => switch (media) {
+          PastedMedia$Bytes(:final bytes) => bytes,
+          PastedMedia$File(:final path) => await $readLocalFile(path),
+        },
+        request.addPhoto,
+      );
+      if (photo != null) return photo;
+    }
+    return null;
+  }
+
   // A photo that cannot be read is told over the editor, which is the
   // topmost surface, and offers another pick.
   Future<EntityPick?> _pickPhoto(EditContentRequest request) async {
@@ -80,7 +113,14 @@ final class EditorContent {
       );
       final file = files.firstOrNull;
       if (file == null) return null;
-      if (await _photoOf(file, request) case final photo?) return photo;
+      final photo = switch (file.source) {
+        IntakeSource$Path(:final path) => await _photoFrom(
+          () => $readLocalFile(path),
+          request.addPhoto,
+        ),
+        IntakeSource$Blob() => null,
+      };
+      if (photo != null) return photo;
       if (!request.context.mounted) return null;
       final picksAnother = await ChromeAlert.show(
         request.context,
@@ -94,19 +134,14 @@ final class EditorContent {
   }
 
   // Null for a file that is gone or no picture this device reads.
-  static Future<EntityPick?> _photoOf(
-    IntakeFile file,
-    EditContentRequest request,
+  static Future<EntityPick?> _photoFrom(
+    Future<Uint8List> Function() read,
+    RecipeAssetId Function(Uint8List bytes) addPhoto,
   ) async {
     try {
-      switch (file.source) {
-        case IntakeSource$Path(:final path):
-          final bytes = await $readLocalFile(path);
-          final size = await _sizeOf(bytes);
-          return EntityPick.photo(asset: request.addPhoto(bytes), size: size);
-        case IntakeSource$Blob():
-          return null;
-      }
+      final bytes = await read();
+      final size = await _sizeOf(bytes);
+      return EntityPick.photo(asset: addPhoto(bytes), size: size);
     } on Object {
       return null;
     }

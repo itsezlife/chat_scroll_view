@@ -11,15 +11,18 @@ import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content_popup.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/emoji_panel_page.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/media_panel_pages.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart' show FakeRichClipboard;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart'
-    show HostContentHint, HostContentKey, RecipeAssetId;
+    show HostContentHint, HostContentKey, RecipeAssetId, SourceSize;
 import 'package:mpx_editor/mpx_editor.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
@@ -32,6 +35,16 @@ void main() {
   late Dependencies dependencies;
   late BuildContext home;
   late FakeFileIntake intake;
+
+  Future<Uint8List> pngOf(WidgetTester tester, int width, int height) async =>
+      (await tester.runAsync(() async {
+        final recorder = ui.PictureRecorder();
+        ui.Canvas(recorder).drawColor(const Color(0xFF00FF00), BlendMode.src);
+        final image = await recorder.endRecording().toImage(width, height);
+        final data = await image.toByteData(format: ui.ImageByteFormat.png);
+        image.dispose();
+        return data!.buffer.asUint8List();
+      }))!;
 
   Future<void> pump(WidgetTester tester) async {
     tester.view
@@ -67,7 +80,9 @@ void main() {
   EditContentRequest request(
     EditContentKind kind, {
     void Function(int length)? onPhoto,
+    Rect? anchor,
   }) => EditContentRequest(
+    anchor: anchor,
     context: home,
     kind: kind,
     addPhoto: (bytes, {extension = 'png'}) {
@@ -173,14 +188,7 @@ void main() {
     addTearDown(() => root.deleteSync(recursive: true));
     final broken = File('${root.path}/broken.jpg')..writeAsStringSync('no');
     final good = File('${root.path}/good.png');
-    await tester.runAsync(() async {
-      final recorder = ui.PictureRecorder();
-      ui.Canvas(recorder).drawColor(const Color(0xFF00FF00), BlendMode.src);
-      final image = await recorder.endRecording().toImage(30, 20);
-      final data = await image.toByteData(format: ui.ImageByteFormat.png);
-      image.dispose();
-      good.writeAsBytesSync(data!.buffer.asUint8List());
-    });
+    good.writeAsBytesSync(await pngOf(tester, 30, 20));
     IntakeFile file(File file) => IntakeFile(
       source: IntakeSource.path(file.path),
       name: 'photo',
@@ -207,5 +215,125 @@ void main() {
     expect(added, good.lengthSync());
     expect(picked!.size.width, 30);
     expect(picked!.size.height, 20);
+  });
+
+  group("beside a desktop's button", () {
+    const button = Rect.fromLTWH(180, 700, 40, 40);
+    final popup = find.byType(EditorContentPopup);
+
+    for (final (kind, first) in [
+      (EditContentKind.sticker, MediaPanelPages.stickersId),
+      (EditContentKind.emoji, EmojiPanelPage.id),
+    ]) {
+      testWidgets('asked for ${kind.name}, the pages float over it; Escape '
+          'closes them', (tester) async {
+        await pump(tester);
+        final picked = content().pick(request(kind, anchor: button));
+        await rest(tester);
+
+        expect(find.byType(EditorContentSheet), findsNothing);
+        expect(shell(tester).selectedPageId.value, first);
+        expectChromeText(tester, within: popup);
+        expect(
+          tester.getRect(find.byType(PanelShell)),
+          const Rect.fromLTWH(27.5, 412, 345, 278),
+        );
+
+        await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+        await rest(tester);
+        expect(popup, findsNothing);
+        expect(await picked, isNull);
+        expect(home.mounted, isTrue);
+        expect(tester.takeException(), isNull);
+      }, variant: TargetPlatformVariant.desktop());
+    }
+
+    testWidgets(
+      'a press beside it closes it and presses nothing',
+      (tester) async {
+        await pump(tester);
+        final picked = content().pick(
+          request(EditContentKind.sticker, anchor: button),
+        );
+        await rest(tester);
+        await tester.tapAt(button.center);
+        await rest(tester);
+        expect(popup, findsNothing);
+        expect(await picked, isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+
+    testWidgets(
+      'a burst of picks lays one, at once',
+      (tester) async {
+        await pump(tester);
+        final answers = <EntityPick?>[];
+        content()
+            .pick(request(EditContentKind.emoji, anchor: button))
+            .then(answers.add)
+            .ignore();
+        await rest(tester);
+        final key = AnimatedEmojiPack.descriptors.first.key;
+        final host = tester.widget<EmojiPage>(find.byType(EmojiPage)).host;
+        for (var i = 0; i < 4; i++) {
+          host.pick(key, kind: SemanticKind.customEmoji);
+        }
+        await tester.pump();
+        expect(
+          [for (final pick in answers) (pick! as EntityPick$Host).content],
+          [HostContentKey(key.encoded)],
+        );
+        await rest(tester);
+        expect(popup, findsNothing);
+        expect(answers, hasLength(1));
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+
+    testWidgets('a phone keeps the sheet', (tester) async {
+      await pump(tester);
+      content().pick(request(EditContentKind.sticker, anchor: button)).ignore();
+      await rest(tester);
+      expect(popup, findsNothing);
+      expect(find.byType(EditorContentSheet), findsOneWidget);
+      Navigator.of(home).pop();
+      await rest(tester);
+    }, variant: TargetPlatformVariant.mobile());
+  });
+
+  testWidgets('a paste gives the first picture of the clipboard, as data or as '
+      'a file, and nothing where it holds none', (tester) async {
+    await pump(tester);
+    final root = Directory.systemTemp.createTempSync('editor_paste_');
+    addTearDown(() => root.deleteSync(recursive: true));
+    final file = File('${root.path}/a.png')
+      ..writeAsBytesSync(await pngOf(tester, 30, 20));
+    final notes = File('${root.path}/a.txt')..writeAsStringSync('no');
+    final clipboard = dependencies.clipboard as FakeRichClipboard;
+    Future<EntityPick?> paste() async => (await tester.runAsync(
+      () async => (
+        await content().paste(
+          EditPasteRequest(
+            context: home,
+            addPhoto: (bytes, {extension = 'png'}) =>
+                RecipeAssetId('photo.png'),
+          ),
+        ),
+      ),
+    ))!.$1;
+
+    clipboard.putMedia([
+      PastedMedia.file(notes.path),
+      PastedMedia.file(file.path),
+    ]);
+    expect((await paste())!.size, SourceSize(30, 20));
+    clipboard.putMedia([
+      PastedMedia.bytes(await pngOf(tester, 8, 4), mimeType: 'image/png'),
+    ]);
+    expect((await paste())!.size, SourceSize(8, 4));
+    clipboard.putPlainText('words');
+    expect(await paste(), isNull);
   });
 }

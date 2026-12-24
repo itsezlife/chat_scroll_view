@@ -426,6 +426,7 @@ final class ChatAttach extends AttachSheetHost {
       skin: skin,
       slots: EditSlots(
         pickEntity: content.pick,
+        paste: content.paste,
         textPanel: panel,
         confirmDiscard: DemoEditorSkin.confirmDiscard,
       ),
