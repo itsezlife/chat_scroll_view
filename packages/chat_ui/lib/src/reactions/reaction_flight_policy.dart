@@ -1,10 +1,5 @@
 import 'dart:math' as math;
 
-import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show
-        ReactionChipPolicy,
-        ReactionChipPolicy$Desktop,
-        ReactionChipPolicy$Mobile;
 import 'package:flutter/animation.dart';
 import 'package:flutter/foundation.dart';
 
@@ -15,20 +10,34 @@ import 'package:flutter/foundation.dart';
 /// same.
 @immutable
 sealed class ReactionFlightPolicy {
-  const ReactionFlightPolicy._();
-
-  /// The policy that goes with a chat's chips: a phone's flight to a phone's
-  /// chips, a desktop's to a desktop's.
-  factory ReactionFlightPolicy.of(ReactionChipPolicy chips) => switch (chips) {
-    ReactionChipPolicy$Mobile() => const ReactionFlightPolicy.mobile(),
-    ReactionChipPolicy$Desktop() => const ReactionFlightPolicy.desktop(),
-  };
+  const ReactionFlightPolicy._({
+    required this.lead,
+    required this.placeLead,
+    required this.move,
+    required this.effectFrom,
+    required this.fade,
+    required this.effectExtent,
+  });
 
   /// A straight move, the effect before it lands; one run in a chat.
-  const factory ReactionFlightPolicy.mobile() = ReactionFlightPolicy$Mobile;
+  const factory ReactionFlightPolicy.mobile({
+    Duration lead,
+    Duration placeLead,
+    Duration move,
+    double effectFrom,
+    Duration fade,
+    double effectExtent,
+  }) = ReactionFlightPolicy$Mobile;
 
   /// An arc, the effect as it lands; one run on a chip.
-  const factory ReactionFlightPolicy.desktop() = ReactionFlightPolicy$Desktop;
+  const factory ReactionFlightPolicy.desktop({
+    Duration lead,
+    Duration placeLead,
+    Duration move,
+    double effectFrom,
+    Duration fade,
+    double effectExtent,
+  }) = ReactionFlightPolicy$Desktop;
 
   /// The longest an effect plays, whatever its content.
   static const Duration effectCap = Duration(milliseconds: 2000);
@@ -38,16 +47,20 @@ sealed class ReactionFlightPolicy {
   static const Duration patience = Duration(milliseconds: 500);
 
   /// From the choice to the start of the move.
-  Duration get lead;
+  final Duration lead;
+
+  /// How long the small copies wait when the effect plays in place: a new
+  /// chip is coming in there.
+  final Duration placeLead;
 
   /// How long the picture is on its way.
-  Duration get move;
+  final Duration move;
 
   /// How much of the way is behind when the effect starts.
-  double get effectFrom;
+  final double effectFrom;
 
   /// How long a run that gives way takes to fade.
-  Duration get fade;
+  final Duration fade;
 
   /// Whether a new run takes the place of every other of the chat, or only
   /// of one on the same chip.
@@ -57,7 +70,7 @@ sealed class ReactionFlightPolicy {
   bool get throwsPeople;
 
   /// The side of the effect's box, centred on the chip's picture.
-  double get effectExtent;
+  final double effectExtent;
 
   /// Where the picture is at [t] of its way between two places.
   Rect pictureAt(Rect from, Rect to, double t);
@@ -66,31 +79,23 @@ sealed class ReactionFlightPolicy {
 /// A phone's.
 final class ReactionFlightPolicy$Mobile extends ReactionFlightPolicy {
   /// The phone rule.
-  const ReactionFlightPolicy$Mobile() : super._();
+  const ReactionFlightPolicy$Mobile({
+    super.lead = const Duration(milliseconds: 50),
+    super.placeLead = const Duration(milliseconds: 60),
+    super.move = const Duration(milliseconds: 350),
+    super.effectFrom = 0.7,
+    super.fade = const Duration(milliseconds: 150),
+    super.effectExtent = 80,
+  }) : super._();
 
   static const Curve _default = Cubic(0.25, 0.1, 0.25, 1);
   static const Curve _quint = Cubic(0.23, 1, 0.32, 1);
-
-  @override
-  Duration get lead => const Duration(milliseconds: 50);
-
-  @override
-  Duration get move => const Duration(milliseconds: 350);
-
-  @override
-  double get effectFrom => 0.7;
-
-  @override
-  Duration get fade => const Duration(milliseconds: 150);
 
   @override
   bool get onePerChat => true;
 
   @override
   bool get throwsPeople => true;
-
-  @override
-  double get effectExtent => 80;
 
   @override
   Rect pictureAt(Rect from, Rect to, double t) {
@@ -111,31 +116,23 @@ final class ReactionFlightPolicy$Mobile extends ReactionFlightPolicy {
 /// A desktop's.
 final class ReactionFlightPolicy$Desktop extends ReactionFlightPolicy {
   /// The desktop rule.
-  const ReactionFlightPolicy$Desktop() : super._();
+  const ReactionFlightPolicy$Desktop({
+    super.lead = Duration.zero,
+    super.placeLead = Duration.zero,
+    super.move = const Duration(milliseconds: 300),
+    super.effectFrom = 1,
+    super.fade = Duration.zero,
+    super.effectExtent = 64,
+  }) : super._();
 
   /// How far above the higher of its ends the arc goes.
   static const double rise = 50;
-
-  @override
-  Duration get lead => Duration.zero;
-
-  @override
-  Duration get move => const Duration(milliseconds: 300);
-
-  @override
-  double get effectFrom => 1;
-
-  @override
-  Duration get fade => Duration.zero;
 
   @override
   bool get onePerChat => false;
 
   @override
   bool get throwsPeople => false;
-
-  @override
-  double get effectExtent => 64;
 
   @override
   Rect pictureAt(Rect from, Rect to, double t) => Rect.fromLTWH(

@@ -41,6 +41,26 @@ void main() {
     }
   });
 
+  test('on a dark palette the user\'s own chip in their own bubble is a white '
+      'pill with the bubble\'s colour on it, the others a faint white', () {
+    const palette = ChromePalette.dark();
+    const white = Color(0xFFFFFFFF);
+    final tokens = ReactionChipTokens.fromPalette(palette);
+    for (final (family, alpha) in [
+      (tokens.phone, 0.156),
+      (tokens.desktop, 0.18),
+    ]) {
+      expect(family.outgoing.chosenFill, white);
+      expect(family.outgoing.chosenText, palette.accent);
+      expect(family.outgoing.text, white);
+      expect(family.outgoing.fill.a, closeTo(alpha, 0.003));
+      expect(family.outgoing.fill.withValues(alpha: 1), white);
+      expect(family.incoming.chosenFill, palette.accent);
+      expect(family.incoming.chosenText, white);
+      expect(family.outsideOutgoing.chosenText, white);
+    }
+  });
+
   test('two groups interpolate from one to the other', () {
     const a = ReactionChipTokens.day;
     final b = ReactionChipTokens.fromPalette(const ChromePalette.dark());

@@ -13,10 +13,12 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ReactionChipPolicy$Desktop,
         ReactionChipPolicy$Mobile,
         ReactionMessageKind;
+import 'package:chat_ui/src/reactions/reaction_activated_picture.dart';
 import 'package:chat_ui/src/reactions/reaction_chip_change.dart';
 import 'package:chat_ui/src/reactions/reaction_chips_geometry.dart';
 import 'package:chat_ui/src/reactions/reaction_flight.dart';
 import 'package:chat_ui/src/reactions/reaction_picture.dart';
+import 'package:chat_ui/src/reactions/reaction_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart' show listEquals;
@@ -70,6 +72,10 @@ typedef ReactionPersonBuilder =
 /// runs: a new chip of the user's leaves its picture out until the one on
 /// its way lands; on a desktop its pill grows with the way from a circle,
 /// and a chip that was there takes the chosen colours at the landing.
+///
+/// As a run lands, or plays in place, the chip's picture swells and plays
+/// what the reaction does once (`ReactionRole.activate`), past the chip's
+/// own edges.
 ///
 /// A mouse press on a chip is not a press on the message
 /// ([ChatMessageTapBarrier]).

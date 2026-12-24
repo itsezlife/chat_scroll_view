@@ -1,4 +1,4 @@
-import 'dart:ui' show Color;
+import 'dart:ui' show Brightness, Color;
 
 import 'package:chrome_foundation/src/palette/chrome_palette.dart';
 import 'package:meta/meta.dart';
@@ -17,7 +17,11 @@ final class ReactionChipTokens {
   /// [palette]'s roles.
   ///
   /// A derived group takes the user's own bubble to be filled with the
-  /// palette's accent, and another user's with a surface.
+  /// palette's accent, and another user's with a surface. What is on that
+  /// accent is white on a dark palette, whatever its
+  /// [ChromePalette.onAccent] (which may be dark, for a button's label): a
+  /// chip of the user's own in their own bubble is a white pill, its text
+  /// the bubble's colour.
   factory ReactionChipTokens.fromPalette(ChromePalette palette) =>
       palette == const ChromePalette.light()
       ? day
@@ -141,9 +145,14 @@ final class ReactionChipFamilyColors {
     required double incoming,
     required double outgoing,
   }) {
+    const white = Color(0xFFFFFFFF);
+    final onAccent = switch (palette.brightness) {
+      Brightness.dark => white,
+      Brightness.light => palette.onAccent,
+    };
     ReactionChipColors outside(Color fill, Color text) => ReactionChipColors(
       fill: const Color(0x66000000),
-      text: const Color(0xFFFFFFFF),
+      text: white,
       chosenFill: fill,
       chosenText: text,
     );
@@ -152,16 +161,16 @@ final class ReactionChipFamilyColors {
         fill: palette.accent.withValues(alpha: incoming),
         text: palette.accent,
         chosenFill: palette.accent,
-        chosenText: palette.onAccent,
+        chosenText: onAccent,
       ),
       outgoing: ReactionChipColors(
-        fill: palette.onAccent.withValues(alpha: outgoing),
-        text: palette.onAccent,
-        chosenFill: palette.onAccent,
+        fill: onAccent.withValues(alpha: outgoing),
+        text: onAccent,
+        chosenFill: onAccent,
         chosenText: palette.accent,
       ),
       outsideIncoming: outside(palette.surface, palette.accent),
-      outsideOutgoing: outside(palette.accent, palette.onAccent),
+      outsideOutgoing: outside(palette.accent, onAccent),
     );
   }
 

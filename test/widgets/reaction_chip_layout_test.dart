@@ -195,7 +195,7 @@ void main() {
   group('the row', () {
     test('is in the bubble or under it by the message', () {
       const table = [
-        (ReactionMessageKind.text, true, 8.0, true, 5.0),
+        (ReactionMessageKind.text, true, 5.0, true, 5.0),
         (ReactionMessageKind.caption, true, 12.0, true, 5.0),
         (ReactionMessageKind.media, true, 12.0, false, 5.0),
         (ReactionMessageKind.sticker, false, 8.0, false, 5.0),
@@ -207,6 +207,23 @@ void main() {
         expect(_desktop.inBubble(kind), desktopIn, reason: '$kind');
         expect(_desktop.gapAbove(kind), desktopGap, reason: '$kind');
       }
+    });
+
+    test('a phone\'s starts 2 before the text; a host gives measures of its '
+        'own', () {
+      double startOf(ReactionChipPolicy policy) => ReactionChipLayout.of(
+        [_count(3)],
+        policy: policy,
+        maxWidth: 200,
+        countWidth: (_) => 8,
+      ).chips.single.rect.left;
+      expect(startOf(_mobile), -2);
+      final own = ReactionChipPolicy.mobile(
+        metrics: ReactionChipMetrics.phone.copyWith(bubbleShift: 0, textGap: 9),
+      );
+      expect(startOf(own), 0);
+      expect(own.gapAbove(ReactionMessageKind.text), 9);
+      expect(own, isNot(_mobile));
     });
 
     test('the family is the platform; on the web, the width and the input', () {
@@ -236,7 +253,8 @@ void main() {
   group('phone layout', () {
     test('a chip of each form', () {
       final chip = _layout([_count(12)]).chips.single;
-      expect(chip.rect, const Rect.fromLTWH(0, 0, 54, 26));
+      // In a bubble it starts 2 before the text.
+      expect(chip.rect, const Rect.fromLTWH(-2, 0, 54, 26));
       expect(chip.picture, const Rect.fromLTWH(8, 3, 20, 20));
       expect(chip.count, const Rect.fromLTWH(30, 0, 14, 26));
 
@@ -265,30 +283,30 @@ void main() {
         _count(12),
         _count(12),
         _count(1),
-      ], maxWidth: 112);
+      ], maxWidth: 110);
       expect(
         [for (final chip in layout.chips) chip.rect],
         const [
-          Rect.fromLTWH(0, 0, 54, 26),
-          Rect.fromLTWH(58, 0, 54, 26),
-          Rect.fromLTWH(0, 30, 47, 26),
+          Rect.fromLTWH(-2, 0, 54, 26),
+          Rect.fromLTWH(56, 0, 54, 26),
+          Rect.fromLTWH(-2, 30, 47, 26),
         ],
       );
-      expect(layout.size, const Size(112, 56));
+      expect(layout.size, const Size(110, 56));
     });
 
     test('the time is on the last line while 6 are left between them, else '
         'on a line of its own, 14 tall', () {
       const time = Size(40, 12);
-      final beside = _layout([_count(12)], maxWidth: 104, time: time);
+      final beside = _layout([_count(12)], maxWidth: 102, time: time);
       expect(beside.timeOnOwnLine, isFalse);
-      expect(beside.size, const Size(104, 26));
-      expect(beside.time, const Offset(64, 14));
+      expect(beside.size, const Size(102, 26));
+      expect(beside.time, const Offset(62, 14));
 
-      final under = _layout([_count(12)], maxWidth: 103, time: time);
+      final under = _layout([_count(12)], maxWidth: 101, time: time);
       expect(under.timeOnOwnLine, isTrue);
-      expect(under.size, const Size(54, 40));
-      expect(under.time, const Offset(14, 28));
+      expect(under.size, const Size(52, 40));
+      expect(under.time, const Offset(12, 28));
     });
 
     test('a row at least as wide as asked puts the time at its end', () {
@@ -309,10 +327,10 @@ void main() {
         time: const Size(40, 12),
         direction: TextDirection.rtl,
       );
-      expect(layout.chips.first.rect, const Rect.fromLTWH(146, 0, 54, 26));
+      expect(layout.chips.first.rect, const Rect.fromLTWH(148, 0, 54, 26));
       expect(layout.chips.first.picture, const Rect.fromLTWH(26, 3, 20, 20));
       expect(layout.chips.first.count, const Rect.fromLTWH(10, 0, 14, 26));
-      expect(layout.chips.last.rect, const Rect.fromLTWH(71, 0, 71, 26));
+      expect(layout.chips.last.rect, const Rect.fromLTWH(73, 0, 71, 26));
       expect(layout.chips.last.people, const [
         Rect.fromLTWH(19, 3, 20, 20),
         Rect.fromLTWH(3, 3, 20, 20),

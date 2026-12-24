@@ -136,7 +136,7 @@ A chosen reaction flies to its chip through the chat's `ReactionFlight`:
 | --- | --- |
 | Owns one `ReactionFlight` a chat, and wraps the chat in a `ReactionFlightOverlay` | Follows the platform and the motion speed; draws over menus and bubbles |
 | Gives each row the flight and its message's id (`ReactionChips.flight`, `messageId`) | Lands at the chip wherever the chat has scrolled it; leaves out of the chip what is on its way |
-| Calls `start` when a reaction was added, with the picture's rectangle, or without one to play in place | Runs one in a chat on a phone, one on a chip on a desktop; shows the set's `around` content or a `ReactionSwarm` |
+| Calls `start` when a reaction was added, with the picture's rectangle, or without one to play in place | Runs one in a chat on a phone, one on a chip on a desktop; shows the set's `around` content or a `ReactionSwarm`; the chip's picture swells and plays the set's `activate` content once |
 | Wraps the picture chosen from in a `ReactionFlightOrigin` | Leaves it out while it is on its way |
 | Calls `cancelAll` when a message is sent | Fades what runs; nothing stays hidden |
 
@@ -166,7 +166,7 @@ The menu's strip expands into the full picker:
 | Gives `MessageReactors`: the `ReactorsSource`, the server's message id, the effective reactions, the chat's kind | Answers `hasMenuRow`, `opensFrom` and `hasTabs`; asks for nothing when the recent reactors are all there are |
 | Says who people are with `ReactorPeople` (names, pictures) | Draws `ReactorsList`: pages, a retry line, a placeholder while it waits |
 | Puts `ReactorsMenuRow` and `ReactorsMenuPage` in a `ChatMessageMenuItem.page`, over a `ReactorsLists` it disposes with the menu | Tabs past ten reactions of more than one kind; the page takes the height of the tab shown |
-| Calls `ReactorsPopup.show` from `ReactionChips.onLongPress` | One reaction's list by the chip, without tabs |
+| Calls `ReactorsPopup.show` from `ReactionChips.onLongPress` | One reaction's list by the chip, without tabs; on a phone over the blurred chat, with the reaction large (needs a `BackdropSnapshotSource` above the app; without one the chat is dimmed) |
 | Opens the person told to `onOpenUser` | Tells one press, opens nothing |
 
 A chat's unread reactions are read by sight:
@@ -185,6 +185,10 @@ The rules themselves (`ReactionChipForm`, `ReactionChipLayout`,
 desktop's; on the web, by the window's width and input classes.
 `ReactionChipPolicy.inBubble` says whether a kind of message has its chips in
 the bubble.
+
+A host changes measures and times by a `ReactionStyleScope` above the chat:
+`ReactionStyle` holds both families' chips and flights, the swell of a chosen
+picture and the reactors popup. The colours are the theme's.
 
 ## Opening a page with its content
 

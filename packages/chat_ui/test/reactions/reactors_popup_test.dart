@@ -7,6 +7,7 @@ library;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ReactionMessageKind;
 import 'package:chat_ui/chat_ui.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
@@ -90,6 +91,247 @@ void main() {
     await tester.pumpAndSettle();
     expect(opened, [101]);
     expect(find.byType(ReactorsList), findsNothing);
+  });
+
+  test('the large picture is over the chip, or over a card above it, inside '
+      'the screen, and smaller where the room is', () {
+    const style = ReactorsPopupStyle();
+    const screen = Size(400, 800);
+    const above = Rect.fromLTWH(80, 442, 240, 150);
+    for (final (name, picture, card, top, direction, place) in const [
+      (
+        'over the chip',
+        Rect.fromLTWH(108, 300, 20, 20),
+        null,
+        24.0,
+        TextDirection.ltr,
+        Rect.fromLTWH(96, 146, 140, 140),
+      ),
+      (
+        'at the start edge',
+        Rect.fromLTWH(20, 300, 20, 20),
+        null,
+        24.0,
+        TextDirection.ltr,
+        Rect.fromLTWH(24, 146, 140, 140),
+      ),
+      (
+        'at the end edge',
+        Rect.fromLTWH(360, 300, 20, 20),
+        null,
+        24.0,
+        TextDirection.ltr,
+        Rect.fromLTWH(236, 146, 140, 140),
+      ),
+      (
+        'right to left',
+        Rect.fromLTWH(272, 300, 20, 20),
+        null,
+        24.0,
+        TextDirection.rtl,
+        Rect.fromLTWH(164, 146, 140, 140),
+      ),
+      (
+        'over the card',
+        Rect.fromLTWH(108, 603, 20, 20),
+        above,
+        24.0,
+        TextDirection.ltr,
+        Rect.fromLTWH(96, 295, 140, 140),
+      ),
+      (
+        'under a bar',
+        Rect.fromLTWH(108, 134, 20, 20),
+        null,
+        20.0,
+        TextDirection.ltr,
+        Rect.fromLTWH(96, 20, 100, 100),
+      ),
+      (
+        'without room',
+        Rect.fromLTWH(108, 60, 20, 20),
+        null,
+        20.0,
+        TextDirection.ltr,
+        null,
+      ),
+    ]) {
+      expect(
+        style.pictureRect(
+          picture: picture,
+          card: card,
+          screen: screen,
+          top: top,
+          textDirection: direction,
+        ),
+        place,
+        reason: name,
+      );
+    }
+  });
+
+  group('behind the popup', () {
+    late ReactorsPopupStyle style;
+    late bool pushes;
+    setUp(() {
+      style = const ReactorsPopupStyle();
+      pushes = false;
+    });
+
+    Future<Rect> open(WidgetTester tester) async {
+      hold(4, 2);
+      final reactions = counted(4, 2);
+      await tester.pumpWidget(
+        BackdropSnapshotSource(
+          child: reactionHost(
+            width: 400,
+            ReactionStyleScope(
+              style: ReactionStyle(reactorsPopup: style),
+              child: Builder(
+                builder: (context) => Padding(
+                  padding: const EdgeInsets.only(left: 60, top: 250),
+                  child: ReactionChips(
+                    reactions: reactions,
+                    set: reactionSet,
+                    kind: ChatKind.group,
+                    message: ReactionMessageKind.sticker,
+                    own: false,
+                    personBuilder: personDisc,
+                    onPressed: (_) {},
+                    onLongPress: (reaction, chip) => ReactorsPopup.show(
+                      context,
+                      reactors: MessageReactors(
+                        source: source,
+                        chat: _chat,
+                        message: 1,
+                        reactions: reactions,
+                        kind: ChatKind.group,
+                      ),
+                      reaction: reaction,
+                      chip: chip,
+                      people: reactorPeople,
+                      onOpenUser: (reactor) {
+                        opened.add(reactor.user.value);
+                        if (!pushes) return;
+                        Navigator.of(context)
+                            .push(
+                              PageRouteBuilder<void>(
+                                pageBuilder: (_, _, _) =>
+                                    const SizedBox.expand(key: Key('page')),
+                              ),
+                            )
+                            .ignore();
+                      },
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      final at = tester.getRect(chip(thumb));
+      await tester.longPress(chip(thumb));
+      await tester.pump();
+      return at;
+    }
+
+    final still = find.byType(BackdropSnapshotView);
+    Finder large() => find.byWidgetPredicate(
+      (widget) => widget is ReactionPicture && widget.extent > 100,
+    );
+
+    testWidgets(
+      'a phone blurs the chat, the picture grows out of the chip\'s, and '
+      'both go back with the popup',
+      (tester) async {
+        final at = await open(tester);
+        expect(still, findsOneWidget);
+        final from = tester.getRect(large());
+        expect(from.width, closeTo(20, 1));
+        expect(from.center.dy, closeTo(at.center.dy, 1));
+
+        await tester.pumpAndSettle();
+        final place = tester.getRect(large());
+        expect(place.size, const Size.square(140));
+        expect(place.bottom, at.top + 3 - 14);
+        expect(place.left, at.left + 8 - 12);
+        expectChromeText(tester, within: large());
+
+        // The list fills its card, 8 under the chip, 20 before it.
+        final list = tester.getRect(find.byType(ReactorsList));
+        expect(list, Rect.fromLTWH(at.left - 20, at.bottom + 8, 240, 200));
+
+        await tester.tapAt(const Offset(390, 590));
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(tester.getRect(large()).width, lessThan(140));
+        await tester.pumpAndSettle();
+        expect(large(), findsNothing);
+        expect(still, findsNothing);
+        expect(find.byType(ReactorsList), findsNothing);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'a burst of long presses and presses outside leaves nothing up',
+      (tester) async {
+        await open(tester);
+        for (var i = 0; i < 6; i++) {
+          await tester.tapAt(const Offset(390, 590));
+          await tester.pump(const Duration(milliseconds: 30));
+        }
+        await tester.pumpAndSettle();
+        expect(still, findsNothing);
+        expect(large(), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'a page a person opens has nothing of it left over it',
+      (tester) async {
+        pushes = true;
+        await open(tester);
+        await tester.pumpAndSettle();
+        await tester.tap(reactorRow(1));
+        await tester.pump();
+        await tester.pump();
+        expect(opened, [1]);
+        expect(find.byKey(const Key('page')), findsOneWidget);
+        expect(still, findsNothing);
+        expect(large(), findsNothing);
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'the measures are the host\'s',
+      (tester) async {
+        style = const ReactorsPopupStyle(pictureExtent: 0, chipGap: 2);
+        final at = await open(tester);
+        await tester.pumpAndSettle();
+        expect(large(), findsNothing);
+        expect(tester.getRect(find.byType(ReactorsList)).top, at.bottom + 2);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'a desktop has nothing behind it',
+      (tester) async {
+        await open(tester);
+        expect(find.byType(ReactorsList), findsOneWidget);
+        expect(still, findsNothing);
+        expect(large(), findsNothing);
+        await tester.pumpAndSettle();
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
   });
 
   testWidgets('nothing opens on a chip whose reactors are not readable', (

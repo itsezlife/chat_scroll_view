@@ -307,11 +307,12 @@ class _ChipState extends State<_Chip> {
   Widget _picture(ReactionChipBox box) {
     final reaction = chip.reaction;
     final rect = _pictureIn(box);
-    final picture = ReactionPicture(
+    final picture = ReactionActivatedPicture(
       reaction: reaction,
       set: row.set,
       extent: rect.width,
-      animate: true,
+      motion: ReactionStyleScope.of(context).activation,
+      target: _target,
     );
     return PositionedDirectional(
       start: rect.left,

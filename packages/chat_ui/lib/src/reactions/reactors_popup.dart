@@ -1,9 +1,18 @@
 import 'dart:async';
 
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show
+        ReactionChipMetrics,
+        ReactionChipPolicy$Desktop,
+        ReactionChipPolicy$Mobile;
+import 'package:chat_ui/src/reactions/reaction_chips_geometry.dart';
 import 'package:chat_ui/src/reactions/reaction_menu_look.dart';
+import 'package:chat_ui/src/reactions/reaction_style.dart';
 import 'package:chat_ui/src/reactions/reactors_controller.dart';
 import 'package:chat_ui/src/reactions/reactors_list.dart';
 import 'package:chat_ui/src/reactions/reactors_people.dart';
+import 'package:chat_ui/src/reactions/reactors_popup_backdrop.dart';
+import 'package:chat_ui/src/reactions/reactors_popup_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
@@ -11,16 +20,12 @@ import 'package:flutter/widgets.dart';
 /// Who chose one reaction, in a popup from its chip: a long press on a
 /// phone, a secondary click on a desktop. No tabs, no way back: the chip
 /// said which reaction.
+///
+/// The list fills its card edge to edge. On a phone the chat behind it is
+/// blurred but for the chip, and the reaction plays, large, over the chip
+/// or over the card ([ReactorsPopupBackdrop]). Its measures are the host's
+/// ([ReactorsPopupStyle], by `ReactionStyleScope`).
 abstract final class ReactorsPopup {
-  /// The popup's width.
-  static const double width = 240;
-
-  /// The room above and below the list.
-  static const double padding = 8;
-
-  /// How far the popup starts before its chip.
-  static const double startOffset = 28;
-
   /// Opens the popup of [reaction] by its [chip] (global), and answers it;
   /// null, and nothing opens, when the reactors of the chip are not
   /// readable ([MessageReactors.opensFrom]).
@@ -37,16 +42,46 @@ abstract final class ReactorsPopup {
     if (!reactors.opensFrom(reaction)) return null;
     final list = reactors.list(only: reaction);
     final expected = list.state.data.expected;
-    final height = ReactorsList.heightOf(expected) + 2 * padding;
-    final screen = MediaQuery.sizeOf(context).height;
-    final above = height < screen / 2 && chip.center.dy > screen / 2;
-    final rtl = Directionality.of(context) == TextDirection.rtl;
-    late final ChromeMenuHandle handle;
+    final policy = ReactionChipsGeometry.policyOf(context);
+    final style = ReactionStyleScope.of(context).reactorsPopup;
+    final height = ReactorsList.heightOf(expected);
+    final screen = MediaQuery.sizeOf(context);
+    final above =
+        height < screen.height / 2 && chip.center.dy > screen.height / 2;
+    final direction = Directionality.of(context);
+    final backdrop = switch (policy) {
+      ReactionChipPolicy$Mobile(:final metrics) => () {
+        final picture = _pictureOf(reaction, chip, metrics, direction);
+        return ReactorsPopupBackdrop.show(
+          context,
+          style: style,
+          reaction: reaction,
+          set: people.set,
+          chip: chip,
+          picture: picture,
+          place: style.pictureRect(
+            picture: picture,
+            card: above
+                ? Rect.fromLTWH(
+                    chip.left,
+                    chip.top - style.chipGap - height,
+                    style.width,
+                    height,
+                  )
+                : null,
+            screen: screen,
+            top: MediaQuery.viewPaddingOf(context).top,
+            textDirection: direction,
+          ),
+        );
+      }(),
+      ReactionChipPolicy$Desktop() => null,
+    };
     List<ChromeMenuEntry> entries(int count) => [
       ChromeMenuEntry.custom(
         height: ReactorsList.heightOf(count),
-        minWidth: width,
-        builder: (context, menu) => ReactorsList(
+        minWidth: style.width,
+        builder: (_, menu) => ReactorsList(
           reactors: reactors,
           controller: list,
           people: people,
@@ -54,27 +89,52 @@ abstract final class ReactorsPopup {
           onOpenUser: (reactor) {
             menu.close();
             onOpenUser(reactor);
+            // The page the host opened covers the chat: no fade over it.
+            if (context.mounted && !_isShown(context)) backdrop?.cancel();
           },
         ),
       ),
     ];
-    handle = ChromeMenu.show(
+    final handle = ChromeMenu.show(
       context,
-      anchor: chip.shift(Offset(rtl ? startOffset : -startOffset, 0)),
-      look: ReactionMenuLook.of(
-        context,
+      anchor: chip.shift(
+        Offset(switch (direction) {
+          TextDirection.ltr => -style.startOffset,
+          TextDirection.rtl => style.startOffset,
+        }, 0),
+      ),
+      look: ReactionMenuLook.withChips(
+        policy,
         ChromeMenuStyle.standard.copyWith(
-          minWidth: width,
-          maxWidth: width,
-          verticalPadding: padding,
+          minWidth: style.width,
+          maxWidth: style.width,
+          screenMargin: style.screenMargin,
         ),
+        dim: backdrop?.isBlurred ?? false ? 0 : style.dimWithoutBlur,
+        cornerRadius: style.cornerRadius,
       ),
       placement: ChromeMenuPlacement(
         side: above ? ChromeMenuSide.above : ChromeMenuSide.below,
         align: ChromeMenuAlign.start,
+        offset: style.chipGap,
       ),
       entries: entries(expected),
     );
+    if (backdrop != null) {
+      void follow() {
+        if (handle.phase.value case ChromeMenuPhase$Closing()) backdrop.close();
+      }
+
+      handle.phase.addListener(follow);
+      unawaited(
+        handle.closed.then((_) {
+          // A page over the chat took the popup away at once.
+          context.mounted && _isShown(context)
+              ? backdrop.close()
+              : backdrop.cancel();
+        }),
+      );
+    }
     // The server knows better than the counts how many there are.
     void fit() {
       final count = list.state.data.expected;
@@ -89,5 +149,32 @@ abstract final class ReactorsPopup {
       ..load().ignore();
     unawaited(handle.closed.then((_) => list.dispose()));
     return handle;
+  }
+
+  /// Whether the page the popup is over is still the one on top. The route
+  /// is asked itself: a page just pushed has not been built yet.
+  static bool _isShown(BuildContext context) =>
+      ModalRoute.of(context)?.isCurrent ?? true;
+
+  /// The picture on the [chip] of [reaction], where a phone draws it.
+  static Rect _pictureOf(
+    Reaction reaction,
+    Rect chip,
+    ReactionChipMetrics metrics,
+    TextDirection direction,
+  ) {
+    final inset = metrics.start + metrics.box / 2;
+    final extent = switch (reaction) {
+      Reaction$Emoji() => metrics.picture,
+      Reaction$Custom() => metrics.customPicture,
+    };
+    return Rect.fromCenter(
+      center: Offset(switch (direction) {
+        TextDirection.ltr => chip.left + inset,
+        TextDirection.rtl => chip.right - inset,
+      }, chip.center.dy),
+      width: extent,
+      height: extent,
+    );
   }
 }

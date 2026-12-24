@@ -5,10 +5,9 @@ import 'package:chat_ui/src/reactions/reaction_chips.dart'
     show ReactionPersonBuilder;
 import 'package:chat_ui/src/reactions/reaction_chips_geometry.dart';
 import 'package:chat_ui/src/reactions/reaction_flight.dart';
-import 'package:chat_ui/src/reactions/reaction_flight_policy.dart';
 import 'package:chat_ui/src/reactions/reaction_people_throw.dart';
 import 'package:chat_ui/src/reactions/reaction_picture.dart';
-import 'package:chat_ui/src/reactions/reaction_swarm.dart';
+import 'package:chat_ui/src/reactions/reaction_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -78,9 +77,9 @@ class _ReactionFlightOverlayState extends State<ReactionFlightOverlay> {
 
   void _configure() {
     final flight = widget.flight;
-    final policy = ReactionFlightPolicy.of(
-      ReactionChipsGeometry.policyOf(context),
-    );
+    final policy = ReactionStyleScope.of(
+      context,
+    ).flightOf(ReactionChipsGeometry.policyOf(context));
     final animates =
         TickerMode.valuesOf(context).enabled &&
         !ChromeMotionScope.of(context).speed.isInstant;
@@ -229,7 +228,7 @@ class _RunLayer extends StatelessWidget {
             },
           ),
         if (swarm != null)
-          for (var i = 0; i < ReactionSwarm.count; i++)
+          for (var i = 0; i < swarm.count; i++)
             RepaintBoundary(child: picture(swarm.largest)),
         if (run.origin case final origin?)
           RepaintBoundary(child: picture(origin.width)),
@@ -266,7 +265,7 @@ class _RunDelegate extends FlowDelegate {
       final RenderBox box => box.localToGlobal(Offset.zero),
       _ => Offset.zero,
     };
-    final parts = run.swarm == null ? 1 : ReactionSwarm.count;
+    final parts = run.swarm?.count ?? 1;
     if (run.effect case ReactionFlightEffect(:final box, :final elapsed)) {
       final corner = box.topLeft - origin;
       switch (run.swarm) {
