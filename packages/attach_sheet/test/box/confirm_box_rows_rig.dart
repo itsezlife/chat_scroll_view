@@ -33,6 +33,7 @@ abstract final class ConfirmBoxRowsRig {
     bool asFiles = false,
     ItemThumbnailBuilder? thumbnail,
     ChromePalette palette = const ChromePalette.light(),
+    AttachTokens? attach,
     TextDirection direction = TextDirection.ltr,
     TextScaler textScaler = TextScaler.noScaling,
   }) async {
@@ -61,6 +62,7 @@ abstract final class ConfirmBoxRowsRig {
             textDirection: direction,
             child: ChromeThemeScope(
               palette: palette,
+              attach: attach,
               child: ChromeStringsScope(
                 strings: ChromeStringsPresets.english,
                 child: child!,

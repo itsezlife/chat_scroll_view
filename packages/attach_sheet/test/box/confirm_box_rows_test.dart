@@ -44,6 +44,24 @@ void main() {
         expectChromeText(tester, within: ConfirmBoxRowsRig.row('notes.pdf'));
       });
 
+      testWidgets("the badge takes the attach tokens' colour", (tester) async {
+        const red = Color(0xFF123456);
+        final tokens = AttachTokens.fromPalette(const ChromePalette.light());
+        await ConfirmBoxRowsRig.pump(
+          tester,
+          policy: policy,
+          files: [ConfirmBoxRowsRig.file('notes.pdf')],
+          attach: tokens.copyWith(files: tokens.files.copyWith(badgeRed: red)),
+        );
+        expect(
+          tester
+              .widget<FileRow>(inRow('notes.pdf', find.byType(FileRow)))
+              .tokens
+              .badgeRed,
+          red,
+        );
+      });
+
       testWidgets('a long name is cut in the middle, clear of the remove '
           'control', (tester) async {
         await ConfirmBoxRowsRig.pump(

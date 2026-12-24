@@ -3,6 +3,7 @@ import 'dart:math' as math;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/box/confirm_box_controller.dart';
+import 'package:attach_sheet/src/files/attach_file_skin.dart';
 import 'package:attach_sheet/src/panel/attach_panel.dart';
 import 'package:attach_sheet/src/policy/attach_panel_style.dart';
 import 'package:attach_sheet/src/policy/confirm_box_style.dart';
@@ -11,7 +12,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/services.dart';
-import 'package:mpx_ui/mpx_ui.dart' show FileRow, FileRowTokens;
+import 'package:mpx_ui/mpx_ui.dart' show FileRow;
 
 /// Draws a send group's media in the box: the host's album layout (the
 /// chat's message mosaic) for [items] laid out [width] wide.
@@ -949,7 +950,6 @@ class _FileRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final palette = ChromeThemeScope.paletteOf(context);
     final style = box.style.fileRow.copyWith(endInset: _pillExtent);
     return KeyedSubtree(
       key: ValueKey('confirm-box-row-${item.id}'),
@@ -965,10 +965,7 @@ class _FileRow extends StatelessWidget {
                 null => null,
               },
               style: style,
-              tokens: FileRowTokens(
-                name: palette.onSurface,
-                subtitle: palette.onSurfaceMuted,
-              ),
+              tokens: AttachFileSkin.rowTokensOf(context),
             ),
             // The host draws the pictures of media; a document has none.
             if (thumbnail != null && item.kind.isMedia)
