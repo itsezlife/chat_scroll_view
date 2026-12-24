@@ -3,6 +3,7 @@ import 'dart:collection' show UnmodifiableMapView;
 
 import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftMessageCache, DriftSyncStore;
+import 'package:attach_sheet/attach_sheet.dart' show AttachWorkFiles;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChange;
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
@@ -639,6 +640,14 @@ _dependencySteps = <String, _InitializationStep>{
         closeWaits: true,
         edits.sweep,
       ),
+    );
+    // A run killed while the editor showed a chosen quality left its files.
+    final startedAt = DateTime.now();
+    unawaited(
+      context.start("the excerpts' sweep", afterFirstFrame: true, () async {
+        final folder = await _cacheDirectory(context.environment, 'excerpts');
+        await AttachWorkFiles(folder ?? '', startedAt: startedAt).sweep();
+      }),
     );
   },
   // Beside the outbox: the network cut its engine reads cuts the status's

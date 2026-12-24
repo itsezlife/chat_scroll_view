@@ -6,6 +6,16 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a chosen quality is shown)
+
+- `AttachVideoEditing.excerpts` shows a video in the quality the user chooses,
+  over the original while it plays; `AttachVideoFiles.route` finds its files.
+- `AttachWorkFiles.sweep` deletes the files an earlier run left in a work
+  folder, unless something names them.
+- The still of an edited video is the thumbnail of the prepared file.
+- `AttachEditor.onUnfinished` also tells of what was made in a tool still open
+  when its page went: say that the change was not kept.
+
 ### Changed (a confirm box of one item)
 
 - `ConfirmBoxController.addFiles` takes the first file where the limits allow

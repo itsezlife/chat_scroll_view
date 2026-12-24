@@ -1234,6 +1234,18 @@ void main() {
       },
     );
 
+    test('lose the excerpts a killed run left', () async {
+      File('${dir.path}/excerpts/excerpt-1.mp4')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('of an earlier run');
+      // As old as another run's file is.
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      await create(diskCache: true);
+
+      expect(await files(), isNot(contains('/excerpts/excerpt-1.mp4')));
+    });
+
     test('keep the message cache in a SQLite file of its folder', () async {
       final dependencies = await create(diskCache: true);
       final cache = dependencies.messageCache;

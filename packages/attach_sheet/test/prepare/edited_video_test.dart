@@ -20,6 +20,7 @@ import 'package:mpx_capture/testing.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_library/testing.dart';
+import 'package:mpx_ui/mpx_ui.dart' show EditedKeys;
 
 const _video = SourceVideo(
   dimensions: MediaDimensions(1920, 1080),
@@ -243,6 +244,22 @@ void main() {
 
     final request = transcoder.fake.requests.single;
     expect(request.edits!.files, {'${root.path}/moved/over.png'});
+  });
+
+  test('the still of its edit is the picture of the message', () async {
+    File('${root.path}/edits/still.jpg').writeAsStringSync('still');
+    final item = itemOf(AttachSource.file('${root.path}/picked.mov'), editsOf())
+        .copyWith(
+          derived: DerivedOutput(
+            thumbnailKey: EditedKeys.keyOf(RecipeAssetId('still.jpg')).encoded,
+          ),
+        );
+
+    await run(item);
+
+    final request = transcoder.fake.requests.single;
+    final edits = request.edits!;
+    expect(edits.pathOf(edits.still!), '${root.path}/edits/still.jpg');
   });
 
   group('is never sent as it was picked', () {

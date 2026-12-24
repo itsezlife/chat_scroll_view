@@ -1,6 +1,7 @@
 import 'package:content_model/content_model.dart';
 
-/// The operations of the `attach` diagnostics events about edited items.
+/// The operations of the `attach` diagnostics events about edited items and
+/// the files of the attach flow.
 enum AttachEditOp implements DiagnosticOp {
   /// An item was edited, or its edit taken back (debug): `result` (`edited`,
   /// `untouched`), `selected` (whether it was selected before).

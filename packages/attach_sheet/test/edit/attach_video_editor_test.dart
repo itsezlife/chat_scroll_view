@@ -12,6 +12,7 @@ import 'package:attach_sheet/attach_sheet.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_core/testing.dart';
 import 'package:mpx_editor/mpx_editor.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
@@ -170,6 +171,78 @@ void main() {
     expect(session.recipe.value!.video!.trim!.end, _s * 8);
     expect(session.video!.chosenStep, CompressionPreset.side854);
     expect(editor.isBusy, isFalse);
+  });
+
+  group('a chosen quality is shown over the original', () {
+    testWidgets('from the file of the item, on the same players, and given '
+        'back with the page', (tester) async {
+      final d = await AttachEditDriver.create(tester);
+      final excerpts = FakeVideoExcerpts();
+      d.selection.toggle(_item);
+      final editor = d.editor(video: d.videos(excerpts: excerpts));
+      (await d.showVideo(editor, _video))
+        ..openQuality()
+        ..selectStep(CompressionPreset.side854);
+      await d.until(() => excerpts.made.isNotEmpty);
+      final excerpt = excerpts.last;
+      expect(excerpt.source, d.picture);
+      expect(excerpt.edits.settings.videoStep, CompressionPreset.side854);
+
+      excerpt.complete();
+      await d.until(() => d.backend.created.length == 2);
+
+      editor.picker.closeDesk();
+      await d.until(() => d.library.lent == 0 && excerpts.held.isEmpty);
+    });
+
+    testWidgets('and where nothing makes it, only chosen', (tester) async {
+      final d = await AttachEditDriver.create(tester);
+      d.selection.toggle(_item);
+      final editor = d.editor(video: d.videos());
+      (await d.showVideo(editor, _video))
+        ..openQuality()
+        ..selectStep(CompressionPreset.side854);
+      await tester.pump(_s * 4);
+      expect(d.backend.created, hasLength(1));
+    });
+
+    test('its file is found by the players before any other source', () {
+      final sources = AttachVideoFiles().route(
+        (_) => fail('Nothing else knows it.'),
+      );
+      expect(
+        sources(ExcerptPlayerSources.keyOf('/excerpts/0.mp4')),
+        ExcerptPlayerSources.of(ExcerptPlayerSources.keyOf('/excerpts/0.mp4')),
+      );
+    });
+  });
+
+  testWidgets('what was made in a tool still open as the page goes is told '
+      'once as lost', (tester) async {
+    final d = await AttachEditDriver.create(tester);
+    d.selection.toggle(_item);
+    var told = 0;
+    final editor = d.editor(video: d.videos())..onUnfinished = () => told++;
+    await d.showVideo(editor, _video);
+    await d.draw(editor, _video);
+    editor.picker.closeDesk();
+    await d.until(() => d.library.lent == 0);
+    await tester.pump(_s * 4);
+    expect(told, 1);
+    expect(d.selection.items.single.isEdited, isFalse);
+  });
+
+  testWidgets("so is what was made in a photo's", (tester) async {
+    final d = await AttachEditDriver.create(tester);
+    final photo = FakeMediaLibrary.assetAt(1);
+    d.selection.toggle(AttachPickerSelection.itemOf(photo));
+    var told = 0;
+    final editor = d.editor()..onUnfinished = () => told++;
+    await d.draw(editor, photo);
+    editor.picker.leave(d.page);
+    await tester.pump(_s * 4);
+    expect(told, 1);
+    expect(d.selection.items.single.isEdited, isFalse);
   });
 
   testWidgets('a capture is held while its page is there', (tester) async {

@@ -185,6 +185,8 @@ void main() {
     await s.frames();
     expect(s.rig.outcome, isNull);
     expect(s.rig.selection.isEmpty, isTrue);
+    // The page goes with its tool open, which is told: let that pass too.
+    await tester.pumpWidget(const SizedBox());
     await tester.pump(const Duration(seconds: 4));
   });
 

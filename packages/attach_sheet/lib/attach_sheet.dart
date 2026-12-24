@@ -18,6 +18,7 @@ export 'src/edit/attach_edit_files.dart';
 export 'src/edit/attach_edit_results.dart';
 export 'src/edit/attach_editor.dart';
 export 'src/edit/attach_video_editing.dart';
+export 'src/files/attach_work_files.dart';
 export 'src/files/files_page.dart';
 export 'src/files/intake_items.dart';
 export 'src/gallery/attach_picker_selection.dart';

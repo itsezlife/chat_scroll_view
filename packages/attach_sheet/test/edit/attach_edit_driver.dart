@@ -213,11 +213,15 @@ final class AttachEditDriver {
   final List<String> probed = [];
 
   /// What [editor] edits videos with.
-  AttachVideoEditing videos({bool allowsCover = true}) {
+  AttachVideoEditing videos({
+    bool allowsCover = true,
+    VideoExcerpts? excerpts,
+  }) {
     addTearDown(players.dispose);
     return AttachVideoEditing(
       players: () => players,
       files: videoFiles,
+      excerpts: excerpts,
       allowsCover: allowsCover,
       probe: (path) async {
         probed.add(path);
@@ -293,12 +297,15 @@ final class AttachEditDriver {
     _ => false,
   };
 
+  /// The page [draw] works on.
+  final PickerEditPage page = _Page();
+
   /// Draws on [asset] and leaves the tool up.
   Future<void> draw(AttachEditor editor, LibraryAsset asset) async {
     final entered = editor.picker.enter(
       asset,
       EditTool.brush,
-      page: _Page(),
+      page: page,
       policy: EditPolicy.$Android,
     );
     expect(entered, isTrue);

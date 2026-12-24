@@ -324,6 +324,7 @@ final class AttachPreparation {
         edits: AttachEditResults.preparationOf(
           edits,
           directory: _editDirectory ?? '',
+          still: item.derived?.thumbnailKey,
         ),
       );
     } on FormatException {
@@ -425,6 +426,7 @@ final class AttachPreparation {
         recipe: edits.recipe,
         settings: edits.settings,
         overlay: edits.overlay,
+        still: edits.still,
         directory: directory,
       ),
     );

@@ -122,9 +122,13 @@ abstract final class AttachEditResults {
   ///
   /// Throws a [FormatException] when the edits cannot be read, or miss the
   /// file with what was drawn: the item must not go without them.
+  ///
+  /// The [still] of the edit, its derived output's `thumbnailKey`, becomes the
+  /// thumbnail of the message.
   static PreparationEdits preparationOf(
     model.ItemEdits edits, {
     required String directory,
+    String? still,
   }) {
     final recipe = _recipe.decode(edits.recipe);
     final overlay = _overlayOf(edits);
@@ -136,6 +140,7 @@ abstract final class AttachEditResults {
       recipe: recipe.withPaint(null),
       settings: _settingsOf(edits),
       overlay: overlay,
+      still: fileOf(still),
       directory: directory,
     );
   }

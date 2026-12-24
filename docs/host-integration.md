@@ -1289,6 +1289,9 @@ depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
    `AttachPreparation.inputOf` and `intentOf`. Until the job is done the row
    shows `derived.thumbnailKey`; its content is the file the job made, never
    the source. `sent` names every file of a job, not only the cover.
+   With `excerpts` (mpx's `CaptureVideoExcerpts` on the same transcoder, in a
+   folder of the cache; Android, iOS and macOS) a chosen quality is shown.
+   Sweep that folder at start: `AttachWorkFiles(folder).sweep()`.
 
 A picture edited for the app itself (a profile picture, a wallpaper, a sticker)
 goes through `MediaEditor.open` with its `EditScenario`. Give it a hold of the

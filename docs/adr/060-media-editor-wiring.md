@@ -196,3 +196,18 @@ Decision 6 left the entries to the host. What the example holds to:
   the message's own file is leased from the entry, and past Done until the
   edit's job has ended.
 - **The keyboard** goes down as an entry opens and is not brought back.
+
+## Amendment: a chosen quality is shown (2026-12-24)
+
+The editor shows a video in the quality the user chose, in short files it makes
+of the range that plays. They are of the moment: made beside the preparation
+queue (the transcoder itself lets exports go first), read by the viewer's
+players from a folder of the cache, released with the page, and named by no
+draft, job or message. So the sweep at start takes whatever a killed run left
+there. Where the platform encodes no video the quality is chosen without it.
+
+The still an edit leaves is the thumbnail of the prepared file, so the message
+looks the same before its job is done and after.
+
+What was made in a tool that was still open when its page went is lost, and told
+as a change that could not be saved is: "the change was not kept".

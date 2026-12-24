@@ -94,25 +94,29 @@ final class AttachEditor {
       files: [for (final kept in _results.values) ...kept.edits.files],
       drafted: drafted ?? () async => const {},
     );
-    _make = () => PickerEditor(
-      sourceOf: _originalOf,
-      videoOf: video == null ? null : _videoOf,
-      files: _hold,
-      encoder: encoder,
-      scenario: EditScenario.attach.copyWith(
-        limits: EditScenario.attach.limits.copyWith(
-          uploadLimit: selection.limits.fileSizeLimit,
-        ),
-      ),
-      skin: skin,
-      slots: slots,
-      policy: (preset) => _allowed(policy?.call(preset) ?? preset),
-      entityPicture: entityPicture,
-      memory: memory,
-      textLook: textLook,
-      results: results,
-      onChanged: _changed,
-    )..desk.addListener(_onDesk);
+    _make = () =>
+        PickerEditor(
+            sourceOf: _originalOf,
+            videoOf: video == null ? null : _videoOf,
+            excerpts: video?.excerpts,
+            files: _hold,
+            encoder: encoder,
+            scenario: EditScenario.attach.copyWith(
+              limits: EditScenario.attach.limits.copyWith(
+                uploadLimit: selection.limits.fileSizeLimit,
+              ),
+            ),
+            skin: skin,
+            slots: slots,
+            policy: (preset) => _allowed(policy?.call(preset) ?? preset),
+            entityPicture: entityPicture,
+            memory: memory,
+            textLook: textLook,
+            results: results,
+            onChanged: _changed,
+          )
+          ..desk.addListener(_onDesk)
+          ..notice.addListener(_onNotice);
   }
 
   EditPolicy _allowed(EditPolicy policy) => video?.allowsCover ?? true
@@ -134,8 +138,9 @@ final class AttachEditor {
   /// Told an edited item the selection would not take, and why.
   void Function(AttachItem item, AttachRefusal reason)? onRefused;
 
-  /// Told that the last change of a video could not be saved once its page was
-  /// gone: the item has the edit before it.
+  /// Told that a change was not kept once its page was gone, one that could
+  /// not be saved or was made in a tool still open: the item has the edit
+  /// before it.
   VoidCallback? onUnfinished;
 
   late final PickerEditor Function() _make;
@@ -168,6 +173,15 @@ final class AttachEditor {
 
   bool get _isUnsaved =>
       (picker.desk.value?.isUnsaved ?? false) || _leaving.isNotEmpty;
+
+  // The page that lost what was done in a tool goes with its own word of it.
+  void _onNotice() {
+    if (picker.notice.value case EditNotice$NotFinished(
+      error: EditLeftOpen(),
+    )) {
+      onUnfinished?.call();
+    }
+  }
 
   // Within the change of the page, before the last video is let go.
   void _onDesk() {
@@ -350,8 +364,9 @@ final class AttachEditor {
       if (_items[key]?.source case AttachSource$File(:final path)) {
         unlend = files?.lend(key, path);
       }
+      final pool = players();
       final surface = PlayerVideoSurface(
-        pool: players(),
+        pool: pool,
         key: key,
         effects: effects,
       );
@@ -360,6 +375,8 @@ final class AttachEditor {
         surface: surface,
         source: read,
         sourceBytes: bytes,
+        path: original.path,
+        players: pool,
         onRelease: () {
           surface.release();
           unlend?.call();

@@ -44,7 +44,7 @@ abstract final class DemoEditorSkin {
     discard: 'Не сохранять',
     notOpened: 'Не удалось открыть',
     notRestored: 'Не удалось открыть прошлые изменения',
-    notFinished: 'Не удалось сохранить изменения',
+    notFinished: 'Изменения не сохранены',
     videoTooLarge: 'Видео слишком большое для отправки',
     paintFull: 'Больше рисовать нельзя: нет места',
     photoQuality: 'Высокое качество',

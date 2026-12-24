@@ -25,7 +25,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_core/mpx_core.dart'
-    show MediaKey, MediaKey$Local, PixelEncoder, PreparedMedia;
+    show MediaKey, MediaKey$Local, PixelEncoder, PreparedMedia, VideoExcerpts;
 import 'package:mpx_editor/mpx_editor.dart' show EditFiles, EditSkin, EditSlots;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
@@ -368,6 +368,7 @@ final class ChatAttach extends AttachSheetHost {
               players: () => device.editorPlayers!,
               probe: transcoder.probe,
               files: device.pickedVideos,
+              excerpts: await _excerpts(),
             )
           : null,
       skin: skin,
@@ -379,6 +380,20 @@ final class ChatAttach extends AttachSheetHost {
       memory: edits.memory,
     );
   }
+
+  // Shows a chosen quality; null where the platform encodes no video.
+  Future<VideoExcerpts?> _excerpts() async => switch (defaultTargetPlatform) {
+    TargetPlatform.android ||
+    TargetPlatform.iOS ||
+    TargetPlatform.macOS when !kIsWeb => switch (await excerptDirectory()) {
+      final directory? => CaptureVideoExcerpts(
+        transcoder: transcoder,
+        outputDirectory: directory,
+      ),
+      null => null,
+    },
+    _ => null,
+  };
 
   /// Whether a sent message's own picture can be edited here: edits need a
   /// folder that lasts.
@@ -594,6 +609,10 @@ final class ChatAttach extends AttachSheetHost {
   /// preparation as unreadable on iOS, where nothing else had made it.
   static Future<String> workDirectory() async =>
       await $madeCacheDirectory('attach') ?? '';
+
+  /// Where the editor's excerpts of a video in a chosen quality are while they
+  /// are shown; null where there are no files. Whatever writes there makes it.
+  static Future<String?> excerptDirectory() => $appCacheDirectory('excerpts');
 
   SendOptionStore get _store =>
       SendOptionStore(dependencies.keyValueStore, policy: attachPolicy);
@@ -1067,7 +1086,7 @@ final class ChatAttach extends AttachSheetHost {
       AttachInteraction$OneSendRefused() =>
         'В медленном режиме можно отправить один альбом',
       AttachInteraction$EditNotOpened() => 'Не удалось открыть файл',
-      AttachInteraction$EditNotFinished() => 'Не удалось сохранить изменения',
+      AttachInteraction$EditNotFinished() => 'Изменения не сохранены',
     };
     bulletins.show(ChatBulletins.notice(text));
   }
