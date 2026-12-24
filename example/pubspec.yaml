@@ -71,72 +71,72 @@ dependencies:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/http_bytes_cache
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   mpx:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   mpx_core:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_core
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   mpx_capture:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_capture
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   # The photo editor over a pick; its shaders are the app's assets.
   mpx_editor:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_editor
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   mpx_library:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_library
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   mpx_lottie:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_lottie
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   # Finds the objects of a photo for the sticker demo's cutout, with the
   # system's own models; where it has none the user cuts by hand.
   mpx_segmentation:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_segmentation
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   # SVG as a media kind (vector images, and SVG handed as a plain image).
   mpx_svg:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_svg
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   mpx_player:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_player
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   # The transfer engine the outbox's publish jobs run in.
   mpx_transfer:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_transfer
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   mpx_ui:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_ui
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   mpx_video_decoder:
     git:
       url: https://github.com/itsezlife/mpx.git
       path: packages/mpx_video_decoder
-      ref: 135b526ea891ae1787d91161211c71d71e7e725f
+      ref: 4fced365a920e4e32fa68726e416502505c7feb0
   panel_catalog:
     path: ../packages/panel_catalog
   panel_pages:

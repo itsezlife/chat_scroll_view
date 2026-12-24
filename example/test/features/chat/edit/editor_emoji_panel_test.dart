@@ -1,7 +1,9 @@
 /// The chat's emoji panel for a text in the media editor: the way between it
 /// and the keyboard, and what it types.
 ///
-/// **Seam:** `MediaEditor` with the app's skin and [EditorEmojiPanel] over the
+/// On a desktop: the popup over the button.
+///
+/// **Seam:** `MediaEditor` with the app's skin and [EditorTextEmoji] over the
 /// app's test dependencies, a fake soft keyboard and the view's insets.
 library;
 
@@ -15,9 +17,12 @@ import 'package:chat_scroll_view_example/src/feature/initialization/dependencies
 import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_emoji_panel.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_emoji_popup.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_text_emoji.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/emoji_panel_page.dart';
 import 'package:chrome_foundation/testing.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -35,31 +40,35 @@ const double _keyboardHeight = 300;
 const double _safe = 34;
 
 final class _Rig {
-  _Rig._(this.tester, this.dependencies);
+  _Rig._(this.tester, this.dependencies, {required this.isDesktop});
 
   final WidgetTester tester;
   final Dependencies dependencies;
+  final bool isDesktop;
   final FakeSoftKeyboard keyboard = FakeSoftKeyboard();
-  late final EditorEmojiPanel panel = EditorEmojiPanel(
-    dependencies,
-    keyboard: keyboard,
-  );
+  late final EditorTextEmoji panel = isDesktop
+      ? EditorEmojiPopup(dependencies)
+      : EditorEmojiPanel(dependencies, keyboard: keyboard);
   late final EditorContent content = EditorContent(
     dependencies: dependencies,
     intake: FakeFileIntake(),
   );
   late final EditSurfaceController surface;
 
-  static Future<_Rig> open(WidgetTester tester) async {
+  static Future<_Rig> open(
+    WidgetTester tester, {
+    bool isDesktop = false,
+  }) async {
+    final safe = isDesktop ? 0.0 : _safe;
     final messenger = tester.binding.defaultBinaryMessenger;
     const channel = MethodChannel('dev.mpx.device_signals');
     messenger.setMockMethodCallHandler(channel, (_) async => null);
     addTearDown(() => messenger.setMockMethodCallHandler(channel, null));
     tester.view
-      ..physicalSize = const Size(390, 780)
+      ..physicalSize = isDesktop ? const Size(1000, 760) : const Size(390, 780)
       ..devicePixelRatio = 1
-      ..padding = const FakeViewPadding(bottom: _safe)
-      ..viewPadding = const FakeViewPadding(bottom: _safe);
+      ..padding = FakeViewPadding(bottom: safe)
+      ..viewPadding = FakeViewPadding(bottom: safe);
     addTearDown(tester.view.reset);
     final root = Directory.systemTemp.createTempSync('editor_emoji_');
     addTearDown(() => root.deleteSync(recursive: true));
@@ -74,7 +83,7 @@ final class _Rig {
       return createTestDependencies();
     }))!;
     addTearDown(dependencies.dispose);
-    final rig = _Rig._(tester, dependencies);
+    final rig = _Rig._(tester, dependencies, isDesktop: isDesktop);
     addTearDown(rig.keyboard.dispose);
     addTearDown(rig.content.dispose);
     addTearDown(rig.panel.dispose);
@@ -101,7 +110,7 @@ final class _Rig {
         encoder: FakePixelEncoder(),
         slots: EditSlots(textPanel: rig.panel),
         entityPicture: rig.content.picture,
-        policy: (_) => EditPolicy.$Android,
+        policy: isDesktop ? null : (_) => EditPolicy.$Android,
         skin: DemoEditorSkin.of(home),
       ),
     );
@@ -148,6 +157,12 @@ final class _Rig {
         widget is EditorPress &&
         (widget.label == 'Эмодзи' || widget.label == 'Клавиатура'),
   );
+
+  PanelShellController get shell => switch (panel) {
+    EditorEmojiPanel(:final shell?) => shell,
+    EditorEmojiPopup(:final shell?) => shell,
+    _ => throw StateError('It never opened.'),
+  };
 
   /// Where the editor's controls stand.
   double get controls => tester.getRect(anyButton.hitTestable()).bottom;
@@ -244,7 +259,7 @@ void main() {
     );
 
     for (var i = 0; i < 2; i++) {
-      rig.panel.shell!.invokeAction(EmojiPanelPage.id, PageAction.backspaceId);
+      rig.shell.invokeAction(EmojiPanelPage.id, PageAction.backspaceId);
     }
     await rig.rest(5);
     expect(rig.text.text, sequence);
@@ -286,7 +301,7 @@ void main() {
     rig.keyboard.restingHeight = 0;
     await rig.rest();
 
-    rig.panel.shell!.openSearch();
+    rig.shell.openSearch();
     await rig.rest(5);
     rig.inset(_keyboardHeight);
     rig.keyboard.restingHeight = _keyboardHeight;
@@ -326,5 +341,100 @@ void main() {
     expect(rig.entities.value.part!.entities, hasLength(1));
     expect(tester.takeException(), isNull);
     await rig.finish();
+  });
+
+  group("over a desktop's button", () {
+    Future<_Rig> typing(WidgetTester tester) async {
+      final rig = await _Rig.open(tester, isDesktop: true);
+      rig.entities.addText();
+      await rig.rest();
+      return rig;
+    }
+
+    testWidgets('it is what the platform has', (tester) async {
+      final dependencies = (await tester.runAsync(createTestDependencies))!;
+      addTearDown(dependencies.dispose);
+      final emoji = EditorTextEmoji(dependencies);
+      addTearDown(emoji.dispose);
+      expect(emoji, isA<EditorEmojiPopup>());
+    }, variant: TargetPlatformVariant.desktop());
+
+    testWidgets('it floats, takes nothing of the surface, and what is typed '
+        'and picked goes into the text', (tester) async {
+      final rig = await typing(tester);
+      final button = tester.getRect(rig.button('Эмодзи'));
+      await rig.tapButton('Эмодзи');
+      await rig.rest();
+
+      final popup = tester.getRect(find.byType(PanelShell));
+      expect(rig.panel.isOpen.value, isTrue);
+      expect(rig.panel.extent.value, 0);
+      expect(tester.getRect(rig.button('Эмодзи')), button);
+      expect(popup.center.dx, closeTo(button.center.dx, 1));
+      expect(popup.bottom, lessThanOrEqualTo(button.top));
+      expect(popup.width, lessThan(400));
+      expectChromeText(tester, within: find.byType(PanelShell));
+
+      rig.host
+        ..pick(animated, kind: SemanticKind.customEmoji)
+        ..pick(const ContentKey.unicode('😀'), kind: SemanticKind.unicodeEmoji);
+      await rig.rest(5);
+      final sequence = AnimatedEmojiPack.of(animated)!.sequence;
+      expect(rig.text.text, '$sequence😀');
+      expect(rig.panel.isOpen.value, isTrue);
+      expect(tester.testTextInput.isVisible, isTrue);
+      expect(rig.entities.value.phase, isA<EntitiesPhase$Editing>());
+      await rig.finish();
+    }, variant: TargetPlatformVariant.desktop());
+
+    testWidgets(
+      'its button closes it again, a press beside it too',
+      (tester) async {
+        final rig = await typing(tester);
+        for (final at in [
+          tester.getCenter(rig.button('Эмодзи')),
+          const Offset(20, 20),
+        ]) {
+          await rig.tapButton('Эмодзи');
+          await rig.rest();
+          expect(rig.panel.isOpen.value, isTrue);
+          await tester.tapAt(at, kind: PointerDeviceKind.mouse);
+          await rig.rest();
+          expect(rig.panel.isOpen.value, isFalse);
+        }
+        expect(tester.takeException(), isNull);
+        await rig.finish();
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+    );
+
+    testWidgets('Escape goes out of the search, then of the popup; the text '
+        'has the keys again', (tester) async {
+      final rig = await typing(tester);
+      await rig.tapButton('Эмодзи');
+      await rig.rest();
+      rig.shell.openSearch();
+      await rig.rest();
+      expect(rig.entities.wantsKeyboard.value, isFalse);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await rig.rest();
+      expect(rig.shell.search.value.isOpen, isFalse);
+      expect(rig.panel.isOpen.value, isTrue);
+      expect(rig.entities.wantsKeyboard.value, isTrue);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+      await rig.rest();
+      expect(rig.panel.isOpen.value, isFalse);
+      expect(rig.entities.value.phase, isA<EntitiesPhase$Editing>());
+      final field = tester.state<EditableTextState>(
+        find.descendant(
+          of: find.byType(EditSurface),
+          matching: find.byType(EditableText),
+        ),
+      );
+      expect(field.widget.focusNode.hasFocus, isTrue);
+      await rig.finish();
+    }, variant: TargetPlatformVariant.only(TargetPlatform.macOS));
   });
 }

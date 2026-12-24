@@ -7,7 +7,7 @@ import 'package:chat_scroll_view_example/src/app/demo_editor_skin.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/created_stickers.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
-import 'package:chat_scroll_view_example/src/features/chat/edit/editor_emoji_panel.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_text_emoji.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/kept_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/kept_picture_image.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeAlert;
@@ -166,7 +166,7 @@ final class DemoPictures {
     if (source == null) return _tell(context, 'Не удалось открыть фото');
 
     final content = EditorContent(dependencies: _dependencies, intake: intake);
-    final panel = EditorEmojiPanel(_dependencies);
+    final panel = EditorTextEmoji(_dependencies);
     final files = edits.files.hold();
     MotionLoss? loss;
     try {

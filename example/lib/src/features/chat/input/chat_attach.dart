@@ -16,7 +16,7 @@ import 'package:chat_scroll_view_example/src/feature/initialization/dependencies
 import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/attach_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
-import 'package:chat_scroll_view_example/src/features/chat/edit/editor_emoji_panel.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_text_emoji.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/box_emoji_popup.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_box_album.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_caption_dock.dart';
@@ -403,7 +403,7 @@ final class ChatAttach extends AttachSheetHost {
   }) async {
     final intake = await _$intake;
     final content = EditorContent(dependencies: dependencies, intake: intake);
-    final panel = EditorEmojiPanel(dependencies);
+    final panel = EditorTextEmoji(dependencies);
     final device = dependencies.deviceLibrary;
     final edits = dependencies.attachEdits;
     return AttachEditor(
