@@ -147,7 +147,8 @@ class _PictureState extends State<_Picture> {
   @override
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
-    final box = ConfirmBoxScope.of(context).box;
+    final ConfirmBoxScope(:box, :colors) = ConfirmBoxScope.of(context);
+    final mark = box.style.mark;
     return Semantics(
       label: widget.isEdited
           ? ChromeStringsScope.attachOf(context).libraryEdited
@@ -179,19 +180,22 @@ class _PictureState extends State<_Picture> {
                   ),
                 ),
                 if (widget.isEdited)
-                  const PositionedDirectional(
-                    start: 6,
-                    bottom: 6,
+                  PositionedDirectional(
+                    start: mark.inset,
+                    bottom: mark.inset,
                     child: DecoratedBox(
-                      key: ValueKey('confirm-box-edited'),
+                      key: const ValueKey('confirm-box-edited'),
                       // Seen on a light photo too.
                       decoration: BoxDecoration(
-                        color: Color(0x73000000),
-                        borderRadius: BorderRadius.all(Radius.circular(9)),
+                        color: colors.mark,
+                        borderRadius: BorderRadius.circular(mark.radius),
                       ),
                       child: Padding(
-                        padding: EdgeInsets.all(3),
-                        child: EditedMark(color: Color(0xFFFFFFFF), size: 12),
+                        padding: EdgeInsets.all(mark.padding),
+                        child: EditedMark(
+                          color: colors.onMark,
+                          size: mark.iconSize,
+                        ),
                       ),
                     ),
                   ),
@@ -709,10 +713,7 @@ class _ConfirmBoxItemFrameState extends State<ConfirmBoxItemFrame> {
       );
     }
     final style = box.style.pill;
-    final buttons = _buttons(
-      context,
-      press: colors.onPill.withValues(alpha: 0.25),
-    );
+    final buttons = _buttons(context, press: colors.pillPress);
     final axis = style.axisFor(widget.size, buttons: buttons.length);
     if (axis == null) return null;
     final reaches =
@@ -905,7 +906,7 @@ class _FileRow extends StatelessWidget {
     final hasCaption = caption != null && caption.trim().isNotEmpty;
     final captionHeight = hasCaption
         ? MediaQuery.textScalerOf(context).scale(captionStyle.fontSize!) *
-              _lineHeight
+              style.captionLine
         : 0.0;
     final buttons = style.buttons;
     final taken = buttons == null
@@ -997,7 +998,7 @@ class _FileRow extends StatelessWidget {
                 key: ValueKey('confirm-box-row-caption-${item.id}'),
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: captionStyle.copyWith(height: _lineHeight),
+                style: captionStyle.copyWith(height: style.captionLine),
               ),
             ),
         ],
@@ -1006,7 +1007,6 @@ class _FileRow extends StatelessWidget {
   }
 
   static const int _buttonCount = 2;
-  static const double _lineHeight = 1.25;
   static final RegExp _lines = RegExp(r'\s*\n\s*');
 }
 

@@ -63,6 +63,9 @@ final class ConfirmBoxColors {
     required this.strip,
     required this.pill,
     required this.onPill,
+    required this.pillPress,
+    required this.mark,
+    required this.onMark,
     required this.press,
     required this.accentPress,
     required this.accentHover,
@@ -86,6 +89,9 @@ final class ConfirmBoxColors {
         strip: palette.surfaceDim,
         pill: const Color(0x8F000000),
         onPill: const Color(0xFFFFFFFF),
+        pillPress: const Color(0x40FFFFFF),
+        mark: const Color(0x73000000),
+        onMark: const Color(0xFFFFFFFF),
         press: ChromeButtonInks.pressOf(palette),
         accentPress: palette.accent.withAlpha(0x29),
         accentHover: palette.accent.withAlpha(0x14),
@@ -137,6 +143,15 @@ final class ConfirmBoxColors {
   /// Its glyphs.
   final Color onPill;
 
+  /// The press of a button of the pill.
+  final Color pillPress;
+
+  /// The plate of the mark on an edited picture.
+  final Color mark;
+
+  /// Its glyph.
+  final Color onMark;
+
   /// The press of a button that is not in the accent.
   final Color press;
 
@@ -169,6 +184,9 @@ final class ConfirmBoxColors {
     Color? strip,
     Color? pill,
     Color? onPill,
+    Color? pillPress,
+    Color? mark,
+    Color? onMark,
     Color? press,
     Color? accentPress,
     Color? accentHover,
@@ -188,6 +206,9 @@ final class ConfirmBoxColors {
     strip: strip ?? this.strip,
     pill: pill ?? this.pill,
     onPill: onPill ?? this.onPill,
+    pillPress: pillPress ?? this.pillPress,
+    mark: mark ?? this.mark,
+    onMark: onMark ?? this.onMark,
     press: press ?? this.press,
     accentPress: accentPress ?? this.accentPress,
     accentHover: accentHover ?? this.accentHover,
@@ -211,6 +232,9 @@ final class ConfirmBoxColors {
       other.strip == strip &&
       other.pill == pill &&
       other.onPill == onPill &&
+      other.pillPress == pillPress &&
+      other.mark == mark &&
+      other.onMark == onMark &&
       other.press == press &&
       other.accentPress == accentPress &&
       other.accentHover == accentHover &&
@@ -219,7 +243,7 @@ final class ConfirmBoxColors {
       other.over == over;
 
   @override
-  int get hashCode => Object.hash(
+  int get hashCode => Object.hashAll([
     surface,
     shadow,
     title,
@@ -232,13 +256,16 @@ final class ConfirmBoxColors {
     strip,
     pill,
     onPill,
+    pillPress,
+    mark,
+    onMark,
     press,
     accentPress,
     accentHover,
     bar,
     barHover,
     over,
-  );
+  ]);
 }
 
 /// The **confirm box** of one platform family: the modal every intake route
@@ -290,6 +317,8 @@ final class ConfirmBoxStyle {
     required this.pill,
     required this.check,
     required this.field,
+    required this.mark,
+    required this.dialog,
     required this.buttons,
     required this.progress,
     required this.hint,
@@ -331,6 +360,8 @@ final class ConfirmBoxStyle {
     pill: ConfirmBoxPillStyle.$Desktop,
     check: ConfirmBoxCheckStyle.$Desktop,
     field: ConfirmBoxFieldStyle.$Desktop,
+    mark: ConfirmBoxMarkStyle.$Desktop,
+    dialog: ConfirmBoxDialogStyle.$Desktop,
     buttons: ConfirmBoxButtonsStyle.$Desktop,
     progress: 2,
     hint: ConfirmBoxHintStyle.$Desktop,
@@ -371,6 +402,8 @@ final class ConfirmBoxStyle {
     pill: ConfirmBoxPillStyle.$Desktop,
     check: ConfirmBoxCheckStyle.$Desktop,
     field: ConfirmBoxFieldStyle.$Desktop,
+    mark: ConfirmBoxMarkStyle.$Desktop,
+    dialog: ConfirmBoxDialogStyle.$Desktop,
     buttons: ConfirmBoxButtonsStyle.$Desktop,
     progress: 2,
     hint: null,
@@ -466,6 +499,12 @@ final class ConfirmBoxStyle {
   /// The caption of [ConfirmBoxFooter.line].
   final ConfirmBoxFieldStyle field;
 
+  /// The mark on an edited picture.
+  final ConfirmBoxMarkStyle mark;
+
+  /// The dialogs about a file.
+  final ConfirmBoxDialogStyle dialog;
+
   /// The buttons of [ConfirmBoxFooter.line].
   final ConfirmBoxButtonsStyle buttons;
 
@@ -519,6 +558,8 @@ final class ConfirmBoxStyle {
     ConfirmBoxPillStyle? pill,
     ConfirmBoxCheckStyle? check,
     ConfirmBoxFieldStyle? field,
+    ConfirmBoxMarkStyle? mark,
+    ConfirmBoxDialogStyle? dialog,
     ConfirmBoxButtonsStyle? buttons,
     double? progress,
     ValueGetter<ConfirmBoxHintStyle?>? hint,
@@ -555,6 +596,8 @@ final class ConfirmBoxStyle {
     pill: pill ?? this.pill,
     check: check ?? this.check,
     field: field ?? this.field,
+    mark: mark ?? this.mark,
+    dialog: dialog ?? this.dialog,
     buttons: buttons ?? this.buttons,
     progress: progress ?? this.progress,
     hint: hint == null ? this.hint : hint(),
@@ -596,6 +639,8 @@ final class ConfirmBoxStyle {
       other.pill == pill &&
       other.check == check &&
       other.field == field &&
+      other.mark == mark &&
+      other.dialog == dialog &&
       other.buttons == buttons &&
       other.progress == progress &&
       other.hint == hint &&
@@ -634,6 +679,8 @@ final class ConfirmBoxStyle {
     pill,
     check,
     field,
+    mark,
+    dialog,
     buttons,
     progress,
     hint,

@@ -308,6 +308,7 @@ final class ConfirmBoxRowStyle {
     required this.status,
     required this.caption,
     required this.captionGap,
+    required this.captionLine,
     required this.buttons,
   });
 
@@ -335,6 +336,7 @@ final class ConfirmBoxRowStyle {
     status: TextStyle(fontSize: 13),
     caption: TextStyle(fontSize: 13),
     captionGap: 6,
+    captionLine: 1.25,
     buttons: ConfirmBoxRowButtonsStyle.$Desktop,
   );
 
@@ -348,6 +350,7 @@ final class ConfirmBoxRowStyle {
     status: null,
     caption: TextStyle(fontSize: 13),
     captionGap: 6,
+    captionLine: 1.25,
     buttons: null,
   );
 
@@ -385,6 +388,9 @@ final class ConfirmBoxRowStyle {
   /// The space above that line.
   final double captionGap;
 
+  /// The height of that line, as a multiple of its font size.
+  final double captionLine;
+
   /// Its buttons; null for the pill of the pictures.
   final ConfirmBoxRowButtonsStyle? buttons;
 
@@ -398,6 +404,7 @@ final class ConfirmBoxRowStyle {
     ValueGetter<TextStyle?>? status,
     TextStyle? caption,
     double? captionGap,
+    double? captionLine,
     ValueGetter<ConfirmBoxRowButtonsStyle?>? buttons,
   }) => ConfirmBoxRowStyle(
     picture: picture ?? this.picture,
@@ -408,6 +415,7 @@ final class ConfirmBoxRowStyle {
     status: status == null ? this.status : status(),
     caption: caption ?? this.caption,
     captionGap: captionGap ?? this.captionGap,
+    captionLine: captionLine ?? this.captionLine,
     buttons: buttons == null ? this.buttons : buttons(),
   );
 
@@ -422,6 +430,7 @@ final class ConfirmBoxRowStyle {
       other.status == status &&
       other.caption == caption &&
       other.captionGap == captionGap &&
+      other.captionLine == captionLine &&
       other.buttons == buttons;
 
   @override
@@ -434,6 +443,7 @@ final class ConfirmBoxRowStyle {
     status,
     caption,
     captionGap,
+    captionLine,
     buttons,
   );
 }
@@ -1003,4 +1013,95 @@ final class ConfirmBoxHintStyle {
 
   @override
   int get hashCode => Object.hash(top, text, times);
+}
+
+/// The mark on an edited picture.
+@immutable
+final class ConfirmBoxMarkStyle {
+  /// Every value given.
+  const ConfirmBoxMarkStyle({
+    required this.inset,
+    required this.padding,
+    required this.radius,
+    required this.iconSize,
+  });
+
+  /// 12 on a round plate, 6 from the corner.
+  static const ConfirmBoxMarkStyle $Desktop = ConfirmBoxMarkStyle(
+    inset: 6,
+    padding: 3,
+    radius: 9,
+    iconSize: 12,
+  );
+
+  /// The space from the corner of the picture.
+  final double inset;
+
+  /// The space around the glyph.
+  final double padding;
+
+  /// The corners of its plate.
+  final double radius;
+
+  /// The glyph.
+  final double iconSize;
+
+  /// This with some values changed.
+  ConfirmBoxMarkStyle copyWith({
+    double? inset,
+    double? padding,
+    double? radius,
+    double? iconSize,
+  }) => ConfirmBoxMarkStyle(
+    inset: inset ?? this.inset,
+    padding: padding ?? this.padding,
+    radius: radius ?? this.radius,
+    iconSize: iconSize ?? this.iconSize,
+  );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ConfirmBoxMarkStyle &&
+      other.inset == inset &&
+      other.padding == padding &&
+      other.radius == radius &&
+      other.iconSize == iconSize;
+
+  @override
+  int get hashCode => Object.hash(inset, padding, radius, iconSize);
+}
+
+/// The dialogs that rename a file and give it a caption.
+@immutable
+final class ConfirmBoxDialogStyle {
+  /// Every value given.
+  const ConfirmBoxDialogStyle({required this.text, required this.maxLines});
+
+  /// 16, up to six lines.
+  static const ConfirmBoxDialogStyle $Desktop = ConfirmBoxDialogStyle(
+    text: TextStyle(fontSize: 16),
+    maxLines: 6,
+  );
+
+  /// What is typed.
+  final TextStyle text;
+
+  /// How many lines a caption shows before it scrolls.
+  final int maxLines;
+
+  /// This with some values changed.
+  ConfirmBoxDialogStyle copyWith({TextStyle? text, int? maxLines}) =>
+      ConfirmBoxDialogStyle(
+        text: text ?? this.text,
+        maxLines: maxLines ?? this.maxLines,
+      );
+
+  @override
+  bool operator ==(Object other) =>
+      other is ConfirmBoxDialogStyle &&
+      other.text == text &&
+      other.maxLines == maxLines;
+
+  @override
+  int get hashCode => Object.hash(text, maxLines);
 }

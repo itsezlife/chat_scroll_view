@@ -91,11 +91,12 @@ class _RenameState extends State<_Rename> {
           ],
           textInputAction: TextInputAction.done,
           onSubmitted: (_) => _answer(true),
-          style: ChromeTypography.of(context).copyWith(
-            color: palette.onSurface,
-            fontSize: 16,
-            textBaseline: TextBaseline.alphabetic,
-          ),
+          style: ChromeTypography.of(context)
+              .copyWith(
+                color: palette.onSurface,
+                textBaseline: TextBaseline.alphabetic,
+              )
+              .merge(widget.box.style.dialog.text),
         ),
       ),
     );
@@ -177,7 +178,7 @@ class _CaptionState extends State<_Caption> {
             controller: _caption,
             autofocus: true,
             minLines: 1,
-            maxLines: 6,
+            maxLines: widget.box.style.dialog.maxLines,
             maxLength: _limit,
             // Nothing is counted until the caption is over the limit.
             buildCounter:
@@ -189,11 +190,12 @@ class _CaptionState extends State<_Caption> {
                 }) => currentLength > _limit
                 ? Text('${_limit - currentLength}')
                 : const SizedBox.shrink(),
-            style: ChromeTypography.of(context).copyWith(
-              color: palette.onSurface,
-              fontSize: 16,
-              textBaseline: TextBaseline.alphabetic,
-            ),
+            style: ChromeTypography.of(context)
+                .copyWith(
+                  color: palette.onSurface,
+                  textBaseline: TextBaseline.alphabetic,
+                )
+                .merge(widget.box.style.dialog.text),
             decoration: InputDecoration(hintText: strings.captionPlaceholder),
           ),
         ),

@@ -19,6 +19,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatPreImeBackBinding;
 import 'package:chat_scroll_view_example/src/app/app_chrome.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/box_emoji_popup.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:content_model/content_model.dart' as content;
@@ -30,8 +31,10 @@ import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_core/testing.dart';
 import 'package:mpx_editor/mpx_editor.dart';
 import 'package:mpx_library/mpx_library.dart';
+import 'package:mpx_library/testing.dart' show FakeDropSource;
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource$Prepare;
 import 'package:mpx_ui/mpx_ui.dart';
+import 'package:panel_pages/panel_pages.dart' show EmojiPage;
 
 import '../../../support/test_dependencies.dart';
 
@@ -81,6 +84,8 @@ final class _App {
   final Directory root;
   final storage = FakeKeyValueStore();
   final sent = <_Sent>[];
+  // One for each surface that takes files.
+  final drops = <FakeDropSource>[];
   late Dependencies dependencies;
   late ComposerController composer;
   late ChatAttach attach;
@@ -147,7 +152,7 @@ final class _App {
     addTearDown(bulletins.dispose);
     attach = ChatAttach(
       dependencies: booted,
-      drops: () => null,
+      drops: () => (drops..add(FakeDropSource())).last,
       composer: text,
       bulletins: BulletinSurfaces()..register(bulletins),
       send: (_) async {},
@@ -491,4 +496,71 @@ void main() {
     );
     expect(box.canEdit(box.selection.items.first), isTrue);
   });
+
+  testWidgets(
+    'the open box takes what is dropped on it and pasted into its caption, '
+    'and its emoji button types into the caption',
+    (tester) async {
+      final app = await _App.create(tester);
+      tester.view.physicalSize = const Size(900, 900);
+      tester.platformDispatcher.textScaleFactorTestValue = 0.7;
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      IntakeFile file(String name) => IntakeFile(
+        source: IntakeSource.path(
+          File(app.picture).copySync('${app.root.path}/$name').path,
+        ),
+        name: name,
+        size: 10,
+        mimeType: 'image/png',
+      );
+      app.attach.openBox(app.home, [file('a.png')]).ignore();
+      await app.until(() => find.byType(ConfirmBoxView).evaluate().isNotEmpty);
+      await app.rest();
+      final box = tester
+          .widget<ConfirmBoxView>(find.byType(ConfirmBoxView))
+          .controller;
+
+      app.drops.last.drop([
+        file('b.png'),
+      ], at: tester.getCenter(find.byKey(const ValueKey('confirm-box'))));
+      await app.rest();
+      final pasted = file('c.png').source as IntakeSource$Path;
+      box
+          .panel
+          .caption
+          .onPastedMedia!([
+            content.PastedMedia.file(pasted.path, mimeType: 'image/png'),
+            const content.PastedMedia.file(
+              '/none/d.png',
+              mimeType: 'image/png',
+            ),
+          ])
+          .ignore();
+      await app.until(() => box.selection.length == 3);
+      expect(
+        [for (final item in box.selection.items) item.facts.name],
+        ['a.png', 'b.png', 'c.png'],
+      );
+
+      await tester.tap(find.byKey(const ValueKey('confirm-box-emoji')));
+      await app.rest();
+      expect(box.popup!.isOpen.value, isTrue);
+      expect(find.byType(EmojiPage), findsOneWidget);
+      (box.popup! as BoxEmojiPopup).shell
+          .hostFor('emoji')
+          .pick(
+            const content.ContentKey.unicode('😀'),
+            kind: content.SemanticKind.unicodeEmoji,
+          );
+      await tester.pump();
+      expect(box.panel.caption.text.text, '😀');
+      expect(box.popup!.close(), isTrue);
+      await app.rest();
+      expect(find.byType(EmojiPage), findsNothing);
+      // The draft is written a moment after the typing.
+      await tester.pump(const Duration(seconds: 1));
+      await app.rest();
+    },
+    variant: TargetPlatformVariant.only(TargetPlatform.macOS),
+  );
 }
