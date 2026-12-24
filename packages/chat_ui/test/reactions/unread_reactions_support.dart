@@ -38,6 +38,12 @@ final class RecordedUnreadHost implements UnreadReactionsHost {
     pending = (messages: const {}, all: true);
   }
 
+  /// How far down it was scrolled past the message it went to.
+  final List<double> down = [];
+
+  @override
+  Future<void> scrollDown(double by) async => down.add(by);
+
   @override
   Future<void> goTo(int message) async {
     gone.add(message);

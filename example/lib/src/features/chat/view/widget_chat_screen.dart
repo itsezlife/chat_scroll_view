@@ -7,6 +7,7 @@ import 'package:attach_sheet/attach_sheet.dart' show AttachDropOverlay;
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerBottomFade;
+import 'package:chat_outbox/chat_outbox.dart' show ChatId;
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
 import 'package:chat_scroll_view_example/src/common/android_clipboard_toast.dart';
@@ -47,6 +48,7 @@ import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_pack_sheets.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/media_panel_pages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/chat_unread_reactions_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
@@ -60,6 +62,7 @@ import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entrie
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_progress_dialog.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/demo_reaction_peers.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_back_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
@@ -335,6 +338,42 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     onEffect: HapticFeedback.mediumImpact,
   );
 
+  /// The chat's unread reactions: read as their messages come into view,
+  /// counted by account sync; null for a chat not on it.
+  UnreadReactionsController? _unreadReactions;
+  MappedValueListenable<List<ChatSummary>, int?>? _serverUnreadReactions;
+
+  /// The animation of the chat's page: what shows as it comes in is not
+  /// seen yet.
+  Animation<double>? _arrival;
+
+  UnreadReactionsController? _unreadReactionsOf(AccountSync? sync) {
+    if (sync == null) return null;
+    return _unreadReactions = UnreadReactionsController(
+      chat: CachedChatId(widget.chatId),
+      kind: _modelKind,
+      server: _serverUnreadReactions = sync.unreadReactionsOf(widget.chatId),
+      reading: _readGate,
+      source: widget.dependencies.outbox.unreadReactions,
+      host: ChatUnreadReactionsHost(
+        chatId: ChatId(widget.chatId),
+        actions: () => widget.dependencies.outbox.actions,
+        clipOf: _visibleBand,
+        moving: () =>
+            _controller.isAnimating || !(_arrival?.isCompleted ?? true),
+        scrollTo: _scrollToUnreadReaction,
+        scrollBy: (by) async => _controller.animateBy(-by),
+      ),
+      flight: _reactionFlight,
+    );
+  }
+
+  Future<void> _scrollToUnreadReaction(int serverId) async {
+    final id = _outboxChat?.rowOf(serverId);
+    if (id == null) return;
+    await _controller.animateTo(id, highlight: false, alignment: 0.5);
+  }
+
   /// Where a tap on an emoji sticker goes: the stand-in for the peer
   /// broadcast. It sends nothing; the screen shows what it would send.
   late final StickerInteractionStub _stickerInteractions;
@@ -555,8 +594,6 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       systemConfirmsCopy().then((confirms) => _systemConfirmsCopy = confirms),
     );
     _controller = ChatScrollController();
-    // Opening the chat shows its reactions: the list's heart goes.
-    widget.dependencies.accountSync?.log?.readReactions(widget.chatId);
     // The texture pool creates nothing while the list moves.
     _stopScrollReport = widget.dependencies.scrolling.followChat(_controller);
     if (DemoConfig.scrollLab) ScrollLab.watch(_controller);
@@ -740,6 +777,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         kind: _modelKind,
         peerName: widget.title,
         reactionFlight: _reactionFlight,
+        unreadReactions: _unreadReactionsOf(widget.dependencies.accountSync),
         quickReactionsOf: (id) => switch (_quickReaction) {
           final quick? when !_selection.isSelectionMode => quick.offeredAt(id),
           _ => const [],
@@ -798,6 +836,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     input.insets
       ..setHeaderBar(GlassHeaderMetrics.barHeight)
       ..setComposerShown(shown: !previewing);
+    _arrival = ModalRoute.of(context)?.animation;
     _readGate
       ..previewing = preview
       ..routeCurrent = ModalRoute.isCurrentOf(context) ?? true;
@@ -1273,6 +1312,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     widget.dependencies.notifications?.visibleChat.hidden(
       CachedChatId(widget.chatId),
     );
+    if (_outboxChat case final chat?
+        when identical(chat.unreadReactions, _unreadReactions)) {
+      chat.unreadReactions = null;
+    }
+    _unreadReactions?.dispose();
+    _serverUnreadReactions?.dispose();
     _readGate
       ..removeListener(_onReadGateChanged)
       ..dispose();
@@ -1366,7 +1411,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // Every chat sends through the outbox, the backend's too: a send shows
       // at once with the clock, outlives a restart and goes again, with the
       // same client message id, until the server answers.
-      _outboxChat = outboxChat;
+      _outboxChat = outboxChat..unreadReactions = _unreadReactions;
       _rights.followSendInFlight(outboxChat.sendInFlight);
       // Messages an earlier run left sending come back first.
       await outboxChat.attach(
@@ -2498,6 +2543,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           key: _history,
           child: ReactionFlightOverlay(
             flight: _reactionFlight,
+            personBuilder: DemoReactorPeople(_bodies).picture,
             child: ValueListenableBuilder(
               valueListenable: widget.dependencies.quickReaction.control,
               builder: (context, shown, history) => QuickReactionLayer(
@@ -2600,6 +2646,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         // Side controls — page-down + search up/down share one stack.
         _ChatSideControlsHost(
           pageDownChromeVisible: _pageDownChromeVisible,
+          unreadReactions: _unreadReactions,
+          serverUnread: _serverUnread,
+          previewing: _previewing,
           bottomInset: insets.bottomPadding,
           onSearchStep: _onSearchStep,
           pageDown: ChatScrollToBottomButton(
@@ -3080,6 +3129,9 @@ class _ChatSideControlsHost extends StatelessWidget {
     required this.bottomInset,
     required this.pageDown,
     required this.onSearchStep,
+    required this.previewing,
+    this.unreadReactions,
+    this.serverUnread,
   });
 
   final ValueListenable<bool> pageDownChromeVisible;
@@ -3087,8 +3139,22 @@ class _ChatSideControlsHost extends StatelessWidget {
   final Widget pageDown;
   final void Function({required bool towardOlder}) onSearchStep;
 
+  /// Hides the unread reactions: a preview reads nothing.
+  final ValueListenable<bool> previewing;
+
+  /// The chat's unread reactions; null for a chat without a count.
+  final UnreadReactionsController? unreadReactions;
+
+  /// The page-down's count.
+  final ValueListenable<int?>? serverUnread;
+
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: Listenable.merge([unreadReactions, serverUnread, previewing]),
+    builder: (context, _) => _bar(context),
+  );
+
+  Widget _bar(BuildContext context) {
     final search = context.controllerOf<ChatSearchController>();
     return ValueListenableBuilder(
       valueListenable: search.select(
@@ -3106,6 +3172,18 @@ class _ChatSideControlsHost extends StatelessWidget {
         valueListenable: pageDownChromeVisible,
         builder: (context, pageDownVisible, _) => ChatSideControlsBar(
           searching: slice.searching,
+          pageDownHasBadge: (serverUnread?.value ?? 0) > 0,
+          reactionsVisible:
+              !previewing.value && (unreadReactions?.state.data.count ?? 0) > 0,
+          reactions: switch (unreadReactions) {
+            final reactions? => UnreadReactionsControl(
+              controller: reactions,
+              badgeColor: ChatSideControlCounter.background,
+              badgeTextColor: ChatSideControlCounter.foreground,
+              iconColor: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+            null => null,
+          },
           pageDownVisible: pageDownVisible,
           bottomInset: bottomInset,
           onSearchUp: () => onSearchStep(towardOlder: true),

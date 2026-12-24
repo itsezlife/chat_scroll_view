@@ -37,6 +37,10 @@ abstract interface class UnreadReactionsHost {
   /// Brings [message] into view; completes once the chat is there, or gave
   /// up.
   Future<void> goTo(int message);
+
+  /// Scrolls the chat [by] logical pixels towards its newest message;
+  /// completes once it is there.
+  Future<void> scrollDown(double by);
 }
 
 /// A message's chips row, as an [UnreadReactionsController] sees it.
@@ -77,7 +81,7 @@ final class UnreadReactionsRow {
 /// | --- | --- |
 /// | a chips row with an unread reactor is in view while the chat is read and does not move | one [UnreadReactionsHost.read] a frame, with every such message; the effect of [UnreadReactionsPolicy.effectsOf] plays in place, in a group with the reactors' pictures |
 /// | the row leaves and comes back, or is built again | nothing more; a reactor that is new is read as the first was |
-/// | [next] | asks the server for the oldest message with one, and goes there; dropped while it is on its way |
+/// | [next] | asks the server for the oldest message with one, and goes there, down to its chips; dropped while it is on its way |
 /// | [next], the server knows of none | [readAll]: the count was behind |
 /// | [readAll] | one [UnreadReactionsHost.readAll]; the count is 0 at once |
 /// | the server's count changes | shown, less what was read here and the count does not know of |
@@ -119,6 +123,9 @@ final class UnreadReactionsController
   /// How long a read the server took is still taken off a count that did
   /// not fall.
   static const Duration confirmedFor = Duration(seconds: 3);
+
+  /// The room left under a chips row [next] scrolled on to.
+  static const double margin = 16;
 
   /// How long [next] waits for a read on its way before it asks.
   static const Duration settlingFor = Duration(seconds: 1);
@@ -198,7 +205,10 @@ final class UnreadReactionsController
     _$settling = null;
     if (_$counted == 0) _letGoConfirmed();
     if (_$read.isEmpty && !_$allRead) return;
-    _$letGo ??= Timer(confirmedFor, () {
+    // The time runs from the last answer: an earlier read's would let this
+    // one go before the server's count has it.
+    _$letGo?.cancel();
+    _$letGo = Timer(confirmedFor, () {
       _$letGo = null;
       _letGoConfirmed();
       _show('the reads are confirmed');
@@ -340,6 +350,8 @@ final class UnreadReactionsController
         switch (oldest) {
           case final message?:
             await _host.goTo(message);
+            if (isDisposed) return;
+            await _showChipsOf(message);
           case null:
             readAll();
         }
@@ -366,6 +378,19 @@ final class UnreadReactionsController
       name: 'next',
       meta: {'chat': '$chat'},
     );
+  }
+
+  // A message taller than the chat lands by its top, its chips under the
+  // bottom edge: the chat goes on until they show.
+  Future<void> _showChipsOf(int message) async {
+    final row = _$rows.where((row) => row.message == message).firstOrNull;
+    if ((row, row?.place(), _host.clip) case (
+      final row?,
+      final place?,
+      final clip?,
+    ) when place.bottom > clip.bottom && !row.policy.sees(place, clip)) {
+      await _host.scrollDown(place.bottom - clip.bottom + margin);
+    }
   }
 
   /// Reads every reaction of the chat, wherever it is; nothing with none

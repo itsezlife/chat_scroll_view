@@ -64,6 +64,9 @@ class ReactionDebugSheet extends StatelessWidget {
   /// Key of "a peer reacts to my last message".
   static const ValueKey<String> ownKey = ValueKey('reactions-own');
 
+  /// Key of "peers react to an older message of mine".
+  static const ValueKey<String> olderKey = ValueKey('reactions-older');
+
   /// Key of "fill the last message".
   static const ValueKey<String> fillKey = ValueKey('reactions-fill');
 
@@ -158,6 +161,11 @@ class ReactionDebugSheet extends StatelessWidget {
                   ownKey,
                   'A peer reacts to my last message',
                   peers.reactToOwn,
+                ),
+                button(
+                  olderKey,
+                  'Peers react to an older message of mine',
+                  peers.reactToOlder,
                 ),
                 button(
                   fillKey,

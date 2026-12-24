@@ -213,6 +213,26 @@ void main() {
     });
   });
 
+  group('a later read', () {
+    benchTest('is not let go by the time of an earlier one', (tester) async {
+      bench.server.value = 3;
+      bench.row(7, unreadBy: {101: heart}, top: 300);
+      await bench.frame(tester);
+      bench.host.pending = UnreadReactionsBench.nothing;
+      bench.controller.settled();
+      bench.server.value = 2;
+      await tester.pump(const Duration(milliseconds: 2900));
+
+      bench.controller.readAll();
+      bench.host.pending = UnreadReactionsBench.nothing;
+      bench.controller.settled();
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(count(), 0);
+      await tester.pump(UnreadReactionsController.confirmedFor);
+      expect(count(), 2);
+    });
+  });
+
   group('the way to the next', () {
     benchTest('goes to the oldest; a burst asks and goes once', (tester) async {
       bench.server.value = 2;
@@ -232,6 +252,27 @@ void main() {
       unawaited(bench.controller.next());
       await tester.pump();
       expect(bench.host.gone, [9, 9]);
+    });
+
+    benchTest('a message taller than the chat, its chips under the bottom '
+        'edge: scrolled on until they show', (tester) async {
+      bench.server.value = 1;
+      bench.source.unread[bench.chat] = {9};
+      bench.row(9, unreadBy: {101: heart}, top: 1200);
+      unawaited(bench.controller.next());
+      await tester.pump();
+      // The row's bottom is at 1230, the chat's edge at 700.
+      expect(bench.host.down, [530 + UnreadReactionsController.margin]);
+    });
+
+    benchTest('the chips in view already: no scroll more', (tester) async {
+      bench.server.value = 1;
+      bench.source.unread[bench.chat] = {9};
+      bench.row(9, unreadBy: {101: heart}, top: 300);
+      unawaited(bench.controller.next());
+      await tester.pump();
+      expect(bench.host.gone, [9]);
+      expect(bench.host.down, isEmpty);
     });
 
     benchTest('none left on the server: read all, the count was behind', (

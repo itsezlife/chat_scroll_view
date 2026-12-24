@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart';
 import 'package:content_model/content_model.dart';
 
 /// The reactions one chat of the demo's server holds: who chose what on
@@ -111,12 +112,20 @@ final class DemoReactions {
     return true;
   }
 
-  /// The author saw every reaction: answers the messages that had an unread
-  /// one.
-  List<int> see() {
+  /// The oldest message with a reaction its author has not seen; null for
+  /// none.
+  int? get oldestUnread => [
+    for (final MapEntry(key: id, value: reactors) in _$reactors.entries)
+      if (reactors.any((reactor) => reactor.unread)) id,
+  ].minOrNull;
+
+  /// The author saw the reactions of [only], or every one: answers the
+  /// messages that had an unread one.
+  List<int> see([Set<int>? only]) {
     final seen = <int>[];
     for (final MapEntry(key: id, value: reactors)
         in _$reactors.entries.toList()) {
+      if (!(only?.contains(id) ?? true)) continue;
       if (!reactors.any((reactor) => reactor.unread)) continue;
       seen.add(id);
       _$reactors[id] = [

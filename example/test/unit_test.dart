@@ -314,6 +314,8 @@ import 'features/chat_list/chat_list_swipe_screen_test.dart'
     as chat_list_swipe_screen_test;
 import 'features/chat_list/chat_read_on_visible_test.dart'
     as chat_read_on_visible_test;
+import 'features/chat_list/chat_unread_reactions_test.dart'
+    as chat_unread_reactions_test;
 import 'features/logs/diagnostics_journal_test.dart'
     as diagnostics_journal_test;
 import 'features/logs/journal_page_test.dart' as journal_page_test;
@@ -480,6 +482,10 @@ void main() {
   group(
     'features/chat_list/chat_read_on_visible_test.dart',
     chat_read_on_visible_test.main,
+  );
+  group(
+    'features/chat_list/chat_unread_reactions_test.dart',
+    chat_unread_reactions_test.main,
   );
   group('widgets/document_row_bubble_test.dart', document_row_bubble_test.main);
   group(

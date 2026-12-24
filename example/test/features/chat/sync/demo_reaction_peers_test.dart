@@ -69,6 +69,22 @@ void main() {
     expect(peers.reactToOwn(), isFalse);
   });
 
+  test("two peers react to the user's oldest recent message; reading one "
+      'message leaves the others unread', () {
+    peers
+      ..reactToOwn()
+      ..reactToOlder();
+    expect(on(7).values, [2]);
+    expect(log.unreadReactionsOf(_chat), 2);
+    expect(server.oldestUnreadReactionIn(_chat), 7);
+
+    server.seeReactions(_chat, {7});
+    expect(log.unreadReactionsOf(_chat), 1);
+    expect(server.oldestUnreadReactionIn(_chat), 8);
+    server.seeReactions(_chat);
+    expect(server.oldestUnreadReactionIn(_chat), isNull);
+  });
+
   test('fills the newest message up to the limit of different reactions, '
       'and no further', () {
     peers

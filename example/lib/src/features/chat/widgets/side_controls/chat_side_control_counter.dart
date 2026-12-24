@@ -25,12 +25,15 @@ class ChatSideControlCounter extends StatelessWidget {
   /// Painted pill height (logical px).
   static const double height = 23;
 
-  static const Color _background = Color(0xFF229AF0);
-  static const Color _foreground = Color(0xFFFFFFFF);
+  /// The pill's colour.
+  static const Color background = Color(0xFF229AF0);
+
+  /// The digits' colour.
+  static const Color foreground = Color(0xFFFFFFFF);
 
   static TextStyle get _textStyle {
     const base = TextStyle(
-      color: _foreground,
+      color: foreground,
       fontSize: 13,
       fontWeight: FontWeight.w500,
     );
@@ -52,7 +55,7 @@ class ChatSideControlCounter extends StatelessWidget {
       children: [
         ChromeCounterBadge(
           count: count,
-          fill: _background,
+          fill: background,
           textStyle: _textStyle,
           height: height,
           // The pill is the digits' slot (at least 12) and 11 more.

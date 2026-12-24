@@ -33,3 +33,16 @@ final class DemoReactorsSource implements ReactorsSource {
     );
   }
 }
+
+/// Where a demo chat's unread reactions are, from the in-process server.
+final class DemoUnreadReactionsSource implements UnreadReactionsSource {
+  /// Reads [server].
+  const DemoUnreadReactionsSource(this.server);
+
+  /// The demo's server.
+  final DemoChatServer server;
+
+  @override
+  Future<int?> oldest(CachedChatId chat) async =>
+      server.oldestUnreadReactionIn('$chat');
+}
