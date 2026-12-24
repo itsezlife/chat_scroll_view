@@ -15,20 +15,24 @@ abstract final class ReactionMenuLook {
   static ClassicMenuLook of(BuildContext context, ChromeMenuStyle style) =>
       withChips(ReactionChipsGeometry.policyOf(context), style);
 
-  /// The look that goes with [chips].
+  /// The look that goes with [chips], a phone's over a chat darkened by
+  /// [dim].
   static ClassicMenuLook withChips(
     ReactionChipPolicy chips,
-    ChromeMenuStyle style,
-  ) => switch (chips) {
+    ChromeMenuStyle style, {
+    double dim = 0.2,
+    double cornerRadius = 12,
+  }) => switch (chips) {
     ReactionChipPolicy$Mobile() => ClassicMenuLook(
       style: style,
       motion: const AppearMotion.zoom(),
-      dim: 0.2,
+      dim: dim,
+      cornerRadius: cornerRadius,
     ),
     ReactionChipPolicy$Desktop() => ClassicMenuLook(
       style: style,
       motion: const AppearMotion.grow(),
-      dim: 0,
+      cornerRadius: cornerRadius,
     ),
   };
 }
