@@ -132,6 +132,9 @@ import 'features/chat/emoji_service_colors_test.dart'
 import 'features/chat/feedback_surface_test.dart' as feedback_surface_test;
 import 'features/chat/files/chat_file_actions_test.dart'
     as files_chat_file_actions_test;
+import 'features/chat/files/files_page_wiring_test.dart'
+    as files_files_page_wiring_test;
+import 'features/chat/files/sent_files_test.dart' as files_sent_files_test;
 import 'features/chat/giphy_client_test.dart' as giphy_client_test;
 import 'features/chat/giphy_content_test.dart' as giphy_content_test;
 import 'features/chat/giphy_gif_source_test.dart' as giphy_gif_source_test;
@@ -816,6 +819,11 @@ void main() {
   group(
     'features/chat/sync/observed_backend_transport_test.dart',
     sync_observed_backend_transport_test.main,
+  );
+  group('features/chat/files/sent_files_test.dart', files_sent_files_test.main);
+  group(
+    'features/chat/files/files_page_wiring_test.dart',
+    files_files_page_wiring_test.main,
   );
   group(
     'features/chat/files/chat_file_actions_test.dart',

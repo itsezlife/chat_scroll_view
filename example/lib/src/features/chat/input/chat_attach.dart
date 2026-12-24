@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/app/environment_specific/cache_dire
 import 'package:chat_scroll_view_example/src/common/scroll_lab.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/sent_documents.dart';
+import 'package:chat_scroll_view_example/src/features/chat/files/files_notice_sticker.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_caption_dock.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
@@ -22,6 +23,7 @@ import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
+import 'package:mpx_ui/mpx_ui.dart';
 
 /// Turns a send plan into the demo chat's messages: one message per planned
 /// send, a send group as one message listing its items, the caption on the
@@ -232,11 +234,11 @@ final class ChatAttach extends AttachSheetHost {
 
   late final Future<FileIntake> _$intake = PlatformIntake.fileIntake();
   late final Future<String> _$work = workDirectory();
+  // Where the chat's saves are, a root of the Files page while it exists.
+  late final Future<String?> _$saves = ChatSaveWiring.savesFolder();
   // Opened with the first sheet. A platform without a source picks through
   // the confirm box, so its sheet has no roots to offer.
   FileSource? _$source;
-  FileSource get _$files =>
-      _$source ??= PlatformFileSource.create() ?? CombinedFileSource(const []);
   final IntakeItems _$items = IntakeItems();
   ConfirmBoxController? _$box;
   bool _keyboardWasUp = false;
@@ -294,7 +296,12 @@ final class ChatAttach extends AttachSheetHost {
   Future<void> _openSheet(BuildContext context) async {
     final intake = await _$intake;
     final directory = await _$work;
+    final saves = await _$saves;
     if (!context.mounted) return;
+    final source = _$source ??=
+        PlatformFileSource.create(appFolder: saves) ??
+        CombinedFileSource(const []);
+    final sent = dependencies.openSentFiles();
     // One text: the caption starts as the chat's text, which stays in the
     // chat's field (nothing clears or blinks); see [_finish].
     final caption = composer.richText;
@@ -357,10 +364,31 @@ final class ChatAttach extends AttachSheetHost {
               ),
             ),
           FilesPage.create(
-            source: _$files,
+            source: source,
             intake: intake,
             library: library,
             items: _$items,
+            // The device's own first, where it has a source for them; what
+            // the user sent stands in where that has none.
+            recents: [
+              ?PlatformRecentFiles.create(folders: [?saves]),
+              sent,
+            ],
+            search: sent,
+            thumbnailOf: sent.pictureOf,
+            notice: (context, notice) => switch (notice) {
+              FileBrowserNotice$NoFiles() ||
+              FileBrowserNotice$EmptyFolder() ||
+              FileBrowserNotice$NoResults() => FilesNoticeSticker(
+                notice: notice,
+                style: policy.fileBrowser.notice,
+              ),
+              // It has a button, which the stock one brings.
+              FileBrowserNotice$NoAccess() => null,
+            },
+            onOpenSettings: library == null
+                ? null
+                : () => unawaited(library.openSettings()),
             label: 'Файл',
             icon: const Icon(Icons.insert_drive_file_outlined),
           ),

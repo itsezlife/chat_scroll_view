@@ -141,6 +141,15 @@ final class DemoSentFiles implements LocalContentSource {
     return present ? FetchedContent.file(path) : null;
   }
 
+  /// Where the file [key] was sent as is on the device; null for a key not
+  /// known here, or whose file is gone. Waits for nothing: a list of files
+  /// asks for many at once, and one still being prepared has no file yet.
+  Future<String?> pathOf(MediaKey key) async =>
+      switch (_$paths[key] ?? await _read(key)) {
+        final path? when await $isLocalFile(path) => path,
+        _ => null,
+      };
+
   Future<String?> _read(MediaKey key) async {
     final StoredValue? stored;
     try {

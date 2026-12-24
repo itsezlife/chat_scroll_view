@@ -42,6 +42,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/chat_draft_store
 import 'package:chat_scroll_view_example/src/features/chat/data/comments_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_chat_history.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/files/sent_files.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/outbox_debug_actions.dart';
@@ -574,7 +575,17 @@ _dependencySteps = <String, _InitializationStep>{
     dependencies
       ..outbox = outbox.outbox
       ..transfers = outbox.transfers
-      ..uploadTransport = outbox.uploadTransport;
+      ..uploadTransport = outbox.uploadTransport
+      ..openSentFiles = () => SentFiles(
+        cache: dependencies.messageCache,
+        sender: outbox.outbox.sender,
+        mediaOf: outbox.outbox.mediaOfRow,
+        // What an item went out as before what it was picked as.
+        pathOf: (key) async =>
+            await outbox.sentFiles.pathOf(key) ??
+            await context.outgoingMedia.pathOf(key),
+        monthOf: demoChromeStrings.attach.libraryMonth,
+      );
     context
       ..envelope = outbox.envelope
       ..networkCut = outbox.networkCut
