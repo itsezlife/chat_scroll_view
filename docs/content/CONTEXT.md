@@ -313,6 +313,10 @@ _Avoid_: Modified file, baked copy
 What an **edited item** is sent as in place of its source: the rendered file or cover, size, duration, whether it is muted or animated, and its kind after the edit.
 _Avoid_: Export, temp file
 
+**Attach draft**:
+What the user picked for one chat and did not send yet: the items in order with their captions, edits and **derived outputs**. Kept across restarts on one device until it is sent or discarded.
+_Avoid_: Pending album, saved selection
+
 ### Account sync
 
 Decisions: [ADR 053](../adr/053-account-sync.md) (account sync),

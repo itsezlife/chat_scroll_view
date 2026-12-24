@@ -213,6 +213,11 @@ a library id. What follows an accepted send stays the outbox's (`accepted`,
 | `sheetClosing` | debug | `outcome` (`send`, `cancelled`, `custom`), `covered` (surfaces over the sheet closed first) | none |
 | `sourceResolved` | debug; warning when the source is gone or would not download | `source` (`library`, `capture`, `other`), `result` (`leased`, `missing`, `downloadFailed`, `noLibrary`, `asIs`) | a capture's media key |
 
+`attach_model`'s draft store emits under the same category with its own closed
+enum `AttachDraftOp` (2026-12-24, [ADR 060](060-media-editor-wiring.md)), all
+warnings, correlated by the draft's chat key: `draftDecodeFailed` (`reason`,
+the field at fault), `recipeMissing`, `fileNotReleased` (the error).
+
 ## Amendment (2026-11-30, proposed): the `presentation` category
 
 Found on iOS simulator feedback S6 (the emoji, GIF and sticker panel opened

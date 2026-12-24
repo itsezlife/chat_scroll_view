@@ -49,3 +49,25 @@ the outbox, capabilities and the example host.
 - An accepted edit survives a restart because the draft's journal holds it;
   clearing an item's edits releases the files its result owns.
 - The Content glossary gains *edited item* and *derived output*.
+
+## Amendment: where the attach draft lives (2026-12-24)
+
+Decision 2 assumed an attach draft that is already journaled. There was none:
+a chat's composer text was kept, a picked selection was not, and it died with
+its sheet.
+
+- `attach_model` gains `AttachDraftStore`: one record per chat over the host's
+  `KeyValueStore` (items, captions, edits, derived output), restored into the
+  attach selection.
+- **A recipe over 16 KB goes to a file; the record keeps its name.** 1000
+  strokes encode to 626 KB, 855 KB of base64 in the record; ten such photos
+  make 8.5 MB. The key-value store's adapter is the platform's preferences,
+  shared by the whole app, and in a browser it has a quota of about 5 MB. With
+  the fallback the same ten photos keep a record of 1.4 KB.
+- A result names its files, never paths: the directory is the host's
+  (`EditFiles`) and may move between runs.
+- **The store lets files go**: a file the draft named and names no more is
+  deleted after the new record is written. A crash in between leaves a file
+  for the sweep, never a draft that names a missing one. A sent draft hands
+  its rendered files to the caller, who deletes them once uploaded.
+- An item whose recipe file is missing is read without its edits.

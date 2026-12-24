@@ -18,17 +18,19 @@ Decisions: [ADR 046](../../docs/adr/046-media-picker.md).
 | `AttachSource` | Sealed, by plain values: `library(assetId)`, `file(path)`, `blob(handle)`, `captured(localKey)`, `pasted(localKey)`. |
 | `AttachKind` | `photo`, `video`, `animation`, `audio`, `file`; classification is the intake's. |
 | `AttachFacts`, `AttachDimensions`, `AttachTimer` | Byte size, pixel size, duration, MIME, name, modified time; a timer that is `once` or `after(duration)`. |
-| `ItemEdits`, `DerivedOutput` | The **edited item** slot: an editor's opaque, versioned recipe and its rendered output. Nothing writes them yet. |
+| `ItemEdits`, `EditFile`, `DerivedOutput` | The **edited item**: an editor's encoded recipe and settings as bytes the model never decodes, with the names of the files the result owns; and what the item is sent as (rendered output, thumbnail, cover, kind after the edit, size, duration, `muted`, `animated`). `withoutEdits()` goes back to the source. |
 | `AttachLimits` | Injected per open: allowed kinds, single select, caption length, file size limit, timer / schedule / grouping / spoiler / send-as-file allowed. |
 | `AttachSelection` | Ordered by selection: `toggle`, `toggleRange` (every item takes the state the first one takes), `remove`, `reorder`, `update`, `orderOf` (1-based, re-indexed), `snapshot` / `restore`, `changes`. A refused toggle returns `AttachToggle.refused(AttachRefusal)` and changes nothing. |
 | `SendOptions`, `SendSchedule`, `SendRequest` | Grouped, as files, high quality, silent, schedule (`at` or `whenOnline`), caption above, video preset; a request is the ordered items, the caption (`RichText`) and the options. |
 | `planSend`, `SendPlan`, `PlannedSend`, `SendForm` | `planSend(request, policy, limits)` is pure: a `SendPlan$Ready` of `single(item, caption?)`, `group(items, captionIndex?)` and `text(caption)` sends, or a `SendPlan$Rejected` (`empty`, `captionTooLong`, `timerWithSchedule`, `scheduleNotAllowed`). |
 | `SendOptionVisibility` | Which options a menu or box shows for a selection: send as file, without grouping, high quality, caption above, spoiler, and the confirm box's group / as-documents / remember checkboxes. |
 | `SendOptionStore` | Remembers options between opens over a `KeyValueStore` (namespace `attach_model`), per the policy's `SendOptionPersistence`. |
+| `AttachDraft`, `AttachDraftStore` | An unsent selection with its captions and edits, kept per chat over a `KeyValueStore`. A long recipe goes to a file in the host's `EditFiles`; a result's files are deleted once no draft names them. |
 | `AttachPolicy` (`$Android`, `$IOS`, `$Desktop`, `$Web`) | The rules per platform family; `forPlatform(AttachHostPlatform, isWeb:)` picks one. Not sealed: extend a stock family to change one rule. |
 
-`testing.dart`: `AttachItems` (an item per kind for tests) and
-`AttachPolicyContract` (the suite every policy passes).
+`testing.dart`: `AttachItems` (an item per kind for tests), `FakeEditFiles`,
+and the suites `AttachPolicyContract` and `EditFilesContract` every policy and
+every files directory passes.
 
 ## Host contract
 
@@ -38,6 +40,7 @@ Decisions: [ADR 046](../../docs/adr/046-media-picker.md).
 | Policy | `AttachPolicy.forPlatform(platform, isWeb: kIsWeb)`, or a family it extends. |
 | Send | Calls `planSend` with the selection's items, the caption and the options; maps each planned send to a message (ids, reply, upload) and prepares media per the plan's options. The plan never names a message type. |
 | Options | Restores `SendOptions` through a `SendOptionStore` on open and saves them after a send (`remember:` from the box's checkbox). |
+| Drafts | Makes one `AttachDraftStore` over its key-value store and an `EditFiles` directory shared with the editor; writes `selection.draft` as the selection changes, `restoreDraft`s it on reopening, calls `handOver` on a send (the rendered files are then the host's to delete once uploaded) and sweeps the directory at start by `filesOf`. |
 | Selection | One `AttachSelection(policy:, limits:)` per open; every source of the open (library, camera, files, paste) toggles into it. |
 | Refusals | Turns `AttachToggle.refused(reason)` into its feedback (a bulletin, a haptic). |
 

@@ -6,6 +6,24 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (attach drafts)
+
+- `AttachDraftStore` keeps an unsent `AttachDraft` (items, captions, edits)
+  per chat across restarts; `AttachSelection.draft` and `restoreDraft` make
+  and take one. Recipes over 16 KB go to files in the host's `EditFiles`, and
+  a result's files are deleted once no draft names them.
+
+### Changed (edited items, breaking)
+
+- `ItemEdits` holds the encoded recipe and settings as bytes, equal by
+  content, and the files the result owns; `version` is gone, the encoded form
+  carries its own.
+- `DerivedOutput` gains `thumbnailKey`, `coverKey` and `kind` (the kind after
+  the edit); `localKey` may be null, for a video rendered only at the send.
+- The send plan and the option visibility read `AttachItem.effectiveKind`, so
+  an item counts as what its edit made of it. `AttachItem.withoutEdits` goes
+  back to the source.
+
 ### Added (camera shots in the gallery)
 
 - `CaptureGallerySave` and `AttachPolicy.captureGallerySave`: which camera
