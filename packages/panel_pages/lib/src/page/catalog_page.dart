@@ -570,6 +570,7 @@ class _CatalogPageState extends State<CatalogPage>
       kind: pick.kind,
       recentsKind: pick.recentsKind,
       source: pick.source,
+      bounds: _catalog.leafBoundsOf(hit),
     );
   }
 

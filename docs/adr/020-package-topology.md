@@ -25,6 +25,7 @@ API.
 **Amended**: 2026-12-07 (account-sync ticket S0) — `content_model` gains the sync domain, seams, engine and headless chat list; `message_cache_drift` is to be renamed `account_cache_drift` and holds the sync tables; the chat list skin lands in `chat_ui` ([ADR 053](053-account-sync.md)); see the amendment at the end  
 **Amended**: 2026-12-09 (chat-preview ticket P0) — `chrome_foundation` gains the peek core, `panel_pages`' content preview runs on it, `chat_ui` gains the chat preview ([ADR 056](056-peek.md)); see the amendment at the end  
 **Amended**: 2026-12-11 (chat-list-next ticket L11) — `chat_ui` depends on the `swipe_pager` leaf for the chat list's folder pager ([ADR 059](059-chat-list-next.md)); held by convention, as `panel_shell`'s edge  
+**Amended**: 2026-12-25 (message-reactions ticket 08) — `chat_ui` depends on `panel_shell`, `panel_pages` and `panel_catalog` for the reaction picker ([ADR 061](061-message-reactions.md)); see the amendment at the end  
 **Relates to**: [ADR 006](006-panel-catalog-viewport.md) (package list in its Decided table is replaced by this one), [ADR 007](007-keyboard-panel-controller.md), [ADR 012](012-cross-platform-selection-policies.md)
 
 ## Decided
@@ -263,3 +264,15 @@ packages converge).
 
 No edge is added: `panel_pages` and `chat_ui` already depend on
 `chrome_foundation`.
+
+## Amendment (2026-12-25, message-reactions ticket 08): the reaction picker
+
+| Package | Change |
+| ------- | ------ |
+| `chat_ui` | Gains the `ReactionPicker`; depends on `panel_shell`, `panel_pages` and `panel_catalog` |
+
+The picker is a catalogue page: the panel's grid, sections, search field and
+keyboard behaviour, in the message menu's place. A second grid in `chat_ui`
+would be a second implementation of all of it. The edges point down: no
+panel package depends on `chat_ui` or on the root package (rule 13 stands).
+They are held by convention, as the `swipe_pager` edge.

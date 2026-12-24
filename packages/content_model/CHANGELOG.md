@@ -12,6 +12,9 @@ package is pre-1.0.
   - Policies: `EffectiveReactions.of` (the pending set over the server's
     picture), `ReactionTap.of` (what naming a reaction does),
     `ReactionChipOrder.of`, `ReactionStripOrder.of`.
+  - The full picker's sources: `ReactionCollections` (the first sixteen, the
+    rest, the packs; or one flat grid) and `ReactionSearch` (a host's search
+    narrowed to what can be a reaction).
   - Codecs: `ReactionSetCodec` (the user's set), `MessageReactionsCodec`
     (the whole picture).
   - Seams `ReactionSet`, `ReactorsSource`, `UnreadReactionsSource`, each

@@ -861,6 +861,19 @@ _dependencySteps = <String, _InitializationStep>{
       DeferredRecentsStore(dependencies.recents),
       (view) => view.dispose(),
     );
+    // One for each surface that searches.
+    EmojiSearchSource search() => teardowns.own(
+      EmojiSearchSource(
+        catalog: dependencies.catalog,
+        keywords: dependencies.keywords,
+        languages: environment.languages,
+        recents: recentsShown,
+        preferences: dependencies.preferences,
+        glyphSupport: dependencies.glyphProbe,
+        shortcodes: loader.shortcodes,
+      ),
+      (source) => source.dispose(),
+    );
     dependencies
       ..emojiSource = teardowns.own(
         EmojiCollectionSource(
@@ -878,18 +891,8 @@ _dependencySteps = <String, _InitializationStep>{
         ),
         (source) => source.dispose(),
       )
-      ..emojiSearch = teardowns.own(
-        EmojiSearchSource(
-          catalog: dependencies.catalog,
-          keywords: dependencies.keywords,
-          languages: environment.languages,
-          recents: recentsShown,
-          preferences: dependencies.preferences,
-          glyphSupport: dependencies.glyphProbe,
-          shortcodes: loader.shortcodes,
-        ),
-        (source) => source.dispose(),
-      );
+      ..emojiSearch = search()
+      ..reactionSearch = search();
   },
   // Awaited, in memory only: the shipped packs are installed in the library
   // and looked up, so a sticker the first chat shows is described at once.
@@ -920,6 +923,7 @@ _dependencySteps = <String, _InitializationStep>{
       ..packs = panel.packs
       ..describe = panel.describe
       ..emojiPageSource = panel.emojiPageSource
+      ..emojiPacks = panel.emojiPacks
       ..libraryShown = panel.libraryShown
       ..stickerPageSource = panel.stickerPageSource
       ..gifPageSource = panel.gifPageSource

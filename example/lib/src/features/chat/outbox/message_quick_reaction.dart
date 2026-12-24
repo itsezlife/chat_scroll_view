@@ -74,7 +74,9 @@ final class MessageQuickReaction {
   /// the quick reaction, then the rest of its menu's strip.
   List<Reaction> offeredAt(int id) {
     if (_reactions.serverIdAt(id) == null || isBusy(id)) return const [];
-    final strip = _reactions.stripAt(id, setOrder: setOrder).reactions;
+    final strip = _reactions
+        .stripAt(id, setOrder: setOrder, recents: choice.recent)
+        .reactions;
     final quick = reaction;
     return {...strip.where((offered) => offered == quick), ...strip}.toList();
   }

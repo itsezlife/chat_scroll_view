@@ -1,9 +1,12 @@
+import 'dart:async';
+
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:chrome_foundation/testing.dart';
+import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
-import 'package:content_model/testing.dart' show FakeReactionSet;
+import 'package:content_model/testing.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -92,3 +95,100 @@ final reactorPeople = ReactorPeople(
 
 /// The person [user]'s row.
 Finder reactorRow(int user) => find.text('User $user');
+
+/// Twenty reactions, more than the picker's first rows.
+final pickerReactions = [
+  for (var i = 0; i < 20; i++) Reaction.emoji(String.fromCharCode(0x1F600 + i)),
+];
+
+/// The control at the end of a strip that expands.
+final expandControl = find.byIcon(Icons.keyboard_arrow_down_rounded);
+
+/// Opens a message menu whose strip shows [reactions], and expands it into a
+/// [ReactionPicker]. The packs hold [custom]; a search for `x` finds the
+/// nineteenth of [pickerReactions] and an emoji that is no reaction.
+Future<void> openReactionPicker(
+  WidgetTester tester, {
+  ValueChanged<ChatMessageMenuResult?>? onResult,
+  ValueChanged<Reaction>? onUnavailable,
+  List<Reaction>? reactions,
+  bool flat = false,
+  Set<Reaction> chosen = const {},
+  bool customAvailable = true,
+  bool settle = true,
+  ChatMessageMenuPresentation presentation = ChatMessageMenuPresentation.sheet,
+  TextDirection direction = TextDirection.ltr,
+  Size screen = const Size(400, 800),
+  Rect message = const Rect.fromLTWH(40, 200, 200, 48),
+}) async {
+  tester.view
+    ..devicePixelRatio = 1
+    ..physicalSize = screen;
+  addTearDown(tester.view.reset);
+  final assets = ContentAssetScope.withMedia();
+  addTearDown(assets.dispose);
+  final packs = FakeCollectionSource([
+    FakeCollectionSpec(
+      const CollectionId.set('cats'),
+      metadata: const CollectionMetadata(title: 'Cats'),
+      pages: FakePages([
+        [CollectionItem.bare(custom.key)],
+      ]),
+    ),
+  ]);
+  addTearDown(packs.dispose);
+  final search = FakeSearchSource({
+    'x': FakePages([
+      [
+        CollectionItem.bare(pickerReactions[18].key),
+        const CollectionItem.bare(ContentKey.unicode('🚗')),
+      ],
+    ]),
+  });
+  addTearDown(search.dispose);
+  final shown = reactions ?? pickerReactions;
+  await tester.pumpWidget(
+    reactionHost(
+      width: screen.width,
+      direction: direction,
+      Builder(
+        builder: (context) => TextButton(
+          onPressed: () => unawaited(
+            ChatMessageMenu.show(
+              context: context,
+              messageRect: message,
+              tapGlobal: message.centerRight,
+              presentation: presentation,
+              reactions: shown,
+              items: const [
+                ChatMessageMenuItem(id: 'e', label: 'Edit', icon: Icons.edit),
+              ],
+              pickerBuilder: (context, session) => Directionality(
+                textDirection: direction,
+                child: ReactionPicker(
+                  session: session,
+                  reactions: shown,
+                  set: FakeReactionSet(shown),
+                  assets: assets,
+                  flat: flat,
+                  packs: packs,
+                  search: search,
+                  chosen: chosen,
+                  customAvailable: customAvailable,
+                  onUnavailable: onUnavailable,
+                ),
+              ),
+            ).then((result) => onResult?.call(result)),
+          ),
+          child: const Text('Open'),
+        ),
+      ),
+    ),
+  );
+  await tester.tap(find.text('Open'));
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 400));
+  await tester.tap(expandControl);
+  await tester.pump();
+  if (settle) await tester.pumpAndSettle();
+}

@@ -146,6 +146,8 @@ import 'widgets/chat_message_long_press_test.dart'
     as chat_message_long_press_test;
 import 'widgets/chat_message_menu_page_test.dart'
     as chat_message_menu_page_test;
+import 'widgets/chat_message_menu_picker_test.dart'
+    as chat_message_menu_picker_test;
 import 'widgets/chat_message_menu_request_test.dart'
     as chat_message_menu_request_test;
 import 'widgets/chat_message_menu_test.dart' as chat_message_menu_test;
@@ -474,6 +476,10 @@ void main() {
   group(
     'widgets/chat_message_menu_page_test.dart',
     chat_message_menu_page_test.main,
+  );
+  group(
+    'widgets/chat_message_menu_picker_test.dart',
+    chat_message_menu_picker_test.main,
   );
   group('widgets/chat_message_menu_test.dart', chat_message_menu_test.main);
   group(

@@ -77,7 +77,11 @@ final class EmojiMenuRig {
       actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
       clipboard: FakeRichClipboard(),
       reactionsOf: switch (reactions) {
-        final reactions? => (_) => reactions,
+        final reactions? => (_) => (
+          reactions: reactions,
+          expands: false,
+          flatGrid: false,
+        ),
         null => null,
       },
       excludeActionIds: excludeActionIds,

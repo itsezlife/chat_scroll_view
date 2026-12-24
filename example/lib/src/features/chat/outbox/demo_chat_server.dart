@@ -1055,8 +1055,9 @@ final class DemoChatServer {
   /// The chats that do not tell who reacted (channels).
   final Set<String> anonymousReactions = {};
 
-  // As the demo backend names it.
-  static const String _reactionRefusedCode = 'reaction_not_allowed';
+  /// The code an armed [DemoServerScript.rejectReaction] refuses with, as the
+  /// demo backend names it.
+  String reactionRefusal = 'reaction_not_allowed';
 
   /// Answers the user's choice of [reactions] on the message [id] of
   /// [chatId], the whole set: null once applied (the same set again changes
@@ -1071,7 +1072,7 @@ final class DemoChatServer {
     if (chat.armed == DemoServerScript.rejectReaction) {
       chat.armed = null;
       _report(chatId, DemoServerScript.rejectReaction, null);
-      return _reactionRefusedCode;
+      return reactionRefusal;
     }
     if (chat.reactions.choose(
       id,

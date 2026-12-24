@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
 import 'package:flutter/widgets.dart';
 
@@ -13,6 +15,9 @@ import 'package:flutter/widgets.dart';
 /// | past the card, start / end | 24 / 48 | 21 / 39 |
 /// | above the card | 12 | 9 |
 /// | a slot under the pointer | as it is | grows to 1.24 |
+///
+/// A strip that [expanding] is laid out for ends in the control that opens the
+/// full picker. A phone's then has slots without room between them.
 @immutable
 final class ChatMessageMenuStripLayout {
   const ChatMessageMenuStripLayout._({
@@ -58,6 +63,36 @@ final class ChatMessageMenuStripLayout {
     hoverScale: 1.24,
     shownAtRest: 7,
   );
+
+  static const ChatMessageMenuStripLayout _expandingSheet =
+      ChatMessageMenuStripLayout._(
+        slot: Size(36, 48),
+        picture: 34,
+        padding: EdgeInsets.symmetric(horizontal: 2),
+        spacing: 0,
+        gap: 12,
+        cardInsets: EdgeInsets.only(left: 24, right: 48),
+        hoverScale: 1,
+        shownAtRest: null,
+      );
+
+  /// These measures for a strip that expands into the picker.
+  ChatMessageMenuStripLayout get expanding =>
+      shownAtRest == null ? _expandingSheet : this;
+
+  /// How many of [count] reactions show beside the control of a strip that
+  /// expands: on a phone 1 to 7 by the screen's [width], for a pointer as many
+  /// as fit in the strip's own.
+  int shownBesideControl(int count, {required double width}) => math.min(
+    count,
+    shownAtRest == null
+        ? ((width - 36) ~/ 34).clamp(1, 7)
+        : math.max(1, (width - padding.horizontal) ~/ slot.width - 1),
+  );
+
+  /// The size of the picture of a reaction the user has set, as a part of its
+  /// own: a phone marks it with a disc; 1 for no mark.
+  double get chosenScale => shownAtRest == null ? 0.76 : 1;
 
   /// A slot.
   final Size slot;

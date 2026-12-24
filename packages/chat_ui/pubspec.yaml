@@ -35,6 +35,14 @@ dependencies:
     git:
       url: https://github.com/itsezlife/md.git
       ref: v0.9.3
+  # The full reaction picker: a page of the panels' catalogue, with their
+  # search field, over the reactions (ADR 061).
+  panel_catalog:
+    path: ../panel_catalog
+  panel_pages:
+    path: ../panel_pages
+  panel_shell:
+    path: ../panel_shell
   # The chat list's folder pager: one list per folder, paged by a swipe
   # with the reference's claim and settle (ADR 059).
   swipe_pager:

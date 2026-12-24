@@ -6,6 +6,14 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (where a pick was)
+
+- **Breaking for hosts of their own:** `PanelPageHost.pick` takes `bounds`, and
+  `ContentPicked.bounds` tells where the picked cell was on the screen, for a
+  host that moves the content from there.
+- `PanelShellController.preferences` is optional: a panel of one page
+  remembers none.
+
 ### Changed (morph glyphs)
 
 - **Breaking:** `PanelSearchStateIcon` and `PanelSearchIconState` are gone.

@@ -1,4 +1,5 @@
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_item.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_picker.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
 import 'package:content_model/content_model.dart' show Reaction;
@@ -27,6 +28,10 @@ final class ChatMessageMenuPresentConfig {
     this.menuBuilder,
     this.transitionBuilder,
     this.surfaceBuilder,
+    this.chosenReactions = const {},
+    this.expandBuilder,
+    this.pickerBuilder,
+    this.rootBuilder,
   });
 
   /// Captured slot rect in overlay coordinates.
@@ -95,4 +100,17 @@ final class ChatMessageMenuPresentConfig {
 
   /// Optional surface of the action card. Null uses the package card.
   final ChatMessageMenuSurfaceBuilder? surfaceBuilder;
+
+  /// The user's own of [reactions].
+  final Set<Reaction> chosenReactions;
+
+  /// Optional control that expands the strip. Null uses the package's.
+  final ChatMessageMenuExpandBuilder? expandBuilder;
+
+  /// The full picker. Null for a strip that does not expand.
+  final ChatMessageMenuPickerBuilder? pickerBuilder;
+
+  /// Optional layer around the whole session: the scrim, the menu and the
+  /// picker. A host's own feedback over all of them goes there.
+  final Widget Function(BuildContext context, Widget session)? rootBuilder;
 }

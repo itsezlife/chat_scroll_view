@@ -61,6 +61,11 @@ abstract final class LucideGlyphs {
     'M18 6L7 17L2 12M22 10L14.5 17.5L13 16',
   );
 
+  /// Lucide `chevron-down`.
+  static const ChromeStrokeGlyph chevronDown = ChromeStrokeGlyph.pathData(
+    'M6 9L12 15L18 9',
+  );
+
   /// Lucide `circle`.
   static const ChromeStrokeGlyph circle = ChromeStrokeGlyph.pathData(
     'M22 12C22 17.523 17.523 22 12 22C6.477 22 2 17.523 2 12C2 6.477 6.477 2 12 2C17.523 2 22 6.477 22 12Z',

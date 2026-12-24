@@ -515,7 +515,8 @@ void main() {
       clipboard: FakeRichClipboard(),
       policy: (_) => const MessageMenuPolicy.desktop(),
       // The card alone at the pointer: no reaction row above it.
-      reactionsOf: (_) => const [],
+      reactionsOf: (_) =>
+          (reactions: const [], expands: false, flatGrid: false),
     );
     const click = Offset(300, 200);
     await tester.pumpWidget(
@@ -633,7 +634,8 @@ void main() {
         actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
         clipboard: FakeRichClipboard(),
         // The card alone at the pointer: no reaction row above it.
-        reactionsOf: (_) => const [],
+        reactionsOf: (_) =>
+            (reactions: const [], expands: false, flatGrid: false),
       );
       const click = Offset(300, 200);
       await tester.pumpWidget(

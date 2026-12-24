@@ -128,13 +128,23 @@ void main() {
 
     await tapFirstCell(tester);
 
+    final pick = events.whereType<ContentPicked>().single;
     expect(
-      events.whereType<ContentPicked>().single,
+      pick,
       const ContentPicked(
         key: ContentKey.unicode('😀'),
         kind: SemanticKind.unicodeEmoji,
       ),
     );
+    // Where the cell is on the screen, for the host to move it from there.
+    expect(
+      pick.bounds!.contains(
+        tester.getTopLeft(find.byType(PanelCatalogViewport)) +
+            const Offset(20, 44),
+      ),
+      isTrue,
+    );
+    expect(pick.bounds!.height, lessThan(60));
   });
 
   testWidgets('the shell query becomes search results, picked as search', (

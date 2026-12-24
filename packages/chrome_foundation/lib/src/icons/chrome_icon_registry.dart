@@ -49,6 +49,7 @@ final class ChromeIconRegistry {
     ChromeIconId.lock: ChromeIconPainter.font(LucideIcons.lock),
     ChromeIconId.moveUp: ChromeIconPainter.font(LucideIcons.arrowUpToLine),
     ChromeIconId.moveDown: ChromeIconPainter.font(LucideIcons.arrowDownToLine),
+    ChromeIconId.expand: ChromeIconPainter.font(LucideIcons.chevronDown),
     ChromeIconId.enlarge: ChromeIconPainter.font(LucideIcons.maximize2),
     ChromeIconId.shrink: ChromeIconPainter.font(LucideIcons.minimize2),
     ChromeIconId.delete: ChromeIconPainter.font(LucideIcons.trash2),

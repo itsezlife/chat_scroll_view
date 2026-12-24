@@ -630,13 +630,12 @@ void main() {
       dataSource: source,
       selection: selection,
       clipboard: FakeRichClipboard(),
-      reactionsOf: (id) => bound.reactions
-          .stripAt(id, setOrder: const [_thumb, _heart])
-          .reactions,
+      reactionsOf: (id) =>
+          bound.reactions.stripAt(id, setOrder: const [_thumb, _heart]),
       actions: MessageMenuActions(
         onDelete: (_) {},
         onEdit: (_) {},
-        onReact: (id, reaction, picture) {
+        onReact: (id, reaction, picture, _) {
           slots.add(picture);
           MessageReactionChoice(
             reactions: bound.reactions,

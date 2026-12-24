@@ -67,6 +67,8 @@ export 'src/reactions/message_reactions.dart';
 export 'src/reactions/message_reactions_codec.dart';
 export 'src/reactions/reaction.dart';
 export 'src/reactions/reaction_chip_order.dart';
+export 'src/reactions/reaction_collections.dart';
+export 'src/reactions/reaction_search.dart';
 export 'src/reactions/reaction_set.dart';
 export 'src/reactions/reaction_set_codec.dart';
 export 'src/reactions/reaction_strip_order.dart';

@@ -39,6 +39,7 @@ const List<String> icons = [
   'bookmark',
   'check',
   'check-check',
+  'chevron-down',
   'circle',
   'circle-check',
   'circle-x',

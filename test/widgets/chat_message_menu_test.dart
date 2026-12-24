@@ -239,6 +239,8 @@ void main() {
           ),
         ),
       );
+      // Once it has come in.
+      await tester.pumpAndSettle();
       final slot = tester.getRect(find.byKey(const ValueKey(custom)));
 
       await tester.tap(find.byKey(const ValueKey(custom)));

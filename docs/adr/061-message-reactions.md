@@ -146,6 +146,10 @@ content_model       Reaction, MessageReactions, EffectiveReactions.of, ReactionT
                     SyncUpdate$MessageReactions
 ```
 
+`ReactionPicker` is a page of the panel packages, so `chat_ui` depends on
+`panel_shell`, `panel_pages` and `panel_catalog` ([ADR 020](020-package-topology.md),
+amendment of 2026-12-25).
+
 `ReactionChipLayout` sits in the root package because the bubble's layout
 needs the row's size before anything is drawn, and `message_media`'s bubble
 composition already reads `reactionsBelow`.

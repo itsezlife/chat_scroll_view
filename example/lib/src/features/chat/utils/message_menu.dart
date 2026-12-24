@@ -15,6 +15,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_messages_c
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_emoji_packs.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_icons.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_picker.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_reactors.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_chrome.dart';
@@ -23,7 +24,15 @@ import 'package:chat_ui/chat_ui.dart' show ReactionFlight;
 import 'package:chrome_foundation/chrome_foundation.dart'
     show ChromeIconId, ChromeInputClass;
 import 'package:content_model/content_model.dart'
-    show LibraryEdit, MediaItem, MediaItemKind, PackId, Reaction, RichClipboard;
+    show
+        LibraryEdit,
+        MediaItem,
+        MediaItemKind,
+        PackId,
+        PickSource,
+        Reaction,
+        ReactionStrip,
+        RichClipboard;
 import 'package:content_model/content_model.dart' as model show RichText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -415,8 +424,15 @@ final class MessageMenuActions {
   final void Function(int messageId, List<int> selectedIds)? onForward;
 
   /// The user chose a reaction for the message with the given id in the
-  /// strip, `slot` where it was on the screen; default feedback when null.
-  final void Function(int messageId, Reaction reaction, Rect picture)? onReact;
+  /// strip or the full picker, `picture` where its picture was on the screen
+  /// and `source` how it was found; default feedback when null.
+  final void Function(
+    int messageId,
+    Reaction reaction,
+    Rect picture,
+    PickSource source,
+  )?
+  onReact;
 
   /// After [MessageMenuActionId.copy] wrote the clipboard (message body or
   /// selected set as text). Receives the copied plain text.
@@ -482,6 +498,8 @@ final class MessageMenu {
     this.selection,
     this.policy,
     this.reactionsOf,
+    this.chosenOf,
+    this.picker,
     this.reactionFlight,
     this.excludeActionIds,
     this.canEdit,
@@ -584,10 +602,17 @@ final class MessageMenu {
   /// applied yet. Null has none.
   final bool Function(int messageId)? isEditPending;
 
-  /// The reactions the strip offers over the message with the given id, in
-  /// order, where the policy shows the strip; none leaves it out. Null
-  /// offers the whole set. Read as the menu opens.
-  final List<Reaction> Function(int messageId)? reactionsOf;
+  /// What the strip offers over the message with the given id where the
+  /// policy shows the strip; no reactions leave it out. Null offers the
+  /// whole set. Read as the menu opens.
+  final ReactionStrip Function(int messageId)? reactionsOf;
+
+  /// The user's own reactions of the message with the given id, marked in the
+  /// strip and the picker. Null marks none.
+  final Set<Reaction> Function(int messageId)? chosenOf;
+
+  /// The full picker a strip that expands opens. Null expands none.
+  final MessageMenuPicker? picker;
 
   /// The chat's reaction flight, which takes a chosen picture out of the
   /// strip.
@@ -837,10 +862,20 @@ final class MessageMenu {
     };
     final packsInCard = packsLook != MessageContainsEmojiLook.card;
     final packsSource = emojiPacks?.source;
-    final reactions = answer.reactions
-        ? (reactionsOf?.call(request.messageId) ??
-              const DemoReactionSet().order)
-        : const <Reaction>[];
+    final strip = switch ((answer.reactions, reactionsOf)) {
+      (true, final reactionsOf?) => reactionsOf(request.messageId),
+      (true, null) => (
+        reactions: const DemoReactionSet().order,
+        expands: false,
+        flatGrid: false,
+      ),
+      (false, _) => (
+        reactions: const <Reaction>[],
+        expands: false,
+        flatGrid: false,
+      ),
+    };
+    final chosen = chosenOf?.call(request.messageId) ?? const <Reaction>{};
 
     final items = [
       ...MessageMenuCatalog.excluding(rows, excludeActionIds),
@@ -888,7 +923,14 @@ final class MessageMenu {
       visibleRect: request.bandGlobal,
       items:
           reacted?.withRow(context, items, presentation: presentation) ?? items,
-      reactions: reactions,
+      reactions: strip.reactions,
+      chosenReactions: chosen,
+      expandBuilder: (context, slot) => MessageMenuReactionExpand(slot: slot),
+      pickerBuilder: picker?.builderOf(
+        strip,
+        chosen: chosen,
+        flight: reactionFlight,
+      ),
       reactionBuilder: MessageMenuReaction.slotsOf(
         reactionFlight,
         layout: stripLayout,
@@ -911,8 +953,10 @@ final class MessageMenu {
       // and overlay of the app moves (MessageMenuChrome).
       itemBuilder: MessageMenuChrome.itemBuilderFor(presentation),
       surfaceBuilder: surfaceBuilder,
-      // The menu is a surface of its own (MessageMenuSurface).
-      transitionBuilder: surface.transition,
+      transitionBuilder: MessageMenuChrome.transition,
+      // The menu and its picker are a surface of their own
+      // (MessageMenuSurface).
+      rootBuilder: surface.root,
       presence: row,
       isPresent: () => row.isPresent,
     );
@@ -958,9 +1002,19 @@ final class MessageMenu {
     required ChatMessageMenuStripLayout stripLayout,
   }) async {
     switch (result) {
-      case ChatMessageMenuReactionResult(:final reaction, :final slot):
+      case ChatMessageMenuReactionResult(
+        :final reaction,
+        :final slot,
+        :final picture,
+        :final source,
+      ):
         if (actions.onReact case final onReact?) {
-          onReact(request.messageId, reaction, stripLayout.pictureIn(slot));
+          onReact(
+            request.messageId,
+            reaction,
+            picture ?? stripLayout.pictureIn(slot),
+            source,
+          );
           return;
         }
         actions.onNotice?.call('Reacted $reaction');

@@ -117,11 +117,16 @@ final class MessageReactionsJoin {
       };
 
   /// What the menu's strip offers over the message at row [id]: the host's
-  /// set in [setOrder], by the chat's rules and what is on the message.
-  ReactionStrip stripAt(int id, {required List<Reaction> setOrder}) {
+  /// set in [setOrder] after the user's [recents], by the chat's rules and
+  /// what is on the message.
+  ReactionStrip stripAt(
+    int id, {
+    required List<Reaction> setOrder,
+    List<Reaction> recents = const [],
+  }) {
     final rights = capabilities();
     return ReactionStripOrder.of(
-      recents: const [],
+      recents: recents,
       setOrder: setOrder,
       effective: effectiveAt(id),
       mode: rights.reactionsMode,
@@ -180,7 +185,7 @@ final class MessageReactionsJoin {
         );
         refresh();
       case ReactionTapResult$Denied(:final denial):
-        _deny(denial);
+        deny(denial);
       case ReactionTapResult$Unchanged():
         break;
     }
@@ -201,7 +206,7 @@ final class MessageReactionsJoin {
           keep(serverId, reactions);
         case ActionSettlement$Rejected(:final code):
           if (BackendReactionsAdapter.denialOf(code) case final denial?) {
-            _deny(denial);
+            deny(denial);
           }
         case ActionSettlement$Dropped():
           break;
@@ -219,7 +224,8 @@ final class MessageReactionsJoin {
     ActionTarget.message(EditTarget.sent(serverId)),
   );
 
-  void _deny(ReactionDenial denial) => feedback.onDenied(
+  /// Tells the user why [denial] stood in the way of a choice.
+  void deny(ReactionDenial denial) => feedback.onDenied(
     CapabilityAction.react,
     capabilities().reasonFor(denial),
     consumer: CapabilityConsumer.reactions,

@@ -141,6 +141,16 @@ Under a pointer a message has a quick reaction control at its corner:
 | Wraps each bubble in a `QuickReactionArea`, with what it offers now (nothing for a message not sent, or during a selection) | Follows the bubble as the chat scrolls |
 | Sets the reaction in `onChosen`, and starts a flight from the picture | Goes at the press, so a second one finds nothing |
 
+The menu's strip expands into the full picker:
+
+| The host | The package |
+| --- | --- |
+| Returns a `ReactionPicker` from the menu's `pickerBuilder`, with the strip's order, its content and its packs | Lays out the sections, grows from the strip and goes back into it, keeps over the keyboard |
+| Gives a search of emoji no other surface asks | Narrows it to the set and custom emoji (`ReactionSearch`) |
+| Passes `flat` for a chat with a list of its own | Shows one grid, without a search or packs |
+| Says whether custom emoji are available, and shows its denial in `onUnavailable` | Locks them, and stays open at the press |
+| Reads the menu's result: the reaction, its picture's rectangle, how it was found | Fades with the menu and leaves the cell empty while the picture flies |
+
 ### Who reacted
 
 | The host | The package |

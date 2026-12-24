@@ -62,6 +62,9 @@ extension type const ChromeIconId._(String value) {
   /// Move down: what a choice of position moves below the text.
   static const ChromeIconId moveDown = ChromeIconId('moveDown');
 
+  /// Open the rest of what a short row shows, such as every reaction.
+  static const ChromeIconId expand = ChromeIconId('expand');
+
   /// Enlarge, such as a preview's media.
   static const ChromeIconId enlarge = ChromeIconId('enlarge');
 
@@ -214,6 +217,7 @@ extension type const ChromeIconId._(String value) {
     lock,
     moveUp,
     moveDown,
+    expand,
     enlarge,
     shrink,
     delete,
