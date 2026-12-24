@@ -28,7 +28,8 @@ import 'package:flutter/material.dart' show Theme;
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart' hide RichText;
 import 'package:mpx_capture/mpx_capture.dart';
-import 'package:mpx_core/mpx_core.dart' show MediaKey, MediaKey$Local;
+import 'package:mpx_core/mpx_core.dart'
+    show MediaKey, MediaKey$Local, SourceCodec, SourceVideo;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_player/mpx_player.dart' show PlayerPool;
 import 'package:mpx_ui/mpx_ui.dart';

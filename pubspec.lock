@@ -57,6 +57,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.0.4"
+  archive:
+    dependency: transitive
+    description:
+      name: archive
+      sha256: "57670d6054bd89d25a1ad52c56ffb8e126e2bef28302e0d36c9a1368a7e74cce"
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.8.0"
   args:
     dependency: transitive
     description:
@@ -589,8 +597,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/http_bytes_cache"
-      ref: a881fd85eb34e28e72164039a3ee110279c52bce
-      resolved-ref: a881fd85eb34e28e72164039a3ee110279c52bce
+      ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      resolved-ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.1.0"
@@ -610,6 +618,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "4.1.2"
+  image:
+    dependency: transitive
+    description:
+      name: image
+      sha256: c67d4eaad33702d3f0a9fb4becd90bc770ef2b9ffd10410a73335d8ce00b0b05
+      url: "https://pub.dev"
+    source: hosted
+    version: "4.14.0"
   integration_test:
     dependency: "direct dev"
     description: flutter
@@ -807,8 +823,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx"
-      ref: a881fd85eb34e28e72164039a3ee110279c52bce
-      resolved-ref: a881fd85eb34e28e72164039a3ee110279c52bce
+      ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      resolved-ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -816,8 +832,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_capture"
-      ref: a881fd85eb34e28e72164039a3ee110279c52bce
-      resolved-ref: a881fd85eb34e28e72164039a3ee110279c52bce
+      ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      resolved-ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -825,8 +841,17 @@ packages:
     dependency: "direct main"
     description:
       path: "packages/mpx_core"
-      ref: a881fd85eb34e28e72164039a3ee110279c52bce
-      resolved-ref: a881fd85eb34e28e72164039a3ee110279c52bce
+      ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      resolved-ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      url: "https://github.com/itsezlife/mpx.git"
+    source: git
+    version: "0.0.1"
+  mpx_editor:
+    dependency: transitive
+    description:
+      path: "packages/mpx_editor"
+      ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      resolved-ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -834,8 +859,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_library"
-      ref: a881fd85eb34e28e72164039a3ee110279c52bce
-      resolved-ref: a881fd85eb34e28e72164039a3ee110279c52bce
+      ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      resolved-ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -843,8 +868,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_lottie"
-      ref: a881fd85eb34e28e72164039a3ee110279c52bce
-      resolved-ref: a881fd85eb34e28e72164039a3ee110279c52bce
+      ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      resolved-ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -852,8 +877,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_player"
-      ref: a881fd85eb34e28e72164039a3ee110279c52bce
-      resolved-ref: a881fd85eb34e28e72164039a3ee110279c52bce
+      ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      resolved-ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -861,8 +886,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_svg"
-      ref: a881fd85eb34e28e72164039a3ee110279c52bce
-      resolved-ref: a881fd85eb34e28e72164039a3ee110279c52bce
+      ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      resolved-ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -870,8 +895,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_transfer"
-      ref: a881fd85eb34e28e72164039a3ee110279c52bce
-      resolved-ref: a881fd85eb34e28e72164039a3ee110279c52bce
+      ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      resolved-ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -879,8 +904,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_ui"
-      ref: a881fd85eb34e28e72164039a3ee110279c52bce
-      resolved-ref: a881fd85eb34e28e72164039a3ee110279c52bce
+      ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      resolved-ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -888,8 +913,8 @@ packages:
     dependency: transitive
     description:
       path: "packages/mpx_video_decoder"
-      ref: a881fd85eb34e28e72164039a3ee110279c52bce
-      resolved-ref: a881fd85eb34e28e72164039a3ee110279c52bce
+      ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
+      resolved-ref: "748379285aaedfb24ce6522fb8689bd40b93d4bb"
       url: "https://github.com/itsezlife/mpx.git"
     source: git
     version: "0.0.1"
@@ -1045,6 +1070,14 @@ packages:
       url: "https://pub.dev"
     source: hosted
     version: "1.5.3"
+  posix:
+    dependency: transitive
+    description:
+      name: posix
+      sha256: "613646d076944f3acc125830af935b48d4b8a57a388691547bbfd25b434f4d63"
+      url: "https://pub.dev"
+    source: hosted
+    version: "6.5.4"
   postgrest:
     dependency: transitive
     description:
