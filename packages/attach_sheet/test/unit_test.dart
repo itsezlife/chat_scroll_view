@@ -28,6 +28,8 @@ import 'policy/attach_sheet_policy_test.dart' as attach_sheet_policy_test;
 import 'prepare/attach_media_preparation_test.dart'
     as attach_media_preparation_test;
 import 'prepare/attach_preparation_test.dart' as attach_preparation_test;
+import 'prepare/library_file_preparation_test.dart'
+    as library_file_preparation_test;
 import 'sheet/attach_sheet_android_test.dart' as attach_sheet_android_test;
 import 'sheet/attach_sheet_close_input_test.dart'
     as attach_sheet_close_input_test;
@@ -70,6 +72,10 @@ void main() {
     attach_media_preparation_test.main,
   );
   group('prepare/attach_preparation_test.dart', attach_preparation_test.main);
+  group(
+    'prepare/library_file_preparation_test.dart',
+    library_file_preparation_test.main,
+  );
   group('sheet/attach_sheet_android_test.dart', attach_sheet_android_test.main);
   group(
     'sheet/attach_sheet_close_input_test.dart',

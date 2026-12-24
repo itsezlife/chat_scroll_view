@@ -28,6 +28,9 @@ import 'package:mpx_core/mpx_core.dart';
 /// ([AttachPreparation.prepareSource]): `sourceLost`, `network` or
 /// `unavailable`; one read but not preparable, by the preparer's code
 /// (`unreadable` for what the platform could not decode or write).
+///
+/// A library original sent as a file tells its download from the cloud as
+/// its progress; every other item goes from nothing to whole.
 final class AttachMediaPreparation implements MediaPreparation {
   /// The publish preparation over what [preparation] answers.
   AttachMediaPreparation(this.preparation);
@@ -66,7 +69,11 @@ final class AttachMediaPreparation implements MediaPreparation {
       if (handle.settled) return;
       final PreparedMedia media;
       try {
-        media = await preparation.prepareSource(input, intent);
+        media = await preparation.prepareSource(
+          input,
+          intent,
+          onProgress: handle.report,
+        );
       } on PreparationFailed catch (error) {
         handle.fail(error);
         return;
@@ -103,6 +110,10 @@ final class _Handle implements PreparationHandle {
 
   @override
   Future<PreparedMedia> get result => _result.future;
+
+  void report(double share) {
+    if (!settled && share > _progress.value) _progress.value = share;
+  }
 
   void fail(PreparationException error) {
     if (!settled) _result.completeError(error);

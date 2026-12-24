@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a library item of kind file)
+
+- `AttachItem.asFile`: the same pick to go as a file, uncompressed, without
+  turning the whole send. The id stays, so a selection holds an asset once.
+- The send plan clears a timer and a spoiler set on an item of kind file:
+  neither applies to it, so it groups with files and can be scheduled.
+
 ### Added (camera shots in the gallery)
 
 - `CaptureGallerySave` and `AttachPolicy.captureGallerySave`: which camera

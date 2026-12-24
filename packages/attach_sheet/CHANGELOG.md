@@ -6,6 +6,17 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a library item of kind file)
+
+- A library photo or video picked to go as a file (`AttachItem.asFile`) is
+  prepared from its original as it is, whatever the send options say, beside
+  media prepared as media.
+- The download of such an original from the cloud is its progress:
+  `AttachPreparation.prepareSource` and `prepareInput` take an `onProgress`,
+  `prepareAll` counts it into the share done, and `AttachMediaPreparation`
+  tells it on the publish job's handle. Before, the item stood at nothing
+  until it was whole.
+
 - The attach sheet's route opts out of the chrome sheet's default pull
   (`draggable: false`): the sheet's own drag moves it, and no second owner
   translates it under the same finger.
