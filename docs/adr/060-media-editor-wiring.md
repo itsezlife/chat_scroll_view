@@ -281,6 +281,11 @@ A sticker or an emoji of the chat moves in the editor and in what comes of it.
   278 high so that the picture stays in sight. The first pick, a press beside it,
   the pointer leaving it and Escape close it. The popup is a route of its own:
   while it is up the editor hears no key. Phones and the web keep the sheet.
+  That route is an exception to the chrome menu family
+  ([ADR 054](054-chrome-menu-family.md)): what floats is a panel with pages, a
+  search and a grid of its own size, not a list of entries, and it closes as the
+  pointer leaves it. It is no `ChromeBoxLayer` either, which dims the page and
+  centres its box.
 - **A paste goes through the app's clipboard seam** (`RichClipboard.readWithMedia`),
   as in the send box: the first picture on it, as data or as a file. What holds
   none, or cannot be read, does nothing, as in the reference.
