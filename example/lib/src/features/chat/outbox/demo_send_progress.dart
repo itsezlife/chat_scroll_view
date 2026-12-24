@@ -4,11 +4,12 @@ import 'package:flutter/foundation.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
 
-/// The engine's tracked transfers, with how far a video's preparation is in
-/// what its cells show: the engine tells of an item being prepared only that
-/// it waits to send, and a long video would stand still for minutes.
+/// The engine's tracked transfers, with how far an edited video's preparation
+/// is in what its cells show: the engine tells of an item being prepared only
+/// that it waits to send, and a long video would stand still for minutes.
 ///
-/// The ring runs once over both halves of the work:
+/// The ring runs once over both halves of the work, and the bytes beside it
+/// with it, of about as many as the job makes:
 ///
 /// | The item | Shown |
 /// | --- | --- |
@@ -21,18 +22,19 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// A cancel is the engine's: it takes the item out of its job, whichever half
 /// it is in.
 final class DemoSendProgress implements TrackedTransfers {
-  /// [_engine] with the progress of the items [isVideo] names.
-  DemoSendProgress(this._engine, {required bool Function(MediaKey key) isVideo})
-    : _isVideo = isVideo;
+  /// [_engine] with the progress of the items [madeBytesOf] knows, which are
+  /// about as large as it says.
+  DemoSendProgress(
+    this._engine, {
+    required int? Function(MediaKey key) madeBytesOf,
+  }) : _madeBytesOf = madeBytesOf;
 
   final TrackedTransfers _engine;
-  final bool Function(MediaKey key) _isVideo;
+  final int? Function(MediaKey key) _madeBytesOf;
 
   // The share of each item prepared in this run, kept through its upload.
   final Map<MediaKey, double> _$shares = {};
   final Map<MediaKey, _Watch> _$watches = {};
-
-  static const int _half = 500;
 
   /// Reads the shares from [jobs] (the engine's `watchJobs`) until the
   /// subscription is cancelled.
@@ -46,9 +48,9 @@ final class DemoSendProgress implements TrackedTransfers {
     for (final job in jobs) {
       for (final item in job.items) {
         there.add(item.key);
-        if (item.state case PublishItemState$Preparing(
-          :final fraction,
-        ) when _isVideo(item.key) && _$shares[item.key] != fraction) {
+        if (item.state case PublishItemState$Preparing(:final fraction)
+            when _madeBytesOf(item.key) != null &&
+                _$shares[item.key] != fraction) {
           _$shares[item.key] = fraction;
           moved.add(item.key);
         }
@@ -60,16 +62,25 @@ final class DemoSendProgress implements TrackedTransfers {
     }
   }
 
-  AssetTransfer _shown(MediaKey key, AssetTransfer value) =>
-      switch ((_$shares[key], value)) {
-        (final share?, AssetTransfer$Waiting(upload: true)) =>
-          AssetTransfer.sending((share * _half).floor(), _half * 2),
-        (_?, AssetTransfer$Sending(:final fraction)) => AssetTransfer.sending(
-          _half + ((fraction ?? 0) * _half).floor(),
-          _half * 2,
-        ),
-        _ => value,
-      };
+  AssetTransfer _shown(MediaKey key, AssetTransfer value) {
+    final share = _$shares[key];
+    if (share == null) return value;
+    // The file's size and the guess before it differ: the first half is
+    // rounded down and the second up, so the ring never steps back between.
+    switch (value) {
+      case AssetTransfer$Waiting(upload: true):
+        final total = _madeBytesOf(key);
+        if (total == null) return value;
+        return AssetTransfer.sending((total * share / 2).floor(), total);
+      case AssetTransfer$Sending(:final fraction):
+        final total = value.total ?? _madeBytesOf(key);
+        if (total == null) return value;
+        final sent = (total * (1 + (fraction ?? 0)) / 2).ceil();
+        return AssetTransfer.sending(sent, total);
+      case _:
+        return value;
+    }
+  }
 
   @override
   ValueListenable<AssetTransfer> watch(MediaKey key) =>

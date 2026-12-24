@@ -1004,6 +1004,7 @@ final class DemoOutboxChat {
           source,
           thumbnail: prepared[attachItems[index].id]?.thumbnail,
           descriptor: item.mediaDescriptor,
+          isMade: AttachEditResults.isPreparedWithEdits(attachItems[index]),
         );
       }
     }
@@ -1101,11 +1102,9 @@ final class DemoOutboxChat {
       },
       width: prepared?.dimensions?.width ?? item.effectiveDimensions?.width,
       height: prepared?.dimensions?.height ?? item.effectiveDimensions?.height,
-      // The size known is the original's, not the edited file's.
-      byteSize: switch (prepared) {
-        final prepared? => prepared.byteSize,
-        null => item.isEdited ? null : facts.byteSize,
-      },
+      // Of an edited video about what its job makes, of an edited photo not
+      // known: never the original's.
+      byteSize: prepared?.byteSize ?? item.effectiveByteSize,
       duration: item.effectiveDuration,
       fileName: AttachPreparation.fileNameOf(item),
       // A picture sent as a file is still that picture: its row's square

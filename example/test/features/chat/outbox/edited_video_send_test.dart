@@ -92,7 +92,7 @@ void main() {
     media.sentFileOf = sentFiles.whenSent;
     final jobs = OutboxTransfers.of(engine);
     following = sentFiles.follow(jobs.watchJobs(const PublishJobFilter()));
-    progress = DemoSendProgress(engine.tracked, isVideo: media.isVideo);
+    progress = DemoSendProgress(engine.tracked, madeBytesOf: media.madeBytesOf);
     watching = progress.follow(jobs.watchJobs(const PublishJobFilter()));
     final made = demo = DemoOutbox(
       transfers: jobs,
@@ -217,9 +217,11 @@ void main() {
     final key = message.items.single.localKey.mediaKey;
     final watched = progress.watch(key);
     final shares = <double>[];
+    final totals = <int?>[];
     void heard() {
-      if (watched.value case AssetTransfer(:final fraction?)) {
-        shares.add(fraction);
+      if (watched.value case final AssetTransfer$Sending value) {
+        shares.add(value.fraction!);
+        totals.add(value.total);
       }
     }
 
@@ -240,6 +242,9 @@ void main() {
     expect(shares, [...shares]..sort(), reason: 'it never goes back');
     expect(shares.where((share) => share > 0 && share < 0.5), isNotEmpty);
     expect(shares.last, 1);
+    // The bytes beside the ring are the file's, not a scale of their own.
+    expect(totals.first, media.madeBytesOf(key));
+    expect(totals.last, File(file).lengthSync());
     expect(transcoder.plans.single.duration, const Duration(seconds: 5));
     expect(transcoder.requests.single.edits!.overlay, _overlay);
 

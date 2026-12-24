@@ -196,6 +196,8 @@ final class DemoOutgoingMedia implements LocalContentSource {
 
   final Map<MediaKey, DemoOutgoingSource> _$sources = {};
   final Map<MediaKey, MediaDescriptor> _$descriptors = {};
+  // The videos with nothing but a chosen quality: they look as picked.
+  final Set<MediaKey> _$made = {};
   final Map<MediaKey, Uint8List> _$thumbnails = {};
   final Map<MediaKey, MediaPreview> _$warmed = {};
   final Map<MediaKey, Uint8List> _$kept = {};
@@ -221,13 +223,18 @@ final class DemoOutgoingMedia implements LocalContentSource {
   /// pipeline. Without it the pipeline has nothing to fetch by: no resolver
   /// describes an outgoing key, so the cell's attempt fails before the
   /// route is ever asked and the cell stays empty.
+  ///
+  /// [isMade] says that the item's publish job makes another file of it than
+  /// it was picked as, for one whose [source] does not tell ([madeBytesOf]).
   void know(
     MediaKey key,
     DemoOutgoingSource source, {
     Uint8List? thumbnail,
     MediaDescriptor? descriptor,
+    bool isMade = false,
   }) {
     _$sources[key] = source;
+    if (isMade) _$made.add(key);
     if (thumbnail != null) {
       _$thumbnails[key] = thumbnail;
       unawaited(_keep(key, thumbnail));
@@ -243,8 +250,12 @@ final class DemoOutgoingMedia implements LocalContentSource {
     });
   }
 
-  /// Whether the item under [key] is a video (an animation made from one too).
-  bool isVideo(MediaKey key) => _$descriptors[key]?.duration != null;
+  /// About how many bytes the publish job makes of the edited video under
+  /// [key]; null for any other item, or when it is not known.
+  int? madeBytesOf(MediaKey key) =>
+      _$made.contains(key) || _$sources[key] is DemoOutgoingSource$Edited
+      ? _$descriptors[key]?.byteSize
+      : null;
 
   /// The sources of every item known to this run.
   Iterable<DemoOutgoingSource> get sources => _$sources.values;

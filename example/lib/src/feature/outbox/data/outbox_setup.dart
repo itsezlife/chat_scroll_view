@@ -140,7 +140,10 @@ abstract final class OutboxSetup {
     );
     teardowns.addAsync('the sent files', following.cancel);
     final tracked = switch (engine?.tracked) {
-      final engine? => DemoSendProgress(engine, isVideo: outgoingMedia.isVideo),
+      final engine? => DemoSendProgress(
+        engine,
+        madeBytesOf: outgoingMedia.madeBytesOf,
+      ),
       null => null,
     };
     if (tracked != null) {
