@@ -88,6 +88,8 @@ import 'reactions/reaction_menu_look_test.dart'
     as reactions_reaction_menu_look_test;
 import 'reactions/reaction_people_throw_test.dart'
     as reactions_reaction_people_throw_test;
+import 'reactions/reaction_picker_frame_test.dart'
+    as reactions_reaction_picker_frame_test;
 import 'reactions/reaction_picker_golden_test.dart'
     as reactions_reaction_picker_golden_test;
 import 'reactions/reaction_picker_test.dart' as reactions_reaction_picker_test;
@@ -247,6 +249,10 @@ void main() {
   group(
     'reactions_reaction_chips_transition_test',
     reactions_reaction_chips_transition_test.main,
+  );
+  group(
+    'reactions_reaction_picker_frame_test',
+    reactions_reaction_picker_frame_test.main,
   );
   group(
     'reactions_reaction_picker_golden_test',

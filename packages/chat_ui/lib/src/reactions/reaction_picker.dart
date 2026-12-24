@@ -1,5 +1,5 @@
 import 'dart:async';
-import 'dart:ui' show lerpDouble;
+import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
@@ -8,6 +8,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatMessageMenuStripSlots,
         ChatMessageMenuPresentation;
 import 'package:chat_ui/src/reactions/reaction_flight.dart';
+import 'package:chat_ui/src/reactions/reaction_picker_frame.dart';
 import 'package:chat_ui/src/reactions/reaction_picker_layout.dart';
 import 'package:chat_ui/src/reactions/reaction_picker_policy.dart';
 import 'package:chat_ui/src/reactions/reaction_strip_picture.dart';
@@ -17,7 +18,7 @@ import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart';
-import 'package:panel_catalog/panel_catalog.dart' show CatalogLeafMark;
+import 'package:panel_catalog/panel_catalog.dart' show CatalogLeafScale;
 import 'package:panel_pages/panel_pages.dart';
 import 'package:panel_shell/panel_shell.dart';
 
@@ -152,6 +153,17 @@ class _ReactionPickerState extends State<ReactionPicker>
   late final AnimationController _open = AnimationController(vsync: this);
   Curve _curve = Curves.linear;
 
+  // Runs from the press until the last cell is in; its cells ask it how large
+  // they are. Null for a page that fades in as a whole.
+  late final AnimationController _cells = AnimationController(vsync: this);
+  late final _Cells? _cascade = switch (_layout.cascade) {
+    _? => _Cells(_cells, delay: _layout.delay, layout: _layout),
+    null => null,
+  };
+
+  // Whether the cells come in one by one now: on the way out they do not.
+  bool _cascades = false;
+
   // 1 while it shows, 0 gone with the menu.
   late final AnimationController _shown = AnimationController(
     vsync: this,
@@ -212,6 +224,7 @@ class _ReactionPickerState extends State<ReactionPicker>
     _$guard?.cancel();
     unawaited(_$events.cancel());
     _open.dispose();
+    _cells.dispose();
     _shown.dispose();
     _page.dispose();
     _search?.dispose();
@@ -254,6 +267,16 @@ class _ReactionPickerState extends State<ReactionPicker>
   }
 
   Future<void> _enter() async {
+    if (_cascade case final cascade?) {
+      _cascades = true;
+      if (_still) {
+        _cells.value = 1;
+      } else {
+        _cells
+          ..duration = cascade.length
+          ..forward().ignore();
+      }
+    }
     final done = await _play(
       to: 1,
       delay: _layout.delay,
@@ -285,8 +308,10 @@ class _ReactionPickerState extends State<ReactionPicker>
         .obtain(_page.host.pageId, CatalogPageController.new)
         .catalog
         .jumpTo(0);
+    _cells.value = 1;
     setState(() {
       _moving = true;
+      _cascades = false;
       _from = widget.session.origin.atRest;
     });
     final done = await _play(
@@ -374,6 +399,7 @@ class _ReactionPickerState extends State<ReactionPicker>
       chosen: widget.chosen,
       away: away,
       resultOf: widget.resultOf,
+      tabScale: _cascade?.tabs,
     );
   }
 
@@ -393,8 +419,18 @@ class _ReactionPickerState extends State<ReactionPicker>
       packs: _tabs,
       direction: direction,
     );
-    final width = _layout.rectIn(roomOver(0)).width;
+    ReactionPickerPath pathTo(Rect? open) => ReactionPickerPath(
+      layout: _layout,
+      room: roomOver(0),
+      from: _from,
+      reactions: widget.reactions,
+      chosen: widget.chosen,
+      open: open,
+    );
+    final rest = pathTo(null);
+    final width = rest.open.width;
     _pictureSide = _layout.pictureSideIn(width);
+    _cascade?.goes(rest);
     final page = PanelArrangementScope(
       arrangement: switch (widget.session.presentation) {
         ChatMessageMenuPresentation.sheet => PanelArrangement.touch,
@@ -411,6 +447,7 @@ class _ReactionPickerState extends State<ReactionPicker>
             searchSource: _search,
             assets: widget.assets,
             searchDebounce: _layout.searchDelay,
+            leafScale: _cascade,
             policy: _policyFor(width, words),
             padding: roomOver(0).flat
                 ? EdgeInsets.symmetric(vertical: _layout.flatPadding)
@@ -422,12 +459,20 @@ class _ReactionPickerState extends State<ReactionPicker>
         ),
       ),
     );
-    Widget at(Rect open, Widget? page) => AnimatedBuilder(
-      animation: Listenable.merge([_open, _shown]),
-      child: page,
-      builder: (context, page) =>
-          _picker(context, open, roomOver(0), _progress, page!),
-    );
+    Widget at(Rect open, Widget? page) {
+      final path = pathTo(open);
+      return AnimatedBuilder(
+        animation: Listenable.merge([_open, _shown]),
+        child: page,
+        builder: (context, page) => _picker(
+          context,
+          open,
+          path.at(_progress, cascades: _cascades),
+          page!,
+        ),
+      );
+    }
+
     return ChromeTextRoot(
       child: Semantics(
         container: true,
@@ -456,22 +501,15 @@ class _ReactionPickerState extends State<ReactionPicker>
     );
   }
 
+  // Draws what [frame] says.
   Widget _picker(
     BuildContext context,
     Rect open,
-    ReactionPickerRoom room,
-    double p,
+    ReactionPickerFrame frame,
     Widget page,
   ) {
-    final strip = _from.strip;
-    final now = Rect.lerp(strip, open, p)!;
-    final slots = _from.slots;
-    final gone = (1 - p).clamp(0.0, 1.0);
-    // What is in the picker comes from where the strip had it.
-    final start = switch (slots.values.firstOrNull) {
-      final first? => first.center - _layout.cellAt(0, open, room).center,
-      null => Offset.zero,
-    };
+    final now = frame.surface;
+    final pivot = frame.pagePivot - open.topLeft;
     return Stack(
       children: [
         Positioned.fromRect(
@@ -479,7 +517,7 @@ class _ReactionPickerState extends State<ReactionPicker>
           child: _Surface(
             presentation: widget.session.presentation,
             opacity: _shown.value,
-            radius: lerpDouble(strip.height / 2, _layout.radiusOf(room), p)!,
+            radius: frame.radius,
             // Laid out as it is when open: only what shows of it grows.
             child: OverflowBox(
               alignment: Alignment.topLeft,
@@ -487,9 +525,16 @@ class _ReactionPickerState extends State<ReactionPicker>
               maxWidth: open.width,
               minHeight: open.height,
               maxHeight: open.height,
-              child: Transform.translate(
-                offset: open.topLeft - now.topLeft + start * (1 - p),
-                child: Opacity(opacity: p.clamp(0.0, 1.0), child: page),
+              child: Transform(
+                transform:
+                    Matrix4.translationValues(
+                        open.left - now.left + frame.pageOffset.dx + pivot.dx,
+                        open.top - now.top + frame.pageOffset.dy + pivot.dy,
+                        0,
+                      )
+                      ..scaleByDouble(frame.pageScale, frame.pageScale, 1, 1)
+                      ..translateByDouble(-pivot.dx, -pivot.dy, 0, 1),
+                child: Opacity(opacity: frame.pageAlpha, child: page),
               ),
             ),
           ),
@@ -500,32 +545,42 @@ class _ReactionPickerState extends State<ReactionPicker>
               child: ExcludeSemantics(
                 child: Opacity(
                   opacity: _shown.value,
-                  child: Stack(
-                    children: [
-                      for (final MapEntry(key: reaction, value: slot)
-                          in slots.entries)
-                        ?_travelling(context, reaction, slot, open, room, p),
-                      if (_from.control case (
-                        :final slot,
-                        :final picture,
-                      ) when gone > 0)
-                        Positioned.fromRect(
-                          // It keeps to the end of what grows.
-                          rect: slot.shift(
-                            Offset(switch (room.direction) {
-                              TextDirection.ltr => now.right - strip.right,
-                              TextDirection.rtl => now.left - strip.left,
-                            }, 0),
-                          ),
-                          child: Opacity(
-                            opacity: gone,
-                            child: Transform.scale(
-                              scale: gone,
-                              child: Builder(builder: picture),
+                  child: ClipRect(
+                    clipper: _Under(frame.picturesTop),
+                    child: Stack(
+                      children: [
+                        for (final MapEntry(key: reaction, value: picture)
+                            in frame.pictures.entries)
+                          if (picture.alpha > 0)
+                            _Travelling(
+                              key: ValueKey(reaction),
+                              picture: picture,
+                              child: ReactionStripPicture(
+                                reaction: reaction,
+                                set: widget.set,
+                                // The cell's own size: the two are one piece
+                                // of content, which goes on where it is as
+                                // the cell takes over.
+                                extent: _pictureSide,
+                                loops: true,
+                              ),
+                            ),
+                        if ((frame.control, _from.control) case (
+                          (:final rect, :final scale, :final alpha),
+                          (slot: _, :final picture),
+                        ) when alpha > 0)
+                          Positioned.fromRect(
+                            rect: rect,
+                            child: Opacity(
+                              opacity: alpha,
+                              child: Transform.scale(
+                                scale: scale,
+                                child: Builder(builder: picture),
+                              ),
                             ),
                           ),
-                        ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -534,76 +589,98 @@ class _ReactionPickerState extends State<ReactionPicker>
       ],
     );
   }
+}
 
-  // The picture of [reaction] on its way from [slot] to its cell; one with no
-  // cell in sight goes where it is.
-  Widget? _travelling(
-    BuildContext context,
-    Reaction reaction,
-    Rect slot,
-    Rect open,
-    ReactionPickerRoom room,
-    double p,
-  ) {
-    final index = widget.reactions.indexOf(reaction);
-    final from = _layout.strip.pictureIn(slot);
-    final chosen = widget.chosen.contains(reaction);
-    final cell = index < 0 ? null : _layout.cellAt(index, open, room);
-    final lands = cell != null && open.contains(cell.center);
-    final to = lands ? _layout.pictureAt(index, open, room) : from;
-    final scale = chosen
-        ? lerpDouble(_layout.strip.chosenScale, CatalogLeafMark.chosenScale, p)!
-        : 1.0;
-    final picture = Center(
-      child: Transform.scale(
-        scale: scale * lerpDouble(from.width, to.width, p)! / _pictureSide,
-        child: ReactionStripPicture(
-          reaction: reaction,
-          set: widget.set,
-          // The cell's own size: the two are one piece of content, which
-          // goes on where it is as the cell takes over.
-          extent: _pictureSide,
-          loops: true,
-        ),
-      ),
-    );
-    if (!lands) {
-      final gone = (1 - p).clamp(0.0, 1.0);
-      return gone == 0
-          ? null
-          : Positioned.fromRect(
-              rect: slot,
-              child: Opacity(opacity: gone, child: picture),
-            );
-    }
-    final disc = Rect.fromCenter(
-      center: slot.center,
-      width: slot.width - 2,
-      height: slot.width - 2,
-    );
-    final box = Rect.lerp(disc, cell.deflate(1), p)!;
+/// How large the picker's cells and its packs' tabs are as it opens: the
+/// [ReactionPickerCascade] on a clock.
+///
+/// The clock runs from the press; the opening starts [delay] after it.
+class _Cells extends Animation<double>
+    with AnimationWithParentMixin<double>
+    implements CatalogLeafScale {
+  _Cells(this.parent, {required this.delay, required this.layout});
+
+  @override
+  final AnimationController parent;
+  final Duration delay;
+  final ReactionPickerLayout layout;
+
+  ReactionPickerCascade? _cascade;
+  Rect _strip = Rect.zero;
+
+  /// The tabs' size: they are one row, in the middle of theirs.
+  Animation<double> get tabs => this;
+
+  /// How long the clock runs.
+  Duration get length =>
+      delay + layout.open + (layout.cascade ?? Duration.zero);
+
+  /// Takes the way the picker opens on.
+  void goes(ReactionPickerPath path) {
+    if (parent.isCompleted) return;
+    if (_cascade?.path.open == path.open && _strip == path.from.strip) return;
+    _strip = path.from.strip;
+    _cascade = ReactionPickerCascade(path);
+  }
+
+  double _at(double Function(Rect open) middle) => switch (_cascade) {
+    _ when parent.isCompleted => 1,
+    final cascade? => cascade.scaleAt(
+      middle(cascade.path.open),
+      length * parent.value - delay,
+    ),
+    null => 0,
+  };
+
+  @override
+  double get value => _at((open) => open.top + layout.tabsExtent / 2);
+
+  @override
+  double scaleAt(Rect cell) => _at((open) => open.top + cell.center.dy);
+}
+
+/// Everything under [top].
+class _Under extends CustomClipper<Rect> {
+  const _Under(this.top);
+
+  final double top;
+
+  @override
+  Rect getClip(Size size) => Rect.fromLTRB(0, top, size.width, size.height);
+
+  @override
+  bool shouldReclip(_Under oldClipper) => oldClipper.top != top;
+}
+
+/// A picture of the strip where a frame has it, over its mark.
+class _Travelling extends StatelessWidget {
+  const _Travelling({required this.picture, required this.child, super.key});
+
+  final ReactionPickerPicture picture;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    final (:rect, :alpha, :mark, :markRadius) = picture;
+    final box = mark ?? rect;
     return Positioned.fromRect(
-      key: ValueKey(reaction),
       rect: box,
-      child: DecoratedBox(
-        decoration: BoxDecoration(
-          color: chosen
-              ? ChromeCatalogTheme.pressInkOf(
-                  ChromeThemeScope.paletteOf(context),
-                )
-              : null,
-          borderRadius: BorderRadius.circular(
-            lerpDouble(
-              disc.width / 2,
-              _layout.markRadius,
-              p,
-            )!.clamp(0, double.infinity),
+      child: Opacity(
+        opacity: alpha,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: switch (mark) {
+              _? => ChromeCatalogTheme.pressInkOf(
+                ChromeThemeScope.paletteOf(context),
+              ),
+              null => null,
+            },
+            borderRadius: BorderRadius.circular(markRadius),
           ),
-        ),
-        child: OverflowBox(
-          maxWidth: double.infinity,
-          maxHeight: double.infinity,
-          child: picture,
+          child: Padding(
+            padding: EdgeInsets.all(math.max(0, (box.width - rect.width) / 2)),
+            child: FittedBox(child: child),
+          ),
         ),
       ),
     );

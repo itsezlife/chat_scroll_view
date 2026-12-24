@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatMessageMenuPresentation, ChatMessageMenuStripLayout;
+import 'package:chrome_foundation/chrome_foundation.dart' show OvershootCurve;
 import 'package:flutter/widgets.dart';
 import 'package:panel_shell/panel_shell.dart' show PanelSearchFieldMetrics;
 
@@ -56,11 +57,12 @@ final class ReactionPickerRoom {
 /// | size | 300 square, a flat grid as its rows up to 8 | the strip's width, up to 640 high with packs and 278 without |
 /// | columns | 8 | as the strip's width takes |
 /// | cell | square, 36.25 | 32 high |
-/// | picture | the cell less 1 around | the strip's, 26 |
+/// | picture | the cell less 2.75 around | the strip's, 26 |
 /// | tabs of the packs | 36, 5 in | 36 |
-/// | search field | a row of 52, its pill 8 in on every side | the panels' |
+/// | search field | a row of 52, its pill 8 in and 11 down | the panels' |
 /// | titles | in the middle, 14 | at the start, the panels' 15 |
-/// | opens | 50 ms after the press, 350 ms | 40 ms after, 300 ms |
+/// | opens | 50 ms after the press, 450 ms, past its size and back | 40 ms after, 300 ms |
+/// | cells | row by row as the surface reaches them, 350 ms each | with the page, which fades in |
 /// | closes into the strip | 350 ms, 30 ms after | none: it goes with the menu |
 /// | corners | to 8 | to 8 with packs, else the strip's |
 ///
@@ -81,6 +83,7 @@ sealed class ReactionPickerLayout {
     required this.tabsExtent,
     required this.tabsInset,
     required this.tabRadius,
+    required this.coverSize,
     required this.field,
     required this.headerExtent,
     required this.headersCentered,
@@ -89,6 +92,8 @@ sealed class ReactionPickerLayout {
     required this.delay,
     required this.open,
     required this.openCurve,
+    required this.cascade,
+    required this.cascadeCurve,
     required this.closeDelay,
     required this.close,
     required this.closeCurve,
@@ -135,6 +140,9 @@ sealed class ReactionPickerLayout {
   /// The corners of the active tab's pill, or null for round ends.
   final double? tabRadius;
 
+  /// The side of a pack's cover in its tab.
+  final double coverSize;
+
   /// The measures of the search field.
   final PanelSearchFieldMetrics field;
 
@@ -158,6 +166,13 @@ sealed class ReactionPickerLayout {
 
   /// The curve it opens on.
   final Curve openCurve;
+
+  /// How long a row of cells takes to come in once the surface reaches it as
+  /// the picker opens; null for a page that fades in as a whole.
+  final Duration? cascade;
+
+  /// The curve a row comes in on.
+  final Curve cascadeCurve;
 
   /// How long it waits before it closes into the strip.
   final Duration closeDelay;
@@ -237,24 +252,27 @@ final class ReactionPickerLayout$Mobile extends ReactionPickerLayout {
   const ReactionPickerLayout$Mobile({
     super.strip = ChatMessageMenuStripLayout.sheet,
     super.sidePadding = 5,
-    super.gridTop = 2,
+    super.gridTop = 3.5,
     super.bottomPadding = 38,
     super.flatPadding = 4,
     super.tabsExtent = 36,
     super.tabsInset = 5,
     super.tabRadius = 8,
+    super.coverSize = 20,
     super.field = const PanelSearchFieldMetrics(
       height: 52,
       pillMargin: 8,
-      pillMarginTop: 8,
+      pillMarginTop: 11,
     ),
     super.headerExtent = 30,
     super.headersCentered = true,
     super.headerFontSize = 14,
     super.markRadius = 4,
     super.delay = const Duration(milliseconds: 50),
-    super.open = const Duration(milliseconds: 350),
-    super.openCurve = Curves.ease,
+    super.open = const Duration(milliseconds: 450),
+    super.openCurve = const OvershootCurve(0.5),
+    super.cascade = const Duration(milliseconds: 350),
+    super.cascadeCurve = const OvershootCurve(1),
     super.closeDelay = const Duration(milliseconds: 30),
     super.close = const Duration(milliseconds: 350),
     super.closeCurve = Curves.ease,
@@ -264,8 +282,8 @@ final class ReactionPickerLayout$Mobile extends ReactionPickerLayout {
     this.columns = 8,
     this.extent = 300,
     this.radius = 8,
-    this.pictureInset = 1,
-    this.beforeStrip = 14,
+    this.pictureInset = 2.75,
+    this.beforeStrip = -2,
     this.topMargin = 32,
     this.bottomMargin = 16,
     this.mostFlatRows = 8,
@@ -283,7 +301,8 @@ final class ReactionPickerLayout$Mobile extends ReactionPickerLayout {
   /// The room around a picture in its cell.
   final double pictureInset;
 
-  /// How far before the strip's start the picker starts.
+  /// How far before the strip's start the picker starts; after it when
+  /// negative.
   final double beforeStrip;
 
   /// The room over it, at least.
@@ -351,6 +370,7 @@ final class ReactionPickerLayout$Desktop extends ReactionPickerLayout {
     super.tabsExtent = 36,
     super.tabsInset = 5,
     super.tabRadius,
+    super.coverSize = 24,
     super.field = const PanelSearchFieldMetrics(),
     super.headerExtent = 30,
     super.headersCentered = false,
@@ -359,6 +379,8 @@ final class ReactionPickerLayout$Desktop extends ReactionPickerLayout {
     super.delay = const Duration(milliseconds: 40),
     super.open = const Duration(milliseconds: 300),
     super.openCurve = Curves.easeOutCirc,
+    super.cascade,
+    super.cascadeCurve = Curves.linear,
     super.closeDelay = const Duration(milliseconds: 30),
     super.close = const Duration(milliseconds: 350),
     super.closeCurve = Curves.ease,

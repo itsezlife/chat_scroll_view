@@ -3,6 +3,7 @@ import 'package:chat_ui/src/reactions/reaction_picture.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:panel_catalog/panel_catalog.dart';
 import 'package:panel_pages/panel_pages.dart';
@@ -23,6 +24,7 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
     this.chosen = const {},
     this.away = const {},
     this.resultOf,
+    this.tabScale,
   });
 
   /// What the reactions are drawn with.
@@ -56,6 +58,10 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
   /// What choosing a reaction would do; one it denies is locked. Null locks
   /// none.
   final ReactionTapResult Function(Reaction reaction)? resultOf;
+
+  /// How large the tabs' pictures are as the picker comes in; null for their
+  /// own size.
+  final ValueListenable<double>? tabScale;
 
   /// Why [reaction] may not be chosen; null when it may.
   ReactionDenial? denialOf(Reaction reaction) => switch (resultOf?.call(
@@ -160,6 +166,8 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
             layout: EmojiStripLayout.grouped,
             inset: layout.tabsInset,
             pillRadius: layout.tabRadius,
+            coverSize: layout.coverSize,
+            tabScale: tabScale,
           ),
         )
       : null;
