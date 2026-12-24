@@ -7,6 +7,7 @@ import 'package:chat_wallpaper/src/motion/freeform_keyframes.dart';
 import 'package:chat_wallpaper/src/render/freeform_gradient.dart';
 import 'package:chat_wallpaper/src/render/wallpaper_pattern_image.dart';
 import 'package:chat_wallpaper/src/widget/chat_wallpaper_patterns.dart';
+import 'package:chat_wallpaper/src/widget/chat_wallpaper_pictures.dart';
 import 'package:chat_wallpaper/src/widget/patterned_fill.dart';
 import 'package:flutter/widgets.dart';
 
@@ -80,6 +81,16 @@ import 'package:flutter/widgets.dart';
 /// [patternFadeDuration], or appears at once while
 /// [MediaQuery.disableAnimationsOf] is set.
 ///
+/// ## Pictures
+///
+/// A [ChatWallpaper$Picture] paints its image from the nearest
+/// [ChatWallpaperPictures] cover-fit and centred over its colour. Until the
+/// image is there, and for good when none is listed for the id or it cannot be
+/// read, the colour paints alone. An image that lands after the view mounted
+/// fades in over [patternFadeDuration], or appears at once while
+/// [MediaQuery.disableAnimationsOf] is set; one a `ChatWallpaperWarmUp` holds
+/// is there on the first frame.
+///
 /// ## Changes
 ///
 /// A [wallpaper] that differs by value crossfades from the old fill to the new
@@ -100,8 +111,8 @@ class ChatWallpaperView extends StatelessWidget {
   /// pair it with [crossfadeDuration] to stay on the same timeline.
   static const Curve crossfadeCurve = Curves.linear;
 
-  /// Length of the fade-in of a pattern whose raster lands after the view
-  /// mounted.
+  /// Length of the fade-in of a pattern or a picture whose image lands after
+  /// the view mounted.
   static const Duration patternFadeDuration = Duration(milliseconds: 250);
 
   /// Wallpaper to paint.
@@ -129,6 +140,10 @@ class ChatWallpaperView extends StatelessWidget {
           fill: fill,
           motion: motion,
           child: _fill(fill),
+        ),
+        final ChatWallpaper$Picture picture => _PictureFill(
+          key: ValueKey(picture),
+          wallpaper: picture,
         ),
       },
     ),
@@ -165,6 +180,40 @@ class ChatWallpaperView extends StatelessWidget {
   /// [ColoredBox] would collapse to nothing.
   static Widget _expand(Widget? current, List<Widget> previous) =>
       Stack(fit: StackFit.expand, children: [...previous, ?current]);
+}
+
+/// A picture over its average colour.
+class _PictureFill extends StatelessWidget {
+  const _PictureFill({required this.wallpaper, super.key});
+
+  final ChatWallpaper$Picture wallpaper;
+
+  @override
+  Widget build(BuildContext context) {
+    final picture = ChatWallpaperPictures.pictureOf(context, wallpaper.id);
+    final fade = MediaQuery.maybeDisableAnimationsOf(context) ?? false
+        ? Duration.zero
+        : ChatWallpaperView.patternFadeDuration;
+    return ColoredBox(
+      color: wallpaper.averageColor,
+      child: picture == null
+          ? null
+          : Image(
+              image: picture,
+              fit: BoxFit.cover,
+              gaplessPlayback: true,
+              excludeFromSemantics: true,
+              frameBuilder: (context, child, frame, isThere) => isThere
+                  ? child
+                  : AnimatedOpacity(
+                      opacity: frame == null ? 0 : 1,
+                      duration: fade,
+                      child: child,
+                    ),
+              errorBuilder: (_, _, _) => const SizedBox.expand(),
+            ),
+    );
+  }
 }
 
 /// Freeform fill that owns its rasterized image.

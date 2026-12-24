@@ -117,7 +117,8 @@ final class WallpaperPattern {
 ///
 /// Kinds form two levels: [ChatWallpaper$ColorFill] groups the plain fills
 /// (solid, linear, freeform), and [ChatWallpaper$Patterned] draws a
-/// [WallpaperPattern] over exactly one of them.
+/// [WallpaperPattern] over exactly one of them. [ChatWallpaper$Picture] is a
+/// picture of the user's own, with no pattern over it.
 @immutable
 sealed class ChatWallpaper {
   const ChatWallpaper();
@@ -147,6 +148,10 @@ sealed class ChatWallpaper {
     WallpaperPattern pattern,
   ) = ChatWallpaper$Patterned;
 
+  /// The picture [id] names, whose colours average to [color].
+  const factory ChatWallpaper.picture(String id, Color color) =
+      ChatWallpaper$Picture;
+
   /// Brightness ([HSVColor.value]) of [averageColor] under which the
   /// wallpaper counts as dark.
   static const double darkValueThreshold = 0.3;
@@ -173,11 +178,13 @@ sealed class ChatWallpaper {
       WallpaperServiceTone.fromColor(averageColor);
 
   /// The freeform fill under any pattern, or `null` for solid and linear
-  /// fills: the only fill with colour points to move and a gradient to lend
+  /// fills and for a picture: the only fill with colour points to move and a gradient to lend
   /// service chrome.
   ChatWallpaper$Freeform? get freeformFill => switch (this) {
     final ChatWallpaper$Freeform freeform => freeform,
-    ChatWallpaper$Solid() || ChatWallpaper$Linear() => null,
+    ChatWallpaper$Solid() ||
+    ChatWallpaper$Linear() ||
+    ChatWallpaper$Picture() => null,
     ChatWallpaper$Patterned(:final fill) => fill.freeformFill,
   };
 
@@ -196,7 +203,7 @@ sealed class ChatWallpaper {
       pattern: WallpaperPattern(blend: WallpaperPatternBlend.mask),
     ) =>
       const ChatWallpaper.solid(Color(0xFF000000)),
-    ChatWallpaper$ColorFill() => this,
+    ChatWallpaper$ColorFill() || ChatWallpaper$Picture() => this,
   };
 
   static Color _opaque(Color color) => Color(color.toARGB32() | 0xFF000000);
@@ -332,4 +339,34 @@ final class ChatWallpaper$Patterned extends ChatWallpaper {
 
   @override
   int get hashCode => Object.hash(fill, pattern);
+}
+
+/// See [ChatWallpaper.picture].
+///
+/// The picture itself is resolved at paint time, so a value never holds image
+/// data. [color] stands for it wherever a wallpaper is asked for its colours
+/// ([colors], [averageColor], [isDark], [serviceTone]), and is painted until
+/// the picture is there.
+final class ChatWallpaper$Picture extends ChatWallpaper {
+  /// Creates the wallpaper of the picture [id].
+  const ChatWallpaper$Picture(this.id, this.color);
+
+  /// Identity of the picture: letters, digits, `.`, `_` and `-`. One id names
+  /// one picture for good, since it is persisted and compared: another
+  /// picture takes another id.
+  final String id;
+
+  /// The average colour of the picture.
+  final Color color;
+
+  @override
+  List<Color> get colors => [color];
+
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      other is ChatWallpaper$Picture && other.id == id && other.color == color;
+
+  @override
+  int get hashCode => Object.hash(id, color);
 }

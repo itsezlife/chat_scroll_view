@@ -359,7 +359,7 @@ _Avoid_: Extended text, a stock text field fallback, a second editable beside it
 ### Wallpaper
 
 **Chat wallpaper**:
-What a chat draws behind its messages: a value of one fill kind (solid, linear, freeform) with an optional pattern over it. Equal values paint equal pixels.
+What a chat draws behind its messages: a value of one fill kind (solid, linear, freeform) with an optional pattern over it, or a wallpaper picture. Equal values paint equal pixels.
 _Avoid_: Background image, chat theme
 
 **Freeform fill**:
@@ -369,6 +369,10 @@ _Avoid_: Mesh gradient, animated gradient
 **Wallpaper pattern**:
 Monochrome artwork named by slug, drawn over a fill with soft light or as a mask onto black. Rasterized once per display and scaled to the window when drawn ([ADR 040](../adr/040-chat-wallpaper.md)).
 _Avoid_: Wallpaper image, overlay
+
+**Wallpaper picture**:
+The user's own picture behind a chat, named by id and drawn cover-fit over its average colour, which stands for it wherever the wallpaper's colours are asked for ([ADR 040](../adr/040-chat-wallpaper.md)). The host has the image.
+_Avoid_: Photo background, custom wallpaper
 
 **Service fill**:
 Service chrome (day headers, system pills) filled with the part of the freeform gradient behind it, shaded, so it moves with the wallpaper.
