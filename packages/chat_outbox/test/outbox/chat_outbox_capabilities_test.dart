@@ -416,6 +416,25 @@ void main() {
     });
   });
 
+  test('an edit may bring an item within the limits, slow mode or not', () {
+    capabilities.set(
+      ChatCapabilities(
+        limits: const ChatLimits(fileSize: 100),
+        slowMode: SlowMode.active(
+          interval: const Duration(seconds: 30),
+          nextSendAt: DateTime.now().add(const Duration(minutes: 1)),
+        ),
+      ),
+    );
+
+    bool accepts(int size) =>
+        outbox.acceptsEditItem(const ChatId('c1'), photo('a', byteSize: size));
+    expect(accepts(100), isTrue);
+    expect(feedback.denials, isEmpty);
+    expect(accepts(101), isFalse);
+    expect(feedback.denials.single.action, CapabilityAction.sendPhoto);
+  });
+
   test('a refusal reports refusedBeforeJob and capabilities denied '
       'with consumer outbox, and no job events', () {
     final diagnostics = RecordingDiagnostics.install();

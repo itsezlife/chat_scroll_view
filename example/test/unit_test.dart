@@ -185,6 +185,8 @@ import 'features/chat/outbox/demo_held_answer_test.dart'
     as outbox_demo_held_answer_test;
 import 'features/chat/outbox/demo_local_id_store_test.dart'
     as outbox_demo_local_id_store_test;
+import 'features/chat/outbox/demo_media_edits_test.dart'
+    as outbox_demo_media_edits_test;
 import 'features/chat/outbox/demo_outbox_eviction_test.dart'
     as outbox_demo_outbox_eviction_test;
 import 'features/chat/outbox/demo_outbox_test.dart' as outbox_demo_outbox_test;
@@ -196,6 +198,8 @@ import 'features/chat/outbox/demo_outgoing_time_test.dart'
     as outbox_demo_outgoing_time_test;
 import 'features/chat/outbox/demo_pending_edits_test.dart'
     as outbox_demo_pending_edits_test;
+import 'features/chat/outbox/demo_sent_files_test.dart'
+    as outbox_demo_sent_files_test;
 import 'features/chat/outbox/demo_server_script_sheet_test.dart'
     as outbox_demo_server_script_sheet_test;
 import 'features/chat/outbox/demo_status_motion_test.dart'
@@ -670,6 +674,14 @@ void main() {
   group(
     'features/chat/outbox/demo_action_log_test.dart',
     outbox_demo_action_log_test.main,
+  );
+  group(
+    'features/chat/outbox/demo_media_edits_test.dart',
+    outbox_demo_media_edits_test.main,
+  );
+  group(
+    'features/chat/outbox/demo_sent_files_test.dart',
+    outbox_demo_sent_files_test.main,
   );
   group(
     'features/chat/outbox/demo_pending_edits_test.dart',

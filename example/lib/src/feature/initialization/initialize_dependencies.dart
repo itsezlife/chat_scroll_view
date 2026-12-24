@@ -620,6 +620,7 @@ _dependencySteps = <String, _InitializationStep>{
         media: outbox.media,
       ).files,
     );
+    outbox.onEditFilesLetGo = (files) => unawaited(edits.files.letGo(files));
     unawaited(
       context.start(
         "the edits' sweep",

@@ -133,7 +133,10 @@ abstract final class OutboxSetup {
     // The file each item goes out as, learnt from its job and kept past
     // it: what a save of one's own item reads, not the original it was
     // picked as.
-    final sentFiles = DemoSentFiles(storage);
+    final sentFiles = DemoSentFiles(
+      storage,
+      workDirectory: ChatAttach.workDirectory,
+    );
     outgoingMedia.sentFileOf = sentFiles.whenSent;
     final following = sentFiles.follow(
       outboxTransfers.watchJobs(const PublishJobFilter()),
@@ -160,6 +163,7 @@ abstract final class OutboxSetup {
       localIds: DemoLocalIdStore(storage),
       network: network,
       networkCut: networkCut,
+      onMediaLetGo: (keys) => unawaited(sentFiles.letGo(keys)),
       // A stand-in engine (a test's fake) answers edits at once; the app
       // takes its time, so an edit's clock shows.
       editLatency: transfers == null

@@ -633,6 +633,24 @@ final class ChatOutbox<M> {
     );
   }
 
+  /// Whether an edit of a message of [chatId] may bring [item], sent in
+  /// [form]: a refusal by the chat's limits (an item over the file size)
+  /// is reported and heard by `onDenied`, as a send's is. Slow mode does not
+  /// count edits. The host asks it before `ChatEdits.edit`, which asks
+  /// nothing.
+  bool acceptsEditItem(
+    ChatId chatId,
+    AttachItem item, {
+    SendForm form = SendForm.media,
+  }) {
+    final capabilities = _capabilitiesOf?.call(chatId)?.value;
+    if (capabilities == null) return true;
+    final refusal = SendCheck.ofEdit(item, form, capabilities);
+    if (refusal == null) return true;
+    _refuse(chatId, refusal, ChatCorrelation(chatId: chatId));
+    return false;
+  }
+
   /// Refuses a send, or a [retry] of a failed message, for [refusal]:
   /// reported, and the host's `onDenied` hears of it.
   void _refuse(
@@ -1353,12 +1371,14 @@ final class ChatOutbox<M> {
   /// [codec] turns the host's edit model [E] into bytes, and [fold] applies
   /// an edit to a message model, for an edit of a message the server has
   /// not heard of yet ([rewrite]). [onSettled] hears how each pending edit
-  /// ended. Call once per host; register the host's edit sender on the
-  /// answer.
+  /// ended, and [onLetGo] which version of a message nothing needs any more,
+  /// so the host lets go of its files. Call once per host; register the
+  /// host's edit sender on the answer.
   ChatEdits<E> edits<E>({
     required OutgoingPayloadCodec<E> codec,
     required M Function(M payload, E edit) fold,
     required void Function(EditSettlement<E> settlement) onSettled,
+    void Function(EditLetGo<E> letGo)? onLetGo,
     EditId Function()? editIds,
   }) {
     _checkNotDisposed();
@@ -1366,6 +1386,7 @@ final class ChatOutbox<M> {
       transfers: _transfers,
       codec: codec,
       onSettled: onSettled,
+      onLetGo: onLetGo,
       editIds: editIds,
       rewrite: (chatId, clientMessageId, edit) =>
           rewrite(chatId, clientMessageId, (payload) => fold(payload, edit)),
