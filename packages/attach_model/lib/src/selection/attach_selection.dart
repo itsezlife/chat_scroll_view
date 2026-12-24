@@ -1,3 +1,4 @@
+import 'package:attach_model/src/draft/attach_draft.dart';
 import 'package:attach_model/src/item/attach_item.dart';
 import 'package:attach_model/src/item/attach_limits.dart';
 import 'package:attach_model/src/policy/attach_policy.dart';
@@ -444,6 +445,28 @@ final class AttachSelection with ChangeNotifier {
       ..addAll(snapshot.items.where((item) => seen.add(item.id)));
     _dropDeselected();
     notifyListeners();
+  }
+
+  /// What there is to keep of the selection until it is sent: the items
+  /// with their own captions, and the shared one.
+  AttachDraft get draft => AttachDraft(items: itemsToSend, caption: caption);
+
+  /// Replaces the selection and every caption with [draft]'s. The cap and
+  /// gates are not applied, as in [restore]. Signals [changes] and
+  /// [captionChanges] once each.
+  void restoreDraft(AttachDraft draft) {
+    _$items
+      ..clear()
+      ..addAll([
+        for (final item in draft.items)
+          item.caption == null ? item : item.copyWith(clearCaption: true),
+      ]);
+    _$captions
+      ..clear()
+      ..addAll({for (final item in draft.items) item.id: ?item.caption});
+    _$caption = draft.caption;
+    notifyListeners();
+    _$captionChanges.notifyListeners();
   }
 
   // --- Machinery ---

@@ -162,4 +162,45 @@ void main() {
     expect(items, 0);
     expect(captions, 2);
   });
+
+  group('a draft of the selection', () {
+    for (final policy in const [
+      AttachPolicy.android(),
+      AttachPolicy.ios(),
+      AttachPolicy.desktop(),
+      AttachPolicy.web(),
+    ]) {
+      test('restores the items and every caption (${policy.runtimeType})', () {
+        final s = of(policy, [a, b, c]);
+        s
+          ..setCaptionOf(b, _t('bee'))
+          ..caption = _t('shared');
+        final reopened = of(policy, [c])..restoreDraft(s.draft);
+
+        expect(reopened.items, s.items);
+        expect(reopened.caption, s.caption);
+        for (final item in [a, b, c]) {
+          expect(reopened.captionOf(item.id), s.captionOf(item.id));
+          expect(reopened.ownCaptionOf(item.id), s.ownCaptionOf(item.id));
+        }
+        expect(reopened.draft, s.draft);
+      });
+    }
+
+    test('signals the items and the captions once each', () {
+      final from = of(const AttachPolicy.android(), [a, b])
+        ..setCaptionOf(b, _t('bee'));
+      final s = of(const AttachPolicy.android());
+      var items = 0, captions = 0;
+      s.changes.addListener(() => items++);
+      s.captionChanges.addListener(() => captions++);
+      s.restoreDraft(from.draft);
+      expect((items, captions), (1, 1));
+    });
+
+    test('names an item once, the first of two', () {
+      final twice = AttachDraft(items: [a, b, a.copyWith(spoiler: true)]);
+      expect(twice.items, [a, b]);
+    });
+  });
 }

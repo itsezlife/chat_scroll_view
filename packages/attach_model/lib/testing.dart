@@ -7,3 +7,5 @@ library;
 
 export 'src/testing/attach_items.dart';
 export 'src/testing/attach_policy_contract.dart';
+export 'src/testing/edit_files_contract.dart';
+export 'src/testing/fake_edit_files.dart';
