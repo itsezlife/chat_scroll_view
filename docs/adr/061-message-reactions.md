@@ -287,7 +287,8 @@ own look. `RCL` is `ReactionsContainerLayout.java`, `CEW`
 | Keyboard | moves the picker, 16 over it, and changes no size (`CEW:333-351`) |
 
 - Every number is a default of `ReactionPickerLayout` or
-  `ChatMessageMenuStripLayout`; a host passes its own.
+  `ChatMessageMenuStripLayout`; a host's own are in its `ReactionStyle`, the
+  strip's with its picker's.
 - **One picture.** A cell of the set draws the set's `idle` content (else
   `appear`, else `still`), in every section and in a search, and so does the
   strip's picture on its way. At rest both read the `still` role.
