@@ -31,11 +31,14 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// | any | [put], one queued (no call out) | latest wins ([ActionPut.replaced]): the queued one never goes out, its base stays |
 /// | any | [put], one in its server call | queued behind it ([ActionPut.behind]); once that one is applied it is the new one's base |
 /// | read mark | [put] not above the pending one | [ActionPut.ignored] |
+/// | read reactions | [put], one queued | [ActionPut.replaced]: one call with the messages of both |
+/// | read reactions | [put] naming no message the pending one lacks | [ActionPut.ignored] |
+/// | read all reactions | [put] while read reactions of the chat are queued | those are `ActionSettlement.dropped` |
 /// | delete | [put] while other actions on its message are queued | those are `ActionSettlement.dropped` |
 /// | delete chat | [put] while other chat-level actions of the chat are queued | those are `ActionSettlement.dropped` |
 /// | any | the server applies it | `ActionSettlement.applied` |
 /// | any | no network, a timeout, a 5xx, a rate limit | still pending; sent again with the same key once online, or after the backoff |
-/// | delete, read mark, chat state, the chat list's commands | the server refuses it | `ActionSettlement.rejected`, no revert: dropped silently |
+/// | delete, read mark, reactions read, chat state, the chat list's commands | the server refuses it | `ActionSettlement.rejected`, no revert: dropped silently |
 /// | reaction | the server refuses it | `ActionSettlement.rejected` with revert: back to its base |
 /// | any | a restart | [pendingFor] reads it back and it goes on, with its key |
 /// | held (delayed) | [flush], [dispose] | journaled at once |
@@ -48,8 +51,8 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// A delete of a message still on its way is not an action: the host
 /// cancels its send (`ChatOutbox.delete`), which reaches no server.
 ///
-/// Each job carries a [PendingActionRecord] (kinds other than `edit`, record
-/// version 2) naming the chat, the target, the action's key and its bytes
+/// Each job carries a [PendingActionRecord] (kinds other than `edit`, each
+/// at the record version that added it) naming the chat, the target, the action's key and its bytes
 /// and its base's, so a restart restores it with no store beside the
 /// journal. The journal is the engine's: never a cache, never dropped.
 final class ChatActions {
@@ -108,10 +111,28 @@ final class ChatActions {
   ActionPut put(ChatId chatId, ChatAction action, {ChatAction? base}) {
     _checkNotDisposed();
     switch (action) {
-      case ChatAction$Delete():
-        _dropOthersOn(chatId, action);
-      case ChatAction$DeleteChat():
-        _dropChatStateOf(chatId);
+      // A delete takes the place of every other action on its message.
+      case ChatAction$Delete(:final target):
+        _dropQueued(
+          chatId,
+          (other) => other.target == target && other.kind != action.kind,
+          reason: 'deleted',
+        );
+      // A deleted chat's other chat-level actions are moot. Actions on its
+      // messages stay (a delete for everyone still matters to the other
+      // members).
+      case ChatAction$DeleteChat(:final target):
+        _dropQueued(
+          chatId,
+          (other) => other.target == target && other.kind != action.kind,
+          reason: 'chatDeleted',
+        );
+      case ChatAction$ReadAllReactions():
+        _dropQueued(
+          chatId,
+          (other) => other.kind == PendingActionKind.readReactions,
+          reason: 'allReactionsRead',
+        );
       case _:
         break;
     }
@@ -122,12 +143,14 @@ final class ChatActions {
       newest: current?.pending.action,
       newestInCall: current?.inCall ?? false,
     );
+    var next = action;
     _Hold? hold;
     switch (effect) {
       case ActionPut.ignored:
         return effect;
       case ActionPut.replaced:
-        hold = current!.hold;
+        next = _policy.replacing(action, current!.pending.action);
+        hold = current.hold;
         current.hold = null;
         if (current.job case final job?) _transfers.cancel(job);
         _$entries.remove(current.pending.id);
@@ -138,7 +161,7 @@ final class ChatActions {
       PendingAction(
         chatId: chatId,
         id: _issueId(),
-        action: action,
+        action: next,
         base: current?.pending.base ?? base,
       ),
     );
@@ -166,40 +189,22 @@ final class ChatActions {
     return effect;
   }
 
-  // A delete takes the place of every other action on its message that has
-  // no call out: none of them reaches the server.
-  void _dropOthersOn(ChatId chatId, ChatAction$Delete delete) {
+  // Drops the actions of [chatId] that [moot] picks and that have no call
+  // out: none of them reaches the server.
+  void _dropQueued(
+    ChatId chatId,
+    bool Function(ChatAction action) moot, {
+    required String reason,
+  }) {
     for (final entry in [..._$entries.values]) {
       final pending = entry.pending;
-      if (pending.chatId != chatId ||
-          pending.action.kind == PendingActionKind.delete ||
-          pending.action.target != delete.target ||
-          entry.inCall) {
+      if (pending.chatId != chatId || entry.inCall || !moot(pending.action)) {
         continue;
       }
       entry.hold?.timer?.cancel();
       entry.hold = null;
       if (entry.job case final job?) _transfers.cancel(job);
-      _drop(entry, 'deleted');
-    }
-  }
-
-  // A deleted chat's other chat-level actions with no call out are moot:
-  // none of them reaches the server. Actions on its messages stay (a
-  // delete for everyone still matters to the other members).
-  void _dropChatStateOf(ChatId chatId) {
-    for (final entry in [..._$entries.values]) {
-      final pending = entry.pending;
-      if (pending.chatId != chatId ||
-          pending.action.kind == PendingActionKind.deleteChat ||
-          pending.action.target != const ActionTarget.chat() ||
-          entry.inCall) {
-        continue;
-      }
-      entry.hold?.timer?.cancel();
-      entry.hold = null;
-      if (entry.job case final job?) _transfers.cancel(job);
-      _drop(entry, 'chatDeleted');
+      _drop(entry, reason);
     }
   }
 

@@ -4,7 +4,7 @@ The **chat capabilities** of one chat: what the user may do there, as an
 outcome per action (a **capability**) and, when denied, a **denial reason**.
 The host resolves its backend's rights into this value; the chat packages
 only read it. Pure Dart: it depends on `listen`, `meta` and, for its
-diagnostics events only, `content_model`.
+diagnostics events and the reaction model, `content_model`.
 
 Decisions: [ADR 049](../../docs/adr/049-chat-capabilities.md). Glossary:
 [Chat Capabilities](../../docs/capabilities/CONTEXT.md).
@@ -24,6 +24,7 @@ Decisions: [ADR 049](../../docs/adr/049-chat-capabilities.md). Glossary:
 | `ChatProtection` | Chat-level `copy`, `forward`, `save` (allowed by default) and `captureBlocked`, read from its `flags` (the one source; `ChatProtection.of(flags)`), and `forMessage(messageProtected:)`, which adds a protected message's copy, forward and save to the chat's flags. |
 | `ProtectionFlags` | A bit flag set of restrictions: `copy`, `forward`, `save`, `captureBlocked`. |
 | `ChatLimits` | `messageLength` 4096 and `captionLength` 1024 code points, `fileSize` unlimited (null), `albumSize` 10. |
+| `ReactionCapabilities` | `reactions`: `reactionsMode` (all, a list, none), `ownReactionsMax` 1, `distinctReactionsMax` 11 (both as `limits`), `customReactions`, `canReact`; `reasonFor(denial)` gives the host's feedback the reason of a `ReactionDenial`. |
 | `custom` | Host rules the packages do not model, by host key. |
 
 Every group has `copyWith`, and so does `ChatCapabilities`.
@@ -72,15 +73,16 @@ final feedback = CapabilityFeedback(
 ```
 
 A package passes its `CapabilityConsumer` (`composer`, `picker`, `panel`,
-`selection`, `outbox`) to `onDenied`, a send during slow mode its
+`selection`, `outbox`, `reactions`) to `onDenied`, a send during slow mode its
 `remaining` wait, and a repeat inside its window `repeated: true` (logged,
 the hook skipped); the hook itself sees only the action and the reason. A
 package names where it draws a text with its own `DenialForm` enum.
 
 `DenialReason` has the host's forms (`everyone`, `restricted`, `unlockable`,
-`other`) and two the packages raise: `noWriteAccess(access)` for a panel
-that replaces the input row, and `sendPending()` for slow mode holding a
-send behind a message still sending.
+`other`) and three the packages raise: `noWriteAccess(access)` for a panel
+that replaces the input row, `sendPending()` for slow mode holding a send
+behind a message still sending, and `reaction(denial)` for a reaction the
+chat's rules refused.
 
 ## Diagnostics
 

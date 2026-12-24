@@ -284,7 +284,7 @@ Seams producing collections and paged search-result collections.
 _Avoid_: A single content data source, facades per kind
 
 **Recents store**:
-Host-driven `record(key, {source})`. Keeps count and last-used time, orders by frequency then recency, default cap 48. Search picks do not record. One list per kind recorded under; the kind names the page's list, not each key's content (the emoji page files unicode and custom emoji in one list). Holds the emoji recents; sticker and GIF recents are **content library** lists.
+Host-driven `record(key, {source})`. Keeps count and last-used time, orders by frequency then recency, default cap 48. Search picks do not record. One list per kind recorded under; the kind names the page's list, not each key's content (the emoji page files unicode and custom emoji in one list; the **reactions** chosen have a list of their own). Holds the emoji recents; sticker and GIF recents are **content library** lists.
 _Avoid_: Most-recently-used order for emoji, recording inside the page on tap
 
 **Preference store**:
@@ -359,6 +359,18 @@ _Avoid_: Reaction delta, reaction event, an edit of the message
 **Effective reactions**:
 What the user sees on a message: its **message reactions** with the user's own pending choice laid over them, counts adjusted. The server's picture is never rewritten to hold a pending choice; once the choice is confirmed or refused the overlay is gone and the server's picture shows through.
 _Avoid_: Optimistic reactions, local reactions, patched snapshot
+
+**Reaction set**:
+The unicode emoji that are **reactions**, in their default order, each with the content it is drawn with per role (still, appearing, at rest, the effect around). The host's. A **custom emoji** is never part of it: the chat's rules say who may choose one.
+_Avoid_: Emoji catalog, available reactions (that is what one chat allows), reaction pack
+
+**Quick reaction**:
+The one **reaction** a user sets on a message without choosing: by a double press, or by the pointer's control beside a message. One per user, changed in the settings. Naming one the message already has from the user takes it off, as any other trigger does.
+_Avoid_: Default reaction, double tap reaction, favourite reaction
+
+**Unread reaction**:
+Another user's **reaction** to the user's own message that the user has not seen. Read message by message as each comes into view, never by a mark that covers older ones; how many a chat has is its **chat summary**'s count.
+_Avoid_: Reaction notification, unread message, reaction badge
 
 **Chat order**:
 A **chat summary**'s place in the list: pinned chats first by rank, then by the latest of the top message's and the draft's date (newest first), then by chat id. Computed once per summary.

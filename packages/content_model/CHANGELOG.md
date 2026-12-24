@@ -6,6 +6,27 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+- Message reactions (`src/reactions/`, ADR 061):
+  - Model: `Reaction`, `ReactionCount`, `Reactor`, `MessageReactions`,
+    `ReactionLimits`, `ReactionsMode`.
+  - Policies: `EffectiveReactions.of` (the pending set over the server's
+    picture), `ReactionTap.of` (what naming a reaction does),
+    `ReactionChipOrder.of`, `ReactionStripOrder.of`.
+  - Codecs: `ReactionSetCodec` (the user's set), `MessageReactionsCodec`
+    (the whole picture).
+  - Seams `ReactionSet`, `ReactorsSource`, `UnreadReactionsSource`, each
+    with a fake and a contract.
+  - `SemanticKind.reaction`: the reactions' own recents list. **Breaking**
+    for an exhaustive switch over `SemanticKind`.
+- `CachedMessage.reactions` and `withReactions`. A put or a write replaces
+  the row whole, reactions included, so an adapter's rows carry them.
+- `SyncUpdate.messageReactions`: applied to the row held, in the
+  transaction that moves the state (`SyncApplication.reactions`); a message
+  not held is ignored and the chat list does not move. An open chat hears
+  the ids in `SyncChatChanges.reacted`, apart from edits. **Breaking** for
+  an implementation of `MessageCache` or `SyncStore` (both contracts cover
+  it) and for an exhaustive switch over `SyncUpdate`.
+
 - `MessageNotifications.readHere`: a read on this device takes its notices at once (after the policy's read debounce), before the read comes back through the sync.
 
 - `ChatEventCategory.chatList`: the chat list's archive pull and the

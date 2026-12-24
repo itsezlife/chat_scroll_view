@@ -26,7 +26,9 @@ enum ContentPreviewKind {
     SemanticKind.sticker || SemanticKind.mask => ContentPreviewKind.sticker,
     SemanticKind.gif => ContentPreviewKind.gif,
     SemanticKind.customEmoji => ContentPreviewKind.customEmoji,
-    SemanticKind.unicodeEmoji || SemanticKind.unknown => null,
+    SemanticKind.unicodeEmoji ||
+    SemanticKind.reaction ||
+    SemanticKind.unknown => null,
   };
 }
 

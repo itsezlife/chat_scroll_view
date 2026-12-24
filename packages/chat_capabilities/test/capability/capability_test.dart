@@ -3,7 +3,8 @@
 // ignore_for_file: prefer_const_constructors
 
 import 'package:chat_capabilities/chat_capabilities.dart';
-import 'package:content_model/content_model.dart' show ChatEvent;
+import 'package:content_model/content_model.dart'
+    show ChatEvent, ReactionDenial;
 import 'package:test/test.dart';
 
 void main() {
@@ -129,6 +130,10 @@ void main() {
         isNot(const DenialReason.noWriteAccess(WriteAccess.readOnly())),
       );
       expect(DenialReason$SendPending(), const DenialReason.sendPending());
+      expect(
+        const DenialReason.reaction(ReactionDenial.off),
+        isNot(const DenialReason.reaction(ReactionDenial.notAllowed)),
+      );
       // A host tag that spells a package reason is still the host's.
       expect(
         const DenialReason.other('sendPending'),
@@ -157,6 +162,12 @@ void main() {
         'noWriteAccess(custom)',
       );
       expect(const DenialReason.sendPending().diagnosticForm, 'sendPending');
+      expect(
+        const DenialReason.reaction(
+          ReactionDenial.customUnavailable,
+        ).diagnosticForm,
+        'reaction(customUnavailable)',
+      );
     });
 
     test('a long host string is clipped to what a field holds', () {

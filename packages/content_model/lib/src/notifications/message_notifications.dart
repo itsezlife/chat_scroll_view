@@ -263,6 +263,7 @@ final class MessageNotifications {
           _$states.remove(chat);
         case SyncUpdate$NewMessage() ||
             SyncUpdate$EditMessage() ||
+            SyncUpdate$MessageReactions() ||
             SyncUpdate$ReadOutbox() ||
             SyncUpdate$ChatSummary() ||
             SyncUpdate$PinnedOrder() ||

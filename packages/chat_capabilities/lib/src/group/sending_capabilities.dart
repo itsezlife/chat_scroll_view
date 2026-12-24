@@ -60,7 +60,8 @@ final class SendingCapabilities {
     CapabilityAction.sendNow ||
     CapabilityAction.copy ||
     CapabilityAction.forward ||
-    CapabilityAction.save => null,
+    CapabilityAction.save ||
+    CapabilityAction.react => null,
   };
 
   /// A copy with [change] applied to each plain right: [text], [stickers],

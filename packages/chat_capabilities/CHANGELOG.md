@@ -8,6 +8,15 @@ this package is pre-1.0.
 
 ### Added
 
+- The reactions group, `ChatCapabilities.reactions`
+  (`ReactionCapabilities`): the chat's mode (all, a list, none), the two
+  limits, custom reactions and the right to react, all allowed by default.
+  `reasonFor(ReactionDenial)` gives the reason `CapabilityFeedback` takes;
+  `DenialReason.reaction(denial)` where the host has none of its own. With
+  `CapabilityAction.react`, `CapabilityConsumer.reactions`, two
+  `CapabilitiesRule`s and the group in the diagnostics. **Breaking** for an
+  exhaustive switch over `DenialReason`, `CapabilityAction` or
+  `CapabilitiesRule`.
 - `ChatCapabilitiesSource`, the name of the seam (`ValueListenable<ChatCapabilities>`
   of `package:listen`). The Flutter consumers (composer, attach sheet,
   outbox) take it under this name, so they no longer import `listen`, whose

@@ -231,6 +231,7 @@ void main() {
         'panel',
         'selection',
         'outbox',
+        'reactions',
       ]);
     });
 
