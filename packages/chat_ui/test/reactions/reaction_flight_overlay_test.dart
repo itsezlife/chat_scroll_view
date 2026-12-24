@@ -136,14 +136,7 @@ void main() {
   testWidgets(
     'a desktop\'s chip that was there is chosen at the landing',
     (tester) async {
-      Color fill() {
-        final box = tester.widget<DecoratedBox>(
-          find
-              .descendant(of: chip(heart), matching: find.byType(DecoratedBox))
-              .first,
-        );
-        return (box.decoration as BoxDecoration).color!;
-      }
+      Color fill() => bodyOf(tester, heart).color;
 
       reactions.value = before;
       await tester.pumpWidget(_Chat(flight: flight, reactions: reactions));
@@ -163,16 +156,10 @@ void main() {
   testWidgets(
     'a desktop\'s new pill grows from a circle',
     (tester) async {
-      double pill() => tester
-          .getSize(
-            find
-                .descendant(
-                  of: chip(thumb),
-                  matching: find.byType(DecoratedBox),
-                )
-                .first,
-          )
-          .width;
+      double pill() {
+        final body = bodyOf(tester, thumb);
+        return body.frame.pillIn(body.size.width).width;
+      }
 
       reactions.value = before;
       await tester.pumpWidget(_Chat(flight: flight, reactions: reactions));

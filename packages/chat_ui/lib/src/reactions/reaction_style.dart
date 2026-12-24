@@ -27,7 +27,8 @@ final class ReactionStyle {
     this.desktopFlight = const ReactionFlightPolicy$Desktop(),
     this.mobilePicker = const ReactionPickerLayout$Mobile(),
     this.desktopPicker = const ReactionPickerLayout$Desktop(),
-    this.activation = const ReactionActivationMotion.swell(),
+    this.mobileActivation = const ReactionActivationMotion.framed(),
+    this.desktopActivation = const ReactionActivationMotion.swell(),
     this.reactorsPopup = const ReactorsPopupStyle(),
   });
 
@@ -49,8 +50,11 @@ final class ReactionStyle {
   /// A desktop's full picker, and the menu's strip it grows from.
   final ReactionPickerLayout$Desktop desktopPicker;
 
-  /// How a chip's picture swells as its reaction is chosen.
-  final ReactionActivationMotion activation;
+  /// How a phone's chip plays its picture as its reaction is chosen.
+  final ReactionActivationMotion mobileActivation;
+
+  /// How a desktop's does.
+  final ReactionActivationMotion desktopActivation;
 
   /// The popup of who chose a chip's reaction.
   final ReactorsPopupStyle reactorsPopup;
@@ -66,6 +70,13 @@ final class ReactionStyle {
     ReactionChipPolicy$Mobile() => mobileFlight,
     ReactionChipPolicy$Desktop() => desktopFlight,
   };
+
+  /// How a chip of [chips] plays its picture as its reaction is chosen.
+  ReactionActivationMotion activationOf(ReactionChipPolicy chips) =>
+      switch (chips) {
+        ReactionChipPolicy$Mobile() => mobileActivation,
+        ReactionChipPolicy$Desktop() => desktopActivation,
+      };
 
   /// The full picker over a menu shown as [presentation].
   ReactionPickerLayout pickerOf(ChatMessageMenuPresentation presentation) =>
@@ -87,7 +98,8 @@ final class ReactionStyle {
     ReactionFlightPolicy$Desktop? desktopFlight,
     ReactionPickerLayout$Mobile? mobilePicker,
     ReactionPickerLayout$Desktop? desktopPicker,
-    ReactionActivationMotion? activation,
+    ReactionActivationMotion? mobileActivation,
+    ReactionActivationMotion? desktopActivation,
     ReactorsPopupStyle? reactorsPopup,
   }) => ReactionStyle(
     mobile: mobile ?? this.mobile,
@@ -96,7 +108,8 @@ final class ReactionStyle {
     desktopFlight: desktopFlight ?? this.desktopFlight,
     mobilePicker: mobilePicker ?? this.mobilePicker,
     desktopPicker: desktopPicker ?? this.desktopPicker,
-    activation: activation ?? this.activation,
+    mobileActivation: mobileActivation ?? this.mobileActivation,
+    desktopActivation: desktopActivation ?? this.desktopActivation,
     reactorsPopup: reactorsPopup ?? this.reactorsPopup,
   );
 }

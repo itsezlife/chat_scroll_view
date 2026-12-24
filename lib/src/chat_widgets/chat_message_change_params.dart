@@ -235,7 +235,7 @@ class ChatMessageChangeParams {
   }
 
   // Past any body, on the sides that are not cut.
-  static const double _uncut = 1e5;
+  static const double _uncut = 100000;
 
   /// What of the body shows at this progress; null for all of it, at rest.
   ///

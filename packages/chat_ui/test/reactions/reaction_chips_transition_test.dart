@@ -50,29 +50,10 @@ void main() {
     ),
   );
 
-  // The nearest of the chip's own wrappers above its parts.
-  double shownOf(WidgetTester tester, Reaction reaction) => tester
-      .widget<FadeTransition>(
-        find
-            .descendant(
-              of: chip(reaction),
-              matching: find.byType(FadeTransition),
-            )
-            .first,
-      )
-      .opacity
-      .value;
-  double scaleOf(WidgetTester tester, Reaction reaction) => tester
-      .widget<ScaleTransition>(
-        find
-            .descendant(
-              of: chip(reaction),
-              matching: find.byType(ScaleTransition),
-            )
-            .first,
-      )
-      .scale
-      .value;
+  double shownOf(WidgetTester tester, Reaction reaction) =>
+      bodyOf(tester, reaction).frame.alpha;
+  double scaleOf(WidgetTester tester, Reaction reaction) =>
+      bodyOf(tester, reaction).frame.scale;
   // Where the row placed the chip, whatever its scale.
   Rect placeOf(WidgetTester tester, Reaction reaction) {
     final box = tester.renderObject<RenderBox>(chip(reaction));
@@ -171,19 +152,7 @@ void main() {
 
   testWidgets('the chosen colours blend in', (tester) async {
     final colors = ReactionChipTokens.day.phone.incoming;
-    Color fill() =>
-        (tester
-                    .widget<DecoratedBox>(
-                      find
-                          .descendant(
-                            of: chip(thumb),
-                            matching: find.byType(DecoratedBox),
-                          )
-                          .first,
-                    )
-                    .decoration
-                as BoxDecoration)
-            .color!;
+    Color fill() => bodyOf(tester, thumb).color;
     await show(tester, const [ReactionCount(thumb, count: 1)]);
     await show(tester, const [ReactionCount(thumb, count: 2, chosenOrder: 0)]);
     expect(fill(), colors.fill);
@@ -224,17 +193,11 @@ void main() {
       of: chip(thumb),
       matching: find.byKey(ValueKey(ReactionChipPerson.member(UserId(user)))),
     );
-    double personShown(int user) => tester
-        .widget<FadeTransition>(
-          find
-              .descendant(
-                of: person(user).first,
-                matching: find.byType(FadeTransition),
-              )
-              .first,
+    double personShown(int user) => bodyOf(tester, thumb).frame.people
+        .singleWhere(
+          (shown) => shown.person == ReactionChipPerson.member(UserId(user)),
         )
-        .opacity
-        .value;
+        .alpha;
     ChromeCounterBadge badge() => tester.widget(
       find.descendant(
         of: chip(thumb),
@@ -342,6 +305,32 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.getSize(row).height, 0);
     });
+
+  testWidgets('a chip on its way in takes a press at its whole place', (
+    tester,
+  ) async {
+    final pressed = <Reaction>[];
+    Future<void> of(List<ReactionCount> counts) => tester.pumpWidget(
+      reactionHost(
+        ReactionChips(
+          reactions: MessageReactions(counts),
+          set: reactionSet,
+          kind: ChatKind.channel,
+          message: ReactionMessageKind.text,
+          own: false,
+          personBuilder: personDisc,
+          onPressed: pressed.add,
+        ),
+      ),
+    );
+    await of(const []);
+    await of(const [ReactionCount(thumb, count: 1)]);
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(scaleOf(tester, thumb), lessThan(0.6));
+    await tester.tapAt(const Offset(48, 24));
+    expect(pressed, [thumb]);
+    await tester.pumpAndSettle();
+  });
 
   testWidgets('a pressed chip gives, a released one comes back', (
     tester,

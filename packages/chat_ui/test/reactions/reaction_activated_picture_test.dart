@@ -5,6 +5,7 @@
 /// [ReactionFlight].
 library;
 
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ReactionChipPolicy;
 import 'package:chat_ui/chat_ui.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -35,6 +36,14 @@ void main() {
     const framed = ReactionActivationMotion.framed();
     expect(framed.scaleAt(Duration.zero), 2);
     expect(framed.scaleAt(const Duration(seconds: 1)), 2);
+    // Drawn to its edges, it rests as large as the still picture.
+    const edged = ReactionActivationMotion.framed(artwork: 0.5);
+    expect(edged.scaleAt(Duration.zero), 1);
+    expect(edged.largest, 1);
+
+    const style = ReactionStyle();
+    expect(style.activationOf(const ReactionChipPolicy.mobile()), framed);
+    expect(style.activationOf(const ReactionChipPolicy.desktop()), swell);
   });
 
   late FakeAssetProducer producer;
