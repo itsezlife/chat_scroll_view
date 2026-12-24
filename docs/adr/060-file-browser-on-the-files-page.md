@@ -70,14 +70,17 @@ rather than its design.
 
 | Area | Decision |
 | --- | --- |
-| Selection | The browser's selection seam is implemented over the open's **attach selection**, as the Gallery page does for the grid. Picks on Files, Gallery and captures stay one ordered set; a tab switch keeps them. The gate refuses by the attach limits and the capabilities |
-| An item's kind | A photo or video picked on the gallery level is an **attach item** of kind file with a library source. Media picked on the Gallery tab stays media. The send option "as files" still turns a whole send; the two do not interfere |
+| Selection | The browser's selection seam is implemented over the open's **attach selection**, as the Gallery page does for the grid. Picks on Files, Gallery and captures stay one ordered set; a tab switch keeps them |
+| Tap with a selection | On `$IOS` any selection, made on any page, makes a tap on a file toggle it; a tap sends at once only while nothing is selected |
+| Picked elsewhere | A selected file that no recent list shows (a system pick, a file of a folder) is listed at the root in a section of its own, where a tap lets it go |
+| An item's kind | A photo or video picked on the gallery level is an **attach item** of kind file with a library source. Media picked on the Gallery tab stays media. The send option "as files" still turns a whole send; the two do not interfere. An asset has one id, so a selection holds it once and the first pick decides its kind: picked as media on the Gallery tab, it shows as selected on the gallery level and goes as media, and the reverse |
 | Deliver | When the browser delivers one file (the `$IOS` tap, a single-select open), the page selects it and sends through the panel's send path, so limits, slow mode and the outbox see one route |
 | Placement | The browser's header goes into the page's pinned header; its back is the page's dismiss guard (search, then a level, then the sheet); the list takes the page's scroll controller. The `$IOS` search field is the page's bottom slot and hides the panel's tabs while open |
-| Sheet contract | The **attach page** contract gains only what this needs and the Gallery page can also use: a bottom slot over the keyboard, and a way to hide the tab bar. No sub-page stack in the sheet: levels are the browser's |
+| Card layout | On a wide `$IOS` screen the sheet is a card. The sheet draws the page's header at the card's top and its bottom bar (tabs, bottom slot, attach panel) at the card's bottom edge, over the part of a keyboard that covers the card. It does so for every page, so the Files page has no form of its own there: header, back, album switcher, search field and Send are the narrow sheet's. `$Android` keeps the ordinary sheet at every width |
+| Sheet contract | The **attach page** contract gains what this needs and the Gallery page can also use: a bottom slot over the keyboard (`bottomSlot`), a way to hide the tab bar (`tabBarHidden`), and header items that bring their own back button in place of the sheet's close button (`headerLeads`). No sub-page stack in the sheet: levels are the browser's |
 | Sources | The page takes the file source, the recent sources in order and the optional search source from the host. The page builds none |
-| Refusals | Too large, empty, kind not allowed and the cap are refused per file and raised as attach interactions; the host shows them on the sheet's host. A batch is never dropped for one bad file |
-| Empty states | The page fills the browser's empty and no-results slots from the attach tokens and strings; the host may replace them |
+| Refusals | The browser's filter is asked first, then the page's gate over the attach limits and the capabilities: a file that does not open, a kind not allowed, an empty file, one too large, the cap. The gate's reason reaches the browser as the host's own and comes back unchanged. Each is refused per file and raised as an attach interaction; the host shows them on the sheet's host. A batch is never dropped for one bad file |
+| Empty states | The page fills the browser's empty and no-results slots from the attach tokens and strings; the host may put its own picture over the words, or replace the whole state |
 | Confirm box | Its file rows use mpx's file row and file badge with the box's metrics. Remove stays; nothing else is added |
 
 ### Deliberate differences from the reference
