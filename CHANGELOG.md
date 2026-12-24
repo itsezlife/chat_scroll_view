@@ -20,17 +20,19 @@
   the row takes itself, a selection, and on a desktop a click over text are
   none.
 - **CHANGED (breaking)**: the menu's strip is measured by
-  `ChatMessageMenuStripLayout`, one for each presentation, in place of the
+  `ChatMessageMenuStripLayout` (`$Sheet`, `$Popup`), in place of the
   constants of `ChatMessageMenuReactions`. A phone's slot is 36 × 48 with a
   picture of 34; a popup's strip is 40 high over its card, 21 before it and
   39 past it, its slots grow under the pointer, and the popup's card, not
   the strip, opens at the pointer.
 - **ADDED**: the full reaction picker's side of the message menu.
   `ChatMessageMenu.show(pickerBuilder:)` ends the strip in a control
-  (`expandBuilder`, a `ChatMessageMenuExpandSlot`) that opens it: by a press,
+  the host draws (`expandBuilder`, a `ChatMessageMenuExpandSlot`; a menu
+  with a picker needs one) that opens it: by a press,
   and on a phone by pulling the strip. The picker gets a
   `ChatMessageMenuPicker`: the strip's slots it grows out of, its place in
-  the menu's session, and `choose`, which ends the menu with where the
+  the menu's session (one `ChatMessageMenuPickerPhase`), its own answer to
+  Back (`answerBack`), and `choose`, which ends the menu with where the
   picture was and how it was found (`ChatMessageMenuResult.reaction`'s
   `picture` and `source`).
 - **ADDED**: `chosenReactions` marks the user's own in a phone's strip.

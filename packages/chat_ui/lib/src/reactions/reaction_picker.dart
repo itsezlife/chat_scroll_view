@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
         ChatMessageMenuPicker,
-        ChatMessageMenuPickerLeave,
+        ChatMessageMenuPickerPhase,
         ChatMessageMenuPresentation;
 import 'package:chat_ui/src/reactions/reaction_flight.dart';
 import 'package:chat_ui/src/reactions/reaction_picker_layout.dart';
@@ -119,6 +119,7 @@ class _ReactionPickerState extends State<ReactionPicker>
     capabilities: ReactionPickerPolicy.capabilitiesOf(search: _search != null),
   );
   late final StreamSubscription<PanelEvent> _$events;
+  late final VoidCallback _$back;
 
   // 0 in the strip, 1 open.
   late final AnimationController _open = AnimationController(vsync: this);
@@ -145,9 +146,8 @@ class _ReactionPickerState extends State<ReactionPicker>
   void initState() {
     super.initState();
     _$events = _page.events.listen(_onEvent);
-    widget.session
-      ..onBack = _page.handleBack
-      ..addListener(_onLeave);
+    _$back = widget.session.answerBack(_page.handleBack);
+    widget.session.addListener(_onPhase);
     widget.flight?.addListener(_onFlight);
     _open.addListener(_onProgress);
   }
@@ -174,7 +174,8 @@ class _ReactionPickerState extends State<ReactionPicker>
   @override
   void dispose() {
     widget.flight?.removeListener(_onFlight);
-    widget.session.removeListener(_onLeave);
+    widget.session.removeListener(_onPhase);
+    _$back();
     _$guard?.cancel();
     unawaited(_$events.cancel());
     _open.dispose();
@@ -226,19 +227,21 @@ class _ReactionPickerState extends State<ReactionPicker>
       duration: _layout.open,
       curve: _layout.openCurve,
     );
-    if (!done || widget.session.leave != null) return;
+    if (!done || !widget.session.phase.isStaying) return;
     widget.session.entered();
     setState(() => _moving = false);
   }
 
-  void _onLeave() {
-    switch (widget.session.leave) {
-      case null:
-        return;
-      case ChatMessageMenuPickerLeave.toStrip:
+  void _onPhase() {
+    switch (widget.session.phase) {
+      case ChatMessageMenuPickerPhase.toStrip:
         unawaited(_leaveToStrip());
-      case ChatMessageMenuPickerLeave.withMenu:
+      case ChatMessageMenuPickerPhase.withMenu:
         unawaited(_leaveWithMenu());
+      case ChatMessageMenuPickerPhase.entering:
+      case ChatMessageMenuPickerPhase.open:
+      case ChatMessageMenuPickerPhase.hidden:
+        break;
     }
   }
 
@@ -256,7 +259,7 @@ class _ReactionPickerState extends State<ReactionPicker>
       duration: ReactionPickerLayout.close,
       curve: Curves.ease,
     );
-    if (done && widget.session.leave == ChatMessageMenuPickerLeave.toStrip) {
+    if (done && widget.session.phase == ChatMessageMenuPickerPhase.toStrip) {
       widget.session.hidden();
     }
   }
@@ -293,7 +296,7 @@ class _ReactionPickerState extends State<ReactionPicker>
 
   void _onPick(Reaction reaction, PickSource source, Rect? cell) {
     final session = widget.session;
-    if (!session.isEntered || session.leave != null) return;
+    if (session.phase != ChatMessageMenuPickerPhase.open) return;
     if (_$guard?.isActive ?? false) return;
     _$guard = Timer(ReactionPicker.guardWindow, () {});
     if (_policy?.denialOf(reaction) case final denial?) {

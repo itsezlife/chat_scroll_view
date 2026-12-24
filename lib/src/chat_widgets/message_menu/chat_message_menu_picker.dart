@@ -23,20 +23,43 @@ final class ChatMessageMenuStripSlots {
   final Map<Reaction, Rect> slots;
 }
 
-/// How a [ChatMessageMenuPicker] leaves.
-enum ChatMessageMenuPickerLeave {
-  /// Back into the strip; the menu stays.
+/// Where a [ChatMessageMenuPicker] is in its life.
+///
+/// | From | To | By |
+/// | --- | --- | --- |
+/// | [entering] | [open] | [ChatMessageMenuPicker.entered] |
+/// | [open] | [toStrip] | [ChatMessageMenuPicker.close] |
+/// | any but [hidden] | [withMenu] | [ChatMessageMenuPicker.closeWithMenu] |
+/// | any | [hidden] | [ChatMessageMenuPicker.hidden] |
+enum ChatMessageMenuPickerPhase {
+  /// Coming out of the strip. A phone's does not close yet.
+  entering,
+
+  /// At rest.
+  open,
+
+  /// Going back into the strip; the menu stays.
   toStrip,
 
-  /// With the menu, which is closing.
+  /// Going with the menu, which is closing.
   withMenu,
+
+  /// Nothing of it shows.
+  hidden;
+
+  /// Whether the picker stays: it is [entering] or [open].
+  bool get isStaying => switch (this) {
+    entering || open => true,
+    toStrip || withMenu || hidden => false,
+  };
 }
 
 /// The session of a full picker over a message menu.
 ///
-/// The menu makes one as its strip expands and gives it to the host's picker.
-/// The picker plays its enter and tells of it ([progressed], [entered]), and
-/// once [leave] is set plays that and calls [hidden]: the menu waits for it.
+/// The menu makes one as its strip expands and gives it to the host's picker,
+/// which follows its [phase]: it plays its enter and tells of it ([progress],
+/// [entered]), and once it leaves plays that and calls [hidden]: the menu
+/// waits for it. A call the phase does not allow is a silent no-op.
 class ChatMessageMenuPicker extends ChangeNotifier {
   /// A session for a strip at [origin].
   ChatMessageMenuPicker({
@@ -55,29 +78,38 @@ class ChatMessageMenuPicker extends ChangeNotifier {
 
   final ValueChanged<ChatMessageMenuPickerChoice> _onChoose;
   final VoidCallback _onHidden;
-  final Completer<void> _hidden = Completer<void>();
+  final Completer<void> _whenHidden = Completer<void>();
   final ValueNotifier<double> _progress = ValueNotifier(0);
+  bool Function()? _onBack;
 
-  /// The picker's own answer to Back and Escape, before the menu's: true when
-  /// it took it (an open search closes, say).
-  bool Function()? onBack;
-
-  /// How the picker leaves; null while it stays.
-  ChatMessageMenuPickerLeave? get leave => _leave;
-  ChatMessageMenuPickerLeave? _leave;
-
-  /// Whether the enter is over. Until then a phone's picker does not close.
-  bool get isEntered => _isEntered;
-  bool _isEntered = false;
+  /// Where the picker is in its life; listeners are told of each new one.
+  ChatMessageMenuPickerPhase get phase => _phase;
+  ChatMessageMenuPickerPhase _phase = ChatMessageMenuPickerPhase.entering;
 
   /// How far the picker has come, 0 to 1: a phone's menu fades under it.
   ValueNotifier<double> get progress => _progress;
 
-  /// Completes once the picker is [hidden].
-  Future<void> get whenHidden => _hidden.future;
+  /// Completes once the picker is hidden, or its session is let go.
+  Future<void> get whenHidden => _whenHidden.future;
+
+  /// Has [onBack] asked for Back and Escape before the menu: true when the
+  /// picker took it (an open search closes, say). Answers what stops it.
+  VoidCallback answerBack(bool Function() onBack) {
+    _onBack = onBack;
+    return () {
+      if (_onBack == onBack) _onBack = null;
+    };
+  }
+
+  /// Whether the picker took Back itself.
+  bool takesBack() => _onBack?.call() ?? false;
 
   /// Says that the enter is over.
-  void entered() => _isEntered = true;
+  void entered() {
+    if (_phase == ChatMessageMenuPickerPhase.entering) {
+      _to(ChatMessageMenuPickerPhase.open);
+    }
+  }
 
   /// Chooses [reaction], its picture at [picture] on the screen, found by
   /// [source]: the result of the menu, which closes. Only the first counts.
@@ -86,33 +118,43 @@ class ChatMessageMenuPicker extends ChangeNotifier {
     Rect picture, {
     PickSource source = PickSource.collection,
   }) {
-    if (_leave != null) return;
+    if (!_phase.isStaying) return;
     _onChoose((reaction: reaction, picture: picture, source: source));
   }
 
   /// Goes back into the strip, once the enter is over.
   void close() {
-    if (_isEntered) leaveBy(ChatMessageMenuPickerLeave.toStrip);
+    if (_phase == ChatMessageMenuPickerPhase.open) {
+      _to(ChatMessageMenuPickerPhase.toStrip);
+    }
   }
 
-  /// Starts to leave by [how]. A picker going back into the strip still goes
-  /// with a menu that closes.
-  void leaveBy(ChatMessageMenuPickerLeave how) {
-    if (_leave == how || _leave == ChatMessageMenuPickerLeave.withMenu) return;
-    _leave = how;
-    notifyListeners();
+  /// Goes with the menu, which is closing; one on its way back into the strip
+  /// too.
+  void closeWithMenu() {
+    if (_phase != ChatMessageMenuPickerPhase.hidden) {
+      _to(ChatMessageMenuPickerPhase.withMenu);
+    }
   }
 
   /// Says that the leave is over and nothing of the picker shows.
   void hidden() {
-    if (_hidden.isCompleted) return;
-    _hidden.complete();
+    if (_phase == ChatMessageMenuPickerPhase.hidden) return;
+    _to(ChatMessageMenuPickerPhase.hidden);
+    _whenHidden.complete();
     _onHidden();
+  }
+
+  void _to(ChatMessageMenuPickerPhase phase) {
+    if (phase == _phase) return;
+    _phase = phase;
+    notifyListeners();
   }
 
   @override
   void dispose() {
-    if (!_hidden.isCompleted) _hidden.complete();
+    _phase = ChatMessageMenuPickerPhase.hidden;
+    if (!_whenHidden.isCompleted) _whenHidden.complete();
     _progress.dispose();
     super.dispose();
   }

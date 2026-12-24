@@ -102,7 +102,7 @@ final pickerReactions = [
 ];
 
 /// The control at the end of a strip that expands.
-final expandControl = find.byIcon(Icons.keyboard_arrow_down_rounded);
+final expandControl = find.byKey(const ValueKey('expand'));
 
 /// Opens a message menu whose strip shows [reactions], and expands it into a
 /// [ReactionPicker], the message showing [onMessage]. The packs hold [custom];
@@ -165,6 +165,15 @@ Future<void> openReactionPicker(
               items: const [
                 ChatMessageMenuItem(id: 'e', label: 'Edit', icon: Icons.edit),
               ],
+              expandBuilder: (context, slot) => GestureDetector(
+                key: const ValueKey('expand'),
+                behavior: HitTestBehavior.opaque,
+                onTap: slot.onExpand,
+                child: slot.framed(
+                  color: const Color(0xFF888888),
+                  icon: const SizedBox.square(dimension: 24),
+                ),
+              ),
               pickerBuilder: (context, session) => Directionality(
                 textDirection: direction,
                 child: ReactionPicker(

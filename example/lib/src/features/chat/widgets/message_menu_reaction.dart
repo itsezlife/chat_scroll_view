@@ -98,7 +98,6 @@ class MessageMenuReactionExpand extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
-    final onDisc = slot.layout.shownAtRest == null;
     return Semantics(
       button: true,
       label: ChromeStringsScope.of(context).reaction.expand,
@@ -113,7 +112,9 @@ class MessageMenuReactionExpand extends StatelessWidget {
           icon: ChromeIcon(
             ChromeIconId.expand,
             size: 20,
-            color: onDisc ? palette.surface : palette.onSurfaceMuted,
+            color: slot.layout.hasControlDisc
+                ? palette.surface
+                : palette.onSurfaceMuted,
           ),
         ),
       ),

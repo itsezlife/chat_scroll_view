@@ -196,7 +196,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
   bool _stepBack() {
     if (_closing) return true;
     if (_picker case final picker?) {
-      if (picker.onBack?.call() ?? false) return true;
+      if (picker.takesBack()) return true;
       if (picker.presentation == ChatMessageMenuPresentation.popup) {
         return false;
       }
@@ -213,7 +213,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     if (_closing) return;
     _closing = true;
     widget.onResult(result);
-    _picker?.leaveBy(ChatMessageMenuPickerLeave.withMenu);
+    _picker?.closeWithMenu();
     if (stays > Duration.zero) {
       final stayed = Completer<void>();
       _$stay = Timer(stays, stayed.complete);

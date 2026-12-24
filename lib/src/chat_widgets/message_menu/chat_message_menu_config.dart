@@ -32,7 +32,10 @@ final class ChatMessageMenuPresentConfig {
     this.expandBuilder,
     this.pickerBuilder,
     this.rootBuilder,
-  });
+  }) : assert(
+         pickerBuilder == null || expandBuilder != null,
+         'a strip that opens a picker needs its control',
+       );
 
   /// Captured slot rect in overlay coordinates.
   final Rect messageRect;
@@ -104,7 +107,7 @@ final class ChatMessageMenuPresentConfig {
   /// The user's own of [reactions].
   final Set<Reaction> chosenReactions;
 
-  /// Optional control that expands the strip. Null uses the package's.
+  /// The control that expands the strip; needed with a [pickerBuilder].
   final ChatMessageMenuExpandBuilder? expandBuilder;
 
   /// The full picker. Null for a strip that does not expand.

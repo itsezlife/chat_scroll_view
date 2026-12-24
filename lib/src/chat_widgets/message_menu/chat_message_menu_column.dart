@@ -20,10 +20,10 @@ class ChatMessageMenuColumn extends StatelessWidget {
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         if (slots.reactions.isNotEmpty) ...<Widget>[
-          if (slots.stripLayout.shownAtRest == null)
-            Align(alignment: Alignment.centerRight, child: slots.reactionStrip)
+          if (slots.stripLayout.fillsMenu)
+            slots.reactionStrip
           else
-            slots.reactionStrip,
+            Align(alignment: Alignment.centerRight, child: slots.reactionStrip),
           SizedBox(height: slots.stripLayout.gap),
         ],
         Padding(
