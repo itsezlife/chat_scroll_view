@@ -1369,6 +1369,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         // shows on whatever surface is on top, as a denial does.
         onEditRejected: () =>
             _surfaces.show(ChatBulletins.editFailed(ChatBulletinStrings.demo)),
+        onEditLost: () =>
+            _surfaces.show(ChatBulletins.editLost(ChatBulletinStrings.demo)),
       );
       if (!mounted) return;
       // An edit ends when its message is deleted.

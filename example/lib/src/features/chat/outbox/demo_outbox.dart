@@ -649,6 +649,7 @@ final class DemoOutboxChat {
   void Function(String announcement)? _announce;
   bool Function()? _atBottom;
   void Function()? _onEditRejected;
+  void Function()? _onEditLost;
 
   /// Whether the list showed its newest message as each outgoing message
   /// was sent, for its row's appearance: the row may be built only once
@@ -781,7 +782,9 @@ final class DemoOutboxChat {
   /// retry; [atBottom] reads whether the chat list shows its newest message
   /// (for a fresh row's appearance, as it was at the send). [delivery] is
   /// the kind of chat the marks of the user's messages follow
-  /// ([deliveryOf]).
+  /// ([deliveryOf]). [onEditLost] hears of a message that failed because the
+  /// file its edit makes cannot be made any more: it is never sent without
+  /// the edit.
   ///
   /// The server's counter starts after the history the source holds, and
   /// that history counts as read by the chat's peers. On the first open
@@ -799,8 +802,10 @@ final class DemoOutboxChat {
     bool Function()? atBottom,
     DeliveryChat delivery = DeliveryChat.group,
     void Function()? onEditRejected,
+    void Function()? onEditLost,
   }) async {
     _onEditRejected = onEditRejected;
+    _onEditLost = onEditLost;
     if (_$source case final held? when !identical(held, source)) {
       throw StateError('Chat $chatId is bound to another message source.');
     }
@@ -959,6 +964,7 @@ final class DemoOutboxChat {
     _askForSource = null;
     _atBottom = null;
     _onEditRejected = null;
+    _onEditLost = null;
   }
 
   /// Whether a send of the chat is in flight; see [ChatOutbox.sendInFlight].
@@ -1271,6 +1277,11 @@ final class DemoOutboxChat {
   /// cannot be is another photo asked for, the user told that the edit is
   /// lost ([LostSource.edit]).
   ///
+  /// Nor is a video with an edit (or a photo made into one): its job makes it
+  /// again from its original, and where that is gone the message stays failed
+  /// ([attach]'s `onEditLost`). What it was picked as shows what the edit was
+  /// made to hide.
+  ///
   /// Guarded against a burst: while a retry of the message is under way
   /// (asking for a file, say), another one is dropped
   /// ([OutgoingRetryOutcome.dropped]); the outbox drops a repeat of an
@@ -1289,8 +1300,10 @@ final class DemoOutboxChat {
         final ask?,
       )) {
         final failed = await _failedItemsOf(message!);
+        final made = _madeItemsOf(message);
         final edited = _editedPhotosOf(message);
         for (final item in message.items) {
+          if (made.contains(item.id)) continue;
           if (failed.isNotEmpty && !failed.contains('${item.id}')) continue;
           if (edited[item.id] case final file?) {
             final (remade, source) = await _editedSource(item.id, file, ask);
@@ -1327,6 +1340,59 @@ final class DemoOutboxChat {
               ids.contains(item.itemId))
             item.itemId,
     };
+  }
+
+  // The items of [message] whose job makes their file with an edit.
+  static Set<MediaItemId> _madeItemsOf(OutgoingMessage message) {
+    final made = {
+      for (final item
+          in const DemoOutgoingPayloadCodec().decode(message.payload).items)
+        if (item.isMade || item.source is DemoOutgoingSource$Edited)
+          DemoOutbox.localKeyOf(item.mediaKey),
+    };
+    return {
+      for (final item in message.items)
+        if (made.contains(item.localKey)) item.id,
+    };
+  }
+
+  // The preparation's codes for an edit that another try cannot apply either:
+  // its original, a file of it or the edit itself is gone.
+  static const Set<String> _lostEditCodes = {
+    'sourceLost',
+    'unavailable',
+    'unreadable',
+    PreparationFailed.unsupportedEdits,
+    PreparationFailed.missingFile,
+    PreparationFailed.damagedFile,
+  };
+
+  // Tells the user when [message] failed for an edit that is lost.
+  Future<void> _tellLostEdit(OutgoingMessage message) async {
+    final Set<MediaItemId> made;
+    try {
+      made = _madeItemsOf(message);
+    } on FormatException {
+      return;
+    }
+    if (made.isEmpty) return;
+    final ids = {for (final id in made) '$id'};
+    final jobs = await _owner._transfers
+        .watchJobs(const PublishJobFilter(publisher: ChatOutbox.publisherId))
+        .first;
+    final isLost = jobs
+        .expand((job) => job.items)
+        .any(
+          (item) => switch (item.state) {
+            PublishItemState$Failed(
+              stage: PublishStage.prepare,
+              :final reason,
+            ) =>
+              ids.contains(item.itemId) && _lostEditCodes.contains(reason.code),
+            _ => false,
+          },
+        );
+    if (isLost) _onEditLost?.call();
   }
 
   // The rendered file of each edited photo of [message].
@@ -2230,6 +2296,7 @@ final class DemoOutboxChat {
 
   // The end of a send is announced: sent, or not sent.
   void _onStatusChanged(OutgoingMessage message) {
+    final before = _$statuses[message.clientMessageId];
     _$statuses[message.clientMessageId] = message.status;
     _$statusRevision.value++;
     switch (message.status) {
@@ -2237,6 +2304,10 @@ final class DemoOutboxChat {
         _announce?.call(DemoOutgoingStrings.sent);
       case OutgoingStatus$Failed():
         _announce?.call(DemoOutgoingStrings.notSent);
+        // One that a restart read back failed was told of then.
+        if (before != null && before is! OutgoingStatus$Failed) {
+          unawaited(_tellLostEdit(message));
+        }
       case OutgoingStatus$Preparing() ||
           OutgoingStatus$Uploading() ||
           OutgoingStatus$Publishing() ||

@@ -232,6 +232,8 @@ import 'features/chat/outbox/library_upload_reuse_test.dart'
     as outbox_library_upload_reuse_test;
 import 'features/chat/outbox/lost_photo_edit_test.dart'
     as outbox_lost_photo_edit_test;
+import 'features/chat/outbox/lost_video_edit_test.dart'
+    as outbox_lost_video_edit_test;
 import 'features/chat/outbox/media_send_test.dart' as outbox_media_send_test;
 import 'features/chat/outbox/outbox_debug_actions_test.dart'
     as outbox_outbox_debug_actions_test;
@@ -736,6 +738,10 @@ void main() {
   group(
     'features/chat/outbox/lost_photo_edit_test.dart',
     outbox_lost_photo_edit_test.main,
+  );
+  group(
+    'features/chat/outbox/lost_video_edit_test.dart',
+    outbox_lost_video_edit_test.main,
   );
   group(
     'features/chat/outbox/library_upload_reuse_test.dart',
