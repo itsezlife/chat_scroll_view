@@ -267,6 +267,8 @@ import 'features/chat/sticker_message_body_test.dart'
     as sticker_message_body_test;
 import 'features/chat/sync/backend_account_sync_test.dart'
     as sync_backend_account_sync_test;
+import 'features/chat/sync/backend_reactions_test.dart'
+    as sync_backend_reactions_test;
 import 'features/chat/sync/backend_sync_adapter_test.dart'
     as sync_backend_sync_adapter_test;
 import 'features/chat/sync/backend_sync_source_test.dart'
@@ -788,6 +790,10 @@ void main() {
   group(
     'features/chat/sync/backend_account_sync_test.dart',
     sync_backend_account_sync_test.main,
+  );
+  group(
+    'features/chat/sync/backend_reactions_test.dart',
+    sync_backend_reactions_test.main,
   );
   group(
     'features/chat/sync/backend_sync_adapter_test.dart',
