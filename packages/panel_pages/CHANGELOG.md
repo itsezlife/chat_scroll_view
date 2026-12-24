@@ -8,6 +8,9 @@ is pre-1.0.
 
 ### Added (a page of another surface)
 
+- `CatalogPagePolicy.foldOf`: a section shows so many cells, the last for the
+  rest; a press on it opens the section, and chooses nothing for 300 ms.
+- `CatalogPage.leafScale`; `EmojiCategoryStrip.tabScale`, `coverSize`.
 - `CatalogPagePolicy.searchTakeover` (`CatalogSearchTakeover`): `atOnce`, as
   before, or `atResults`: the page keeps its strip and its sections until a
   search's first results, then rises over the strip and brings them in.

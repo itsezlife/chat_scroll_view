@@ -188,6 +188,20 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
   );
 
   @override
+  int? foldOf(Collection collection) =>
+      switch ((collection.id, layout.packRows)) {
+        (
+          ReactionCollections.first ||
+              ReactionCollections.recent ||
+              ReactionCollections.popular ||
+              CollectionId$Query(),
+          _,
+        ) ||
+        (_, null) => null,
+        (_, final rows?) => rows * layout.columnsIn(width),
+      };
+
+  @override
   CatalogLeaf leafOf(CollectionItem item, Collection collection) {
     final reaction = Reaction.ofKey(item.key);
     final mark = switch (reaction) {

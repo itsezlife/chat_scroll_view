@@ -152,7 +152,7 @@ The menu's strip expands into the full picker:
 
 | The host | The package |
 | --- | --- |
-| Returns a `ReactionPicker` from the menu's `pickerBuilder`, with the strip's order, its content and its packs | Lays out the sections, grows from the strip and goes back into it, keeps over the keyboard |
+| Returns a `ReactionPicker` from the menu's `pickerBuilder`, with the strip's order, its content and its packs | Lays out the sections, grows from the strip, its cells coming in as it reaches them, and goes back into it, keeps over the keyboard |
 | May pass `keyboard`, how far the soft keyboard reaches up on every frame, and a `layout` where the `ReactionStyleScope` is not above the menu | Moves with it and keeps its size; without it takes the view's insets |
 | Gives a search of emoji no other surface asks | Narrows it to the set and custom emoji (`ReactionSearch`) |
 | Passes `flat` for a chat with a list of its own | Shows one grid, without a search or packs |

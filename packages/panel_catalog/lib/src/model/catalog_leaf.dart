@@ -2,6 +2,7 @@ import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
 import 'package:mpx_core/mpx_core.dart' show AssetFit;
 import 'package:panel_catalog/src/model/catalog_glyph_box.dart';
+import 'package:panel_catalog/src/model/catalog_leaf_more.dart';
 
 /// How a cell stands in for its content until the content can be drawn.
 ///
@@ -85,7 +86,21 @@ final class CatalogLeaf {
     this.shortcode,
     this.mark = CatalogLeafMark.none,
     this.tag,
-  });
+  }) : more = null;
+
+  /// Creates the cell that stands for the last [count] of a folded section, a
+  /// pill that says how many; [key] is the first of them.
+  const CatalogLeaf.more(int count, {required this.key, this.spokenName})
+    : assert(count > 0, 'a fold hides something'),
+      more = count,
+      semanticKind = SemanticKind.unknown,
+      mediaForm = MediaForm.unknown,
+      animated = false,
+      tintable = false,
+      sizeHint = null,
+      shortcode = null,
+      mark = CatalogLeafMark.none,
+      tag = null;
 
   /// Creates a unicode emoji leaf for the exact [glyph] sequence.
   ///
@@ -104,7 +119,8 @@ final class CatalogLeaf {
        mediaForm = MediaForm.glyph,
        animated = false,
        tintable = false,
-       sizeHint = null;
+       sizeHint = null,
+       more = null;
 
   /// Creates a document-backed leaf (custom emoji, sticker, GIF) for the
   /// opaque [documentId], which must not be empty.
@@ -119,7 +135,8 @@ final class CatalogLeaf {
     this.shortcode,
     this.mark = CatalogLeafMark.none,
     this.tag,
-  }) : key = ContentKey.document(documentId);
+  }) : key = ContentKey.document(documentId),
+       more = null;
 
   /// Creates the leaf of [descriptor]: its key, paint facts, spoken name and
   /// shortcode. The rest of the descriptor (thumbnail, flags) is the host's to use
@@ -135,7 +152,8 @@ final class CatalogLeaf {
        tintable = descriptor.tintable,
        sizeHint = descriptor.size,
        spokenName = descriptor.spokenName,
-       shortcode = descriptor.shortcode;
+       shortcode = descriptor.shortcode,
+       more = null;
 
   /// The identity of the content.
   final ContentKey key;
@@ -165,6 +183,10 @@ final class CatalogLeaf {
   /// or null when the data has none. Never painted; a host shows it as a hint.
   final String? shortcode;
 
+  /// How many cells of a folded section this one stands for, itself among
+  /// them; null for a cell of content.
+  final int? more;
+
   /// What the host says of the cell.
   final CatalogLeafMark mark;
 
@@ -178,6 +200,7 @@ final class CatalogLeaf {
   String? get semanticLabel =>
       spokenName ??
       switch (key) {
+        _ when more != null => CatalogLeafMore.textOf(more ?? 0),
         ContentKey$Unicode(:final sequence) => sequence,
         _ => null,
       };
@@ -228,6 +251,7 @@ final class CatalogLeaf {
       other.sizeHint == sizeHint &&
       other.spokenName == spokenName &&
       other.shortcode == shortcode &&
+      other.more == more &&
       other.mark == mark;
 
   @override
@@ -240,6 +264,7 @@ final class CatalogLeaf {
     sizeHint,
     spokenName,
     shortcode,
+    more,
     mark,
   );
 

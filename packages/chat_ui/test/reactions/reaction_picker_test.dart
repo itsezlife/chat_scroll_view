@@ -48,6 +48,7 @@ void main() {
     ReactionSet? set,
     ValueListenable<double>? keyboard,
     ReactionStyle style = const ReactionStyle(),
+    int packSize = 1,
   }) => openReactionPicker(
     tester,
     onResult: results.add,
@@ -63,6 +64,7 @@ void main() {
     set: set,
     keyboard: keyboard,
     style: style,
+    packSize: packSize,
   );
 
   final viewport = find.byType(PanelCatalogViewport);
@@ -213,6 +215,50 @@ void main() {
     await tester.pumpAndSettle();
     expect(denied, isEmpty);
     expect((results.single! as ChatMessageMenuReactionResult).reaction, custom);
+  });
+
+  testWidgets('a pack is three rows, the last cell for the rest: a burst of '
+      'presses on it opens the pack once and chooses nothing', (tester) async {
+    await open(tester, packSize: 30, screen: const Size(400, 900));
+    List<CatalogLeaf> cats() => tester
+        .widget<PanelCatalogViewport>(viewport)
+        .snapshots
+        .value
+        .sections
+        .last
+        .leaves;
+    expect(cats(), hasLength(24));
+    expect(cats().last.more, 7);
+    expect(cats().last.semanticLabel, '+7');
+    // The last cell of the pack's third row, once the page is at its end.
+    await tester.drag(viewport, const Offset(0, -400));
+    await tester.pumpAndSettle();
+    // 38 under the last row.
+    final at =
+        surface(tester).bottomLeft + const Offset(5 + 36.25 * 7.5, -38 - 18);
+    for (var i = 0; i < 3; i++) {
+      await tester.tapAt(at);
+      await tester.pump(const Duration(milliseconds: 40));
+    }
+    await tester.pumpAndSettle();
+    expect(cats(), hasLength(30));
+    expect(cats().where((leaf) => leaf.more != null), isEmpty);
+    expect(results, isEmpty);
+  });
+
+  testWidgets("a pack of three rows is all there, and so is a pointer's", (
+    tester,
+  ) async {
+    await open(tester, packSize: 24);
+    expect(leaves(tester).where((leaf) => leaf.more != null), isEmpty);
+    await tester.pumpWidget(const SizedBox());
+    await open(
+      tester,
+      packSize: 90,
+      presentation: ChatMessageMenuPresentation.popup,
+      screen: const Size(800, 800),
+    );
+    expect(leaves(tester).where((leaf) => leaf.more != null), isEmpty);
   });
 
   testWidgets("the user's own is marked", (tester) async {

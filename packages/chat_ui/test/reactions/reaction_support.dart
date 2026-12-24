@@ -106,7 +106,8 @@ final pickerReactions = [
 final expandControl = find.byKey(const ValueKey('expand'));
 
 /// Opens a message menu whose strip shows [reactions], and expands it into a
-/// [ReactionPicker], the message showing [onMessage]. The packs hold [custom];
+/// [ReactionPicker], the message showing [onMessage]. The packs hold [custom],
+/// one of them [packSize] emoji;
 /// a search for `x` finds the
 /// nineteenth of [pickerReactions] and an emoji that is no reaction.
 Future<void> openReactionPicker(
@@ -125,6 +126,7 @@ Future<void> openReactionPicker(
   ReactionSet? set,
   ValueListenable<double>? keyboard,
   ReactionStyle style = const ReactionStyle(),
+  int packSize = 1,
 }) async {
   tester.view
     ..devicePixelRatio = 1
@@ -137,7 +139,11 @@ Future<void> openReactionPicker(
       const CollectionId.set('cats'),
       metadata: const CollectionMetadata(title: 'Cats'),
       pages: FakePages([
-        [CollectionItem.bare(custom.key)],
+        [
+          CollectionItem.bare(custom.key),
+          for (var i = 1; i < packSize; i++)
+            CollectionItem.bare(ContentKey.document('cat $i')),
+        ],
       ]),
     ),
   ]);

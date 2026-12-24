@@ -274,14 +274,16 @@ own look. `RCL` is `ReactionsContainerLayout.java`, `CEW`
 
 | What | Phone |
 | --- | --- |
-| Strip | 288 x 48; slots 36, pictures 34 (`RCL:2011-2013, 2630-2631`) |
-| Pull | over 42; slots move 46 of it, the next picture comes in, the surface grows 6, past 0.95 it opens (`RCL:293-341, 1010-1015, 2564-2566`) |
-| Picker | 300 square, 14 before the strip and 84 over it, corners 24 to 8 (`CEW:383-425, 835-841`) |
-| Opens, closes | 350 ms after 50; 350 ms after 30 (`CEW:309-314, 495-511`) |
+| Strip | 304 x 48, 8 in at either end; slots 36, the painted picture 29 (its slot's box is 34: `RCL:1548-1565, 2011-2013, 2630-2631`) |
+| Pull | over 42; each slot moves its share of 46, so the pitch shrinks evenly; the next picture grows from a dot; the surface and the control's disc grow 6 up and down; past 0.95 it opens (`RCL:293-341, 833-865, 1009-1083, 2526-2566`) |
+| Picker | 300 square, 2 in from the strip's start, its first row on the strip's line, corners 24 to 8 (`CEW:383-425, 835-841`) |
+| Opens, closes | 450 ms on an overshoot of 0.5, after 50, the page whole and its cells one row after another; 350 ms after 30, the page fading (`CEW:309-314, 382-528`) |
+| Cells coming in | a row, and the tabs, start as the surface reaches their middle: 350 ms from nothing on an overshoot of 1; titles do not scale (`CEW:566-637`) |
+| The menu under it | the card fades with the way, by its glass's own opacity; the scrim stays (`RCL:1567-1573`) |
 | Pictures | from the slots, as the pull left them, to their cells; one with no cell fades, the control fades and shrinks with the end (`CEW:950-1096`) |
 | Tabs | 36, pinned, a line under them at all times; tabs 30, 3 apart, 5 in, a pill with corners of 8 (`SAE:647-759`, `ETS:479`) |
-| Search field | a row of 52, its pill 8 in on every side (`SAE:1130, 5189`) |
-| Cells | (300 - 10) / 8 = 36.25 square, the picture 1 in; a chosen one 0.84 on a box with corners of 4 (`SAE:787, 2360, 3327-3469`) |
+| Search field | a row of 52, its pill 36 high, 8 in at the sides and 11 down (`SAE:1130, 5189`, the top as recorded) |
+| Cells | (300 - 10) / 8 = 36.25 square, the painted picture 2.75 in; a chosen one 0.84 on a box with corners of 4 (`SAE:787, 2360, 3327-3469`) |
 | Titles | 30 high, 14, in the middle (`SAE:2190, 2958-3000`) |
 | A search | after 425 ms; the page stays until its results, then rises over the tabs in 160 ms and shows them over 320 ms, with no title; nothing found is said in the middle (`SAE:892-913, 1539-1598`) |
 | Keyboard | moves the picker, 16 over it, and changes no size (`CEW:333-351`) |
@@ -299,10 +301,24 @@ own look. `RCL` is `ReactionsContainerLayout.java`, `CEW`
   host tells of it: `ReactionPicker.keyboard`, a plain listenable, so
   `chat_ui` needs neither a plugin nor `panel_presentation`. Without it the
   view's insets are used, with the 250 ms.
-- **D13.** The phone client shows three rows of a pack and a press for the
-  rest (`SAE:3190-3210`); ours shows the whole pack.
-- **D14.** On strong devices the phone client brings the cells in one after
-  another over 450 ms (`CEW:566-637`); ours has its other form, the 350 ms.
+- **D13, closed 2026-12-25.** A pack is three rows on a phone, its last cell
+  a pill with how many more there are; a press opens the rest
+  (`SAE:3190-3215`). The new cells are there at once: the phone client also
+  grows them one after another over 450 ms or more (`SAE:3224-3236,
+  4700-4720`).
+- **D14, closed 2026-12-25.** The cells come in as the surface reaches them.
+  A host turns that off for a weak device with `ReactionPickerLayout.cascade`
+  null, which is the phone client's other form.
+- **Frames.** The strip, the way in and out and the cells' coming in are pure
+  functions of the progress and the time (`ChatMessageMenuStripFrame`,
+  `ReactionPickerPath` with its `ReactionPickerFrame`,
+  `ReactionPickerCascade`), in the reference's order of computation; the
+  widgets draw what a frame says.
+- **D15.** The search field's row of categories is not there: its groups,
+  their icons and their emoji come from the phone client's server
+  (`StickerCategoriesListView.java:917-1000`), and we have no such data.
+- **D16.** The two small bubbles the phone client draws under the strip
+  (`RCL:902-971`) are not there.
 
 ### Reactors and unread reactions
 

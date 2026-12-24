@@ -60,6 +60,7 @@ final class ReactionPickerRoom {
 /// | picture | the cell less 2.75 around | the strip's, 26 |
 /// | tabs of the packs | 36, 5 in | 36 |
 /// | search field | a row of 52, its pill 8 in and 11 down | the panels' |
+/// | a pack | three rows, then a press for the rest | all of it |
 /// | titles | in the middle, 14 | at the start, the panels' 15 |
 /// | opens | 50 ms after the press, 450 ms, past its size and back | 40 ms after, 300 ms |
 /// | cells | row by row as the surface reaches them, 350 ms each | with the page, which fades in |
@@ -89,6 +90,7 @@ sealed class ReactionPickerLayout {
     required this.headersCentered,
     required this.headerFontSize,
     required this.markRadius,
+    required this.packRows,
     required this.delay,
     required this.open,
     required this.openCurve,
@@ -157,6 +159,10 @@ sealed class ReactionPickerLayout {
 
   /// The corners of the box behind a chosen reaction.
   final double markRadius;
+
+  /// How many rows of a pack show until the user opens the rest, or null for
+  /// all.
+  final int? packRows;
 
   /// How long after the press it starts to open.
   final Duration delay;
@@ -268,6 +274,7 @@ final class ReactionPickerLayout$Mobile extends ReactionPickerLayout {
     super.headersCentered = true,
     super.headerFontSize = 14,
     super.markRadius = 4,
+    super.packRows = 3,
     super.delay = const Duration(milliseconds: 50),
     super.open = const Duration(milliseconds: 450),
     super.openCurve = const OvershootCurve(0.5),
@@ -376,6 +383,7 @@ final class ReactionPickerLayout$Desktop extends ReactionPickerLayout {
     super.headersCentered = false,
     super.headerFontSize,
     super.markRadius = 4,
+    super.packRows,
     super.delay = const Duration(milliseconds: 40),
     super.open = const Duration(milliseconds: 300),
     super.openCurve = Curves.easeOutCirc,
