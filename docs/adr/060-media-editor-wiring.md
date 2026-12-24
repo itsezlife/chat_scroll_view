@@ -273,3 +273,14 @@ A sticker or an emoji of the chat moves in the editor and in what comes of it.
   message and the kept edit of what was sent name them, so every sweep does.
 - **A sticker that moves** is written by an encoder the app carries as a library
   of its own. Without it the sticker is a still, and the user is told.
+
+## Amendment: the editor in a desktop's window (2026-12-25)
+
+- **The chat's stickers float over their button** on macOS, Windows and Linux, in
+  the popup of the chat's own panel, centred on `EditContentRequest.anchor` and
+  278 high so that the picture stays in sight. The first pick, a press beside it,
+  the pointer leaving it and Escape close it. The popup is a route of its own:
+  while it is up the editor hears no key. Phones and the web keep the sheet.
+- **A paste goes through the app's clipboard seam** (`RichClipboard.readWithMedia`),
+  as in the send box: the first picture on it, as data or as a file. What holds
+  none, or cannot be read, does nothing, as in the reference.

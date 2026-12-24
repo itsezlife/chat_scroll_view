@@ -1334,6 +1334,29 @@ depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
 The confirm box of a desktop or the web draws what was picked through the same
 pipeline: one `IntakeItems` for the app, its `route` in the fetcher chain and
 itself in every `ConfirmBoxController`.
+Give the controller `readFacts` (`AttachFactsReader(probe: transcoder.probe).read`):
+files come without a size or a length, and with it no picture moves as the box
+opens and a video shows how long it is.
+
+#### On a desktop: what a host changes, and where
+
+| To change | Where |
+| --- | --- |
+| The drop cards | `DropZoneStyle`, and which zones there are in `DropZonePolicy` |
+| The send box: sizes, motion | `ConfirmBoxStyle.$Desktop.copyWith(...)` from your `AttachSheetPolicy.confirmBox`, part by part (`single`, `group`, `pill`, `field`, `buttons`, `edit`, ...) |
+| Its colours | `ConfirmBoxStyle.colors`, over `ConfirmBoxColors.desktop` |
+| The footer as an island, an album in your own layout, particles on a spoiler | `ConfirmBoxStyle.footer`, `ConfirmBoxSlots.groupLayout`, `ConfirmBoxSlots.spoiler` |
+| The list scrolling under a held picture | `ConfirmBoxGroupStyle.scrollEdge`, `scrollSpeed` (0 is off) |
+| The strip of an edited message | `ComposerEditBarStyle` |
+| The editor's window: bars, signs, colours | `EditorLook.$Desktop.copyWith(tokens: ...)` in the skin |
+| Its keys, menus and behaviour | `EditPolicy.$Desktop.copyWith(...)` |
+| Another button beside Done | `EditorEndSlot` |
+| Pasting a picture into the editor | `EditSlots.paste`: read your clipboard, answer `EntityPick.photo` |
+| Your stickers beside their button | `EditSlots.pickEntity`: `request.anchor` is the button on the screen; null, open a sheet |
+
+Not there: keys held during a drop that change how the files go; more than one
+sticker or text selected at once in the editor; folders and several files sent
+as one archive; the caption above the picture.
 
 A picture edited for the app itself (a profile picture, a wallpaper, a sticker)
 goes through `MediaEditor.open` with its `EditScenario`. Give it a hold of the

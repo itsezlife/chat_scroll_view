@@ -273,3 +273,25 @@ of focus) are its policy's, the stacking of claims is the host's.
   bridges.
 - Edited items show their edited thumbnail and a mark in the grid, the strip
   and the box. A reuse fingerprint is never taken for an edited item.
+
+## Amendment: the desktop's confirm box as it is (2026-12-25)
+
+- **The box waits for what it shows, not the other way round.** A picked file has
+  no size and no length. The box asks for them (`ConfirmBoxController.readFacts`)
+  and comes in when they are there, or after 200 ms; what comes later takes its
+  place at once, together with all read with it. Settling, which moves pictures
+  across one another, is for an edit and for a drop. Rejected: settling as each
+  ratio gets known, which crossed pictures for the first 200 ms of every album.
+- **A photo is never enlarged, what moves is.** The reference shows a small photo
+  as it is and draws a video or a GIF as large as the box lets it. The least
+  width of either is 20.
+- **The list scrolls under a held picture**, near its edge, up to 600 a second.
+  The desktop reference scrolls only by the wheel there; in a long album a
+  picture could not be carried from one end to the other.
+- **A press on a checkbox shows on the box and its words**, not in a circle around
+  the box: both are pressed.
+- **A video says how long it is** in the box, which the reference does not.
+- **On macOS a held picture has the closed hand.** The four arrows of the other
+  desktops do not exist there.
+- Not built: keys held during a drop, folders and archives, the caption above the
+  picture (a message of ours has no such place).
