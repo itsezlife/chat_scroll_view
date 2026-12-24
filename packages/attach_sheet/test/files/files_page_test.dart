@@ -612,6 +612,130 @@ void main() {
     });
   });
 
+  group('a wide screen', () {
+    const wide = Size(1024, 768);
+    final card = find.byKey(const ValueKey('attach-sheet-card'));
+
+    testWidgets('Android: the sheet has the header, the search in it and '
+        'the panel', (tester) async {
+      final rig = await open(tester, size: wide);
+      expect(card, findsNothing);
+      await tap(tester, find.text('Internal Storage'));
+      expect(inHeader('Internal Storage'), findsOneWidget);
+      await tap(tester, button('Sort by name'));
+      expect(button('Sort by date'), findsOneWidget);
+
+      await tap(tester, button('Search'));
+      await tester.enterText(find.descendant(of: header, matching: input), 'n');
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      await tap(tester, find.text('notes.txt'));
+      await tap(tester, find.byType(AttachSendButton));
+      expect(
+        (rig.outcome! as AttachOutcome$Send).request.items.single.facts.name,
+        'notes.txt',
+      );
+    });
+
+    testWidgets('iOS: the card has the header, whose back leaves a level and '
+        'then the sheet', (tester) async {
+      final rig = await open(tester, policy: _ios, size: wide);
+      final frame = tester.getRect(card);
+      expect(frame.width, 390);
+      expect(inHeader('Select File'), findsOneWidget);
+      expect(tester.getTopLeft(header), frame.topLeft);
+      expectChromeText(tester, within: header);
+      expect(
+        tester.getTopLeft(find.text('Choose from Gallery')).dy,
+        greaterThanOrEqualTo(tester.getRect(header).bottom),
+      );
+
+      await tap(tester, find.text('Choose from Gallery'));
+      expect(
+        find.descendant(of: header, matching: find.byType(FileGalleryTitle)),
+        findsOneWidget,
+      );
+      await tap(tester, button('Back'));
+      expect(inHeader('Select File'), findsOneWidget);
+      await tap(tester, button('Back'));
+      expect(rig.outcome, isA<AttachOutcome$Cancelled>());
+    });
+
+    testWidgets('iOS: a gallery-level pick is sent from the panel on the '
+        'card', (tester) async {
+      final rig = await open(tester, policy: _ios, size: wide);
+      await tap(tester, find.text('Choose from Gallery'));
+      await tap(tester, cell(0));
+      final send = find.byType(AttachSendButton);
+      final frame = tester.getRect(card);
+      expect(frame.contains(tester.getCenter(send)), isTrue);
+
+      await tap(tester, send);
+      final item = (rig.outcome! as AttachOutcome$Send).request.items.single;
+      expect(item.kind, AttachKind.file);
+      expect(item.source, isA<AttachSource$Library>());
+    });
+
+    testWidgets("iOS: the Gallery page's picks are sent from the card too", (
+      tester,
+    ) async {
+      final rig = await open(
+        tester,
+        policy: _ios,
+        size: wide,
+        initial: AttachPageId.gallery,
+        gallery: GalleryPage.create(
+          library: library,
+          label: 'Gallery',
+          icon: const SizedBox(width: 24, height: 24),
+        ),
+      );
+      await tester.tapAt(tester.getTopRight(cell(0)) + const Offset(-10, 10));
+      await tester.pumpAndSettle();
+      await tap(tester, find.byType(AttachSendButton));
+      expect(
+        (rig.outcome! as AttachOutcome$Send).request.items.single.kind,
+        AttachKind.photo,
+      );
+    });
+
+    testWidgets('iOS: the search field stands at the card, over a raised '
+        'keyboard', (tester) async {
+      recent.files = [for (var i = 0; i < 12; i++) _file('file$i.pdf')];
+      await open(tester, policy: _ios, size: wide);
+      final frame = tester.getRect(card);
+      await tap(tester, button('Search'));
+      expect(tester.getRect(field).bottom, frame.bottom);
+      expect(tester.getRect(field).width, frame.width);
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300 * 3);
+      await tester.pumpAndSettle();
+      expect(tester.getRect(field).bottom, 768 - 300);
+      await tester.enterText(find.descendant(of: field, matching: input), '11');
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(find.text('file11.pdf'), findsOneWidget);
+      expect(find.text('file2.pdf'), findsNothing);
+      tester.view.resetViewInsets();
+      await tester.pumpAndSettle();
+
+      await back(tester);
+      expect(find.descendant(of: field, matching: input), findsNothing);
+      expect(tabsShown(tester), 1);
+      expect(card, findsOneWidget);
+    });
+
+    testWidgets('iOS: the tabs on the card lead to the other pages', (
+      tester,
+    ) async {
+      final rig = await open(tester, policy: _ios, size: wide);
+      expect(
+        tester.getRect(card).contains(tester.getCenter(rig.tab('gallery'))),
+        isTrue,
+      );
+      await rig.tapTab('gallery');
+      expect(rig.shows('gallery'), isTrue);
+    });
+  });
+
   group('states', () {
     testWidgets('no files and an empty folder say so in chrome text', (
       tester,

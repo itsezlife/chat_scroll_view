@@ -6,6 +6,13 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (the wide-screen card)
+
+- The card shows the page's header and, at its bottom edge, the tab bar, the
+  page's bottom slot and the attach panel. Before, it drew the page alone: no
+  way to another page, and nothing to send a selection with. What stands at the
+  bottom rises over a keyboard by the part of it that covers the card.
+
 ### Changed (the Files page's refusals and look)
 
 - `AttachFileSelection` says each refusal as `FileRefusal.host` of its
