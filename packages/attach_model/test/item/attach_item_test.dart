@@ -111,9 +111,11 @@ void main() {
       List<int> recipe = const [1, 2, 3],
       List<int>? settings = const [9],
       List<String> files = const ['a.jpg', 'b.png'],
+      List<int>? motion,
     }) => ItemEdits(
       recipe: recipe,
       settings: settings,
+      motion: motion,
       files: [for (final name in files) EditFile(name)],
     );
 
@@ -129,6 +131,9 @@ void main() {
       expect(edits(settings: null), isNot(edits()));
       expect(edits(settings: null), isNot(edits(settings: [])));
       expect(edits(files: ['a.jpg']), isNot(edits()));
+      expect(edits(motion: [5]), edits(motion: [5]));
+      expect(edits(motion: [5]), isNot(edits(motion: [6])));
+      expect(edits(motion: [5]), isNot(edits()));
     });
 
     test('keeps its own bytes, closed to changes', () {

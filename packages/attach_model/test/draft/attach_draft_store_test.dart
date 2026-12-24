@@ -62,6 +62,7 @@ void main() {
         settings: const [4, 5],
         files: [file('render.jpg'), file('mask.png')],
         overlay: EditFile('mask.png'),
+        motion: const [0, 128, 255],
       );
       const derived = DerivedOutput(
         localKey: 'local:render',
@@ -169,12 +170,13 @@ void main() {
       expect(await started().read(_chat), draft([item]));
     });
 
-    test('comes back with its settings, files and overlay', () async {
+    test('comes back with its settings, files, overlay and motion', () async {
       final whole = ItemEdits(
         recipe: long(),
         settings: const [4],
         files: [file('cover.jpg'), file('overlay.png')],
         overlay: EditFile('overlay.png'),
+        motion: const [7],
       );
       await store.write(
         _chat,
@@ -443,6 +445,10 @@ void main() {
           (
             'a recipe that is not base64',
             (map) => part(firstItem(map), 'edits')['recipe'] = '%',
+          ),
+          (
+            'motion that is not base64',
+            (map) => part(firstItem(map), 'edits')['motion'] = '%',
           ),
           (
             'edits with no recipe',

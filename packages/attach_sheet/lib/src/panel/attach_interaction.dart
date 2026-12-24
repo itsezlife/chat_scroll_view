@@ -1,5 +1,6 @@
 import 'package:attach_model/attach_model.dart';
 import 'package:flutter/foundation.dart';
+import 'package:mpx_editor/mpx_editor.dart' show MotionLoss;
 
 /// Why the camera took no video.
 enum AttachVideoRefusal {
@@ -43,6 +44,30 @@ sealed class AttachInteraction {
   /// the video has the edit before it.
   const factory AttachInteraction.editNotFinished() =
       AttachInteraction$EditNotFinished;
+
+  /// Something that moved in the editor of the confirm box is not in the edit
+  /// as it was, by [loss].
+  const factory AttachInteraction.motionLost(MotionLoss loss) =
+      AttachInteraction$MotionLost;
+}
+
+/// [AttachInteraction.motionLost].
+final class AttachInteraction$MotionLost extends AttachInteraction {
+  /// What was lost of the motion.
+  const AttachInteraction$MotionLost(this.loss) : super._();
+
+  /// What was lost.
+  final MotionLoss loss;
+
+  @override
+  bool operator ==(Object other) =>
+      other is AttachInteraction$MotionLost && other.loss == loss;
+
+  @override
+  int get hashCode => Object.hash(AttachInteraction$MotionLost, loss);
+
+  @override
+  String toString() => 'AttachInteraction.motionLost(${loss.name})';
 }
 
 /// [AttachInteraction.editNotFinished].

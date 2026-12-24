@@ -78,7 +78,8 @@ typedef CapturedFileOf = Future<CapturedFile?> Function(MediaKey$Local key);
 /// An edited photo is prepared from the file its edit made. An edited video is
 /// prepared from its source with the edits ([PreparationInput.edits]), in the
 /// one pass that compresses it, whatever the send options say; the lease is
-/// held for all of it. A photo's file that is gone is made again where it can
+/// held for all of it. A photo with something moving over it is made into a
+/// video the same way, from its edit's own files alone. A photo's file that is gone is made again where it can
 /// be ([remakeEdited]). The files of an edit are looked for where they are now
 /// ([editedFile]): an input read back after a restart may name a folder that
 /// has moved. Neither ever goes as it was picked: what cannot be read or
@@ -228,10 +229,12 @@ final class AttachPreparation {
   // [startSource] to fail.
   static const String _unreadableEdits = 'attach-edits:unreadable';
 
-  /// The intent of [item] under [options]. An edited video's is a video's even
-  /// when it is sent as a file: a file goes as it is, without the edits.
+  /// The intent of [item] under [options]. That of an edited video, and of a
+  /// photo that becomes one, is a video's even when it is sent as a file: a
+  /// file goes as it is, without the edits.
   static PreparationIntent intentOf(AttachItem item, SendOptions options) {
-    if (_isEditedVideo(item)) return const PreparationIntent.video();
+    if (AttachEditResults.isMadeAsVideo(item))
+      return const PreparationIntent.video();
     if (options.asFiles) return const PreparationIntent.file();
     return switch (item.effectiveKind) {
       AttachKind.photo => PreparationIntent.photo(
@@ -243,16 +246,12 @@ final class AttachPreparation {
     };
   }
 
-  static bool _isEditedVideo(AttachItem item) =>
-      item.kind == AttachKind.video &&
-      AttachEditResults.isPreparedWithEdits(item);
-
   /// The file name [item] is sent under, null when it has none: the source's,
   /// and for an edited item with the ending of what the edit makes (an edited
   /// HEIC goes as a JPEG, an edited video as an MP4).
   static String? fileNameOf(AttachItem item) {
     final name = item.facts.name;
-    final file = _isEditedVideo(item)
+    final file = AttachEditResults.isMadeAsVideo(item)
         ? '.mp4'
         : AttachEditResults.fileOf(item.derived?.localKey)?.value;
     if (name == null || file == null || !file.contains('.')) return name;
@@ -264,10 +263,10 @@ final class AttachPreparation {
   /// Prepares every item of [request], reporting the share done to
   /// [onProgress]; completes with the outputs by item.
   ///
-  /// With [leavesEditedVideos] those are not prepared here and not among the
-  /// outputs: applying an edit takes long, and a host that prepares in its
-  /// publish jobs shows it, and can stop it, on the message ([inputOf],
-  /// [startSource]).
+  /// With [leavesEditedVideos] those, and the photos that become one, are not
+  /// prepared here and not among the outputs: applying an edit takes long, and a
+  /// host that prepares in its publish jobs shows it, and can stop it, on the
+  /// message ([inputOf], [startSource]).
   Future<Map<AttachItemId, PreparedMedia>> prepareAll(
     SendRequest request, {
     ValueChanged<double>? onProgress,
@@ -275,7 +274,7 @@ final class AttachPreparation {
   }) async {
     final items = [
       for (final item in request.items)
-        if (!leavesEditedVideos || !_isEditedVideo(item)) item,
+        if (!leavesEditedVideos || !AttachEditResults.isMadeAsVideo(item)) item,
     ];
     final done = <AttachItemId, PreparedMedia>{};
     var finished = 0;
@@ -443,6 +442,7 @@ final class AttachPreparation {
         recipe: edits.recipe,
         settings: edits.settings,
         overlay: edits.overlay,
+        motion: edits.motion,
         still: edits.still,
         directory: directory,
       ),
@@ -454,6 +454,11 @@ final class AttachPreparation {
     PreparationInput input,
     PreparationIntent intent,
   ) async {
+    // It is made from the edit's own picture: the original need not be here.
+    if (input.edits?.motion?.picture != null) {
+      _resolved('edited', 'asIs');
+      return run.follow(() => start(input, intent));
+    }
     final key = MediaKey.tryParse(input.path);
     if (key != null) {
       if (EditedKeys.read(key) case final file?) {

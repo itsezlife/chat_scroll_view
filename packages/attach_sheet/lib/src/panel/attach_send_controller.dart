@@ -59,6 +59,8 @@ final class AttachSendController {
     editor?.onRefused ??= refused;
     editor?.onUnfinished ??= () =>
         host.interaction(const AttachInteraction.editNotFinished());
+    editor?.onMotionLost ??= (loss) =>
+        host.interaction(AttachInteraction.motionLost(loss));
     caption.focusNode.addListener(_captionFocus);
     caption.text.addListener(_captionChanged);
     selection.captionChanges.addListener(_sharedCaptionChanged);

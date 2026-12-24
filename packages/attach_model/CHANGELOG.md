@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (what moves in an edit)
+
+- `ItemEdits.motion`: the encoded description of what moves over a photo or a
+  video, kept in the drafts.
+
 ### Added (attach drafts)
 
 - `AttachDraftStore` keeps an unsent `AttachDraft` (items, captions, edits)

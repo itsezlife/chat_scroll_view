@@ -32,6 +32,13 @@ abstract final class DemoEditorSkin {
       ) ??
       false;
 
+  /// What to say of content that moved in the editor and is not in the result
+  /// as it was.
+  static String motionLost(MotionLoss loss) => switch (loss) {
+    MotionLoss.still => _labels.motionStill,
+    MotionLoss.order => _labels.motionReordered,
+  };
+
   static const EditorLabels _labels = EditorLabels(
     done: 'Готово',
     cancel: 'Отмена',
@@ -114,6 +121,8 @@ abstract final class DemoEditorSkin {
     outline: 'Контур',
     brushSize: 'Размер',
     notCutOut: 'Не удалось вырезать объект',
+    motionStill: 'Анимация здесь не проигрывается',
+    motionReordered: 'Порядок некоторых элементов изменился',
   );
 
   // `1280x720, 0:08, ~2,3 МБ`: the lengths and sizes of the app's strings.
@@ -161,6 +170,8 @@ abstract final class DemoEditorSkin {
     filled: 'С заливкой',
     addText: 'Добавить текст',
     textHint: 'Текст',
+    emoji: 'Эмодзи',
+    keyboard: 'Клавиатура',
     style: 'Стиль',
     styleFilled: 'С заливкой',
     styleSemi: 'Полупрозрачный',

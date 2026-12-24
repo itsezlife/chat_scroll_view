@@ -16,6 +16,7 @@ import 'edit/attach_editor_test.dart' as attach_editor_test;
 import 'edit/attach_sent_edits_test.dart' as attach_sent_edits_test;
 import 'edit/attach_sheet_edit_test.dart' as attach_sheet_edit_test;
 import 'edit/attach_video_editor_test.dart' as attach_video_editor_test;
+import 'edit/moving_photo_test.dart' as moving_photo_test;
 import 'files/attach_work_files_test.dart' as attach_work_files_test;
 import 'files/files_page_test.dart' as files_page_test;
 import 'files/intake_items_test.dart' as intake_items_test;
@@ -58,6 +59,7 @@ void main() {
   group('edit/attach_sent_edits_test.dart', attach_sent_edits_test.main);
   group('edit/attach_sheet_edit_test.dart', attach_sheet_edit_test.main);
   group('edit/attach_video_editor_test.dart', attach_video_editor_test.main);
+  group('edit/moving_photo_test.dart', moving_photo_test.main);
   group('files/attach_work_files_test.dart', attach_work_files_test.main);
   group('files/files_page_test.dart', files_page_test.main);
   group('files/intake_items_test.dart', intake_items_test.main);

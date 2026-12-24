@@ -43,6 +43,10 @@ import 'package:mpx_ui/mpx_ui.dart';
 /// the length, the most bytes. One that would be over the selection's file
 /// size limit keeps its edit, and the panel's send refuses it.
 ///
+/// A photo with something moving over it becomes a video the same way, and is
+/// an animation from then on. Where the host edits no videos, or the selection
+/// takes no animations, what moves stands still in it instead ([onMotionLost]).
+///
 /// ## Sending and closing
 ///
 /// An accepted edit takes a moment to become a file, and so does what was
@@ -72,6 +76,7 @@ final class AttachEditor {
     this.video,
     this.onRefused,
     this.onUnfinished,
+    this.onMotionLost,
     EditSkin skin = const EditorSkin(),
     EditSlots slots = const EditSlots(),
     EditPolicy Function(EditPolicy preset)? policy,
@@ -105,6 +110,9 @@ final class AttachEditor {
             scenario: EditScenario.attach.copyWith(
               limits: EditScenario.attach.limits.copyWith(
                 uploadLimit: selection.limits.fileSizeLimit,
+                photoMoves:
+                    video != null &&
+                    selection.limits.allows(AttachKind.animation),
               ),
             ),
             skin: skin,
@@ -148,6 +156,11 @@ final class AttachEditor {
   /// not be saved or was made in a tool still open: the item has the edit
   /// before it.
   VoidCallback? onUnfinished;
+
+  /// Told that something the user saw moving is not in an edit made through
+  /// [open] as it was; the editor is closed by then. The picker's viewer says
+  /// so itself.
+  void Function(MotionLoss loss)? onMotionLost;
 
   late final PickerEditor Function() _make;
 
@@ -329,7 +342,14 @@ final class AttachEditor {
     if (_isDisposed || isBusy || !canOpen(item)) return true;
     _items[keyOf(item)] = item;
     await picker.open(context, _assetOf(item));
-    return _isDisposed || picker.notice.value == null;
+    if (_isDisposed) return true;
+    switch (picker.notice.value) {
+      case EditNotice$MotionLost(:final loss):
+        onMotionLost?.call(loss);
+        return true;
+      case final notice:
+        return notice == null;
+    }
   }
 
   /// Forgets the edit of [item]: it was taken out of what is sent for good

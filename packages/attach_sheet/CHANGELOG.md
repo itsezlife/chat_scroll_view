@@ -6,6 +6,18 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a photo with something moving)
+
+- A photo with an animated sticker or emoji over it goes as a short video
+  without sound: an animation in the limits, the albums and the confirm box.
+  It is made from the edit's own files, so its original may be gone.
+  `AttachEditResults.isMadeAsVideo` tells which items a publish job makes into
+  a video.
+- Without `AttachVideoEditing`, or where the selection takes no animations,
+  what moves stands still in the photo.
+  `AttachInteraction.motionLost` says so for the confirm box's editor
+  (breaking for a host that switches over the interactions).
+
 ### Added (a lost edit)
 
 - `AttachSentEdits` keeps the edits of what is sent until it is uploaded, so an

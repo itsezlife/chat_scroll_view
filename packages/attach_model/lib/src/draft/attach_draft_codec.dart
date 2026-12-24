@@ -38,11 +38,11 @@ final class AttachDraftRecord {
 /// | an item | `id`, `source`, `kind` (always); `facts`, `spoiler`, `timer`, `caption`, `edits`, `derived` |
 /// | `source` | `type` (`library`, `file`, `blob`, `captured`, `pasted`), `value` |
 /// | `facts` | `byteSize`, `width` and `height`, `durationUs`, `mimeType`, `name`, `modifiedUs`, `modifiedUtc` |
-/// | `edits` | `recipe` or `recipeFile` (one of them always), `settings`, `files`, `overlay` |
+/// | `edits` | `recipe` or `recipeFile` (one of them always), `settings`, `files`, `overlay`, `motion` |
 /// | `derived` | `localKey`, `thumbnailKey`, `coverKey`, `kind`, `width` and `height`, `durationUs`, `byteSize`, `muted`, `animated` |
 ///
-/// - `recipe` and `settings` are the editor's bytes in base64, never looked
-///   into. `recipeFile` names the file that holds the recipe instead.
+/// - `recipe`, `settings` and `motion` are the editor's bytes in base64, never
+///   looked into. `recipeFile` names the file that holds the recipe instead.
 /// - `timer` is `once` or the microseconds after opening; every key ending in
 ///   `Us` is microseconds too.
 /// - A caption is `RichText.toJson`'s form, a kind its enum name, a file its
@@ -105,6 +105,7 @@ abstract final class _Key {
   static const String settings = 'settings';
   static const String files = 'files';
   static const String overlay = 'overlay';
+  static const String motion = 'motion';
 }
 
 /// The `type` names of a source.
@@ -189,6 +190,7 @@ final class _Encoder extends Converter<AttachDraftRecord, String> {
     if (edits.files.isNotEmpty)
       _Key.files: [for (final file in edits.files) file.name],
     _Key.overlay: ?edits.overlay?.name,
+    if (edits.motion case final motion?) _Key.motion: base64Encode(motion),
   };
 
   static Map<String, Object?> _derived(DerivedOutput derived) => {
@@ -328,6 +330,7 @@ final class _Decoder extends Converter<String, AttachDraftRecord> {
         final name? => _file(name, _Key.overlay),
         null => null,
       },
+      motion: _bytes(json, _Key.motion),
     );
   }
 

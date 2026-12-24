@@ -18,17 +18,23 @@ typedef AttachVideoSource = ({SourceVideo video, int? byteSize});
 
 /// Turns an editor's [EditResult] into the attach item's fields and back.
 ///
-/// The recipe is kept as the editor encoded it, the export settings as the
-/// UTF-8 of their JSON (`ExportSettingsCodec`).
+/// The recipe is kept as the editor encoded it, the export settings and what
+/// moves as the UTF-8 of their JSON (`ExportSettingsCodec`, `EditMotionCodec`).
 ///
 /// A photo is rendered by then and kept by its key (`EditedKeys`), which the
 /// asset pipeline draws and preparation reads. A video is made only while it
 /// is prepared, from its source and [preparationOf]: until then the item has
 /// the picture that stands for it, its cover or first frame with the edit, and
-/// what will come of it.
+/// what will come of it. So has a photo with something moving over it: it goes
+/// as a short video without sound, an animation in every rule of the chat.
 abstract final class AttachEditResults {
   static const _settings = ExportSettingsCodec();
   static const _recipe = EditRecipeBytesCodec();
+  static const _motion = EditMotionCodec();
+
+  // What a photo that moves is made at when nothing was chosen, as its
+  // preparation does.
+  static const CompressionPreset _photoStep = CompressionPreset.side854;
 
   /// The fields of [result], of a video when its file is given as [source].
   static AttachItemResult itemResultOf(
@@ -37,15 +43,26 @@ abstract final class AttachEditResults {
   }) => (
     edits: model.ItemEdits(
       recipe: result.encoded,
-      settings: utf8.encode(jsonEncode(_settings.encode(result.settings))),
+      settings: _bytesOf(_settings.encode(result.settings)),
       files: [for (final name in result.files) model.EditFile(name.value)],
       overlay: switch (result.overlay) {
         final overlay? => model.EditFile(overlay.value),
         null => null,
       },
+      motion: switch (result.motion) {
+        final motion? => _bytesOf(_motion.encode(motion)),
+        null => null,
+      },
     ),
-    derived: source == null ? _photo(result) : _video(result, source),
+    derived: switch ((source, result.motion?.picture)) {
+      (final source?, _) => _video(result, source),
+      (null, final picture?) => _movingPhoto(result, picture),
+      (null, null) => _photo(result),
+    },
   );
+
+  static Uint8List _bytesOf(Map<String, Object?> map) =>
+      utf8.encode(jsonEncode(map));
 
   static String? _keyOf(EditResult result) => switch (result.stillFile) {
     final file? => EditedKeys.keyOf(file).encoded,
@@ -65,6 +82,40 @@ abstract final class AttachEditResults {
     );
   }
 
+  static model.DerivedOutput _movingPhoto(
+    EditResult result,
+    MotionPicture picture,
+  ) {
+    final output = VideoOutput.of(
+      picture.video,
+      step: result.settings.videoStep ?? _photoStep,
+      recipe: result.recipe,
+      overlaid: true,
+    );
+    return model.DerivedOutput(
+      thumbnailKey: _keyOf(result),
+      kind: model.AttachKind.animation,
+      dimensions: _dimensionsOf(output),
+      duration: output.duration,
+      byteSize: _mostBytesOf(output),
+      muted: true,
+      animated: true,
+    );
+  }
+
+  static model.AttachDimensions _dimensionsOf(VideoOutput output) {
+    final MediaDimensions(:width, :height) = output.compression.size;
+    return model.AttachDimensions(width, height);
+  }
+
+  static int? _mostBytesOf(VideoOutput output) =>
+      switch (output.estimatedBytes) {
+        final bytes? when output.compression.passthrough => bytes,
+        // As the editor holds it against the limit.
+        final bytes? => (bytes * VideoEditPolicy.$Android.uploadMargin).ceil(),
+        null => null,
+      };
+
   static model.DerivedOutput _video(
     EditResult result,
     AttachVideoSource source,
@@ -73,23 +124,17 @@ abstract final class AttachEditResults {
       source.video,
       step: result.settings.videoStep,
       recipe: result.recipe,
-      overlaid: result.overlay != null,
+      overlaid: result.overlay != null || result.motion != null,
       sourceBytes: source.byteSize,
     );
     final key = _keyOf(result);
     final part = result.recipe.video;
-    final MediaDimensions(:width, :height) = output.compression.size;
     return model.DerivedOutput(
       thumbnailKey: key,
       coverKey: part?.cover == null ? null : key,
-      dimensions: model.AttachDimensions(width, height),
+      dimensions: _dimensionsOf(output),
       duration: output.duration,
-      byteSize: switch (output.estimatedBytes) {
-        final bytes? when output.compression.passthrough => bytes,
-        // As the editor holds it against the limit.
-        final bytes? => (bytes * VideoEditPolicy.$Android.uploadMargin).ceil(),
-        null => null,
-      },
+      byteSize: _mostBytesOf(output),
       muted: part?.muted ?? false,
     );
   }
@@ -106,6 +151,7 @@ abstract final class AttachEditResults {
         settings: _settingsOf(edits),
         stillFile: fileOf(item.derived?.localKey ?? item.derived?.thumbnailKey),
         overlay: _overlayOf(edits),
+        motion: _motionOf(edits),
       );
     } on FormatException {
       return null;
@@ -117,11 +163,18 @@ abstract final class AttachEditResults {
   static bool isPreparedWithEdits(model.AttachItem item) =>
       item.edits != null && item.derived?.localKey == null;
 
+  /// Whether [item] is made into a video by its preparation: an edited video,
+  /// or a photo with something moving over it.
+  static bool isMadeAsVideo(model.AttachItem item) =>
+      isPreparedWithEdits(item) &&
+      (item.kind == model.AttachKind.video ||
+          (item.derived?.animated ?? false));
+
   /// What the preparation of [item]'s source applies to it, its files in
   /// [directory].
   ///
-  /// Throws a [FormatException] when the edits cannot be read, or miss the
-  /// file with what was drawn: the item must not go without them.
+  /// Throws a [FormatException] when the edits cannot be read, or miss a file
+  /// with what was drawn or what moves: the item must not go without them.
   ///
   /// The [still] of the edit, its derived output's `thumbnailKey`, becomes the
   /// thumbnail of the message.
@@ -132,14 +185,17 @@ abstract final class AttachEditResults {
   }) {
     final recipe = _recipe.decode(edits.recipe);
     final overlay = _overlayOf(edits);
-    if (overlay == null && PreparationEdits.needsOverlay(recipe)) {
-      throw const FormatException('The edits have no "overlay".');
+    final motion = _motionOf(edits);
+    if (PreparationEdits.missing(recipe, overlay: overlay, motion: motion)
+        case final name?) {
+      throw FormatException('The edits have no "$name".');
     }
     return PreparationEdits(
       // Its strokes are in the overlay, and the input is journaled.
       recipe: recipe.withPaint(null),
       settings: _settingsOf(edits),
       overlay: overlay,
+      motion: motion,
       still: fileOf(still),
       directory: directory,
     );
@@ -147,13 +203,19 @@ abstract final class AttachEditResults {
 
   static ExportSettings _settingsOf(model.ItemEdits edits) =>
       switch (edits.settings) {
-        final settings? => _settings.decode(switch (jsonDecode(
-          utf8.decode(settings),
-        )) {
-          final Map<String, Object?> map => map,
-          _ => throw const FormatException('The "settings" are no object.'),
-        }),
+        final settings? => _settings.decode(_mapOf(settings, 'settings')),
         null => const ExportSettings(),
+      };
+
+  static EditMotion? _motionOf(model.ItemEdits edits) => switch (edits.motion) {
+    final motion? => _motion.decode(_mapOf(motion, 'motion')),
+    null => null,
+  };
+
+  static Map<String, Object?> _mapOf(Uint8List bytes, String field) =>
+      switch (jsonDecode(utf8.decode(bytes))) {
+        final Map<String, Object?> map => map,
+        _ => throw FormatException('The "$field" is no object.'),
       };
 
   static RecipeAssetId? _overlayOf(model.ItemEdits edits) =>

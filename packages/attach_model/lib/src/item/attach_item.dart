@@ -292,21 +292,23 @@ extension type const EditFile._(String name) {
 
 /// An editor's accepted result for an **edited item**: opaque to the model.
 ///
-/// The editor that wrote [recipe] and [settings] reads them back, and their
-/// encoded forms carry their own versions. The model keeps the bytes,
+/// The editor that wrote [recipe], [settings] and [motion] reads them back, and
+/// their encoded forms carry their own versions. The model keeps the bytes,
 /// compares them and names the [files] that go when the edits do; it never
 /// decodes.
 @immutable
 final class ItemEdits {
-  /// A result of the encoded [recipe] and [settings], owning [files]. The
-  /// bytes are copied.
+  /// A result of the encoded [recipe], [settings] and [motion], owning
+  /// [files]. The bytes are copied.
   ItemEdits({
     required List<int> recipe,
     List<int>? settings,
     Iterable<EditFile> files = const [],
     this.overlay,
+    List<int>? motion,
   }) : recipe = _frozen(recipe),
        settings = settings == null ? null : _frozen(settings),
+       motion = motion == null ? null : _frozen(motion),
        files = List.unmodifiable(
          files.toSet().toList()..sort((a, b) => a.name.compareTo(b.name)),
        );
@@ -318,12 +320,18 @@ final class ItemEdits {
   final Uint8List? settings;
 
   /// The files the result owns, each once, ordered by name: the rendered
-  /// photo and the files the recipe names. No other result owns them.
+  /// photo, the files the recipe names and those of the [motion]. No other
+  /// result owns them.
   final List<EditFile> files;
 
   /// The one of [files] that holds what is drawn over a video, laid over it
   /// when the item is prepared; null for none.
   final EditFile? overlay;
+
+  /// The encoded description of what moves over the item, laid over it when it
+  /// is prepared; null when nothing does. Its files are among [files].
+  /// Unmodifiable.
+  final Uint8List? motion;
 
   // A recipe can hold hundreds of kilobytes, and an item's hash reads it.
   late final int _$hash = Object.hash(
@@ -334,6 +342,10 @@ final class ItemEdits {
     },
     Object.hashAll(files),
     overlay,
+    switch (motion) {
+      final motion? => Object.hashAll(motion),
+      null => null,
+    },
   );
 
   static Uint8List _frozen(List<int> bytes) =>
@@ -348,8 +360,8 @@ final class ItemEdits {
     return true;
   }
 
-  /// Whether [other] holds the same [recipe], whatever its settings and
-  /// files.
+  /// Whether [other] holds the same [recipe], whatever its settings, motion
+  /// and files.
   bool hasRecipeOf(ItemEdits other) => _same(recipe, other.recipe);
 
   @override
@@ -359,7 +371,8 @@ final class ItemEdits {
           hasRecipeOf(other) &&
           _same(settings, other.settings) &&
           _same(files, other.files) &&
-          other.overlay == overlay;
+          other.overlay == overlay &&
+          _same(motion, other.motion);
 
   @override
   int get hashCode => _$hash;

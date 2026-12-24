@@ -1091,6 +1091,9 @@ final class ChatAttach extends AttachSheetHost {
         'В медленном режиме можно отправить один альбом',
       AttachInteraction$EditNotOpened() => 'Не удалось открыть файл',
       AttachInteraction$EditNotFinished() => 'Изменения не сохранены',
+      AttachInteraction$MotionLost(:final loss) => DemoEditorSkin.motionLost(
+        loss,
+      ),
     };
     bulletins.show(ChatBulletins.notice(text));
   }

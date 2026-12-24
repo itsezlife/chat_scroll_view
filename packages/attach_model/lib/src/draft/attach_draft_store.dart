@@ -98,6 +98,7 @@ final class AttachDraftStore {
         settings: edits.settings,
         files: edits.files,
         overlay: edits.overlay,
+        motion: edits.motion,
       );
       recipes[item.id] = (file: file, edits: whole);
       items.add(item.copyWith(edits: whole));

@@ -251,6 +251,7 @@ final class AttachEditDriver {
     Future<Set<EditFile>> Function()? drafted,
     CapturedFileOf? capturedFile,
     AttachVideoEditing? video,
+    EntityPicture? entityPicture,
   }) {
     final editor = AttachEditor(
       selection: selection,
@@ -260,6 +261,7 @@ final class AttachEditDriver {
       capturedFile: capturedFile,
       drafted: drafted,
       video: video,
+      entityPicture: entityPicture,
     );
     addTearDown(editor.dispose);
     return editor;
@@ -316,8 +318,41 @@ final class AttachEditDriver {
       ..releaseShape();
   }
 
-  /// Draws in the editor's own route, once it is up, and is done.
-  Future<void> editInRoute(AttachEditor editor) async {
+  /// Puts content of the host that moves over [asset], and is done.
+  Future<void> move(AttachEditor editor, LibraryAsset asset) async {
+    final entered = editor.picker.enter(
+      asset,
+      EditTool.brush,
+      page: page,
+      policy: EditPolicy.$Android,
+    );
+    expect(entered, isTrue);
+    await until(() => isInTool(editor), without: editor);
+    final surface = surfaceOf(editor);
+    addMoving(surface);
+    surface.accept();
+    await until(() => !editor.isBusy, without: editor);
+  }
+
+  static void addMoving(EditSurfaceController surface) =>
+      surface.session.entities.add(
+        EntityPick.host(
+          content: const HostContentKey('duck'),
+          size: SourceSize(1, 1),
+          animated: true,
+        ),
+      );
+
+  static void _drawShape(EditSurfaceController surface) => surface.session.paint
+    ..addShape(PaintShapeKind.ellipse)
+    ..releaseShape();
+
+  /// Works in the editor's own route, once it is up, and is done: draws, or
+  /// what [change] does.
+  Future<void> editInRoute(
+    AttachEditor editor, {
+    void Function(EditSurfaceController surface) change = _drawShape,
+  }) async {
     await until(() => find.byType(EditSurface).evaluate().isNotEmpty);
     final surface = tester
         .widget<EditSurface>(find.byType(EditSurface))
@@ -325,11 +360,10 @@ final class AttachEditDriver {
     await until(() => surface.session.value is EditSessionState$Editing);
     surface.enter(EditTool.brush);
     await tester.pumpAndSettle();
-    surface.session.paint
-      ..addShape(PaintShapeKind.ellipse)
-      ..releaseShape();
+    change(surface);
     surface.accept();
-    await tester.pumpAndSettle();
+    // What moves never settles.
+    await until(() => surface.value.tool == null && surface.value.isResting);
     surface.done();
     await until(() => !editor.isBusy);
     await tester.pumpAndSettle();
