@@ -245,7 +245,13 @@ void main() {
   // Whether the time and the chips are all drawn and apart.
   void expectApart(WidgetTester tester, List<Reaction> reactions) {
     final time = tester.getRect(find.byType(DemoMessageMeta));
-    final bubble = tester.getRect(find.byType(ReactionChips));
+    final row = find.byType(ReactionChips);
+    // A phone's row hangs 2 out of the text at its start.
+    final box = tester.getRect(row);
+    final bubble = switch (Directionality.of(tester.element(row))) {
+      TextDirection.ltr => box.expandToInclude(box.shift(const Offset(-2, 0))),
+      TextDirection.rtl => box.expandToInclude(box.shift(const Offset(2, 0))),
+    };
     for (final reaction in reactions) {
       final rect = tester.getRect(chip(reaction));
       expect(rect.overlaps(time), isFalse, reason: '$reaction and the time');
