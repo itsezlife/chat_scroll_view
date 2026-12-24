@@ -927,6 +927,7 @@ final class MessageMenu {
       chosenReactions: chosen,
       expandBuilder: (context, slot) => MessageMenuReactionExpand(slot: slot),
       pickerBuilder: picker?.builderOf(
+        request.messageId,
         strip,
         chosen: chosen,
         flight: reactionFlight,

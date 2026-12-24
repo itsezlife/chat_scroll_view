@@ -183,9 +183,8 @@ final class ReactionChatRig {
         assets: scope,
         packs: packs,
         search: search,
-        customAvailable: () => rights.value.reactions.customReactions.isAllowed,
-        onUnavailable: () =>
-            chat.reactions.deny(ReactionDenial.customUnavailable),
+        resultOf: chat.reactions.resultOfPick,
+        onDenied: chat.reactions.deny,
       ),
       actions: MessageMenuActions(
         onDelete: (_) {},

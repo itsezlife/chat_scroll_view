@@ -31,7 +31,9 @@ void main() {
           tester,
           presentation: presentation,
           flat: flat,
-          chosen: {pickerReactions[2]},
+          onMessage: [
+            ReactionCount(pickerReactions[2], count: 1, chosenOrder: 0),
+          ],
           customAvailable: false,
         );
         await expectLater(

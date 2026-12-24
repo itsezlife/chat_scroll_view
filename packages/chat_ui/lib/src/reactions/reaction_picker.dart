@@ -25,9 +25,8 @@ import 'package:panel_shell/panel_shell.dart';
 /// of the strip, and back as it closes into it. A press on a cell is the
 /// menu's result, with where the picture was, so the host's flight starts
 /// there; the picker fades with the menu, the cell left empty while its
-/// picture is on its way ([flight]). A press on a custom emoji the user may
-/// not choose ([customAvailable]) goes to [onUnavailable] and leaves the
-/// picker open.
+/// picture is on its way ([flight]). A press on a reaction [resultOf] denies
+/// goes to [onDenied] and leaves the picker open.
 ///
 /// It is the panels' catalogue page with a policy of its own
 /// ([ReactionPickerPolicy]), placed and timed by [ReactionPickerLayout] for
@@ -45,8 +44,8 @@ class ReactionPicker extends StatefulWidget {
     this.packs,
     this.search,
     this.chosen = const {},
-    this.customAvailable = true,
-    this.onUnavailable,
+    this.resultOf,
+    this.onDenied,
     this.flight,
     this.contextMenuBuilder,
     super.key,
@@ -78,12 +77,13 @@ class ReactionPicker extends StatefulWidget {
   /// The user's own reactions of the message.
   final Set<Reaction> chosen;
 
-  /// Whether the user may choose a custom emoji. A [flat] list's own are the
-  /// chat's to allow, and never locked.
-  final bool customAvailable;
+  /// What choosing a reaction on the message would do now: the host's
+  /// [ReactionTap], the same that decides a press on a chip. A cell it denies
+  /// is locked. Null denies nothing.
+  final ReactionTapResult Function(Reaction reaction)? resultOf;
 
-  /// Called for a press on a custom emoji the user may not choose.
-  final ValueChanged<Reaction>? onUnavailable;
+  /// Called for a press on a reaction [resultOf] denies, with why.
+  final ValueChanged<ReactionDenial>? onDenied;
 
   /// The chat's flight.
   final ReactionFlight? flight;
@@ -303,15 +303,13 @@ class _ReactionPickerState extends State<ReactionPicker>
     }
   }
 
-  bool get _customAvailable => widget.customAvailable || widget.flat;
-
   void _onPick(Reaction reaction, PickSource source, Rect? cell) {
     final session = widget.session;
     if (!session.isEntered || session.leave != null) return;
     if (_$guard?.isActive ?? false) return;
     _$guard = Timer(ReactionPicker.guardWindow, () {});
-    if (reaction case Reaction$Custom() when !_customAvailable) {
-      widget.onUnavailable?.call(reaction);
+    if (_policy?.denialOf(reaction) case final denial?) {
+      widget.onDenied?.call(denial);
       return;
     }
     _flown = reaction;
@@ -347,7 +345,7 @@ class _ReactionPickerState extends State<ReactionPicker>
       search: _search != null,
       chosen: widget.chosen,
       away: away,
-      customAvailable: _customAvailable,
+      resultOf: widget.resultOf,
     );
   }
 

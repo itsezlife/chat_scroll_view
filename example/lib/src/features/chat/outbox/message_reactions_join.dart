@@ -170,6 +170,10 @@ final class MessageReactionsJoin {
     );
   }
 
+  /// What choosing [reaction] in the strip or the picker would do.
+  ReactionTapResult resultOfPick(int id, Reaction reaction) =>
+      resultOf(id, reaction, ReactionTrigger.pick);
+
   /// The user chose [reaction] through [trigger] on the message at row [id].
   /// Answers what the policy decided; unchanged for a row the server does
   /// not store.
