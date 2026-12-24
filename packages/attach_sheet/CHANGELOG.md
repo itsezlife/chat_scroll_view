@@ -6,6 +6,20 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (the album in the send box)
+
+- A picture of a group is dragged both ways: all shrink, their buttons fade, the
+  two beside the gap go apart, and the drop settles into its place. It can be
+  caught again on its way. A finger holds it first.
+- Pictures and the box's height settle as a ratio gets known.
+- Pictures show play, their length, GIF, HD, the chosen quality, the timer and a
+  spoiler's blur; `ConfirmBoxSlots.spoiler` lays particles over it.
+- The words of the footer are cut only where they do not fit in the row.
+- `ConfirmBoxStyle.group`, `badges` and `spoiler` hold the values.
+- Breaking: `ConfirmBoxStyle.reorders`, `AttachSheetPolicy.boxReorder` and
+  `ConfirmBoxReorder` are `ConfirmBoxStyle.group` (`ConfirmBoxGroupStyle`).
+- Breaking: `ConfirmBoxGroup.nearest` is gone.
+
 ### Changed (the send box on the desktop)
 
 - Files dropped on the open box and media pasted into its caption are added to

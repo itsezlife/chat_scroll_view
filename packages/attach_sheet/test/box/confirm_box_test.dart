@@ -372,7 +372,11 @@ void main() {
     );
     final first = find.byKey(const ValueKey('confirm-box-thumb-file:/p/a.jpg'));
     final width = tester.getSize(first).width;
-    await tester.drag(first, Offset(width * 2 + 10, 0));
+    await tester.drag(
+      first,
+      Offset(width * 2 + 10, 0),
+      kind: PointerDeviceKind.mouse,
+    );
     await tester.pumpAndSettle();
     expect(rig.box.selection.items.map((i) => i.facts.name), [
       'b.jpg',

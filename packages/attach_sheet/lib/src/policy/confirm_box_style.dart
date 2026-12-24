@@ -1,3 +1,4 @@
+import 'package:attach_sheet/src/policy/confirm_box_group_styles.dart';
 import 'package:attach_sheet/src/policy/confirm_box_part_styles.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/animation.dart';
@@ -146,10 +147,10 @@ final class ConfirmBoxColors {
   /// The press of a button of the pill.
   final Color pillPress;
 
-  /// The plate of the mark on an edited picture.
+  /// The plate of what a picture says of itself: edited, play, its length.
   final Color mark;
 
-  /// Its glyph.
+  /// The words and glyphs on it.
   final Color onMark;
 
   /// The press of a button that is not in the accent.
@@ -311,7 +312,9 @@ final class ConfirmBoxStyle {
     required this.itemActions,
     required this.titles,
     required this.footer,
-    required this.reorders,
+    required this.group,
+    required this.badges,
+    required this.spoiler,
     required this.single,
     required this.row,
     required this.pill,
@@ -354,7 +357,9 @@ final class ConfirmBoxStyle {
     itemActions: ConfirmBoxItemActions.pillAndMenu,
     titles: ConfirmBoxTitles.selected,
     footer: ConfirmBoxFooter.line,
-    reorders: true,
+    group: ConfirmBoxGroupStyle.$Desktop,
+    badges: ConfirmBoxBadgeStyle.$Desktop,
+    spoiler: ConfirmBoxSpoilerStyle.$Desktop,
     single: ConfirmBoxSingleStyle.$Desktop,
     row: ConfirmBoxRowStyle.$Desktop,
     pill: ConfirmBoxPillStyle.$Desktop,
@@ -396,7 +401,9 @@ final class ConfirmBoxStyle {
     itemActions: ConfirmBoxItemActions.hoverPill,
     titles: ConfirmBoxTitles.sendCount,
     footer: ConfirmBoxFooter.island,
-    reorders: false,
+    group: ConfirmBoxGroupStyle.$Web,
+    badges: null,
+    spoiler: null,
     single: ConfirmBoxSingleStyle.$Web,
     row: ConfirmBoxRowStyle.$Web,
     pill: ConfirmBoxPillStyle.$Desktop,
@@ -481,8 +488,14 @@ final class ConfirmBoxStyle {
   /// What stands under the previews.
   final ConfirmBoxFooter footer;
 
-  /// Whether thumbs of a media group reorder by drag.
-  final bool reorders;
+  /// A media group, and how its pictures are put in another order.
+  final ConfirmBoxGroupStyle group;
+
+  /// What a picture says of itself; null for the mark of an edit alone.
+  final ConfirmBoxBadgeStyle? badges;
+
+  /// The cover of a picture under a spoiler; null to show it as it is.
+  final ConfirmBoxSpoilerStyle? spoiler;
 
   /// A photo or a video on its own.
   final ConfirmBoxSingleStyle single;
@@ -552,7 +565,9 @@ final class ConfirmBoxStyle {
     ConfirmBoxItemActions? itemActions,
     ConfirmBoxTitles? titles,
     ConfirmBoxFooter? footer,
-    bool? reorders,
+    ConfirmBoxGroupStyle? group,
+    ValueGetter<ConfirmBoxBadgeStyle?>? badges,
+    ValueGetter<ConfirmBoxSpoilerStyle?>? spoiler,
     ConfirmBoxSingleStyle? single,
     ConfirmBoxRowStyle? row,
     ConfirmBoxPillStyle? pill,
@@ -590,7 +605,9 @@ final class ConfirmBoxStyle {
     itemActions: itemActions ?? this.itemActions,
     titles: titles ?? this.titles,
     footer: footer ?? this.footer,
-    reorders: reorders ?? this.reorders,
+    group: group ?? this.group,
+    badges: badges == null ? this.badges : badges(),
+    spoiler: spoiler == null ? this.spoiler : spoiler(),
     single: single ?? this.single,
     row: row ?? this.row,
     pill: pill ?? this.pill,
@@ -633,7 +650,9 @@ final class ConfirmBoxStyle {
       other.itemActions == itemActions &&
       other.titles == titles &&
       other.footer == footer &&
-      other.reorders == reorders &&
+      other.group == group &&
+      other.badges == badges &&
+      other.spoiler == spoiler &&
       other.single == single &&
       other.row == row &&
       other.pill == pill &&
@@ -673,7 +692,9 @@ final class ConfirmBoxStyle {
     itemActions,
     titles,
     footer,
-    reorders,
+    group,
+    badges,
+    spoiler,
     single,
     row,
     pill,
@@ -689,28 +710,4 @@ final class ConfirmBoxStyle {
     printableKeyFocusesCaption,
     analysedAtOnce,
   ]);
-}
-
-/// How a thumb in a reordering media group moves.
-@immutable
-final class ConfirmBoxReorder {
-  /// The reorder motion.
-  const ConfirmBoxReorder({
-    required this.shrink,
-    required this.lift,
-    required this.neighbours,
-    required this.settle,
-  });
-
-  /// How much the dragged thumb shrinks on each side.
-  final double shrink;
-
-  /// The shrink's timing.
-  final MotionSpec lift;
-
-  /// Neighbours sliding out of the way.
-  final MotionSpec neighbours;
-
-  /// The dropped thumb settling into its place.
-  final MotionSpec settle;
 }

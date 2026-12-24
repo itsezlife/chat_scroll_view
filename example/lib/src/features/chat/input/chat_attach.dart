@@ -18,6 +18,7 @@ import 'package:chat_scroll_view_example/src/features/chat/edit/attach_edits.dar
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_emoji_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/box_emoji_popup.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_box_album.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_caption_dock.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/pasted_files.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_wiring.dart';
@@ -28,6 +29,7 @@ import 'package:content_model/content_model.dart'
     show PastedMedia, RichClipboard, RichText;
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart' hide RichText;
+import 'package:message_media/message_media.dart' show MessageMediaPolicy;
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_core/mpx_core.dart'
     show MediaKey, MediaKey$Local, PixelEncoder, PreparedMedia, VideoExcerpts;
@@ -201,16 +203,21 @@ final class ChatAttach extends AttachSheetHost {
     this.picker,
     this.chatKey,
     this.allowsCover = false,
+    MessageMediaPolicy? media,
     this.encoder = const PlatformPixelEncoder(),
     this.transcoder = const PlatformTranscoder(),
     DropSource? Function()? drops,
-  }) : _drops = drops ?? _platformDrops;
+  }) : _drops = drops ?? _platformDrops,
+       media = media ?? MessageMediaPolicy.platform();
 
   // Makes a source of dragged files, one for each surface that takes them: the
   // platform's, which a test replaces.
   final DropSource? Function() _drops;
   static DropSource? _platformDrops() =>
       PlatformIntake.dropSource(directory: workDirectory);
+
+  /// How the chat's messages lay media out, which the box does alike.
+  final MessageMediaPolicy media;
 
   /// Whether a video sent to this chat may have a cover the user chooses.
   final bool allowsCover;
@@ -845,6 +852,7 @@ final class ChatAttach extends AttachSheetHost {
     final outcome = await ConfirmBox.show(
       context,
       controller: box,
+      slots: ChatBoxAlbum.slotsOf(context, media, family: policy),
       onGone: box.dispose,
     );
     boxOpen.value = false;

@@ -482,50 +482,70 @@ class ConfirmBoxButtons extends StatelessWidget {
     final box = ConfirmBoxScope.of(context).box;
     final strings = ChromeStringsScope.attachOf(context);
     final style = box.style.buttons;
+    final add = box.selection.limits.singleSelect ? null : strings.addItems;
+    final labels = [?add, strings.cancelAction, strings.sendAction];
     return Padding(
       padding: style.padding,
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-        children: [
-          if (box.selection.limits.singleSelect)
-            const SizedBox.shrink()
-          else
-            Flexible(
-              child: _TextButton(
-                key: const ValueKey('confirm-box-add'),
-                label: strings.addItems,
-                onTap: () => unawaited(box.pickAndAdd()),
-              ),
-            ),
-          Flexible(
-            flex: 2,
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Flexible(
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final widths = _shared([
+            for (final label in labels) _TextButton.widthOf(context, label),
+          ], constraints.maxWidth - style.gap * (labels.length - 1));
+          final [...first, cancel, send] = widths;
+          return Row(
+            children: [
+              if (add != null)
+                SizedBox(
+                  width: first.single,
                   child: _TextButton(
-                    key: const ValueKey('confirm-box-cancel'),
-                    label: strings.cancelAction,
-                    onTap: onCancel,
+                    key: const ValueKey('confirm-box-add'),
+                    label: add,
+                    onTap: () => unawaited(box.pickAndAdd()),
                   ),
                 ),
-                SizedBox(width: style.gap),
-                Flexible(
-                  child: Builder(
-                    builder: (context) => _TextButton(
-                      key: const ValueKey('attach-send'),
-                      label: strings.sendAction,
-                      onTap: box.panel.send,
-                      onMenu: () => _openMenu(context, box),
-                    ),
+              const Spacer(),
+              SizedBox(
+                width: cancel,
+                child: _TextButton(
+                  key: const ValueKey('confirm-box-cancel'),
+                  label: strings.cancelAction,
+                  onTap: onCancel,
+                ),
+              ),
+              SizedBox(width: style.gap),
+              SizedBox(
+                width: send,
+                child: Builder(
+                  builder: (context) => _TextButton(
+                    key: const ValueKey('attach-send'),
+                    label: strings.sendAction,
+                    onTap: box.panel.send,
+                    onMenu: () => _openMenu(context, box),
                   ),
                 ),
-              ],
-            ),
-          ),
-        ],
+              ),
+            ],
+          );
+        },
       ),
     );
+  }
+
+  // [wanted] where they fit into [room]; else the widest give way first, down
+  // to one width.
+  static List<double> _shared(List<double> wanted, double room) {
+    var left = room;
+    var limit = double.infinity;
+    final sorted = [...wanted]..sort();
+    for (final (index, width) in sorted.indexed) {
+      final share = left / (sorted.length - index);
+      if (width > share) {
+        limit = math.max(0, share);
+        break;
+      }
+      left -= width;
+    }
+    return [for (final width in wanted) math.min(width, limit)];
   }
 
   static void _openMenu(BuildContext context, ConfirmBoxController box) {
@@ -554,6 +574,27 @@ class _TextButton extends StatelessWidget {
   final VoidCallback onTap;
   final VoidCallback? onMenu;
 
+  static TextStyle _wordOf(BuildContext context) {
+    final ConfirmBoxScope(:box, :colors) = ConfirmBoxScope.of(context);
+    return ChromeTypography.of(
+      context,
+    ).copyWith(color: colors.accent).merge(box.style.buttons.label);
+  }
+
+  /// The width of a button that shows the whole of [label].
+  static double widthOf(BuildContext context, String label) {
+    final painter = TextPainter(
+      text: TextSpan(text: label, style: _wordOf(context)),
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    )..layout();
+    final width = painter.width;
+    painter.dispose();
+    return width.ceilToDouble() +
+        2 * ConfirmBoxScope.of(context).box.style.buttons.sides;
+  }
+
   @override
   Widget build(BuildContext context) {
     final ConfirmBoxScope(:box, :colors) = ConfirmBoxScope.of(context);
@@ -578,9 +619,7 @@ class _TextButton extends StatelessWidget {
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: ChromeTypography.of(
-                  context,
-                ).copyWith(color: colors.accent).merge(style.label),
+                style: _wordOf(context),
               ),
             ),
           ),

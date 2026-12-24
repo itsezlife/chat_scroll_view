@@ -96,6 +96,7 @@ import 'features/chat/chat_attach_spam_test.dart' as chat_attach_spam_test;
 import 'features/chat/chat_back_policy_test.dart' as chat_back_policy_test;
 import 'features/chat/chat_body_host_test.dart' as chat_body_host_test;
 import 'features/chat/chat_body_markdown_test.dart' as chat_body_markdown_test;
+import 'features/chat/chat_box_album_test.dart' as chat_box_album_test;
 import 'features/chat/chat_bulletins_test.dart' as chat_bulletins_test;
 import 'features/chat/chat_caption_dock_test.dart' as chat_caption_dock_test;
 import 'features/chat/chat_composer_spec_test.dart' as chat_composer_spec_test;
@@ -1324,6 +1325,7 @@ void main() {
   );
   group('features/chat/chat_attach_back_test.dart', chat_attach_back_test.main);
   group('features/chat/chat_attach_spam_test.dart', chat_attach_spam_test.main);
+  group('features/chat/chat_box_album_test.dart', chat_box_album_test.main);
   group(
     'features/chat/chat_attach_messages_test.dart',
     chat_attach_messages_test.main,
