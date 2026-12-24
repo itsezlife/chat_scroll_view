@@ -1720,9 +1720,15 @@ class _ChatListRowHoldState extends State<_ChatListRowHold> {
 
   @override
   void dispose() {
-    // The row went with the finger still down: the peek takes the lift.
-    _$peek?.end();
-    _$peek = null;
+    // The row went with the finger still down: the peek takes the lift, after
+    // the frame, as nothing can be marked to build while the tree is taken
+    // apart.
+    if (_$peek case final peek?) {
+      _$peek = null;
+      WidgetsBinding.instance
+        ..addPostFrameCallback((_) => peek.end())
+        ..ensureVisualUpdate();
+    }
     super.dispose();
   }
 

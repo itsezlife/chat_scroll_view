@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- A row that leaves the list under a held finger ends its preview after the frame: it used to throw in debug builds.
+
 - `ChatListView` lights the row files are dragged over (`ChatListController.dropTarget`, colour `ChatListTokens.dropTarget`); `ChatListRowCell` and `ChatListCell` take `dropTarget`.
 
 - `ChatViewerChrome.actionsFor` offers Edit with `onEdit` (and `editLabel`): the host gets the item and the open viewer, edits over it and closes it once the item was replaced.
