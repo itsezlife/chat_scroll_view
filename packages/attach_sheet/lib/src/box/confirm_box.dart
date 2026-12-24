@@ -52,13 +52,15 @@ abstract final class ConfirmBox {
       }
     }
     final speed = ChromeMotionScope.of(context).speed;
-    final route = _BoxRoute(
+    // A layer: what the host raises while the box is up shows over it, and a box
+    // of the host's own may take its place.
+    final layer = ChromeBoxLayer(
       barrierCurve: style.dimCurve,
       barrierDismissible: style.dismissesOnOutsideTap,
       barrierColor: Color.fromRGBO(0, 0, 0, style.dimOpacity),
       transitionDuration: speed.scale(style.open.duration),
       reverseTransitionDuration: speed.scale(style.close.duration),
-      transitionsBuilder: (context, animation, _, child) {
+      transition: (context, animation, _, child) {
         final curved = CurvedAnimation(
           parent: animation,
           curve: style.open.curve,
@@ -77,14 +79,14 @@ abstract final class ConfirmBox {
           ),
         );
       },
-      pageBuilder: (context, _, _) => ChromeTextRoot(
+      builder: (context) => ChromeTextRoot(
         child: ConfirmBoxView(controller: controller, slots: slots),
       ),
     );
     if (onGone != null) {
       // The route completes in the frame that takes its page off the tree: the
       // page lets go of the controller at that frame's end.
-      route.completed
+      layer.completed
           .whenComplete(
             () => WidgetsBinding.instance
               ..addPostFrameCallback((_) => onGone())
@@ -92,25 +94,12 @@ abstract final class ConfirmBox {
           )
           .ignore();
     }
-    final outcome = await Navigator.of(context).push(route);
-    return outcome ??
-        AttachOutcome.cancelled(controller.panel.caption.richText);
+    final outcome = await Navigator.of(context).push(layer);
+    return switch (outcome) {
+      final AttachOutcome outcome => outcome,
+      _ => AttachOutcome.cancelled(controller.panel.caption.richText),
+    };
   }
-}
-
-class _BoxRoute extends PageRouteBuilder<AttachOutcome> {
-  _BoxRoute({
-    required this.barrierCurve,
-    required super.pageBuilder,
-    required super.transitionsBuilder,
-    required super.transitionDuration,
-    required super.reverseTransitionDuration,
-    required super.barrierDismissible,
-    required super.barrierColor,
-  }) : super(opaque: false);
-
-  @override
-  final Curve barrierCurve;
 }
 
 /// The box itself, for [ConfirmBox.show] (and tests).
@@ -175,7 +164,9 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
     setState(() {});
   }
 
-  void _close(AttachOutcome outcome) => Navigator.of(context).pop(outcome);
+  void _close(AttachOutcome outcome) => ChromeBoxLayer.maybeOf(context) == null
+      ? Navigator.of(context).pop(outcome)
+      : ChromeBoxLayer.closeBox(context, outcome);
 
   bool get _composing {
     final value = _box.panel.caption.text.value;

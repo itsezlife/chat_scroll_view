@@ -76,6 +76,38 @@ void main() {
       .evaluate()
       .length;
 
+  testWidgets('a layer has its own way in and out, and its barrier another', (
+    tester,
+  ) async {
+    await pumpHost(tester);
+    final layer = ChromeBoxLayer(
+      barrierColor: _barrier,
+      barrierCurve: const Threshold(0.9),
+      transitionDuration: _fade,
+      reverseTransitionDuration: const Duration(milliseconds: 100),
+      transition: (_, animation, _, child) =>
+          ScaleTransition(scale: animation, child: child),
+      builder: (_) => const _Box('A'),
+    );
+    final gone = Navigator.of(host).push(layer);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    final scale = tester.widget<ScaleTransition>(find.byType(ScaleTransition));
+    expect(scale.scale.value, closeTo(0.5, 0.01));
+    Color? dim() =>
+        tester.widgetList<ModalBarrier>(find.byType(ModalBarrier)).last.color;
+    expect(dim()?.a, 0);
+    await tester.pumpAndSettle();
+    expect(dim(), _barrier);
+
+    ChromeBoxLayer.closeBox(boxContext(tester, 'A'), 7);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 101));
+    await tester.pump();
+    expect(find.textContaining('A'), findsNothing);
+    expect(await gone, 7);
+  });
+
   testWidgets('a box that makes room for the keyboard itself is lifted by '
       'it once', (tester) async {
     tester.view
