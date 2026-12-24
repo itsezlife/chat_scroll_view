@@ -8,6 +8,8 @@ this package is pre-1.0.
 
 ### Added
 
+- `CapabilityConsumer.viewer`, for a try made in the media viewer.
+
 - Editing a sent message: the group `ChatCapabilities.editing`
   (`EditingCapabilities`: `text`, `media`, `everyMessage`, `window`) and
   `MessageEditPolicy`, which answers for one `EditableMessage` whether its

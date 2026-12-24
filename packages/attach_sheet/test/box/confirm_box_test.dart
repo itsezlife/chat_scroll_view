@@ -242,6 +242,30 @@ void main() {
     });
   });
 
+  testWidgets('a box of one item takes the first of the files, and the next '
+      'one in its place', (tester) async {
+    final rig = await _Rig.open(
+      tester,
+      limits: const AttachLimits(singleSelect: true),
+      files: [_photo('a.jpg'), _photo('b.jpg')],
+    );
+    String? only() => rig.box.selection.items.single.facts.name;
+    expect(only(), 'a.jpg');
+    rig.box.addFiles([_photo('c.jpg'), _photo('d.jpg')]);
+    expect(only(), 'c.jpg');
+  });
+
+  testWidgets('a box that takes no media takes a photo as a file', (
+    tester,
+  ) async {
+    final rig = await _Rig.open(
+      tester,
+      limits: const AttachLimits(allowedKinds: {AttachKind.file}),
+      files: [_photo('a.jpg')],
+    );
+    expect(rig.box.selection.items.single.kind, AttachKind.file);
+  });
+
   testWidgets('dragging a thumb reorders the selection', (tester) async {
     final rig = await _Rig.open(
       tester,

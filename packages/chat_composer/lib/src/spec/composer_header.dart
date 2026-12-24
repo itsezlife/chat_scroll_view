@@ -25,9 +25,19 @@ sealed class ComposerHeader {
   }) = ComposerHeader$Reply;
 
   /// Editing a message whose current text is summarised by [preview].
+  ///
+  /// What else the message lets the user change stands on the strip: with
+  /// [actions] (its picture edited, its media replaced) their buttons take the
+  /// place of the two lines, and with [onOpen] a tap on the lines does the one
+  /// thing [preview] then says. The buttons, the lines and the dismiss control
+  /// take one tap per `ComposerHeaderStrip.tapGuard` between them. [timeLeft],
+  /// where given, counts down at the strip's end.
   const factory ComposerHeader.edit({
     required String preview,
     VoidCallback? onDismiss,
+    VoidCallback? onOpen,
+    List<ComposerHeaderAction> actions,
+    Duration? timeLeft,
   }) = ComposerHeader$Edit;
 
   /// Forwarding messages: [title] says what, [preview] summarises them.
@@ -118,13 +128,48 @@ final class ComposerHeader$Reply extends ComposerHeader {
   int get priority => 4;
 }
 
+/// A button on the strip of an edit; see [ComposerHeader.edit].
+@immutable
+final class ComposerHeaderAction {
+  /// A button that says [label] beside [icon].
+  const ComposerHeaderAction({
+    required this.icon,
+    required this.label,
+    required this.onTap,
+  });
+
+  /// Its glyph.
+  final ChromeIconId icon;
+
+  /// What it says, in the host's language.
+  final String label;
+
+  /// What it does.
+  final VoidCallback onTap;
+}
+
 /// An edit; see [ComposerHeader.edit].
 final class ComposerHeader$Edit extends ComposerHeader {
   /// Creates an edit header.
-  const ComposerHeader$Edit({required this.preview, super.onDismiss});
+  const ComposerHeader$Edit({
+    required this.preview,
+    this.onOpen,
+    this.actions = const [],
+    this.timeLeft,
+    super.onDismiss,
+  });
 
-  /// Summary of the message being edited.
+  /// Summary of the message being edited, or what [onOpen] does.
   final String preview;
+
+  /// Called by a tap on the strip's lines; null makes them inert.
+  final VoidCallback? onOpen;
+
+  /// The buttons in place of the lines; none shows the lines.
+  final List<ComposerHeaderAction> actions;
+
+  /// How long the edit can still be saved; null shows nothing.
+  final Duration? timeLeft;
 
   @override
   int get priority => 5;

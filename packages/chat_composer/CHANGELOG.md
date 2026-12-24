@@ -6,6 +6,13 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (media of an edited message)
+
+- `ComposerHeader.edit` takes `actions` (buttons in place of its two lines),
+  `onOpen` (a tap on the lines) and `timeLeft` (a countdown at its end). One
+  tap per `ComposerHeaderStrip.tapGuard` over all of the strip, its dismiss
+  control included.
+
 ### Changed (change signals are Flutter foundation's)
 
 - **Breaking:** `listen` is no longer a dependency; every signal the

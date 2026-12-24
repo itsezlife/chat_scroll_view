@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Changed (a confirm box of one item)
+
+- `ConfirmBoxController.addFiles` takes the first file where the limits allow
+  one item, and takes a picture as a file where they allow no media.
+
 ### Added (video editor)
 
 - Videos are edited where they are picked too: an `AttachEditor` with

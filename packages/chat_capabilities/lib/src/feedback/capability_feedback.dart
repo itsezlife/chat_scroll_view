@@ -25,6 +25,9 @@ enum CapabilityConsumer {
 
   /// The outbox: a server refusal of a sent message.
   outbox,
+
+  /// The full screen media viewer.
+  viewer,
 }
 
 /// Where a package draws a denial text in place (a restriction bar, a

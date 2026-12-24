@@ -119,11 +119,13 @@ final class ConfirmBoxController {
 
   /// Adds [files] to the box, classified as media or files; each refusal
   /// goes to the host. On the web an item already in the box (same name,
-  /// size and modified time) is skipped.
+  /// size and modified time) is skipped. A box that takes one item takes the
+  /// first of [files], and one that takes no media takes a picture as a file.
   void addFiles(Iterable<IntakeFile> files) {
-    for (final file in files) {
+    final limits = selection.limits;
+    for (final file in limits.singleSelect ? files.take(1) : files) {
       if (style.dedupesByFacts && _holds(file)) continue;
-      final item = items.itemOf(file, asMedia: true);
+      final item = items.itemOf(file, asMedia: _takesMedia);
       if (selection.contains(item.id)) continue;
       // Each file is its own attach: a denied kind is reported per file.
       if (selection.toggle(item) case AttachToggle$Refused(:final reason)) {
@@ -131,6 +133,9 @@ final class ConfirmBoxController {
       }
     }
   }
+
+  bool get _takesMedia =>
+      selection.limits.allowedKinds.any((kind) => kind.isMedia);
 
   bool _holds(IntakeFile file) => selection.items.any(
     (item) => switch (items.fileOf(item.id)) {
@@ -177,7 +182,7 @@ final class ConfirmBoxController {
   Future<void> replace(AttachItemId id) async {
     final picked = await intake.pickFiles(multiple: false);
     if (picked.isEmpty) return;
-    final file = items.itemOf(picked.first, asMedia: true);
+    final file = items.itemOf(picked.first, asMedia: _takesMedia);
     // The same file again keeps its edit.
     final next = panel.editor?.edited(file) ?? file;
     final replaced = [

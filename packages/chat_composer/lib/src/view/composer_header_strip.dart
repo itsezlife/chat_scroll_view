@@ -41,6 +41,9 @@ class ComposerHeaderStrip extends StatelessWidget {
     if (header case final ComposerHeader$LinkPreview link) {
       return _LinkPreviewStrip(header: link);
     }
+    if (header case final ComposerHeader$Edit edit) {
+      return _EditStrip(header: edit);
+    }
     return SizedBox(
       height: ComposerMetrics.headerHeight,
       child: Row(
@@ -69,22 +72,18 @@ class ComposerHeaderStrip extends StatelessWidget {
           title: strings.replyTo(name),
           subtitle: preview,
         ),
-        ComposerHeader$Edit(:final preview) => _TextStrip(
-          icon: ChromeIconId.edit,
-          title: strings.editingMessage,
-          subtitle: preview,
-        ),
         ComposerHeader$Forward(:final icon, :final title, :final preview) =>
           _TextStrip(icon: icon, title: title, subtitle: preview),
-        // Drawn by _LinkPreviewStrip, which guards its taps.
+        // Drawn by strips of their own, which guard their taps.
+        ComposerHeader$Edit() ||
         ComposerHeader$LinkPreview() => const SizedBox.shrink(),
         ComposerHeader$Suggestion(:final builder) => builder(context),
         ComposerHeader$Attachment() => const SizedBox.shrink(),
       };
 
-  /// How long after an accepted tap a link preview strip ignores the next
-  /// one, on its open action and its dismiss control alike: a burst of taps
-  /// opens the options or dismisses once.
+  /// How long after an accepted tap a strip with something to open (a link
+  /// preview, an edit) ignores the next one, on whatever it has to press, its
+  /// dismiss control included: a burst of taps opens or dismisses once.
   static const Duration tapGuard = ChromeTapTiming.repeatGuard;
 
   static const double _edgePad = 12;
@@ -323,6 +322,189 @@ class _LinkPreviewStripState extends State<_LinkPreviewStrip> {
       onEnter: _hoverEntered,
       onExit: _hoverExited,
       child: strip,
+    );
+  }
+}
+
+/// The strip of a [ComposerHeader$Edit]: its lines, or its buttons in their
+/// place, the time left and the dismiss control.
+///
+/// Every press goes through one time window ([ComposerHeaderStrip.tapGuard]):
+/// each opens a surface over the chat, and two taps would open two, or open
+/// one of an edit just dismissed.
+class _EditStrip extends StatefulWidget {
+  const _EditStrip({required this.header});
+
+  final ComposerHeader$Edit header;
+
+  @override
+  State<_EditStrip> createState() => _EditStripState();
+}
+
+class _EditStripState extends State<_EditStrip> {
+  static const double _firstLabel = 116;
+  static const double _actionsStart = 4;
+
+  Timer? _$guard;
+
+  void _press(VoidCallback action) {
+    if (_$guard != null) return;
+    _$guard = Timer(ComposerHeaderStrip.tapGuard, () => _$guard = null);
+    action();
+  }
+
+  @override
+  void dispose() {
+    _$guard?.cancel();
+    super.dispose();
+  }
+
+  Widget _lines(BuildContext context) {
+    final ComposerHeader$Edit(:preview, :onOpen) = widget.header;
+    final title = ChromeStringsScope.composerOf(context).editingMessage;
+    final lines = _TextStrip(
+      icon: ChromeIconId.edit,
+      title: title,
+      subtitle: preview,
+    );
+    if (onOpen == null) return lines;
+    return Semantics(
+      container: true,
+      liveRegion: true,
+      button: true,
+      label: '$title, $preview',
+      excludeSemantics: true,
+      onTap: () => _press(onOpen),
+      child: TextFieldTapRegion(
+        child: ChromeInk(
+          color: _inkOf(context),
+          onTap: () => _press(onOpen),
+          child: lines,
+        ),
+      ),
+    );
+  }
+
+  Widget _buttons() => Row(
+    children: [
+      const SizedBox(width: _actionsStart),
+      for (final (index, action) in widget.header.actions.indexed)
+        Flexible(
+          child: _HeaderButton(
+            action: action,
+            onTap: () => _press(action.onTap),
+            // The first gives way, so that the next is read whole.
+            maxLabel: index == 0 && widget.header.actions.length > 1
+                ? _firstLabel
+                : double.infinity,
+          ),
+        ),
+    ],
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final ComposerHeader$Edit(:onDismiss, :actions, :timeLeft) = widget.header;
+    final strings = ChromeStringsScope.composerOf(context);
+    return SizedBox(
+      height: ComposerMetrics.headerHeight,
+      child: Row(
+        children: [
+          Expanded(child: actions.isEmpty ? _lines(context) : _buttons()),
+          if (timeLeft != null)
+            Padding(
+              padding: const EdgeInsetsDirectional.only(start: 8),
+              child: Text(
+                strings.slowModeCountdown(timeLeft),
+                maxLines: 1,
+                style: _subtitleStyle(
+                  context,
+                  ChromeThemeScope.composerOf(context),
+                ).copyWith(fontFeatures: const [FontFeature.tabularFigures()]),
+              ),
+            ),
+          if (onDismiss != null)
+            ComposerButton(
+              icon: ChromeIconId.close,
+              semanticLabel: strings.dismissHeaderAction,
+              onTap: () => _press(onDismiss),
+              iconSize: ComposerHeaderStrip._closeGlyph,
+              width: ComposerMetrics.headerHeight,
+              height: ComposerMetrics.headerHeight - 2,
+            )
+          else
+            const SizedBox(width: ComposerHeaderStrip._edgePad),
+        ],
+      ),
+    );
+  }
+}
+
+Color _inkOf(BuildContext context) =>
+    ChromeThemeScope.composerOf(context).replyName.withAlpha(0x19);
+
+/// A glyph and a word on the strip, pressed as one.
+class _HeaderButton extends StatelessWidget {
+  const _HeaderButton({
+    required this.action,
+    required this.onTap,
+    required this.maxLabel,
+  });
+
+  static const double _inset = 3;
+  static const double _pad = 12;
+  static const double _glyph = 24;
+  static const double _gap = 10;
+  static const BorderRadius _corners = BorderRadius.all(Radius.circular(19));
+
+  final ComposerHeaderAction action;
+  final VoidCallback onTap;
+  final double maxLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = ChromeThemeScope.composerOf(context).replyName;
+    return Semantics(
+      container: true,
+      button: true,
+      label: action.label,
+      excludeSemantics: true,
+      onTap: onTap,
+      child: TextFieldTapRegion(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(vertical: _inset),
+          child: ChromeInk(
+            color: _inkOf(context),
+            borderRadius: _corners,
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: _pad),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  ChromeIcon(action.icon, size: _glyph, color: color),
+                  const SizedBox(width: _gap),
+                  Flexible(
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: maxLabel),
+                      child: Text(
+                        action.label,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: ChromeTypography.of(context).copyWith(
+                          color: color,
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
