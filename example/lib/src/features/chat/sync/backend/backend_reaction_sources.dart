@@ -1,5 +1,7 @@
 import 'dart:math' as math;
 
+import 'package:chat_capabilities/chat_capabilities.dart'
+    show ReactionCapabilities;
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_reactions_adapter.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_dto.dart';
@@ -71,6 +73,30 @@ final class BackendUnreadReactionsSource implements UnreadReactionsSource {
       final int id => id,
       _ => throw const FormatException('get_oldest_unread_reaction: not an id'),
     };
+  }
+}
+
+/// What the user may do with reactions in a chat, from the demo backend: the
+/// `get_reaction_rules` RPC as the signed-in user. Fails as
+/// [BackendReactorsSource] does.
+final class BackendReactionRulesSource {
+  /// Asks [transport].
+  const BackendReactionRulesSource(this.transport);
+
+  /// The signed-in user's calls.
+  final BackendTransport transport;
+
+  /// The rights in [chat] now.
+  Future<ReactionCapabilities> rightsIn(CachedChatId chat) async {
+    final answer = await _ReactionsCall.of(transport, 'get_reaction_rules', {
+      'p_chat_id': _ReactionsCall.chatOf(chat),
+    });
+    return BackendReactionsAdapter.rightsOf(
+      BackendReactionRulesDto.fromJson(switch (answer) {
+        final Map<String, dynamic> json => json,
+        _ => throw const FormatException('get_reaction_rules: not an object'),
+      }),
+    );
   }
 }
 

@@ -1415,6 +1415,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // same client message id, until the server answers.
       _outboxChat = outboxChat..unreadReactions = _unreadReactions;
       _rights.followSendInFlight(outboxChat.sendInFlight);
+      if ((widget.dependencies.outbox.reactionRights, backend) case (
+        final read?,
+        BackendChatDataSource(:final cacheId),
+      )) {
+        _rights.followReactionRights(() => read(cacheId));
+      }
       // Messages an earlier run left sending come back first.
       await outboxChat.attach(
         backend,
@@ -1427,6 +1433,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         delivery: widget.kind.delivery,
         // A refused edit: the message went back to its text; the notice
         // shows on whatever surface is on top, as a denial does.
+        onReactionRefused: _rights.refreshReactionRights,
         onEditRejected: () =>
             _surfaces.show(ChatBulletins.editFailed(ChatBulletinStrings.demo)),
       );

@@ -59,6 +59,9 @@ final class FakeBackendServer implements BackendTransport {
 
   /// The signed-in user's oldest message with an unread reaction, by chat.
   final Map<int, int> oldestUnreadReaction = {};
+
+  /// What `get_reaction_rules` answers, by chat; everything without one.
+  final Map<int, Map<String, dynamic>> reactionRules = {};
   final Map<int, int> _purged = {};
   final List<_Follower> _followers = [];
 
@@ -292,6 +295,17 @@ final class FakeBackendServer implements BackendTransport {
       case 'get_oldest_unread_reaction':
         _caller();
         return oldestUnreadReaction[params['p_chat_id']! as int];
+      case 'get_reaction_rules':
+        _caller();
+        return reactionRules[params['p_chat_id']! as int] ??
+            <String, dynamic>{
+              'mode': 'all',
+              'list': const <Object?>[],
+              'own_limit': 1,
+              'distinct_limit': 11,
+              'custom': true,
+              'can_react': true,
+            };
       case 'get_chat_filters':
         return [...?filters[_caller()]];
       case 'save_chat_filter' ||

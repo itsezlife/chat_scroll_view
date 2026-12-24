@@ -8,6 +8,7 @@ library;
 
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_ui/chat_ui.dart';
 import 'package:chrome_foundation/testing.dart' show expectChromeText;
 import 'package:content_model/content_model.dart';
@@ -199,5 +200,141 @@ void main() {
     await rig.heard();
     expect(rig.chip(_set[3]), findsNothing);
     expect(rig.recents.recents(SemanticKind.reaction), isEmpty);
+  });
+
+  group('a denial shows where the user is looking', () {
+    const everyone = Capability.denied(
+      DenialReason.reaction(ReactionDenial.notAllowed),
+    );
+
+    testWidgets('off: a press on a chip, on the chat', (tester) async {
+      final rig = await ReactionChatRig.open(
+        tester,
+        rights: const ReactionCapabilities(reactionsMode: ReactionsMode.none()),
+        reactions: [_set[4]],
+      );
+      await tester.tap(rig.chip(_set[4]));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(rig.toldOnChat(ReactionDenial.off), findsOneWidget);
+      expect(rig.pending, isEmpty);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('no right: a press on a chip, on the chat', (tester) async {
+      final rig = await ReactionChatRig.open(
+        tester,
+        rights: const ReactionCapabilities(canReact: everyone),
+        reactions: [_set[4]],
+      );
+      await tester.tap(rig.chip(_set[4]));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(rig.toldOnChat(ReactionDenial.notAllowed), findsOneWidget);
+      expect(rig.pending, isEmpty);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets("not in the chat's list: a choice in a menu opened before the "
+        'list, on the chat once the menu is gone', (tester) async {
+      final rig = await ReactionChatRig.open(tester);
+      await rig.openMenu();
+      rig.rights.update(
+        (value) => value.copyWith(
+          reactions: ReactionCapabilities(
+            reactionsMode: ReactionsMode.list([_set[7]]),
+          ),
+        ),
+      );
+      await tester.tap(rig.slot(_set.first));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(rig.toldOnChat(ReactionDenial.notInChatList), findsOneWidget);
+      expect(rig.pending, isEmpty);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    testWidgets('a custom emoji the user may not choose: on the picker, '
+        'which stays', (tester) async {
+      final rig = await ReactionChatRig.open(
+        tester,
+        rights: const ReactionCapabilities(
+          customReactions: Capability.denied(
+            DenialReason.reaction(ReactionDenial.customUnavailable),
+          ),
+        ),
+      );
+      await rig.openMenu();
+      await rig.openPicker();
+      final viewport = find.byType(PanelCatalogViewport);
+      await tester.drag(viewport, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      final leaf = rig.sections.last.leaves.single;
+      expect(leaf.mark, CatalogLeafMark.locked);
+      // The packs' one row ends at the padding of the grid's end.
+      final grid = tester.getRect(viewport);
+      await tester.tapAt(grid.bottomLeft + const Offset(23, -8 - 18));
+      await tester.pump(const Duration(milliseconds: 400));
+      expect(
+        rig.toldOnPicker(ReactionDenial.customUnavailable),
+        findsOneWidget,
+      );
+      expect(rig.told(ReactionDenial.customUnavailable), findsOneWidget);
+      expect(find.byType(ReactionPicker), findsOneWidget);
+      expect(rig.pending, isEmpty);
+      await tester.pump(const Duration(seconds: 10));
+    });
+
+    // The server has the last word: whatever it refuses comes back as the
+    // chat's picture, told once.
+    for (final (slug, denial) in const [
+      ('reaction_limit', ReactionDenial.distinctLimit),
+      ('reactions_off', ReactionDenial.off),
+      ('reaction_not_allowed', ReactionDenial.notAllowed),
+      ('reaction_not_in_list', ReactionDenial.notInChatList),
+      ('custom_reaction_unavailable', ReactionDenial.customUnavailable),
+    ]) {
+      testWidgets('${denial.name}, by the server: the chip goes, on the chat', (
+        tester,
+      ) async {
+        final rig = await ReactionChatRig.open(tester, reactions: [_set[4]]);
+        rig.server
+          ..reactionRefusal = slug
+          ..script(ReactionChatRig.chatId, DemoServerScript.rejectReaction);
+        await rig.openMenu();
+        rig.cut.value = true;
+        await tester.tap(rig.slot(_set.first));
+        await tester.pump(const Duration(milliseconds: 60));
+        expect(rig.chip(_set.first), findsOneWidget);
+        expect(rig.pending, hasLength(1));
+        rig.cut.value = false;
+        await rig.heard();
+        await tester.pump(const Duration(milliseconds: 600));
+
+        expect(rig.chip(_set.first), findsNothing);
+        expect(rig.chip(_set[4]), findsOneWidget);
+        expect(rig.pending, isEmpty);
+        expect(rig.toldOnChat(denial), findsOneWidget);
+        expect(rig.told(denial), findsOneWidget);
+        await tester.pump(const Duration(seconds: 10));
+      });
+    }
+
+    testWidgets("the user's own chip comes off with no right to react", (
+      tester,
+    ) async {
+      final rig = await ReactionChatRig.open(tester);
+      rig.chat.reactions.react(0, _set[3], ReactionTrigger.pick);
+      await rig.heard();
+      await tester.pumpAndSettle();
+      rig.rights.update(
+        (value) => value.copyWith(
+          reactions: const ReactionCapabilities(canReact: everyone),
+        ),
+      );
+      await tester.tap(rig.chip(_set[3]));
+      await tester.pump();
+      await rig.heard();
+      await tester.pumpAndSettle();
+      expect(rig.chip(_set[3]), findsNothing);
+      expect(rig.told(ReactionDenial.notAllowed), findsNothing);
+    });
   });
 }

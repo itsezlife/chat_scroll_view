@@ -5,7 +5,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ChatMessageMenuStripLayout;
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
 import 'package:chat_ui/chat_ui.dart'
-    show ReactionFlight, ReactionFlightOrigin, ReactionPicture;
+    show ReactionFlight, ReactionFlightOrigin, ReactionStripPicture;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
@@ -47,7 +47,7 @@ class MessageMenuReaction extends StatelessWidget {
   /// The chat's flight: a picture on its way is out of its slot.
   final ReactionFlight? flight;
 
-  Widget get _still => ReactionPicture(
+  Widget get _picture => ReactionStripPicture(
     reaction: reaction,
     set: const DemoReactionSet(),
     extent: layout.picture,
@@ -73,9 +73,9 @@ class MessageMenuReaction extends StatelessWidget {
             final flight? => ReactionFlightOrigin(
               flight: flight,
               reaction: reaction,
-              child: _still,
+              child: _picture,
             ),
-            null => _still,
+            null => _picture,
           },
         ),
       ),

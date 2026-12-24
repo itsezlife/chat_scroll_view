@@ -76,6 +76,9 @@ class ReactionDebugSheet extends StatelessWidget {
   /// Key of "refuse the next reaction".
   static const ValueKey<String> refuseKey = ValueKey('reactions-refuse');
 
+  /// The switch of the user's right to react.
+  static const ValueKey<String> rightKey = ValueKey('reactions-right');
+
   /// Key of the custom reactions switch.
   static const ValueKey<String> customKey = ValueKey('reactions-custom');
 
@@ -200,6 +203,20 @@ class ReactionDebugSheet extends StatelessWidget {
                   ),
                 ),
             ],
+          ),
+          toggle(
+            rightKey,
+            'I may react',
+            value: reactions.canReact.isAllowed,
+            onChanged: (on) => _update(
+              reactions.copyWith(
+                canReact: on
+                    ? const Capability.allowed()
+                    : const Capability.denied(
+                        DenialReason.reaction(ReactionDenial.notAllowed),
+                      ),
+              ),
+            ),
           ),
           toggle(
             customKey,

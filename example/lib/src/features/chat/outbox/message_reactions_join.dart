@@ -33,6 +33,7 @@ final class MessageReactionsJoin {
     required this.keep,
     required this.capabilities,
     required this.feedback,
+    this.onRefused,
     this.now = DateTime.now,
   });
 
@@ -62,6 +63,10 @@ final class MessageReactionsJoin {
 
   /// Where a denial goes.
   final CapabilityFeedback feedback;
+
+  /// Told when the server refused a choice by the chat's rules, after its
+  /// denial went to [feedback].
+  final void Function()? onRefused;
 
   /// Dates the user's choices.
   final DateTime Function() now;
@@ -207,6 +212,7 @@ final class MessageReactionsJoin {
         case ActionSettlement$Rejected(:final code):
           if (BackendReactionsAdapter.denialOf(code) case final denial?) {
             deny(denial);
+            onRefused?.call();
           }
         case ActionSettlement$Dropped():
           break;

@@ -1,5 +1,6 @@
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ComposerStrings;
+import 'package:content_model/content_model.dart' show ReactionDenial;
 import 'package:meta/meta.dart';
 
 /// The demo's texts for a denied action: what a package draws in place
@@ -24,6 +25,7 @@ final class ChatDenialStrings {
     required this.restrictedUntil,
     required this.unlockable,
     required this.unavailable,
+    required this.reaction,
     required this.readOnly,
     required this.join,
     required this.requestToJoin,
@@ -40,6 +42,7 @@ final class ChatDenialStrings {
     restrictedUntil: _englishRestrictedUntil,
     unlockable: _englishUnlockable,
     unavailable: _englishUnavailable,
+    reaction: _englishReaction,
     readOnly: 'Only admins can post in this channel.',
     join: 'Join the chat to write here.',
     requestToJoin: 'Ask to join the chat to write here.',
@@ -56,6 +59,7 @@ final class ChatDenialStrings {
     restrictedUntil: _russianRestrictedUntil,
     unlockable: _russianUnlockable,
     unavailable: _russianUnavailable,
+    reaction: _russianReaction,
     readOnly: 'Писать в этом канале могут только администраторы.',
     join: 'Вступите в чат, чтобы писать.',
     requestToJoin: 'Подайте заявку на вступление, чтобы писать.',
@@ -86,6 +90,10 @@ final class ChatDenialStrings {
 
   /// Any other reason: the action is not available.
   final String Function(String subject) unavailable;
+
+  /// [DenialReason.reaction]: what the chat's rules, or the message, leave no
+  /// room for.
+  final String Function(ReactionDenial denial) reaction;
 
   /// The read-only bar (`DenialReason.noWriteAccess(WriteAccess.readOnly())`).
   final String readOnly;
@@ -122,8 +130,8 @@ final class ChatDenialStrings {
     DenialReason$NoWriteAccess(access: WriteAccess$Join()) => join,
     DenialReason$NoWriteAccess(access: WriteAccess$RequestToJoin()) =>
       requestToJoin,
+    DenialReason$Reaction(:final denial) => reaction(denial),
     DenialReason$NoWriteAccess() ||
-    DenialReason$Reaction() ||
     DenialReason$Other() => unavailable(subject(action)),
     DenialReason$Everyone() => everyone(subject(action)),
     DenialReason$Restricted(:final until?) => restrictedUntil(
@@ -183,6 +191,16 @@ String _englishUnlockable(String subject, String kind) => switch (kind) {
 String _englishUnavailable(String subject) =>
     '${_capitalised(subject)} is not available here.';
 
+String _englishReaction(ReactionDenial denial) => switch (denial) {
+  ReactionDenial.off => 'Reactions are turned off in this chat.',
+  ReactionDenial.notInChatList => 'This chat does not allow this reaction.',
+  ReactionDenial.customUnavailable =>
+    'Reactions from emoji packs are not available to you.',
+  ReactionDenial.distinctLimit =>
+    'This message has as many different reactions as it can hold.',
+  ReactionDenial.notAllowed => 'You cannot react in this chat.',
+};
+
 String _englishSlowModeWait(String countdown) =>
     'Slow mode is on. You can send again in $countdown.';
 
@@ -229,6 +247,15 @@ String _russianUnlockable(String subject, String kind) => switch (kind) {
 
 String _russianUnavailable(String subject) =>
     'В этом чате не разрешили $subject.';
+
+String _russianReaction(ReactionDenial denial) => switch (denial) {
+  ReactionDenial.off => 'Реакции в этом чате отключены.',
+  ReactionDenial.notInChatList => 'В этом чате нельзя поставить эту реакцию.',
+  ReactionDenial.customUnavailable =>
+    'Реакции из наборов эмодзи вам недоступны.',
+  ReactionDenial.distinctLimit => 'На сообщении уже максимум разных реакций.',
+  ReactionDenial.notAllowed => 'Вы не можете ставить реакции в этом чате.',
+};
 
 String _russianSlowModeWait(String countdown) =>
     'Включён медленный режим. Отправить снова можно через $countdown.';

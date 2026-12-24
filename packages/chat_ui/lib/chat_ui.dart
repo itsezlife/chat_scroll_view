@@ -133,6 +133,7 @@ export 'src/reactions/reaction_picker.dart';
 export 'src/reactions/reaction_picker_layout.dart';
 export 'src/reactions/reaction_picker_policy.dart';
 export 'src/reactions/reaction_picture.dart';
+export 'src/reactions/reaction_strip_picture.dart';
 export 'src/reactions/reaction_swarm.dart';
 export 'src/reactions/reactions_below.dart';
 export 'src/reactions/reactors_controller.dart';

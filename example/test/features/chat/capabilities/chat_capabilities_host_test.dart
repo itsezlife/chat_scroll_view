@@ -7,6 +7,8 @@
 /// [BulletinController] standing for the screen's bulletin host.
 library;
 
+import 'dart:async';
+
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
@@ -340,6 +342,76 @@ void main() {
       inFlight.value = true;
 
       expect(chat.value, same(before));
+    });
+  });
+
+  group("the reaction rights are the server's", () {
+    ChatCapabilitiesHost host(DemoChatRights rights) {
+      final chat = ChatCapabilitiesHost.forRights(
+        rights,
+        chatId: 'c',
+        bulletins: BulletinSurfaces(),
+        now: () => _now,
+      );
+      addTearDown(chat.dispose);
+      return chat;
+    }
+
+    const off = ReactionCapabilities(reactionsMode: ReactionsMode.none());
+
+    test(
+      'read as the chat opens and again when asked, once at a time',
+      () async {
+        final chat = host(DemoChatRights.member);
+        final answers = <Completer<ReactionCapabilities>>[];
+        chat.followReactionRights(() {
+          final answer = Completer<ReactionCapabilities>();
+          answers.add(answer);
+          return answer.future;
+        });
+        final again = chat.refreshReactionRights();
+        expect(answers, hasLength(1));
+        answers.single.complete(off);
+        await again;
+        await pumpEventQueue();
+        expect(chat.value.reactions, off);
+
+        final next = chat.refreshReactionRights();
+        answers.last.complete(const ReactionCapabilities());
+        await next;
+        expect(chat.value.reactions, const ReactionCapabilities());
+      },
+    );
+
+    test('kept when the read fails, and when they changed meanwhile', () async {
+      final chat = host(DemoChatRights.member);
+      chat.followReactionRights(() => throw const ReactionsUnreachable());
+      await pumpEventQueue();
+      expect(chat.value.reactions, const ReactionCapabilities());
+
+      final late = Completer<ReactionCapabilities>();
+      chat.followReactionRights(() => late.future);
+      const mine = ReactionCapabilities(ownReactionsMax: 3);
+      chat.update((value) => value.copyWith(reactions: mine));
+      late.complete(off);
+      await pumpEventQueue();
+      expect(chat.value.reactions, mine);
+    });
+
+    test('every refusal of a reaction has words of its own', () {
+      for (final strings in [
+        ChatDenialStrings.english,
+        ChatDenialStrings.russian,
+      ]) {
+        expect({
+          for (final denial in ReactionDenial.values)
+            strings.text(
+              CapabilityAction.react,
+              DenialReason.reaction(denial),
+              now: _now,
+            ),
+        }, hasLength(ReactionDenial.values.length));
+      }
     });
   });
 }

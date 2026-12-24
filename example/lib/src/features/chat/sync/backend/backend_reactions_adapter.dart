@@ -1,3 +1,4 @@
+import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_dto.dart';
 import 'package:content_model/content_model.dart';
 
@@ -49,6 +50,30 @@ abstract final class BackendReactionsAdapter {
     'reaction_limit' => ReactionDenial.distinctLimit,
     _ => null,
   };
+
+  /// The chat's rules as the user's reaction rights. A mode this build does
+  /// not know offers everything: the server refuses what it does not allow.
+  static ReactionCapabilities rightsOf(BackendReactionRulesDto dto) {
+    Capability right(ReactionDenial denial, {required bool allowed}) => allowed
+        ? const Capability.allowed()
+        : Capability.denied(DenialReason.reaction(denial));
+    return ReactionCapabilities(
+      reactionsMode: switch (dto.mode) {
+        'none' => const ReactionsMode.none(),
+        'list' => ReactionsMode.list([
+          for (final text in dto.list) ?_reactionOf(text),
+        ]),
+        _ => const ReactionsMode.all(),
+      },
+      ownReactionsMax: dto.ownLimit,
+      distinctReactionsMax: dto.distinctLimit,
+      customReactions: right(
+        ReactionDenial.customUnavailable,
+        allowed: dto.custom,
+      ),
+      canReact: right(ReactionDenial.notAllowed, allowed: dto.canReact),
+    );
+  }
 
   static ReactionCount? _countOf(BackendReactionCountDto dto) =>
       switch (_reactionOf(dto.reaction)) {

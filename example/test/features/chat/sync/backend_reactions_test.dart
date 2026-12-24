@@ -9,6 +9,7 @@ library;
 
 import 'dart:convert';
 
+import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_reaction_sources.dart';
@@ -268,6 +269,70 @@ void main() {
 
       await expectLater(
         BackendUnreadReactionsSource(server).oldest(_chat),
+        throwsA(isA<ReactionsUnreachable>()),
+      );
+    });
+  });
+
+  group('BackendReactionRulesSource', () {
+    Future<ReactionCapabilities> read(Map<String, dynamic>? rules) async {
+      final server = await _signedIn();
+      if (rules != null) server.reactionRules[1] = rules;
+      return BackendReactionRulesSource(server).rightsIn(_chat);
+    }
+
+    test('a chat that set nothing allows everything', () async {
+      expect(await read(null), const ReactionCapabilities());
+    });
+
+    test('a list, the limits and what the user may not do', () async {
+      expect(
+        await read({
+          'mode': 'list',
+          'list': ['unicode:1F44D', 'later:1', 'document:77'],
+          'own_limit': 3,
+          'distinct_limit': 5,
+          'custom': false,
+          'can_react': false,
+        }),
+        ReactionCapabilities(
+          reactionsMode: ReactionsMode.list(const [_thumb, _custom]),
+          ownReactionsMax: 3,
+          distinctReactionsMax: 5,
+          customReactions: const Capability.denied(
+            DenialReason.reaction(ReactionDenial.customUnavailable),
+          ),
+          canReact: const Capability.denied(
+            DenialReason.reaction(ReactionDenial.notAllowed),
+          ),
+        ),
+      );
+    });
+
+    test('off, and a mode of a later server', () async {
+      Map<String, dynamic> rules(String mode) => {
+        'mode': mode,
+        'list': const <Object?>[],
+        'own_limit': 1,
+        'distinct_limit': 11,
+        'custom': true,
+        'can_react': true,
+      };
+      expect(
+        (await read(rules('none'))).reactionsMode,
+        const ReactionsMode.none(),
+      );
+      expect(
+        (await read(rules('some'))).reactionsMode,
+        const ReactionsMode.all(),
+      );
+    });
+
+    test('a server not reached is unreachable', () async {
+      final server = await _signedIn();
+      server.reachable = false;
+      await expectLater(
+        BackendReactionRulesSource(server).rightsIn(_chat),
         throwsA(isA<ReactionsUnreachable>()),
       );
     });

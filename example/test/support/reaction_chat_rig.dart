@@ -2,11 +2,13 @@ import 'dart:async';
 
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_outbox/testing.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_capabilities_host.dart';
+import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
@@ -72,6 +74,9 @@ final class ReactionChatRig {
   /// The server.
   final DemoChatServer server = DemoChatServer(peerDelay: Duration.zero);
 
+  /// Whether the server cannot be reached.
+  final ValueNotifier<bool> cut = ValueNotifier(false);
+
   /// The action log's jobs.
   final FakeOutboxTransfers transfers = FakeOutboxTransfers();
 
@@ -87,6 +92,10 @@ final class ReactionChatRig {
   /// The chat.
   late final DemoOutboxChat chat;
 
+  /// What the action log still has on its way.
+  List<PendingAction> get pending => _demo.actions.pendingIn(chat.chatId);
+
+  late final DemoOutbox _demo;
   late final MessageMenu _menu;
   late final MessageReactionChoice _choice;
 
@@ -94,9 +103,10 @@ final class ReactionChatRig {
     final scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
     final emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
     final media = MessageMediaState();
-    final demo = DemoOutbox(
+    final demo = _demo = DemoOutbox(
       transfers: transfers,
       server: server,
+      networkCut: cut,
       editLatency: Duration.zero,
     );
     final source = GeneratedChatDataSource(messageCount: 1)
@@ -198,6 +208,7 @@ final class ReactionChatRig {
     addTearDown(() {
       rights.dispose();
       demo.dispose();
+      cut.dispose();
       flight.dispose();
       selection.dispose();
       scroll.dispose();
@@ -303,6 +314,23 @@ final class ReactionChatRig {
       .snapshots
       .value
       .sections;
+
+  /// The words of [denial].
+  Finder told(ReactionDenial denial) =>
+      find.text(ChatDenialStrings.demo.reaction(denial));
+
+  /// The words of [denial], on the chat's own bulletin host.
+  Finder toldOnChat(ReactionDenial denial) =>
+      find.descendant(of: find.byType(BulletinHost), matching: told(denial));
+
+  /// The words of [denial], on the surface the open picker is on.
+  Finder toldOnPicker(ReactionDenial denial) => find.descendant(
+    of: find.ancestor(
+      of: find.byType(ReactionPicker),
+      matching: find.byType(BulletinSurface),
+    ),
+    matching: told(denial),
+  );
 
   /// Lets the log's send and the server's answer through.
   Future<void> heard() async {

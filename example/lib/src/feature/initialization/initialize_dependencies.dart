@@ -1266,6 +1266,7 @@ Future<AccountSync> _backendSync(
   dependencies.outbox
     ..chatStateWriter = BackendChatStateWriter(transport)
     ..reactors = BackendReactorsSource(transport)
+    ..reactionRights = BackendReactionRulesSource(transport).rightsIn
     ..unreadReactions = BackendUnreadReactionsSource(transport);
   dependencies.chatFilters = BackendChatFilterWriter(transport);
   dependencies.contacts = BackendContactWriter(transport);

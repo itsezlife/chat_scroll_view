@@ -134,6 +134,11 @@ void main() {
       expect(reactions().reactionsMode, matcher);
     }
 
+    await press(tester, ReactionDebugSheet.rightKey);
+    expect(reactions().canReact.isAllowed, isFalse);
+    await press(tester, ReactionDebugSheet.rightKey);
+    expect(reactions().canReact.isAllowed, isTrue);
+
     final custom = reactions().customReactions.isAllowed;
     await press(tester, ReactionDebugSheet.customKey);
     expect(reactions().customReactions.isAllowed, !custom);

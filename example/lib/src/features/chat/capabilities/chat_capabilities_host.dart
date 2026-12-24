@@ -6,7 +6,10 @@ import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_composer/chat_composer.dart' show ComposerPanelAction;
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_transport.dart'
+    show BackendRefused;
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
+import 'package:content_model/content_model.dart' show ReactionsUnreachable;
 import 'package:flutter/foundation.dart';
 import 'package:listen/listen.dart' as listen;
 
@@ -30,6 +33,7 @@ import 'package:listen/listen.dart' as listen;
 ///   through the outbox marks the interval with [startInterval] instead and
 ///   follows the outbox's send in flight as `pending`
 ///   ([followSendInFlight]).
+/// - [followReactionRights] takes the reaction rights from the server.
 /// - [set] and [update] replace the value live (the debug switcher).
 ///
 /// Created and disposed with the chat screen.
@@ -183,6 +187,39 @@ final class ChatCapabilitiesHost {
     if (value.slowMode case final SlowMode$Active slow
         when slow.pending != pending) {
       update((c) => c.copyWith(slowMode: slow.copyWith(pending: pending)));
+    }
+  }
+
+  // --- Reactions -------------------------------------------------------------
+
+  Future<ReactionCapabilities> Function()? _readReactions;
+  bool _readingReactions = false;
+
+  /// Takes the reaction rights from the server: [read] now, and on every
+  /// [refreshReactionRights] until [dispose].
+  void followReactionRights(Future<ReactionCapabilities> Function() read) {
+    _readReactions = read;
+    refreshReactionRights();
+  }
+
+  /// Reads the reaction rights again, once at a time. A read that fails
+  /// keeps the ones held, and one that comes back after they were changed
+  /// here is dropped.
+  Future<void> refreshReactionRights() async {
+    final read = _readReactions;
+    if (read == null || _readingReactions || _disposed) return;
+    _readingReactions = true;
+    final held = value.reactions;
+    try {
+      final reactions = await read();
+      if (_disposed || value.reactions != held) return;
+      update((c) => c.copyWith(reactions: reactions));
+    } on ReactionsUnreachable {
+      // Offline: the server has the last word on each choice anyway.
+    } on BackendRefused {
+      // Not a member any more: the chat says so by itself.
+    } finally {
+      _readingReactions = false;
     }
   }
 
