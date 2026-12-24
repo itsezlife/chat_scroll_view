@@ -570,6 +570,11 @@ abstract final class ChromeStringsPresets {
       bannerHint: 'Opens the chat',
     ),
     reaction: ReactionStrings(
+      picker: 'Reactions',
+      expand: 'More reactions',
+      recentlyUsed: 'Recently used',
+      popular: 'Popular',
+      nothingFound: 'No reactions found',
       reactions: (count) => count == 1 ? '1 reaction' : '$count reactions',
       everyone: 'Everyone',
       back: 'Back',
@@ -1145,6 +1150,11 @@ abstract final class ChromeStringsPresets {
       bannerHint: 'Открывает чат',
     ),
     reaction: ReactionStrings(
+      picker: 'Реакции',
+      expand: 'Больше реакций',
+      recentlyUsed: 'Недавние',
+      popular: 'Популярные',
+      nothingFound: 'Реакции не найдены',
       reactions: (count) =>
           _ru(count, '$count реакция', '$count реакции', '$count реакций'),
       everyone: 'Все',

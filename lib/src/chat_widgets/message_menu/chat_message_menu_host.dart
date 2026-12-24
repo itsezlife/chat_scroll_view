@@ -7,6 +7,7 @@ import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_config.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_item.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_page.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_picker.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_placement.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_reactions.dart';
@@ -33,6 +34,7 @@ class ChatMessageMenuHost extends StatefulWidget {
     required this.onResult,
     required this.onClosed,
     this.backButtonDispatcher,
+    this.viewInsets = EdgeInsets.zero,
     super.key,
   });
 
@@ -49,6 +51,10 @@ class ChatMessageMenuHost extends StatefulWidget {
 
   /// Host [Router] dispatcher captured outside the overlay entry.
   final BackButtonDispatcher? backButtonDispatcher;
+
+  /// The screen's own insets. The menu keeps its place over a keyboard that
+  /// comes and goes; the full picker, which has a field, follows it.
+  final EdgeInsets viewInsets;
 
   @override
   State<ChatMessageMenuHost> createState() => _ChatMessageMenuHostState();
@@ -68,6 +74,9 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
   late final ChatPreImeBackClaim _backClaim;
   Size _menuSize = const Size(220, 200);
   var _closing = false;
+
+  /// The full picker, while it shows.
+  ChatMessageMenuPicker? _picker;
 
   /// Runs while the menu stays after a reaction was chosen.
   Timer? _$stay;
@@ -105,6 +114,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     _backClaim.pop();
     _$stay?.cancel();
     _scrim?.dispose();
+    _picker?.dispose();
     _pages.dispose();
     super.dispose();
   }
@@ -148,6 +158,54 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     },
   );
 
+  void _onExpand(ChatMessageMenuStripSlots origin) {
+    if (_closing || _picker != null) return;
+    setState(
+      () => _picker = ChatMessageMenuPicker(
+        origin: origin,
+        presentation: widget.config.presentation,
+        onChoose: (choice) => _close(
+          ChatMessageMenuResult.reaction(
+            choice.reaction,
+            slot: choice.picture,
+            picture: choice.picture,
+            source: choice.source,
+          ),
+        ),
+        onHidden: _onPickerHidden,
+      ),
+    );
+  }
+
+  // One that goes with the menu keeps its place until the menu is gone, so the
+  // strip does not come back.
+  void _onPickerHidden() {
+    if (!mounted || _closing) return;
+    final picker = _picker;
+    setState(() => _picker = null);
+    picker?.dispose();
+  }
+
+  void _onPressBesidePicker(ChatMessageMenuPicker picker) =>
+      switch (picker.presentation) {
+        ChatMessageMenuPresentation.sheet => picker.close(),
+        ChatMessageMenuPresentation.popup => _close(null).ignore(),
+      };
+
+  // Whether Back or Escape was for what is over the menu's own card.
+  bool _stepBack() {
+    if (_closing) return true;
+    if (_picker case final picker?) {
+      if (picker.onBack?.call() ?? false) return true;
+      if (picker.presentation == ChatMessageMenuPresentation.popup) {
+        return false;
+      }
+      picker.close();
+      return true;
+    }
+    return _pages.stepBack();
+  }
+
   Future<void> _close(
     ChatMessageMenuResult? result, {
     Duration stays = Duration.zero,
@@ -155,6 +213,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     if (_closing) return;
     _closing = true;
     widget.onResult(result);
+    _picker?.leaveBy(ChatMessageMenuPickerLeave.withMenu);
     if (stays > Duration.zero) {
       final stayed = Completer<void>();
       _$stay = Timer(stays, stayed.complete);
@@ -163,13 +222,14 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     await Future.wait<void>([
       _appearanceKey.currentState?.dismiss() ?? Future<void>.value(),
       _scrim?.reverse() ?? Future<void>.value(),
+      ?_picker?.whenHidden,
     ]);
     if (!mounted) return;
     widget.onClosed();
   }
 
   Future<bool> _onBackButtonPressed() async {
-    if (_closing || _pages.stepBack()) return true;
+    if (_stepBack()) return true;
     // Do not await leave animation — [WidgetsBinding.handlePopRoute]
     // would deadlock waiting on Tickers that need another frame.
     _close(null).ignore();
@@ -179,7 +239,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
   bool _onHardwareKey(KeyEvent event) {
     if (event is! KeyDownEvent) return false;
     if (event.logicalKey != LogicalKeyboardKey.escape) return false;
-    if (_closing || _pages.stepBack()) return true;
+    if (_stepBack()) return true;
     _close(null);
     return true;
   }
@@ -232,7 +292,9 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
       presentation: config.presentation,
       hasReactions: config.reactions.isNotEmpty,
     );
-    final stripLayout = _stripLayout;
+    final expands = config.pickerBuilder != null;
+    final stripLayout = expands ? _stripLayout.expanding : _stripLayout;
+    final picker = _picker;
     final slots = ChatMessageMenuSlots(
       stripLayout: stripLayout,
       items: config.items,
@@ -264,14 +326,81 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
           ? const SizedBox.shrink()
           : _UnderPage(
               pages: _pages,
+              hidden: picker != null,
               child: ChatMessageMenuReactions(
                 reactions: config.reactions,
                 layout: stripLayout,
                 onReaction: _onReaction,
                 reactionBuilder: config.reactionBuilder,
                 surfaceBuilder: config.surfaceBuilder,
+                chosen: config.chosenReactions,
+                expandBuilder: config.expandBuilder,
+                onExpand: expands ? _onExpand : null,
               ),
             ),
+    );
+
+    final Widget session = Stack(
+      clipBehavior: Clip.hardEdge,
+      children: <Widget>[
+        _buildDismissLayer(screenSize),
+        Positioned.fill(
+          child: _UnderPicker(
+            picker: picker,
+            child: CustomSingleChildLayout(
+              delegate: _MenuPlace(
+                origin: placement.menuOrigin,
+                room: _roomOf(config),
+                pages: _pages,
+              ),
+              child: ChatMessageMenuAppearance(
+                key: _appearanceKey,
+                presentation: config.presentation,
+                origin: placement.origin,
+                rows: config.items.length,
+                hasReactions: config.reactions.isNotEmpty,
+                transitionBuilder: config.transitionBuilder,
+                child: KeyedSubtree(
+                  key: _menuKey,
+                  // As wide as its widest row, up to the screen.
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      maxWidth: math.max(
+                        0,
+                        screenSize.width -
+                            config.safePadding.horizontal -
+                            2 * ChatMessageMenuPlacement.sheetScreenInset,
+                      ),
+                    ),
+                    child:
+                        config.menuBuilder?.call(context, slots) ??
+                        ChatMessageMenuColumn(slots: slots),
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+        if ((picker, config.pickerBuilder) case (
+          final picker?,
+          final builder?,
+        )) ...[
+          Positioned.fill(
+            child: Listener(
+              behavior: HitTestBehavior.opaque,
+              onPointerDown: (_) => _onPressBesidePicker(picker),
+            ),
+          ),
+          Positioned.fill(
+            child: MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(viewInsets: widget.viewInsets),
+              child: Builder(builder: (context) => builder(context, picker)),
+            ),
+          ),
+        ],
+      ],
     );
 
     return PopScope(
@@ -286,46 +415,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
         child: SizedBox(
           width: screenSize.width,
           height: screenSize.height,
-          child: Stack(
-            clipBehavior: Clip.hardEdge,
-            children: <Widget>[
-              _buildDismissLayer(screenSize),
-              Positioned.fill(
-                child: CustomSingleChildLayout(
-                  delegate: _MenuPlace(
-                    origin: placement.menuOrigin,
-                    room: _roomOf(config),
-                    pages: _pages,
-                  ),
-                  child: ChatMessageMenuAppearance(
-                    key: _appearanceKey,
-                    presentation: config.presentation,
-                    origin: placement.origin,
-                    rows: config.items.length,
-                    hasReactions: config.reactions.isNotEmpty,
-                    transitionBuilder: config.transitionBuilder,
-                    child: KeyedSubtree(
-                      key: _menuKey,
-                      // As wide as its widest row, up to the screen.
-                      child: ConstrainedBox(
-                        constraints: BoxConstraints(
-                          maxWidth: math.max(
-                            0,
-                            screenSize.width -
-                                config.safePadding.horizontal -
-                                2 * ChatMessageMenuPlacement.sheetScreenInset,
-                          ),
-                        ),
-                        child:
-                            config.menuBuilder?.call(context, slots) ??
-                            ChatMessageMenuColumn(slots: slots),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
+          child: config.rootBuilder?.call(context, session) ?? session,
         ),
       ),
     );
@@ -363,11 +453,44 @@ class _MenuPlace extends SingleChildLayoutDelegate {
       !identical(oldDelegate.pages, pages);
 }
 
-/// What goes while a page is shown: [child] fades as the page comes.
+/// The menu under a full picker: a phone's fades as the picker comes, a
+/// pointer's stays.
+class _UnderPicker extends StatelessWidget {
+  const _UnderPicker({required this.picker, required this.child});
+
+  final ChatMessageMenuPicker? picker;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) => ExcludeSemantics(
+    excluding: picker != null,
+    child: ValueListenableBuilder(
+      valueListenable: switch (picker) {
+        ChatMessageMenuPicker(
+          presentation: ChatMessageMenuPresentation.sheet,
+          :final progress,
+        ) =>
+          progress,
+        _ => const AlwaysStoppedAnimation<double>(0),
+      },
+      child: child,
+      builder: (context, progress, child) =>
+          Opacity(opacity: 1 - progress.clamp(0.0, 1.0), child: child),
+    ),
+  );
+}
+
+/// What goes while a page is shown: [child] fades as the page comes; [hidden]
+/// while the full picker has its place.
 class _UnderPage extends StatelessWidget {
-  const _UnderPage({required this.pages, required this.child});
+  const _UnderPage({
+    required this.pages,
+    required this.hidden,
+    required this.child,
+  });
 
   final ChatMessageMenuPages pages;
+  final bool hidden;
   final Widget child;
 
   @override
@@ -375,10 +498,10 @@ class _UnderPage extends StatelessWidget {
     listenable: pages,
     child: FadeTransition(
       opacity: ReverseAnimation(pages.progress),
-      child: child,
+      child: Opacity(opacity: hidden ? 0 : 1, child: child),
     ),
     builder: (context, child) => IgnorePointer(
-      ignoring: pages.shown != null,
+      ignoring: hidden || pages.shown != null,
       child: ExcludeSemantics(excluding: pages.shown != null, child: child),
     ),
   );

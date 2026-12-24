@@ -1,4 +1,4 @@
-import 'package:content_model/content_model.dart' show Reaction;
+import 'package:content_model/content_model.dart' show PickSource, Reaction;
 import 'package:flutter/widgets.dart';
 
 /// One host-defined row in a message menu.
@@ -155,10 +155,13 @@ sealed class ChatMessageMenuResult {
   const factory ChatMessageMenuResult.item(String itemId) =
       ChatMessageMenuItemResult;
 
-  /// A reaction was chosen from the strip, its slot at [slot] on the screen.
+  /// A reaction was chosen, its slot at [slot] on the screen; from the full
+  /// picker, its picture at [picture] and found by [source].
   const factory ChatMessageMenuResult.reaction(
     Reaction reaction, {
     required Rect slot,
+    Rect? picture,
+    PickSource source,
   }) = ChatMessageMenuReactionResult;
 }
 
@@ -183,7 +186,12 @@ final class ChatMessageMenuItemResult extends ChatMessageMenuResult {
 @immutable
 final class ChatMessageMenuReactionResult extends ChatMessageMenuResult {
   /// Creates a reaction result.
-  const ChatMessageMenuReactionResult(this.reaction, {required this.slot});
+  const ChatMessageMenuReactionResult(
+    this.reaction, {
+    required this.slot,
+    this.picture,
+    this.source = PickSource.collection,
+  });
 
   /// The chosen reaction.
   final Reaction reaction;
@@ -192,12 +200,21 @@ final class ChatMessageMenuReactionResult extends ChatMessageMenuResult {
   /// what the reaction can fly from once the menu has gone.
   final Rect slot;
 
+  /// Where the reaction's picture was, when it was chosen in the full picker;
+  /// null for a slot of the strip, whose layout says where its picture is.
+  final Rect? picture;
+
+  /// How the reaction was found: what a store of recents asks.
+  final PickSource source;
+
   @override
   bool operator ==(Object other) =>
       other is ChatMessageMenuReactionResult &&
       other.reaction == reaction &&
-      other.slot == slot;
+      other.slot == slot &&
+      other.picture == picture &&
+      other.source == source;
 
   @override
-  int get hashCode => Object.hash(reaction, slot);
+  int get hashCode => Object.hash(reaction, slot, picture, source);
 }

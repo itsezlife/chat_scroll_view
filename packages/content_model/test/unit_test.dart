@@ -44,6 +44,8 @@ import 'pack/pack_test.dart' as pack_test;
 import 'presence/presence_test.dart' as presence_test;
 import 'reactions/effective_reactions_test.dart' as effective_reactions_test;
 import 'reactions/reaction_chip_order_test.dart' as reaction_chip_order_test;
+import 'reactions/reaction_picker_sources_test.dart'
+    as reaction_picker_sources_test;
 import 'reactions/reaction_seams_test.dart' as reaction_seams_test;
 import 'reactions/reaction_set_codec_test.dart' as reaction_set_codec_test;
 import 'reactions/reaction_strip_order_test.dart' as reaction_strip_order_test;
@@ -159,6 +161,10 @@ void main() {
   );
   group('reactions/reaction_seams_test.dart', reaction_seams_test.main);
   group('reactions/reaction_set_codec_test.dart', reaction_set_codec_test.main);
+  group(
+    'reactions/reaction_picker_sources_test.dart',
+    reaction_picker_sources_test.main,
+  );
   group(
     'reactions/reaction_strip_order_test.dart',
     reaction_strip_order_test.main,

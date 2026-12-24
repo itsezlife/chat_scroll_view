@@ -10,6 +10,7 @@ import 'package:panel_catalog/panel_catalog_diagnostics.dart';
 import 'package:panel_catalog/src/model/catalog_glyph_box.dart'
     show CatalogContentBox;
 import 'package:panel_catalog/src/model/catalog_leaf.dart';
+import 'package:panel_catalog/src/model/catalog_leaf_lock.dart';
 import 'package:panel_catalog/src/model/catalog_section_action.dart';
 import 'package:panel_catalog/src/viewport/catalog_glyph_sprite_batch.dart';
 import 'package:panel_catalog/src/viewport/catalog_leaf_binding_pool.dart';
@@ -203,6 +204,9 @@ final class CatalogLeafPainter {
   // The screen in the pass's canvas coordinates, or null.
   Rect? _screen;
   bool _needsFrame = false;
+
+  // The cells of the pass with a lock over them.
+  final List<Rect> _locked = [];
   ui.Shader? _washShader;
 
   /// Resolved paint tokens from [PanelCatalogThemeData] at the viewport.
@@ -255,6 +259,7 @@ final class CatalogLeafPainter {
     _animateWash = animateWash;
     _needsFrame = false;
     _textures.clear();
+    _locked.clear();
   }
 
   /// Closes the pass: draws the glyph sprites queued by [paintLeaf], one
@@ -285,6 +290,23 @@ final class CatalogLeafPainter {
     clipRect,
     needsCompositing: needsCompositing,
   );
+
+  /// Draws the locks of the closed pass's cells, over everything the cells
+  /// drew, their textures included, inside [clipRect].
+  void paintLocks(
+    PaintingContext context,
+    Rect clipRect,
+    TextDirection direction,
+  ) {
+    if (_locked.isEmpty) return;
+    final canvas = context.canvas
+      ..save()
+      ..clipRect(clipRect);
+    for (final cell in _locked) {
+      CatalogLeafLock.paint(canvas, cell, direction);
+    }
+    canvas.restore();
+  }
 
   void _releaseWashShader() {
     _washShader?.dispose();
@@ -586,6 +608,16 @@ final class CatalogLeafPainter {
       height: glyphSize,
     );
 
+    final mark = slot.leaf.mark;
+    if (mark == CatalogLeafMark.chosen) {
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(
+          cellRect.deflate(1),
+          const Radius.circular(CatalogLeafMark.chosenRadius),
+        ),
+        _highlightPaint..color = theme.leafPressHighlightColor,
+      );
+    }
     // Under the content like the press wash: a sprite is queued and drawn at
     // the end of the pass, over everything painted here.
     final hover = theme.leafHoverHighlightColor;
@@ -629,6 +661,18 @@ final class CatalogLeafPainter {
       );
     }
 
+    switch (mark) {
+      case CatalogLeafMark.away:
+        return;
+      case CatalogLeafMark.locked:
+        _locked.add(cellRect);
+      case CatalogLeafMark.chosen || CatalogLeafMark.none:
+        break;
+    }
+    final scale = mark == CatalogLeafMark.chosen
+        ? pressScale * CatalogLeafMark.chosenScale
+        : pressScale;
+
     // Read once: for a baked glyph this asks the atlas, which queues the reload
     // of a released page, so it is neither free nor to be repeated per leaf.
     final binding = bound?.binding;
@@ -668,8 +712,8 @@ final class CatalogLeafPainter {
           _needsFrame = true;
           final standIn = Rect.fromCenter(
             center: glyphRect.center,
-            width: glyphRect.width * pressScale,
-            height: glyphRect.height * pressScale,
+            width: glyphRect.width * scale,
+            height: glyphRect.height * scale,
           );
           _paintUnderContent(
             canvas,
@@ -689,7 +733,7 @@ final class CatalogLeafPainter {
           box: glyphRect,
           fit: slot.leaf.contentFit,
           anchor: cellRect.center,
-          pressScale: pressScale,
+          pressScale: scale,
           opacity: opacity,
         );
         return;
@@ -699,18 +743,18 @@ final class CatalogLeafPainter {
         box: glyphRect,
         fit: slot.leaf.contentFit,
         anchor: cellRect.center,
-        pressScale: pressScale,
+        pressScale: scale,
         opacity: opacity,
       );
       return;
     }
 
-    final scaled = pressScale != 1;
+    final scaled = scale != 1;
     if (scaled) {
       canvas
         ..save()
         ..translate(cellRect.center.dx, cellRect.center.dy)
-        ..scale(pressScale)
+        ..scale(scale)
         ..translate(-cellRect.center.dx, -cellRect.center.dy);
     }
 

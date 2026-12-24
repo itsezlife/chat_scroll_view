@@ -34,6 +34,7 @@ import 'panel_catalog_fast_scroll_target_test.dart'
 import 'panel_catalog_focus_test.dart' as panel_catalog_focus_test;
 import 'panel_catalog_held_test.dart' as panel_catalog_held_test;
 import 'panel_catalog_hover_test.dart' as panel_catalog_hover_test;
+import 'panel_catalog_leaf_mark_test.dart' as panel_catalog_leaf_mark_test;
 import 'panel_catalog_loading_gif_test.dart' as panel_catalog_loading_gif_test;
 import 'panel_catalog_loading_stages_test.dart'
     as panel_catalog_loading_stages_test;
@@ -117,6 +118,7 @@ void main() {
     'panel_catalog_remove_badge_test.dart',
     panel_catalog_remove_badge_test.main,
   );
+  group('panel_catalog_leaf_mark_test.dart', panel_catalog_leaf_mark_test.main);
   group(
     'panel_catalog_loading_gif_test.dart',
     panel_catalog_loading_gif_test.main,

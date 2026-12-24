@@ -217,6 +217,10 @@ final class DemoOutbox {
     server,
   );
 
+  /// Asks the server what the user may do with reactions in a chat; null for
+  /// the in-process server, whose chats' rights the demo names itself.
+  Future<ReactionCapabilities> Function(CachedChatId chat)? reactionRights;
+
   final DemoLocalIdStore? _localIds;
 
   /// The outbox itself: statuses, lookups, cancel, retry and delete.
@@ -581,6 +585,7 @@ final class DemoOutboxChat {
   void Function(String announcement)? _announce;
   bool Function()? _atBottom;
   void Function()? _onEditRejected;
+  void Function()? _onReactionRefused;
 
   /// Whether the list showed its newest message as each outgoing message
   /// was sent, for its row's appearance: the row may be built only once
@@ -716,7 +721,8 @@ final class DemoOutboxChat {
   /// retry; [atBottom] reads whether the chat list shows its newest message
   /// (for a fresh row's appearance, as it was at the send). [delivery] is
   /// the kind of chat the marks of the user's messages follow
-  /// ([deliveryOf]).
+  /// ([deliveryOf]). [onReactionRefused] is told when the server refused a
+  /// reaction by the chat's rules: those the screen holds are out of date.
   ///
   /// The server's counter starts after the history the source holds, and
   /// that history counts as read by the chat's peers. On the first open
@@ -734,7 +740,9 @@ final class DemoOutboxChat {
     bool Function()? atBottom,
     DeliveryChat delivery = DeliveryChat.group,
     void Function()? onEditRejected,
+    void Function()? onReactionRefused,
   }) async {
+    _onReactionRefused = onReactionRefused;
     _onEditRejected = onEditRejected;
     if (_$source case final held? when !identical(held, source)) {
       throw StateError('Chat $chatId is bound to another message source.');
@@ -887,6 +895,7 @@ final class DemoOutboxChat {
     _askForSource = null;
     _atBottom = null;
     _onEditRejected = null;
+    _onReactionRefused = null;
   }
 
   /// Whether a send of the chat is in flight; see [ChatOutbox.sendInFlight].
@@ -1444,6 +1453,7 @@ final class DemoOutboxChat {
     capabilities: () =>
         (_capabilities?.value ?? const ChatCapabilities()).reactions,
     feedback: _feedback,
+    onRefused: () => _onReactionRefused?.call(),
   );
 
   /// The open chat's unread reactions, which hear when their reads end; the

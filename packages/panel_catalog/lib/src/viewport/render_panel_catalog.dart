@@ -2661,6 +2661,7 @@ class RenderPanelCatalog extends RenderBox
       Offset.zero & size,
       needsCompositing: needsCompositing,
     );
+    _painter.paintLocks(context, offset & size, _textDirection);
     _paintRemoveBadge(context, offset);
   }
 

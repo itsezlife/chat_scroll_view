@@ -288,6 +288,10 @@ class Dependencies {
   /// Emoji search.
   late final EmojiSearchSource emojiSearch;
 
+  /// The reaction picker's own emoji search: a source answers one surface at a
+  /// time, and the emoji page has [emojiSearch].
+  late final EmojiSearchSource reactionSearch;
+
   // --- Packs and the panel's pages ---
 
   /// The Giphy clips this session lists and plays, or null without a key.
@@ -318,6 +322,10 @@ class Dependencies {
   /// What the emoji page lists: the collections of [emojiSource], then the
   /// installed packs of custom emoji in the library's order. It owns none.
   late final CollectionSource emojiPageSource;
+
+  /// The installed packs of custom emoji alone: what the reaction picker lists
+  /// after the reactions.
+  late final CollectionSource emojiPacks;
 
   /// What the stickers page lists: the favourite stickers, the recent
   /// stickers, then the installed sticker packs in the library's order. It

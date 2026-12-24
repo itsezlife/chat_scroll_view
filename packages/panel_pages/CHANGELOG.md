@@ -6,6 +6,9 @@ is pre-1.0.
 
 ## [Unreleased]
 
+- `CatalogPage` reports a pick with where its cell is
+  (`PanelPageHost.pick`'s `bounds`); `FakePanelPageHost.pickBounds`.
+
 ### Changed (content preview on the peek core)
 
 - `ContentPreviewSession` runs on `chrome_foundation`'s peek

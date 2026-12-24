@@ -428,6 +428,8 @@ import 'widgets/message_menu_media_test.dart' as message_menu_media_test;
 import 'widgets/message_menu_test.dart' as message_menu_test;
 import 'widgets/message_reaction_chips_test.dart'
     as message_reaction_chips_test;
+import 'widgets/message_reaction_picker_test.dart'
+    as message_reaction_picker_test;
 import 'widgets/message_row_frame_test.dart' as message_row_frame_test;
 import 'widgets/notes_dialog_test.dart' as notes_dialog_test;
 import 'widgets/panel_keeps_composer_focus_test.dart'
@@ -1277,5 +1279,9 @@ void main() {
   group(
     'widgets/message_reaction_chips_test.dart',
     message_reaction_chips_test.main,
+  );
+  group(
+    'widgets/message_reaction_picker_test.dart',
+    message_reaction_picker_test.main,
   );
 }

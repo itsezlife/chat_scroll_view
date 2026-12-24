@@ -84,6 +84,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/message_emoji_p
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_media.dart'
     show MessageMenuMediaRows;
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_picker.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_policy.dart'
     show MessageMenuContent, MessageMenuDelivery;
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu_reactors.dart';
@@ -144,6 +145,7 @@ import 'package:content_model/content_model.dart'
         PackInstallState,
         PackLookup$Found,
         PastedMedia,
+        ReactionDenial,
         ReactionTrigger,
         SemanticKind;
 import 'package:control/control.dart';
@@ -1413,6 +1415,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       // same client message id, until the server answers.
       _outboxChat = outboxChat..unreadReactions = _unreadReactions;
       _rights.followSendInFlight(outboxChat.sendInFlight);
+      if ((widget.dependencies.outbox.reactionRights, backend) case (
+        final read?,
+        BackendChatDataSource(:final cacheId),
+      )) {
+        _rights.followReactionRights(() => read(cacheId));
+      }
       // Messages an earlier run left sending come back first.
       await outboxChat.attach(
         backend,
@@ -1425,6 +1433,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         delivery: widget.kind.delivery,
         // A refused edit: the message went back to its text; the notice
         // shows on whatever surface is on top, as a denial does.
+        onReactionRefused: _rights.refreshReactionRights,
         onEditRejected: () =>
             _surfaces.show(ChatBulletins.editFailed(ChatBulletinStrings.demo)),
       );
@@ -1485,6 +1494,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       final choice = MessageReactionChoice(
         reactions: outboxChat.reactions,
         flight: _reactionFlight,
+        recents: widget.dependencies.recents,
       );
       _quickReaction = MessageQuickReaction(
         setting: widget.dependencies.quickReaction,
@@ -1500,19 +1510,33 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         selection: _selection,
         canEdit: _canEdit,
         reactionFlight: _reactionFlight,
-        reactionsOf: (id) => outboxChat.reactions
-            .stripAt(id, setOrder: _bodies.reactionSet.order)
-            .reactions,
+        reactionsOf: (id) => outboxChat.reactions.stripAt(
+          id,
+          setOrder: _bodies.reactionSet.order,
+          recents: choice.recent,
+        ),
+        chosenOf: (id) => outboxChat.reactions.effectiveAt(id).own.toSet(),
+        picker: MessageMenuPicker(
+          set: _bodies.reactionSet,
+          assets: widget.dependencies.assets,
+          packs: widget.dependencies.emojiPacks,
+          search: widget.dependencies.reactionSearch,
+          customAvailable: () =>
+              _rights.value.reactions.customReactions.isAllowed,
+          onUnavailable: () =>
+              outboxChat.reactions.deny(ReactionDenial.customUnavailable),
+        ),
         reactors: MessageMenuReactors(
           of: (id) => outboxChat.reactions.reactorsAt(id, kind: _modelKind),
           host: _bodies,
         ),
         actions: MessageMenuActions(
-          onReact: (id, reaction, picture) => choice.choose(
+          onReact: (id, reaction, picture, source) => choice.choose(
             id,
             reaction,
             ReactionTrigger.pick,
             origin: picture,
+            source: source,
           ),
           onDelete: (messageId) => _handleDeleteSelected([messageId]),
           onDeleteSelected: _handleDeleteSelected,

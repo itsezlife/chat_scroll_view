@@ -4,6 +4,7 @@ import 'package:chat_scroll_view/src/chat_scroll/chat_selection_policy.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_config.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_host.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_item.dart';
+import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_picker.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
 import 'package:content_model/content_model.dart' show Reaction;
@@ -14,6 +15,7 @@ export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
     show ChatMessageMenuDefaultTransition;
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_column.dart';
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_item.dart';
+export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_picker.dart';
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_placement.dart'
     show ChatMessageMenuPlacement;
 export 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
@@ -76,6 +78,12 @@ abstract final class ChatMessageMenu {
   /// presentation chrome, placement, and back stay package-owned. Give the
   /// enter / leave motion with [transitionBuilder] and the action card's
   /// surface (its fill, corners and shadow) with [surfaceBuilder].
+  ///
+  /// With a [pickerBuilder] the strip ends in a control ([expandBuilder]) that
+  /// opens the full picker over the menu; what is chosen there is this
+  /// session's result. [chosenReactions] are the user's own of the message.
+  /// [rootBuilder] lays the host's own layer (its feedback, say) around all
+  /// of the session, the picker too.
   static Future<ChatMessageMenuResult?> show({
     required BuildContext context,
     required Rect messageRect,
@@ -95,6 +103,10 @@ abstract final class ChatMessageMenu {
     ChatMessageMenuBuilder? menuBuilder,
     ChatMessageMenuTransitionBuilder? transitionBuilder,
     ChatMessageMenuSurfaceBuilder? surfaceBuilder,
+    Set<Reaction> chosenReactions = const <Reaction>{},
+    ChatMessageMenuExpandBuilder? expandBuilder,
+    ChatMessageMenuPickerBuilder? pickerBuilder,
+    Widget Function(BuildContext context, Widget session)? rootBuilder,
   }) async {
     final media = MediaQuery.of(context);
     final resolvedPresentation =
@@ -121,6 +133,10 @@ abstract final class ChatMessageMenu {
       menuBuilder: menuBuilder,
       transitionBuilder: transitionBuilder,
       surfaceBuilder: surfaceBuilder,
+      chosenReactions: chosenReactions,
+      expandBuilder: expandBuilder,
+      pickerBuilder: pickerBuilder,
+      rootBuilder: rootBuilder,
     );
 
     final previousFocus = FocusManager.instance.primaryFocus;
@@ -164,6 +180,7 @@ Future<ChatMessageMenuResult?> _showChatMessageMenuOverlay({
       data: MediaQuery.of(routeContext).removeViewInsets(removeBottom: true),
       child: ChatMessageMenuHost(
         config: config,
+        viewInsets: MediaQuery.viewInsetsOf(routeContext),
         backButtonDispatcher: backDispatcher,
         onResult: (result) {
           if (!completer.isCompleted) completer.complete(result);

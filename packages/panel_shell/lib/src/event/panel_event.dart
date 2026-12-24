@@ -1,3 +1,5 @@
+import 'dart:ui' show Rect;
+
 import 'package:content_model/content_model.dart';
 import 'package:meta/meta.dart';
 
@@ -86,6 +88,7 @@ final class ContentPicked extends PanelEvent {
     required this.kind,
     SemanticKind? recentsKind,
     this.source = PickSource.collection,
+    this.bounds,
   }) : recentsKind = recentsKind ?? kind;
 
   /// Identity of the picked content.
@@ -105,6 +108,11 @@ final class ContentPicked extends PanelEvent {
   /// Where in the page the pick was made: a browsable collection, the recents
   /// list or search results.
   final PickSource source;
+
+  /// Where the picked cell was on the screen, for a host that moves the
+  /// content from there; null when the page does not know. Not part of what
+  /// the event equals.
+  final Rect? bounds;
 
   @override
   bool operator ==(Object other) =>

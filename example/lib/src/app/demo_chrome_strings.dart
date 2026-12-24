@@ -546,6 +546,11 @@ final ChromeStrings demoChromeStrings = ChromeStrings(
     bannerHint: 'Открывает чат',
   ),
   reaction: ReactionStrings(
+    picker: 'Реакции',
+    expand: 'Больше реакций',
+    recentlyUsed: 'Недавние',
+    popular: 'Популярные',
+    nothingFound: 'Реакции не найдены',
     reactions: (count) =>
         '$count ${RussianPlural.wordOf(count, 'реакция', 'реакции', 'реакций')}',
     everyone: 'Все',

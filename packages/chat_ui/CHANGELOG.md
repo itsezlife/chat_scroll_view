@@ -2,6 +2,8 @@
 
 ## [Unreleased]
 
+- `ReactionStripPicture`: a strip slot's picture by the set's content roles: its appearance once as the slot comes in, its idle content once under a pointer, the still picture without them.
+- `ReactionPicker`: the full picker a message menu's strip expands into (`ChatMessageMenu.show`'s `pickerBuilder`): a search field, the strip's reactions in its first cells, the rest under a title, the host's packs of custom emoji; a chat's own list as one grid. The panels' catalogue page under a policy (`ReactionPickerPolicy`), placed and timed by `ReactionPickerLayout` for a phone and a desktop. A pick is the menu's result with where the picture was; a locked custom emoji goes to `onUnavailable`.
 - A chat's unread reactions: `UnreadReactionsController` holds the real count, goes to the next one, reads them all, and reads a message's once its chips are in view (`UnreadReactionsSight`), with one effect in place. `UnreadReactionsControl` is its side control, with a menu on a long press or a secondary click.
 - `ReactionFlight.start` takes `people`: a phone throws their pictures out beside the effect (`ReactionPeopleThrow`), drawn by `ReactionFlightOverlay.personBuilder`.
 - `ReactionFlight`: a chosen reaction goes from where it was chosen to its chip, and an effect plays around the chip; without an origin the effect plays in place. One session per chat: `start`, `cancel`, `cancelAll`, `clear`. On a phone a straight move of 350 ms with the effect from 70 % of it, one run in the chat; on a desktop an arc of 300 ms, one run on a chip (`ReactionFlightPolicy`). The run follows its chip as the chat scrolls and ends with it.

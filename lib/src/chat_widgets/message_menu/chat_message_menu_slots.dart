@@ -2,6 +2,7 @@ import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_strip_layout.dart';
 import 'package:content_model/content_model.dart' show Reaction;
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 
 /// Builds one action row. [onSelect] is null when the item is disabled.
@@ -28,6 +29,65 @@ typedef ChatMessageMenuReactionBuilder =
 /// screen.
 typedef ChatMessageMenuReactionSelect =
     void Function(Reaction reaction, Rect slot);
+
+/// Builds the last slot of a strip that expands: a control that calls
+/// [ChatMessageMenuExpandSlot.onExpand]. Null uses the package's.
+typedef ChatMessageMenuExpandBuilder =
+    Widget Function(BuildContext context, ChatMessageMenuExpandSlot slot);
+
+/// What a [ChatMessageMenuExpandBuilder] builds from.
+@immutable
+final class ChatMessageMenuExpandSlot {
+  /// A slot.
+  const ChatMessageMenuExpandSlot({
+    required this.layout,
+    required this.pull,
+    required this.onExpand,
+  });
+
+  /// The strip's measures: the control fills a slot of them.
+  final ChatMessageMenuStripLayout layout;
+
+  /// How far the strip is pulled towards opening, 1 the way it takes and a
+  /// little more past it. A phone's disc grows in height with it.
+  final ValueListenable<double> pull;
+
+  /// Opens the picker.
+  final VoidCallback onExpand;
+
+  /// The [icon] on a phone's disc of [color], following [pull]; the bare icon
+  /// in a pointer's strip.
+  Widget framed({required Widget icon, required Color color}) =>
+      SizedBox.fromSize(
+        size: layout.slot,
+        child: Center(
+          child: layout.shownAtRest != null
+              ? icon
+              : ValueListenableBuilder(
+                  valueListenable: pull,
+                  child: icon,
+                  builder: (context, pull, icon) {
+                    final grown = pull * 6;
+                    final width = layout.slot.width - 6;
+                    return DecoratedBox(
+                      decoration: ShapeDecoration(
+                        color: color,
+                        shape: const StadiumBorder(),
+                      ),
+                      child: SizedBox(
+                        width: width,
+                        height: width + grown * 2,
+                        child: Transform.translate(
+                          offset: Offset(0, grown),
+                          child: Center(child: icon),
+                        ),
+                      ),
+                    );
+                  },
+                ),
+        ),
+      );
+}
 
 /// Builds the floating chrome (reactions + actions).
 ///

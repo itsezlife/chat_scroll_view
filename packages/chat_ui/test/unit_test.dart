@@ -83,6 +83,11 @@ import 'reactions/reaction_flight_session_test.dart'
     as reactions_reaction_flight_session_test;
 import 'reactions/reaction_people_throw_test.dart'
     as reactions_reaction_people_throw_test;
+import 'reactions/reaction_picker_golden_test.dart'
+    as reactions_reaction_picker_golden_test;
+import 'reactions/reaction_picker_test.dart' as reactions_reaction_picker_test;
+import 'reactions/reaction_strip_picture_test.dart'
+    as reactions_reaction_strip_picture_test;
 import 'reactions/reactors_controller_test.dart'
     as reactions_reactors_controller_test;
 import 'reactions/reactors_golden_test.dart' as reactions_reactors_golden_test;
@@ -232,6 +237,15 @@ void main() {
   group(
     'reactions_reaction_chips_transition_test',
     reactions_reaction_chips_transition_test.main,
+  );
+  group(
+    'reactions_reaction_picker_golden_test',
+    reactions_reaction_picker_golden_test.main,
+  );
+  group('reactions_reaction_picker_test', reactions_reaction_picker_test.main);
+  group(
+    'reactions_reaction_strip_picture_test',
+    reactions_reaction_strip_picture_test.main,
   );
   group(
     'reactions_reactors_controller_test',

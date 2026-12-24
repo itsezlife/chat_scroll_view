@@ -580,6 +580,44 @@ final class BackendReactorsPageDto {
   final String? nextCursor;
 }
 
+/// `get_reaction_rules`'s answer: what the user may do with reactions in a
+/// chat.
+@immutable
+@_$dto
+final class BackendReactionRulesDto {
+  /// See the fields.
+  const BackendReactionRulesDto({
+    required this.mode,
+    required this.list,
+    required this.ownLimit,
+    required this.distinctLimit,
+    required this.custom,
+    required this.canReact,
+  });
+
+  /// Decodes the rules.
+  factory BackendReactionRulesDto.fromJson(Map<String, dynamic> json) =>
+      _$BackendReactionRulesDtoFromJson(json);
+
+  /// `all`, `list` or `none`.
+  final String mode;
+
+  /// The reactions a `list` allows, in its order.
+  final List<String> list;
+
+  /// How many reactions one user may have on a message.
+  final int ownLimit;
+
+  /// How many different ones a message may have.
+  final int distinctLimit;
+
+  /// Whether the user may choose a custom emoji.
+  final bool custom;
+
+  /// Whether the user may react.
+  final bool canReact;
+}
+
 /// The user's counters in a chat after an update.
 @immutable
 @_$dto

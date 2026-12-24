@@ -1,8 +1,11 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show ChatMessageMenuReactionBuilder, ChatMessageMenuStripLayout;
+    show
+        ChatMessageMenuExpandSlot,
+        ChatMessageMenuReactionBuilder,
+        ChatMessageMenuStripLayout;
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
 import 'package:chat_ui/chat_ui.dart'
-    show ReactionFlight, ReactionFlightOrigin, ReactionPicture;
+    show ReactionFlight, ReactionFlightOrigin, ReactionStripPicture;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart';
@@ -44,7 +47,7 @@ class MessageMenuReaction extends StatelessWidget {
   /// The chat's flight: a picture on its way is out of its slot.
   final ReactionFlight? flight;
 
-  Widget get _still => ReactionPicture(
+  Widget get _picture => ReactionStripPicture(
     reaction: reaction,
     set: const DemoReactionSet(),
     extent: layout.picture,
@@ -70,12 +73,50 @@ class MessageMenuReaction extends StatelessWidget {
             final flight? => ReactionFlightOrigin(
               flight: flight,
               reaction: reaction,
-              child: _still,
+              child: _picture,
             ),
-            null => _still,
+            null => _picture,
           },
         ),
       ),
     ),
   );
+}
+
+/// The control at the end of the message menu's reaction strip, which opens
+/// every reaction: a chevron, on a phone cut out of a grey disc.
+class MessageMenuReactionExpand extends StatelessWidget {
+  /// The control of [slot].
+  const MessageMenuReactionExpand({required this.slot, super.key});
+
+  /// How much of the disc's colour is the text's.
+  static const double discAlpha = 0.3;
+
+  /// The strip's end.
+  final ChatMessageMenuExpandSlot slot;
+
+  @override
+  Widget build(BuildContext context) {
+    final palette = ChromeThemeScope.paletteOf(context);
+    final onDisc = slot.layout.shownAtRest == null;
+    return Semantics(
+      button: true,
+      label: ChromeStringsScope.of(context).reaction.expand,
+      excludeSemantics: true,
+      onTap: slot.onExpand,
+      child: ChromeInk(
+        color: palette.onSurface.withAlpha(0x14),
+        borderRadius: BorderRadius.circular(slot.layout.slot.width / 2),
+        onTap: slot.onExpand,
+        child: slot.framed(
+          color: palette.onSurface.withValues(alpha: discAlpha),
+          icon: ChromeIcon(
+            ChromeIconId.expand,
+            size: 20,
+            color: onDisc ? palette.surface : palette.onSurfaceMuted,
+          ),
+        ),
+      ),
+    );
+  }
 }

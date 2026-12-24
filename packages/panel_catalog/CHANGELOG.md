@@ -6,6 +6,13 @@ is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a mark on a cell)
+
+- `CatalogLeaf.mark` (`CatalogLeafMark`): what the host says of a cell beyond
+  its content. A `chosen` one has a box behind it and is told to be selected, a
+  `locked` one a lock in its corner (it is pressed as any other), an `away` one
+  draws nothing while its content is elsewhere.
+
 ### Changed (raster previews by kind of leaf)
 
 - A cell shows its content's raster preview (the blurred picture a

@@ -359,6 +359,35 @@ BackendReactorsPageDto _$BackendReactorsPageDtoFromJson(
   return val;
 }, fieldKeyMap: const {'nextCursor': 'next_cursor'});
 
+BackendReactionRulesDto _$BackendReactionRulesDtoFromJson(
+  Map<String, dynamic> json,
+) => $checkedCreate(
+  'BackendReactionRulesDto',
+  json,
+  ($checkedConvert) {
+    final val = BackendReactionRulesDto(
+      mode: $checkedConvert('mode', (v) => v as String),
+      list: $checkedConvert(
+        'list',
+        (v) => (v as List<dynamic>).map((e) => e as String).toList(),
+      ),
+      ownLimit: $checkedConvert('own_limit', (v) => (v as num).toInt()),
+      distinctLimit: $checkedConvert(
+        'distinct_limit',
+        (v) => (v as num).toInt(),
+      ),
+      custom: $checkedConvert('custom', (v) => v as bool),
+      canReact: $checkedConvert('can_react', (v) => v as bool),
+    );
+    return val;
+  },
+  fieldKeyMap: const {
+    'ownLimit': 'own_limit',
+    'distinctLimit': 'distinct_limit',
+    'canReact': 'can_react',
+  },
+);
+
 BackendCountersDto _$BackendCountersDtoFromJson(Map<String, dynamic> json) =>
     $checkedCreate(
       'BackendCountersDto',
