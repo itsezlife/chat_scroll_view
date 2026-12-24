@@ -81,7 +81,7 @@ abstract final class ReactorsPopup {
       ChromeMenuEntry.custom(
         height: ReactorsList.heightOf(count),
         minWidth: style.width,
-        builder: (context, menu) => ReactorsList(
+        builder: (_, menu) => ReactorsList(
           reactors: reactors,
           controller: list,
           people: people,
@@ -89,6 +89,8 @@ abstract final class ReactorsPopup {
           onOpenUser: (reactor) {
             menu.close();
             onOpenUser(reactor);
+            // The page the host opened covers the chat: no fade over it.
+            if (context.mounted && !_isShown(context)) backdrop?.cancel();
           },
         ),
       ),
@@ -127,9 +129,9 @@ abstract final class ReactorsPopup {
       unawaited(
         handle.closed.then((_) {
           // A page over the chat took the popup away at once.
-          final shown =
-              context.mounted && (ModalRoute.isCurrentOf(context) ?? true);
-          shown ? backdrop.close() : backdrop.cancel();
+          context.mounted && _isShown(context)
+              ? backdrop.close()
+              : backdrop.cancel();
         }),
       );
     }
@@ -148,6 +150,11 @@ abstract final class ReactorsPopup {
     unawaited(handle.closed.then((_) => list.dispose()));
     return handle;
   }
+
+  /// Whether the page the popup is over is still the one on top. The route
+  /// is asked itself: a page just pushed has not been built yet.
+  static bool _isShown(BuildContext context) =>
+      ModalRoute.of(context)?.isCurrent ?? true;
 
   /// The picture on the [chip] of [reaction], where a phone draws it.
   static Rect _pictureOf(

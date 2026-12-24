@@ -172,7 +172,11 @@ void main() {
 
   group('behind the popup', () {
     late ReactorsPopupStyle style;
-    setUp(() => style = const ReactorsPopupStyle());
+    late bool pushes;
+    setUp(() {
+      style = const ReactorsPopupStyle();
+      pushes = false;
+    });
 
     Future<Rect> open(WidgetTester tester) async {
       hold(4, 2);
@@ -206,7 +210,18 @@ void main() {
                       reaction: reaction,
                       chip: chip,
                       people: reactorPeople,
-                      onOpenUser: (reactor) => opened.add(reactor.user.value),
+                      onOpenUser: (reactor) {
+                        opened.add(reactor.user.value);
+                        if (!pushes) return;
+                        Navigator.of(context)
+                            .push(
+                              PageRouteBuilder<void>(
+                                pageBuilder: (_, _, _) =>
+                                    const SizedBox.expand(key: Key('page')),
+                              ),
+                            )
+                            .ignore();
+                      },
                     ),
                   ),
                 ),
@@ -270,6 +285,25 @@ void main() {
         await tester.pumpAndSettle();
         expect(still, findsNothing);
         expect(large(), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+      variant: TargetPlatformVariant.only(TargetPlatform.android),
+    );
+
+    testWidgets(
+      'a page a person opens has nothing of it left over it',
+      (tester) async {
+        pushes = true;
+        await open(tester);
+        await tester.pumpAndSettle();
+        await tester.tap(reactorRow(1));
+        await tester.pump();
+        await tester.pump();
+        expect(opened, [1]);
+        expect(find.byKey(const Key('page')), findsOneWidget);
+        expect(still, findsNothing);
+        expect(large(), findsNothing);
+        await tester.pumpAndSettle();
         expect(tester.takeException(), isNull);
       },
       variant: TargetPlatformVariant.only(TargetPlatform.android),
