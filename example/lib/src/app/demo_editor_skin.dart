@@ -1,4 +1,4 @@
-import 'package:mpx_core/mpx_core.dart' show TypefaceKey;
+import 'package:mpx_core/mpx_core.dart' show TypefaceKey, VideoOutput;
 import 'package:mpx_editor/mpx_editor.dart';
 
 /// The media editor in the app's words: its own look, with every label in
@@ -76,6 +76,17 @@ abstract final class DemoEditorSkin {
     mute: 'Без звука',
     quality: 'Качество',
     cover: 'Обложка',
+    muted: 'Видео отправится без звука',
+    unmuted: 'Видео отправится со звуком',
+    qualityFixed: 'Видео слишком маленькое, чтобы менять качество',
+    qualityLow: 'Низкое',
+    qualityHigh: 'Высокое',
+    setCover: 'Выбрать обложку',
+    coverFromPhotos: 'Из галереи',
+    trimStart: 'Начало',
+    trimEnd: 'Конец',
+    position: 'Позиция',
+    describeVideo: _describeVideo,
     cutout: 'Вырезать',
     cutoutHint: 'Нажмите на объект, чтобы вырезать его',
     undoCut: 'Отменить вырезание',
@@ -148,4 +159,8 @@ abstract final class DemoEditorSkin {
     bringForward: 'На передний план',
     duplicate: 'Дублировать',
   );
+
+  static String _describeVideo(VideoOutput output) => EditorLabels.videoLine(
+    output,
+  ).replaceFirst('KB', 'КБ').replaceFirst('MB', 'МБ').replaceFirst('GB', 'ГБ');
 }

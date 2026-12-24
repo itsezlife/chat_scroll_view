@@ -9,6 +9,7 @@ import 'dart:io';
 
 import 'package:chat_scroll_view_example/src/app/demo_editor_skin.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart';
 
 void main() {
@@ -56,7 +57,10 @@ void main() {
       };
 
       expect(names, isNotEmpty);
-      expect(names.difference({...values.keys, 'typefaces'}), isEmpty);
+      expect(
+        names.difference({...values.keys, 'typefaces', 'describeVideo'}),
+        isEmpty,
+      );
       for (final MapEntry(:key, :value) in values.entries) {
         if (same.contains(key)) continue;
         expect(value, matches(RegExp('[а-яё]')), reason: key);
@@ -68,5 +72,21 @@ void main() {
     final names = DemoEditorSkin.russian.look.draw.labels.typefaces;
     expect(names.keys, const EditorDrawLabels().typefaces.keys);
     expect(names.values, everyElement(matches(RegExp('[а-яё]'))));
+  });
+
+  test('what a video goes as is told in Russian units', () {
+    final output = VideoOutput.of(
+      const SourceVideo(
+        dimensions: MediaDimensions(1280, 720),
+        duration: Duration(seconds: 8),
+        codec: SourceCodec.h264,
+        videoBitrate: 8000000,
+        frameRate: 30,
+      ),
+    );
+    expect(
+      DemoEditorSkin.russian.look.labels.describeVideo(output),
+      matches(RegExp(r'^\d+x\d+, 0:08, ~[\d.]+ МБ$')),
+    );
   });
 }
