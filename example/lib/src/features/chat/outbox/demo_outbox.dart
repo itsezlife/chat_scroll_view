@@ -1240,6 +1240,7 @@ final class DemoOutboxChat {
       },
       source: _sourceOf(item),
       isMade: AttachEditResults.isPreparedWithEdits(item),
+      spoiler: item.spoiler && form == SendForm.media,
     );
   }
 
@@ -1672,9 +1673,7 @@ final class DemoOutboxChat {
       PlannedSend.single(item, form: form),
       files,
     );
-    final facts = items.single.withSpoiler(
-      spoiler: item.spoiler && form == SendForm.media,
-    );
+    final facts = items.single;
     if (facts.mediaDescriptor case final descriptor?) {
       // Kept for the server's copy of the message.
       unawaited(_owner.media.readPreview(descriptor));

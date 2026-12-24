@@ -13,6 +13,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_serv
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_store.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
 import 'package:chat_scroll_view_example/src/features/logs/data/diagnostics_journal.dart';
 import 'package:chat_scroll_view_example/src/features/logs/model/journal_view.dart';
 import 'package:content_assets/content_assets.dart';
@@ -630,6 +631,52 @@ void main() {
         const OutgoingStatus.sent(),
       );
       expect(mediaAt(history), hasLength(2));
+    });
+
+    test('what goes behind a spoiler is behind it in the row, sent and '
+        'stored; a file is not', () async {
+      final bound = await openChat();
+      final hidden = AttachItems.photo('p1').copyWith(spoiler: true);
+      final [album, file] = bound.sendPlanned(
+        [
+          PlannedSend.group([
+            hidden,
+            AttachItems.photo('p2'),
+          ], form: SendForm.media),
+          PlannedSend.single(hidden, form: SendForm.file),
+        ],
+        bodies: ['two', 'one'],
+        prepared: {
+          const AttachItemId('p1'): prepared('/p1.jpg'),
+          const AttachItemId('p2'): prepared('/p2.jpg'),
+        },
+      );
+      List<bool> spoilersAt(int id) => [
+        for (final item in mediaAt(id)) item.spoiler,
+      ];
+      expect(spoilersAt(album!.position), [true, false]);
+      expect(spoilersAt(file!.position), [false]);
+
+      await pumpEventQueue();
+      transfers.setState(
+        transfers.jobs.first.id,
+        const PublishJobState.publishing(),
+      );
+      await pumpEventQueue();
+      expect(
+        statusOf(bound, album.clientMessageId),
+        const OutgoingStatus.sent(),
+      );
+      expect(spoilersAt(history), [true, false]);
+      expect(
+        server
+            .history(chat)
+            .last
+            .media
+            .values
+            .map((item) => const DemoOutgoingItemCodec().decode(item).spoiler),
+        [true, false],
+      );
     });
 
     test('after a restart the row carries its items again', () async {
