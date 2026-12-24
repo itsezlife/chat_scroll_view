@@ -1,3 +1,5 @@
+import 'package:chrome_foundation/chrome_foundation.dart' show ChromeAlert;
+import 'package:flutter/widgets.dart' show BuildContext;
 import 'package:mpx_core/mpx_core.dart' show TypefaceKey;
 import 'package:mpx_editor/mpx_editor.dart';
 
@@ -12,6 +14,21 @@ abstract final class DemoEditorSkin {
       draw: EditorDrawLook(labels: _draw),
     ),
   );
+
+  /// Asks before changes are dropped, in the app's own alert over the editor
+  /// ([EditSlots.confirmDiscard]).
+  static Future<bool> confirmDiscard(
+    BuildContext context,
+    EditDiscardReason reason,
+  ) async =>
+      await ChromeAlert.show(
+        context,
+        title: _labels.discardTitle,
+        message: _labels.discardText,
+        confirm: _labels.discard,
+        cancel: _labels.cancel,
+      ) ??
+      false;
 
   static const EditorLabels _labels = EditorLabels(
     done: 'Готово',

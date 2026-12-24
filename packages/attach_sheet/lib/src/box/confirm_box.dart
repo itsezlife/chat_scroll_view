@@ -12,6 +12,7 @@ import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/services.dart';
 import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_ui/mpx_ui.dart' show EditedMark;
 
 /// Draws a send group's media in the box: the host's album layout (the
 /// chat's message mosaic) for [items] laid out [width] wide.
@@ -709,12 +710,17 @@ class _EditedThumbState extends State<_EditedThumb> {
             const PositionedDirectional(
               start: 6,
               bottom: 6,
-              child: Icon(
-                Icons.edit_outlined,
+              child: DecoratedBox(
                 key: ValueKey('confirm-box-edited'),
-                size: 14,
-                color: Color(0xFFFFFFFF),
-                shadows: [Shadow(blurRadius: 4)],
+                // Seen on a light photo too.
+                decoration: BoxDecoration(
+                  color: Color(0x73000000),
+                  borderRadius: BorderRadius.all(Radius.circular(9)),
+                ),
+                child: Padding(
+                  padding: EdgeInsets.all(3),
+                  child: EditedMark(color: Color(0xFFFFFFFF), size: 12),
+                ),
               ),
             ),
           ],

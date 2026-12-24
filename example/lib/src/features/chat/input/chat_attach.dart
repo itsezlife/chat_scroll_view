@@ -280,7 +280,10 @@ final class ChatAttach extends AttachSheetHost {
       library: dependencies.deviceLibrary.library,
       capturedFile: _capturedFile,
       skin: DemoEditorSkin.russian,
-      slots: EditSlots(pickEntity: content.pick),
+      slots: EditSlots(
+        pickEntity: content.pick,
+        confirmDiscard: DemoEditorSkin.confirmDiscard,
+      ),
       entityPicture: content.picture,
       memory: edits.memory,
     );
