@@ -116,3 +116,4 @@ export 'src/presence/status_line_switcher.dart';
 export 'src/reactions/reaction_chip_place.dart';
 export 'src/reactions/reaction_chips.dart';
 export 'src/reactions/reaction_chips_geometry.dart';
+export 'src/reactions/reaction_picture.dart';

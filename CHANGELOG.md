@@ -10,6 +10,8 @@
   host's `reactionBuilder`.
 - **ADDED**: `ChatMessageMenuReactions.guardWindow`: a press within 300 ms
   of a choice is dropped, whichever slot it lands on.
+- **ADDED**: `ChatMessageLastLine`: a render box in a message's content that
+  says where its last line ends, for the meta to pack after.
 - **ADDED**: `CachedChatHistory.applyUpdates` refetches the loaded rows of
   `SyncChatChanges.reacted` from the cache.
 

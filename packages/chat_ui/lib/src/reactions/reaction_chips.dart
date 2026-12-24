@@ -1,10 +1,13 @@
+import 'dart:math' as math;
+
 import 'package:chat_scroll_view/chat_scroll_view.dart'
-    show ChatMessageTapBarrier;
+    show ChatMessageLastLine, ChatMessageTapBarrier;
 import 'package:chat_ui/src/reactions/reaction_chip_place.dart';
 import 'package:chat_ui/src/reactions/reaction_chips_geometry.dart';
+import 'package:chat_ui/src/reactions/reaction_picture.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
-import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/widgets.dart';
 
 /// A long press on the chip of [reaction], [chip] its rectangle on the
@@ -91,7 +94,7 @@ class _ReactionChipsState extends State<ReactionChips> {
     );
     return ChatMessageTapBarrier(
       enabled: widget.onPressed != null,
-      child: Wrap(
+      child: _ChipsWrap(
         spacing: ReactionChipsGeometry.gap,
         runSpacing: ReactionChipsGeometry.gap,
         children: [
@@ -99,7 +102,7 @@ class _ReactionChipsState extends State<ReactionChips> {
             _Chip(
               key: ReactionChips.chipKey(count.reaction),
               count: count,
-              still: widget.set.contentOf(count.reaction, ReactionRole.still),
+              set: widget.set,
               colors: colors,
               onPressed: widget.onPressed,
               onLongPress: widget.onLongPress,
@@ -110,10 +113,44 @@ class _ReactionChipsState extends State<ReactionChips> {
   }
 }
 
+/// The chips' lines, which say where the last of them ends: a message's time
+/// goes after it.
+class _ChipsWrap extends Wrap {
+  const _ChipsWrap({super.spacing, super.runSpacing, super.children});
+
+  @override
+  RenderWrap createRenderObject(BuildContext context) => _RenderChipsWrap(
+    spacing: spacing,
+    runSpacing: runSpacing,
+    textDirection: textDirection ?? Directionality.maybeOf(context),
+  );
+}
+
+class _RenderChipsWrap extends RenderWrap implements ChatMessageLastLine {
+  _RenderChipsWrap({super.spacing, super.runSpacing, super.textDirection});
+
+  @override
+  double lastLineEnd = 0;
+
+  @override
+  void performLayout() {
+    super.performLayout();
+    lastLineEnd = 0;
+    final last = lastChild;
+    if (last == null) return;
+    final line = (last.parentData! as WrapParentData).offset.dy;
+    for (RenderBox? chip = last; chip != null; chip = childBefore(chip)) {
+      final offset = (chip.parentData! as WrapParentData).offset;
+      if (offset.dy != line) return;
+      lastLineEnd = math.max(lastLineEnd, offset.dx + chip.size.width);
+    }
+  }
+}
+
 class _Chip extends StatelessWidget {
   const _Chip({
     required this.count,
-    required this.still,
+    required this.set,
     required this.colors,
     required this.onPressed,
     required this.onLongPress,
@@ -121,7 +158,7 @@ class _Chip extends StatelessWidget {
   });
 
   final ReactionCount count;
-  final ContentKey? still;
+  final ReactionSet set;
   final ReactionChipColors colors;
   final ValueChanged<Reaction>? onPressed;
   final ReactionChipLongPress? onLongPress;
@@ -183,9 +220,10 @@ class _Chip extends StatelessWidget {
                 ),
                 child: Row(
                   children: [
-                    SizedBox.square(
-                      dimension: ReactionChipsGeometry.picture,
-                      child: _Picture(reaction: reaction, still: still),
+                    ReactionPicture(
+                      reaction: reaction,
+                      set: set,
+                      extent: ReactionChipsGeometry.picture,
                     ),
                     const SizedBox(width: ReactionChipsGeometry.pictureGap),
                     Expanded(
@@ -211,37 +249,4 @@ class _Chip extends StatelessWidget {
       ),
     );
   }
-}
-
-/// A reaction's still picture from the app's content; without a content
-/// scope an emoji is drawn as text, and a custom one leaves its room.
-class _Picture extends StatelessWidget {
-  const _Picture({required this.reaction, required this.still});
-
-  final Reaction reaction;
-  final ContentKey? still;
-
-  @override
-  Widget build(BuildContext context) => switch ((
-    ContentAssetProvider.maybeOf(context),
-    reaction,
-  )) {
-    (final scope?, _) => ContentAssetView(
-      content: still ?? reaction.key,
-      scope: scope,
-      preset: ContentAssetPresets.keyboardCell(
-        extent: ReactionChipsGeometry.picture,
-        devicePixelRatio: MediaQuery.devicePixelRatioOf(context),
-        animate: false,
-      ),
-    ),
-    (null, Reaction$Emoji(:final emoji)) => Center(
-      child: Text(
-        emoji,
-        textScaler: TextScaler.noScaling,
-        style: ChromeTypography.of(context).copyWith(fontSize: 16, height: 1),
-      ),
-    ),
-    (null, Reaction$Custom()) => const SizedBox.shrink(),
-  };
 }
