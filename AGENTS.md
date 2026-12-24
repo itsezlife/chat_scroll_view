@@ -191,6 +191,14 @@ scope, policy, subject). Contracts only — no product screen inventories.
 - [docs/agents/portable-surface.md](docs/agents/portable-surface.md)
 - [docs/agents/agnostic-documentation.md](docs/agents/agnostic-documentation.md)
 
+## Porting from the reference
+
+An animation, a gesture or a surface the reference draws per frame is ported
+as its draw code, line by line, and accepted by a recording beside the
+reference; never rebuilt from extracted constants.
+
+- [docs/agents/reference-ports.md](docs/agents/reference-ports.md)
+
 ## Issue tracker and triage
 
 | Branch                                        | Doc                                                          |
