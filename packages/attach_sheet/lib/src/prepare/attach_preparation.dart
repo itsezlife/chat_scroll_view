@@ -6,6 +6,7 @@ import 'package:attach_model/attach_model.dart' hide EditFiles;
 import 'package:attach_sheet/src/debug/attach_send_op.dart';
 import 'package:attach_sheet/src/edit/attach_edit_results.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
+import 'package:attach_sheet/src/prepare/preparation_run.dart';
 import 'package:content_model/content_model.dart'
     show ChatCorrelation, ChatDiagnostics, ChatEventCategory, ChatEventLevel;
 import 'package:flutter/foundation.dart';
@@ -14,7 +15,9 @@ import 'package:mpx_core/mpx_core.dart'
     show
         MediaKey,
         MediaKey$Local,
+        PreparationEdits,
         PreparationFailed,
+        PreparationHandle,
         PreparationInput,
         PreparationIntent,
         PreparedMedia,
@@ -23,10 +26,18 @@ import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_ui/mpx_ui.dart' show EditedKeys;
 
-/// Prepares one source file for an intent; [AttachPreparation.withPreparer]
-/// runs `mpx_capture`'s `MediaPreparer`.
+/// Prepares one source file for an intent.
 typedef PrepareFile =
     Future<PreparedMedia> Function(
+      PreparationInput input,
+      PreparationIntent intent,
+    );
+
+/// Starts to prepare one source file for an intent, telling how far it is and
+/// stopping when asked; [AttachPreparation.withPreparer] runs `mpx_capture`'s
+/// `MediaPreparer`.
+typedef StartPreparing =
+    PreparationHandle Function(
       PreparationInput input,
       PreparationIntent intent,
     );
@@ -55,15 +66,52 @@ typedef CapturedFileOf = Future<CapturedFile?> Function(MediaKey$Local key);
 /// the input itself (a video sent as it is) is therefore copied into
 /// [outputDirectory] before the lease goes: the upload reads it later, long
 /// after the lease.
+///
+/// ## Edited items
+///
+/// An edited photo is prepared from the file its edit made. An edited video is
+/// prepared from its source with the edits ([PreparationInput.edits]), in the
+/// one pass that compresses it, whatever the send options say; the lease is
+/// held for all of it. The files of an edit are looked for where they are now
+/// ([editedFile]): an input read back after a restart may name a folder that
+/// has moved. Neither ever goes as it was picked: what cannot be read or
+/// applied fails the item.
 final class AttachPreparation {
-  /// A preparation running [prepare].
+  /// A preparation running [prepare], which tells no progress.
   AttachPreparation({
-    required this.prepare,
+    required PrepareFile prepare,
+    PrepareFile? prepareRendered,
+    MediaLibrary? library,
+    IntakeItems? items,
+    CapturedFileOf? capturedFile,
+    String? Function(RecipeAssetId file)? editedFile,
+    String? outputDirectory,
+    int concurrency = 10,
+  }) : this.started(
+         start: (input, intent) =>
+             PreparationRun((run) => prepare(input, intent)),
+         startRendered: switch (prepareRendered) {
+           final prepare? => (input, intent) => PreparationRun(
+             (run) => prepare(input, intent),
+           ),
+           null => null,
+         },
+         library: library,
+         items: items,
+         capturedFile: capturedFile,
+         editedFile: editedFile,
+         outputDirectory: outputDirectory,
+         concurrency: concurrency,
+       );
+
+  /// A preparation running [start], whose progress and cancel are the item's.
+  AttachPreparation.started({
+    required this.start,
+    this.startRendered,
     this.library,
     this.items,
     this.capturedFile,
     this.editedFile,
-    this.prepareRendered,
     this.outputDirectory,
     this.concurrency = 10,
   });
@@ -72,7 +120,7 @@ final class AttachPreparation {
   /// thumbnail the preparer makes is written beside the output too
   /// (`PreparedMedia.thumbnailPath`), for a journal that keeps the prepared
   /// item past a restart (a publish job's). [edits] holds the files of the
-  /// edited photos.
+  /// edited items.
   factory AttachPreparation.withPreparer(
     MediaPreparer preparer,
     PreparationPolicy policy, {
@@ -90,10 +138,13 @@ final class AttachPreparation {
       concurrency: policy.concurrency,
       videoConcurrency: policy.videoConcurrency,
     );
-    return AttachPreparation(
-      prepare: (input, intent) => preparer
-          .prepare(input, intent, policy, thumbnailFile: thumbnailFile)
-          .result,
+    StartPreparing under(PreparationPolicy policy) =>
+        (input, intent) => PreparationJobHandle(
+          preparer.prepare(input, intent, policy, thumbnailFile: thumbnailFile),
+        );
+    return AttachPreparation.started(
+      start: under(policy),
+      startRendered: under(rendered),
       library: library,
       items: items,
       capturedFile: switch (captures) {
@@ -107,16 +158,13 @@ final class AttachPreparation {
         null => null,
       },
       editedFile: edits?.pathOf,
-      prepareRendered: (input, intent) => preparer
-          .prepare(input, intent, rendered, thumbnailFile: thumbnailFile)
-          .result,
       outputDirectory: preparer.outputDirectory,
       concurrency: concurrency,
     );
   }
 
-  /// Prepares one file.
-  final PrepareFile prepare;
+  /// Starts to prepare one file.
+  final StartPreparing start;
 
   /// The device library, for library assets.
   final MediaLibrary? library;
@@ -127,14 +175,14 @@ final class AttachPreparation {
   /// The files of captures, by their local key; null leaves captures out.
   final CapturedFileOf? capturedFile;
 
-  /// The path of an edited photo's rendered file; null leaves edited photos
-  /// out.
+  /// The path of a file of an edit; null leaves edited photos out, and fails
+  /// an edited video that has files.
   final String? Function(RecipeAssetId file)? editedFile;
 
   /// Prepares an edited photo's rendered file, which the editor already made
   /// at the size and quality to send: a second encoding would only cost
-  /// detail. [prepare] when null.
-  final PrepareFile? prepareRendered;
+  /// detail. [start] when null.
+  final StartPreparing? startRendered;
 
   /// Where an output that is a leased input is copied to outlive its
   /// lease: the preparer's output directory, whose files the host deletes
@@ -159,8 +207,14 @@ final class AttachPreparation {
 
   int _kept = 0;
 
-  /// The intent of [item] under [options].
+  // What stands for the source of an item whose edits cannot be read, for
+  // [startSource] to fail.
+  static const String _unreadableEdits = 'attach-edits:unreadable';
+
+  /// The intent of [item] under [options]. An edited video's is a video's even
+  /// when it is sent as a file: a file goes as it is, without the edits.
   static PreparationIntent intentOf(AttachItem item, SendOptions options) {
+    if (_isEditedVideo(item)) return const PreparationIntent.video();
     if (options.asFiles) return const PreparationIntent.file();
     return switch (item.effectiveKind) {
       AttachKind.photo => PreparationIntent.photo(
@@ -172,12 +226,18 @@ final class AttachPreparation {
     };
   }
 
+  static bool _isEditedVideo(AttachItem item) =>
+      item.kind == AttachKind.video &&
+      AttachEditResults.isPreparedWithEdits(item);
+
   /// The file name [item] is sent under, null when it has none: the source's,
-  /// and for an edited photo with the ending of its rendered file (an edited
-  /// HEIC goes as a JPEG).
+  /// and for an edited item with the ending of what the edit makes (an edited
+  /// HEIC goes as a JPEG, an edited video as an MP4).
   static String? fileNameOf(AttachItem item) {
     final name = item.facts.name;
-    final file = AttachEditResults.fileOf(item.derived?.localKey)?.value;
+    final file = _isEditedVideo(item)
+        ? '.mp4'
+        : AttachEditResults.fileOf(item.derived?.localKey)?.value;
     if (name == null || file == null || !file.contains('.')) return name;
     final dot = name.lastIndexOf('.');
     final stem = dot > 0 ? name.substring(0, dot) : name;
@@ -186,11 +246,20 @@ final class AttachPreparation {
 
   /// Prepares every item of [request], reporting the share done to
   /// [onProgress]; completes with the outputs by item.
+  ///
+  /// With [leavesEditedVideos] those are not prepared here and not among the
+  /// outputs: applying an edit takes long, and a host that prepares in its
+  /// publish jobs shows it, and can stop it, on the message ([inputOf],
+  /// [startSource]).
   Future<Map<AttachItemId, PreparedMedia>> prepareAll(
     SendRequest request, {
     ValueChanged<double>? onProgress,
+    bool leavesEditedVideos = false,
   }) async {
-    final items = request.items;
+    final items = [
+      for (final item in request.items)
+        if (!leavesEditedVideos || !_isEditedVideo(item)) item,
+    ];
     final done = <AttachItemId, PreparedMedia>{};
     var finished = 0;
     var next = 0;
@@ -237,11 +306,39 @@ final class AttachPreparation {
   /// [AttachMediaPreparation].
   ///
   /// An edited photo is prepared from its rendered file, named by the derived
-  /// output's key, never from its source.
+  /// output's key, never from its source. An edited video's input is its source
+  /// with the edits; one whose edits cannot be read has an input that fails
+  /// (`PreparationFailed.unsupportedEdits`).
   PreparationInput? inputOf(AttachItem item) {
     if (item.derived?.localKey case final rendered?) {
       return PreparationInput(rendered);
     }
+    final source = _sourceOf(item);
+    final edits = item.edits;
+    if (source == null || edits == null) return source;
+    try {
+      return PreparationInput(
+        source.path,
+        mimeType: source.mimeType,
+        byteSize: source.byteSize,
+        edits: AttachEditResults.preparationOf(
+          edits,
+          directory: _editDirectory ?? '',
+        ),
+      );
+    } on FormatException {
+      return const PreparationInput(_unreadableEdits);
+    }
+  }
+
+  // Where the files of edits are now; null when there is no such folder.
+  String? get _editDirectory {
+    const name = 'name';
+    final path = editedFile?.call(RecipeAssetId(name));
+    return path?.substring(0, path.length - name.length - 1);
+  }
+
+  PreparationInput? _sourceOf(AttachItem item) {
     final facts = item.facts;
     return switch (item.source) {
       AttachSource$Library(:final assetId) => PreparationInput(
@@ -275,7 +372,7 @@ final class AttachPreparation {
   /// Prepares the item [input] names ([inputOf]) as [intent] says: a
   /// library asset through a lease of its original, a capture the cache
   /// holds through a lease of its file, anything else (a file, a pasted
-  /// item, a blob) handed to [prepare] as it is. Null when the source
+  /// item, a blob) handed to [start] as it is. Null when the source
   /// cannot be read: no [library] for a library asset, or the library no
   /// longer lends it.
   Future<PreparedMedia?> prepareInput(
@@ -294,34 +391,71 @@ final class AttachPreparation {
   /// cannot be read fails with a [PreparationFailed] whose code names why,
   /// `sourceLost` (the library no longer holds the asset, or access no
   /// longer covers it), `network` (a cloud-held original did not
-  /// download) or `unavailable` (no [library]). A failure of [prepare]
+  /// download) or `unavailable` (no [library]). A failure of the preparation
   /// itself comes through as it is.
   Future<PreparedMedia> prepareSource(
+    PreparationInput input,
+    PreparationIntent intent,
+  ) => startSource(input, intent).result;
+
+  /// As [prepareSource], with its progress and a cancel: that stops the work,
+  /// deletes what was written and gives the source's lease back.
+  PreparationHandle startSource(
+    PreparationInput input,
+    PreparationIntent intent,
+  ) => PreparationRun((run) => _prepareSource(run, _rooted(input), intent));
+
+  // [input] with its edits' files where they are now.
+  PreparationInput _rooted(PreparationInput input) {
+    if (input.path == _unreadableEdits) {
+      throw const PreparationFailed(PreparationFailed.unsupportedEdits);
+    }
+    final edits = input.edits;
+    if (edits == null || edits.files.isEmpty) return input;
+    final directory = _editDirectory;
+    if (directory == null) {
+      throw const PreparationFailed(PreparationFailed.missingFile);
+    }
+    return PreparationInput(
+      input.path,
+      mimeType: input.mimeType,
+      byteSize: input.byteSize,
+      edits: PreparationEdits(
+        recipe: edits.recipe,
+        settings: edits.settings,
+        overlay: edits.overlay,
+        directory: directory,
+      ),
+    );
+  }
+
+  Future<PreparedMedia> _prepareSource(
+    PreparationRun run,
     PreparationInput input,
     PreparationIntent intent,
   ) async {
     final key = MediaKey.tryParse(input.path);
     if (key != null) {
       if (EditedKeys.read(key) case final file?) {
-        return _prepareEdited(file, intent);
+        return _prepareEdited(run, file, intent);
       }
       if (LibraryKeys.read(key) case LibraryKeyTarget(
         :final asset,
         isThumbnail: false,
       )) {
-        return _prepareLibrary(asset, intent);
+        return _prepareLibrary(run, asset, input, intent);
       }
       if ((key, capturedFile) case (final MediaKey$Local key, final leaseOf?)) {
         final file = await leaseOf(key);
         _resolved('capture', file == null ? 'missing' : 'leased', key: key);
-        if (file != null) return _prepareLeased(input, intent, file);
+        if (file != null) return _prepareLeased(run, input, intent, file);
         // Not in the capture cache: a pasted item's key, read as it is;
         // a capture's bytes let go before its job read them fail there.
-        return prepare(input, intent);
+        return run.follow(() => start(input, intent));
       }
     }
     _resolved('other', 'asIs');
-    return prepare(input, intent);
+    return run.follow(() => start(input, intent));
   }
 
   // Reports where an item's source was read from for its preparation.
@@ -343,6 +477,7 @@ final class AttachPreparation {
   }
 
   Future<PreparedMedia> _prepareEdited(
+    PreparationRun run,
     RecipeAssetId file,
     PreparationIntent intent,
   ) {
@@ -353,11 +488,15 @@ final class AttachPreparation {
       throw const PreparationFailed('sourceLost', cause: _SourceUnread());
     }
     _resolved('edited', 'asIs');
-    return (prepareRendered ?? prepare)(PreparationInput(path), intent);
+    return run.follow(
+      () => (startRendered ?? start)(PreparationInput(path), intent),
+    );
   }
 
   Future<PreparedMedia> _prepareLibrary(
+    PreparationRun run,
     LibraryAssetId asset,
+    PreparationInput input,
     PreparationIntent intent,
   ) async {
     final library = this.library;
@@ -367,7 +506,7 @@ final class AttachPreparation {
     }
     final LibraryFileLease lease;
     try {
-      lease = await library.original(asset);
+      lease = await library.original(asset, cancellation: run.cancellation);
     } on LibraryException catch (error) {
       // The codes the outbox reads as a lost source and as the network.
       final (result, code) = switch (error) {
@@ -380,9 +519,15 @@ final class AttachPreparation {
     _resolved('library', 'leased');
     try {
       return await _keptPastLease(
-        await prepare(
-          PreparationInput(lease.path, mimeType: lease.mimeType),
-          intent,
+        await run.follow(
+          () => start(
+            PreparationInput(
+              lease.path,
+              mimeType: lease.mimeType,
+              edits: input.edits,
+            ),
+            intent,
+          ),
         ),
         lease.path,
       );
@@ -392,19 +537,23 @@ final class AttachPreparation {
   }
 
   Future<PreparedMedia> _prepareLeased(
+    PreparationRun run,
     PreparationInput input,
     PreparationIntent intent,
     CapturedFile file,
   ) async {
     try {
       return await _keptPastLease(
-        await prepare(
-          PreparationInput(
-            file.path,
-            mimeType: input.mimeType,
-            byteSize: input.byteSize,
+        await run.follow(
+          () => start(
+            PreparationInput(
+              file.path,
+              mimeType: input.mimeType,
+              byteSize: input.byteSize,
+              edits: input.edits,
+            ),
+            intent,
           ),
-          intent,
         ),
         file.path,
       );

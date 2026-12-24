@@ -14,6 +14,7 @@ import 'edit/attach_draft_session_test.dart' as attach_draft_session_test;
 import 'edit/attach_edit_files_test.dart' as attach_edit_files_test;
 import 'edit/attach_editor_test.dart' as attach_editor_test;
 import 'edit/attach_sheet_edit_test.dart' as attach_sheet_edit_test;
+import 'edit/attach_video_editor_test.dart' as attach_video_editor_test;
 import 'files/files_page_test.dart' as files_page_test;
 import 'gallery/gallery_captures_test.dart' as gallery_captures_test;
 import 'gallery/gallery_page_test.dart' as gallery_page_test;
@@ -32,6 +33,7 @@ import 'policy/attach_sheet_policy_test.dart' as attach_sheet_policy_test;
 import 'prepare/attach_media_preparation_test.dart'
     as attach_media_preparation_test;
 import 'prepare/attach_preparation_test.dart' as attach_preparation_test;
+import 'prepare/edited_video_test.dart' as edited_video_test;
 import 'sheet/attach_sheet_android_test.dart' as attach_sheet_android_test;
 import 'sheet/attach_sheet_close_input_test.dart'
     as attach_sheet_close_input_test;
@@ -51,6 +53,7 @@ void main() {
   group('edit/attach_edit_files_test.dart', attach_edit_files_test.main);
   group('edit/attach_editor_test.dart', attach_editor_test.main);
   group('edit/attach_sheet_edit_test.dart', attach_sheet_edit_test.main);
+  group('edit/attach_video_editor_test.dart', attach_video_editor_test.main);
   group('files/files_page_test.dart', files_page_test.main);
   group('gallery/gallery_captures_test.dart', gallery_captures_test.main);
   group('gallery/gallery_page_test.dart', gallery_page_test.main);
@@ -78,6 +81,7 @@ void main() {
     attach_media_preparation_test.main,
   );
   group('prepare/attach_preparation_test.dart', attach_preparation_test.main);
+  group('prepare/edited_video_test.dart', edited_video_test.main);
   group('sheet/attach_sheet_android_test.dart', attach_sheet_android_test.main);
   group(
     'sheet/attach_sheet_close_input_test.dart',

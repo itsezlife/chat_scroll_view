@@ -10,6 +10,8 @@ import 'package:mpx_core/testing.dart';
 import 'package:mpx_editor/mpx_editor.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_library/testing.dart';
+import 'package:mpx_player/mpx_player.dart';
+import 'package:mpx_player/testing.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
 /// A fake library whose originals are pictures the editor can read.
@@ -200,9 +202,50 @@ final class AttachEditDriver {
     };
   }
 
+  final FakePlayerBackend backend = FakePlayerBackend(
+    videoSize: const ui.Size(1920, 1080),
+    duration: const Duration(seconds: 20),
+  );
+  late final PlayerPool players = PlayerPool(backend: backend);
+  final AttachVideoFiles videoFiles = AttachVideoFiles();
+
+  /// The paths of the videos that were read, in order.
+  final List<String> probed = [];
+
+  /// What [editor] edits videos with.
+  AttachVideoEditing videos({bool allowsCover = true}) {
+    addTearDown(players.dispose);
+    return AttachVideoEditing(
+      players: players,
+      files: videoFiles,
+      allowsCover: allowsCover,
+      probe: (path) async {
+        probed.add(path);
+        return SourceVideo(
+          dimensions: const MediaDimensions(1920, 1080),
+          duration: backend.duration,
+          codec: SourceCodec.h264,
+          videoBitrate: 8000000,
+          frameRate: 25,
+        );
+      },
+    );
+  }
+
+  /// Puts [asset] on the viewer's page and waits until it is open.
+  Future<VideoEditController> showVideo(
+    AttachEditor editor,
+    LibraryAsset asset,
+  ) async {
+    editor.picker.show(asset, policy: EditPolicy.$Android);
+    await until(() => editor.picker.desk.value!.isOpen);
+    return editor.picker.desk.value!.session!.video!;
+  }
+
   AttachEditor editor({
     Future<Set<EditFile>> Function()? drafted,
     CapturedFileOf? capturedFile,
+    AttachVideoEditing? video,
   }) {
     final editor = AttachEditor(
       selection: selection,
@@ -211,6 +254,7 @@ final class AttachEditDriver {
       library: library,
       capturedFile: capturedFile,
       drafted: drafted,
+      video: video,
     );
     addTearDown(editor.dispose);
     return editor;

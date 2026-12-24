@@ -154,10 +154,12 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
       Navigator.of(context).pop(AttachOutcome.send(request));
       return;
     }
-    // Send waits for every item to be prepared.
+    // Send waits for every item to be prepared, but for the edited videos: the
+    // message shows how far those are.
     _box.preparing.value = 0;
     final prepared = await preparation.prepareAll(
       request,
+      leavesEditedVideos: true,
       onProgress: (share) {
         if (mounted) _box.preparing.value = share;
       },

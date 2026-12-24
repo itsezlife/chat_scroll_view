@@ -57,6 +57,8 @@ final class AttachSendController {
     caption.restore(initialCaption);
     selection.caption = caption.richText;
     editor?.onRefused ??= refused;
+    editor?.onUnfinished ??= () =>
+        host.interaction(const AttachInteraction.editNotFinished());
     caption.focusNode.addListener(_captionFocus);
     caption.text.addListener(_captionChanged);
     selection.captionChanges.addListener(_sharedCaptionChanged);
@@ -84,7 +86,7 @@ final class AttachSendController {
   /// Where the options are remembered; null for nowhere.
   final SendOptionStore? store;
 
-  /// The open's photo editor, the host's to dispose; null for none.
+  /// The open's editor, the host's to dispose; null for none.
   final AttachEditor? editor;
 
   /// The chat's rights over this open, when the host gave them: they narrow
@@ -295,7 +297,9 @@ final class AttachSendController {
   /// selection and caption, while an item of a kind the chat denies is
   /// selected (the host's `onDenied`), and in one-send mode when the
   /// selection would go as more than one send
-  /// ([AttachInteraction.oneSendRefused]). Nothing selected and no caption
+  /// ([AttachInteraction.oneSendRefused]). So is one with an edited item that
+  /// would be over the size limit ([AttachRefusal.fileTooLarge]): it joined
+  /// before the edit, or came with a draft. Nothing selected and no caption
   /// is no send: nothing happens (a viewer whose shown item was refused has
   /// already reported it), and the sheet never closes on an empty request.
   ///
@@ -333,6 +337,11 @@ final class AttachSendController {
       _refuse();
       return _pressed('denied');
     }
+    if (_tooLarge case final item?) {
+      _refuse();
+      refused(item, AttachRefusal.fileTooLarge);
+      return _pressed('tooLarge');
+    }
     final sent = change == null ? options.value : change(options.value);
     final request = SendRequest(
       items: selection.itemsToSend,
@@ -352,6 +361,17 @@ final class AttachSendController {
     _pressed('accepted');
     onSend(request);
     return true;
+  }
+
+  // The first item whose edit would make it too large. One not edited was held
+  // against the limit as it joined.
+  AttachItem? get _tooLarge {
+    final limit = selection.limits.fileSizeLimit;
+    if (limit == null) return null;
+    for (final item in selection.items) {
+      if (item.isEdited && (item.effectiveByteSize ?? 0) > limit) return item;
+    }
+    return null;
   }
 
   // Reports a press of Send that ended in [result]; answers whether it was

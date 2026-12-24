@@ -139,14 +139,14 @@ final class ConfirmBoxController {
     },
   );
 
-  /// Whether the box offers to edit [item]: a photo of the box, with the
-  /// host's editor, going as a photo.
+  /// Whether the box offers to edit [item]: a photo or a video of the box,
+  /// with the host's editor, going as media.
   bool canEdit(AttachItem item) =>
       preparing.value == null &&
       !panel.options.value.asFiles &&
       (panel.editor?.canOpen(item) ?? false);
 
-  /// Opens [item] in the editor over [context]; one at a time. A photo that
+  /// Opens [item] in the editor over [context]; one at a time. One that
   /// cannot be opened is raised to the host.
   Future<void> edit(BuildContext context, AttachItem item) async {
     if (!canEdit(item)) return;

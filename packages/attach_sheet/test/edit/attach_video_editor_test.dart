@@ -1,0 +1,243 @@
+/// The attach editor on videos: what was changed on the page is on the item,
+/// whatever ends the visit, and the item says what will be sent.
+///
+/// **Seam:** `AttachEditor` over a selection, with scripted players and real
+/// files in a temporary directory.
+library;
+
+import 'dart:async';
+
+import 'package:attach_model/attach_model.dart' hide EditFiles;
+import 'package:attach_sheet/attach_sheet.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_core/mpx_core.dart';
+import 'package:mpx_editor/mpx_editor.dart';
+import 'package:mpx_library/mpx_library.dart';
+import 'package:mpx_library/testing.dart';
+import 'package:mpx_ui/mpx_ui.dart';
+
+import 'attach_edit_driver.dart';
+
+const Duration _s = Duration(seconds: 1);
+final _video = FakeMediaLibrary.assetAt(3);
+final _next = FakeMediaLibrary.assetAt(7);
+final AttachItem _item = AttachPickerSelection.itemOf(_video);
+
+/// What was changed, and what the item says of it.
+enum _Change {
+  trim,
+  mute,
+  quality;
+
+  void make(VideoEditController tools) => switch (this) {
+    trim => tools.moveHandle(VideoHandle.end, _s * 8),
+    mute => tools.toggleMute(),
+    quality => tools.selectStep(CompressionPreset.side854),
+  };
+
+  void isOn(AttachItem item) {
+    expect(item.isEdited, isTrue);
+    final derived = item.derived!;
+    final recipe = AttachEditResults.resultOf(item)!.recipe;
+    switch (this) {
+      case trim:
+        expect(derived.duration, _s * 8);
+        expect(recipe.video!.trim!.end, _s * 8);
+        expect(item.effectiveKind, AttachKind.video);
+      case mute:
+        expect(derived.muted, isTrue);
+        expect(item.effectiveKind, AttachKind.animation);
+      case quality:
+        expect(derived.dimensions?.width, 854);
+        expect(recipe.isEmpty, isTrue);
+        expect(derived.duration, _s * 20);
+    }
+    expect(derived.localKey, isNull, reason: 'there is no file of it yet');
+    expect(derived.byteSize, isPositive);
+  }
+}
+
+/// What ends the visit.
+enum _End { send, next, page }
+
+void main() {
+  for (final change in _Change.values) {
+    for (final end in _End.values) {
+      testWidgets('${change.name} just before ${end.name} is on the item, and '
+          'everything is given back', (tester) async {
+        final d = await AttachEditDriver.create(tester);
+        d.selection.toggle(_item);
+        final editor = d.editor(video: d.videos());
+        change.make(await d.showVideo(editor, _video));
+        switch (end) {
+          case _End.send:
+            break;
+          case _End.next:
+            editor.picker.show(_next, policy: EditPolicy.$Android);
+          case _End.page:
+            editor.picker.closeDesk();
+        }
+        expect(editor.isBusy, isTrue);
+
+        bool? finished;
+        unawaited(editor.settled.then((value) => finished = value));
+        await d.until(() => finished != null);
+
+        expect(finished, isTrue);
+        expect(editor.isBusy, isFalse);
+        change.isOn(d.selection.items.single);
+        editor.picker.closeDesk();
+        await d.until(() => d.library.lent == 0);
+        expect(d.selection.items.single.source, _item.source);
+      });
+    }
+  }
+
+  testWidgets('a video only looked at stays as it was picked', (tester) async {
+    final d = await AttachEditDriver.create(tester);
+    d.selection.toggle(_item);
+    final editor = d.editor(video: d.videos());
+    await d.showVideo(editor, _video);
+    expect(editor.isBusy, isFalse);
+    editor.picker.closeDesk();
+    await d.until(() => d.library.lent == 0);
+    expect(d.selection.items.single, _item);
+  });
+
+  testWidgets('a change that cannot be saved holds the send back; once the '
+      'page is gone the loss is told', (tester) async {
+    final d = await AttachEditDriver.create(tester);
+    d.selection.toggle(_item);
+    var told = 0;
+    final editor = d.editor(video: d.videos())..onUnfinished = () => told++;
+    await d.showVideo(editor, _video);
+    // What is drawn is a file, and there is no room for it.
+    d.encoder.inner.failure = const PixelEncodeFailed('disk');
+    editor.picker.desk.value!.session!.crop.turn();
+
+    bool? finished;
+    unawaited(editor.settled.then((value) => finished = value));
+    await d.until(() => finished != null);
+    expect(finished, isFalse);
+    expect(told, 0, reason: 'the page is there and says it');
+
+    editor.picker.closeDesk();
+    await d.until(() => told == 1);
+    expect(d.selection.items.single.isEdited, isFalse);
+    await tester.pump(_s * 4);
+  });
+
+  testWidgets('a cover is the picture of the item and its cover', (
+    tester,
+  ) async {
+    final d = await AttachEditDriver.create(tester);
+    d.selection.toggle(_item);
+    final editor = d.editor(video: d.videos());
+    final tools = await d.showVideo(editor, _video);
+    tools.toggleMute();
+    await d.until(() => d.selection.items.single.isEdited);
+    final derived = d.selection.items.single.derived!;
+    expect(derived.coverKey, isNull, reason: 'none was chosen');
+    expect(
+      d.names,
+      contains(AttachEditResults.fileOf(derived.thumbnailKey)!.value),
+    );
+  });
+
+  testWidgets('a restored draft opens its video as it was left', (
+    tester,
+  ) async {
+    final d = await AttachEditDriver.create(tester);
+    d.selection.toggle(_item);
+    final first = d.editor(video: d.videos());
+    final tools = await d.showVideo(first, _video);
+    tools
+      ..moveHandle(VideoHandle.end, _s * 8)
+      ..selectStep(CompressionPreset.side854);
+    await d.until(() => d.selection.items.single.isEdited);
+    final kept = d.selection.items;
+    d.sent = kept.single.edits!.files.toSet();
+    await d.real(first.dispose);
+
+    d.selection = AttachSelection(
+      policy: const AttachPolicy.android(),
+      limits: const AttachLimits(),
+    )..restoreDraft(AttachDraft(items: kept));
+    final editor = d.editor(video: d.videos());
+    await d.showVideo(editor, _video);
+    final session = editor.picker.desk.value!.session!;
+    expect(session.recipe.value!.video!.trim!.end, _s * 8);
+    expect(session.video!.chosenStep, CompressionPreset.side854);
+    expect(editor.isBusy, isFalse);
+  });
+
+  testWidgets('a capture is held while its page is there', (tester) async {
+    final d = await AttachEditDriver.create(tester);
+    final key = MediaKey$Local('00000000-0000-4000-8000-000000000001');
+    var held = 0;
+    final editor = d.editor(
+      video: d.videos(),
+      capturedFile: (_) async {
+        held++;
+        return (path: d.picture, release: () async => held--);
+      },
+    );
+    final asset = PickerCapture(
+      key: key,
+      kind: LibraryAssetKind.video,
+      dimensions: const MediaDimensions(1920, 1080),
+      duration: _s * 20,
+    ).asset;
+    d.selection.toggle(AttachPickerSelection.itemOf(asset));
+    (await d.showVideo(editor, asset)).toggleMute();
+    expect(held, 1);
+    editor.picker.closeDesk();
+    await d.until(() => held == 0);
+    expect(d.probed, [d.picture]);
+    expect(d.selection.length, 1);
+    expect(d.selection.items.single.effectiveKind, AttachKind.animation);
+  });
+
+  group('a video picked as a file', () {
+    const file = AttachItem(
+      id: AttachItemId('file:1'),
+      source: AttachSource.file('/clip.mov'),
+      kind: AttachKind.video,
+      facts: AttachFacts(duration: Duration(seconds: 20)),
+    );
+
+    testWidgets('can be opened only where videos are edited', (tester) async {
+      final d = await AttachEditDriver.create(tester);
+      expect(d.editor().canOpen(file), isFalse);
+      expect(d.editor(video: d.videos()).canOpen(file), isTrue);
+    });
+
+    test('is found by the players while it is lent, any other as ever', () {
+      final files = AttachVideoFiles();
+      final sources = files.route((_) => const []);
+      final key = AttachEditor.keyOf(file);
+      expect(sources(key), isEmpty);
+      final unlend = files.lend(key, '/clip.mov');
+      expect(sources(key), hasLength(1));
+      unlend();
+      expect(sources(key), isEmpty);
+    });
+  });
+
+  testWidgets('a chat whose limit narrows after the editor was made holds '
+      'videos to the new one', (tester) async {
+    final d = await AttachEditDriver.create(tester);
+    final editor = d.editor(video: d.videos());
+    d.selection.limits = const AttachLimits(fileSizeLimit: 1000);
+    await d.showVideo(editor, _video);
+    expect(editor.picker.desk.value!.refusal, isNotNull);
+    await tester.pump(_s * 4);
+  });
+
+  testWidgets('no cover is offered where the chat takes none', (tester) async {
+    final d = await AttachEditDriver.create(tester);
+    final without = d.editor(video: d.videos(allowsCover: false));
+    final policy = without.picker.policy!(EditPolicy.$Android);
+    expect(policy.turnedOff, contains(EditTool.cover));
+  });
+}

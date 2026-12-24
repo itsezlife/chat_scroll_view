@@ -35,14 +35,34 @@ sealed class AttachInteraction {
   const factory AttachInteraction.videoRefused(AttachVideoRefusal reason) =
       AttachInteraction$VideoRefused;
 
-  /// A photo of the confirm box could not be opened in the editor.
+  /// A photo or a video of the confirm box could not be opened in the editor.
   const factory AttachInteraction.editNotOpened() =
       AttachInteraction$EditNotOpened;
+
+  /// The last change of a video could not be saved once its page had closed:
+  /// the video has the edit before it.
+  const factory AttachInteraction.editNotFinished() =
+      AttachInteraction$EditNotFinished;
+}
+
+/// [AttachInteraction.editNotFinished].
+final class AttachInteraction$EditNotFinished extends AttachInteraction {
+  /// A change that could not be saved.
+  const AttachInteraction$EditNotFinished() : super._();
+
+  @override
+  bool operator ==(Object other) => other is AttachInteraction$EditNotFinished;
+
+  @override
+  int get hashCode => (AttachInteraction$EditNotFinished).hashCode;
+
+  @override
+  String toString() => 'AttachInteraction.editNotFinished()';
 }
 
 /// [AttachInteraction.editNotOpened].
 final class AttachInteraction$EditNotOpened extends AttachInteraction {
-  /// A photo that could not be opened.
+  /// An item that could not be opened.
   const AttachInteraction$EditNotOpened() : super._();
 
   @override

@@ -5,6 +5,7 @@ import 'package:attach_model/attach_model.dart' hide EditFiles;
 import 'package:attach_sheet/src/debug/attach_edit_op.dart';
 import 'package:attach_sheet/src/edit/attach_edit_files.dart';
 import 'package:attach_sheet/src/edit/attach_edit_results.dart';
+import 'package:attach_sheet/src/edit/attach_video_editing.dart';
 import 'package:attach_sheet/src/gallery/attach_picker_selection.dart';
 import 'package:attach_sheet/src/prepare/attach_preparation.dart';
 import 'package:content_model/content_model.dart'
@@ -15,8 +16,9 @@ import 'package:mpx_editor/mpx_editor.dart';
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
-/// The **attach editor**: the photo editor of one open of the picker, bound
-/// to the open's attach selection.
+/// The **attach editor**: the editor of one open of the picker, bound to the
+/// open's attach selection. Photos always, videos where the host gives it
+/// [video].
 ///
 /// The host makes one per open and hands it to `AttachSheet.show` or the
 /// `ConfirmBoxController`. The Gallery's viewer, the camera's viewer and the
@@ -33,10 +35,18 @@ import 'package:mpx_ui/mpx_ui.dart';
 /// The original is never written: each edit starts from it with the last
 /// recipe, so an edit can always be changed or taken back.
 ///
+/// ## Videos
+///
+/// A video's edit is applied while it is prepared to be sent, so its item has
+/// the recipe, the files that go with it and what will come of it: the size,
+/// the length, the most bytes. One that would be over the selection's file
+/// size limit keeps its edit, and the panel's send refuses it.
+///
 /// ## Sending and closing
 ///
-/// An accepted edit takes a moment to become a file. Whoever sends or closes
-/// waits for [settled] first; the panel's send and the sheet's dismiss do.
+/// An accepted edit takes a moment to become a file, and so does what was
+/// changed of the video on the viewer's page. Whoever sends or closes waits
+/// for [settled] first; the panel's send and the sheet's dismiss do.
 /// [dispose] after what was sent is journaled: until then the editor holds
 /// the files (see [AttachEditFiles]).
 final class AttachEditor {
@@ -58,7 +68,9 @@ final class AttachEditor {
     Future<Set<EditFile>> Function()? drafted,
     this.library,
     this.capturedFile,
+    this.video,
     this.onRefused,
+    this.onUnfinished,
     EditSkin skin = const EditorSkin(),
     EditSlots slots = const EditSlots(),
     EditPolicy Function(EditPolicy preset)? policy,
@@ -82,20 +94,30 @@ final class AttachEditor {
       files: [for (final kept in _results.values) ...kept.edits.files],
       drafted: drafted ?? () async => const {},
     );
-    picker = PickerEditor(
+    _make = () => PickerEditor(
       sourceOf: _originalOf,
+      videoOf: video == null ? null : _videoOf,
       files: _hold,
       encoder: encoder,
+      scenario: EditScenario.attach.copyWith(
+        limits: EditScenario.attach.limits.copyWith(
+          uploadLimit: selection.limits.fileSizeLimit,
+        ),
+      ),
       skin: skin,
       slots: slots,
-      policy: policy,
+      policy: (preset) => _allowed(policy?.call(preset) ?? preset),
       entityPicture: entityPicture,
       memory: memory,
       textLook: textLook,
       results: results,
       onChanged: _changed,
-    );
+    )..desk.addListener(_onDesk);
   }
+
+  EditPolicy _allowed(EditPolicy policy) => video?.allowsCover ?? true
+      ? policy
+      : policy.copyWith(turnedOff: {...policy.turnedOff, EditTool.cover});
 
   /// The open's selection.
   final AttachSelection selection;
@@ -106,25 +128,74 @@ final class AttachEditor {
   /// Leases a capture's file; null when there are no captures.
   final CapturedFileOf? capturedFile;
 
+  /// What videos are edited with; null where they go as they are.
+  final AttachVideoEditing? video;
+
   /// Told an edited item the selection would not take, and why.
   void Function(AttachItem item, AttachRefusal reason)? onRefused;
 
-  /// The editor the library picker's surfaces take.
-  late final PickerEditor picker;
+  /// Told that the last change of a video could not be saved once its page was
+  /// gone: the item has the edit before it.
+  VoidCallback? onUnfinished;
+
+  late final PickerEditor Function() _make;
+
+  /// The editor the library picker's surfaces take. Made when it is first
+  /// asked for, with the selection's limits as they are then: a chat's rights
+  /// narrow them once the open begins.
+  late final PickerEditor picker = _make();
 
   late final AttachEditHold _hold;
 
   // The items the editor was opened on, as they were picked.
   final Map<MediaKey, AttachItem> _items = {};
   final Map<MediaKey, AttachItemResult> _results = {};
+  final Map<MediaKey, AttachVideoSource> _sources = {};
+  // The video on the page, and those that left it and are not closed yet.
+  PickerVideoDesk? _desk;
+  final Set<PickerVideoDesk> _leaving = {};
+  int _unfinished = 0;
   Completer<bool>? _settling;
   bool _isDisposed = false;
 
   /// Whether an edit is open, or accepted and not yet a file.
-  bool get isBusy => switch (picker.state.value) {
-    PickerEditState$Idle() => false,
-    _ => !_isDisposed,
+  bool get isBusy => !_isDisposed && (!_isIdle || _isUnsaved);
+
+  bool get _isIdle => switch (picker.state.value) {
+    PickerEditState$Idle() => true,
+    _ => false,
   };
+
+  bool get _isUnsaved =>
+      (picker.desk.value?.isUnsaved ?? false) || _leaving.isNotEmpty;
+
+  // Within the change of the page, before the last video is let go.
+  void _onDesk() {
+    final last = _desk;
+    _desk = picker.desk.value;
+    if (last == null || !last.isOpen || !_leaving.add(last)) return;
+    final session = last.session!;
+    final wanted = last.isUnsaved ? session.recipe.value : null;
+    final step = session.video!.chosenStep;
+    unawaited(
+      last.closed.then((_) {
+        _leaving.remove(last);
+        // Dropped with its item, there is nothing to miss.
+        if (_isDisposed || wanted == null || !_items.containsKey(last.key)) {
+          return;
+        }
+        // Whatever it was, the last of it is on the item or is lost.
+        final result = picker.results.value[last.key];
+        final isKept = result == null
+            ? wanted.isEmpty && step == null
+            : result.recipe == wanted &&
+                  (step == null || result.settings.videoStep == step);
+        if (isKept) return;
+        _unfinished++;
+        onUnfinished?.call();
+      }),
+    );
+  }
 
   /// Completes once nothing is under way, at once when nothing is: true when
   /// every accepted edit is on its item, false when the last one could not be
@@ -133,6 +204,31 @@ final class AttachEditor {
     if (!isBusy) return Future.value(true);
     if (_settling case final settling?) return settling.future;
     final settling = _settling = Completer<bool>();
+    unawaited(
+      _settle().then((finished) {
+        _settling = null;
+        if (!settling.isCompleted) settling.complete(finished);
+      }),
+    );
+    return settling.future;
+  }
+
+  Future<bool> _settle() async {
+    final unfinished = _unfinished;
+    if (!await _idle()) return false;
+    await Future.wait([
+      picker.settled,
+      for (final desk in _leaving) desk.closed,
+    ]);
+    // A video still unsaved could not be: the user was told.
+    return !_isDisposed &&
+        _unfinished == unfinished &&
+        !(picker.desk.value?.isUnsaved ?? false);
+  }
+
+  Future<bool> _idle() {
+    if (_isIdle) return Future.value(true);
+    final idle = Completer<bool>();
     void look() {
       final done = switch (picker.state.value) {
         PickerEditState$Idle() =>
@@ -140,14 +236,13 @@ final class AttachEditor {
         PickerEditState$Open(endsItself: false) => false,
         _ => null,
       };
-      if (done == null || settling.isCompleted) return;
+      if (done == null || idle.isCompleted) return;
       picker.state.removeListener(look);
-      _settling = null;
-      settling.complete(done);
+      idle.complete(done);
     }
 
     picker.state.addListener(look);
-    return settling.future;
+    return idle.future;
   }
 
   /// The key the editor knows [item] by: the library's or the capture's own,
@@ -170,7 +265,14 @@ final class AttachEditor {
   // library asset has.
   static LibraryAsset _assetOf(AttachItem item) => LibraryAsset(
     id: LibraryAssetId(item.id.value),
-    kind: LibraryAssetKind.photo,
+    kind: item.kind == AttachKind.video
+        ? LibraryAssetKind.video
+        : LibraryAssetKind.photo,
+    dimensions: switch (item.facts.dimensions) {
+      final size? => MediaDimensions(size.width, size.height),
+      null => null,
+    },
+    duration: item.facts.duration,
     name: item.facts.name,
     mimeType: item.facts.mimeType,
     byteSize: item.facts.byteSize,
@@ -186,9 +288,13 @@ final class AttachEditor {
   };
 
   /// Whether [open] can edit [item]: a photo on this device that was picked
-  /// as a file.
+  /// as a file, or a video where the host edits those.
   bool canOpen(AttachItem item) =>
-      item.kind == AttachKind.photo &&
+      switch (item.kind) {
+        AttachKind.photo => true,
+        AttachKind.video => video?.files != null,
+        _ => false,
+      } &&
       switch (item.source) {
         AttachSource$File() => true,
         _ => false,
@@ -196,7 +302,7 @@ final class AttachEditor {
 
   /// Edits [item] in a route over [context], for a surface without the
   /// picker's viewer (the confirm box). Nothing happens while an edit is
-  /// open. False when the photo is not there any more, which the caller tells
+  /// open. False when the item is not there any more, which the caller tells
   /// the user on its surface; one that cannot be read the editor tells
   /// itself.
   Future<bool> open(BuildContext context, AttachItem item) async {
@@ -214,10 +320,61 @@ final class AttachEditor {
   void dropKey(MediaKey key) {
     if (_isDisposed) return;
     picker.drop(key);
-    _items.remove(key);
+    // A video on the page stays there, as it was picked.
+    if (picker.desk.value?.key != key) _items.remove(key);
   }
 
   Future<PickerEditSource> _originalOf(
+    LibraryAsset asset,
+    CancellationToken cancellation,
+  ) async {
+    final original = await _lease(asset, cancellation);
+    return PickerEditSource(
+      EditSource.file(original.path),
+      onRelease: original.release,
+    );
+  }
+
+  Future<PickerEditVideo> _videoOf(
+    LibraryAsset asset,
+    CancellationToken cancellation, {
+    required bool effects,
+  }) async {
+    final AttachVideoEditing(:players, :probe, :files) = video!;
+    final key = PickerCaptureKeys.keyOf(asset);
+    final original = await _lease(asset, cancellation);
+    VoidCallback? unlend;
+    try {
+      final read = await probe(original.path);
+      final bytes = asset.byteSize ?? await File(original.path).length();
+      if (_items[key]?.source case AttachSource$File(:final path)) {
+        unlend = files?.lend(key, path);
+      }
+      final surface = PlayerVideoSurface(
+        pool: players,
+        key: key,
+        effects: effects,
+      );
+      _sources[key] = (video: read, byteSize: bytes);
+      return PickerEditVideo(
+        surface: surface,
+        source: read,
+        sourceBytes: bytes,
+        onRelease: () {
+          surface.release();
+          unlend?.call();
+          original.release();
+        },
+      );
+    } on Object {
+      unlend?.call();
+      original.release();
+      rethrow;
+    }
+  }
+
+  // The untouched original of [asset], held until its release.
+  Future<({String path, VoidCallback release})> _lease(
     LibraryAsset asset,
     CancellationToken cancellation,
   ) async {
@@ -226,21 +383,22 @@ final class AttachEditor {
     switch (item.source) {
       case AttachSource$File(:final path):
         if (!File(path).existsSync()) throw StateError('The file is gone.');
-        return PickerEditSource(EditSource.file(path));
+        return (path: path, release: () {});
       case AttachSource$Captured():
         final file = switch (key) {
           final MediaKey$Local key => await capturedFile?.call(key),
           _ => null,
         };
         if (file == null) throw StateError('The capture is gone.');
-        return PickerEditSource(
-          EditSource.file(file.path),
-          onRelease: () => unawaited(file.release()),
-        );
+        return (path: file.path, release: () => unawaited(file.release()));
       case AttachSource$Library():
         final library = this.library;
         if (library == null) throw StateError('There is no library.');
-        return PickerEditSource.ofLibrary(library, asset, cancellation);
+        final lease = await library.original(
+          asset.id,
+          cancellation: cancellation,
+        );
+        return (path: lease.path, release: () => unawaited(lease.release()));
       case AttachSource$Blob() || AttachSource$Pasted():
         throw UnsupportedError('This source is not read here.');
     }
@@ -250,7 +408,10 @@ final class AttachEditor {
     if (result == null) {
       _results.remove(key);
     } else {
-      _results[key] = AttachEditResults.itemResultOf(result);
+      _results[key] = AttachEditResults.itemResultOf(
+        result,
+        source: _sources[key],
+      );
     }
     final item = _items[key];
     if (item == null) return;
@@ -262,9 +423,12 @@ final class AttachEditor {
             result == null ? selected.withoutEdits() : edited(selected),
       );
     } else if (result != null) {
-      // An edited photo is one the user means to send.
+      // An edited item is one the user means to send.
       final joining = edited(item.withoutEdits());
-      if (selection.toggle(joining) case AttachToggle$Refused(:final reason)) {
+      if (selection.toggle(joining) case AttachToggle$Refused(:final reason)
+          when reason != AttachRefusal.fileTooLarge ||
+              !_sources.containsKey(key)) {
+        // A video's own controls say that it is too large, at each change.
         onRefused?.call(joining, reason);
       }
     }

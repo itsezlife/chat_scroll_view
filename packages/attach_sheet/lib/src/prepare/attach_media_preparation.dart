@@ -1,9 +1,8 @@
 import 'dart:async';
 import 'dart:collection';
-import 'dart:io';
 
 import 'package:attach_sheet/src/prepare/attach_preparation.dart';
-import 'package:flutter/foundation.dart';
+import 'package:attach_sheet/src/prepare/preparation_run.dart';
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_core/mpx_core.dart';
 
@@ -23,7 +22,10 @@ import 'package:mpx_core/mpx_core.dart';
 /// things it makes later (a device library made on first use, a folder
 /// read asynchronously); null refuses every item. Items run at most its
 /// [AttachPreparation.concurrency] at a time, in the order they were
-/// asked for, so the oldest message's items are read first. A library
+/// asked for, so the oldest message's items are read first; edited videos wait
+/// for each other instead, one at a time, so a long one holds nothing else up.
+/// The progress is the item's own, and a cancel stops the work, deletes what
+/// it wrote and gives the source back. A library
 /// source that cannot be read fails its item by why
 /// ([AttachPreparation.prepareSource]): `sourceLost`, `network` or
 /// `unavailable`; one read but not preparable, by the preparer's code
@@ -36,95 +38,60 @@ final class AttachMediaPreparation implements MediaPreparation {
   final FutureOr<AttachPreparation?> Function() preparation;
 
   Future<AttachPreparation?>? _$resolved;
-  int _$running = 0;
-  final Queue<Completer<void>> _$waiting = Queue();
+  final _Turns _$turns = _Turns();
+  final _Turns _$editedVideos = _Turns();
 
   @override
-  PreparationHandle prepare(PreparationInput input, PreparationIntent intent) {
-    final handle = _Handle();
-    unawaited(_run(handle, input, intent));
-    return handle;
-  }
+  PreparationHandle prepare(PreparationInput input, PreparationIntent intent) =>
+      PreparationRun((run) => _run(run, input, intent));
 
-  Future<void> _run(
-    _Handle handle,
+  Future<PreparedMedia> _run(
+    PreparationRun run,
     PreparationInput input,
     PreparationIntent intent,
   ) async {
     final preparation = await (_$resolved ??= Future.sync(this.preparation));
-    if (preparation == null) {
-      handle.fail(const PreparationFailed('unavailable'));
-      return;
-    }
-    if (_$running >= preparation.concurrency) {
-      final turn = Completer<void>();
-      _$waiting.add(turn);
-      await turn.future;
-    }
-    _$running++;
+    if (preparation == null) throw const PreparationFailed('unavailable');
+    final (turns, most) = input.edits == null
+        ? (_$turns, preparation.concurrency)
+        : (_$editedVideos, 1);
+    await turns.take(most);
     try {
-      if (handle.settled) return;
-      final PreparedMedia media;
-      try {
-        media = await preparation.prepareSource(input, intent);
-      } on PreparationFailed catch (error) {
-        handle.fail(error);
-        return;
-      } on CaptureCancelled {
-        handle.fail(const PreparationCancelled());
-        return;
-      } on CaptureException catch (error) {
-        handle.fail(PreparationFailed(error.failureCode, cause: error));
-        return;
-      } on Object catch (error) {
-        handle.fail(PreparationFailed('failed', cause: error));
-        return;
-      }
-      await handle.complete(media);
+      return await run.follow(() => preparation.startSource(input, intent));
+    } on PreparationException {
+      rethrow;
+    } on CaptureCancelled {
+      throw const PreparationCancelled();
+    } on CaptureException catch (error) {
+      throw PreparationFailed(error.failureCode, cause: error);
+    } on Object catch (error) {
+      throw PreparationFailed('failed', cause: error);
     } finally {
-      _$running--;
-      if (_$waiting.isNotEmpty) _$waiting.removeFirst().complete();
+      turns.pass();
     }
   }
 }
 
-final class _Handle implements PreparationHandle {
-  _Handle() {
-    _result.future.ignore();
-  }
+// Who runs now, and who waits in the order they came.
+final class _Turns {
+  int _running = 0;
+  final Queue<Completer<void>> _waiting = Queue();
 
-  final ValueNotifier<double> _progress = ValueNotifier(0);
-  final Completer<PreparedMedia> _result = Completer();
-
-  bool get settled => _result.isCompleted;
-
-  @override
-  ValueListenable<double> get progress => _progress;
-
-  @override
-  Future<PreparedMedia> get result => _result.future;
-
-  void fail(PreparationException error) {
-    if (!settled) _result.completeError(error);
-  }
-
-  // A result that comes after a cancel is not the caller's: what it wrote
-  // is deleted, as a cancel promises.
-  Future<void> complete(PreparedMedia media) async {
-    if (settled) {
-      if (!media.isOriginal && !kIsWeb) {
-        try {
-          await File(media.path).delete();
-        } on FileSystemException {
-          // Already gone.
-        }
-      }
-      return;
+  Future<void> take(int most) async {
+    if (_running >= most) {
+      final turn = Completer<void>();
+      _waiting.add(turn);
+      // The turn of the one that passes it on.
+      return turn.future;
     }
-    _progress.value = 1;
-    _result.complete(media);
+    _running++;
   }
 
-  @override
-  Future<void> cancel() async => fail(const PreparationCancelled());
+  void pass() {
+    if (_waiting.isEmpty) {
+      _running--;
+    } else {
+      _waiting.removeFirst().complete();
+    }
+  }
 }
