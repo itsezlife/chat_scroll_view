@@ -10,6 +10,8 @@ package is pre-1.0.
 
 - `ConfirmBoxController.addFiles` takes the first file where the limits allow
   one item, and takes a picture as a file where they allow no media.
+- `ConfirmBox.show(onGone:)` tells when the box is off the screen: dispose its
+  controller there. Disposed with the outcome, it could be drawn once more.
 
 ### Added (video editor)
 

@@ -1,0 +1,818 @@
+import 'dart:async';
+
+import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/attach_sheet.dart';
+import 'package:bulletins/bulletins.dart' show BulletinSurfaces;
+import 'package:chat_capabilities/chat_capabilities.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart' show ChatDataSource;
+import 'package:chat_scroll_view_example/src/app/demo_editor_skin.dart';
+import 'package:chat_scroll_view_example/src/common/environment_specific/local_file.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_capabilities_host.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/chat_edit_strings.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/sent_media_skin.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
+import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
+import 'package:content_assets/content_assets.dart' show ContentKeyMedia;
+import 'package:content_model/content_model.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:mpx_core/mpx_core.dart' show PreparedMedia, TrackedTransfers;
+import 'package:mpx_library/mpx_library.dart' show IntakeFile, IntakeSource;
+import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
+
+/// What the bar of an edit offers beside the text now.
+@immutable
+final class ChatMediaEditOffer {
+  /// An offer; the default is a text no media may join.
+  const ChatMediaEditOffer({
+    this.holds,
+    this.replaces = false,
+    this.edits = false,
+    this.timeLeft,
+  });
+
+  /// The kind of the media under the edit; null for a text.
+  final MediaKind? holds;
+
+  /// Whether a file may take its place, or join the text.
+  final bool replaces;
+
+  /// Whether the media opens in the editor.
+  final bool edits;
+
+  /// How long the edit can still be saved, where that is shown.
+  final Duration? timeLeft;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ChatMediaEditOffer &&
+      other.holds == holds &&
+      other.replaces == replaces &&
+      other.edits == edits &&
+      other.timeLeft == timeLeft;
+
+  @override
+  int get hashCode => Object.hash(holds, replaces, edits, timeLeft);
+
+  @override
+  String toString() =>
+      'ChatMediaEditOffer(holds: $holds, replaces: $replaces, edits: $edits, '
+      'timeLeft: $timeLeft)';
+}
+
+/// The **media** half of an edit: which of a sent message's media may change
+/// now, the ways to change it, and the change itself.
+///
+/// The text half is the input set's ([ChatInputSet.beginEdit]); the two end
+/// together, as one edit. Everything here asks the chat's [MessageEditPolicy]
+/// twice: as an entry shows ([offer], [offersViewerEdit]) and at Done, since a
+/// right, the window or the message may go while a picker or the editor is up.
+/// What is denied is not offered; what the user tried all the same (a file
+/// pasted or dropped, a Done too late) is told with its reason on the surface
+/// they see.
+///
+/// One change at a time: while a picker or the editor is opening or up, every
+/// other entry does nothing.
+///
+/// The message's file is held from the entry on: the outbox deletes no
+/// replaced file while the editor is up, and a file a publish job still reads
+/// is let go once that job has ended.
+final class ChatMediaEdit {
+  /// The media edits of one chat. [outbox] and [transfers] may come later than
+  /// the chat's first frame, so they are asked for.
+  ChatMediaEdit({
+    required this.input,
+    required this.attach,
+    required this.rights,
+    required this.policy,
+    required this.outbox,
+    required this.factsOf,
+    required this.transfers,
+    required this.bulletins,
+    this.strings = ChatEditStrings.demo,
+    this.now = DateTime.now,
+  }) {
+    input.editing.addListener(_refresh);
+    rights.capabilities.addListener(_refresh);
+  }
+
+  /// The chat's input set, whose edit this belongs to.
+  final ChatInputSet input;
+
+  /// The chat's attach host: the pickers and the editor.
+  final ChatAttach attach;
+
+  /// The chat's rights, and how a denial is told.
+  final ChatCapabilitiesHost rights;
+
+  /// The platform's rules.
+  final MessageEditPolicy policy;
+
+  /// The chat's outbox, or null for a chat without one, which takes no media.
+  final DemoOutboxChat? Function() outbox;
+
+  /// What the policy needs to know of a message, for one of its items.
+  final EditableMessage Function(UserChatMessage message, MediaItem? item)
+  factsOf;
+
+  /// Where a content's file is on the device; null without an engine.
+  final TrackedTransfers? Function() transfers;
+
+  /// The app's surfaces: what is told here shows on the topmost.
+  final BulletinSurfaces bulletins;
+
+  /// The words.
+  final ChatEditStrings strings;
+
+  /// The clock of the window.
+  final DateTime Function() now;
+
+  final ValueNotifier<ChatMediaEditOffer?> _offer = ValueNotifier(null);
+  final IntakeItems _items = IntakeItems();
+  ChatDataSource? _messages;
+  Timer? _timer;
+  bool _isBusy = false;
+  bool _isDisposed = false;
+
+  /// What the bar offers; null while no message is edited.
+  ValueListenable<ChatMediaEditOffer?> get offer => _offer;
+
+  /// Whether a picker or the editor of an edit is opening or up.
+  bool get isBusy => _isBusy;
+
+  /// Follows the messages of [source], which the edits are of.
+  void bindMessages(ChatDataSource source) {
+    if (_isDisposed || identical(source, _messages)) return;
+    _messages?.removeMutationListener(_onMutation);
+    _messages = source..addMutationListener(_onMutation);
+    _refresh();
+  }
+
+  void _onMutation(Object _) => _refresh();
+
+  // --- What may change ------------------------------------------------------
+
+  UserChatMessage? _messageOf(int id) => switch (_messages?.getMessage(id)) {
+    final UserChatMessage message => message,
+    _ => null,
+  };
+
+  static MediaItem? _itemIn(UserChatMessage message, MediaItemId? id) =>
+      switch (id) {
+        null => message.media.firstOrNull,
+        final id => message.media.where((item) => item.id == id).firstOrNull,
+      };
+
+  // The message being edited and the item the edit is of.
+  _Subject? get _subject {
+    final target = input.editing.value;
+    if (target == null) return null;
+    final message = _messageOf(target.id);
+    if (message == null) return null;
+    final item = _itemIn(message, target.item) ?? message.media.firstOrNull;
+    return _Subject(message, item);
+  }
+
+  bool get _takesMedia => outbox()?.takesMedia ?? false;
+
+  DenialReason? _replacementReason(
+    _Subject subject,
+    MediaKind kind, {
+    EditMoment moment = EditMoment.open,
+  }) {
+    if (!_takesMedia) {
+      return const DenialReason.notEditable(EditObstacle.contentFixed);
+    }
+    return policy
+        .replacement(
+          rights.value,
+          factsOf(subject.message, subject.item),
+          kind: kind,
+          now: now(),
+          moment: moment,
+        )
+        .reason;
+  }
+
+  Capability _mediaEdit(
+    _Subject subject, {
+    required bool isDownloaded,
+    EditorEntry entry = EditorEntry.bar,
+  }) => _takesMedia && attach.canEditSent && subject.item != null
+      ? policy.mediaEdit(
+          rights.value,
+          factsOf(subject.message, subject.item),
+          isDownloaded: isDownloaded,
+          now: now(),
+          entry: entry,
+        )
+      : const Capability.denied(
+          DenialReason.notEditable(EditObstacle.contentFixed),
+        );
+
+  void _refresh() {
+    if (_isDisposed) return;
+    _timer?.cancel();
+    _timer = null;
+    final subject = _subject;
+    if (subject == null) {
+      _offer.value = null;
+      return;
+    }
+    final facts = factsOf(subject.message, subject.item);
+    _offer.value = ChatMediaEditOffer(
+      holds: subject.item == null ? null : facts.content.kind,
+      replaces: MediaKind.values.any(
+        (kind) => _replacementReason(subject, kind) == null,
+      ),
+      // One not on the device is offered; the press tells that it is not.
+      edits: _mediaEdit(subject, isDownloaded: true).isAllowed,
+      timeLeft: _timeLeft(facts),
+    );
+  }
+
+  // The time shown, and the next look at it.
+  Duration? _timeLeft(EditableMessage facts) {
+    final left = policy.timeToSave(rights.value, facts, now: now());
+    if (left == null || left <= Duration.zero) return null;
+    final shownFrom = policy.countdownFrom;
+    final isShown = shownFrom != null && left <= shownFrom;
+    // While it is not shown the offers still end with the window, the grace
+    // before the end.
+    final window = left - (policy.saveGrace ?? Duration.zero);
+    final waits = [
+      if (isShown) const Duration(seconds: 1),
+      if (shownFrom != null && left > shownFrom) left - shownFrom,
+      if (window > Duration.zero) window,
+    ];
+    if (waits.isNotEmpty) {
+      final next = waits.reduce((a, b) => a < b ? a : b);
+      _timer = Timer(next + const Duration(milliseconds: 1), _refresh);
+    }
+    return isShown ? left : null;
+  }
+
+  /// Whether the viewer offers to edit [item] of the message [id].
+  bool offersViewerEdit(int id, MediaItem item) => switch (_messageOf(id)) {
+    final message? => _mediaEdit(
+      _Subject(message, item),
+      isDownloaded: true,
+      entry: EditorEntry.viewer,
+    ).isAllowed,
+    null => false,
+  };
+
+  /// Whether the text of the message [id] may be saved now; tells why not.
+  bool maySaveText(int id) {
+    final message = _messageOf(id);
+    // The edit of a message that is gone ends with it.
+    if (message == null) return true;
+    final reason = policy
+        .textEdit(
+          rights.value,
+          factsOf(message, null),
+          now: now(),
+          moment: EditMoment.save,
+        )
+        .reason;
+    if (reason == null) return true;
+    _deny(CapabilityAction.editText, reason, CapabilityConsumer.composer);
+    return false;
+  }
+
+  // --- The ways to change it ------------------------------------------------
+
+  /// Opens the platform's picker for what takes the place of the media under
+  /// the edit, or joins its text.
+  Future<void> replace(BuildContext context) => _once(() async {
+    final subject = _subject;
+    if (subject == null || !(_offer.value?.replaces ?? false)) return;
+    await attach.open(context, replacing: _replacementOf(subject));
+  });
+
+  /// Takes a file pasted or dropped while a message is edited: true when one
+  /// is, and the file was taken or its refusal told. The first of [files]
+  /// goes on as a pick does, in the confirm box, [asFile] as a file.
+  Future<bool> take(
+    BuildContext context,
+    List<IntakeFile> files, {
+    bool? asFile,
+  }) async {
+    if (input.editing.value == null) return false;
+    await _once(() async {
+      final subject = _subject;
+      if (subject == null || files.isEmpty) return;
+      final takesMedia = !(asFile ?? false) && _offersMedia(subject);
+      final kind = _items
+          .itemOf(files.first, asMedia: takesMedia)
+          .effectiveKind
+          .mediaKind;
+      if (_replacementReason(subject, kind) case final reason?) {
+        return _deny(
+          _actionOf(reason, kind),
+          reason,
+          CapabilityConsumer.composer,
+        );
+      }
+      await attach.openBox(
+        context,
+        [files.first],
+        asFiles: asFile,
+        replacing: _replacementOf(subject),
+      );
+    });
+    return true;
+  }
+
+  /// [media] pasted while a message is edited; see [take].
+  Future<bool> takePasted(BuildContext context, List<PastedMedia> media) async {
+    if (input.editing.value == null || media.isEmpty) return false;
+    final file = await _fileOf(media.first);
+    if (file == null) {
+      _tell(strings.notReplaced);
+      return true;
+    }
+    if (!context.mounted) return true;
+    return take(context, [file]);
+  }
+
+  /// Opens the media under the edit in the editor. Done puts the result in
+  /// its place with the field's text; nothing changed makes no edit and
+  /// leaves the bar as it is.
+  Future<void> edit(BuildContext context) => _once(() async {
+    final subject = _subject;
+    if (subject == null || !(_offer.value?.edits ?? false)) return;
+    final caption = input.composer.sendableText;
+    final over = caption.plain.runes.length - rights.value.limits.captionLength;
+    if (over > 0) return _tell(strings.captionTooLong(over));
+    await _edit(
+      context,
+      subject,
+      caption: caption,
+      consumer: CapabilityConsumer.composer,
+    );
+  });
+
+  /// Opens [item] of the message [id] in the editor over the viewer; [close]
+  /// closes the viewer once the item is another one, or was sent as new.
+  Future<void> editFromViewer(
+    BuildContext context,
+    int id,
+    MediaItem item, {
+    required Future<void> Function() close,
+  }) => _once(() async {
+    final message = _messageOf(id);
+    if (message == null || !offersViewerEdit(id, item)) return;
+    final isMade = await _edit(
+      context,
+      _Subject(message, item),
+      consumer: CapabilityConsumer.viewer,
+      entry: EditorEntry.viewer,
+    );
+    if (isMade) await close();
+  });
+
+  Future<void> _once(Future<void> Function() change) async {
+    if (_isBusy || _isDisposed) return;
+    _isBusy = true;
+    try {
+      await change();
+    } finally {
+      _isBusy = false;
+    }
+  }
+
+  // --- The picker -----------------------------------------------------------
+
+  // Whether the message's place in the chat takes photos and videos at all; a
+  // kind the chat bans is still one it takes.
+  bool _offersMedia(_Subject subject) => _hasPlaceFor(subject, const [
+    MediaKind.photo,
+    MediaKind.video,
+    MediaKind.animation,
+  ]);
+
+  bool _hasPlaceFor(_Subject subject, List<MediaKind> kinds) => kinds.any(
+    (kind) => _replacementReason(subject, kind) is! DenialReason$NotEditable,
+  );
+
+  AttachReplacement _replacementOf(_Subject subject) {
+    final id = subject.message.id;
+    ChatCapabilities narrowed(ChatCapabilities chat) {
+      final current = _again(subject) ?? subject;
+      final denials = <MediaKind, DenialReason>{
+        for (final kind in MediaKind.values)
+          kind: ?_replacementReason(current, kind),
+      };
+      return chat.copyWith(
+        // An edit is no send: no slow mode, and the write access is the edit
+        // policy's to ask.
+        writeAccess: const WriteAccess.canWrite(),
+        slowMode: SlowMode.none,
+        sending: chat.sending.copyWith(
+          media: SendableMedia(
+            allowed: MediaKindSet.of([
+              for (final kind in MediaKind.values)
+                if (!denials.containsKey(kind)) kind,
+            ]),
+            denials: denials,
+          ),
+        ),
+      );
+    }
+
+    return AttachReplacement(
+      capabilities: AttachCapabilities(
+        capabilities: rights.capabilities.select(narrowed),
+        chatId: rights.chatId,
+        feedback: rights.feedback,
+      ),
+      limits: AttachLimits(
+        singleSelect: true,
+        timerAllowed: false,
+        scheduleAllowed: false,
+        groupingAllowed: false,
+        spoilerAllowed: false,
+        sendAsFileAllowed: _replacementReason(subject, MediaKind.file) == null,
+      ),
+      offersMedia: _offersMedia(subject),
+      offersFiles: _hasPlaceFor(subject, const [
+        MediaKind.file,
+        MediaKind.audio,
+      ]),
+      caption: input.composer.richText,
+      onCancelled: (caption) => input.returnEditText(id, caption),
+      commit: (send, {prepared, source}) {
+        final caption = send.caption ?? RichText.empty;
+        final isMade = _commit(
+          subject,
+          send.item,
+          form: send.form,
+          caption: caption,
+          prepared: prepared,
+          source: source,
+          consumer: CapabilityConsumer.picker,
+        );
+        if (!isMade) input.returnEditText(id, caption);
+      },
+    );
+  }
+
+  // --- The editor -----------------------------------------------------------
+
+  // Whether the item was replaced or sent as new.
+  Future<bool> _edit(
+    BuildContext context,
+    _Subject subject, {
+    required CapabilityConsumer consumer,
+    RichText? caption,
+    EditorEntry entry = EditorEntry.bar,
+  }) async {
+    final media = subject.item!;
+    final kind = factsOf(subject.message, media).content.kind!;
+    final chat = outbox()!;
+    // Before the lease: an edit applied while it is asked for would take the
+    // file.
+    final letFilesGo = chat.holdFiles();
+    _HeldFile? file;
+    var isMade = false;
+    try {
+      file = await _fileHeldOf(media);
+      if (!context.mounted) return false;
+      final allowed = _mediaEdit(
+        subject,
+        isDownloaded: file != null,
+        entry: entry,
+      );
+      final reason =
+          allowed.reason ??
+          (file == null
+              ? const DenialReason.notEditable(EditObstacle.notDownloaded)
+              : null);
+      if (reason != null) {
+        if (file == null) {
+          transfers()?.download(media.descriptor.key.mediaKey);
+        }
+        _deny(_actionOf(reason, kind), reason, consumer);
+        return false;
+      }
+      final item = await _attachItemOf(media, kind, file!);
+      if (!context.mounted) return false;
+      final finish = SentMediaFinish(
+        offersNew: () => _newDenial(kind) is! _NeverNew,
+        denyNew: () => switch (_newDenial(kind)) {
+          null => null,
+          final denial => _denyInEditor(denial, consumer),
+        },
+      );
+      await attach.editSent(
+        context,
+        item: item,
+        limits: AttachLimits(fileSizeLimit: rights.value.limits.fileSize),
+        skin: SentMediaSkin(
+          DemoEditorSkin.russian,
+          finish: finish,
+          label: strings.sendAsNew,
+        ),
+        onDone: (result) async {
+          if (finish.asNew) {
+            isMade = await _sendNew(
+              subject,
+              result,
+              caption: caption,
+              consumer: consumer,
+            );
+          } else if (result.edits != null) {
+            isMade = _commit(
+              subject,
+              result,
+              caption: caption,
+              source: await attach.sourceOf(result),
+              consumer: consumer,
+            );
+          }
+        },
+      );
+      return isMade;
+    } finally {
+      letFilesGo();
+      if (file?.release case final release?) {
+        isMade
+            ? chat.releaseWhenSettled(release, edited: subject.message.id)
+            : release();
+      }
+    }
+  }
+
+  Future<bool> _sendNew(
+    _Subject subject,
+    AttachItem item, {
+    required CapabilityConsumer consumer,
+    RichText? caption,
+  }) async {
+    // Asked again: the button's answer is as old as the file took to write.
+    if (_newDenial(item.effectiveKind.mediaKind) case final denial?) {
+      rights.feedback.onDenied(
+        denial.action,
+        denial.reason,
+        consumer: consumer,
+        correlation: _correlation,
+      );
+      return false;
+    }
+    final isSent = await attach.sendNew(
+      item,
+      caption ?? ChatBodyMarkdown.decodeForEdit(subject.message.content),
+    );
+    if (isSent && caption != null) input.endEdit(subject.message.id);
+    return isSent;
+  }
+
+  // Why a new message of [kind] may not be sent now: a send, so the rights to
+  // send and slow mode are asked, not the edit policy.
+  _NewDenial? _newDenial(MediaKind kind) {
+    final chat = rights.value;
+    if (!chat.writeAccess.canWrite) {
+      return _NeverNew(
+        CapabilityAction.sendNow,
+        DenialReason.noWriteAccess(chat.writeAccess),
+      );
+    }
+    if (chat.sending.media.reasonFor(kind) case final reason?) {
+      return _NeverNew(CapabilityAction.forMediaKind(kind), reason);
+    }
+    return switch (chat.slowMode) {
+      final SlowMode$Active slow when !slow.canSendAt(now()) => _NewDenial(
+        CapabilityAction.sendNow,
+        slow.remainingAt(now()) > Duration.zero
+            ? DenialReason.restricted(until: slow.nextSendAt)
+            : const DenialReason.sendPending(),
+      ),
+      _ => null,
+    };
+  }
+
+  // Reported as every try is, and told by the editor itself.
+  String _denyInEditor(_NewDenial denial, CapabilityConsumer consumer) {
+    rights.panelFeedback.onDenied(
+      denial.action,
+      denial.reason,
+      consumer: consumer,
+      correlation: _correlation,
+    );
+    return rights.denialText(denial.action, denial.reason);
+  }
+
+  // --- Done -----------------------------------------------------------------
+
+  // [subject] as it is now, or null when the message or its item is gone.
+  _Subject? _again(_Subject subject) {
+    final message = _messageOf(subject.message.id);
+    if (message == null) return null;
+    final item = subject.item;
+    if (item == null) {
+      return message.media.length > 1
+          ? null
+          : _Subject(message, message.media.firstOrNull);
+    }
+    return switch (_itemIn(message, item.id)) {
+      final item? => _Subject(message, item),
+      null => null,
+    };
+  }
+
+  // Makes the edit: [item] in the subject's place with [caption] as the text
+  // (null keeps the message's own). False when it was not made, and told why.
+  bool _commit(
+    _Subject subject,
+    AttachItem item, {
+    required CapabilityConsumer consumer,
+    SendForm form = SendForm.media,
+    RichText? caption,
+    PreparedMedia? prepared,
+    PublishSource? source,
+  }) {
+    if (_isDisposed) return false;
+    final current = _again(subject);
+    if (current == null) {
+      _tell(strings.messageGone);
+      return false;
+    }
+    final kind = switch (form) {
+      SendForm.media => item.effectiveKind.mediaKind,
+      SendForm.file => MediaKind.file,
+      SendForm.audio => MediaKind.audio,
+    };
+    if (_replacementReason(current, kind, moment: EditMoment.save)
+        case final reason?) {
+      _deny(_actionOf(reason, kind), reason, consumer);
+      return false;
+    }
+    final id = current.message.id;
+    final outcome = outbox()?.replaceMedia(
+      id,
+      item,
+      replacing: current.item?.id,
+      body: caption == null ? null : ChatBodyMarkdown.send(caption),
+      prepared: prepared,
+      source: source,
+      form: form,
+    );
+    if (outcome == null) {
+      _tell(strings.notReplaced);
+      return false;
+    }
+    if (caption != null) input.endEdit(id);
+    return true;
+  }
+
+  // --- Files ----------------------------------------------------------------
+
+  // The file of [media] on this device, held; null when it is not here.
+  Future<_HeldFile?> _fileHeldOf(MediaItem media) async {
+    final key = media.descriptor.key.mediaKey;
+    final transfers = this.transfers();
+    if (transfers == null) return null;
+    if (await transfers.leaseFile(key) case final lease?) {
+      return (path: lease.path, release: () => unawaited(lease.release()));
+    }
+    final bytes = await transfers.readBytes(key);
+    if (bytes == null) return null;
+    final path = await _written(bytes, _nameOf(media));
+    return path == null ? null : (path: path, release: () => _delete(path));
+  }
+
+  static void _delete(String path) => unawaited($deleteLocalFile(path));
+
+  // Bytes without a file of their own, in the attach folder: a cache, whose
+  // files the system may take once nothing reads them.
+  static Future<String?> _written(Uint8List bytes, String name) async {
+    final folder = await ChatAttach.workDirectory();
+    if (folder.isEmpty) return null;
+    final stamp = DateTime.now().microsecondsSinceEpoch;
+    final path = '$folder/edit-$stamp-${name.split(RegExp(r'[/\\]')).last}';
+    await $writeLocalFile(path, bytes);
+    return path;
+  }
+
+  static String _nameOf(MediaItem media) =>
+      media.descriptor.fileName ??
+      switch (media.kind) {
+        MediaItemKind.photo => 'photo.jpg',
+        MediaItemKind.video || MediaItemKind.animation => 'video.mp4',
+        _ => 'file',
+      };
+
+  static Future<AttachItem> _attachItemOf(
+    MediaItem media,
+    MediaKind kind,
+    _HeldFile file,
+  ) async {
+    final descriptor = media.descriptor;
+    return AttachItem(
+      id: AttachItemId('sent:${media.id}'),
+      kind: kind.attachKind!,
+      source: AttachSource.file(file.path),
+      facts: AttachFacts(
+        name: _nameOf(media),
+        mimeType: descriptor.mimeType,
+        duration: descriptor.duration,
+        dimensions: switch (descriptor.size) {
+          final size? => AttachDimensions(
+            size.width.round(),
+            size.height.round(),
+          ),
+          null => null,
+        },
+      ),
+    );
+  }
+
+  static Future<IntakeFile?> _fileOf(PastedMedia media) async {
+    switch (media) {
+      case PastedMedia$File(:final path, :final mimeType):
+        final name = path.split(RegExp(r'[/\\]')).last;
+        return IntakeFile(
+          source: IntakeSource.path(path),
+          name: name,
+          size: await $localFileSize(path),
+          mimeType: mimeType,
+        );
+      case PastedMedia$Bytes(:final bytes, :final mimeType):
+        final name =
+            media.name ?? 'pasted.${mimeType.split('/').last.split('+').first}';
+        final path = await _written(bytes, name);
+        return path == null
+            ? null
+            : IntakeFile(
+                source: IntakeSource.path(path),
+                name: name,
+                size: bytes.length,
+                mimeType: mimeType,
+              );
+    }
+  }
+
+  // --- Telling --------------------------------------------------------------
+
+  ChatCorrelation get _correlation => ChatCorrelation(chatId: rights.chatId);
+
+  // A right of the chat's is named by the kind it denies; the message's own
+  // limits by the edit.
+  static CapabilityAction _actionOf(DenialReason reason, MediaKind kind) =>
+      switch (reason) {
+        DenialReason$NotEditable() ||
+        DenialReason$NoWriteAccess() => CapabilityAction.editMedia,
+        _ => CapabilityAction.forMediaKind(kind),
+      };
+
+  void _deny(
+    CapabilityAction action,
+    DenialReason reason,
+    CapabilityConsumer consumer,
+  ) => rights.feedback.onDenied(
+    action,
+    reason,
+    consumer: consumer,
+    correlation: _correlation,
+  );
+
+  void _tell(String text) => bulletins.show(ChatBulletins.notice(text));
+
+  /// Stops following; what is up ends without a change.
+  void dispose() {
+    if (_isDisposed) return;
+    _isDisposed = true;
+    _timer?.cancel();
+    input.editing.removeListener(_refresh);
+    rights.capabilities.removeListener(_refresh);
+    _messages?.removeMutationListener(_onMutation);
+    _offer.dispose();
+  }
+}
+
+typedef _HeldFile = ({String path, VoidCallback release});
+
+// A message and the item of it an edit is of; none for a text.
+final class _Subject {
+  const _Subject(this.message, this.item);
+
+  final UserChatMessage message;
+  final MediaItem? item;
+}
+
+base class _NewDenial {
+  const _NewDenial(this.action, this.reason);
+
+  final CapabilityAction action;
+  final DenialReason reason;
+}
+
+// Not for now: the chat takes no such message from the user.
+final class _NeverNew extends _NewDenial {
+  const _NeverNew(super.action, super.reason);
+}

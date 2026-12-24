@@ -307,8 +307,11 @@ new text at once, marked edited, with the clock until the server applies
 it (about 0.7 s here; until the network comes back while the debug panel
 cuts it, after a restart too). The message menu then offers Cancel editing,
 which takes the text back; a refused edit takes it back and says so. A
-message not sent yet is not edited. The backend chat
-edits through its `edit_message` function (see `supabase/README.md`).
+message not sent yet is not edited. Its media is edited too (`ChatMediaEdit`):
+replaced from the edit strip, or by a file pasted or dropped meanwhile, or
+opened in the editor from the strip or the viewer, where "send as new" stands
+beside Done. The backend chat edits its text alone, through its `edit_message`
+function (see `supabase/README.md`).
 
 In a debug build, the chat's top chrome also opens the outbox debug panel. It
 reads `outbox.debugSnapshot(chatId)` and the transfer engine's snapshot every

@@ -231,6 +231,66 @@ void main() {
       );
     });
 
+    testWidgets('a controller disposed once the box is gone is drawn no more, '
+        'whatever rebuilds the box on its way out', (tester) async {
+      final box = ConfirmBoxController(
+        policy: const AttachSheetPolicy.desktop(),
+        selection: AttachSelection(
+          policy: const AttachPolicy.desktop(),
+          limits: const AttachLimits(),
+        ),
+        host: const AttachSheetHost(),
+        intake: FakeFileIntake(),
+      )..addFiles([_photo('a.jpg')]);
+      var gone = 0;
+      late BuildContext home;
+      final palette = ValueNotifier(const ChromePalette.light());
+      addTearDown(palette.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          builder: (context, child) => ValueListenableBuilder(
+            valueListenable: palette,
+            builder: (context, value, _) => ChromeThemeScope(
+              palette: value,
+              child: ChromeStringsScope(
+                strings: ChromeStringsPresets.english,
+                child: child!,
+              ),
+            ),
+          ),
+          home: Builder(
+            builder: (context) {
+              home = context;
+              return const SizedBox.expand();
+            },
+          ),
+        ),
+      );
+      AttachOutcome? outcome;
+      unawaited(
+        ConfirmBox.show(
+          home,
+          controller: box,
+          onGone: () {
+            gone++;
+            box.dispose();
+          },
+        ).then((value) => outcome = value),
+      );
+      await tester.pumpAndSettle();
+      Navigator.of(home).pop();
+      await tester.pump();
+      expect(outcome, isA<AttachOutcome$Cancelled>());
+      expect(gone, 0);
+      palette.value = const ChromePalette.dark();
+      await tester.pump(const Duration(milliseconds: 16));
+      expect(tester.takeException(), isNull);
+      await tester.pumpAndSettle();
+      expect(gone, 1);
+      expect(find.byType(ConfirmBoxView), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('a choice the rights forbid reverts', (tester) async {
       final rig = await _Rig.open(
         tester,

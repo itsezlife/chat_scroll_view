@@ -26,7 +26,7 @@ import 'package:flutter/material.dart' hide RichText;
 import 'package:mpx_capture/mpx_capture.dart';
 import 'package:mpx_core/mpx_core.dart'
     show MediaKey, MediaKey$Local, PixelEncoder, PreparedMedia;
-import 'package:mpx_editor/mpx_editor.dart' show EditFiles, EditSlots;
+import 'package:mpx_editor/mpx_editor.dart' show EditFiles, EditSkin, EditSlots;
 import 'package:mpx_library/mpx_library.dart';
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource;
 
@@ -110,6 +110,58 @@ typedef AttachPlanSender =
 /// Picks what to send in place of the attach sheet or the confirm box: a
 /// harness's picker, answering the outcome a surface would close with.
 typedef AttachPicker = Future<AttachOutcome> Function(BuildContext context);
+
+/// Puts [send]'s item into the message being edited, with its caption as the
+/// text: from [prepared], or from [source] in the edit's own job.
+typedef AttachReplaceCommit =
+    void Function(
+      PlannedSend$Single send, {
+      PreparedMedia? prepared,
+      PublishSource? source,
+    });
+
+/// An open of the picker that brings a sent message new media instead of a
+/// send: one item of the kinds the message takes, with the message's text as
+/// its caption. It reads and writes no attach draft and no remembered send
+/// option, and gives no keyboard back when it closes.
+final class AttachReplacement {
+  /// An open that ends in [commit], or in [onCancelled].
+  const AttachReplacement({
+    required this.capabilities,
+    required this.limits,
+    required this.caption,
+    required this.commit,
+    this.onCancelled,
+    this.offersMedia = true,
+    this.offersFiles = true,
+  });
+
+  /// The chat's rights as the message narrows them: what it does not take is
+  /// denied with the reason.
+  final AttachCapabilities capabilities;
+
+  /// One item, with none of the options of a send.
+  final AttachLimits limits;
+
+  /// The message's text as it is edited now.
+  final RichText caption;
+
+  /// Whether the page of photos and videos stands: an album of files takes
+  /// none.
+  final bool offersMedia;
+
+  /// Whether the page of files stands: an album of photos takes none.
+  final bool offersFiles;
+
+  /// Whether what is picked goes as a file whatever it is.
+  bool get asFile => !offersMedia && limits.sendAsFileAllowed;
+
+  /// Takes the item at Done.
+  final AttachReplaceCommit commit;
+
+  /// Takes the caption back when the picker closes without an item.
+  final ValueChanged<RichText>? onCancelled;
+}
 
 /// Takes a back press for the keyboard when one is up over [view]: the
 /// focused field lets go, which takes the keyboard down. False with no
@@ -250,39 +302,65 @@ final class ChatAttach extends AttachSheetHost {
   // The selection of the open picker: its limits are the chat's, live.
   AttachSelection? _$selection;
 
+  // What the open picker replaces; null for a send.
+  AttachReplacement? _$replacing;
+
   // What an open that has closed is still sending or letting go: the next
   // open waits for it, or it would read the draft just sent.
   Future<void>? _$ending;
 
   /// Starts one open of the picker: its selection, with the chat's kept
-  /// draft in it, and the editor over it.
-  Future<_AttachOpen> _begin() async {
+  /// draft in it, and the editor over it. One that is [replacing] media starts
+  /// empty.
+  Future<_AttachOpen> _begin({AttachReplacement? replacing}) async {
     await _$ending;
     final edits = dependencies.attachEdits;
     final selection = _$selection = AttachSelection(
       policy: attachPolicy,
-      limits: limits,
+      limits: replacing?.limits ?? limits,
     );
+    _$replacing = replacing;
+    var caption = replacing?.caption ?? composer.richText;
     if (!edits.isAvailable) {
-      return _AttachOpen(selection: selection, caption: composer.richText);
+      return _AttachOpen(
+        selection: selection,
+        caption: caption,
+        replacing: replacing,
+      );
     }
-    final draft = await _draftOf(edits);
+    final draft = replacing == null ? await _draftOf(edits) : null;
     // One text: the caption starts as the chat's text, which stays in the
     // chat's field (nothing clears or blinks); see [_finish]. A kept draft's
     // own caption is the later of the two.
-    var caption = composer.richText;
     if (await draft?.read(lost: _lost) case final kept?) {
       selection.restoreDraft(kept);
       if (!kept.caption.isEmpty) caption = kept.caption;
     }
+    final editor = await _editorOver(selection, drafted: draft?.named);
+    draft?.follow(selection);
+    return _AttachOpen(
+      selection: selection,
+      caption: caption,
+      editor: editor,
+      draft: draft,
+      replacing: replacing,
+    );
+  }
+
+  Future<AttachEditor> _editorOver(
+    AttachSelection selection, {
+    Future<Set<EditFile>> Function()? drafted,
+    EditSkin skin = DemoEditorSkin.russian,
+  }) async {
     final intake = await _$intake;
     final content = EditorContent(dependencies: dependencies, intake: intake);
     final device = dependencies.deviceLibrary;
-    final editor = AttachEditor(
+    final edits = dependencies.attachEdits;
+    return AttachEditor(
       selection: selection,
       files: edits.files,
       encoder: encoder,
-      drafted: draft?.named,
+      drafted: drafted,
       library: device.library,
       capturedFile: _capturedFile,
       video: device.canEditVideos
@@ -292,7 +370,7 @@ final class ChatAttach extends AttachSheetHost {
               files: device.pickedVideos,
             )
           : null,
-      skin: DemoEditorSkin.russian,
+      skin: skin,
       slots: EditSlots(
         pickEntity: content.pick,
         confirmDiscard: DemoEditorSkin.confirmDiscard,
@@ -300,14 +378,103 @@ final class ChatAttach extends AttachSheetHost {
       entityPicture: content.picture,
       memory: edits.memory,
     );
-    draft?.follow(selection);
-    return _AttachOpen(
-      selection: selection,
-      caption: caption,
-      editor: editor,
-      draft: draft,
-    );
   }
+
+  /// Whether a sent message's own picture can be edited here: edits need a
+  /// folder that lasts.
+  bool get canEditSent => dependencies.attachEdits.isAvailable;
+
+  /// Edits [item], the picture or video of a sent message, in the editor over
+  /// [context], with [skin]'s ways to finish. [onDone] gets the item with its
+  /// edits (without any when nothing was changed) once they are files, and
+  /// answers when what it made of it is journaled: the edit's files are kept
+  /// until then. Not called when the edit failed, which the user is told.
+  ///
+  /// The keyboard goes as the editor opens, and nothing brings it back.
+  Future<void> editSent(
+    BuildContext context, {
+    required AttachItem item,
+    required AttachLimits limits,
+    required EditSkin skin,
+    required Future<void> Function(AttachItem result) onDone,
+  }) async {
+    final selection = AttachSelection(policy: attachPolicy, limits: limits)
+      ..toggle(item);
+    final editor = await _editorOver(selection, skin: skin);
+    final hold = holdChatPlayback?.call();
+    try {
+      if (!context.mounted) return;
+      composer.focusNode.unfocus();
+      ownKeyboard?.call(true);
+      final bool isThere;
+      try {
+        isThere = await editor.open(context, item);
+      } finally {
+        ownKeyboard?.call(false);
+      }
+      if (!isThere) return interaction(const AttachInteraction.editNotOpened());
+      if (!await editor.settled) return;
+      await onDone(selection.items.firstOrNull ?? item);
+    } finally {
+      hold?.call();
+      selection.dispose();
+      await editor.dispose();
+    }
+  }
+
+  /// What [item] is prepared from in its publish job, or null when it goes as
+  /// it is.
+  Future<PublishSource?> sourceOf(
+    AttachItem item, [
+    SendOptions options = const SendOptions(),
+  ]) async {
+    final preparation = _preparation(
+      await _$work,
+      dependencies.deviceLibrary.library,
+    );
+    return switch (preparation?.inputOf(item)) {
+      final input? => PublishSource.prepare(
+        input,
+        AttachPreparation.intentOf(item, options),
+      ),
+      null => null,
+    };
+  }
+
+  /// Sends [item] with [caption] as a new message of the chat; false when the
+  /// plan refuses it, which the user is told. Completes once it is journaled.
+  Future<bool> sendNew(AttachItem item, RichText caption) async {
+    final plan = planSend(
+      SendRequest(
+        items: [item],
+        caption: caption,
+        options: const SendOptions(),
+      ),
+      attachPolicy,
+      limits.copyWith(captionLength: _captionLimit),
+    );
+    switch (plan) {
+      case SendPlan$Rejected(:final rejection):
+        bulletins.show(
+          ChatBulletins.notSent(rejection, ChatBulletinStrings.demo),
+        );
+        return false;
+      case SendPlan$Ready():
+        final source = await sourceOf(item);
+        await sendPlanned?.call(
+          plan.sends,
+          bodies: ChatAttachMessages.of(plan),
+          prepared: const {},
+          sources: {item.id: ?source},
+          origins: [for (final _ in plan.sends) const []],
+        );
+        return true;
+    }
+  }
+
+  int get _captionLimit =>
+      capabilities?.capabilities.value.limits.captionLength ??
+      limits.captionLength;
 
   Future<AttachDraftSession?> _draftOf(AttachEdits edits) async {
     final key = chatKey?.call();
@@ -430,23 +597,30 @@ final class ChatAttach extends AttachSheetHost {
   /// The attach button. A press while the sheet (or the file picker) is
   /// opening or open does nothing: the sheet is modal, and the time before
   /// it shows must not open a second.
-  Future<void> open(BuildContext context) async {
+  ///
+  /// With [replacing] what is picked goes into a sent message instead.
+  Future<void> open(
+    BuildContext context, {
+    AttachReplacement? replacing,
+  }) async {
     if (_$opening) return;
     _$opening = true;
     try {
       _$context = context;
       if (picker case final pick?) {
+        final outcome = await pick(context);
         return await _finish(
-          await pick(context),
+          outcome,
           library: dependencies.deviceLibrary.library,
+          open: replacing == null ? null : await _begin(replacing: replacing),
         );
       }
       if (policy.confirmBox != null) {
         final files = await (await _$intake).pickFiles();
         if (files.isEmpty || !context.mounted) return;
-        return await openBox(context, files);
+        return await openBox(context, files, replacing: replacing);
       }
-      await _openSheet(context);
+      await _openSheet(context, replacing: replacing);
     } finally {
       _$opening = false;
     }
@@ -455,8 +629,15 @@ final class ChatAttach extends AttachSheetHost {
   // Whether an open (the sheet, or the picker before the box) runs.
   var _$opening = false;
 
-  Future<void> _openSheet(BuildContext context) async {
-    final (intake, directory, open) = await (_$intake, _$work, _begin()).wait;
+  Future<void> _openSheet(
+    BuildContext context, {
+    AttachReplacement? replacing,
+  }) async {
+    final (intake, directory, open) = await (
+      _$intake,
+      _$work,
+      _begin(replacing: replacing),
+    ).wait;
     if (!context.mounted) {
       // Nobody saw the draft: it stays.
       unawaited(open.editor?.dispose());
@@ -492,14 +673,14 @@ final class ChatAttach extends AttachSheetHost {
         selection: open.selection,
         editor: open.editor,
         host: this,
-        capabilities: capabilities,
+        capabilities: replacing?.capabilities ?? capabilities,
         opening: AttachSheetOpening(
           keyboardWasUp: keyboardUp?.call() ?? composer.hasFocus,
         ),
         initialCaption: open.caption,
-        optionStore: _store,
+        optionStore: replacing == null ? _store : null,
         pages: AttachPageRegistry([
-          if (library != null)
+          if (library != null && (replacing?.offersMedia ?? true))
             GalleryPage.create(
               library: library,
               label: 'Галерея',
@@ -521,13 +702,14 @@ final class ChatAttach extends AttachSheetHost {
                     : null,
               ),
             ),
-          FilesPage.create(
-            intake: intake,
-            library: library,
-            items: _$items,
-            label: 'Файл',
-            icon: const Icon(Icons.insert_drive_file_outlined),
-          ),
+          if (library == null || (replacing?.offersFiles ?? true))
+            FilesPage.create(
+              intake: intake,
+              library: library,
+              items: _$items,
+              label: 'Файл',
+              icon: const Icon(Icons.insert_drive_file_outlined),
+            ),
         ]),
       );
     } finally {
@@ -539,11 +721,13 @@ final class ChatAttach extends AttachSheetHost {
     await _finish(outcome, library: library, open: open);
   }
 
-  /// Opens the confirm box with [files], or adds them to the open one.
+  /// Opens the confirm box with [files], or adds them to the open one. With
+  /// [replacing] the box brings a sent message the first of them.
   Future<void> openBox(
     BuildContext context,
     List<IntakeFile> files, {
     bool? asFiles,
+    AttachReplacement? replacing,
   }) async {
     if (_$box case final box? when box.isOpen) {
       box.addFiles(files);
@@ -559,7 +743,11 @@ final class ChatAttach extends AttachSheetHost {
     final String directory;
     final _AttachOpen open;
     try {
-      (intake, directory, open) = await (_$intake, _$work, _begin()).wait;
+      (intake, directory, open) = await (
+        _$intake,
+        _$work,
+        _begin(replacing: replacing),
+      ).wait;
     } finally {
       _$joining = null;
     }
@@ -571,21 +759,26 @@ final class ChatAttach extends AttachSheetHost {
       policy: policy,
       selection: open.selection,
       editor: open.editor,
-      capabilities: capabilities,
+      capabilities: replacing?.capabilities ?? capabilities,
       intake: intake,
       host: this,
       initialCaption: open.caption,
-      store: _store,
-      asFiles: asFiles,
+      store: replacing == null ? _store : null,
+      asFiles: (replacing?.asFile ?? false) || (asFiles ?? false)
+          ? true
+          : asFiles,
       items: _$items,
       preparation: _preparation(directory, null),
     )..addFiles(joining);
     boxOpen.value = true;
-    final outcome = await ConfirmBox.show(context, controller: box);
+    final outcome = await ConfirmBox.show(
+      context,
+      controller: box,
+      onGone: box.dispose,
+    );
     boxOpen.value = false;
     _$box = null;
     await _finish(outcome, open: open);
-    box.dispose();
   }
 
   AttachPreparation? _preparation(String directory, MediaLibrary? library) =>
@@ -640,13 +833,19 @@ final class ChatAttach extends AttachSheetHost {
   }) async {
     switch (outcome) {
       case AttachOutcome$Cancelled(:final caption):
+        if (open?.replacing case final replacing?) {
+          replacing.onCancelled?.call(caption);
+          return _end(open);
+        }
         // The caption edited is the chat's text now; unchanged, the field
         // is left as it is.
         if (caption != composer.richText) composer.restore(caption);
         _end(open);
       case AttachOutcome$Send(:final request, :final prepared):
-        // The text went with the media: the chat's field empties.
-        if (!request.caption.isEmpty) composer.clear();
+        final replacing = open?.replacing;
+        // The text went with the media: the chat's field empties. An edit's
+        // ends with the edit.
+        if (replacing == null && !request.caption.isEmpty) composer.clear();
         // The limits the picker sent under: the chat's, as they were then.
         final plan = planSend(
           request,
@@ -657,6 +856,7 @@ final class ChatAttach extends AttachSheetHost {
           bulletins.show(
             ChatBulletins.notSent(rejection, ChatBulletinStrings.demo),
           );
+          replacing?.onCancelled?.call(request.caption);
           // Not sent: the draft stays, and the next open brings it back.
           unawaited(open?.editor?.dispose());
           return;
@@ -704,6 +904,16 @@ final class ChatAttach extends AttachSheetHost {
           }
         }
         final ready = plan as SendPlan$Ready;
+        if (replacing != null) {
+          if (ready.sends case [final PlannedSend$Single only]) {
+            replacing.commit(
+              only,
+              prepared: outputs[only.item.id],
+              source: sources[only.item.id],
+            );
+          }
+          return _end(open, isSent: true);
+        }
         final bodies = ChatAttachMessages.of(
           ready,
           prepared: outputs,
@@ -742,10 +952,11 @@ final class ChatAttach extends AttachSheetHost {
   // goes to the chat's panel, so the chat stays put under the sheet.
   @override
   void opened(AttachSheetOpening opening) {
-    _keyboardWasUp = opening.keyboardWasUp;
+    final isReplacing = _$replacing != null;
+    _keyboardWasUp = opening.keyboardWasUp && !isReplacing;
     _chatHold?.call();
     _chatHold = holdChatPlayback?.call();
-    _panelForKeyboard = yieldKeyboard?.call() ?? false;
+    _panelForKeyboard = !isReplacing && (yieldKeyboard?.call() ?? false);
     composer.focusNode.unfocus();
     ownKeyboard?.call(true);
     AttachLog.log(
@@ -904,6 +1115,7 @@ final class _AttachOpen {
     required this.caption,
     this.editor,
     this.draft,
+    this.replacing,
   });
 
   final AttachSelection selection;
@@ -912,4 +1124,5 @@ final class _AttachOpen {
   final RichText caption;
   final AttachEditor? editor;
   final AttachDraftSession? draft;
+  final AttachReplacement? replacing;
 }

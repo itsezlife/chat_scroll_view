@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:bulletins/bulletins.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/chat_media_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_composer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/chat_header_motion.dart';
@@ -30,6 +31,8 @@ class ChatBottomChrome extends StatefulWidget {
     this.bulletins,
     this.onAttachPressed,
     this.onVoicePressed,
+    this.mediaEdit,
+    this.onEditLast,
     this.searching,
     this.searchPanel,
     super.key,
@@ -55,6 +58,13 @@ class ChatBottomChrome extends StatefulWidget {
 
   /// The voice button.
   final VoidCallback? onVoicePressed;
+
+  /// What of the edited message's media may change; see
+  /// [ChatComposer.mediaEdit].
+  final ChatMediaEdit? mediaEdit;
+
+  /// The up arrow in an empty field; see [ChatComposer.onEditLast].
+  final bool Function()? onEditLast;
 
   /// Whether the search is open: [searchPanel] takes the composer's place,
   /// the two cross-fading ([ChatHeaderMotion.searchPanel]). The composer
@@ -173,6 +183,8 @@ class _ChatBottomChromeState extends State<ChatBottomChrome>
       bulletins: widget.bulletins,
       onAttachPressed: widget.onAttachPressed,
       onVoicePressed: widget.onVoicePressed,
+      mediaEdit: widget.mediaEdit,
+      onEditLast: widget.onEditLast,
     );
     return Column(
       mainAxisSize: MainAxisSize.min,

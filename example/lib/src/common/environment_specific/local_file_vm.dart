@@ -13,3 +13,14 @@ Future<void> $deleteLocalFile(String path) async {
   final file = File(path);
   if (file.existsSync()) await file.delete();
 }
+
+/// The VM hook: writes [bytes] to the file at [path], whose folder is there.
+Future<void> $writeLocalFile(String path, Uint8List bytes) async {
+  await File(path).writeAsBytes(bytes, flush: true);
+}
+
+/// The VM hook: the size of the file at [path] in bytes; 0 when there is none.
+Future<int> $localFileSize(String path) async {
+  final file = File(path);
+  return file.existsSync() ? file.length() : 0;
+}

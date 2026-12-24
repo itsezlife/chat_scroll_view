@@ -1251,6 +1251,14 @@ message's whole media, so a revert is exact; the server applies text and media
 in one call, idempotent by the request's id; and files go only once `onLetGo`
 says so. Ask the edit policy and `acceptsEditItem` first.
 
+The entries are the host's: the strip's buttons (`ComposerHeader.edit`), the
+viewer's (`ChatViewerChrome.actionsFor(onEdit:)`), a picker held to one item
+(`AttachLimits.singleSelect`) and what is pasted or dropped while a message is
+edited. Ask `MessageEditPolicy` as each shows and again at Done; hold the
+message's file from the entry until its job has ended; keep the attach draft of
+an ordinary send out of it. "Send as new" is a send, so it asks `sending` and
+slow mode, not `editing`.
+
 ### Editing picked photos and videos
 
 A host whose attach sheet edits media ([ADR 060](adr/060-media-editor-wiring.md))

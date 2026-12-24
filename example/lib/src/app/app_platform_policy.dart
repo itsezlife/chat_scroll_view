@@ -145,6 +145,10 @@ sealed class AppPlatformPolicy {
   /// browser always the web's, whatever its width or input).
   MessageEditPolicy get messageEditPolicy;
 
+  /// Whether the up arrow in an empty message field edits the last message
+  /// the user may edit: everywhere but on Android.
+  bool get arrowUpEditsLast;
+
   /// How a chat header's subtitle changes (status, typing, the connection
   /// status): the words at once with the line's width easing on Android,
   /// a desktop and the web; a slide and fade on an iPhone.
@@ -220,6 +224,9 @@ final class AppPlatformPolicy$Mobile extends AppPlatformPolicy {
   @override
   MessageEditPolicy get messageEditPolicy =>
       android ? MessageEditPolicy.android : MessageEditPolicy.ios;
+
+  @override
+  bool get arrowUpEditsLast => !android;
 
   @override
   bool get presenceBlurHides => false;
@@ -314,6 +321,9 @@ final class AppPlatformPolicy$Desktop extends AppPlatformPolicy {
   @override
   MessageEditPolicy get messageEditPolicy =>
       web ? MessageEditPolicy.web : MessageEditPolicy.desktop;
+
+  @override
+  bool get arrowUpEditsLast => true;
 
   @override
   bool get presenceBlurHides => true;

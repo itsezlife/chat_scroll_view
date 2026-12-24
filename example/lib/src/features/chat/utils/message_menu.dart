@@ -334,6 +334,7 @@ final class MessageMenuActions {
   const MessageMenuActions({
     required this.onDelete,
     required this.onEdit,
+    this.onEditItem,
     this.onDeleteSelected,
     this.onReply,
     this.onPin,
@@ -408,6 +409,10 @@ final class MessageMenuActions {
 
   /// Edit one message.
   final ValueChanged<int> onEdit;
+
+  /// Edit one message from a press on one of its media items; [onEdit] when
+  /// null.
+  final void Function(int messageId, MediaItem item)? onEditItem;
 
   /// Delete the selected set (preferred over repeated [onDelete] when set).
   final ValueChanged<Iterable<int>>? onDeleteSelected;
@@ -1031,7 +1036,12 @@ final class MessageMenu {
             }
             actions.onDelete(request.messageId);
           case MessageMenuActionId.edit:
-            actions.onEdit(request.messageId);
+            switch ((_pressedItemOf(request), actions.onEditItem)) {
+              case (final item?, final onEditItem?):
+                onEditItem(request.messageId, item);
+              case _:
+                actions.onEdit(request.messageId);
+            }
           case MessageMenuActionId.select:
             selection?.startSelection(request.messageId);
           case MessageMenuActionId.selectUpTo:

@@ -130,6 +130,10 @@ import 'features/chat/document_embed_test.dart' as document_embed_test;
 import 'features/chat/edit/attach_edits_test.dart' as edit_attach_edits_test;
 import 'features/chat/edit/chat_attach_edit_test.dart'
     as edit_chat_attach_edit_test;
+import 'features/chat/edit/chat_media_edit_screen_test.dart'
+    as edit_chat_media_edit_screen_test;
+import 'features/chat/edit/chat_media_edit_test.dart'
+    as edit_chat_media_edit_test;
 import 'features/chat/edit/demo_pictures_test.dart' as edit_demo_pictures_test;
 import 'features/chat/edit/editor_content_test.dart'
     as edit_editor_content_test;
@@ -1246,6 +1250,14 @@ void main() {
   group(
     'features/chat/edit/chat_attach_edit_test.dart',
     edit_chat_attach_edit_test.main,
+  );
+  group(
+    'features/chat/edit/chat_media_edit_screen_test.dart',
+    edit_chat_media_edit_screen_test.main,
+  );
+  group(
+    'features/chat/edit/chat_media_edit_test.dart',
+    edit_chat_media_edit_test.main,
   );
   group(
     'features/chat/edit/demo_pictures_test.dart',

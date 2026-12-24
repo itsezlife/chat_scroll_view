@@ -1377,6 +1377,28 @@ final class DemoOutboxChat {
     return mapped;
   }
 
+  /// Keeps the files of the app's messages; see [DemoOutbox.holdFiles].
+  VoidCallback holdFiles() => _owner.holdFiles();
+
+  /// Calls [release] once neither a send of this chat nor an edit of the
+  /// message at [edited] is on its way: for a file they are prepared from.
+  void releaseWhenSettled(VoidCallback release, {int? edited}) {
+    final target = edited == null ? null : _targetOf(edited);
+    final sending = sendInFlight;
+    final changes = Listenable.merge([sending, _$statusRevision]);
+    void look() {
+      if (sending.value ||
+          (target != null && _owner.edits.isPending(chatId, target))) {
+        return;
+      }
+      changes.removeListener(look);
+      release();
+    }
+
+    changes.addListener(look);
+    look();
+  }
+
   /// Whether this chat's messages take new media ([replaceMedia]): the
   /// backend stores text alone.
   bool get takesMedia => _$backend == null;

@@ -174,3 +174,25 @@ picture, a wallpaper and a sticker, each a file of the edits' folder.
 - **The cutout by hand is everywhere.** The host turns the tool on where the
   platform's table has it off, so a system that finds no objects still makes a
   sticker.
+
+## Amendment: the entries of an edit (2026-12-24)
+
+Decision 6 left the entries to the host. What the example holds to:
+
+- **One owner** (`ChatMediaEdit`) for the media half of an edit: what is
+  offered, every way in (the strip, a paste, a drop, the viewer) and Done. One
+  change at a time. The text half stays the input set's; both end as one edit.
+- **The policy is asked twice**: as an entry shows, and at Done over the message
+  as it is then. A message deleted meanwhile, a passed grace or a right taken
+  away is told, and the caption typed goes back to the field.
+- **A replacement is its own kind of open** of the attach host: one item, its
+  own limits and capabilities, no attach draft and no kept send options, so it
+  neither reads nor changes what waits to be sent.
+- **"Send as new" is a send.** It stands beside Done as a part of the editor's
+  skin, asks the rights to send and slow mode, and leaves the edited message
+  alone. It sends an unchanged picture too; Done with nothing changed makes no
+  edit.
+- **Files.** The outbox lets no file go while an editor or the viewer is up;
+  the message's own file is leased from the entry, and past Done until the
+  edit's job has ended.
+- **The keyboard** goes down as an entry opens and is not brought back.

@@ -1,5 +1,7 @@
 import 'package:chat_capabilities/chat_capabilities.dart' show CapabilityAction;
 import 'package:chat_composer/chat_composer.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/chat_edit_strings.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/chat_media_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/foundation.dart';
@@ -13,6 +15,9 @@ abstract final class ChatComposerActions {
 
   /// Attach.
   static const String attach = 'attach';
+
+  /// Another file for the message being edited, where attach stands.
+  static const String replaceMedia = 'replaceMedia';
 
   /// The one action of the end slot: voice for an empty composer, send for
   /// text, confirm for an edit.
@@ -28,6 +33,12 @@ abstract final class ChatComposerActions {
 /// at the start edge where the panel replaces the keyboard, and at the end
 /// edge, under the popup that anchors to it, where the panel is a popup or a
 /// dock ([panelPlacement]). Attach takes the other edge.
+///
+/// While a message is edited [mediaEdit] says what of its media may change:
+/// [onEditMedia] opens it in the editor, [onReplaceMedia] brings another file.
+/// Where the panel replaces the keyboard both stand on the edit's strip, in
+/// place of its lines; where attach is at the start edge the replacement takes
+/// attach's place and a press on the strip opens the editor.
 ///
 /// [deniedForms] are the composer's (the platform's by default): where they
 /// dim the emoji toggle with a locked field, the toggle carries the text
@@ -48,6 +59,9 @@ ComposerSpec buildChatComposerSpec({
   required VoidCallback onAttach,
   required VoidCallback onVoice,
   required VoidCallback onCancelEdit,
+  ChatMediaEditOffer? mediaEdit,
+  VoidCallback? onEditMedia,
+  VoidCallback? onReplaceMedia,
   ComposerHeader? suggestions,
   ComposerHeader? linkPreview,
   ComposerLinkPrompt? linkPrompt,
@@ -59,6 +73,19 @@ ComposerSpec buildChatComposerSpec({
       ComposerDeniedForms.forPlatform(defaultTargetPlatform, isWeb: kIsWeb);
   final composer = strings.composer;
   final isEditing = editing != null;
+  // Where the panel is at the end (a desktop), attach takes the start edge,
+  // before the field: attach, field, panel, send. Where the panel is first (a
+  // phone) attach stays with the voice and send actions at the end.
+  final attachPlacement = switch (panelPlacement) {
+    ActionPlacement.trailing => ActionPlacement.leading,
+    ActionPlacement.leading => ActionPlacement.trailing,
+  };
+  final media = _MediaEntries(
+    mediaEdit ?? const ChatMediaEditOffer(),
+    onEdit: onEditMedia,
+    onReplace: onReplaceMedia,
+    inField: attachPlacement == ActionPlacement.leading,
+  );
   return ComposerSpec(
     // A suggestion panel is open only while a token is, so it takes the strip
     // from an edit or a preview for that while; otherwise the edit outranks
@@ -68,8 +95,11 @@ ComposerSpec buildChatComposerSpec({
         ComposerHeader.prioritised([
           if (isEditing)
             ComposerHeader.edit(
-              preview: editing.preview,
+              preview: media.hint ?? editing.preview,
               onDismiss: onCancelEdit,
+              onOpen: media.onOpen,
+              actions: media.actions,
+              timeLeft: mediaEdit?.timeLeft,
             ),
           linkPreview,
         ]),
@@ -102,19 +132,22 @@ ComposerSpec buildChatComposerSpec({
         id: ChatComposerActions.attach,
         icon: ChromeIconId.attach,
         semanticLabel: composer.attachAction,
-        // Where the panel is at the end (a desktop), attach takes the start
-        // edge, before the field: attach, field,
-        // panel, send. Where the panel is first (a phone) attach stays with
-        // the voice and send actions at the end.
-        placement: switch (panelPlacement) {
-          ActionPlacement.trailing => ActionPlacement.leading,
-          ActionPlacement.leading => ActionPlacement.trailing,
-        },
+        placement: attachPlacement,
         visible: !isEditing,
         // Its picker sends: held during slow mode where the platform holds it.
         heldBySlowMode: true,
         onTap: onAttach,
       ),
+      if (isEditing)
+        if (media.fieldAction case (:final icon, :final label, :final onTap))
+          ActionDescriptor(
+            id: ChatComposerActions.replaceMedia,
+            icon: icon,
+            semanticLabel: label,
+            placement: attachPlacement,
+            active: true,
+            onTap: onTap,
+          ),
       switch (editing) {
         // An edit confirms, never records: a caption may be emptied, text
         // alone may not, and the emptied text's confirm is inert.
@@ -140,4 +173,74 @@ ComposerSpec buildChatComposerSpec({
       },
     ],
   );
+}
+
+/// The media entries of an edit, as the strip and the input row show them.
+final class _MediaEntries {
+  _MediaEntries(
+    this.offer, {
+    required this.inField,
+    VoidCallback? onEdit,
+    VoidCallback? onReplace,
+  }) : _edit = offer.edits ? onEdit : null,
+       _replace = offer.replaces ? onReplace : null;
+
+  static const ChatEditStrings _strings = ChatEditStrings.demo;
+
+  final ChatMediaEditOffer offer;
+
+  /// Whether the replacement stands in the input row, not on the strip.
+  final bool inField;
+  final VoidCallback? _edit;
+  final VoidCallback? _replace;
+
+  bool get _addsToText => !inField && offer.holds == null && _replace != null;
+
+  /// What a press on the strip's lines does, or null for nothing.
+  VoidCallback? get onOpen => _addsToText
+      ? _replace
+      : inField
+      ? _edit
+      : null;
+
+  /// The words of [onOpen], in place of the message's own.
+  String? get hint => switch (offer.holds) {
+    _ when onOpen == null => null,
+    final kind? => _strings.editHint(kind),
+    null => _strings.addMediaHint,
+  };
+
+  /// The strip's buttons.
+  List<ComposerHeaderAction> get actions => [
+    if (offer.holds case final kind? when !inField) ...[
+      if (_edit case final onTap?)
+        ComposerHeaderAction(
+          icon: ChromeIconId.edit,
+          label: _strings.edit(kind),
+          onTap: onTap,
+        ),
+      if (_replace case final onTap?)
+        ComposerHeaderAction(
+          icon: ChromeIconId.image,
+          label: _strings.replace(kind),
+          onTap: onTap,
+        ),
+    ],
+  ];
+
+  /// The input row's button.
+  ({ChromeIconId icon, String label, VoidCallback onTap})? get fieldAction =>
+      switch ((_replace, offer.holds)) {
+        (final onTap?, final kind?) when inField => (
+          icon: ChromeIconId.image,
+          label: _strings.replace(kind),
+          onTap: onTap,
+        ),
+        (final onTap?, null) when inField => (
+          icon: ChromeIconId.addPhoto,
+          label: _strings.addMedia,
+          onTap: onTap,
+        ),
+        _ => null,
+      };
 }

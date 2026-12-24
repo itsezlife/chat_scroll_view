@@ -38,6 +38,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/demo_documents.d
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/http_open_graph_resolver.dart';
 import 'package:chat_scroll_view_example/src/features/chat/debug/chat_debug_sheet.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/chat_media_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/files/chat_file_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_confirm_box.dart';
@@ -149,7 +150,7 @@ import 'package:listen/listen.dart' as listen;
 import 'package:message_media/message_media.dart';
 import 'package:mpx_core/mpx_core.dart'
     show MediaLoadingStyleScope, MediaStageStyle, PreparedMedia;
-import 'package:mpx_library/mpx_library.dart' show PlatformIntake;
+import 'package:mpx_library/mpx_library.dart' show IntakeFile, PlatformIntake;
 import 'package:mpx_transfer/mpx_transfer.dart' show PublishSource, SourceBytes;
 import 'package:mpx_ui/mpx_ui.dart'
     show
@@ -496,6 +497,24 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     },
   );
 
+  /// The media of the message being edited: the bar's buttons, what is pasted
+  /// or dropped meanwhile, the viewer's Edit.
+  late final ChatMediaEdit _mediaEdit = ChatMediaEdit(
+    input: _input,
+    attach: _attach,
+    rights: _rights,
+    policy: AppPlatformPolicy.current().messageEditPolicy,
+    outbox: () => _outboxChat,
+    factsOf: (message, item) => MessageEditability.factsOf(
+      message,
+      isOwn: _isSelfMessage(message),
+      delivery: _deliveryOf(message.id),
+      item: item,
+    ),
+    transfers: () => widget.dependencies.localContent,
+    bulletins: _surfaces,
+  );
+
   /// The app's live surfaces (`AppChrome`'s), or the screen's own where it
   /// is mounted without the app's chrome: feedback raised without a context
   /// (a denial, a save's outcome, a notice from a callback) shows on the
@@ -623,6 +642,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       view: View.of(context),
       send: _sendComposed,
       edit: _handleEditSelected,
+      maySaveEdit: (id) => _mediaEdit.maySaveText(id),
       confirmClearRecents: _confirmClearRecents,
       keyboard: widget.softKeyboard,
       policy: widget.presentationPolicy,
@@ -1070,6 +1090,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     // One set of viewer saves per message for the whole open, so the save
     // entry each reports changes only when it changes.
     final saves = <int, ChatViewerSaves>{};
+    // An edit applied while the viewer is up takes no picture from under it.
+    final letFilesGo = _outboxChat?.holdFiles();
     unawaited(
       ChatMediaViewer.open(
         context,
@@ -1103,12 +1125,20 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
               canDelete: true,
               canShowInChat: true,
               canReply: true,
+              onEdit: _mediaEdit.offersViewerEdit(entry.messageId, entry.item)
+                  ? (item, request) => _mediaEdit.editFromViewer(
+                      context,
+                      entry.messageId,
+                      item,
+                      close: request.closeViewer,
+                    )
+                  : null,
               onAction: (item, action) =>
                   _onViewerAction(viewerSaves, item, action),
             );
           },
         ),
-      ),
+      ).whenComplete(() => letFilesGo?.call()),
     );
   }
 
@@ -1267,6 +1297,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _http.close();
     _trace?.dispose();
     _presenceFeed?.dispose();
+    if (_inputSet != null) _mediaEdit.dispose();
     _inputSet?.dispose();
     _outboxChat?.detach();
     _disposeOwnSource();
@@ -1342,6 +1373,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       if (!mounted) return;
       // An edit ends when its message is deleted.
       _input.bindMessages(backend);
+      _mediaEdit.bindMessages(backend);
       // The composer keeps this chat's unsent text; a chat that does not
       // outlive a relaunch keeps none.
       if (_chatKey(backend) case final key?) {
@@ -1402,6 +1434,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           onDelete: (messageId) => _handleDeleteSelected([messageId]),
           onDeleteSelected: _handleDeleteSelected,
           onEdit: _beginEdit,
+          onEditItem: _beginEdit,
           onCopy: (text) => _showCopied(ChatCopyKind.messages, text),
           onCopySelected: (text) =>
               _showCopied(ChatCopyKind.textSelection, text),
@@ -1993,18 +2026,40 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       policy: AppPlatformPolicy.current().messageEditPolicy,
       now: DateTime.now(),
       isOwn: _isSelfMessage(message),
-      delivery: switch (_outboxChat) {
-        final outbox? when outbox.isFailedAt(messageId) =>
-          MessageMenuDelivery.failed,
-        final outbox? when outbox.isSendingAt(messageId) =>
-          MessageMenuDelivery.sending,
-        _ => MessageMenuDelivery.sent,
-      },
+      delivery: _deliveryOf(messageId),
     ),
     null => false,
   };
 
-  void _beginEdit(int messageId) {
+  MessageMenuDelivery _deliveryOf(int messageId) => switch (_outboxChat) {
+    final outbox? when outbox.isFailedAt(messageId) =>
+      MessageMenuDelivery.failed,
+    final outbox? when outbox.isSendingAt(messageId) =>
+      MessageMenuDelivery.sending,
+    _ => MessageMenuDelivery.sent,
+  };
+
+  // How far up the arrow looks for a message to edit.
+  static const int _editLastReach = 100;
+
+  // The up arrow in an empty field: the last message the user may edit.
+  bool _editLast() {
+    final source = _dataSource;
+    final newest = source?.newestKnownId;
+    if (source == null || newest == null) return false;
+    for (var id = newest; id > newest - _editLastReach; id--) {
+      final message = source.getMessage(id);
+      if (message == null || !_isSelfMessage(message) || !_canEdit(id)) {
+        continue;
+      }
+      _beginEdit(id);
+      if (_input.editing.value?.id == id) return true;
+    }
+    return false;
+  }
+
+  // From the menu of one of its media, the edit is of that [item].
+  void _beginEdit(int messageId, [MediaItem? item]) {
     if (!_canEdit(messageId)) return;
     final message = _dataSource?.getMessage(messageId);
     final content = message?.text;
@@ -2014,6 +2069,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       messageId,
       content,
       caption: MessageEditability.editsCaption(message),
+      item: item?.id,
     );
   }
 
@@ -2160,6 +2216,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
   // that came with the media, if any.
   Future<bool> _onPastedMedia(List<PastedMedia> media) async {
     if (!mounted) return false;
+    // While a message is edited the media goes into it.
+    if (await _mediaEdit.takePasted(context, media) || !mounted) return true;
     final send = await showPastedMediaSheet(context, media);
     if (send) {
       _showNotice(
@@ -2223,9 +2281,20 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       boxOpen: _attach.boxOpen,
       maxFileBytes: _rights.value.limits.fileSize,
       onDrop: (files, {required asFiles}) =>
-          unawaited(_attach.openBox(context, files, asFiles: asFiles)),
+          unawaited(_onDrop(context, files, asFiles: asFiles)),
       child: chat,
     );
+  }
+
+  // Files dropped while a message is edited go into it, others are sent.
+  Future<void> _onDrop(
+    BuildContext context,
+    List<IntakeFile> files, {
+    required bool? asFiles,
+  }) async {
+    if (await _mediaEdit.take(context, files, asFile: asFiles)) return;
+    if (!context.mounted) return;
+    await _attach.openBox(context, files, asFiles: asFiles);
   }
 
   Widget _buildChat(BuildContext context) {
@@ -2590,6 +2659,10 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
                   bulletins: _bulletins,
                   onAttachPressed: () => unawaited(_attach.open(context)),
                   onVoicePressed: () => _showNotice('Voice is not in the demo'),
+                  mediaEdit: _mediaEdit,
+                  onEditLast: AppPlatformPolicy.current().arrowUpEditsLast
+                      ? _editLast
+                      : null,
                   searching: search.select(
                     (s) => s.maybeMap(closed: (_) => false, orElse: () => true),
                   ),

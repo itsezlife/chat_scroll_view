@@ -33,50 +33,64 @@ abstract final class ConfirmBox {
   /// A raised keyboard goes down as it opens, and nothing gives it back
   /// when it closes ([SurfaceKeyboard.closeForOpen]): the host refocuses
   /// its field on purpose if it wants typing to go on.
+  ///
+  /// The outcome comes as the box starts to leave, and the box draws
+  /// [controller] until it is off the screen: dispose it in [onGone].
   static Future<AttachOutcome> show(
     BuildContext context, {
     required ConfirmBoxController controller,
     GroupPreviewBuilder? groupPreview,
     ItemThumbnailBuilder? thumbnail,
+    VoidCallback? onGone,
   }) async {
     final style = controller.style;
     final speed = ChromeMotionScope.of(context).speed;
     SurfaceKeyboard.closeForOpen();
-    final outcome = await Navigator.of(context).push<AttachOutcome>(
-      PageRouteBuilder<AttachOutcome>(
-        opaque: false,
-        barrierDismissible: style.dismissesOnOutsideTap,
-        barrierColor: Color.fromRGBO(0, 0, 0, style.dimOpacity),
-        transitionDuration: speed.scale(style.open.duration),
-        reverseTransitionDuration: speed.scale(style.close.duration),
-        transitionsBuilder: (context, animation, _, child) {
-          final curved = CurvedAnimation(
-            parent: animation,
-            curve: style.open.curve,
-            reverseCurve: style.close.curve,
-          );
-          final rise = speed.isInstant ? 0.0 : style.rise;
-          return FadeTransition(
-            opacity: curved,
-            child: AnimatedBuilder(
-              animation: curved,
+    final route = PageRouteBuilder<AttachOutcome>(
+      opaque: false,
+      barrierDismissible: style.dismissesOnOutsideTap,
+      barrierColor: Color.fromRGBO(0, 0, 0, style.dimOpacity),
+      transitionDuration: speed.scale(style.open.duration),
+      reverseTransitionDuration: speed.scale(style.close.duration),
+      transitionsBuilder: (context, animation, _, child) {
+        final curved = CurvedAnimation(
+          parent: animation,
+          curve: style.open.curve,
+          reverseCurve: style.close.curve,
+        );
+        final rise = speed.isInstant ? 0.0 : style.rise;
+        return FadeTransition(
+          opacity: curved,
+          child: AnimatedBuilder(
+            animation: curved,
+            child: child,
+            builder: (context, child) => Transform.translate(
+              offset: Offset(0, rise * (1 - curved.value)),
               child: child,
-              builder: (context, child) => Transform.translate(
-                offset: Offset(0, rise * (1 - curved.value)),
-                child: child,
-              ),
             ),
-          );
-        },
-        pageBuilder: (context, _, _) => ChromeTextRoot(
-          child: ConfirmBoxView(
-            controller: controller,
-            groupPreview: groupPreview,
-            thumbnail: thumbnail,
           ),
+        );
+      },
+      pageBuilder: (context, _, _) => ChromeTextRoot(
+        child: ConfirmBoxView(
+          controller: controller,
+          groupPreview: groupPreview,
+          thumbnail: thumbnail,
         ),
       ),
     );
+    if (onGone != null) {
+      // The route completes in the frame that takes its page off the tree: the
+      // page lets go of the controller at that frame's end.
+      route.completed
+          .whenComplete(
+            () => WidgetsBinding.instance
+              ..addPostFrameCallback((_) => onGone())
+              ..ensureVisualUpdate(),
+          )
+          .ignore();
+    }
+    final outcome = await Navigator.of(context).push(route);
     return outcome ??
         AttachOutcome.cancelled(controller.panel.caption.richText);
   }
@@ -515,11 +529,13 @@ class _Check extends StatelessWidget {
                   : null,
             ),
             const SizedBox(width: 10),
-            Text(
-              label,
-              style: ChromeTypography.of(
-                context,
-              ).copyWith(color: palette.onSurface, fontSize: 14),
+            Flexible(
+              child: Text(
+                label,
+                style: ChromeTypography.of(
+                  context,
+                ).copyWith(color: palette.onSurface, fontSize: 14),
+              ),
             ),
           ],
         ),
