@@ -368,7 +368,9 @@ class _ConfirmBoxViewState extends State<ConfirmBoxView> {
     final groupable =
         box.selection.length > 1 &&
         box.selection.limits.groupingAllowed &&
-        !box.selection.items.any((i) => i.kind == AttachKind.animation);
+        !box.selection.items.any(
+          (i) => i.effectiveKind == AttachKind.animation,
+        );
     final anchor =
         (context.findRenderObject()! as RenderBox).localToGlobal(Offset.zero) &
         const Size(1, 1);

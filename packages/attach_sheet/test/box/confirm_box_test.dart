@@ -507,6 +507,49 @@ void main() {
     expect(outcome.prepared.values.first.path, '/out/0.jpg');
   });
 
+  testWidgets('Send waits for the photos and leaves an edited video to its '
+      'job', (tester) async {
+    final read = <String>[];
+    final rig = await _Rig.open(
+      tester,
+      preparation: AttachPreparation(
+        prepare: (input, _) async {
+          read.add(input.path);
+          return PreparedMedia(
+            kind: PreparedKind.photo,
+            path: '/out${input.path}',
+            isOriginal: false,
+            byteSize: 100,
+          );
+        },
+      ),
+      files: [
+        _photo('0.jpg'),
+        const IntakeFile(
+          source: IntakeSource.path('/p/v.mp4'),
+          name: 'v.mp4',
+          size: 900,
+          mimeType: 'video/mp4',
+        ),
+      ],
+    );
+    final [photo, video] = rig.box.selection.items.toList();
+    rig.box.selection.update(
+      video.id,
+      (item) => item.copyWith(
+        edits: ItemEdits(recipe: const [1]),
+        derived: const DerivedOutput(byteSize: 10),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('attach-send')));
+    await tester.pumpAndSettle();
+    final outcome = rig.outcome! as AttachOutcome$Send;
+    expect(read, ['/p/0.jpg']);
+    expect(outcome.prepared.keys, [photo.id]);
+    expect(outcome.request.items, hasLength(2));
+  });
+
   group('editing', () {
     Future<(AttachEditDriver, AttachEditor, _Rig, _Refusals)> openWith(
       WidgetTester tester,

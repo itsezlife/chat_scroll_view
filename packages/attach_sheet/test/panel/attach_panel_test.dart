@@ -327,6 +327,44 @@ void main() {
       expect(sends, hasLength(1));
     });
 
+    testWidgets('an edited video over the size limit is refused with a word, '
+        'at each press; one within it goes, whatever it was picked at', (
+      tester,
+    ) async {
+      final sends = <SendRequest>[];
+      final host = _Host();
+      AttachItem edited(int bytes) => AttachItems.video('v').copyWith(
+        facts: const AttachFacts(byteSize: 500),
+        edits: ItemEdits(recipe: const [1]),
+        derived: DerivedOutput(byteSize: bytes),
+      );
+      final selection = AttachSelection(
+        policy: const AttachPolicy.android(),
+        limits: const AttachLimits(fileSizeLimit: 100),
+      )..restoreDraft(AttachDraft(items: [edited(101)]));
+      final controller = AttachSendController(
+        selection: selection,
+        policy: const AttachSheetPolicy.android(),
+        host: host,
+        onSend: sends.add,
+      );
+      addTearDown(controller.dispose);
+
+      expect(controller.send(), isFalse);
+      expect(sends, isEmpty);
+      expect(host.interactions, [
+        isA<AttachInteraction$Refused>().having(
+          (i) => i.reason,
+          'reason',
+          AttachRefusal.fileTooLarge,
+        ),
+      ]);
+
+      selection.update(const AttachItemId('v'), (_) => edited(100));
+      expect(controller.send(), isTrue);
+      expect(sends, hasLength(1));
+    });
+
     testWidgets('a Send burst over thirty picked items hands one request '
         'over, planned as three albums of ten, each item once', (tester) async {
       final (rig, _) = await open(tester);

@@ -9,6 +9,7 @@ import 'dart:async';
 
 import 'package:attach_model/attach_model.dart' hide EditFiles;
 import 'package:attach_sheet/attach_sheet.dart';
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart';
@@ -210,6 +211,50 @@ void main() {
       final d = await AttachEditDriver.create(tester);
       expect(d.editor().canOpen(file), isFalse);
       expect(d.editor(video: d.videos()).canOpen(file), isTrue);
+    });
+
+    testWidgets('is edited in a route of its own', (tester) async {
+      final d = await AttachEditDriver.create(tester);
+      final item = AttachItem(
+        id: file.id,
+        source: AttachSource.file(d.picture),
+        kind: file.kind,
+        facts: file.facts,
+      );
+      d.selection.toggle(item);
+      final editor = d.editor(video: d.videos());
+      await tester.pumpWidget(
+        Directionality(
+          textDirection: TextDirection.ltr,
+          child: MediaQuery(
+            data: const MediaQueryData(size: Size(800, 600)),
+            child: Navigator(
+              onGenerateRoute: (_) => PageRouteBuilder<void>(
+                pageBuilder: (_, _, _) =>
+                    const SizedBox.expand(key: ValueKey('home')),
+              ),
+            ),
+          ),
+        ),
+      );
+      final open = editor.open(
+        tester.element(find.byKey(const ValueKey('home'))),
+        item,
+      );
+      await d.until(() => find.byType(EditSurface).evaluate().isNotEmpty);
+      final surface = tester
+          .widget<EditSurface>(find.byType(EditSurface))
+          .controller;
+      await d.until(() => surface.session.value is EditSessionState$Editing);
+      expect(d.videoFiles.route((_) => const [])(AttachEditor.keyOf(item)), [
+        isNotNull,
+      ]);
+      surface.session.video!.toggleMute();
+      surface.done();
+      await d.until(() => !editor.isBusy);
+      await tester.pumpAndSettle();
+      expect(await open, isTrue);
+      expect(d.selection.items.single.effectiveKind, AttachKind.animation);
     });
 
     test('is found by the players while it is lent, any other as ever', () {

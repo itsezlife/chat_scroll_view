@@ -6,6 +6,28 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (video editor)
+
+- Videos are edited where they are picked too: an `AttachEditor` with
+  `AttachVideoEditing` (the viewer's players and a probe) takes videos of the
+  library, of the camera and of the confirm box (`AttachVideoFiles`).
+- `AttachPreparation` prepares an edited video from its source with its edits,
+  after a retry and a restart too, and fails it when they cannot be applied:
+  it is never sent as it was picked. `AttachPreparation.started` and
+  `startSource` tell the progress and take a cancel, and so does
+  `AttachMediaPreparation`; edited videos are prepared there one at a time,
+  beside the photos.
+- The confirm box leaves edited videos to the publish jobs
+  (`prepareAll(leavesEditedVideos: true)`): a host prepares the items that are
+  not among `AttachOutcome$Send.prepared`.
+- An edited item over the file size limit is refused at the send.
+- `AttachInteraction.editNotFinished` (a new case for exhaustive switches).
+
+### Changed
+
+- A chat's rights are read by what an item is sent as: a video muted in the
+  editor is an animation.
+
 ### Added (photo editor)
 
 - Photos are edited where they are picked: in the Gallery's viewer, the
