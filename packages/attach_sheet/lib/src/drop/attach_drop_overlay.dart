@@ -85,6 +85,9 @@ class _AttachDropOverlayState extends State<AttachDropOverlay> {
   // The drag let go last: its files come once they are read, when what is
   // dragged or the cards may be others.
   ({DropZoneLayout layout, Offset? position})? _released;
+  // Whether the last drag ended in a drop, until the next one: the files may
+  // be here before the frame that takes the cards away.
+  bool _endedInDrop = false;
 
   DropZoneStyle get _style => widget.style ?? widget.policy.dropZoneStyle;
 
@@ -124,15 +127,20 @@ class _AttachDropOverlayState extends State<AttachDropOverlay> {
   Widget build(BuildContext context) => IntakeDropRegion(
     source: widget.source,
     accepts: (hover) => _layoutOf(hover.offer).takesAt(hover.position),
-    onRelease: (hover) =>
-        _released = (layout: _layoutOf(hover.offer), position: hover.position),
+    onRelease: (hover) {
+      _endedInDrop = true;
+      _released = (layout: _layoutOf(hover.offer), position: hover.position);
+    },
     onDrop: _dropped,
     maxFileBytes: widget.maxFileBytes,
     onRefused: widget.onRefused,
     builder: (context, hover) => LayoutBuilder(
       builder: (context, constraints) {
         _size = constraints.biggest;
-        if (hover != null) _released = null;
+        if (hover != null) {
+          _released = null;
+          _endedInDrop = false;
+        }
         final layout = hover == null ? null : _layoutOf(hover.offer);
         return Stack(
           children: [
@@ -142,7 +150,7 @@ class _AttachDropOverlayState extends State<AttachDropOverlay> {
                 child: _DropCards(
                   zones: layout?.zones ?? const [],
                   target: layout?.zoneAt(hover?.position)?.id,
-                  isReleased: _released != null,
+                  isReleased: _endedInDrop,
                   size: _size,
                   style: _style,
                   cardBuilder: widget.cardBuilder,

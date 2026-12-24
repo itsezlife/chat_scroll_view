@@ -221,6 +221,20 @@ void main() {
       expect(rig.drops.single.$2, DropZoneId.media);
     });
 
+    testWidgets('a drop hides them at once also when its files are read before '
+        'the next frame', (tester) async {
+      final rig = _Rig(tester);
+      await rig.pump();
+      await rig.enter(_photos, _onMedia);
+      await tester.pumpAndSettle();
+      rig.source
+        ..add(const DropRelease(position: _onMedia))
+        ..add(DropDone([_file('a.jpg')], position: _onMedia));
+      await tester.pump();
+      expect(find.byType(DropZoneCard), findsNothing);
+      expect(rig.drops, hasLength(1));
+    });
+
     testWidgets('they come again after a drop', (tester) async {
       final rig = _Rig(tester);
       await rig.pump();
