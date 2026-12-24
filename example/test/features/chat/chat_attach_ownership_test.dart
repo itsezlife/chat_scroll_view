@@ -112,6 +112,7 @@ void main() {
       'dev.mpx.device_signals',
       'dev.mpx.library',
       'dev.mpx.library/events',
+      'chat_scroll_view_example/paths',
     ]) {
       final channel = MethodChannel(name);
       messenger.setMockMethodCallHandler(channel, (_) async => null);

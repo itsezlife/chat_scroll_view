@@ -294,9 +294,7 @@ final class ChatAttach extends AttachSheetHost {
   var _$opening = false;
 
   Future<void> _openSheet(BuildContext context) async {
-    final intake = await _$intake;
-    final directory = await _$work;
-    final saves = await _$saves;
+    final (intake, directory, saves) = await (_$intake, _$work, _$saves).wait;
     if (!context.mounted) return;
     final source = _$source ??=
         PlatformFileSource.create(appFolder: saves) ??
