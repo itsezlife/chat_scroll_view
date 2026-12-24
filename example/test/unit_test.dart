@@ -214,6 +214,8 @@ import 'features/chat/outbox/demo_transfers_test.dart'
     as outbox_demo_transfers_test;
 import 'features/chat/outbox/demo_upload_transport_test.dart'
     as outbox_demo_upload_transport_test;
+import 'features/chat/outbox/demo_work_files_test.dart'
+    as outbox_demo_work_files_test;
 import 'features/chat/outbox/edited_photo_send_test.dart'
     as outbox_edited_photo_send_test;
 import 'features/chat/outbox/edited_video_send_test.dart'
@@ -1273,6 +1275,10 @@ void main() {
   group(
     'features/chat/edit/editor_content_test.dart',
     edit_editor_content_test.main,
+  );
+  group(
+    'features/chat/outbox/demo_work_files_test.dart',
+    outbox_demo_work_files_test.main,
   );
   group(
     'features/chat/outbox/edited_photo_send_test.dart',

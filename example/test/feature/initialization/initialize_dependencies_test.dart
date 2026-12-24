@@ -1234,6 +1234,17 @@ void main() {
       },
     );
 
+    test('lose the prepared files a killed run left', () async {
+      File('${dir.path}/attach/kept-1.mp4')
+        ..createSync(recursive: true)
+        ..writeAsStringSync('of an earlier run');
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+
+      await create(diskCache: true);
+
+      expect(await files(), isNot(contains('/attach/kept-1.mp4')));
+    });
+
     test('lose the excerpts a killed run left', () async {
       File('${dir.path}/excerpts/excerpt-1.mp4')
         ..createSync(recursive: true)

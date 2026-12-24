@@ -67,6 +67,12 @@ final class AttachEdits {
     },
   );
 
+  /// The paths of the files the drafts' items were picked as. Fails when a
+  /// draft cannot be read.
+  Future<Set<String>> draftedPaths() async => {
+    for (final chatKey in await _chats()) ...?await drafts.pathsOf(chatKey),
+  };
+
   Future<void> _note(String chatKey) {
     final noted = _$tail.then((_) async {
       final chats = await _chats();

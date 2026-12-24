@@ -269,6 +269,9 @@ final class DemoOutgoingMedia implements LocalContentSource {
     _$keeping.remove(key);
   }
 
+  /// The keys of every item known to this run.
+  Iterable<MediaKey> get keys => _$sources.keys;
+
   /// The sources of every item known to this run.
   Iterable<DemoOutgoingSource> get sources => _$sources.values;
 

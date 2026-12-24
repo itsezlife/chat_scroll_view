@@ -231,3 +231,14 @@ unedited, without a word.
   file's place, at the size an edited photo has. Nothing goes unedited on its
   own.
 - An edit on its way keeps its items the same way.
+
+## Amendment: what the attach folder keeps (2026-12-24)
+
+The prepared files, the shots and the pasted pictures are written to one folder
+of the cache, each deleted by what made it. A crash in between left one for good.
+`AttachWorkFiles.sweep` takes them at the next start, by the rule of the edits'
+files: a file stays that a job, a message or a draft names, or that this run
+wrote (what an open surface holds), and when one of them cannot be read nothing
+goes. The host names paths, and only the file names are compared, since a
+container can move between runs. The drafts are asked first, the jobs next, the
+messages last: whatever moves on meanwhile is named by the next.

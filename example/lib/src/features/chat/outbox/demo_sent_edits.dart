@@ -8,6 +8,8 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_serv
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_message_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_sent_files.dart';
+import 'package:mpx_core/mpx_core.dart' show PreparedMedia;
 import 'package:mpx_transfer/mpx_transfer.dart';
 
 /// The files of the edited photos and videos that were sent and are still
@@ -58,6 +60,72 @@ final class DemoSentEdits {
       for (final item in _ofMessages()) ?_shownOf(item.source),
     };
   }
+
+  /// The path of every file in the attach work folder that is still read: what
+  /// [sentFiles] knows the items of the jobs and the messages went out as, what
+  /// a job is preparing or was given, and the originals of the edits it
+  /// applies. Fails when one of them cannot be read, as [files] does.
+  ///
+  /// The jobs are asked before the messages: one that ends meanwhile left its
+  /// message first.
+  Future<Set<String>> workFiles(DemoSentFiles sentFiles) async {
+    final paths = <String>{};
+    void read(DemoOutgoingSource? source) {
+      if (source case DemoOutgoingSource$File(:final path)) paths.add(path);
+    }
+
+    final keys = {..._media.keys};
+    _media.sources.forEach(read);
+    for (final job in await _unfinished()) {
+      for (final item in job.items) {
+        keys.add(item.key);
+        final known = await sentFiles.pathsOf(item.key);
+        if (item.sent case PreparedMedia(:final path, :final thumbnailPath)) {
+          paths.addAll([path, ?thumbnailPath]);
+        } else if (known.isEmpty) {
+          if (item.state case PublishItemState$Failed(
+            stage: PublishStage.upload,
+          )) {
+            throw const FormatException('A failed upload names no file');
+          }
+        }
+      }
+      for (final item in _itemsOf(job)) {
+        read(item?.source);
+        final edited = _readBy(item?.source);
+        if (edited.isEmpty) continue;
+        final originals = await _kept?.originalsOf(edited);
+        // A photo is read from its rendered file, a video from its original.
+        if (originals == null && item?.source is DemoOutgoingSource$Edited) {
+          throw const FormatException('An edited video names no original');
+        }
+        paths.addAll(originals ?? const {});
+      }
+      paths.addAll(_givenTo(job));
+    }
+    for (final item in _ofMessages()) {
+      keys.add(item.mediaKey);
+      read(item.source);
+    }
+    for (final key in keys) {
+      paths.addAll(await sentFiles.pathsOf(key));
+    }
+    return paths;
+  }
+
+  // What the items an edit brings are uploaded from.
+  Iterable<String> _givenTo(PublishJobSnapshot job) => [
+    if (job.publisher == ChatEdits.publisherId)
+      for (final item in _editOf(job)?.uploads ?? const <DemoEditItem>[])
+        ...switch (item.upload!.source) {
+          PublishSource$Prepare(:final input) => [input.path],
+          PublishSource$Prepared(:final media) => [
+            media.path,
+            ?media.thumbnailPath,
+          ],
+          PublishSource$Remote() => const [],
+        },
+  ];
 
   /// Drops the edits kept for what was sent, each once its job is over:
   /// uploaded, or given up. Until the subscription is cancelled.
@@ -114,15 +182,21 @@ final class DemoSentEdits {
 
   // The items [job] sends or brings.
   Iterable<DemoOutgoingItem?> _itemsOf(PublishJobSnapshot job) {
+    if (job.publisher == ChatEdits.publisherId) {
+      return _editOf(job)?.uploads.map((item) => item.outgoing) ?? const [];
+    }
     final payload = _transfers.payloadOf(job.id);
     if (payload == null) return const [];
-    return job.publisher == ChatEdits.publisherId
-        ? const DemoMessageEditCodec()
-              .decode(const PendingActionRecordCodec().decode(payload).payload)
-              .uploads
-              .map((item) => item.outgoing)
-        : const DemoOutgoingPayloadCodec().decode(payload).items;
+    return const DemoOutgoingPayloadCodec().decode(payload).items;
   }
+
+  DemoMessageEdit? _editOf(PublishJobSnapshot job) =>
+      switch (_transfers.payloadOf(job.id)) {
+        final payload? => const DemoMessageEditCodec().decode(
+          const PendingActionRecordCodec().decode(payload).payload,
+        ),
+        null => null,
+      };
 
   // The items the messages show.
   Iterable<DemoOutgoingItem> _ofMessages() => [

@@ -581,6 +581,8 @@ _dependencySteps = <String, _InitializationStep>{
   // cache: a cell's status control shows the engine's uploads through the
   // scope's tracked transfers.
   'Open the outbox': (dependencies, context) async {
+    // Before the engine: its jobs write at once.
+    context.workStartedAt = DateTime.now();
     final environment = context.environment;
     final outbox = await OutboxSetup.open(
       teardowns: context.teardowns,
@@ -658,13 +660,33 @@ _dependencySteps = <String, _InitializationStep>{
         edits.sweep,
       ),
     );
-    // A run killed while the editor showed a chosen quality left its files.
-    final startedAt = DateTime.now();
+    // The same for the cache's work folders: the prepared files of what was
+    // sent, and the excerpts of a chosen quality, which nothing names.
+    Future<AttachWorkFiles> work(String name) async => AttachWorkFiles(
+      await _cacheDirectory(context.environment, name) ?? '',
+      startedAt: context.workStartedAt,
+    );
     unawaited(
-      context.start("the excerpts' sweep", afterFirstFrame: true, () async {
-        final folder = await _cacheDirectory(context.environment, 'excerpts');
-        await AttachWorkFiles(folder ?? '', startedAt: startedAt).sweep();
-      }),
+      context.start(
+        "the prepared files' sweep",
+        afterFirstFrame: true,
+        closeWaits: true,
+        () async => (await work('attach')).sweep(
+          // The drafts first: one that is sent meanwhile is in a job before it
+          // is gone.
+          () async => {
+            ...await edits.draftedPaths(),
+            ...await sent.workFiles(context.sentFiles),
+          },
+        ),
+      ),
+    );
+    unawaited(
+      context.start(
+        "the excerpts' sweep",
+        afterFirstFrame: true,
+        () async => (await work('excerpts')).sweep(),
+      ),
     );
   },
   // Beside the outbox: the network cut its engine reads cuts the status's

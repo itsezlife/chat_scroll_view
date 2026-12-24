@@ -170,6 +170,26 @@ final class DemoSentFiles implements LocalContentSource {
     }
   }
 
+  /// The paths the item [key] went out as, its thumbnail's among them; none
+  /// for one that has none yet. Fails when they cannot be read: whether there
+  /// are any is then not known.
+  Future<Set<String>> pathsOf(MediaKey key) async => {
+    for (final (known, suffix) in [
+      (_$paths[key], ''),
+      (_$thumbnails[key], _thumbnailSuffix),
+    ])
+      ?known ?? await _named(key, suffix),
+  };
+
+  Future<String?> _named(MediaKey key, String suffix) async =>
+      switch (await _store.read(namespace, '${_keyOf(key)}$suffix')) {
+        null => null,
+        StoredValue(:final value, version: version) => value,
+        StoredValue(:final version) => throw FormatException(
+          'A sent file of version $version',
+        ),
+      };
+
   Future<void> _write(MediaKey key, String path, {String suffix = ''}) async {
     try {
       await _store.write(

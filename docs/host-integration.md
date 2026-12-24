@@ -1292,6 +1292,10 @@ depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
    With `excerpts` (mpx's `CaptureVideoExcerpts` on the same transcoder, in a
    folder of the cache; Android, iOS and macOS) a chosen quality is shown.
    Sweep that folder at start: `AttachWorkFiles(folder).sweep()`.
+   The folder the preparation writes to is swept the same way, with every path
+   a draft (`AttachDraftStore.pathsOf`), a job or a message names; fail when one
+   cannot be read, and nothing is deleted. Give both the moment before the
+   transfer engine opened as `startedAt`.
 8. **A photo's file that goes missing**: one `AttachSentEdits` for the app.
    `keep` each edited item as its message goes in, `drop` its files once its job
    is over, add `filesOf` to what `sent` answers while it runs, and give `make`

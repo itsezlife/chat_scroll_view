@@ -158,6 +158,10 @@ final class InitializationContext {
   /// See [editFiles].
   late final bool keepsEdits;
 
+  /// When this run began to write the files of its sends and edits: older ones
+  /// are an earlier run's.
+  late final DateTime workStartedAt;
+
   /// The edits of what was sent, which the outbox's jobs may ask for before
   /// the step that makes them has run.
   final Completer<AttachSentEdits> sentEdits = Completer();
