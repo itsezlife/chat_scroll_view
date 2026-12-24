@@ -38,8 +38,9 @@ the outbox, capabilities and the example host.
 6. Replacing media in a sent message: an edit group in `chat_capabilities`
    (edit text, edit media, the window), an edit job that carries items in
    `chat_outbox`, "send as new" beside Done. The behaviour table and the
-   group are in the ADR 049 amendment of 2026-12-24. Provisional until mpx's publish
-   jobs are read for it: whether one can carry items for an edit.
+   group are in the ADR 049 amendment of 2026-12-24. An mpx publish job
+   carries an edit's items as it is; the job's rules are in the ADR 048
+   amendment of 2026-12-24.
 7. Avatar, sticker and wallpaper end at a file; the example demonstrates
    each. The flows around the file (sticker sets, a profile screen, a
    wallpaper gallery) are other efforts.
