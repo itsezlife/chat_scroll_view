@@ -1959,10 +1959,13 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
 
   // The file of an item whose upload source was lost, asked of the user
   // again for a retry.
-  Future<SourceBytes?> _askForLostSource(MediaItemId item) async {
+  Future<SourceBytes?> _askForLostSource(
+    MediaItemId item,
+    LostSource lost,
+  ) async {
     final intake = await PlatformIntake.fileIntake();
     if (!mounted) return null;
-    return SourceLostPrompt.ask(context, intake: intake);
+    return SourceLostPrompt.ask(context, intake: intake, lost: lost);
   }
 
   /// Stable per-state tear-off — same reference for the widget's lifetime,

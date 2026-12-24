@@ -15,7 +15,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_d
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
-import 'package:content_model/content_model.dart' show MediaItemId;
+import 'package:chat_scroll_view_example/src/features/chat/outbox/source_lost_prompt.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_transfer/mpx_transfer.dart';
@@ -42,9 +42,7 @@ void main() {
     await demo.dispose();
   });
 
-  Future<DemoOutboxChat> openChat({
-    Future<SourceBytes?> Function(MediaItemId item)? askForSource,
-  }) async {
+  Future<DemoOutboxChat> openChat({AskForLostSource? askForSource}) async {
     final bound = demo.chat(chat);
     await bound.attach(
       source,
@@ -223,7 +221,7 @@ void main() {
         var asked = 0;
         final answer = Completer<SourceBytes?>();
         final bound = await openChat(
-          askForSource: (_) {
+          askForSource: (_, _) {
             asked++;
             return answer.future;
           },

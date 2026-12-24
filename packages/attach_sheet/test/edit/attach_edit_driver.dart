@@ -15,10 +15,11 @@ import 'package:mpx_player/testing.dart';
 import 'package:mpx_ui/mpx_ui.dart';
 
 /// A fake library whose originals are pictures the editor can read.
-final class PictureLibrary implements MediaLibrary {
-  PictureLibrary(this._inner, this.picture);
+base class PictureLibrary implements MediaLibrary {
+  PictureLibrary(this.fake, this.picture);
 
-  final FakeMediaLibrary _inner;
+  /// The assets.
+  final FakeMediaLibrary fake;
 
   /// The file every original is.
   final String picture;
@@ -30,36 +31,36 @@ final class PictureLibrary implements MediaLibrary {
   bool fails = false;
 
   @override
-  ValueListenable<LibraryAccess> get access => _inner.access;
+  ValueListenable<LibraryAccess> get access => fake.access;
 
   @override
-  Stream<LibraryChange> get changes => _inner.changes;
+  Stream<LibraryChange> get changes => fake.changes;
 
   @override
-  Future<LibraryAccess> requestAccess() => _inner.requestAccess();
+  Future<LibraryAccess> requestAccess() => fake.requestAccess();
 
   @override
-  Future<bool> manageSelected() => _inner.manageSelected();
+  Future<bool> manageSelected() => fake.manageSelected();
 
   @override
-  Future<void> openSettings() => _inner.openSettings();
+  Future<void> openSettings() => fake.openSettings();
 
   @override
-  Future<List<LibraryAlbum>> albums() => _inner.albums();
+  Future<List<LibraryAlbum>> albums() => fake.albums();
 
   @override
   Future<LibraryPage> page(
     LibraryAlbumId album, {
     required int offset,
     required int limit,
-  }) => _inner.page(album, offset: offset, limit: limit);
+  }) => fake.page(album, offset: offset, limit: limit);
 
   @override
   Future<Uint8List> thumbnail(
     LibraryAssetId asset, {
     required int pixels,
     CancellationToken? cancellation,
-  }) => _inner.thumbnail(asset, pixels: pixels, cancellation: cancellation);
+  }) => fake.thumbnail(asset, pixels: pixels, cancellation: cancellation);
 
   @override
   Future<LibraryFileLease> original(
@@ -74,16 +75,16 @@ final class PictureLibrary implements MediaLibrary {
 
   @override
   Future<Set<LibraryAssetId>> missing(Iterable<LibraryAssetId> assets) =>
-      _inner.missing(assets);
+      fake.missing(assets);
 
   @override
-  Future<Uri?> playable(LibraryAssetId asset) => _inner.playable(asset);
+  Future<Uri?> playable(LibraryAssetId asset) => fake.playable(asset);
 
   @override
-  bool isCloudHeld(LibraryAssetId asset) => _inner.isCloudHeld(asset);
+  bool isCloudHeld(LibraryAssetId asset) => fake.isCloudHeld(asset);
 
   @override
-  Future<void> dispose() => _inner.dispose();
+  Future<void> dispose() => fake.dispose();
 }
 
 final class _Lease implements LibraryFileLease {

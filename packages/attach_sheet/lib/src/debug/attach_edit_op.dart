@@ -22,4 +22,12 @@ enum AttachEditOp implements DiagnosticOp {
   /// (their source is gone), `unedited` (their edit could not be read, so
   /// they came back as they were picked).
   draftRestored,
+
+  /// The edits of an item being sent could not be kept (warning), with the
+  /// error: a rendered file that goes missing cannot be made again.
+  sentEditNotKept,
+
+  /// The missing file of an edited photo was asked for again (info when made,
+  /// else a warning with the error): `result`, an `AttachEditRemake`.
+  editRemade,
 }

@@ -17,6 +17,7 @@ export 'src/edit/attach_draft_session.dart';
 export 'src/edit/attach_edit_files.dart';
 export 'src/edit/attach_edit_results.dart';
 export 'src/edit/attach_editor.dart';
+export 'src/edit/attach_sent_edits.dart';
 export 'src/edit/attach_video_editing.dart';
 export 'src/files/attach_work_files.dart';
 export 'src/files/files_page.dart';

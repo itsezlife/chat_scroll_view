@@ -3,7 +3,8 @@ import 'dart:collection' show UnmodifiableMapView;
 
 import 'package:account_cache_drift/account_cache_drift.dart'
     show DriftMessageCache, DriftSyncStore;
-import 'package:attach_sheet/attach_sheet.dart' show AttachWorkFiles;
+import 'package:attach_sheet/attach_sheet.dart'
+    show AttachPreparation, AttachSentEdits, AttachWorkFiles;
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show ChatListLocalChange;
 import 'package:chat_scroll_view_example/src/app/app_platform_policy.dart';
@@ -45,6 +46,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/demo_chat_histor
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/attach_edits.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/demo_pictures.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_content.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_connection.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_sent_edits.dart';
@@ -93,7 +95,8 @@ import 'package:http_bytes_cache/http_bytes_cache.dart' show BytesDiagnostics;
 import 'package:kv_shared_preferences/kv_shared_preferences.dart';
 import 'package:l/l.dart';
 import 'package:mpx/mpx.dart';
-import 'package:mpx_capture/mpx_capture.dart' show CaptureCache;
+import 'package:mpx_capture/mpx_capture.dart'
+    show CaptureCache, PlatformPixelEncoder;
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart' show EditFiles;
 import 'package:mpx_library/mpx_library.dart';
@@ -596,6 +599,7 @@ _dependencySteps = <String, _InitializationStep>{
         null => null,
       },
       edits: context.editFiles,
+      sentEdits: context.sentEdits.future,
     );
     dependencies
       ..outbox = outbox.outbox
@@ -615,19 +619,32 @@ _dependencySteps = <String, _InitializationStep>{
   // drafts and the journal.
   'Open the edits': (dependencies, context) {
     final outbox = dependencies.outbox;
+    late final DemoSentEdits sent;
     final edits = dependencies.attachEdits = AttachEdits(
       storage: dependencies.keyValueStore,
       directory: context.editFiles,
       isAvailable: context.keepsEdits,
       sent: () async => {
-        ...await DemoSentEdits(
-          transfers: context.outboxTransfers,
-          server: outbox.server,
-          media: outbox.media,
-        ).files(),
+        ...await sent.files(),
         ...await dependencies.keptEdits.files(),
       },
     );
+    final kept = outbox.sentEdits = AttachSentEdits(
+      storage: dependencies.keyValueStore,
+      files: edits.files,
+      encoder: const PlatformPixelEncoder(),
+      library: () => dependencies.deviceLibrary.library,
+      capturedFile: AttachPreparation.capturedIn(dependencies.captureCache),
+      entityPicture: EditorPictures(dependencies).picture,
+    );
+    context.sentEdits.complete(kept);
+    sent = DemoSentEdits(
+      transfers: context.outboxTransfers,
+      server: outbox.server,
+      media: outbox.media,
+      kept: kept,
+    );
+    context.teardowns.addAsync('the sent edits', sent.follow().cancel);
     dependencies.pictures = context.teardowns.own(
       DemoPictures(dependencies),
       (pictures) => pictures.dispose(),

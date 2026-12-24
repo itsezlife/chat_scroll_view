@@ -36,6 +36,7 @@ Decisions: [ADR 046](../../docs/adr/046-media-picker.md).
 | `AttachEditor` | The editor of one open over its selection: passed to `AttachSheet.show` or `ConfirmBoxController`, it edits in the viewer, the camera's viewer and the confirm box. An accepted edit goes onto the item (`edits`, `derived`), and the item joins the selection; `settled` is what a send and a close wait for. |
 | `AttachVideoEditing` | What an `AttachEditor` edits videos with: the viewer's players and a reader of video files; without it videos go as picked. Its `excerpts`, optional, show a chosen quality over the original. `AttachVideoFiles` tells the players where a video picked as a file, or an excerpt, is. |
 | `AttachWorkFiles` | A folder of the cache the attach flow writes into: `sweep` at start deletes what a killed run left and nothing names. |
+| `AttachSentEdits` | The edits of what is being sent: `keep` at the send, `drop` once uploaded. `make` renders an edited photo's missing file again, or says that it is lost; `replace` puts a photo the user chose in its place. |
 | `AttachEditFiles` | The files of the edits, one per app over one lasting directory: `drafts` for the `AttachDraftStore`, `hold` for an editor, `letGo` after a send, `sweep` at start. A file goes when no editor, draft or sent item names it. |
 | `AttachDraftSession` | One chat's attach draft over one open: `read` (without what is gone), `follow` the selection, then `handOver` or `discard`. |
 | `AttachEditResults` | An editor's result as the item's fields, and back. |

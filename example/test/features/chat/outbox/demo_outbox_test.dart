@@ -459,7 +459,7 @@ void main() {
 
       final outcome = await bound.retry(
         message.clientMessageId,
-        askForSource: (item) async {
+        askForSource: (item, _) async {
           asked.add(item);
           return SourceBytes.memory(Uint8List(3));
         },

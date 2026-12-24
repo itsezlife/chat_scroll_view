@@ -1,6 +1,7 @@
 import 'dart:async';
 
-import 'package:attach_sheet/attach_sheet.dart' show AttachMediaPreparation;
+import 'package:attach_sheet/attach_sheet.dart'
+    show AttachMediaPreparation, AttachSentEdits;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/common/util/teardown_stack.dart';
 import 'package:chat_scroll_view_example/src/feature/media_stack/data/media_pipeline_setup.dart';
@@ -55,7 +56,8 @@ abstract final class OutboxSetup {
   /// device's connectivity, fed to the engine as it changes; the debug
   /// panel's network cut, made here, is fed beside it and gates every
   /// request to the dev upload server. An edited photo is prepared from its
-  /// file in [edits], an edited video with its own there.
+  /// file in [edits], made again by [sentEdits] when it is gone, an edited
+  /// video with its own there.
   static Future<OutboxParts> open({
     required TeardownStack teardowns,
     required KeyValueStore storage,
@@ -68,6 +70,7 @@ abstract final class OutboxSetup {
     required OutboxTransfers? transfers,
     required String? directory,
     required EditFiles edits,
+    required Future<AttachSentEdits> sentEdits,
   }) async {
     final networkCut = teardowns.own(DemoNetworkCut(), (cut) => cut.dispose());
     final uploadTransport = DemoUploadTransport();
@@ -95,6 +98,7 @@ abstract final class OutboxSetup {
         library: deviceLibrary.library,
         captures: CaptureCache(store: bytes),
         edits: edits,
+        remakeEdited: (file) async => (await sentEdits).make(file),
         thumbnailFile: true,
       ),
     );

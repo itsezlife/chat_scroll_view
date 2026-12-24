@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_outbox/chat_outbox.dart' show OutboxTransfers;
 import 'package:chat_scroll_view_example/src/app/lottie_playback.dart';
 import 'package:chat_scroll_view_example/src/app/video_playback.dart';
@@ -156,6 +157,10 @@ final class InitializationContext {
 
   /// See [editFiles].
   late final bool keepsEdits;
+
+  /// The edits of what was sent, which the outbox's jobs may ask for before
+  /// the step that makes them has run.
+  final Completer<AttachSentEdits> sentEdits = Completer();
 
   /// The jobs of the outbox, made with it.
   late final OutboxTransfers outboxTransfers;

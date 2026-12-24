@@ -117,6 +117,19 @@ final class EditorContent {
     }
   }
 
+  /// See [EditorPictures.picture].
+  Future<ui.Image?> picture(HostContentKey key, int maxSide) =>
+      EditorPictures(dependencies).picture(key, maxSide);
+}
+
+/// The pictures of the content an edit names: the stickers and emoji on it.
+final class EditorPictures {
+  /// The pictures of the app's content.
+  const EditorPictures(this.dependencies);
+
+  /// The app's content.
+  final Dependencies dependencies;
+
   /// The first frame of the content [key] names, at most [maxSide] on a
   /// side; null when it is not known here or did not come in time.
   Future<ui.Image?> picture(HostContentKey key, int maxSide) async =>
@@ -180,7 +193,7 @@ final class EditorContent {
       if (isThere() && !arrived.isCompleted) arrived.complete(true);
     }
 
-    final timer = Timer(pictureWait, () {
+    final timer = Timer(EditorContent.pictureWait, () {
       if (!arrived.isCompleted) arrived.complete(false);
     });
     binding.addListener(look);

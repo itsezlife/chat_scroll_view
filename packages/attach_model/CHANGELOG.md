@@ -12,6 +12,8 @@ package is pre-1.0.
   per chat across restarts; `AttachSelection.draft` and `restoreDraft` make
   and take one. Recipes over 16 KB go to files in the host's `EditFiles`, and
   a result's files are deleted once no draft names them.
+- `AttachDraftStore.pathsOf` names the files a draft's items were picked as,
+  and fails when the draft cannot be read.
 
 ### Added (edited videos)
 

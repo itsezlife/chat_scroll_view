@@ -14,7 +14,10 @@ void main() {
 
   setUp(() => intake = FakeFileIntake());
 
-  Future<void> open(WidgetTester tester) async {
+  Future<void> open(
+    WidgetTester tester, {
+    LostSource lost = LostSource.file,
+  }) async {
     await tester.pumpWidget(
       ChromeThemeScope(
         palette: const ChromePalette.dark(),
@@ -22,8 +25,11 @@ void main() {
           home: Builder(
             builder: (context) => Center(
               child: TextButton(
-                onPressed: () =>
-                    asked = SourceLostPrompt.ask(context, intake: intake),
+                onPressed: () => asked = SourceLostPrompt.ask(
+                  context,
+                  intake: intake,
+                  lost: lost,
+                ),
                 child: const Text('retry'),
               ),
             ),
@@ -46,6 +52,32 @@ void main() {
     );
     expectChromeText(tester, within: find.byType(ChromeAlert));
   });
+
+  for (final (lost, title, message) in [
+    (
+      LostSource.edit,
+      DemoTransferStrings.editLostTitle,
+      DemoTransferStrings.editLostMessage,
+    ),
+    (
+      LostSource.notAPhoto,
+      DemoTransferStrings.notAPhotoTitle,
+      DemoTransferStrings.notAPhotoMessage,
+    ),
+  ]) {
+    testWidgets('${lost.name}: says that the edit is lost before a photo is '
+        'picked, and offers photos only', (tester) async {
+      await open(tester, lost: lost);
+      expect(find.text(title), findsOneWidget);
+      expect(find.text(message), findsOneWidget);
+      expect(message, contains('без правок'));
+      expect(intake.pickRequests, isEmpty);
+
+      await tester.tap(find.byKey(const ValueKey('chrome-alert-confirm')));
+      await tester.pumpAndSettle();
+      expect(intake.pickRequests.single.filter, IntakeFilter.images);
+    });
+  }
 
   testWidgets('the picked file is the new source', (tester) async {
     intake.enqueuePick([

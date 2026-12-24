@@ -1,6 +1,7 @@
-import 'dart:typed_data';
+import 'dart:async';
 
 import 'package:attach_model/attach_model.dart' show EditFile;
+import 'package:attach_sheet/attach_sheet.dart' show AttachSentEdits;
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
@@ -25,15 +26,19 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 /// are named by the server's message until the server applies it.
 final class DemoSentEdits {
   /// The files named by the jobs of [transfers], the messages of [server]
-  /// and the items of [media].
+  /// and the items of [media]; [kept] holds what an edited photo is made
+  /// again from while its job runs.
   const DemoSentEdits({
     required OutboxTransfers transfers,
     required DemoChatServer server,
     required DemoOutgoingMedia media,
-  }) : _transfers = transfers,
+    AttachSentEdits? kept,
+  }) : _kept = kept,
+       _transfers = transfers,
        _server = server,
        _media = media;
 
+  final AttachSentEdits? _kept;
   final OutboxTransfers _transfers;
   final DemoChatServer _server;
   final DemoOutgoingMedia _media;
@@ -42,41 +47,94 @@ final class DemoSentEdits {
   /// message cannot be read: what it names is not known, so nothing may be
   /// deleted.
   Future<Set<EditFile>> files() async {
-    final sends = await _payloadsOf(ChatOutbox.publisherId);
-    final edits = await _payloadsOf(ChatEdits.publisherId);
-    return {
-      for (final payload in sends)
-        for (final item
-            in const DemoOutgoingPayloadCodec().decode(payload).items)
-          ..._readBy(item.source),
-      for (final payload in edits)
-        for (final item
-            in const DemoMessageEditCodec()
-                .decode(
-                  const PendingActionRecordCodec().decode(payload).payload,
-                )
-                .uploads)
-          ..._readBy(item.outgoing?.source),
-      for (final chatId in _server.chatIds) ...[
-        for (final message in _server.history(chatId))
-          for (final item in message.media.values)
-            ?_shownOf(const DemoOutgoingItemCodec().decode(item).source),
-        for (final change in _server.historyChanges(chatId).all.values)
-          if (change case HistoryChange$Revised(:final media))
-            for (final item in media.values)
-              ?_shownOf(const DemoOutgoingItemCodec().decode(item).source),
-      ],
+    final read = {
+      for (final job in await _unfinished()) ..._readByJob(job),
       for (final source in _media.sources) ..._readBy(source),
+    };
+    return {
+      ...read,
+      // What a missing one of them would be made again from.
+      ...?await _kept?.filesOf(read),
+      for (final item in _ofMessages()) ?_shownOf(item.source),
     };
   }
 
-  Future<List<Uint8List>> _payloadsOf(String publisher) async => [
-    for (final job
-        in await _transfers
-            .watchJobs(PublishJobFilter(publisher: publisher))
-            .first)
-      if (job.state is! PublishJobState$Completed)
-        ?_transfers.payloadOf(job.id),
+  /// Drops the edits kept for what was sent, each once its job is over:
+  /// uploaded, or given up. Until the subscription is cancelled.
+  StreamSubscription<List<PublishJobSnapshot>> follow() {
+    final reading = <PublishJobId, Set<EditFile>>{};
+    final over = <PublishJobId>{};
+    return _transfers.watchJobs(const PublishJobFilter()).listen((jobs) {
+      final gone = <EditFile>{};
+      final running = <PublishJobId>{};
+      for (final job in jobs) {
+        if (job.publisher case ChatOutbox.publisherId || ChatEdits.publisherId
+            when !over.contains(job.id)) {
+          final isOver = job.state is PublishJobState$Completed;
+          final files = reading[job.id] ??= _filesOf(job);
+          if (isOver) {
+            over.add(job.id);
+            gone.addAll(files);
+          } else {
+            running.add(job.id);
+          }
+        }
+      }
+      for (final id in [...reading.keys]) {
+        if (!running.contains(id)) gone.addAll(reading.remove(id)!);
+      }
+      // An edit made after another can bring the same item again.
+      gone.removeAll({for (final files in reading.values) ...files});
+      if (gone.isNotEmpty) unawaited(_kept?.drop(gone));
+    });
+  }
+
+  // The files of [job]; none of one that cannot be read, whose message can
+  // only be deleted.
+  Set<EditFile> _filesOf(PublishJobSnapshot job) {
+    try {
+      return _readByJob(job);
+    } on FormatException {
+      return const {};
+    }
+  }
+
+  Future<List<PublishJobSnapshot>> _unfinished() async => [
+    for (final publisher in [ChatOutbox.publisherId, ChatEdits.publisherId])
+      for (final job
+          in await _transfers
+              .watchJobs(PublishJobFilter(publisher: publisher))
+              .first)
+        if (job.state is! PublishJobState$Completed) job,
+  ];
+
+  Set<EditFile> _readByJob(PublishJobSnapshot job) => {
+    for (final item in _itemsOf(job)) ..._readBy(item?.source),
+  };
+
+  // The items [job] sends or brings.
+  Iterable<DemoOutgoingItem?> _itemsOf(PublishJobSnapshot job) {
+    final payload = _transfers.payloadOf(job.id);
+    if (payload == null) return const [];
+    return job.publisher == ChatEdits.publisherId
+        ? const DemoMessageEditCodec()
+              .decode(const PendingActionRecordCodec().decode(payload).payload)
+              .uploads
+              .map((item) => item.outgoing)
+        : const DemoOutgoingPayloadCodec().decode(payload).items;
+  }
+
+  // The items the messages show.
+  Iterable<DemoOutgoingItem> _ofMessages() => [
+    for (final chatId in _server.chatIds) ...[
+      for (final message in _server.history(chatId))
+        for (final item in message.media.values)
+          const DemoOutgoingItemCodec().decode(item),
+      for (final change in _server.historyChanges(chatId).all.values)
+        if (change case HistoryChange$Revised(:final media))
+          for (final item in media.values)
+            const DemoOutgoingItemCodec().decode(item),
+    ],
   ];
 
   // The files the job of an item reads.

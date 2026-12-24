@@ -13,6 +13,7 @@ import 'box/confirm_box_test.dart' as confirm_box_test;
 import 'edit/attach_draft_session_test.dart' as attach_draft_session_test;
 import 'edit/attach_edit_files_test.dart' as attach_edit_files_test;
 import 'edit/attach_editor_test.dart' as attach_editor_test;
+import 'edit/attach_sent_edits_test.dart' as attach_sent_edits_test;
 import 'edit/attach_sheet_edit_test.dart' as attach_sheet_edit_test;
 import 'edit/attach_video_editor_test.dart' as attach_video_editor_test;
 import 'files/attach_work_files_test.dart' as attach_work_files_test;
@@ -54,6 +55,7 @@ void main() {
   group('edit/attach_draft_session_test.dart', attach_draft_session_test.main);
   group('edit/attach_edit_files_test.dart', attach_edit_files_test.main);
   group('edit/attach_editor_test.dart', attach_editor_test.main);
+  group('edit/attach_sent_edits_test.dart', attach_sent_edits_test.main);
   group('edit/attach_sheet_edit_test.dart', attach_sheet_edit_test.main);
   group('edit/attach_video_editor_test.dart', attach_video_editor_test.main);
   group('files/attach_work_files_test.dart', attach_work_files_test.main);

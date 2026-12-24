@@ -5,6 +5,7 @@ import 'dart:math' as math;
 import 'package:attach_model/attach_model.dart' hide EditFiles;
 import 'package:attach_sheet/src/debug/attach_send_op.dart';
 import 'package:attach_sheet/src/edit/attach_edit_results.dart';
+import 'package:attach_sheet/src/edit/attach_sent_edits.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
 import 'package:attach_sheet/src/prepare/preparation_run.dart';
 import 'package:content_model/content_model.dart'
@@ -46,6 +47,11 @@ typedef StartPreparing =
 /// lease holds, and [release] to let it go.
 typedef CapturedFile = ({String path, Future<void> Function() release});
 
+/// Sees that the rendered [file] of an edited photo is there, making it again
+/// when it is not (`AttachSentEdits.make`).
+typedef RemakeEditedFile =
+    Future<AttachEditRemake> Function(RecipeAssetId file);
+
 /// Leases the file of the capture under [key]; null when the cache holds
 /// nothing there or keeps no files.
 typedef CapturedFileOf = Future<CapturedFile?> Function(MediaKey$Local key);
@@ -72,7 +78,8 @@ typedef CapturedFileOf = Future<CapturedFile?> Function(MediaKey$Local key);
 /// An edited photo is prepared from the file its edit made. An edited video is
 /// prepared from its source with the edits ([PreparationInput.edits]), in the
 /// one pass that compresses it, whatever the send options say; the lease is
-/// held for all of it. The files of an edit are looked for where they are now
+/// held for all of it. A photo's file that is gone is made again where it can
+/// be ([remakeEdited]). The files of an edit are looked for where they are now
 /// ([editedFile]): an input read back after a restart may name a folder that
 /// has moved. Neither ever goes as it was picked: what cannot be read or
 /// applied fails the item.
@@ -85,6 +92,7 @@ final class AttachPreparation {
     IntakeItems? items,
     CapturedFileOf? capturedFile,
     String? Function(RecipeAssetId file)? editedFile,
+    RemakeEditedFile? remakeEdited,
     String? outputDirectory,
     int concurrency = 10,
   }) : this.started(
@@ -100,6 +108,7 @@ final class AttachPreparation {
          items: items,
          capturedFile: capturedFile,
          editedFile: editedFile,
+         remakeEdited: remakeEdited,
          outputDirectory: outputDirectory,
          concurrency: concurrency,
        );
@@ -112,6 +121,7 @@ final class AttachPreparation {
     this.items,
     this.capturedFile,
     this.editedFile,
+    this.remakeEdited,
     this.outputDirectory,
     this.concurrency = 10,
   });
@@ -128,6 +138,7 @@ final class AttachPreparation {
     IntakeItems? items,
     CaptureCache? captures,
     EditFiles? edits,
+    RemakeEditedFile? remakeEdited,
     int concurrency = 10,
     bool thumbnailFile = false,
   }) {
@@ -148,20 +159,22 @@ final class AttachPreparation {
       library: library,
       items: items,
       capturedFile: switch (captures) {
-        final cache? => (key) async {
-          final lease = await cache.store.leaseFile(
-            CaptureCache.cacheKeyOf(key),
-          );
-          if (lease == null) return null;
-          return (path: lease.path, release: () async => lease.release());
-        },
+        final cache? => capturedIn(cache),
         null => null,
       },
       editedFile: edits?.pathOf,
+      remakeEdited: remakeEdited,
       outputDirectory: preparer.outputDirectory,
       concurrency: concurrency,
     );
   }
+
+  /// The files of the captures in [cache].
+  static CapturedFileOf capturedIn(CaptureCache cache) => (key) async {
+    final lease = await cache.store.leaseFile(CaptureCache.cacheKeyOf(key));
+    if (lease == null) return null;
+    return (path: lease.path, release: () async => lease.release());
+  };
 
   /// Starts to prepare one file.
   final StartPreparing start;
@@ -178,6 +191,10 @@ final class AttachPreparation {
   /// The path of a file of an edit; null leaves edited photos out, and fails
   /// an edited video that has files.
   final String? Function(RecipeAssetId file)? editedFile;
+
+  /// Makes the missing file of an edited photo again; null fails its item as
+  /// a lost source.
+  final RemakeEditedFile? remakeEdited;
 
   /// Prepares an edited photo's rendered file, which the editor already made
   /// at the size and quality to send: a second encoding would only cost
@@ -483,16 +500,26 @@ final class AttachPreparation {
     PreparationRun run,
     RecipeAssetId file,
     PreparationIntent intent,
-  ) {
+  ) async {
     final path = editedFile?.call(file);
     if (path == null || !File(path).existsSync()) {
-      _resolved('edited', 'missing');
-      // Never the original in its place: the user sent the edited one.
-      throw const PreparationFailed('sourceLost', cause: _SourceUnread());
+      final remade = path == null
+          ? AttachEditRemake.lost
+          : await remakeEdited?.call(file) ?? AttachEditRemake.lost;
+      if (remade != AttachEditRemake.made) {
+        _resolved('edited', 'missing');
+        // Never the original in its place: the user sent the edited one.
+        throw PreparationFailed(
+          remade == AttachEditRemake.lost ? 'sourceLost' : 'unavailable',
+          cause: const _SourceUnread(),
+        );
+      }
+      _resolved('edited', 'remade');
+    } else {
+      _resolved('edited', 'asIs');
     }
-    _resolved('edited', 'asIs');
     return run.follow(
-      () => (startRendered ?? start)(PreparationInput(path), intent),
+      () => (startRendered ?? start)(PreparationInput(path!), intent),
     );
   }
 

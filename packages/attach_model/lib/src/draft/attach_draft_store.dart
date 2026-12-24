@@ -177,6 +177,21 @@ final class AttachDraftStore {
   Future<Set<EditFile>> filesOf(String chatKey) =>
       _inOrder(() async => {...(await _keptOf(chatKey)).files});
 
+  /// The paths of the files the items of the stored draft of [chatKey] were
+  /// picked as; null when there is no draft. Fails with a [FormatException]
+  /// when it cannot be read: what it names is then not known.
+  Future<Set<String>?> pathsOf(String chatKey) => _inOrder(() async {
+    final stored = await _storage.read(namespace, _keyOf(chatKey));
+    if (stored == null) return null;
+    if (stored.version != version) {
+      throw FormatException('A draft of version ${stored.version}');
+    }
+    return {
+      for (final item in _codec.decode(stored.value).draft.items)
+        if (item.source case AttachSource$File(:final path)) path,
+    };
+  });
+
   // --- Machinery ---
 
   static String _keyOf(String chatKey) => 'draft.$chatKey';

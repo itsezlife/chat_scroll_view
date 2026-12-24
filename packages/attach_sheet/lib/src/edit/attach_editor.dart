@@ -5,6 +5,7 @@ import 'package:attach_model/attach_model.dart' hide EditFiles;
 import 'package:attach_sheet/src/debug/attach_edit_op.dart';
 import 'package:attach_sheet/src/edit/attach_edit_files.dart';
 import 'package:attach_sheet/src/edit/attach_edit_results.dart';
+import 'package:attach_sheet/src/edit/attach_originals.dart';
 import 'package:attach_sheet/src/edit/attach_video_editing.dart';
 import 'package:attach_sheet/src/gallery/attach_picker_selection.dart';
 import 'package:attach_sheet/src/prepare/attach_preparation.dart';
@@ -131,6 +132,11 @@ final class AttachEditor {
 
   /// Leases a capture's file; null when there are no captures.
   final CapturedFileOf? capturedFile;
+
+  late final AttachOriginals _originals = AttachOriginals(
+    library: library,
+    capturedFile: capturedFile,
+  );
 
   /// What videos are edited with; null where they go as they are.
   final AttachVideoEditing? video;
@@ -397,28 +403,7 @@ final class AttachEditor {
   ) async {
     final key = PickerCaptureKeys.keyOf(asset);
     final item = _items[key] ??= AttachPickerSelection.itemOf(asset);
-    switch (item.source) {
-      case AttachSource$File(:final path):
-        if (!File(path).existsSync()) throw StateError('The file is gone.');
-        return (path: path, release: () {});
-      case AttachSource$Captured():
-        final file = switch (key) {
-          final MediaKey$Local key => await capturedFile?.call(key),
-          _ => null,
-        };
-        if (file == null) throw StateError('The capture is gone.');
-        return (path: file.path, release: () => unawaited(file.release()));
-      case AttachSource$Library():
-        final library = this.library;
-        if (library == null) throw StateError('There is no library.');
-        final lease = await library.original(
-          asset.id,
-          cancellation: cancellation,
-        );
-        return (path: lease.path, release: () => unawaited(lease.release()));
-      case AttachSource$Blob() || AttachSource$Pasted():
-        throw UnsupportedError('This source is not read here.');
-    }
+    return _originals.leaseOf(item, cancellation: cancellation);
   }
 
   void _changed(MediaKey key, EditResult? result) {

@@ -632,6 +632,25 @@ abstract final class DemoTransferStrings {
       'Страница перезагрузилась, и файл больше недоступен. Выберите его '
       'снова, чтобы отправить сообщение.';
 
+  /// The prompt's title when the edit of a photo is gone.
+  static const String editLostTitle = 'Правки потеряны';
+
+  /// The prompt's text then: what is picked goes without them.
+  static const String editLostMessage =
+      'Отредактированного фото больше нет, и восстановить правки не удалось. '
+      'Можно выбрать фото снова, но оно отправится без правок.';
+
+  /// The prompt's title when what was picked in its place is no photo.
+  static const String notAPhotoTitle = 'Это не фото';
+
+  /// The prompt's text then.
+  static const String notAPhotoMessage =
+      'Правки потеряны, а выбранный файл не открылся как фото. Выберите '
+      'другое, оно отправится без правок.';
+
+  /// The prompt's action that opens the file dialog for a photo.
+  static const String pickPhoto = 'Выбрать фото';
+
   /// The prompt's action that opens the file dialog.
   static const String pickFile = 'Выбрать файл';
 

@@ -3,11 +3,16 @@ import 'dart:ui' show Rect;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart'
-    show AttachEditResults, AttachPreparation;
+    show
+        AttachEditRemake,
+        AttachEditResults,
+        AttachPreparation,
+        AttachSentEdits;
 import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/environment_specific/local_file.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/history_changes.dart';
@@ -18,6 +23,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_message_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/source_lost_prompt.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_message_preview.dart';
 import 'package:content_assets/content_assets.dart'
     show ContentKeyMedia, MediaKeyContent;
@@ -92,6 +98,7 @@ final class DemoOutbox {
     OutgoingClock? clock,
     void Function(Set<MediaKey> keys)? onMediaLetGo,
   }) : _onMediaLetGo = onMediaLetGo,
+       _transfers = transfers,
        clock = clock ?? OutgoingClock(),
        server = server ?? DemoChatServer(),
        media = media ?? DemoOutgoingMedia(),
@@ -173,7 +180,13 @@ final class DemoOutbox {
   /// The server every chat sends to.
   final DemoChatServer server;
 
+  final OutboxTransfers _transfers;
+
   final void Function(Set<MediaKey> keys)? _onMediaLetGo;
+
+  /// Keeps the edits of what is sent, and makes an edited photo's missing file
+  /// again; null (or before the app's edits are open) keeps none.
+  AttachSentEdits? sentEdits;
 
   /// Lets go of the files of edited media no message reads any more, once
   /// the app's edits are open.
@@ -641,7 +654,7 @@ final class DemoOutboxChat {
   /// was sent, for its row's appearance: the row may be built only once
   /// the list has scrolled to it.
   final Map<String, bool> _$atBottomAtSend = {};
-  Future<SourceBytes?> Function(MediaItemId item)? _askForSource;
+  AskForLostSource? _askForSource;
 
   /// The status of each outgoing message, as the outbox last reported it:
   /// the bubbles read it on every build, and the outbox's own lookup
@@ -782,7 +795,7 @@ final class DemoOutboxChat {
     CapabilityDenialText? denialText,
     CapabilityDeniedHandler? onDenied,
     void Function(String announcement)? announce,
-    Future<SourceBytes?> Function(MediaItemId item)? askForSource,
+    AskForLostSource? askForSource,
     bool Function()? atBottom,
     DeliveryChat delivery = DeliveryChat.group,
     void Function()? onEditRejected,
@@ -1110,6 +1123,15 @@ final class DemoOutboxChat {
       ),
     );
     _accepted(message);
+    if (message != null) {
+      for (final item in switch (send) {
+        PlannedSend$Single(:final item) => [item],
+        PlannedSend$Group(:final items) => items,
+        PlannedSend$Text() => const <AttachItem>[],
+      }) {
+        unawaited(_owner.sentEdits?.keep(item));
+      }
+    }
     // The server shows the chat's peers that media is on its way.
     if (message != null && message.items.isNotEmpty) {
       _owner.server.sendStarted(chatId, message.clientMessageId);
@@ -1236,10 +1258,15 @@ final class DemoOutboxChat {
       };
 
   /// Retries the failed message [clientMessageId]. A message whose source
-  /// was lost (a web reload over the copy limit) asks the user for each
-  /// item's file again through [askForSource] (the one [attach] took
+  /// was lost (a web reload over the copy limit) asks the user for the file
+  /// of each item that failed through [askForSource] (the one [attach] took
   /// unless given) first; null when the user gave none, and nothing is
   /// retried.
+  ///
+  /// An edited photo whose file is gone is not asked for: it is made again
+  /// from its edit and its original ([DemoOutbox.sentEdits]). Only when that
+  /// cannot be is another photo asked for, the user told that the edit is
+  /// lost ([LostSource.edit]).
   ///
   /// Guarded against a burst: while a retry of the message is under way
   /// (asking for a file, say), another one is dropped
@@ -1248,7 +1275,7 @@ final class DemoOutboxChat {
   /// send's start again.
   Future<OutgoingRetryOutcome?> retry(
     ClientMessageId clientMessageId, {
-    Future<SourceBytes?> Function(MediaItemId item)? askForSource,
+    AskForLostSource? askForSource,
   }) async {
     if (!_$retrying.add(clientMessageId)) return OutgoingRetryOutcome.dropped;
     try {
@@ -1258,8 +1285,17 @@ final class DemoOutboxChat {
         OutgoingStatus$Failed(failure: OutgoingFailure$SourceLost()),
         final ask?,
       )) {
-        for (final item in message!.items) {
-          final bytes = await ask(item.id);
+        final failed = await _failedItemsOf(message!);
+        final edited = _editedPhotosOf(message);
+        for (final item in message.items) {
+          if (failed.isNotEmpty && !failed.contains('${item.id}')) continue;
+          if (edited[item.id] case final file?) {
+            final (remade, source) = await _editedSource(item.id, file, ask);
+            if (remade == AttachEditRemake.lost) return null;
+            if (source != null) sources[item.id] = source;
+            continue;
+          }
+          final bytes = await ask(item.id, LostSource.file);
           if (bytes == null) return null;
           sources[item.id] = bytes;
         }
@@ -1272,6 +1308,64 @@ final class DemoOutboxChat {
     } finally {
       _$retrying.remove(clientMessageId);
     }
+  }
+
+  // The ids of the items of [message] that failed; none when its job does not
+  // say.
+  Future<Set<String>> _failedItemsOf(OutgoingMessage message) async {
+    final ids = {for (final item in message.items) '${item.id}'};
+    final jobs = await _owner._transfers
+        .watchJobs(const PublishJobFilter(publisher: ChatOutbox.publisherId))
+        .first;
+    return {
+      for (final job in jobs)
+        for (final item in job.items)
+          if (item.state is PublishItemState$Failed &&
+              ids.contains(item.itemId))
+            item.itemId,
+    };
+  }
+
+  // The rendered file of each edited photo of [message].
+  Map<MediaItemId, RecipeAssetId> _editedPhotosOf(OutgoingMessage message) {
+    if (_owner.sentEdits == null) return const {};
+    final facts = {
+      for (final item
+          in const DemoOutgoingPayloadCodec().decode(message.payload).items)
+        DemoOutbox.localKeyOf(item.mediaKey): item.source,
+    };
+    return {
+      for (final item in message.items)
+        if (facts[item.localKey] case DemoOutgoingSource$Key(
+          :final editedFile?,
+        ))
+          item.id: editedFile,
+    };
+  }
+
+  // What an edited photo goes out from: its file, made again when it is gone.
+  // One that is lost is a photo the user picked knowing that, in the file's
+  // place; it stays lost when they picked none. Without a source it could not
+  // be made this time, and its job tries again.
+  Future<(AttachEditRemake, SourceBytes?)> _editedSource(
+    MediaItemId item,
+    RecipeAssetId file,
+    AskForLostSource ask,
+  ) async {
+    final edits = _owner.sentEdits!;
+    var remade = await edits.make(file);
+    var lost = LostSource.edit;
+    while (remade == AttachEditRemake.lost) {
+      final picked = await ask(item, lost);
+      if (picked == null) return (AttachEditRemake.lost, null);
+      if (await edits.replace(file, await picked.read())) {
+        remade = AttachEditRemake.made;
+      }
+      lost = LostSource.notAPhoto;
+    }
+    final path = edits.pathOf(file);
+    if (remade != AttachEditRemake.made || path == null) return (remade, null);
+    return (remade, SourceBytes.file(path, size: await $localFileSize(path)));
   }
 
   /// [retry] of the outgoing message whose row is at [id]; null for a row
@@ -1532,6 +1626,9 @@ final class DemoOutboxChat {
             ),
       },
     );
+    if (_owner.edits.isPending(chatId, _targetOf(id))) {
+      unawaited(_owner.sentEdits?.keep(item));
+    }
     _showPendingEditAt(id);
     return outcome;
   }

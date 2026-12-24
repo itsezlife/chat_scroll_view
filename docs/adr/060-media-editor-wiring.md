@@ -211,3 +211,23 @@ looks the same before its job is done and after.
 
 What was made in a tool that was still open when its page went is lost, and told
 as a change that could not be saved is: "the change was not kept".
+
+## Amendment: a sent photo's file is gone (2026-12-24)
+
+An edited photo goes out as the file its edit made, and that file can go missing
+before it is uploaded. Its retry asked for another file and sent that one
+unedited, without a word.
+
+- **The edit is kept with the send.** What a message's payload names is the
+  rendered file; under that name the item is kept as a draft of one item is
+  (its source, recipe and files), until the job is over. The payload and the
+  server's copy still say nothing of the original.
+- **The missing file is made again under its own name**, from the recipe and
+  the original, by the job itself and by a retry, so whatever named it reads it
+  as before.
+- **Three answers, not two**: made, lost, and not now (an original still to be
+  downloaded, no space). Only a lost one is asked for, and the prompt says that
+  the edits are gone before anything is picked. The photo picked takes the
+  file's place, at the size an edited photo has. Nothing goes unedited on its
+  own.
+- An edit on its way keeps its items the same way.

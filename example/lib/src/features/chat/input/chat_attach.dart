@@ -819,7 +819,7 @@ final class ChatAttach extends AttachSheetHost {
   /// work folder, [workDirectory]): the platform's preparer, two items at
   /// a time, library assets read from [library], picked files' blobs from
   /// [items], camera shots from their files in [captures] and edited photos
-  /// from theirs in [edits]. Null without a folder (the web), where nothing
+  /// from theirs in [edits], a missing one made by [remakeEdited]. Null without a folder (the web), where nothing
   /// is prepared.
   ///
   /// The attach host prepares through it before a post, and the transfer
@@ -832,6 +832,7 @@ final class ChatAttach extends AttachSheetHost {
     IntakeItems? items,
     CaptureCache? captures,
     EditFiles? edits,
+    RemakeEditedFile? remakeEdited,
     bool thumbnailFile = false,
   }) {
     if (directory.isEmpty) return null;
@@ -846,6 +847,7 @@ final class ChatAttach extends AttachSheetHost {
       items: items,
       captures: captures,
       edits: edits,
+      remakeEdited: remakeEdited,
       concurrency: 2,
       thumbnailFile: thumbnailFile,
     );

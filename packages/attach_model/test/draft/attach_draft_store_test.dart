@@ -379,6 +379,28 @@ void main() {
     expect(await started().filesOf('other'), isEmpty);
   });
 
+  test('the files its items were picked as are named, and a draft that cannot '
+      'be read is a failure, not an empty answer', () async {
+    expect(await store.pathsOf(_chat), isNull);
+    await store.write(
+      _chat,
+      draft([
+        edited('p'),
+        const AttachItem(
+          id: AttachItemId('f'),
+          source: AttachSource.file('/work/shot.jpg'),
+          kind: AttachKind.photo,
+        ),
+      ]),
+    );
+    expect(await started().pathsOf(_chat), {'/work/shot.jpg'});
+
+    await putRecord('{');
+    await expectLater(started().pathsOf(_chat), throwsFormatException);
+    await putRecord('{}', version: 99);
+    await expectLater(started().pathsOf(_chat), throwsFormatException);
+  });
+
   test('calls made at once run in order', () async {
     final done = [
       store.write(_chat, draft([edited('p', recipe: long())])),

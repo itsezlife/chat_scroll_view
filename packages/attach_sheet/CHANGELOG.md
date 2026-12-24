@@ -6,6 +6,14 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a lost edit)
+
+- `AttachSentEdits` keeps the edits of what is sent until it is uploaded, so an
+  edited photo whose rendered file is gone is made again from its recipe and
+  its original: give its `make` to `AttachPreparation` as `remakeEdited`. Where
+  it cannot be made it answers `lost`; ask for another photo only then, and say
+  that the edit is gone.
+
 ### Added (the confirm box's pictures and titles)
 
 - The confirm box draws the picture of what was picked, photos, GIFs and

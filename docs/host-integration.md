@@ -1292,6 +1292,12 @@ depends on `mpx_editor` itself, or its shaders are not bundled, and wires:
    With `excerpts` (mpx's `CaptureVideoExcerpts` on the same transcoder, in a
    folder of the cache; Android, iOS and macOS) a chosen quality is shown.
    Sweep that folder at start: `AttachWorkFiles(folder).sweep()`.
+8. **A photo's file that goes missing**: one `AttachSentEdits` for the app.
+   `keep` each edited item as its message goes in, `drop` its files once its job
+   is over, add `filesOf` to what `sent` answers while it runs, and give `make`
+   to the preparation as `remakeEdited`. On a retry of a lost source call `make`
+   first; only for `lost` ask for another photo, saying that the edit is gone,
+   and put it in place with `replace`.
 
 The confirm box of a desktop or the web draws what was picked through the same
 pipeline: one `IntakeItems` for the app, its `route` in the fetcher chain and
