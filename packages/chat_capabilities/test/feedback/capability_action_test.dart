@@ -20,6 +20,7 @@ void main() {
       'copy',
       'forward',
       'save',
+      'react',
     ]);
   });
 

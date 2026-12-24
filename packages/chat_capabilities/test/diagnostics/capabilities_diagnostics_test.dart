@@ -58,12 +58,13 @@ void main() {
     diagnostics.clear();
     source.update(
       limits: const ChatLimits(albumSize: 2),
+      reactions: const ReactionCapabilities(ownReactionsMax: 3),
       custom: const {'k': denied},
     );
     expect(diagnostics.events, [
       isChatEvent(
         op: CapabilitiesOp.valueChanged,
-        fields: containsPair('groups', 'limits,custom'),
+        fields: containsPair('groups', 'limits,reactions,custom'),
       ),
     ]);
   });

@@ -1,5 +1,6 @@
 import 'package:chat_capabilities/src/group/write_access.dart';
-import 'package:content_model/content_model.dart' show ChatEvent;
+import 'package:content_model/content_model.dart'
+    show ChatEvent, ReactionDenial;
 import 'package:meta/meta.dart';
 
 /// One action's outcome in the chat capabilities: allowed, or denied with a
@@ -75,11 +76,12 @@ final class Capability$Denied extends Capability {
 /// ([DenialReason.unlockable], [DenialReason.other]) are host tags, never
 /// user text: they reach diagnostics.
 ///
-/// Two forms are the packages' own, raised where no host reason exists:
+/// Three forms are the packages' own, raised where no host reason exists:
 /// [noWriteAccess] (a write access that replaces the input row without a
-/// restriction, asked for its panel's text) and [sendPending] (slow mode
-/// holding a send while a message is still sending). They are types, not
-/// tags, so a host's own `other` tag can never be read as one of them.
+/// restriction, asked for its panel's text), [sendPending] (slow mode
+/// holding a send while a message is still sending) and [reaction] (a chat's
+/// rule refused a reaction). They are types, not tags, so a host's own
+/// `other` tag can never be read as one of them.
 @immutable
 sealed class DenialReason {
   const DenialReason._();
@@ -107,9 +109,15 @@ sealed class DenialReason {
   /// holds the next send in slow mode.
   const factory DenialReason.sendPending() = DenialReason$SendPending;
 
+  /// Raised by a package: a reaction was refused with [denial], and the host
+  /// gave no reason of its own for it.
+  const factory DenialReason.reaction(ReactionDenial denial) =
+      DenialReason$Reaction;
+
   /// The reason's form for diagnostics events: `everyone`, `restricted`,
   /// `restrictedUntil` (the date left out), `unlockable(kind)`,
-  /// `other(tag)`, `noWriteAccess(form)` or `sendPending`.
+  /// `other(tag)`, `noWriteAccess(form)`, `sendPending` or
+  /// `reaction(denial)`.
   ///
   /// Always fits a field: a host string longer than a field holds is
   /// clipped, so the event that carries it never fails its own check.
@@ -252,4 +260,26 @@ final class DenialReason$SendPending extends DenialReason {
 
   @override
   String toString() => 'sendPending';
+}
+
+/// [DenialReason.reaction].
+final class DenialReason$Reaction extends DenialReason {
+  /// A reaction was refused with [denial].
+  const DenialReason$Reaction(this.denial) : super._();
+
+  /// Which rule refused it.
+  final ReactionDenial denial;
+
+  @override
+  String get diagnosticForm => 'reaction(${denial.name})';
+
+  @override
+  bool operator ==(Object other) =>
+      other is DenialReason$Reaction && other.denial == denial;
+
+  @override
+  int get hashCode => Object.hash(DenialReason$Reaction, denial);
+
+  @override
+  String toString() => 'reaction(${denial.name})';
 }
