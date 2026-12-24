@@ -9,7 +9,8 @@ import 'package:meta/meta.dart';
 /// The packages never carry a denial text: the reason says why, and the
 /// host words it. The reason's form picks the sentence and the action its
 /// subject; the packages' own reasons (`noWriteAccess` for the write-access
-/// bars, `sendPending` for a pending slow-mode send) have sentences of their
+/// bars, `sendPending` for a pending slow-mode send, `notEditable` for a
+/// message that cannot be edited this way) have sentences of their
 /// own.
 ///
 /// [english] holds the English texts; [russian] is the demo's language, as
@@ -29,6 +30,7 @@ final class ChatDenialStrings {
     required this.requestToJoin,
     required this.slowModeWait,
     required this.slowModePending,
+    required this.notEditable,
     required this.unlockAction,
   });
 
@@ -45,6 +47,7 @@ final class ChatDenialStrings {
     requestToJoin: 'Ask to join the chat to write here.',
     slowModeWait: _englishSlowModeWait,
     slowModePending: 'Slow mode: wait until your last message is sent.',
+    notEditable: _englishNotEditable,
     unlockAction: _englishUnlockAction,
   );
 
@@ -62,6 +65,7 @@ final class ChatDenialStrings {
     slowModeWait: _russianSlowModeWait,
     slowModePending:
         'Медленный режим: дождитесь отправки предыдущего сообщения.',
+    notEditable: _russianNotEditable,
     unlockAction: _russianUnlockAction,
   );
 
@@ -104,6 +108,9 @@ final class ChatDenialStrings {
   /// An early send while the last message is still sending.
   final String slowModePending;
 
+  /// A sent message that cannot be edited this way, by what keeps it.
+  final String Function(EditObstacle obstacle) notEditable;
+
   /// The label of the action that lifts an `unlockable` restriction.
   final String Function(String kind) unlockAction;
 
@@ -118,6 +125,7 @@ final class ChatDenialStrings {
         when action == CapabilityAction.sendNow =>
       slowModeWait(ComposerStrings.minutesSeconds(until.difference(now))),
     DenialReason$SendPending() => slowModePending,
+    DenialReason$NotEditable(:final obstacle) => notEditable(obstacle),
     DenialReason$NoWriteAccess(access: WriteAccess$ReadOnly()) => readOnly,
     DenialReason$NoWriteAccess(access: WriteAccess$Join()) => join,
     DenialReason$NoWriteAccess(access: WriteAccess$RequestToJoin()) =>
@@ -159,6 +167,8 @@ String _englishSubject(CapabilityAction action) => switch (action) {
   CapabilityAction.copy => 'copying',
   CapabilityAction.forward => 'forwarding',
   CapabilityAction.save => 'saving',
+  CapabilityAction.editText => 'editing messages',
+  CapabilityAction.editMedia => "changing a message's media",
 };
 
 String _capitalised(String text) =>
@@ -184,6 +194,18 @@ String _englishUnavailable(String subject) =>
 String _englishSlowModeWait(String countdown) =>
     'Slow mode is on. You can send again in $countdown.';
 
+String _englishNotEditable(EditObstacle obstacle) => switch (obstacle) {
+  EditObstacle.notSent => 'This message has not been sent yet.',
+  EditObstacle.contentFixed => 'This cannot be edited.',
+  EditObstacle.forwarded => 'A forwarded message cannot be edited.',
+  EditObstacle.notOwn => 'You can only edit your own messages.',
+  EditObstacle.windowPassed => 'This message can no longer be edited.',
+  EditObstacle.albumKind => 'This file cannot be part of the album.',
+  EditObstacle.protectedContent =>
+    'The content of this chat is protected from copying.',
+  EditObstacle.notDownloaded => 'Download the file first.',
+};
+
 String _englishUnlockAction(String kind) => switch (kind) {
   'boost' => 'Boost to lift',
   _ => 'Unlock',
@@ -208,6 +230,8 @@ String _russianSubject(CapabilityAction action) => switch (action) {
   CapabilityAction.copy => 'копирование',
   CapabilityAction.forward => 'пересылку',
   CapabilityAction.save => 'сохранение',
+  CapabilityAction.editText => 'изменение сообщений',
+  CapabilityAction.editMedia => 'замену медиа в сообщениях',
 };
 
 String _russianEveryone(String subject) =>
@@ -229,6 +253,18 @@ String _russianUnavailable(String subject) =>
 
 String _russianSlowModeWait(String countdown) =>
     'Включён медленный режим. Отправить снова можно через $countdown.';
+
+String _russianNotEditable(EditObstacle obstacle) => switch (obstacle) {
+  EditObstacle.notSent => 'Сообщение ещё не отправлено.',
+  EditObstacle.contentFixed => 'Это нельзя изменить.',
+  EditObstacle.forwarded => 'Пересланное сообщение нельзя изменить.',
+  EditObstacle.notOwn => 'Изменять можно только свои сообщения.',
+  EditObstacle.windowPassed => 'Время на изменение сообщения истекло.',
+  EditObstacle.albumKind => 'Этот файл нельзя добавить в альбом.',
+  EditObstacle.protectedContent =>
+    'Содержимое этого чата защищено от копирования.',
+  EditObstacle.notDownloaded => 'Сначала скачайте файл.',
+};
 
 String _russianUnlockAction(String kind) => switch (kind) {
   'boost' => 'Бустнуть, чтобы снять',

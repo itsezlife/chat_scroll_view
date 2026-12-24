@@ -48,6 +48,12 @@ enum DemoChatRights {
     fileSize: fileSizeLimit,
   );
 
+  /// The demo lets every message be edited, whoever sent it and however old,
+  /// in every chat: its own choice, so that every edit can be tried on the
+  /// messages it ships with. A chat's default is the user's own messages, for
+  /// a time.
+  static const EditingCapabilities editing = EditingCapabilities.unrestricted;
+
   /// The opaque kind of what lifts a [banned] chat's sticker ban: the
   /// chat's boosts.
   static const String boostUnlock = 'boost';
@@ -55,10 +61,11 @@ enum DemoChatRights {
   /// The capabilities of a chat with these rights, resolved at [now] (a
   /// dated ban ends a day after it).
   ChatCapabilities resolve(DateTime now) => switch (this) {
-    member => const ChatCapabilities(limits: limits),
+    member => const ChatCapabilities(limits: limits, editing: editing),
     readOnly => const ChatCapabilities(
       writeAccess: WriteAccess.readOnly(),
       limits: limits,
+      editing: editing,
     ),
     banned => ChatCapabilities(
       sending: SendingCapabilities(
@@ -79,10 +86,12 @@ enum DemoChatRights {
         stickers: const Capability.denied(DenialReason.unlockable(boostUnlock)),
       ),
       limits: limits,
+      editing: editing,
     ),
     slowMode => const ChatCapabilities(
       slowMode: SlowMode.active(interval: slowModeInterval),
       limits: limits,
+      editing: editing,
     ),
   };
 
