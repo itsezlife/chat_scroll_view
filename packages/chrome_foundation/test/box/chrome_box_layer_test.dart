@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter/widgets.dart';
@@ -73,6 +75,30 @@ void main() {
       .byWidgetPredicate((w) => w is ModalBarrier && w.dismissible)
       .evaluate()
       .length;
+
+  testWidgets('a box that makes room for the keyboard itself is lifted by '
+      'it once', (tester) async {
+    tester.view
+      ..physicalSize = const Size(400, 800)
+      ..devicePixelRatio = 1
+      ..viewInsets = const FakeViewPadding(bottom: 300);
+    addTearDown(tester.view.reset);
+    await pumpHost(tester);
+    unawaited(
+      ChromeBoxLayer.open<void>(
+        host,
+        barrierColor: _barrier,
+        transitionDuration: _fade,
+        builder: (context) => Padding(
+          padding: MediaQuery.viewInsetsOf(context),
+          child: const _Box('pack'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(tester.getCenter(find.byType(_Box)).dy, (800 - 300) / 2);
+  });
 
   testWidgets('show puts the new box in place of the shown one at once, on '
       'the same layer and barrier', (tester) async {

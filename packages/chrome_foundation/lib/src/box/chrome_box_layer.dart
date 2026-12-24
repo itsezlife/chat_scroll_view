@@ -25,7 +25,8 @@ import 'package:flutter/widgets.dart';
 /// future (from `Navigator.push`, or [open]) completes when the layer goes,
 /// with the result its first box closed with.
 ///
-/// The layer centres the shown box over its barrier; a box sizes itself.
+/// The layer centres the shown box over its barrier, above a raised keyboard;
+/// a box sizes itself, and reads no keyboard in its `MediaQuery`.
 ///
 /// Why one route rather than a route per box: a route per box stacks a
 /// barrier per box (the dim darkens with each), animates every swap, and
@@ -248,26 +249,35 @@ final class ChromeBoxLayer extends PopupRoute<Object?> {
     // it is up shows over it, not on the screen under its barrier.
     child: ValueListenableBuilder(
       valueListenable: _boxes,
-      // A box with a field stays above the keyboard.
+      // A box with a field stays above the keyboard. The layer has made the
+      // room, so the boxes are told of none: one that makes room itself (a
+      // `ChromeSheetRoot`) would be lifted twice.
       builder: (context, boxes, _) => AnimatedPadding(
         duration: transitionDuration,
         padding: MediaQuery.viewInsetsOf(context),
-        child: Center(
-          child: Stack(
-            alignment: Alignment.center,
-            children: [
-              for (final (index, box) in boxes.indexed)
-                Visibility(
-                  key: ObjectKey(box),
-                  visible: index == boxes.length - 1,
-                  maintainState: true,
-                  child: _BoxScope(
-                    layer: this,
-                    box: box,
-                    child: Builder(builder: box.builder),
+        child: MediaQuery.removeViewInsets(
+          context: context,
+          removeLeft: true,
+          removeTop: true,
+          removeRight: true,
+          removeBottom: true,
+          child: Center(
+            child: Stack(
+              alignment: Alignment.center,
+              children: [
+                for (final (index, box) in boxes.indexed)
+                  Visibility(
+                    key: ObjectKey(box),
+                    visible: index == boxes.length - 1,
+                    maintainState: true,
+                    child: _BoxScope(
+                      layer: this,
+                      box: box,
+                      child: Builder(builder: box.builder),
+                    ),
                   ),
-                ),
-            ],
+              ],
+            ),
           ),
         ),
       ),

@@ -6,6 +6,12 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (box layer)
+
+- A box of a `ChromeBoxLayer` that makes room for the keyboard itself (the
+  pack box) was lifted by it twice. The layer makes the room, and its boxes
+  read no keyboard in their `MediaQuery`.
+
 ### Added (photo editor)
 
 - `AttachStrings.libraryEdited` (required): what a screen reader adds to an
