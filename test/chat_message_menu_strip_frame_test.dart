@@ -34,27 +34,58 @@ void main() {
 
   // Worked by hand: a slot from x goes x / 286 of 46 a pull; the next one
   // comes from 258 less 8 and goes 258 / 284 of 34.
-  for (final (:pull, :first, :last, :next, :scale, :grown) in [
-    (
-      pull: 0.25,
-      first: 7.68,
-      last: 214.99,
-      next: 242.28,
-      scale: 0.25,
-      grown: 1.5,
-    ),
-    (pull: 0.5, first: 7.36, last: 205.99, next: 234.56, scale: 0.5, grown: 3),
-    (
-      pull: 0.95,
-      first: 6.78,
-      last: 189.77,
-      next: 220.66,
-      scale: 0.95,
-      grown: 5.7,
-    ),
-    (pull: 1.0, first: 6.71, last: 187.97, next: 219.11, scale: 1.0, grown: 6),
-    (pull: 2.0, first: 5.43, last: 151.94, next: 188.23, scale: 1.0, grown: 12),
-  ]) {
+  for (final (:pull, :first, :last, :next, :scale, :grown)
+      in <
+        ({
+          double pull,
+          double first,
+          double last,
+          double next,
+          double scale,
+          double grown,
+        })
+      >[
+        (
+          pull: 0.25,
+          first: 7.68,
+          last: 214.99,
+          next: 242.28,
+          scale: 0.25,
+          grown: 1.5,
+        ),
+        (
+          pull: 0.5,
+          first: 7.36,
+          last: 205.99,
+          next: 234.56,
+          scale: 0.5,
+          grown: 3,
+        ),
+        (
+          pull: 0.95,
+          first: 6.78,
+          last: 189.77,
+          next: 220.66,
+          scale: 0.95,
+          grown: 5.7,
+        ),
+        (
+          pull: 1.0,
+          first: 6.71,
+          last: 187.97,
+          next: 219.11,
+          scale: 1.0,
+          grown: 6,
+        ),
+        (
+          pull: 2.0,
+          first: 5.43,
+          last: 151.94,
+          next: 188.23,
+          scale: 1.0,
+          grown: 12,
+        ),
+      ]) {
     test('pulled to $pull', () {
       final frame = at(pull);
       expect(frame.slots.first.left, closeTo(first, 0.01));
