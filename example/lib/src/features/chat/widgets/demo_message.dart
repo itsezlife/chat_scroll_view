@@ -324,18 +324,16 @@ class DemoMessageBubble extends StatelessWidget {
       final outbox? => () => unawaited(outbox.retryAt(message.id)),
       null => null,
     };
-    final chips = switch (host) {
-      // Mounted with none too: the first chip appears, the last one leaves.
-      final host? when emojiOnly == null => DemoReactionChips(
+    final reacted = switch (host) {
+      final host? => DemoMessageReactions(
         messageId: message.id,
         reactions: reactions,
-        message: ReactionMessageKind.text,
         own: outgoing,
         host: host,
         outbox: outbox,
         selection: selection,
       ),
-      _ => null,
+      null => null,
     };
     final bubble = switch ((emojiOnly, selection, host)) {
       (null, final controller?, ChatBodyHost(media: final media?))
@@ -351,7 +349,7 @@ class DemoMessageBubble extends StatelessWidget {
           layout: layout,
           delivery: delivery,
           errorBadge: errorBadge,
-          reactions: reactions,
+          reactions: reacted,
         ),
       (final emoji?, final controller?, final host?) => DemoEmojiMessage(
         messageId: message.id,
@@ -362,8 +360,7 @@ class DemoMessageBubble extends StatelessWidget {
         isOutgoing: outgoing,
         edited: edited,
         hovered: hovered,
-        reactions: reactions,
-        outbox: outbox,
+        reactions: reacted,
         // The same mark as a bubble's, drawn on the pill.
         sendState: switch (delivery) {
           DemoDelivery.sending => EmojiSendState.sending,
@@ -389,7 +386,14 @@ class DemoMessageBubble extends StatelessWidget {
         delivery: delivery,
         onRetry: onRetry,
         errorBadge: errorBadge,
-        reactions: chips,
+        // Mounted with none too: the first chip appears, the last one leaves.
+        reactions: switch (reacted) {
+          final reacted? => DemoReactionChips(
+            of: reacted,
+            kind: ReactionMessageKind.text,
+          ),
+          null => null,
+        },
         reactionsShown: reactions,
       ),
     };
@@ -457,7 +461,7 @@ extension on DemoMessageBubble {
     required ChatMessageThemeData layout,
     required DemoDelivery? delivery,
     required DemoErrorBadgeStyle errorBadge,
-    required MessageReactions reactions,
+    required DemoMessageReactions? reactions,
   }) {
     final textStyle = demoBubbleTextStyle(outgoing: outgoing);
     final body = markdown?.markdown ?? '';
@@ -489,7 +493,6 @@ extension on DemoMessageBubble {
       selection: registersMedia ? selection : null,
       delivery: delivery,
       errorBadge: errorBadge,
-      hasReactions: !reactions.isEmpty,
       quickReaction: switch (this.host) {
         final host? => (bubble) => host.quickReaction(
           id: message.id,
@@ -498,27 +501,7 @@ extension on DemoMessageBubble {
         ),
         null => null,
       },
-      reactionsBuilder: switch (this.host) {
-        final host? =>
-          (
-            kind, {
-            time,
-            padding = EdgeInsetsDirectional.zero,
-            resizes = false,
-          }) => DemoReactionChips(
-            messageId: message.id,
-            reactions: reactions,
-            message: kind,
-            own: outgoing,
-            time: time,
-            padding: padding,
-            resizes: resizes,
-            host: host,
-            outbox: outbox,
-            selection: this.selection,
-          ),
-        _ => null,
-      },
+      reactions: reactions,
       onRetry: switch (outbox) {
         final outbox? => () => unawaited(outbox.retryAt(message.id)),
         null => null,

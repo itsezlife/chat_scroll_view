@@ -8,6 +8,7 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_status_mo
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_error_badge.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/message_reactions.dart';
 import 'package:chat_ui/chat_ui.dart' show ReactionChips, ReactionChipsGeometry;
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeWidthClass;
 import 'package:content_model/content_model.dart';
@@ -57,8 +58,7 @@ class DemoMediaBubble extends StatefulWidget {
     this.delivery,
     this.onRetry,
     this.errorBadge = const DemoErrorBadgeStyle.android(),
-    this.reactionsBuilder,
-    this.hasReactions = false,
+    this.reactions,
     this.quickReaction,
     super.key,
   });
@@ -125,25 +125,16 @@ class DemoMediaBubble extends StatefulWidget {
   /// non-text body with it.
   final ChatSelectionController? selection;
 
-  /// Whether the message has reactions now.
-  final bool hasReactions;
-
   /// Puts the quick reaction control at the bubble; none without it.
   final Widget Function(Widget bubble)? quickReaction;
 
-  /// Builds the row of the message's reaction chips, for what the message is
-  /// and with the time that goes after them; null for a message that cannot
-  /// have any.
+  /// The message's reactions; null for a message that cannot have any.
   ///
   /// They are under everything else in the bubble, or, for media without a
   /// caption where the platform says so, under the bubble.
-  final Widget Function(
-    ReactionMessageKind kind, {
-    Widget? time,
-    EdgeInsetsDirectional padding,
-    bool resizes,
-  })?
-  reactionsBuilder;
+  final DemoMessageReactions? reactions;
+
+  bool get _hasReactions => !(reactions?.isEmpty ?? true);
 
   /// The narrowest the line of the chips and the time is laid out.
   static const double _minReactionsWidth = 160;
@@ -299,7 +290,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         (false, null) => ReactionMessageKind.media,
       };
       final inBubble = chipPolicy.inBubble(kind);
-      final reactionsInside = inBubble && widget.hasReactions;
+      final reactionsInside = inBubble && widget._hasReactions;
       final composition = MediaBubbleComposition(
         invertMedia: invertMedia,
         hasCaption: widget.caption != null,
@@ -407,9 +398,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
             // closes as that one opens.
             TweenAnimationBuilder<double>(
               tween: Tween(end: reactionsInside ? 0 : 1),
-              duration: ReactionChips.animatesIn(context)
-                  ? ChatMessageChangeParams.duration
-                  : Duration.zero,
+              duration: ReactionChips.changeTimeIn(context),
               curve: ChatMessageChangeParams.curve,
               builder: (context, shown, meta) => shown == 0
                   ? const SizedBox.shrink()
@@ -525,16 +514,17 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
                   PositionedDirectional(end: 10, bottom: 8, child: meta),
               ],
             ),
-            if (widget.reactionsBuilder case final chips? when inBubble)
+            if (widget.reactions case final reactions? when inBubble)
               SizedBox(
-                width: widget.hasReactions
+                width: widget._hasReactions
                     ? math.max(
                         layout.size.width,
                         DemoMediaBubble._minReactionsWidth,
                       )
                     : layout.size.width,
-                child: chips(
-                  kind,
+                child: DemoReactionChips(
+                  of: reactions,
+                  kind: kind,
                   time: meta,
                   resizes: true,
                   padding: EdgeInsetsDirectional.fromSTEB(
@@ -566,8 +556,8 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         null => bubble,
       };
       final surface = widget.quickReaction?.call(marked) ?? marked;
-      final below = switch (widget.reactionsBuilder) {
-        final chips? when !inBubble && widget.hasReactions => Column(
+      final below = switch (widget.reactions) {
+        final reactions? when !inBubble && widget._hasReactions => Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: widget.isOutgoing
               ? CrossAxisAlignment.end
@@ -575,7 +565,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
           children: [
             surface,
             SizedBox(height: chipPolicy.gapAbove(kind)),
-            chips(kind),
+            DemoReactionChips(of: reactions, kind: kind),
           ],
         ),
         _ => surface,

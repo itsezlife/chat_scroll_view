@@ -147,6 +147,11 @@ class ReactionChips extends StatefulWidget {
       ReactionChipsGeometry.policyOf(context).animates &&
       !ChromeMotionScope.of(context).speed.isInstant;
 
+  /// How long a change of the chips runs under [context]; zero where it is
+  /// one frame ([animatesIn]).
+  static Duration changeTimeIn(BuildContext context) =>
+      animatesIn(context) ? ChatMessageChangeParams.duration : Duration.zero;
+
   @override
   State<ReactionChips> createState() => _ReactionChipsState();
 }

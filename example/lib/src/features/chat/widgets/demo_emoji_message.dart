@@ -1,5 +1,4 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
-import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_chrome.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_header_panel.dart';
@@ -9,8 +8,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/gif_badge.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/message_reactions.dart';
 import 'package:chat_ui/chat_ui.dart' show ReactionChips, ReactionChipsGeometry;
-import 'package:content_model/content_model.dart'
-    show EmojiOnly, MessageReactions, Reaction;
+import 'package:content_model/content_model.dart' show EmojiOnly, Reaction;
 import 'package:flutter/material.dart';
 
 /// What desktop recolours the glyphs of a selected emoji-only message with
@@ -54,7 +52,6 @@ class DemoEmojiMessage extends StatefulWidget {
     this.edited = false,
     this.header,
     this.reactions,
-    this.outbox,
     this.views,
     this.sendState,
     this.isLastOwn = false,
@@ -89,11 +86,8 @@ class DemoEmojiMessage extends StatefulWidget {
   /// A reply or forward header, or null.
   final EmojiHeaderData? header;
 
-  /// The reactions under the message; null for none.
-  final MessageReactions? reactions;
-
-  /// The chat's outbox binding, which takes the presses on the chips.
-  final DemoOutboxChat? outbox;
+  /// The reactions under the message; null for one that cannot have any.
+  final DemoMessageReactions? reactions;
 
   /// The views of a channel post, or null.
   final int? views;
@@ -137,7 +131,8 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
   @override
   void didUpdateWidget(DemoEmojiMessage oldWidget) {
     super.didUpdateWidget(oldWidget);
-    _reactionsChanged = oldWidget.reactions != widget.reactions;
+    _reactionsChanged =
+        oldWidget.reactions?.reactions != widget.reactions?.reactions;
   }
 
   /// A primary mouse click on the pill, which the pill's tap barrier keeps from
@@ -240,7 +235,7 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
                     : besideLimit.clamp(40, double.infinity),
                 direction: direction,
               );
-        final chips = switch (widget.reactions) {
+        final chips = switch (widget.reactions?.reactions) {
           final reactions? when !reactions.isEmpty => ReactionChipsGeometry.of(
             context,
             reactions,
@@ -341,9 +336,8 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
             _reactionsAt ??
             Offset(0, bounds.height) & Size(bounds.width, 0);
         if (reactionsRect != null) _reactionsAt = reactionsRect;
-        final changeTime =
-            _reactionsChanged && ReactionChips.animatesIn(context)
-            ? ChatMessageChangeParams.duration
+        final changeTime = _reactionsChanged
+            ? ReactionChips.changeTimeIn(context)
             : Duration.zero;
 
         final message = ChatMessageSurfaceBounds(
@@ -407,20 +401,16 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
                       onClick: selectsOnStatusClick ? _selectFromStatus : null,
                     ),
                   ),
-                _ReactionsPlace(
-                  rect: placedAt,
-                  boxWidth: fromRight ? bounds.width : 0,
-                  duration: hadReactions ? changeTime : Duration.zero,
-                  child: DemoReactionChips(
-                    messageId: widget.messageId,
-                    reactions: widget.reactions ?? MessageReactions.none,
-                    message: ReactionMessageKind.emojiOnly,
-                    own: widget.isOutgoing,
-                    host: widget.host,
-                    outbox: widget.outbox,
-                    selection: widget.selection,
+                if (widget.reactions case final reactions?)
+                  _ReactionsPlace(
+                    rect: placedAt,
+                    boxWidth: fromRight ? bounds.width : 0,
+                    duration: hadReactions ? changeTime : Duration.zero,
+                    child: DemoReactionChips(
+                      of: reactions,
+                      kind: ReactionMessageKind.emojiOnly,
+                    ),
                   ),
-                ),
               ],
             ),
           ),
