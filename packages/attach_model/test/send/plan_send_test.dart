@@ -264,14 +264,55 @@ void main() {
       }
     });
 
-    test('an edited video whose output is muted ungroups the batch on iOS', () {
+    // A muted video is an animation on every platform: it leaves its album,
+    // in its place, and the captions stay where they are.
+    group('a muted video', () {
       final muted = AttachItems.video(
         'v',
-        derived: const DerivedOutput(localKey: 'local:v', muted: true),
-      );
-      final items = [..._photos(2), muted];
-      expect(_plan(_ios, items), ['S(p0)', 'S(p1)', 'S(v)']);
-      expect(_plan(_android, items), ['G(p0,p1,v)']);
+        derived: const DerivedOutput(muted: true),
+      ).copyWith(caption: const RichText.plain('own'));
+      final items = [..._photos(2), muted, ..._photos(2, 'q')];
+      const alone = ['S(p0*)', 'S(p1)', 'S(v)', 'S(q0)', 'S(q1)'];
+      final cases =
+          <
+            (AttachPolicy, {List<String> own, List<String> shared, String file})
+          >[
+            (
+              _android,
+              own: ['G(p0,p1)', 'S(v"own")', 'G(q0,q1)'],
+              shared: ['G(p0*,p1)', 'S(v"own")', 'G(q0,q1)'],
+              file: 'FG(p0,p1,v"own",q0,q1)',
+            ),
+            (
+              _ios,
+              own: ['S(p0)', 'S(p1)', 'S(v"own")', 'S(q0)', 'S(q1)'],
+              shared: ['S(p0)', 'S(p1)', 'S(v)', 'S(q0)', 'S(q1*)'],
+              file: 'FG(p0,p1,v"own",q0,q1)',
+            ),
+            (
+              _desktop,
+              own: ['G(p0,p1)', 'S(v)', 'G(q0,q1)'],
+              shared: ['G(p0,p1)', 'S(v)', 'G(q0*,q1)'],
+              file: 'FG(p0,p1,v,q0,q1)',
+            ),
+            (
+              _web,
+              own: ['S(p0)', 'S(p1)', 'S(v)', 'S(q0)', 'S(q1)'],
+              shared: ['T*', ...alone.map((send) => send.replaceAll('*', ''))],
+              file: 'FG(p0,p1,v,q0,q1)',
+            ),
+          ];
+      for (final (policy, :own, :shared, :file) in cases) {
+        test('$policy', () {
+          expect(muted.effectiveKind, AttachKind.animation);
+          expect(_plan(policy, items), own);
+          expect(_plan(policy, items, caption: _caption), shared);
+          expect(
+            _plan(policy, items, options: const SendOptions(asFiles: true)),
+            [file],
+          );
+        });
+      }
     });
 
     test('as files, timers are cleared and the batch groups', () {

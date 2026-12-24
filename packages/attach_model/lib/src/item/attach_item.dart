@@ -304,6 +304,7 @@ final class ItemEdits {
     required List<int> recipe,
     List<int>? settings,
     Iterable<EditFile> files = const [],
+    this.overlay,
   }) : recipe = _frozen(recipe),
        settings = settings == null ? null : _frozen(settings),
        files = List.unmodifiable(
@@ -320,6 +321,10 @@ final class ItemEdits {
   /// photo and the files the recipe names. No other result owns them.
   final List<EditFile> files;
 
+  /// The one of [files] that holds what is drawn over a video, laid over it
+  /// when the item is prepared; null for none.
+  final EditFile? overlay;
+
   // A recipe can hold hundreds of kilobytes, and an item's hash reads it.
   late final int _$hash = Object.hash(
     Object.hashAll(recipe),
@@ -328,6 +333,7 @@ final class ItemEdits {
       null => null,
     },
     Object.hashAll(files),
+    overlay,
   );
 
   static Uint8List _frozen(List<int> bytes) =>
@@ -352,7 +358,8 @@ final class ItemEdits {
       other is ItemEdits &&
           hasRecipeOf(other) &&
           _same(settings, other.settings) &&
-          _same(files, other.files);
+          _same(files, other.files) &&
+          other.overlay == overlay;
 
   @override
   int get hashCode => _$hash;
@@ -376,6 +383,7 @@ final class DerivedOutput {
     this.kind,
     this.dimensions,
     this.duration,
+    this.byteSize,
     this.muted = false,
     this.animated = false,
   });
@@ -400,6 +408,11 @@ final class DerivedOutput {
   /// The running time after the edit (a trimmed video).
   final Duration? duration;
 
+  /// The most bytes the output is expected to have; null when not known. For
+  /// a video, which is made after the send, an estimate with room for the
+  /// encoder.
+  final int? byteSize;
+
   /// Whether the video has no sound after the edit.
   final bool muted;
 
@@ -415,6 +428,7 @@ final class DerivedOutput {
       other.kind == kind &&
       other.dimensions == dimensions &&
       other.duration == duration &&
+      other.byteSize == byteSize &&
       other.muted == muted &&
       other.animated == animated;
 
@@ -426,6 +440,7 @@ final class DerivedOutput {
     kind,
     dimensions,
     duration,
+    byteSize,
     muted,
     animated,
   );
@@ -483,8 +498,20 @@ final class AttachItem {
   bool get isEdited => edits != null || derived != null;
 
   /// What the item sends as: its kind after the edit when the derived output
-  /// names one, else [kind].
-  AttachKind get effectiveKind => derived?.kind ?? kind;
+  /// names one, an animation for a video that lost its sound, else [kind].
+  AttachKind get effectiveKind => switch (derived) {
+    DerivedOutput(:final kind?) => kind,
+    DerivedOutput(muted: true) when kind == AttachKind.video =>
+      AttachKind.animation,
+    _ => kind,
+  };
+
+  /// The size to hold against a limit: once edited, the output's, null while
+  /// it is not known. The source's is then no measure of what is sent.
+  int? get effectiveByteSize => switch (derived) {
+    final derived? => derived.byteSize,
+    null => facts.byteSize,
+  };
 
   /// The pixel size to send: the derived output's when present.
   AttachDimensions? get effectiveDimensions =>

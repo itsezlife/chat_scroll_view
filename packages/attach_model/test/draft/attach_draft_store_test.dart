@@ -61,6 +61,7 @@ void main() {
         recipe: const [0, 127, 255],
         settings: const [4, 5],
         files: [file('render.jpg'), file('mask.png')],
+        overlay: EditFile('mask.png'),
       );
       const derived = DerivedOutput(
         localKey: 'local:render',
@@ -69,6 +70,7 @@ void main() {
         kind: AttachKind.video,
         dimensions: AttachDimensions(800, 600),
         duration: Duration(microseconds: 1500001),
+        byteSize: 4321,
         muted: true,
         animated: true,
       );
@@ -165,6 +167,20 @@ void main() {
       expect(files.bytesOf(files.names.single), long());
       expect(record().length, lessThan(1000));
       expect(await started().read(_chat), draft([item]));
+    });
+
+    test('comes back with its settings, files and overlay', () async {
+      final whole = ItemEdits(
+        recipe: long(),
+        settings: const [4],
+        files: [file('cover.jpg'), file('overlay.png')],
+        overlay: EditFile('overlay.png'),
+      );
+      await store.write(
+        _chat,
+        draft([AttachItems.video('v').copyWith(edits: whole)]),
+      );
+      expect((await started().read(_chat))!.items.single.edits, whole);
     });
 
     test('a recipe at the limit stays in the record', () async {

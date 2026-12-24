@@ -37,6 +37,36 @@ void main() {
       expect(photo.isAnimated, isTrue);
     });
 
+    test('is held against a size limit by what the edit makes of it, never '
+        'by its source', () {
+      const facts = AttachFacts(byteSize: 900);
+      final video = AttachItems.video('v').copyWith(facts: facts);
+      expect(video.effectiveByteSize, 900);
+      expect(
+        video
+            .copyWith(derived: const DerivedOutput(byteSize: 90))
+            .effectiveByteSize,
+        90,
+      );
+      expect(
+        video.copyWith(derived: const DerivedOutput()).effectiveByteSize,
+        isNull,
+        reason: 'not known',
+      );
+    });
+
+    test('muted is an animation, unless the edit made something else of '
+        'it', () {
+      AttachKind kindOf(DerivedOutput derived) =>
+          AttachItems.video('v', derived: derived).effectiveKind;
+      expect(kindOf(const DerivedOutput()), AttachKind.video);
+      expect(kindOf(const DerivedOutput(muted: true)), AttachKind.animation);
+      expect(
+        kindOf(const DerivedOutput(muted: true, kind: AttachKind.photo)),
+        AttachKind.photo,
+      );
+    });
+
     test('without a derived output the source facts stand', () {
       final photo = AttachItems.photo(
         'p',

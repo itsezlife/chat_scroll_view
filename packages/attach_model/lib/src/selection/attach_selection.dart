@@ -319,9 +319,9 @@ final class AttachSelection with ChangeNotifier {
   /// selected). What a picker reads to dim an item it would refuse.
   AttachRefusal? refusalOf(AttachItem item) {
     if (contains(item.id)) return null;
-    if (!limits.allows(item.kind)) return AttachRefusal.kindNotAllowed;
+    if (!limits.allows(item.effectiveKind)) return AttachRefusal.kindNotAllowed;
     if (item.facts.byteSize == 0) return AttachRefusal.emptyFile;
-    if ((limits.fileSizeLimit, item.facts.byteSize) case (
+    if ((limits.fileSizeLimit, item.effectiveByteSize) case (
       final limit?,
       final size?,
     ) when size > limit) {

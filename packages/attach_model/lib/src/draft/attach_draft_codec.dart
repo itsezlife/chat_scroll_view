@@ -38,8 +38,8 @@ final class AttachDraftRecord {
 /// | an item | `id`, `source`, `kind` (always); `facts`, `spoiler`, `timer`, `caption`, `edits`, `derived` |
 /// | `source` | `type` (`library`, `file`, `blob`, `captured`, `pasted`), `value` |
 /// | `facts` | `byteSize`, `width` and `height`, `durationUs`, `mimeType`, `name`, `modifiedUs`, `modifiedUtc` |
-/// | `edits` | `recipe` or `recipeFile` (one of them always), `settings`, `files` |
-/// | `derived` | `localKey`, `thumbnailKey`, `coverKey`, `kind`, `width` and `height`, `durationUs`, `muted`, `animated` |
+/// | `edits` | `recipe` or `recipeFile` (one of them always), `settings`, `files`, `overlay` |
+/// | `derived` | `localKey`, `thumbnailKey`, `coverKey`, `kind`, `width` and `height`, `durationUs`, `byteSize`, `muted`, `animated` |
 ///
 /// - `recipe` and `settings` are the editor's bytes in base64, never looked
 ///   into. `recipeFile` names the file that holds the recipe instead.
@@ -104,6 +104,7 @@ abstract final class _Key {
   static const String recipeFile = 'recipeFile';
   static const String settings = 'settings';
   static const String files = 'files';
+  static const String overlay = 'overlay';
 }
 
 /// The `type` names of a source.
@@ -187,6 +188,7 @@ final class _Encoder extends Converter<AttachDraftRecord, String> {
       _Key.settings: base64Encode(settings),
     if (edits.files.isNotEmpty)
       _Key.files: [for (final file in edits.files) file.name],
+    _Key.overlay: ?edits.overlay?.name,
   };
 
   static Map<String, Object?> _derived(DerivedOutput derived) => {
@@ -196,6 +198,7 @@ final class _Encoder extends Converter<AttachDraftRecord, String> {
     _Key.kind: ?derived.kind?.name,
     ..._dimensions(derived.dimensions),
     _Key.durationUs: ?derived.duration?.inMicroseconds,
+    _Key.byteSize: ?derived.byteSize,
     if (derived.muted) _Key.muted: true,
     if (derived.animated) _Key.animated: true,
   };
@@ -265,6 +268,7 @@ final class _Decoder extends Converter<String, AttachDraftRecord> {
           kind: _kind(derived),
           dimensions: _dimensions(derived),
           duration: _duration(derived),
+          byteSize: _count(derived, _Key.byteSize),
           muted: _bool(derived, _Key.muted),
           animated: _bool(derived, _Key.animated),
         ),
@@ -320,6 +324,10 @@ final class _Decoder extends Converter<String, AttachDraftRecord> {
         for (final name in _list(json, _Key.files) ?? const <Object?>[])
           _file(name, _Key.files),
       ],
+      overlay: switch (json[_Key.overlay]) {
+        final name? => _file(name, _Key.overlay),
+        null => null,
+      },
     );
   }
 

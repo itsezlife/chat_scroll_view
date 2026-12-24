@@ -13,6 +13,15 @@ package is pre-1.0.
   and take one. Recipes over 16 KB go to files in the host's `EditFiles`, and
   a result's files are deleted once no draft names them.
 
+### Added (edited videos)
+
+- A video muted by an edit counts as an animation (`AttachItem.effectiveKind`):
+  it leaves its album on every platform, its order and caption kept.
+- `AttachItem.effectiveByteSize` and `DerivedOutput.byteSize`: the size limit
+  and the allowed kinds are held against what an edit makes of an item, so a
+  long video trimmed below the limit can be picked.
+- `ItemEdits.overlay` names the file with what is drawn over a video.
+
 ### Changed (edited items, breaking)
 
 - `ItemEdits` holds the encoded recipe and settings as bytes, equal by
