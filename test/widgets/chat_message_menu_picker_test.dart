@@ -17,7 +17,20 @@ final _set = [
   for (var i = 0; i < 24; i++) Reaction.emoji(String.fromCharCode(0x1F600 + i)),
 ];
 
-final _control = find.byIcon(Icons.keyboard_arrow_down_rounded);
+const _controlKey = ValueKey('control');
+
+Finder get _expand => find.byKey(_controlKey);
+
+Widget _expandControl(BuildContext context, ChatMessageMenuExpandSlot slot) =>
+    GestureDetector(
+      key: _controlKey,
+      behavior: HitTestBehavior.opaque,
+      onTap: slot.onExpand,
+      child: slot.framed(
+        color: const Color(0xFF888888),
+        icon: const SizedBox.square(dimension: 24),
+      ),
+    );
 
 Finder _emoji(int i) => find.text(String.fromCharCode(0x1F600 + i));
 
@@ -56,6 +69,7 @@ void main() {
                   layout: layout,
                   chosen: chosen,
                   onReaction: (_, _) {},
+                  expandBuilder: _expandControl,
                   onExpand: expands
                       ? (value) {
                           expanded++;
@@ -77,7 +91,7 @@ void main() {
 
       expect(_emoji(6), findsOneWidget);
       expect(_emoji(7), findsNothing);
-      expect(_control, findsOneWidget);
+      expect(_expand, findsOneWidget);
       // Eight slots of 36, 2 at each side.
       expect(tester.getSize(find.byType(ChatMessageMenuReactions)).width, 292);
     });
@@ -89,14 +103,14 @@ void main() {
       // (200 - 36) / 34 is four.
       expect(_emoji(3), findsOneWidget);
       expect(_emoji(4), findsNothing);
-      expect(_control, findsOneWidget);
+      expect(_expand, findsOneWidget);
     });
 
     testWidgets('one that does not expand scrolls to all of them', (
       tester,
     ) async {
       await pump(tester, expands: false);
-      expect(_control, findsNothing);
+      expect(_expand, findsNothing);
       await tester.drag(_emoji(3), const Offset(-900, 0));
       await tester.pumpAndSettle();
       expect(_emoji(23), findsOneWidget);
@@ -111,7 +125,7 @@ void main() {
       );
       expect(_emoji(7), findsOneWidget);
       expect(_emoji(8), findsNothing);
-      expect(_control, findsOneWidget);
+      expect(_expand, findsOneWidget);
     });
 
     testWidgets('the control says where the strip and its slots are, once in '
@@ -119,10 +133,10 @@ void main() {
       await pump(tester);
       final strip = tester.getRect(find.byType(ChatMessageMenuReactions));
 
-      await tester.tap(_control);
-      await tester.tap(_control);
+      await tester.tap(_expand);
+      await tester.tap(_expand);
       await tester.pump(const Duration(milliseconds: 100));
-      await tester.tap(_control);
+      await tester.tap(_expand);
 
       expect(expanded, 1);
       expect(slots!.strip, strip);
@@ -228,6 +242,7 @@ void main() {
             child: ChatMessageMenuReactions(
               reactions: _set,
               onReaction: (_, _) => expanded++,
+              expandBuilder: _expandControl,
               onExpand: (_) {},
             ),
           ),
@@ -283,10 +298,12 @@ void main() {
                       icon: Icons.edit,
                     ),
                   ],
+                  expandBuilder: _expandControl,
                   pickerBuilder: (context, session) => _Picker(
                     session,
                     onMade: () {
-                      picker = session..onBack = onBack;
+                      picker = session;
+                      if (onBack != null) session.answerBack(onBack);
                       backs++;
                     },
                   ),
@@ -300,7 +317,7 @@ void main() {
       await tester.tap(find.text('Open'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 400));
-      await tester.tap(_control);
+      await tester.tap(_expand);
       await tester.pump();
     }
 
@@ -316,7 +333,7 @@ void main() {
         find.descendant(of: find.byKey(root), matching: find.text('Edit')),
         findsOneWidget,
       );
-      await tester.tap(_control);
+      await tester.tap(_expand);
       await tester.pumpAndSettle();
       expect(
         find.descendant(of: find.byKey(root), matching: find.byType(_Picker)),
@@ -352,7 +369,7 @@ void main() {
           source: PickSource.search,
         ),
       );
-      expect(picker!.leave, ChatMessageMenuPickerLeave.withMenu);
+      expect(picker!.phase, ChatMessageMenuPickerPhase.withMenu);
       picker!.choose(_set[1], Rect.zero);
       picker!.hidden();
       await tester.pumpAndSettle();
@@ -365,12 +382,16 @@ void main() {
       await open(tester);
       await tester.tapAt(const Offset(5, 5));
       await tester.pump();
-      expect(picker!.leave, isNull, reason: 'still opening');
+      expect(
+        picker!.phase,
+        ChatMessageMenuPickerPhase.entering,
+        reason: 'still opening',
+      );
 
       picker!.entered();
       await tester.tapAt(const Offset(5, 5));
       await tester.pump();
-      expect(picker!.leave, ChatMessageMenuPickerLeave.toStrip);
+      expect(picker!.phase, ChatMessageMenuPickerPhase.toStrip);
       picker!.hidden();
       await tester.pump();
       expect(find.text('picker'), findsNothing);
@@ -378,7 +399,7 @@ void main() {
       expect(results, isEmpty);
       // It opens again.
       await tester.pump(ChatMessageMenuReactions.guardWindow);
-      await tester.tap(_control);
+      await tester.tap(_expand);
       await tester.pump();
       expect(find.text('picker'), findsOneWidget);
     });
@@ -390,7 +411,7 @@ void main() {
       await tester.tapAt(const Offset(5, 5));
       await tester.pump();
       expect(results, [null]);
-      expect(picker!.leave, ChatMessageMenuPickerLeave.withMenu);
+      expect(picker!.phase, ChatMessageMenuPickerPhase.withMenu);
       picker!.hidden();
       await tester.pumpAndSettle();
       expect(find.text('Edit'), findsNothing);
@@ -411,11 +432,11 @@ void main() {
       await tester.binding.handlePopRoute();
       await tester.pump();
       expect(searching, isFalse);
-      expect(picker!.leave, isNull);
+      expect(picker!.phase, ChatMessageMenuPickerPhase.open);
 
       await tester.binding.handlePopRoute();
       await tester.pump();
-      expect(picker!.leave, ChatMessageMenuPickerLeave.toStrip);
+      expect(picker!.phase, ChatMessageMenuPickerPhase.toStrip);
       picker!.hidden();
       await tester.pump();
       expect(results, isEmpty);

@@ -31,7 +31,7 @@ typedef ChatMessageMenuReactionSelect =
     void Function(Reaction reaction, Rect slot);
 
 /// Builds the last slot of a strip that expands: a control that calls
-/// [ChatMessageMenuExpandSlot.onExpand]. Null uses the package's.
+/// [ChatMessageMenuExpandSlot.onExpand]. The package draws none of its own.
 typedef ChatMessageMenuExpandBuilder =
     Widget Function(BuildContext context, ChatMessageMenuExpandSlot slot);
 
@@ -61,7 +61,7 @@ final class ChatMessageMenuExpandSlot {
       SizedBox.fromSize(
         size: layout.slot,
         child: Center(
-          child: layout.shownAtRest != null
+          child: !layout.hasControlDisc
               ? icon
               : ValueListenableBuilder(
                   valueListenable: pull,

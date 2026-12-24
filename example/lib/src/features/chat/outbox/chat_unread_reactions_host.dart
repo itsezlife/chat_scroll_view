@@ -1,5 +1,6 @@
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_ui/chat_ui.dart';
+import 'package:content_model/content_model.dart' show MessageReactions;
 import 'package:flutter/rendering.dart' show Rect;
 
 /// One chat's unread reactions over the app's action log and the chat's
@@ -10,6 +11,7 @@ final class ChatUnreadReactionsHost implements UnreadReactionsHost {
   const ChatUnreadReactionsHost({
     required this.chatId,
     required this.actions,
+    required this.follow,
     required this.clipOf,
     required this.moving,
     required this.scrollTo,
@@ -21,6 +23,12 @@ final class ChatUnreadReactionsHost implements UnreadReactionsHost {
 
   /// The app's action log.
   final ChatActions Function() actions;
+
+  /// See [UnreadReactionsHost.followReactions].
+  final void Function() Function(
+    void Function(int message, MessageReactions? reactions) told,
+  )
+  follow;
 
   /// See [UnreadReactionsHost.clip].
   final Rect? Function() clipOf;
@@ -45,6 +53,11 @@ final class ChatUnreadReactionsHost implements UnreadReactionsHost {
     final reads = actions().reactionReadsOf(chatId);
     return (messages: reads.messages, all: reads.all);
   }
+
+  @override
+  void Function() followReactions(
+    void Function(int message, MessageReactions? reactions) told,
+  ) => follow(told);
 
   @override
   void read(Set<int> messages) =>

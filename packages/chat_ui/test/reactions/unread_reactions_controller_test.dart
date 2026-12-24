@@ -182,21 +182,52 @@ void main() {
       expect(count(), 2);
     });
 
-    benchTest('a fall takes one read off, whichever comes first', (
-      tester,
-    ) async {
+    benchTest('a read stays off until the server told it and counted, its '
+        'answer before or after', (tester) async {
       bench.server.value = 3;
       bench
         ..row(7, unreadBy: {101: heart}, top: 300)
         ..row(8, unreadBy: {101: heart}, top: 400);
       await bench.frame(tester);
       expect(count(), 1);
-      // The count of the first read, its answer still on its way.
+      // The first read's, its answer still on its way.
+      bench.host.tell(7, {});
+      expect(count(), 1);
       bench.server.value = 2;
+      await tester.pump();
       expect(count(), 1);
       bench.host.pending = UnreadReactionsBench.nothing;
-      bench.server.value = 1;
+      bench.controller.settled();
       expect(count(), 1);
+      // The count first, both before the next frame.
+      bench.server.value = 1;
+      bench.host.tell(8, {});
+      await tester.pump();
+      expect(count(), 1);
+    });
+
+    benchTest('a read told with a newer reaction on its message: the count '
+        'has that one', (tester) async {
+      bench.server.value = 2;
+      final row = bench.row(7, unreadBy: {101: heart}, top: 300);
+      await bench.frame(tester);
+      row.top = 2000;
+      bench.host.tell(7, {102: fire});
+      bench.server.value = 3;
+      await tester.pump();
+      expect(count(), 3);
+    });
+
+    benchTest('another message losing its reaction takes no read of this one '
+        'off', (tester) async {
+      bench.server.value = 2;
+      bench.row(7, unreadBy: {101: heart}, top: 300);
+      await bench.frame(tester);
+      expect(count(), 1);
+      // Message 8 lost its one reaction; the read of 7 is on its way.
+      bench.server.value = 1;
+      await tester.pump();
+      expect(count(), 0);
     });
 
     benchTest('a read the count never answers is let go after the server '
@@ -320,6 +351,29 @@ void main() {
       await tester.pump();
       expect(bench.host.gone, [20]);
     });
+  });
+
+  benchTest('a reaction that comes while read all is on its way: read and '
+      'played, the count ends at 0', (tester) async {
+    bench.server.value = 4;
+    final row = bench.row(7, unreadBy: {}, top: 300);
+    await bench.frame(tester);
+    bench.controller.readAll();
+    // The server took the call, then a peer reacted; its answer is late.
+    row.show({102: fire});
+    bench.server.value = 1;
+    await bench.frame(tester);
+    expect(bench.host.reads, [
+      {7},
+    ]);
+    await tester.pump(const Duration(milliseconds: 201));
+    expect(bench.effects, [(7, fire)]);
+
+    bench.host.pending = (messages: {7}, all: false);
+    bench.controller.settled();
+    expect(count(), 0);
+    await tester.pump(UnreadReactionsController.confirmedFor);
+    expect(count(), 0, reason: 'its read is on its way');
   });
 
   benchTest('read all: sent once, 0 at once, and a row in view plays '

@@ -4,6 +4,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_emoji_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_header_panel.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/message_reactions.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -131,7 +132,15 @@ void main() {
                                   platform is ChatEmojiPolicy$Desktop &&
                                   !outgoing,
                               header: decorated ? _reply : null,
-                              reactions: decorated ? _reactions : null,
+                              reactions: decorated
+                                  ? DemoMessageReactions(
+                                      messageId: 1,
+                                      reactions: _reactions,
+                                      own: outgoing,
+                                      host: host,
+                                      selection: selection,
+                                    )
+                                  : null,
                             ),
                           ),
                         ),

@@ -18,6 +18,7 @@ export 'src/page/page_availability.dart';
 export 'src/page/page_controller_registry.dart';
 export 'src/page/panel_page.dart';
 export 'src/page/panel_page_host.dart';
+export 'src/page/standalone_panel_page.dart';
 export 'src/scroll/bottom_bar_visibility.dart';
 export 'src/scroll/page_scroll_activity.dart';
 export 'src/search/debounced_search.dart';

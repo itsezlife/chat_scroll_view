@@ -219,6 +219,41 @@ void main() {
     expect(control.stage, QuickReactionStage.hidden);
   });
 
+  testWidgets('tells each stage and each scroll once, and nothing after the '
+      'dispose', (tester) async {
+    final stages = <QuickReactionStage>[];
+    final scrolls = <double>[];
+    control
+      ..addStageListener(stages.add)
+      ..addStageListener(stages.add)
+      ..addScrollListener(scrolls.add);
+    await open(tester, _spot(count: 10));
+    control
+      ..turn(-10)
+      ..turn(500)
+      ..turn(500)
+      ..hide()
+      ..hide();
+    expect(stages, const [
+      QuickReactionStage.shown,
+      QuickReactionStage.near,
+      QuickReactionStage.open,
+      QuickReactionStage.hidden,
+    ]);
+    expect(scrolls, const [10.0, 0.0]);
+
+    stages.clear();
+    await show(tester);
+    stages.clear();
+    control
+      ..dispose()
+      ..hide()
+      ..pointerAt(_spot(), on);
+    await tester.pump(_ms(500));
+    expect(stages, isEmpty);
+    expect(control.stage, QuickReactionStage.hidden);
+  });
+
   testWidgets('does not come for a message gone from the chat', (tester) async {
     control
       ..pointerAt(_spot(), _inside)

@@ -198,6 +198,7 @@ final class ReactionChipMetrics {
 /// | Media without a caption | in the bubble | under it |
 /// | A sticker, emoji alone | under it | under it |
 /// | A change | animated | at once |
+/// | A chip a picture flies to | there, without its picture | grows, or is chosen, with the way |
 @immutable
 sealed class ReactionChipPolicy {
   const ReactionChipPolicy._();
@@ -248,6 +249,11 @@ sealed class ReactionChipPolicy {
   /// change is one frame.
   bool get animates;
 
+  /// Whether a chip changes with the picture on its way to it: a new one's
+  /// pill grows with the way, and one that was there is chosen at the
+  /// landing. Otherwise only the picture waits.
+  bool get followsFlight;
+
   /// Whether the row of a message of [kind] is in its bubble, in the
   /// bubble's colours, rather than under the message, over the wallpaper.
   bool inBubble(ReactionMessageKind kind);
@@ -295,6 +301,9 @@ final class ReactionChipPolicy$Mobile extends ReactionChipPolicy {
   bool get animates => true;
 
   @override
+  bool get followsFlight => false;
+
+  @override
   bool inBubble(ReactionMessageKind kind) => switch (kind) {
     ReactionMessageKind.text ||
     ReactionMessageKind.caption ||
@@ -336,6 +345,9 @@ final class ReactionChipPolicy$Desktop extends ReactionChipPolicy {
 
   @override
   bool get animates => false;
+
+  @override
+  bool get followsFlight => true;
 
   @override
   bool inBubble(ReactionMessageKind kind) => switch (kind) {

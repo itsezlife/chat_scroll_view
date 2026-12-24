@@ -1,7 +1,6 @@
 import 'dart:ui' show Rect;
 
-import 'package:chat_scroll_view_example/src/features/chat/outbox/message_reactions_join.dart';
-import 'package:chat_ui/chat_ui.dart' show ReactionFlight;
+import 'package:chat_ui/chat_ui.dart' show ChatReactions, ReactionFlight;
 import 'package:content_model/content_model.dart';
 
 /// One way for every choice of a reaction in a chat (a chip, the menu's
@@ -16,7 +15,7 @@ final class MessageReactionChoice {
   });
 
   /// The chat's reactions.
-  final MessageReactionsJoin reactions;
+  final ChatReactions reactions;
 
   /// The chat's flight; null shows nothing but the chips.
   final ReactionFlight? flight;

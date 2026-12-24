@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 
 import 'package:account_cache_drift/account_cache.drift.dart';
+import 'package:account_cache_drift/src/account_cache_op.dart';
 import 'package:account_cache_drift/src/account_cache_tables.dart';
 import 'package:content_model/content_model.dart';
 import 'package:drift/drift.dart';
@@ -307,7 +308,7 @@ final class DriftMessageCache implements MessageCache {
     createdAt: DateTime.fromMicrosecondsSinceEpoch(row.createdAt, isUtc: true),
     updatedAt: DateTime.fromMicrosecondsSinceEpoch(row.updatedAt, isUtc: true),
     body: row.body,
-    reactions: _reactions(row.reactions),
+    reactions: _reactions(row),
   );
 
   static const MessageReactionsCodec _reactionsCodec = MessageReactionsCodec();
@@ -320,11 +321,20 @@ final class DriftMessageCache implements MessageCache {
 
   // Bytes this build does not read are a message without reactions: the
   // next update or fetch of the message brings them again.
-  static MessageReactions? _reactions(Uint8List? bytes) {
+  static MessageReactions? _reactions(MessageRow row) {
+    final bytes = row.reactions;
     if (bytes == null) return null;
     try {
       return _reactionsCodec.decode(bytes);
-    } on FormatException {
+    } on FormatException catch (error, stackTrace) {
+      ChatDiagnostics.current.emit(
+        ChatEventLevel.warning,
+        ChatEventCategory.navigation,
+        AccountCacheOp.reactionsUnreadable,
+        correlation: ChatCorrelation(chatId: row.chatId, scrollId: '${row.id}'),
+        error: error,
+        stackTrace: stackTrace,
+      );
       return null;
     }
   }

@@ -9,7 +9,8 @@ package is pre-1.0.
 
 - `cached_messages.reactions` (nullable bytes, the table's last column):
   `CachedMessage.reactions` stored through `MessageReactionsCodec` and read
-  back; bytes that do not decode read as none. `DriftSyncStore.apply` writes
+  back; bytes that do not decode read as none, with an
+  `AccountCacheOp.reactionsUnreadable` event. `DriftSyncStore.apply` writes
   the reactions an application carries in the same transaction, through
   `DriftMessageCache.putReactions`: only messages held change, and neither
   their change time nor the complete spans move. A host whose database

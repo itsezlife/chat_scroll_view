@@ -1,6 +1,6 @@
 import 'package:chat_scroll_view_example/src/features/chat/data/quick_reaction_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/message_reaction_choice.dart';
-import 'package:chat_scroll_view_example/src/features/chat/outbox/message_reactions_join.dart';
+import 'package:chat_ui/chat_ui.dart' show ChatReactions;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/painting.dart' show Rect;
 
@@ -43,7 +43,7 @@ final class MessageQuickReaction {
   /// Replies to the message at a row.
   final void Function(int id) onReply;
 
-  MessageReactionsJoin get _reactions => choice.reactions;
+  ChatReactions get _reactions => choice.reactions;
 
   /// The quick reaction in this chat: the user's, or the first the chat
   /// offers; null where reactions are off.

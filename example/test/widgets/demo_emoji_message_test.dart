@@ -17,6 +17,7 @@ import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_glyphs.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_header_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_meta_pill.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/message_reactions.dart';
 import 'package:chat_ui/chat_ui.dart' show ReactionChips;
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
@@ -127,7 +128,13 @@ void main() {
                       edited: edited,
                       views: views,
                       header: header,
-                      reactions: reactions,
+                      reactions: DemoMessageReactions(
+                        messageId: 1,
+                        reactions: reactions ?? MessageReactions.none,
+                        own: outgoing,
+                        host: host,
+                        selection: selection,
+                      ),
                       sendState: sendState,
                       policy: platform,
                       wallpaper: wallpaper,

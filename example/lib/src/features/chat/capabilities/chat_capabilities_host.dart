@@ -9,9 +9,24 @@ import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_cha
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_transport.dart'
     show BackendRefused;
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
-import 'package:content_model/content_model.dart' show ReactionsUnreachable;
+import 'package:content_model/content_model.dart'
+    show
+        ChatCorrelation,
+        ChatDiagnostics,
+        ChatEventCategory,
+        ChatEventLevel,
+        DiagnosticOp,
+        ReactionsUnreachable;
 import 'package:flutter/foundation.dart';
 import 'package:listen/listen.dart' as listen;
+
+/// The operations of the `capabilities` diagnostics events the demo host
+/// emits for the chat's reaction rights.
+enum ChatReactionRightsOp implements DiagnosticOp {
+  /// The rights could not be read, with the error: the server not reached
+  /// (info) or refusing (warning). The ones held stay.
+  readFailed,
+}
 
 /// The host side of one chat's **chat capabilities**: the one signal the
 /// chat's consumers read, the denial feedback they report through, and the
@@ -214,14 +229,29 @@ final class ChatCapabilitiesHost {
       final reactions = await read();
       if (_disposed || value.reactions != held) return;
       update((c) => c.copyWith(reactions: reactions));
-    } on ReactionsUnreachable {
+    } on ReactionsUnreachable catch (error, stackTrace) {
       // Offline: the server has the last word on each choice anyway.
-    } on BackendRefused {
+      _rightsNotRead(ChatEventLevel.info, error, stackTrace);
+    } on BackendRefused catch (error, stackTrace) {
       // Not a member any more: the chat says so by itself.
+      _rightsNotRead(ChatEventLevel.warning, error, stackTrace);
     } finally {
       _readingReactions = false;
     }
   }
+
+  void _rightsNotRead(
+    ChatEventLevel level,
+    Object error,
+    StackTrace stackTrace,
+  ) => ChatDiagnostics.current.emit(
+    level,
+    ChatEventCategory.capabilities,
+    ChatReactionRightsOp.readFailed,
+    correlation: ChatCorrelation(chatId: chatId),
+    error: error,
+    stackTrace: stackTrace,
+  );
 
   // --- Lifting a restriction --------------------------------------------------
 

@@ -123,6 +123,13 @@ itself.
 | Places a row outside a bubble with `ReactionChipsGeometry` | Has the same size and chip rectangles |
 | Draws a reaction elsewhere (the menu's strip) with `ReactionPicture` | |
 
+`ChatReactions` holds what a message shows and what a choice does:
+
+| The host | The package |
+| --- | --- |
+| Implements `ChatReactionsHost`: the server's reactions, the chat's `ReactionRules`, the log a choice waits in | Lays the pending set over the server's (`effectiveAt`); runs `ReactionTap` and sends the whole set, or tells the denial (`react`) |
+| Says how a choice ended: `taken`, or `refused` with the `ReactionDenial` its server's answer stands for | Keeps a taken set on the message until the server's own picture; shows the server's again after a refusal |
+
 A chosen reaction flies to its chip through the chat's `ReactionFlight`:
 
 | The host | The package |
@@ -148,7 +155,7 @@ The menu's strip expands into the full picker:
 | Returns a `ReactionPicker` from the menu's `pickerBuilder`, with the strip's order, its content and its packs | Lays out the sections, grows from the strip and goes back into it, keeps over the keyboard |
 | Gives a search of emoji no other surface asks | Narrows it to the set and custom emoji (`ReactionSearch`) |
 | Passes `flat` for a chat with a list of its own | Shows one grid, without a search or packs |
-| Says whether custom emoji are available, and shows its denial in `onUnavailable` | Locks them, and stays open at the press |
+| Says what a choice would do (`resultOf`, its `ReactionTap`), and shows a denial in `onDenied` | Locks what it denies, and stays open at the press |
 | Reads the menu's result: the reaction, its picture's rectangle, how it was found | Fades with the menu and leaves the cell empty while the picture flies |
 
 ### Who reacted
@@ -166,7 +173,7 @@ A chat's unread reactions are read by sight:
 | The host | The package |
 | --- | --- |
 | Owns one `UnreadReactionsController` a chat, over the server's count, an `UnreadReactionsSource`, its `ChatReadGate` and flight | Counts, less what was read here and the server does not know of yet; ends as the server's count |
-| Implements `UnreadReactionsHost`: what shows of the chat, whether it moves, the reads on their way, the read calls, the way to a message | Sends one read a frame with every message seen; asks for the next one once at a time |
+| Implements `UnreadReactionsHost`: what shows of the chat, whether it moves, the reads on their way, what the server tells of each message's reactions, the read calls, the way to a message | Sends one read a frame with every message seen; asks for the next one once at a time |
 | Wraps each chips row in an `UnreadReactionsSight` with the message's server id | Reads it once in view and plays its effect once; in a group a phone throws the reactors' pictures (`ReactionFlightOverlay.personBuilder`) |
 | Calls `settled` when its log settled a read, `restored` when it read back an earlier run's | Lets go of a read the count never answered |
 | Puts `UnreadReactionsControl` in its side controls while the count is above 0 | Goes to the next one at a press; its menu reads them all |

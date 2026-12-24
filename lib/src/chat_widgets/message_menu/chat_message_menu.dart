@@ -79,8 +79,8 @@ abstract final class ChatMessageMenu {
   /// enter / leave motion with [transitionBuilder] and the action card's
   /// surface (its fill, corners and shadow) with [surfaceBuilder].
   ///
-  /// With a [pickerBuilder] the strip ends in a control ([expandBuilder]) that
-  /// opens the full picker over the menu; what is chosen there is this
+  /// With a [pickerBuilder] the strip ends in the host's control
+  /// ([expandBuilder], needed then) that opens the full picker over the menu; what is chosen there is this
   /// session's result. [chosenReactions] are the user's own of the message.
   /// [rootBuilder] lays the host's own layer (its feedback, say) around all
   /// of the session, the picker too.

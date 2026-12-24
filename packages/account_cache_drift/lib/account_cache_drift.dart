@@ -6,5 +6,6 @@
 library;
 
 export 'src/account_cache_migration.dart';
+export 'src/account_cache_op.dart';
 export 'src/drift_message_cache.dart';
 export 'src/drift_sync_store.dart';

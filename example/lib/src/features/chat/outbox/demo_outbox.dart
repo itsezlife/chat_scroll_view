@@ -16,10 +16,11 @@ import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_local_id_
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_message_edit.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_media.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outgoing_payload.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_reactions_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_reactors_source.dart';
-import 'package:chat_scroll_view_example/src/features/chat/outbox/message_reactions_join.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_message_preview.dart';
-import 'package:chat_ui/chat_ui.dart' show UnreadReactionsController;
+import 'package:chat_ui/chat_ui.dart'
+    show ChatReactions, UnreadReactionsController;
 import 'package:content_assets/content_assets.dart'
     show ContentKeyMedia, MediaKeyContent;
 import 'package:content_model/content_model.dart';
@@ -1434,43 +1435,49 @@ final class DemoOutboxChat {
   // --- Reactions -------------------------------------------------------------
 
   /// The chat's reactions: what each message shows and what a choice does.
-  late final MessageReactionsJoin reactions = MessageReactionsJoin(
-    chatId: chatId,
-    actions: () => _owner.actions,
-    me: () => _owner.me(),
-    reactors: () => _owner.reactors,
-    serverIdAt: (id) =>
-        _$source?.getMessage(id) is! UserChatMessage ||
-            isSendingAt(id) ||
-            isFailedAt(id)
-        ? null
-        : serverIdOf(id),
-    serverReactionsAt: (id) => switch (_$source?.getMessage(id)) {
-      UserChatMessage(:final reactions) => reactions,
-      _ => null,
-    },
-    keep: _keepReactions,
-    capabilities: () =>
-        (_capabilities?.value ?? const ChatCapabilities()).reactions,
-    feedback: _feedback,
-    onRefused: () => _onReactionRefused?.call(),
+  late final ChatReactions reactions = ChatReactions(
+    chat: CachedChatId(chatId),
+    host: DemoReactionsHost(
+      chatId: chatId,
+      actions: () => _owner.actions,
+      me: () => _owner.me(),
+      reactors: () => _owner.reactors,
+      serverIdAt: (id) =>
+          _$source?.getMessage(id) is! UserChatMessage ||
+              isSendingAt(id) ||
+              isFailedAt(id)
+          ? null
+          : serverIdOf(id),
+      serverReactionsAt: (id) => switch (_$source?.getMessage(id)) {
+        UserChatMessage(:final reactions) => reactions,
+        _ => null,
+      },
+      keep: _keepReactions,
+      capabilities: () =>
+          (_capabilities?.value ?? const ChatCapabilities()).reactions,
+      feedback: _feedback,
+      onRulesRefused: () => _onReactionRefused?.call(),
+    ),
   );
 
   /// The open chat's unread reactions, which hear when their reads end; the
   /// screen's, which takes it back as it closes.
   UnreadReactionsController? unreadReactions;
 
-  // The server took the user's [set] on the message [serverId]: the row
-  // shows it as the server's from here on, before the server's own picture
+  // The server took the user's set on the message [serverId]: the row
+  // shows it ([taken]) as the server's from here on, before the server's own picture
   // comes through account sync.
-  void _keepReactions(int serverId, List<Reaction> set) {
+  void _keepReactions(
+    int serverId,
+    MessageReactions Function(MessageReactions? server) taken,
+  ) {
     final id = _$localIds[serverId] ?? serverId;
     if (_$source?.getMessage(id) case final UserChatMessage row?) {
       _showReactions(
         id,
         _$backend == null
             ? _owner.server.reactionsOf(chatId, serverId)
-            : reactions.over(row.reactions, set, DateTime.now()),
+            : taken(row.reactions),
       );
     }
   }
@@ -1544,7 +1551,7 @@ final class DemoOutboxChat {
   // row's ids; a refusal is dropped silently (the row stays gone until
   // the chat reads the message again).
   void _onActionSettled(ActionSettlement settlement) {
-    reactions.onSettled(settlement);
+    DemoReactionsHost.settle(reactions, settlement);
     if (settlement.pending.action
         case ChatAction$ReadReactions() || ChatAction$ReadAllReactions()) {
       unreadReactions?.settled();

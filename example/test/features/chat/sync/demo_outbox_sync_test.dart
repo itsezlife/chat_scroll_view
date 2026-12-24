@@ -10,16 +10,20 @@ library;
 
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/chat_unread_reactions_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/account_sync.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/demo_update_log.dart';
+import 'package:chat_ui/chat_ui.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:mpx_transfer/mpx_transfer.dart';
 
 const _chat = 'c1';
 const _other = 'c2';
@@ -29,6 +33,7 @@ void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
   late DemoChatServer server;
+  late FakeOutboxTransfers transfers;
   late DemoOutbox demo;
   late DemoUpdateLog log;
   late AccountSync sync;
@@ -37,9 +42,10 @@ void main() {
   setUp(() async {
     server = DemoChatServer(peerDelay: Duration.zero);
     demo = DemoOutbox(
-      transfers: FakeOutboxTransfers(),
+      transfers: transfers = FakeOutboxTransfers(),
       server: server,
       sender: 'Hixie',
+      editLatency: Duration.zero,
     );
     log = await DemoUpdateLog.load(
       server: server,
@@ -174,6 +180,93 @@ void main() {
     expect(source.newestKnownId, _history + 1);
     expect(summaryOf(_chat).unreadCount, 2);
     expect(summaryOf(_other).unreadCount, 1);
+  });
+
+  test('unread reactions over a catch-up: what the feed missed is counted, and '
+      'a read of this device is taken off once', () async {
+    const heart = [Reaction.emoji('❤️')];
+    void react(int message, [List<Reaction> reactions = heart]) =>
+        log.peerReacts(
+          _chat,
+          message,
+          peer: const UserId(900001),
+          reactions: reactions,
+          toUser: true,
+        );
+    // The action log's calls that wait go out, and are answered.
+    Future<void> send() async {
+      for (final job in transfers.jobs.toList()) {
+        transfers.setState(job.id, const PublishJobState.publishing());
+      }
+      await _settle();
+    }
+
+    final bound = await openChat();
+    [5, 6, 7].forEach(react);
+    await _settle();
+
+    final counted = sync.unreadReactionsOf(_chat);
+    final reading = ValueNotifier(true);
+    final flight = ReactionFlight(set: const DemoReactionSet());
+    final host = ChatUnreadReactionsHost(
+      chatId: const ChatId(_chat),
+      actions: () => demo.actions,
+      follow: (told) => sync.followReactionsOf(_chat, told),
+      clipOf: () => null,
+      moving: () => false,
+      scrollTo: (_) async {},
+      scrollBy: (_) async {},
+    );
+    final controller = UnreadReactionsController(
+      chat: const CachedChatId(_chat),
+      kind: ChatKind.direct,
+      server: counted,
+      reading: reading,
+      source: demo.unreadReactions,
+      host: host,
+      flight: flight,
+    );
+    bound.unreadReactions = controller;
+    int count() => controller.state.data.count;
+    expect(count(), 3);
+
+    // Read here; the call is held.
+    host.read({6});
+    controller.restored();
+    expect(count(), 2);
+
+    // Away: a new one, one taken back, one read on another device, and the
+    // server took this device's read.
+    log.feedLost();
+    react(8);
+    react(9);
+    react(5, const []);
+    server.seeReactions(_chat, {7});
+    await send();
+    expect(count(), 2, reason: 'the feed was lost');
+
+    log.feedBack();
+    await _settle();
+    expect(counted.value, 2);
+    expect(count(), 2, reason: 'messages 8 and 9');
+
+    // Another message's reaction goes while a read is out.
+    host.read({8});
+    controller.restored();
+    expect(count(), 1);
+    react(9, const []);
+    await _settle();
+    expect(count(), 0);
+    await send();
+    expect(counted.value, 0);
+    react(9);
+    await _settle();
+    expect(count(), 1);
+
+    controller.dispose();
+    flight.dispose();
+    reading.dispose();
+    counted.dispose();
   });
 }
 

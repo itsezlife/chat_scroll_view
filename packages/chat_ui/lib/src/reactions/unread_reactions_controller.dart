@@ -12,6 +12,9 @@ import 'package:flutter/scheduler.dart';
 
 /// The reads of a chat's reactions still on their way to the server:
 /// [messages] one by one, or [all] of them.
+///
+/// The same two facts an action log answers, as a type of this package: it
+/// does not depend on the log's, and the host hands them over.
 typedef UnreadReactionReads = ({Set<int> messages, bool all});
 
 /// What an [UnreadReactionsController] asks of the chat's screen. Messages
@@ -27,6 +30,13 @@ abstract interface class UnreadReactionsHost {
 
   /// The reads the server has not confirmed.
   UnreadReactionReads get pending;
+
+  /// Calls [told] with each message of the chat whose reactions the server
+  /// tells anew, whether the chat holds the message or not; null for none
+  /// left. Answers what stops it.
+  void Function() followReactions(
+    void Function(int message, MessageReactions? reactions) told,
+  );
 
   /// Tells the server the reactions of [messages] were seen.
   void read(Set<int> messages);
@@ -84,12 +94,18 @@ final class UnreadReactionsRow {
 /// | [next] | asks the server for the oldest message with one, and goes there, down to its chips; dropped while it is on its way |
 /// | [next], the server knows of none | [readAll]: the count was behind |
 /// | [readAll] | one [UnreadReactionsHost.readAll]; the count is 0 at once |
+/// | a reaction comes while [readAll] is on its way | read as any other: the server may have taken that call before it |
 /// | the server's count changes | shown, less what was read here and the count does not know of |
 ///
-/// A read is taken off the server's count until the count falls by it. One
-/// the count never answers (it was read on another device too, or refused)
-/// is let go [confirmedFor] after the server's answer, so the count ends as
-/// the server's.
+/// A read is taken off the server's count until the server told the message's
+/// reactions as seen ([UnreadReactionsHost.followReactions]) and its next
+/// count, which has the read. A count that falls for another message changes
+/// nothing about it.
+///
+/// Some reads are never told: one refused, one of a message read on another
+/// device too, one in a catch-up that lists no messages. Nothing says so when
+/// it happens, so those alone go by time, [confirmedFor] after the answer, and
+/// the count ends as the server's.
 final class UnreadReactionsController
     extends StateController<UnreadReactionsState>
     with DroppableControllerHandler {
@@ -117,17 +133,19 @@ final class UnreadReactionsController
     _$counted = server.value ?? 0;
     server.addListener(_onServer);
     reading.addListener(_onReading);
+    _$unfollow = host.followReactions(_onReactions);
     restored();
   }
 
-  /// How long a read the server took is still taken off a count that did
-  /// not fall.
+  /// How long after its answer a read is still taken off a count that never
+  /// showed it.
   static const Duration confirmedFor = Duration(seconds: 3);
 
   /// The room left under a chips row [next] scrolled on to.
   static const double margin = 16;
 
-  /// How long [next] waits for a read on its way before it asks.
+  /// The longest [next] waits for the answer of a read on its way before it
+  /// asks: with no network there is none.
   static const Duration settlingFor = Duration(seconds: 1);
 
   /// The chat.
@@ -147,11 +165,15 @@ final class UnreadReactionsController
   /// The reactors seen here, by message.
   final Map<int, Set<_ReactorKey>> _$seen = {};
 
-  /// The messages read that the server's count still holds, the oldest read
-  /// first.
-  final Set<int> _$read = {};
-  bool _$allRead = false;
+  /// The messages read that the server's count still holds, and whether the
+  /// server told their reactions as seen: its next count has those.
+  final Map<int, bool> _$read = {};
+
+  /// The server's count as [readAll] was called; null once its own shows it.
+  int? _$allRead;
   int _$counted = 0;
+  bool _$settlesCount = false;
+  late final void Function() _$unfollow;
 
   bool _$watching = false;
   Timer? _$letGo;
@@ -161,7 +183,7 @@ final class UnreadReactionsController
   // --- The count -------------------------------------------------------------
 
   int get _count =>
-      _$allRead ? 0 : math.max(0, (_server.value ?? 0) - _$read.length);
+      _$allRead == null ? math.max(0, _$counted - _$read.length) : 0;
 
   void _show(String why) {
     final count = _count;
@@ -178,39 +200,64 @@ final class UnreadReactionsController
     );
   }
 
+  // The log tells a message's reactions before the count that follows from
+  // them, or both at once with the listeners in any order: what a count
+  // answers is settled once both were heard.
   void _onServer() {
-    final count = _server.value ?? 0;
-    final fell = _$counted - count;
-    _$counted = count;
-    final before = _$read.length;
-    _letGoConfirmed();
-    // The rest of the fall is of reads whose answer is still on its way.
-    final rest = fell - (before - _$read.length);
-    if (rest > 0) _$read.removeAll(_$read.take(rest).toList());
-    if (count == 0) _$read.clear();
-    _show('the server counts $count');
+    _$counted = _server.value ?? 0;
+    if (_$counted == 0) _$read.clear();
+    _letGoAll();
+    if (_$read.isEmpty) return _show('the server counts ${_$counted}');
+    if (_$settlesCount) return;
+    _$settlesCount = true;
+    scheduleMicrotask(() {
+      _$settlesCount = false;
+      if (isDisposed) return;
+      _$read.removeWhere((_, told) => told);
+      _show('the server counts ${_$counted}');
+    });
   }
 
-  void _letGoConfirmed() {
+  void _onReactions(int message, MessageReactions? reactions) {
+    if (!_$read.containsKey(message)) return;
+    final seen = _$seen[message];
+    _$read[message] = !(reactions?.recent ?? const <Reactor>[]).any(
+      (reactor) => reactor.unread && (seen?.contains(_keyOf(reactor)) ?? true),
+    );
+  }
+
+  // Read all is over once the server's count shows it, or fell under what it
+  // was then and the call was answered: what it counts now came later.
+  void _letGoAll() {
+    if (_$allRead case final from?
+        when _$counted == 0 || (_$counted < from && !_host.pending.all)) {
+      _$allRead = null;
+    }
+  }
+
+  // Reads with an answer and no count that shows it.
+  void _letGoAnswered() {
     final (:messages, :all) = _host.pending;
-    if (!all) _$allRead = false;
-    _$read.retainAll(messages);
+    if (!all) _$allRead = null;
+    _$read.removeWhere((message, _) => !messages.contains(message));
   }
 
   /// The host's log settled a read, or let one go: the reads the server took
-  /// stay off its count a moment longer.
+  /// stay off its count until the count has them.
   void settled() {
     if (isDisposed) return;
     _$settling?.complete();
     _$settling = null;
-    if (_$counted == 0) _letGoConfirmed();
-    if (_$read.isEmpty && !_$allRead) return;
+    if (_$counted == 0) _letGoAnswered();
+    _letGoAll();
+    _show('a read was answered');
+    if (_$read.isEmpty && _$allRead == null) return;
     // The time runs from the last answer: an earlier read's would let this
     // one go before the server's count has it.
     _$letGo?.cancel();
     _$letGo = Timer(confirmedFor, () {
       _$letGo = null;
-      _letGoConfirmed();
+      _letGoAnswered();
       _show('the reads are confirmed');
     });
   }
@@ -219,10 +266,12 @@ final class UnreadReactionsController
   void restored() {
     if (isDisposed) return;
     final (:messages, :all) = _host.pending;
-    _$read.addAll(messages);
-    _$allRead |= all;
+    messages.forEach(_take);
+    if (all) _$allRead ??= _$counted;
     _show('reads on their way');
   }
+
+  void _take(int message) => _$read[message] = false;
 
   // --- Reading by sight ------------------------------------------------------
 
@@ -287,12 +336,14 @@ final class UnreadReactionsController
       final first = !_$seen.containsKey(row.message);
       _see(row.message, news);
       // Read before this controller was: it played then.
-      if (_$allRead || (first && pending.contains(row.message))) continue;
+      if (first && pending.contains(row.message)) continue;
       read.add(row.message);
+      // Never in view before everything was read: most likely older than that.
+      if (first && _$allRead != null) continue;
       _play(row, news);
     }
     if (read.isEmpty) return;
-    _$read.addAll(read);
+    read.forEach(_take);
     _host.read(read);
     _show('read ${read.length} by sight');
   }
@@ -400,7 +451,7 @@ final class UnreadReactionsController
     for (final row in _$rows) {
       _see(row.message, _newsOf(row));
     }
-    _$allRead = true;
+    _$allRead = _$counted;
     _$read.clear();
     _host.readAll();
     _show('all read');
@@ -410,6 +461,7 @@ final class UnreadReactionsController
   void dispose() {
     _server.removeListener(_onServer);
     _reading.removeListener(_onReading);
+    _$unfollow();
     _$letGo?.cancel();
     for (final timer in _$effects) {
       timer.cancel();

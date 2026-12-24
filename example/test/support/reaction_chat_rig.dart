@@ -12,8 +12,10 @@ import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_den
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/quick_reaction_setting.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/message_quick_reaction.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/message_reaction_choice.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_surface_bulletins.dart';
@@ -27,6 +29,8 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:content_model/testing.dart';
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/gestures.dart' show PointerDeviceKind;
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:message_media/message_media.dart';
@@ -35,8 +39,9 @@ import 'package:mpx_transfer/mpx_transfer.dart';
 import 'package:panel_catalog/panel_catalog.dart';
 
 /// One message of a chat under the app's surfaces, with its chips, its
-/// message menu and the full reaction picker, over the fake server: what the
-/// chat screen composes for reactions.
+/// message menu, the full reaction picker and the double press, over the fake
+/// server: what the chat screen composes for reactions. The menu is the
+/// platform's: a sheet from a press, a popup from a secondary click.
 final class ReactionChatRig {
   ReactionChatRig._(this.tester);
 
@@ -55,6 +60,7 @@ final class ReactionChatRig {
         source: PickSource.collection,
       );
     }
+    rig.setting = await QuickReactionSetting.load(FakeKeyValueStore());
     await rig._mount(rights, reactions);
     return rig;
   }
@@ -82,6 +88,16 @@ final class ReactionChatRig {
 
   /// The flights.
   final ReactionFlight flight = ReactionFlight(set: const DemoReactionSet());
+
+  /// What the user chose a double press to do; the platform's default until
+  /// changed.
+  late final QuickReactionSetting setting;
+
+  /// The rows a double press replied to.
+  final List<int> replied = [];
+
+  /// The rows a phone's single press fell on.
+  final List<int> tapped = [];
 
   /// Every surface's bulletins.
   final BulletinSurfaces surfaces = BulletinSurfaces();
@@ -183,9 +199,8 @@ final class ReactionChatRig {
         assets: scope,
         packs: packs,
         search: search,
-        customAvailable: () => rights.value.reactions.customReactions.isAllowed,
-        onUnavailable: () =>
-            chat.reactions.deny(ReactionDenial.customUnavailable),
+        resultOf: chat.reactions.resultOfPick,
+        onDenied: chat.reactions.deny,
       ),
       actions: MessageMenuActions(
         onDelete: (_) {},
@@ -199,6 +214,13 @@ final class ReactionChatRig {
         ),
       ),
     );
+    final quick = MessageQuickReaction(
+      setting: setting,
+      choice: _choice,
+      setOrder: order,
+      isBusy: (_) => false,
+      onReply: replied.add,
+    );
     final host = ChatBodyHost(
       assets: scope,
       policy: emoji,
@@ -207,6 +229,7 @@ final class ReactionChatRig {
     );
     addTearDown(() {
       rights.dispose();
+      setting.dispose();
       demo.dispose();
       cut.dispose();
       flight.dispose();
@@ -247,6 +270,9 @@ final class ReactionChatRig {
                   dataSource: source,
                   controller: scroll,
                   selectionController: selection,
+                  hasDoublePress: quick.isPossibleAt,
+                  onDoublePress: (press) => quick.pressTwice(press.messageId),
+                  onIdleMessageTap: (request) => tapped.add(request.messageId),
                   messageBuilder: (context, id, message, status, runLayout) =>
                       switch (message) {
                         final message? => DemoMessageBubble(
@@ -291,15 +317,39 @@ final class ReactionChatRig {
     unawaited(
       _menu.present(
         tester.element(find.byType(DemoMessageBubble)),
-        const ChatMessageMenuRequest(
-          gesture: ChatMessageMenuGesture.primaryTap,
+        ChatMessageMenuRequest(
+          gesture: switch (defaultTargetPlatform) {
+            TargetPlatform.android ||
+            TargetPlatform.iOS => ChatMessageMenuGesture.primaryTap,
+            _ => ChatMessageMenuGesture.secondaryTap,
+          },
           messageId: 0,
-          slotGlobal: Rect.fromLTWH(0, 300, 420, 60),
-          tapGlobal: Offset(140, 330),
+          slotGlobal: const Rect.fromLTWH(0, 300, 420, 60),
+          tapGlobal: const Offset(140, 330),
         ),
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  /// Presses the message twice, 60 ms apart: a finger on its text, a mouse
+  /// beside it, where a double click selects no word.
+  Future<void> pressTwice() async {
+    final (at, kind) = switch (defaultTargetPlatform) {
+      TargetPlatform.android || TargetPlatform.iOS => (
+        tester.getCenter(find.byType(ChatMarkdownBody)),
+        PointerDeviceKind.touch,
+      ),
+      _ => (
+        tester.getRect(find.byType(DemoMessageBubble)).centerRight -
+            const Offset(10, 0),
+        PointerDeviceKind.mouse,
+      ),
+    };
+    await tester.tapAt(at, kind: kind);
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tapAt(at, kind: kind);
+    await tester.pump();
   }
 
   /// Opens the picker from the open menu.

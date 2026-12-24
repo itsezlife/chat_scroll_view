@@ -1,5 +1,7 @@
 import 'dart:developer' as dev;
 
+import 'package:chat_scroll_view/chat_scroll_view.dart'
+    show ReactionChipPolicy, ReactionChipPolicy$Mobile;
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 
@@ -15,10 +17,14 @@ enum DoublePressAction {
   nothing;
 
   /// What it does until the user chooses: a phone reacts, a desktop and the
-  /// web reply.
+  /// web reply, whatever its window.
   static DoublePressAction get byPlatform =>
-      switch ((kIsWeb, defaultTargetPlatform)) {
-        (false, TargetPlatform.android || TargetPlatform.iOS) => react,
+      switch (ReactionChipPolicy.forPlatform(
+        compactWidth: false,
+        touch: false,
+        isWeb: false,
+      )) {
+        ReactionChipPolicy$Mobile() when !kIsWeb => react,
         _ => reply,
       };
 }

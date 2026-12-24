@@ -16,6 +16,8 @@ import 'package:chat_scroll_view_example/src/common/models/chat_kind.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_capabilities_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/chat_denial_strings.dart';
 import 'package:chat_scroll_view_example/src/features/chat/capabilities/demo_chat_rights.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_transport.dart'
+    show BackendRefused;
 import 'package:chat_scroll_view_example/src/features/chat_list/view/chat_list_screen.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart' hide ChatKind;
@@ -384,10 +386,24 @@ void main() {
     );
 
     test('kept when the read fails, and when they changed meanwhile', () async {
+      final diagnostics = RecordingDiagnostics.install();
       final chat = host(DemoChatRights.member);
-      chat.followReactionRights(() => throw const ReactionsUnreachable());
-      await pumpEventQueue();
-      expect(chat.value.reactions, const ReactionCapabilities());
+      for (final (error, level) in <(Exception, ChatEventLevel)>[
+        (const ReactionsUnreachable(), ChatEventLevel.info),
+        (const BackendRefused('not_member'), ChatEventLevel.warning),
+      ]) {
+        chat.followReactionRights(() => throw error);
+        await pumpEventQueue();
+        expect(chat.value.reactions, const ReactionCapabilities());
+        expect(diagnostics.whereOp(ChatReactionRightsOp.readFailed), [
+          isChatEvent(
+            level: level,
+            correlation: const ChatCorrelation(chatId: 'c'),
+            error: error,
+          ),
+        ]);
+        diagnostics.clear();
+      }
 
       final late = Completer<ReactionCapabilities>();
       chat.followReactionRights(() => late.future);

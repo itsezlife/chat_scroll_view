@@ -76,24 +76,18 @@ class _MessageReactionsBuilderState extends State<MessageReactionsBuilder> {
   Widget build(BuildContext context) => widget.builder(context, _reactions);
 }
 
-/// The reaction chips of the message [messageId], pressed through the chat's
-/// reactions (`ReactionTrigger.chip`); a long press or a secondary click opens
-/// who chose the reaction, where that is readable. While messages are being selected a
-/// press is the message's.
-class DemoReactionChips extends StatelessWidget {
-  /// The chips of [reactions].
-  const DemoReactionChips({
+/// A message's reactions with what their chips need of the chat, for whichever
+/// layout the message has to place them.
+@immutable
+final class DemoMessageReactions {
+  /// The [reactions] of the message [messageId].
+  const DemoMessageReactions({
     required this.messageId,
     required this.reactions,
-    required this.message,
     required this.own,
     required this.host,
-    this.time,
-    this.padding = EdgeInsetsDirectional.zero,
-    this.resizes = false,
     this.outbox,
     this.selection,
-    super.key,
   });
 
   /// The message.
@@ -102,11 +96,42 @@ class DemoReactionChips extends StatelessWidget {
   /// What it shows.
   final MessageReactions reactions;
 
-  /// What the message is.
-  final ReactionMessageKind message;
-
   /// Whether it is the user's.
   final bool own;
+
+  /// The chat screen's seams: the reaction set and the chat's kind.
+  final ChatBodyHost host;
+
+  /// Takes the presses; null leaves the chips without any.
+  final DemoOutboxChat? outbox;
+
+  /// The chat's selection.
+  final ChatSelectionController? selection;
+
+  /// Whether the message has none now.
+  bool get isEmpty => reactions.isEmpty;
+}
+
+/// The reaction chips of a message, pressed through the chat's reactions
+/// (`ReactionTrigger.chip`); a long press or a secondary click opens who chose
+/// the reaction, where that is readable. While messages are being selected a
+/// press is the message's.
+class DemoReactionChips extends StatelessWidget {
+  /// The chips of [of], a message of [kind].
+  const DemoReactionChips({
+    required this.of,
+    required this.kind,
+    this.time,
+    this.padding = EdgeInsetsDirectional.zero,
+    this.resizes = false,
+    super.key,
+  });
+
+  /// The message's reactions.
+  final DemoMessageReactions of;
+
+  /// What the message is.
+  final ReactionMessageKind kind;
 
   /// The message's time, when the row places it.
   final Widget? time;
@@ -118,17 +143,8 @@ class DemoReactionChips extends StatelessWidget {
   /// change with it on its own).
   final bool resizes;
 
-  /// The chat screen's seams: the reaction set and the chat's kind.
-  final ChatBodyHost host;
-
-  /// Takes the presses; null leaves the chips without any.
-  final DemoOutboxChat? outbox;
-
-  /// The chat's selection.
-  final ChatSelectionController? selection;
-
   @override
-  Widget build(BuildContext context) => switch (selection) {
+  Widget build(BuildContext context) => switch (of.selection) {
     final selection? => ListenableBuilder(
       listenable: selection,
       builder: (context, _) =>
@@ -140,6 +156,7 @@ class DemoReactionChips extends StatelessWidget {
   // Opens who chose the chip's reaction; null where that is not readable,
   // which leaves a secondary click to the message's menu.
   ReactionChipLongPress? _reactors(BuildContext context) {
+    final DemoMessageReactions(:messageId, :reactions, :host, :outbox) = of;
     final reactors = outbox?.reactions.reactorsAt(messageId, kind: host.kind);
     if (reactors == null ||
         !reactions.counts.any((entry) => reactors.opensFrom(entry.reaction))) {
@@ -158,32 +175,35 @@ class DemoReactionChips extends StatelessWidget {
 
   Widget _chips(BuildContext context, {required bool pressed}) =>
       UnreadReactionsSight(
-        controller: host.unreadReactions,
-        message: outbox?.reactions.serverIdAt(messageId),
-        id: messageId,
-        reactions: reactions,
+        controller: of.host.unreadReactions,
+        message: of.outbox?.reactions.serverIdAt(of.messageId),
+        id: of.messageId,
+        reactions: of.reactions,
         child: _row(context, pressed: pressed),
       );
 
-  Widget _row(BuildContext context, {required bool pressed}) => ReactionChips(
-    reactions: reactions,
-    set: host.reactionSet,
-    kind: host.kind,
-    message: message,
-    own: own,
-    personBuilder: DemoReactorPeople(host).picture,
-    time: time,
-    padding: padding,
-    resizes: resizes,
-    flight: host.reactionFlight,
-    messageId: messageId,
-    onPressed: switch (outbox) {
-      final outbox? when pressed => (reaction) => MessageReactionChoice(
-        reactions: outbox.reactions,
-        flight: host.reactionFlight,
-      ).choose(messageId, reaction, ReactionTrigger.chip),
-      _ => null,
-    },
-    onLongPress: pressed ? _reactors(context) : null,
-  );
+  Widget _row(BuildContext context, {required bool pressed}) {
+    final DemoMessageReactions(:messageId, :host, :outbox) = of;
+    return ReactionChips(
+      reactions: of.reactions,
+      set: host.reactionSet,
+      kind: host.kind,
+      message: kind,
+      own: of.own,
+      personBuilder: DemoReactorPeople(host).picture,
+      time: time,
+      padding: padding,
+      resizes: resizes,
+      flight: host.reactionFlight,
+      messageId: messageId,
+      onPressed: switch (outbox) {
+        final outbox? when pressed => (reaction) => MessageReactionChoice(
+          reactions: outbox.reactions,
+          flight: host.reactionFlight,
+        ).choose(messageId, reaction, ReactionTrigger.chip),
+        _ => null,
+      },
+      onLongPress: pressed ? _reactors(context) : null,
+    );
+  }
 }

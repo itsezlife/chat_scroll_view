@@ -102,18 +102,19 @@ final pickerReactions = [
 ];
 
 /// The control at the end of a strip that expands.
-final expandControl = find.byIcon(Icons.keyboard_arrow_down_rounded);
+final expandControl = find.byKey(const ValueKey('expand'));
 
 /// Opens a message menu whose strip shows [reactions], and expands it into a
-/// [ReactionPicker]. The packs hold [custom]; a search for `x` finds the
+/// [ReactionPicker], the message showing [onMessage]. The packs hold [custom];
+/// a search for `x` finds the
 /// nineteenth of [pickerReactions] and an emoji that is no reaction.
 Future<void> openReactionPicker(
   WidgetTester tester, {
   ValueChanged<ChatMessageMenuResult?>? onResult,
-  ValueChanged<Reaction>? onUnavailable,
+  ValueChanged<ReactionDenial>? onDenied,
   List<Reaction>? reactions,
   bool flat = false,
-  Set<Reaction> chosen = const {},
+  List<ReactionCount> onMessage = const [],
   bool customAvailable = true,
   bool settle = true,
   ChatMessageMenuPresentation presentation = ChatMessageMenuPresentation.sheet,
@@ -147,6 +148,7 @@ Future<void> openReactionPicker(
   });
   addTearDown(search.dispose);
   final shown = reactions ?? pickerReactions;
+  final effective = MessageReactions(onMessage);
   await tester.pumpWidget(
     reactionHost(
       width: screen.width,
@@ -163,6 +165,15 @@ Future<void> openReactionPicker(
               items: const [
                 ChatMessageMenuItem(id: 'e', label: 'Edit', icon: Icons.edit),
               ],
+              expandBuilder: (context, slot) => GestureDetector(
+                key: const ValueKey('expand'),
+                behavior: HitTestBehavior.opaque,
+                onTap: slot.onExpand,
+                child: slot.framed(
+                  color: const Color(0xFF888888),
+                  icon: const SizedBox.square(dimension: 24),
+                ),
+              ),
               pickerBuilder: (context, session) => Directionality(
                 textDirection: direction,
                 child: ReactionPicker(
@@ -173,9 +184,17 @@ Future<void> openReactionPicker(
                   flat: flat,
                   packs: packs,
                   search: search,
-                  chosen: chosen,
-                  customAvailable: customAvailable,
-                  onUnavailable: onUnavailable,
+                  chosen: effective.own.toSet(),
+                  resultOf: (reaction) => ReactionTap.of(
+                    effective: effective,
+                    trigger: ReactionTrigger.pick,
+                    reaction: reaction,
+                    mode: flat
+                        ? ReactionsMode.list(shown)
+                        : const ReactionsMode.all(),
+                    customAvailable: customAvailable,
+                  ),
+                  onDenied: onDenied,
                 ),
               ),
             ).then((result) => onResult?.call(result)),

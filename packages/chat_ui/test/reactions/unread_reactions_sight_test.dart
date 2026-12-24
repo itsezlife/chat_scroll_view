@@ -112,6 +112,37 @@ void main() {
     variant: TargetPlatformVariant.only(TargetPlatform.android),
   );
 
+  for (final platform in [TargetPlatform.android, TargetPlatform.macOS])
+    testWidgets(
+      'as time passes nothing is asked for the messages in view',
+      (tester) async {
+        bench.server.value = 1;
+        reactions.value = {
+          1: unreadReactionsBy(const {101: heart}),
+          2: MessageReactions(const [ReactionCount(thumb, count: 3)]),
+        };
+        await tester.pumpWidget(
+          _Chat(bench: bench, scroll: scroll, reactions: reactions),
+        );
+        await tester.pumpAndSettle();
+        expect(bench.host.reads, hasLength(1));
+        bench.host
+          ..tell(1001, const {})
+          ..pending = UnreadReactionsBench.nothing;
+        bench.server.value = 0;
+        for (var i = 0; i < 60; i++) {
+          await tester.pump(const Duration(minutes: 1));
+        }
+        expect(bench.host.reads, hasLength(1));
+        expect(bench.host.allReads, 0);
+        expect(bench.host.gone, isEmpty);
+        expect(bench.source.requests, isEmpty);
+        expect(tester.binding.hasScheduledFrame, isFalse);
+        await close(tester);
+      },
+      variant: TargetPlatformVariant.only(platform),
+    );
+
   testWidgets(
     'a reaction that comes to a message in view is read, and its people '
     'are thrown out beside the effect',

@@ -236,40 +236,47 @@ class _ControlState extends State<_Control> {
   @override
   void initState() {
     super.initState();
-    widget.controller.addListener(_onControl);
+    _listen(widget.controller);
   }
 
   @override
   void didUpdateWidget(_Control oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (identical(oldWidget.controller, widget.controller)) return;
-    oldWidget.controller.removeListener(_onControl);
-    widget.controller.addListener(_onControl);
+    _unlisten(oldWidget.controller);
+    _listen(widget.controller);
     _drawn = false;
     _stage = QuickReactionStage.hidden;
   }
 
   @override
   void dispose() {
-    widget.controller.removeListener(_onControl);
+    _unlisten(widget.controller);
     super.dispose();
   }
 
-  void _onControl() => setState(() {
-    final stage = widget.controller.stage;
-    if (stage != _stage) {
-      const hidden = QuickReactionStage.hidden;
-      _time = stage == hidden || _stage == hidden ? _toggle : _activate;
-      if (_stage == hidden) {
-        _showing++;
-        _drawn = true;
-        _open = false;
-      }
-      // Going, it keeps the height it has.
-      if (stage != hidden) _open = stage == QuickReactionStage.open;
-      _stage = stage;
+  void _listen(QuickReactionController controller) => controller
+    ..addStageListener(_onStage)
+    ..addScrollListener(_onScroll);
+
+  void _unlisten(QuickReactionController controller) => controller
+    ..removeStageListener(_onStage)
+    ..removeScrollListener(_onScroll);
+
+  void _onStage(QuickReactionStage stage) => setState(() {
+    const hidden = QuickReactionStage.hidden;
+    _time = stage == hidden || _stage == hidden ? _toggle : _activate;
+    if (_stage == hidden) {
+      _showing++;
+      _drawn = true;
+      _open = false;
     }
+    // Going, it keeps the height it has.
+    if (stage != hidden) _open = stage == QuickReactionStage.open;
+    _stage = stage;
   });
+
+  void _onScroll(double _) => setState(() {});
 
   void _onScaled() {
     if (_stage == QuickReactionStage.hidden) setState(() => _drawn = false);

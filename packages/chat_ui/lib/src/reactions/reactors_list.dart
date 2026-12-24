@@ -68,7 +68,7 @@ class _ReactorsListState extends State<ReactorsList> {
   // of the end.
   bool _onScroll(ScrollUpdateNotification notification) {
     final controller = widget.controller;
-    if (controller.state is ReactorsState$Failed) return false;
+    if (controller.state.isFailed) return false;
     if (notification.metrics.extentAfter <
         ReactorsController.pageOfOne * ReactorsList.rowHeight) {
       controller.load().ignore();
@@ -121,7 +121,7 @@ class _ReactorsListState extends State<ReactorsList> {
             showsReaction: widget.showsReaction,
             onTap: () => _open(reactors[index]),
           ),
-          _ when state is ReactorsState$Failed => _retry(),
+          _ when state.isFailed => _retry(),
           _ => const _Waiting(count: 1),
         },
       ),

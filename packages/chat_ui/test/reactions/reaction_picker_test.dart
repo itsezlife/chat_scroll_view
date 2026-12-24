@@ -19,18 +19,18 @@ final _set = pickerReactions;
 
 void main() {
   late List<ChatMessageMenuResult?> results;
-  late List<Reaction> unavailable;
+  late List<ReactionDenial> denied;
 
   setUp(() {
     results = [];
-    unavailable = [];
+    denied = [];
   });
   tearDown(ChatPreImeBackBinding.debugReset);
 
   Future<void> open(
     WidgetTester tester, {
     bool flat = false,
-    Set<Reaction> chosen = const {},
+    List<ReactionCount> onMessage = const [],
     bool customAvailable = true,
     bool settle = true,
     ChatMessageMenuPresentation presentation =
@@ -41,9 +41,9 @@ void main() {
   }) => openReactionPicker(
     tester,
     onResult: results.add,
-    onUnavailable: unavailable.add,
+    onDenied: denied.add,
     flat: flat,
-    chosen: chosen,
+    onMessage: onMessage,
     customAvailable: customAvailable,
     settle: settle,
     presentation: presentation,
@@ -180,13 +180,32 @@ void main() {
     await tester.tapAt(at);
     await tester.tapAt(at);
     await tester.pumpAndSettle();
-    expect(unavailable, [custom]);
+    expect(denied, [ReactionDenial.customUnavailable]);
     expect(results, isEmpty);
     expect(find.byType(ReactionPicker), findsOneWidget);
   });
 
+  testWidgets('a custom emoji on the message is open to a user who may not '
+      'choose others', (tester) async {
+    await open(
+      tester,
+      customAvailable: false,
+      onMessage: const [ReactionCount(custom, count: 1)],
+    );
+    expect(leaf(tester, custom).mark, CatalogLeafMark.none);
+    await tester.tapAt(
+      surface(tester).topLeft + const Offset(23, 50 + 72 + 66 + 30 + 18),
+    );
+    await tester.pumpAndSettle();
+    expect(denied, isEmpty);
+    expect((results.single! as ChatMessageMenuReactionResult).reaction, custom);
+  });
+
   testWidgets("the user's own is marked", (tester) async {
-    await open(tester, chosen: {_set[2]});
+    await open(
+      tester,
+      onMessage: [ReactionCount(_set[2], count: 1, chosenOrder: 0)],
+    );
     expect(leaf(tester, _set[2]).mark, CatalogLeafMark.chosen);
   });
 

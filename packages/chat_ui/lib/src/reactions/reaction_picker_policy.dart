@@ -19,7 +19,7 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
     this.search = true,
     this.chosen = const {},
     this.away = const {},
-    this.customAvailable = true,
+    this.resultOf,
   });
 
   /// What the reactions are drawn with.
@@ -44,8 +44,17 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
   /// on its way to the message.
   final Set<Reaction> away;
 
-  /// Whether the user may choose a custom emoji; one that may not is locked.
-  final bool customAvailable;
+  /// What choosing a reaction would do; one it denies is locked. Null locks
+  /// none.
+  final ReactionTapResult Function(Reaction reaction)? resultOf;
+
+  /// Why [reaction] may not be chosen; null when it may.
+  ReactionDenial? denialOf(Reaction reaction) => switch (resultOf?.call(
+    reaction,
+  )) {
+    ReactionTapResult$Denied(:final denial) => denial,
+    ReactionTapResult$Set() || ReactionTapResult$Unchanged() || null => null,
+  };
 
   @override
   PageCapabilities get capabilities => capabilitiesOf(search: search);
@@ -94,7 +103,7 @@ final class ReactionPickerPolicy extends CatalogPagePolicy {
     final reaction = Reaction.ofKey(item.key);
     final mark = switch (reaction) {
       _ when away.contains(reaction) => CatalogLeafMark.away,
-      Reaction$Custom() when !customAvailable => CatalogLeafMark.locked,
+      _ when denialOf(reaction) != null => CatalogLeafMark.locked,
       _ when chosen.contains(reaction) => CatalogLeafMark.chosen,
       _ => CatalogLeafMark.none,
     };

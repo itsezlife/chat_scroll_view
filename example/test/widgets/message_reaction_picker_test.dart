@@ -282,6 +282,33 @@ void main() {
       await tester.pump(const Duration(seconds: 10));
     });
 
+    testWidgets('a custom emoji already on the message is open to a user who '
+        'may not choose others', (tester) async {
+      final rig = await ReactionChatRig.open(
+        tester,
+        rights: const ReactionCapabilities(
+          customReactions: Capability.denied(
+            DenialReason.reaction(ReactionDenial.customUnavailable),
+          ),
+        ),
+        reactions: [_custom],
+      );
+      await rig.openMenu();
+      await rig.openPicker();
+      final viewport = find.byType(PanelCatalogViewport);
+      await tester.drag(viewport, const Offset(0, -2000));
+      await tester.pumpAndSettle();
+      expect(rig.sections.last.leaves.single.mark, CatalogLeafMark.none);
+      final grid = tester.getRect(viewport);
+      await tester.tapAt(grid.bottomLeft + const Offset(23, -8 - 18));
+      await tester.pumpAndSettle();
+      await rig.heard();
+      expect(rig.told(ReactionDenial.customUnavailable), findsNothing);
+      expect(find.byType(ReactionPicker), findsNothing);
+      expect(rig.server.reactionsOf(ReactionChatRig.chatId, 0)?.own, [_custom]);
+      await tester.pumpAndSettle();
+    });
+
     // The server has the last word: whatever it refuses comes back as the
     // chat's picture, told once.
     for (final (slug, denial) in const [

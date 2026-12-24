@@ -33,7 +33,10 @@ class ChatMessageMenuReactions extends StatefulWidget {
     this.expandBuilder,
     this.onExpand,
     super.key,
-  });
+  }) : assert(
+         onExpand == null || expandBuilder != null,
+         'a strip that expands needs its control',
+       );
 
   /// The reactions to show, in order. A custom emoji shows only through
   /// [reactionBuilder]: the package has no picture for one.
@@ -57,11 +60,12 @@ class ChatMessageMenuReactions extends StatefulWidget {
   /// The user's own of [reactions]: a phone marks them with a disc.
   final Set<Reaction> chosen;
 
-  /// Optional custom control. Null uses the package's.
+  /// Builds the control of a strip with [onExpand].
   final ChatMessageMenuExpandBuilder? expandBuilder;
 
   /// Opens the full picker, given where the strip and its slots are. Null for
-  /// a strip that does not expand: it scrolls to what does not fit.
+  /// a strip that does not expand: it scrolls to what does not fit. Needs an
+  /// [expandBuilder].
   final ValueChanged<ChatMessageMenuStripSlots>? onExpand;
 
   /// How far a strip is pulled to open the picker.
@@ -197,9 +201,7 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
       onExpand: _expand,
     );
     final Widget control = Builder(
-      builder: (context) =>
-          widget.expandBuilder?.call(context, slot) ??
-          _ExpandControl(slot: slot),
+      builder: (context) => widget.expandBuilder!(context, slot),
     );
     final shownNow = reactions.take(shown).toList();
     _slotKeys
@@ -213,7 +215,7 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
       child: Row(
         children: [
           for (var i = 0; i < shown; i++) slotOf(i),
-          if (layout.shownAtRest != null) const Spacer(),
+          if (layout.fillsMenu) const Spacer(),
           controlFrame?.call(control) ?? control,
         ],
       ),
@@ -321,41 +323,44 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
       separatorBuilder: (_, _) => SizedBox(width: layout.spacing),
       itemBuilder: (context, index) => slotOf(index, width),
     );
-    if (layout.shownAtRest case final shown?) {
-      return _FillsMenu(
+    return switch (layout) {
+      ChatMessageMenuStripLayout$Popup(:final shownAtRest) => _FillsMenu(
         size: Size(
           math.min(
-            layout.widthFor(math.min(reactions.length, shown)),
+            layout.widthFor(math.min(reactions.length, shownAtRest)),
             maxAvailable,
           ),
           layout.height,
         ),
         child: scrolled,
-      );
-    }
-    return SizedBox(
-      width: width,
-      height: layout.height,
-      child: contentWidth <= maxAvailable
-          ? Padding(
-              padding: layout.padding,
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                spacing: layout.spacing,
-                children: [
-                  for (var i = 0; i < reactions.length; i++) slotOf(i, width),
-                ],
-              ),
-            )
-          : scrolled,
-    );
+      ),
+      ChatMessageMenuStripLayout$Sheet() => SizedBox(
+        width: width,
+        height: layout.height,
+        child: contentWidth <= maxAvailable
+            ? Padding(
+                padding: layout.padding,
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  spacing: layout.spacing,
+                  children: [
+                    for (var i = 0; i < reactions.length; i++) slotOf(i, width),
+                  ],
+                ),
+              )
+            : scrolled,
+      ),
+    };
   }
 
   @override
   Widget build(BuildContext context) {
     final reactions = [
       for (final reaction in widget.reactions)
-        if (reaction is Reaction$Emoji || widget.reactionBuilder != null)
+        if (switch (reaction) {
+          Reaction$Emoji() => true,
+          Reaction$Custom() => widget.reactionBuilder != null,
+        })
           reaction,
     ];
     if (reactions.isEmpty) return const SizedBox.shrink();
@@ -370,7 +375,7 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
     final layout = expands ? widget.layout.expanding : widget.layout;
     // A phone's slot comes in by where it is in a strip of [width].
     Widget appearing(int index, double width, Widget child) {
-      if (layout.shownAtRest != null) return child;
+      if (!layout.hasSlotAppear) return child;
       final center =
           layout.padding.left +
           index * (layout.slot.width + layout.spacing) +
@@ -416,8 +421,8 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
     final Widget content;
     if (expands) {
       final room = math.max<double>(0, MediaQuery.widthOf(context) - 12);
-      content = switch (layout.shownAtRest) {
-        null => switch (layout.shownBesideControl(
+      content = switch (layout) {
+        ChatMessageMenuStripLayout$Sheet() => switch (layout.shownBesideControl(
           reactions.length,
           width: MediaQuery.widthOf(context),
         )) {
@@ -427,10 +432,10 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
             child: _pulled(reactions, shown, layout, slotOf, appearing),
           ),
         },
-        final atRest => _FillsMenu(
+        ChatMessageMenuStripLayout$Popup(:final shownAtRest) => _FillsMenu(
           size: Size(
             math.min(
-              layout.widthFor(math.min(reactions.length + 1, atRest)),
+              layout.widthFor(math.min(reactions.length + 1, shownAtRest)),
               room,
             ),
             layout.height,
@@ -482,34 +487,6 @@ class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions>
             ),
         clipBehavior: Clip.antiAlias,
         child: content,
-      ),
-    );
-  }
-}
-
-/// The package's control of a strip that expands.
-class _ExpandControl extends StatelessWidget {
-  const _ExpandControl({required this.slot});
-
-  final ChatMessageMenuExpandSlot slot;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = Theme.of(context).colorScheme;
-    final onDisc = slot.layout.shownAtRest == null;
-    return Semantics(
-      button: true,
-      child: InkWell(
-        onTap: slot.onExpand,
-        customBorder: const CircleBorder(),
-        child: slot.framed(
-          color: colors.onSurface.withValues(alpha: 0.3),
-          icon: Icon(
-            Icons.keyboard_arrow_down_rounded,
-            size: 24,
-            color: onDisc ? colors.surface : colors.onSurfaceVariant,
-          ),
-        ),
       ),
     );
   }

@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:chat_scroll_view/chat_scroll_view.dart'
     show
         ChatMessageMenuPicker,
-        ChatMessageMenuPickerLeave,
+        ChatMessageMenuPickerPhase,
         ChatMessageMenuPresentation;
 import 'package:chat_ui/src/reactions/reaction_flight.dart';
 import 'package:chat_ui/src/reactions/reaction_picker_layout.dart';
@@ -25,9 +25,8 @@ import 'package:panel_shell/panel_shell.dart';
 /// of the strip, and back as it closes into it. A press on a cell is the
 /// menu's result, with where the picture was, so the host's flight starts
 /// there; the picker fades with the menu, the cell left empty while its
-/// picture is on its way ([flight]). A press on a custom emoji the user may
-/// not choose ([customAvailable]) goes to [onUnavailable] and leaves the
-/// picker open.
+/// picture is on its way ([flight]). A press on a reaction [resultOf] denies
+/// goes to [onDenied] and leaves the picker open.
 ///
 /// It is the panels' catalogue page with a policy of its own
 /// ([ReactionPickerPolicy]), placed and timed by [ReactionPickerLayout] for
@@ -45,8 +44,8 @@ class ReactionPicker extends StatefulWidget {
     this.packs,
     this.search,
     this.chosen = const {},
-    this.customAvailable = true,
-    this.onUnavailable,
+    this.resultOf,
+    this.onDenied,
     this.flight,
     this.contextMenuBuilder,
     super.key,
@@ -78,12 +77,13 @@ class ReactionPicker extends StatefulWidget {
   /// The user's own reactions of the message.
   final Set<Reaction> chosen;
 
-  /// Whether the user may choose a custom emoji. A [flat] list's own are the
-  /// chat's to allow, and never locked.
-  final bool customAvailable;
+  /// What choosing a reaction on the message would do now: the host's
+  /// [ReactionTap], the same that decides a press on a chip. A cell it denies
+  /// is locked. Null denies nothing.
+  final ReactionTapResult Function(Reaction reaction)? resultOf;
 
-  /// Called for a press on a custom emoji the user may not choose.
-  final ValueChanged<Reaction>? onUnavailable;
+  /// Called for a press on a reaction [resultOf] denies, with why.
+  final ValueChanged<ReactionDenial>? onDenied;
 
   /// The chat's flight.
   final ReactionFlight? flight;
@@ -100,8 +100,6 @@ class ReactionPicker extends StatefulWidget {
 
 class _ReactionPickerState extends State<ReactionPicker>
     with TickerProviderStateMixin {
-  static const String _pageId = 'reactions';
-
   late final ReactionPickerLayout _layout = ReactionPickerLayout.of(
     widget.session.presentation,
   );
@@ -116,21 +114,12 @@ class _ReactionPickerState extends State<ReactionPicker>
     ),
     _ => null,
   };
-  late final PanelShellController _shell = PanelShellController(
-    pages: [
-      PanelPage(
-        id: _pageId,
-        tab: const PanelTab(icon: ChromeIconId.search, labelKey: _pageId),
-        // The page is built below, not by a shell.
-        builder: (_, _) => const SizedBox.shrink(),
-        capabilities: ReactionPickerPolicy.capabilitiesOf(
-          search: _search != null,
-        ),
-      ),
-    ],
-  )..updatePresence(visible: true, opening: false);
-  late final PanelPageHost _host = _shell.hostFor(_pageId);
+  late final StandalonePanelPage _page = StandalonePanelPage(
+    id: 'reactions',
+    capabilities: ReactionPickerPolicy.capabilitiesOf(search: _search != null),
+  );
   late final StreamSubscription<PanelEvent> _$events;
+  late final VoidCallback _$back;
 
   // 0 in the strip, 1 open.
   late final AnimationController _open = AnimationController(vsync: this);
@@ -156,10 +145,9 @@ class _ReactionPickerState extends State<ReactionPicker>
   @override
   void initState() {
     super.initState();
-    _$events = _shell.events.listen(_onEvent);
-    widget.session
-      ..onBack = _shell.handleBack
-      ..addListener(_onLeave);
+    _$events = _page.events.listen(_onEvent);
+    _$back = widget.session.answerBack(_page.handleBack);
+    widget.session.addListener(_onPhase);
     widget.flight?.addListener(_onFlight);
     _open.addListener(_onProgress);
   }
@@ -186,12 +174,13 @@ class _ReactionPickerState extends State<ReactionPicker>
   @override
   void dispose() {
     widget.flight?.removeListener(_onFlight);
-    widget.session.removeListener(_onLeave);
+    widget.session.removeListener(_onPhase);
+    _$back();
     _$guard?.cancel();
     unawaited(_$events.cancel());
     _open.dispose();
     _shown.dispose();
-    _shell.dispose();
+    _page.dispose();
     _search?.dispose();
     _collections.dispose();
     super.dispose();
@@ -238,27 +227,29 @@ class _ReactionPickerState extends State<ReactionPicker>
       duration: _layout.open,
       curve: _layout.openCurve,
     );
-    if (!done || widget.session.leave != null) return;
+    if (!done || !widget.session.phase.isStaying) return;
     widget.session.entered();
     setState(() => _moving = false);
   }
 
-  void _onLeave() {
-    switch (widget.session.leave) {
-      case null:
-        return;
-      case ChatMessageMenuPickerLeave.toStrip:
+  void _onPhase() {
+    switch (widget.session.phase) {
+      case ChatMessageMenuPickerPhase.toStrip:
         unawaited(_leaveToStrip());
-      case ChatMessageMenuPickerLeave.withMenu:
+      case ChatMessageMenuPickerPhase.withMenu:
         unawaited(_leaveWithMenu());
+      case ChatMessageMenuPickerPhase.entering:
+      case ChatMessageMenuPickerPhase.open:
+      case ChatMessageMenuPickerPhase.hidden:
+        break;
     }
   }
 
   Future<void> _leaveToStrip() async {
-    _shell.closeSearch();
+    _page.closeSearch();
     // The pictures go back from the first rows.
-    _shell.controllers
-        .obtain(_pageId, CatalogPageController.new)
+    _page.host.controllers
+        .obtain(_page.host.pageId, CatalogPageController.new)
         .catalog
         .jumpTo(0);
     setState(() => _moving = true);
@@ -268,13 +259,13 @@ class _ReactionPickerState extends State<ReactionPicker>
       duration: ReactionPickerLayout.close,
       curve: Curves.ease,
     );
-    if (done && widget.session.leave == ChatMessageMenuPickerLeave.toStrip) {
+    if (done && widget.session.phase == ChatMessageMenuPickerPhase.toStrip) {
       widget.session.hidden();
     }
   }
 
   Future<void> _leaveWithMenu() async {
-    _shell.releaseSearchFocus();
+    _page.releaseSearchFocus();
     if (_still) {
       _shown.value = 0;
     } else {
@@ -303,15 +294,13 @@ class _ReactionPickerState extends State<ReactionPicker>
     }
   }
 
-  bool get _customAvailable => widget.customAvailable || widget.flat;
-
   void _onPick(Reaction reaction, PickSource source, Rect? cell) {
     final session = widget.session;
-    if (!session.isEntered || session.leave != null) return;
+    if (session.phase != ChatMessageMenuPickerPhase.open) return;
     if (_$guard?.isActive ?? false) return;
     _$guard = Timer(ReactionPicker.guardWindow, () {});
-    if (reaction case Reaction$Custom() when !_customAvailable) {
-      widget.onUnavailable?.call(reaction);
+    if (_policy?.denialOf(reaction) case final denial?) {
+      widget.onDenied?.call(denial);
       return;
     }
     _flown = reaction;
@@ -347,7 +336,7 @@ class _ReactionPickerState extends State<ReactionPicker>
       search: _search != null,
       chosen: widget.chosen,
       away: away,
-      customAvailable: _customAvailable,
+      resultOf: widget.resultOf,
     );
   }
 
@@ -372,11 +361,10 @@ class _ReactionPickerState extends State<ReactionPicker>
       },
       child: PanelBackgroundScope(
         color: const Color(0x00000000),
-        child: PanelSearchFieldScope(
-          controller: _shell,
+        child: _page.fieldScope(
           contextMenuBuilder: widget.contextMenuBuilder,
           child: CatalogPage(
-            host: _host,
+            host: _page.host,
             source: _collections,
             searchSource: _search,
             assets: widget.assets,

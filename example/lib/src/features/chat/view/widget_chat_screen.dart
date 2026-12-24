@@ -145,7 +145,6 @@ import 'package:content_model/content_model.dart'
         PackInstallState,
         PackLookup$Found,
         PastedMedia,
-        ReactionDenial,
         ReactionTrigger,
         SemanticKind;
 import 'package:control/control.dart';
@@ -360,6 +359,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       host: ChatUnreadReactionsHost(
         chatId: ChatId(widget.chatId),
         actions: () => widget.dependencies.outbox.actions,
+        follow: (told) => sync.followReactionsOf(widget.chatId, told),
         clipOf: _visibleBand,
         moving: () =>
             _controller.isAnimating || !(_arrival?.isCompleted ?? true),
@@ -1521,10 +1521,8 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
           assets: widget.dependencies.assets,
           packs: widget.dependencies.emojiPacks,
           search: widget.dependencies.reactionSearch,
-          customAvailable: () =>
-              _rights.value.reactions.customReactions.isAllowed,
-          onUnavailable: () =>
-              outboxChat.reactions.deny(ReactionDenial.customUnavailable),
+          resultOf: outboxChat.reactions.resultOfPick,
+          onDenied: outboxChat.reactions.deny,
         ),
         reactors: MessageMenuReactors(
           of: (id) => outboxChat.reactions.reactorsAt(id, kind: _modelKind),

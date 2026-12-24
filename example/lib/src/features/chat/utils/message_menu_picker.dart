@@ -5,8 +5,8 @@ import 'package:content_assets/content_assets.dart' show ContentAssetScope;
 import 'package:content_model/content_model.dart';
 
 /// What the message menu's full reaction picker takes from the app: its
-/// content, its packs of custom emoji and its search, and what the chat's
-/// rights say of a custom emoji.
+/// content, its packs of custom emoji and its search, and what a choice in it
+/// does.
 final class MessageMenuPicker {
   /// The picker of a chat.
   const MessageMenuPicker({
@@ -14,8 +14,8 @@ final class MessageMenuPicker {
     required this.assets,
     required this.packs,
     required this.search,
-    required this.customAvailable,
-    required this.onUnavailable,
+    required this.resultOf,
+    required this.onDenied,
   });
 
   /// What the reactions are drawn with.
@@ -30,15 +30,16 @@ final class MessageMenuPicker {
   /// The picker's own search of emoji.
   final SearchSource search;
 
-  /// Whether the user may choose a custom emoji now.
-  final bool Function() customAvailable;
+  /// What choosing a reaction on the message at row `id` would do now.
+  final ReactionTapResult Function(int id, Reaction reaction) resultOf;
 
-  /// Called for a press on one the user may not choose.
-  final void Function() onUnavailable;
+  /// Called for a press on a reaction the user may not choose, with why.
+  final void Function(ReactionDenial denial) onDenied;
 
-  /// The picker over a message whose strip is [strip], [chosen] of it the
-  /// user's own; null for a strip that does not expand.
+  /// The picker over the message at row [id], whose strip is [strip],
+  /// [chosen] of it the user's own; null for a strip that does not expand.
   ChatMessageMenuPickerBuilder? builderOf(
+    int id,
     ReactionStrip strip, {
     required Set<Reaction> chosen,
     required ReactionFlight? flight,
@@ -52,8 +53,8 @@ final class MessageMenuPicker {
           packs: packs,
           search: search,
           chosen: chosen,
-          customAvailable: customAvailable(),
-          onUnavailable: (_) => onUnavailable(),
+          resultOf: (reaction) => resultOf(id, reaction),
+          onDenied: onDenied,
           flight: flight,
         )
       : null;
