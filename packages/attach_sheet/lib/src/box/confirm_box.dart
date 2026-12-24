@@ -33,12 +33,18 @@ abstract final class ConfirmBox {
   /// A raised keyboard goes down as it opens, and nothing gives it back
   /// when it closes ([SurfaceKeyboard.closeForOpen]): the host refocuses
   /// its field on purpose if it wants typing to go on.
+  ///
+  /// Nothing opens over an empty selection (each file was refused): it is
+  /// cancelled at once, as when the last item is removed from the box.
   static Future<AttachOutcome> show(
     BuildContext context, {
     required ConfirmBoxController controller,
     GroupPreviewBuilder? groupPreview,
     ItemThumbnailBuilder? thumbnail,
   }) async {
+    if (controller.selection.isEmpty) {
+      return AttachOutcome.cancelled(controller.panel.caption.richText);
+    }
     final style = controller.style;
     final speed = ChromeMotionScope.of(context).speed;
     SurfaceKeyboard.closeForOpen();

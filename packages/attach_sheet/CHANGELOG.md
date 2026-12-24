@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (the confirm box)
+
+- `ConfirmBox.show` opens nothing when every file was refused. Before, an
+  empty box came up with a send button.
+
 ### Fixed (the wide-screen card)
 
 - The card shows the page's header and, at its bottom edge, the tab bar, the
