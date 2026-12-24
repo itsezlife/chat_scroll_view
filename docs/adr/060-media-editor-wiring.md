@@ -111,3 +111,29 @@ original.
 the app (a browser), it makes no editor and keeps no draft: the browser host
 prepares nothing for a send either, and a source picked there is gone after a
 reload.
+
+## Amendment: what the editor makes for the app itself (2026-12-24)
+
+Decision 7 left the pictures that no message carries to the example: a profile
+picture, a wallpaper and a sticker, each a file of the edits' folder.
+
+- **One record names them** (`KeptEdits`, one key-value record over a
+  documented codec), and `AttachEditFiles.sent` answers its files beside those
+  of the messages. A record that cannot be read fails that answer, so no file
+  of it is deleted. A picture is stored before it is shown; one let go of keeps
+  its file until the next start's sweep, since something may still draw it.
+- **The picture alone is kept**, not its recipe or its source: it is not
+  opened again. The other files of the edit go when the editor closes.
+- **The wallpaper** is `chat_wallpaper`'s own picture kind
+  ([ADR 040](040-chat-wallpaper.md)): its id is the file's name, its colour the
+  picture's average, measured once.
+- **A sticker** is a document key that names its file, described and fetched
+  like a pack's, so the chat, the recents and the previews take it as any
+  other. It is on this device only, so it is offered only in chats that are
+  too.
+- **Entries**: the first two in the settings, the sticker from the stickers
+  page's bottom bar, as a `PageAction` the host adds to the page's
+  capabilities.
+- **The cutout by hand is everywhere.** The host turns the tool on where the
+  platform's table has it off, so a system that finds no objects still makes a
+  sticker.
