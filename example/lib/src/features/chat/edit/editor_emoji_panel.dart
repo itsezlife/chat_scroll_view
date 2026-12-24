@@ -5,16 +5,14 @@ import 'package:chat_scroll_view_example/src/common/ime_sample_feed.dart';
 import 'package:chat_scroll_view_example/src/common/soft_keyboard_port.dart';
 import 'package:chat_scroll_view_example/src/common/widgets/listen_value_builder.dart';
 import 'package:chat_scroll_view_example/src/feature/initialization/dependencies.dart';
-import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_pack.dart';
 import 'package:chat_scroll_view_example/src/features/chat/edit/editor_sheet_preferences.dart';
+import 'package:chat_scroll_view_example/src/features/chat/edit/editor_text_emoji.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/emoji_panel_page.dart';
 import 'package:chrome_foundation/chrome_foundation.dart' show ChromeTextRoot;
-import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart' show HapticFeedback;
 import 'package:flutter/widgets.dart';
 import 'package:glyph_atlas/glyph_atlas.dart';
-import 'package:mpx_core/mpx_core.dart' show HostContentKey;
 import 'package:mpx_editor/mpx_editor.dart';
 import 'package:panel_presentation/panel_presentation.dart';
 import 'package:panel_shell/panel_shell.dart';
@@ -24,7 +22,7 @@ import 'package:panel_shell/panel_shell.dart';
 ///
 /// An emoji of the chat goes into the text by its content key and moves there;
 /// any other is typed as it is. The panel's parts are made as it first opens.
-final class EditorEmojiPanel implements EditTextPanel {
+final class EditorEmojiPanel implements EditorTextEmoji {
   /// The panel over [dependencies]; [keyboard] is the platform's soft
   /// keyboard.
   EditorEmojiPanel(
@@ -91,25 +89,8 @@ final class EditorEmojiPanel implements EditTextPanel {
   void _onEvent(PanelEvent event) {
     final text = _text;
     if (_isDisposed || text == null) return;
-    switch (event) {
-      case ContentPicked(:final key, :final recentsKind, :final source):
-        switch (key) {
-          case ContentKey$Unicode(:final sequence):
-            text.insert(sequence);
-          case _:
-            final sequence = AnimatedEmojiPack.of(key)?.sequence;
-            if (sequence == null) return;
-            text.insert(sequence, picture: HostContentKey(key.encoded));
-        }
-        unawaited(HapticFeedback.selectionClick());
-        unawaited(
-          dependencies.recents.record(key, kind: recentsKind, source: source),
-        );
-      case BackspaceRequested():
-        unawaited(HapticFeedback.selectionClick());
-        text.deleteBack();
-      default:
-        break;
+    if (EditorTextEmoji.type(event, text, recents: dependencies.recents)) {
+      unawaited(HapticFeedback.selectionClick());
     }
   }
 
@@ -124,7 +105,7 @@ final class EditorEmojiPanel implements EditTextPanel {
   @override
   Widget build(BuildContext context) => _PanelPlace(panel: this);
 
-  /// Lets it go, after the editor.
+  @override
   void dispose() {
     if (_isDisposed) return;
     _isDisposed = true;
