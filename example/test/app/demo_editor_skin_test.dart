@@ -8,6 +8,8 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:chat_scroll_view_example/src/app/demo_editor_skin.dart';
+import 'package:chrome_foundation/chrome_foundation.dart' show ChromeInk;
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx_core/mpx_core.dart';
 import 'package:mpx_editor/mpx_editor.dart';
@@ -86,6 +88,43 @@ void main() {
       sourceBytes: 2411724,
     );
     expect(look.labels.describeVideo(output), '1280x720, 0:08, ~2,3 МБ');
+  });
+
+  testWidgets("the editor's buttons press as the chat's do", (tester) async {
+    var taps = 0;
+    var holds = 0;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: EditorPressScope(
+          tokens: look.press,
+          child: Row(
+            children: [
+              EditorPress(
+                label: 'Знак',
+                onPressed: () => taps++,
+                onHeld: () => holds++,
+                child: const SizedBox.square(dimension: 48),
+              ),
+              EditorButton(
+                label: 'Отмена',
+                tokens: look.tokens,
+                onPressed: () => taps++,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    expect(find.byType(InkResponse), findsNothing);
+    final inks = tester.widgetList<ChromeInk>(find.byType(ChromeInk)).toList();
+    expect([for (final ink in inks) ink.circleRadius], [24.0, null]);
+    expect(inks.last.borderRadius, BorderRadius.circular(6));
+    await tester.tap(find.byType(ChromeInk).first);
+    await tester.tap(find.text('Отмена'));
+    expect((taps, holds), (2, 0));
+    await tester.longPress(find.byType(ChromeInk).first);
+    await tester.pumpAndSettle();
+    expect((taps, holds), (2, 1));
   });
 
   test("each platform's own form, in the app's words", () {

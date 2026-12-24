@@ -1,12 +1,14 @@
 import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
-import 'package:chrome_foundation/chrome_foundation.dart' show ChromeAlert;
-import 'package:flutter/widgets.dart' show BuildContext;
+import 'package:chrome_foundation/chrome_foundation.dart'
+    show ChromeAlert, ChromeInk, ChromeInkKind;
+import 'package:flutter/foundation.dart' show defaultTargetPlatform;
+import 'package:flutter/widgets.dart';
 import 'package:mpx_core/mpx_core.dart'
     show MediaDimensions, TypefaceKey, VideoOutput;
 import 'package:mpx_editor/mpx_editor.dart';
 
 /// The media editor in the app's words: its own look, with every label in
-/// the language of the app's chrome strings.
+/// the language of the app's chrome strings, and the app's press feedback.
 abstract final class DemoEditorSkin {
   /// The editor's skin on the platform of [context].
   static EditorSkin of(BuildContext context) =>
@@ -18,8 +20,30 @@ abstract final class DemoEditorSkin {
     return preset.copyWith(
       labels: _labels,
       colours: _colours,
+      press: preset.press.copyWith(builder: () => _pressed),
       draw: preset.draw.copyWith(labels: _draw),
     );
+  }
+
+  // Every button, menu and sheet of the editor presses as the chat's do.
+  static Widget _pressed(BuildContext context, EditorPressFeedback press) {
+    final kind = ChromeInkKind.forPlatform(defaultTargetPlatform);
+    final ink = ChromeInk(
+      kind: kind,
+      onTap: press.onPressed,
+      color: switch (kind) {
+        ChromeInkKind.highlight => press.tokens.pressFill,
+        ChromeInkKind.ripple || ChromeInkKind.pointer => press.splash,
+      },
+      hoverColor: press.tokens.hoverFill,
+      circleRadius: press.radius,
+      borderRadius: BorderRadius.circular(press.corners),
+      child: press.child,
+    );
+    return switch (press.onHeld) {
+      final onHeld? => GestureDetector(onLongPress: onHeld, child: ink),
+      null => ink,
+    };
   }
 
   /// Asks before changes are dropped, in the app's own alert over the editor
