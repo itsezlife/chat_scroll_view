@@ -35,7 +35,7 @@ final class Entity {
   /// one), `name` (username), `tag` (hashtag) or `listKind` (`bullet` or
   /// `ordered`) with `depth` (list item). Styles use their enum name as
   /// `kind`; the other kinds use `link`, `mention`, `inlineContent`,
-  /// `codeBlock`, `username`, `hashtag` and `list`.
+  /// `codeBlock`, `username`, `hashtag`, `list`, `heading` (with its `level`) and `rawBlock`.
   Map<String, Object?> toJson() => {
     'offset': offset,
     'length': length,
@@ -58,6 +58,8 @@ final class Entity {
         'listKind': listKind.name,
         'depth': depth,
       },
+      EntityKind$Heading(:final level) => {'kind': _heading, 'level': level},
+      EntityKind$RawBlock() => {'kind': _rawBlock},
     },
   };
 
@@ -91,6 +93,8 @@ final class Entity {
   static const String _username = 'username';
   static const String _hashtag = 'hashtag';
   static const String _list = 'list';
+  static const String _heading = 'heading';
+  static const String _rawBlock = 'rawBlock';
 
   static EntityKind? _kindFromJson(Map<Object?, Object?> json) {
     final name = switch (json['kind']) {
@@ -139,6 +143,18 @@ final class Entity {
             other,
           ),
         };
+      case _heading:
+        return switch (json['level']) {
+          final int level
+              when level >= 1 && level <= EntityKind$Heading.maxLevel =>
+            EntityKind.heading(level: level),
+          final other => throw FormatException(
+            'A heading is level 1 to ${EntityKind$Heading.maxLevel}.',
+            other,
+          ),
+        };
+      case _rawBlock:
+        return const EntityKind.rawBlock();
     }
     for (final style in EntityStyle.values) {
       if (style.name == name) return EntityKind.style(style);

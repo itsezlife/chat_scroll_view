@@ -108,6 +108,8 @@ abstract final class ChromeStringsSnapshot {
       'formatting.clearFormattingAction': formatting.clearFormattingAction,
       'formatting.moreAction': formatting.moreAction,
       'formatting.backAction': formatting.backAction,
+      'formatting.headingAction[2]': formatting.headingAction(2),
+      'formatting.horizontalRuleAction': formatting.horizontalRuleAction,
       'formatting.bulletListItem': formatting.bulletListItem,
       'formatting.numberedListItem[3]': formatting.numberedListItem(3),
       'editMenu.undoAction': edit.undoAction,

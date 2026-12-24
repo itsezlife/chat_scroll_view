@@ -141,12 +141,13 @@ abstract final class EntityDetection {
   static bool _blocks(EntityKind kind) => switch (kind) {
     EntityKind$Style(:final style) => style == EntityStyle.code,
     EntityKind$CodeBlock() ||
+    EntityKind$RawBlock() ||
     EntityKind$Link() ||
     EntityKind$Mention() ||
     EntityKind$Username() ||
     EntityKind$Hashtag() ||
     EntityKind$InlineContent() => true,
-    EntityKind$List() => false,
+    EntityKind$List() || EntityKind$Heading() => false,
   };
 
   /// The [candidates] (sorted by start) that touch none of the [blocked]
@@ -212,6 +213,8 @@ abstract final class EntityDetection {
           EntityKind$Mention() ||
           EntityKind$InlineContent() ||
           EntityKind$CodeBlock() ||
+          EntityKind$RawBlock() ||
+          EntityKind$Heading() ||
           EntityKind$List():
         return false;
     }
