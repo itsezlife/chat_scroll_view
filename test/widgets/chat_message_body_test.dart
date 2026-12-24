@@ -3,6 +3,29 @@ import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+/// A block of a fixed size whose line ends at [end].
+class _Block extends SingleChildRenderObjectWidget {
+  const _Block({required this.end, required super.child});
+
+  final double end;
+
+  @override
+  RenderObject createRenderObject(BuildContext context) => _RenderBlock(end);
+}
+
+class _RenderBlock extends RenderConstrainedBox implements ChatMessageLastLine {
+  _RenderBlock(this.lastLineEnd)
+    : super(
+        additionalConstraints: const BoxConstraints.tightFor(
+          width: 80,
+          height: 30,
+        ),
+      );
+
+  @override
+  final double lastLineEnd;
+}
+
 void main() {
   const maxWidth = 280.0;
   const spacing = 4.0;
@@ -30,6 +53,25 @@ void main() {
   }
 
   group('ChatMessageBody', () {
+    testWidgets('meta packs after the end the last block says, though the '
+        'text in it is laid out later', (tester) async {
+      const metaKey = ValueKey('meta');
+      Widget body(String text) => harness(
+        body: ChatMessageBody(
+          spacing: spacing,
+          content: _Block(end: 60, child: Text(text, style: textStyle)),
+          // Its size changes with the text, so the body is laid out again.
+          meta: SizedBox(key: metaKey, width: 40.0 + text.length, height: 12),
+        ),
+      );
+      await tester.pumpWidget(body('a'));
+      await tester.pumpWidget(body('ab'));
+
+      expect(tester.takeException(), isNull);
+      expect(sizeOf(tester, find.byType(ChatMessageBody)).width, 106);
+      expect(offsetOf(tester, metaKey).dx, 64);
+    });
+
     testWidgets('short single line packs meta inline and shrink-wraps width', (
       tester,
     ) async {

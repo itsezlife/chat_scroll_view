@@ -185,15 +185,7 @@ class GeneratedChatDataSource extends ChatDataSource
   /// media and payload.
   void editMessage(UserChatMessage message, String newContent) {
     updateMessage(
-      UserChatMessage(
-        id: message.id,
-        sender: message.sender,
-        createdAt: message.createdAt,
-        updatedAt: DateTime.now(),
-        content: newContent,
-        media: message.media,
-        payload: message.payload,
-      ),
+      message.copyWith(updatedAt: DateTime.now(), content: newContent),
       reason: 'demo-edit',
     );
   }

@@ -1,11 +1,14 @@
 import 'dart:io';
 
+import 'package:chat_capabilities/chat_capabilities.dart';
 import 'package:chat_outbox/chat_outbox.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_chat_state_writer.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_transport.dart';
+import 'package:content_model/content_model.dart';
 import 'package:flutter/widgets.dart' show AppLifecycleState;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:mpx/mpx.dart';
@@ -51,13 +54,15 @@ void main() {
     directory.deleteSync(recursive: true);
   });
 
-  Future<DemoOutboxChat> bind() async {
+  Future<DemoOutboxChat> bind({
+    void Function(DenialReason reason)? onDenied,
+  }) async {
     final source = BackendChatDataSource.forTest(
       invoke: server.invoke,
       transport: server,
     )..seedBoundaries(newestKnownId: newest, reachedNewest: true);
     final bound = demo.chat(chat);
-    await bound.attach(source);
+    await bound.attach(source, onDenied: (_, reason) => onDenied?.call(reason));
     return bound;
   }
 
@@ -174,7 +179,69 @@ void main() {
     expect(server.readMarks, [4]);
     await until(() => bound.pendingReadMark == null, 'the read mark settled');
   });
+
+  group('reactions', () {
+    const heart = Reaction.emoji('❤️');
+    const thumb = Reaction.emoji('👍');
+
+    test('a burst reaches the backend as the last set, under the message id, '
+        'and stays on the message', () async {
+      await open(online: false);
+      demo.chatStateWriter = BackendChatStateWriter(server);
+      final bound = await bind();
+      bound.source!.upsertMessages([_row(3)]);
+      server.reachable = false;
+
+      bound.reactions
+        ..react(3, heart, ReactionTrigger.pick)
+        ..react(3, thumb, ReactionTrigger.pick);
+      bound.flushActions();
+      await until(() => server.calls > 0, 'the first attempt');
+      expect(bound.reactions.effectiveAt(3).own, [thumb]);
+
+      server.reachable = true;
+      transfers.connectivityChanged(online: true);
+      await until(() => server.reactionSets.isNotEmpty, 'the reactions');
+      expect(server.reactionSets.single, {
+        'p_chat_id': 1,
+        'p_reactions': [thumb.key.encoded],
+        'p_message_id': 3,
+      });
+      await until(
+        () =>
+            (bound.source!.getMessage(3)! as UserChatMessage).reactions != null,
+        'the answer',
+      );
+      expect(bound.reactions.effectiveAt(3).own, [thumb]);
+    });
+
+    test("the backend's refusal takes the reaction off and says why", () async {
+      await open(online: true);
+      demo.chatStateWriter = BackendChatStateWriter(server);
+      final denied = <DenialReason>[];
+      final bound = await bind(onDenied: denied.add);
+      bound.source!.upsertMessages([_row(3)]);
+      server.refuseNext = 'reaction_not_in_list';
+
+      bound.reactions.react(3, heart, ReactionTrigger.pick);
+      expect(bound.reactions.effectiveAt(3).own, [heart]);
+      bound.flushActions();
+      await until(() => denied.isNotEmpty, 'the refusal');
+      expect(denied, [
+        const DenialReason.reaction(ReactionDenial.notInChatList),
+      ]);
+      expect(bound.reactions.effectiveAt(3), MessageReactions.none);
+    });
+  });
 }
+
+UserChatMessage _row(int id) => UserChatMessage(
+  id: id,
+  sender: 'ada',
+  createdAt: DateTime.utc(2026),
+  updatedAt: DateTime.utc(2026),
+  content: 'message $id',
+);
 
 /// The `send_message` function: it stores each message once per client
 /// message id and is out of reach while [reachable] is false. The read
@@ -193,6 +260,9 @@ final class _Backend implements BackendTransport {
 
   /// Each read mark read_history stored, in order.
   final List<int> readMarks = [];
+
+  /// Each set of reactions taken, in order.
+  final List<Map<String, Object?>> reactionSets = [];
 
   /// The stored bodies, by client message id, in the order stored.
   final Map<String, String> stored = {};
@@ -260,6 +330,14 @@ final class _Backend implements BackendTransport {
   Future<Object?> rpc(String function, Map<String, Object?> params) async {
     calls++;
     if (!reachable) throw const BackendUnreachable('no route');
+    if (function == 'set_message_reactions') {
+      if (refuseNext case final slug?) {
+        refuseNext = null;
+        throw BackendRefused(slug, slug);
+      }
+      reactionSets.add(params);
+      return const <String, Object?>{'reactions': null};
+    }
     expect(function, 'read_history');
     readMarks.add(params['p_max_id']! as int);
     return const <String, Object?>{};

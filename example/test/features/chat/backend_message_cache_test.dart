@@ -90,6 +90,36 @@ void main() {
       );
     });
 
+    test("a span read from the server keeps its messages' reactions, in the "
+        'chat and in the cache', () async {
+      const heart = Reaction.emoji('❤️');
+      server.react(70, {
+        'counts': [
+          {'reaction': heart.key.encoded, 'count': 2, 'chosen_order': 0},
+        ],
+        'recent': <Object?>[],
+        'can_see_list': true,
+      });
+      final online = await open();
+      Map<Reaction, int> countsOf(MessageReactions? reactions) => {
+        for (final ReactionCount(:reaction, :count)
+            in reactions?.counts ?? const [])
+          reaction: count,
+      };
+
+      final read = await online.fetchRange(fromId: 64, toId: 127);
+      expect(countsOf((read.last as UserChatMessage).reactions), {heart: 2});
+      expect((read.first as UserChatMessage).reactions, isNull);
+      await settle();
+      online.dispose();
+
+      server.offline = true;
+      final offline = await open();
+      addTearDown(offline.dispose);
+      final cached = await offline.fetchRange(fromId: 64, toId: 127);
+      expect(countsOf((cached.last as UserChatMessage).reactions), {heart: 2});
+    });
+
     test('a server that answers within the open\'s deadline opens the chat '
         'as before, with nothing cached too', () async {
       final fresh = await open();
@@ -374,6 +404,32 @@ void main() {
   group('ChatMessageCacheCodec', () {
     const codec = ChatMessageCacheCodec();
     final time = DateTime.utc(2026, 3, 4, 5, 6, 7, 8, 9);
+
+    test("keeps the message's reactions, the user's among them", () {
+      const heart = Reaction.emoji('❤️');
+      final reactions = MessageReactions(const [
+        ReactionCount(heart, count: 2, chosenOrder: 0),
+        ReactionCount(Reaction.emoji('👍'), count: 1),
+      ]);
+      final message = UserChatMessage(
+        id: 4,
+        sender: 'ada',
+        createdAt: time,
+        updatedAt: time,
+        content: 'hi',
+        reactions: reactions,
+      );
+
+      final row = codec.encode(message);
+      expect(row.reactions, reactions);
+      expect((codec.decode(row) as UserChatMessage).reactions, reactions);
+      expect(
+        (codec.decode(codec.encode(message.withReactions(null)))
+                as UserChatMessage)
+            .reactions,
+        isNull,
+      );
+    });
 
     test('round-trips a user message with its payload and protection', () {
       final message = UserChatMessage(

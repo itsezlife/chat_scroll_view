@@ -38,6 +38,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/demo_documents.d
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_media_messages.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/http_open_graph_resolver.dart';
 import 'package:chat_scroll_view_example/src/features/chat/debug/chat_debug_sheet.dart';
+import 'package:chat_scroll_view_example/src/features/chat/debug/reaction_debug_sheet.dart';
 import 'package:chat_scroll_view_example/src/features/chat/files/chat_file_actions.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_attach.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_confirm_box.dart';
@@ -45,6 +46,7 @@ import 'package:chat_scroll_view_example/src/features/chat/input/chat_input_set.
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_outgoing_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/chat_pack_sheets.dart';
 import 'package:chat_scroll_view_example/src/features/chat/input/media_panel_pages.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_delivery.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_server_script_sheet.dart';
@@ -55,6 +57,7 @@ import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_entrie
 import 'package:chat_scroll_view_example/src/features/chat/save/chat_save_feedback.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_debug_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/save/save_progress_dialog.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/demo_reaction_peers.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_back_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_bulletins.dart';
@@ -133,6 +136,7 @@ import 'package:content_model/content_model.dart'
         PackInstallState,
         PackLookup$Found,
         PastedMedia,
+        ReactionTrigger,
         SemanticKind;
 import 'package:control/control.dart';
 import 'package:flutter/foundation.dart';
@@ -703,6 +707,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             widget.dependencies.sentDocuments.document(id),
         documentStyle: _documentStyle,
         media: _media,
+        kind: _modelKind,
       );
     }
     // The chat's stickers and GIFs composite as texture layers: the pool is
@@ -1261,6 +1266,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     _http.close();
     _trace?.dispose();
     _presenceFeed?.dispose();
+    _$reactionPeers?.dispose();
     _inputSet?.dispose();
     _outboxChat?.detach();
     _disposeOwnSource();
@@ -1392,7 +1398,12 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         clipboard: widget.dependencies.clipboard,
         selection: _selection,
         canEdit: _canEdit,
+        reactionsOf: (id) => outboxChat.reactions
+            .stripAt(id, setOrder: _bodies.reactionSet.order)
+            .reactions,
         actions: MessageMenuActions(
+          onReact: (id, reaction, _) =>
+              outboxChat.reactions.react(id, reaction, ReactionTrigger.pick),
           onDelete: (messageId) => _handleDeleteSelected([messageId]),
           onDeleteSelected: _handleDeleteSelected,
           onEdit: _beginEdit,
@@ -1839,16 +1850,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
         return;
       }
       ds!.updateMessage(
-        UserChatMessage.preParsed(
-          id: message.id,
-          sender: message.sender,
-          createdAt: message.createdAt,
-          updatedAt: DateTime.now(),
-          body: message.body,
-          isProtected: message.isProtected,
-          media: rest,
-          payload: message.payload,
-        ),
+        message.copyWith(updatedAt: DateTime.now(), media: rest),
       );
     }
   }
@@ -1860,21 +1862,9 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
       return;
     }
     final ds = _dataSource;
-    final message = ds?.getMessage(messageId);
-    if (message != null) {
-      ds?.updateMessage(
-        UserChatMessage(
-          id: message.id,
-          sender: message.sender,
-          createdAt: message.createdAt,
-          updatedAt: DateTime.now(),
-          content: text,
-          media: message.media,
-          payload: switch (message) {
-            UserChatMessage(:final payload) => payload,
-            _ => const {},
-          },
-        ),
+    if (ds?.getMessage(messageId) case final UserChatMessage message?) {
+      ds!.updateMessage(
+        message.copyWith(updatedAt: DateTime.now(), content: text),
       );
     }
   }
@@ -2723,21 +2713,54 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     ChatKind.channel => '${widget.chatId.length * 113 + 9} subscribers',
   };
 
+  DemoReactionPeers? _$reactionPeers;
+
+  /// The demo peers' reactions in this chat, made on first use; null
+  /// without the demo's update log.
+  DemoReactionPeers? _reactionPeers() =>
+      switch (widget.dependencies.accountSync?.log) {
+        final log? => _$reactionPeers ??= DemoReactionPeers(
+          log: log,
+          chatId: widget.chatId,
+          recent: _recentReactable,
+          reactions: _bodies.reactionSet.order,
+        ),
+        null => null,
+      };
+
+  // The newest loaded messages the server stores, the newest first.
+  List<DemoReactable> _recentReactable() {
+    final source = _dataSource;
+    final outbox = _outboxChat;
+    final newest = source?.newestKnownId;
+    if (source == null || outbox == null || newest == null) return const [];
+    return [
+      for (var id = newest; id > newest - _reactableReach && id >= 0; id--)
+        if (source.getMessage(id) case final UserChatMessage message
+            when !outbox.isSendingAt(id) && !outbox.isFailedAt(id))
+          (id: outbox.serverIdOf(id), own: _isSelfMessage(message)),
+    ];
+  }
+
+  static const int _reactableReach = 64;
+
+  /// The chat's kind as the domain names it.
+  model.ChatKind get _modelKind => switch (widget.kind) {
+    ChatKind.privateChat || ChatKind.savedMessages => model.ChatKind.direct,
+    ChatKind.group => model.ChatKind.group,
+    ChatKind.channel => model.ChatKind.channel,
+  };
+
   /// The header's subtitle over the account's presence: a send action, the
   /// peer's status, the group's members online; null without presence.
   Widget Function(TextStyle style)? _presenceSubtitle() {
     final presence = widget.dependencies.presence;
     if (presence == null) return null;
     final chat = CachedChatId(widget.chatId);
-    final kind = switch (widget.kind) {
-      ChatKind.privateChat || ChatKind.savedMessages => model.ChatKind.direct,
-      ChatKind.group => model.ChatKind.group,
-      ChatKind.channel => model.ChatKind.channel,
-    };
     return (style) => ChatPresenceSubtitle(
       presence: presence.presence,
       chat: chat,
-      kind: kind,
+      kind: _modelKind,
       peer: presence.peerOf(chat),
       saved: widget.kind == ChatKind.savedMessages,
       // A direct chat whose peer is not known yet says nothing rather
@@ -2842,15 +2865,24 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
             chatId: widget.chatId,
           ),
         ),
-      if (dependencies.accountSync?.log case final log?)
+      if (kDebugMode && _outboxChat != null)
         ChatDebugTool(
           id: ChatDebugToolId.reaction,
           icon: Icons.favorite_border,
-          title: 'React to my last message',
+          title: 'Reactions',
           description:
-              "A peer reacts to your message: the chat's row in the list "
-              'shows the reaction heart until the chat is opened again.',
-          open: () async => log.addUnreadReaction(widget.chatId),
+              'Peers react to the last messages, by hand or on their own; '
+              'the server refuses your next reaction; what the chat allows.',
+          open: () => ReactionDebugSheet.show(
+            context,
+            rights: _rights,
+            order: _bodies.reactionSet.order,
+            peers: _reactionPeers(),
+            onRefuseNext: () => dependencies.outbox.server.script(
+              widget.chatId,
+              DemoServerScript.rejectReaction,
+            ),
+          ),
         ),
       if (kDebugMode)
         ChatDebugTool(

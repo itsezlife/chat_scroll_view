@@ -1,0 +1,344 @@
+/// Reactions on the demo's rows: under the text, in the media bubble's own
+/// bottom, under an emoji-only message; a press on a chip and a choice in
+/// the menu's strip.
+///
+/// **Seam:** `DemoMessageBubble` rows of a mounted `ChatScrollView` over a
+/// chat bound to a `DemoOutbox` (fake transfers, the fake server) and the
+/// example's `MessageMenu`; observed through the widget tree and what the
+/// server stores.
+library;
+
+import 'package:chat_outbox/testing.dart';
+import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/app/demo_chrome_strings.dart';
+import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/generated_chat_data_source.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_chat_server.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
+import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_media_bubble.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_message_meta.dart';
+import 'package:chat_scroll_view_example/src/features/chat/widgets/message_menu_reaction.dart';
+import 'package:chat_ui/chat_ui.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
+import 'package:content_assets/content_assets.dart';
+import 'package:content_model/content_model.dart';
+import 'package:content_model/testing.dart';
+import 'package:flutter/material.dart' hide RichText;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:message_media/message_media.dart';
+import 'package:mpx_core/testing.dart';
+import 'package:mpx_transfer/mpx_transfer.dart';
+
+const _chat = 'c1';
+const _heart = Reaction.emoji('❤️');
+const _thumb = Reaction.emoji('👍');
+const _peer = UserId(7);
+
+void main() {
+  late ContentAssetScope scope;
+  late ValueNotifier<LargeEmojiPolicy> emoji;
+  late MessageMediaState state;
+  late DemoChatServer server;
+  late FakeOutboxTransfers transfers;
+  late DemoOutbox demo;
+  late DemoOutboxChat bound;
+  late GeneratedChatDataSource source;
+  late ChatSelectionController selection;
+  late ValueNotifier<bool> cut;
+  late List<int> tapped;
+
+  setUp(() {
+    scope = ContentAssetScope.withMedia(producer: FakeAssetProducer());
+    emoji = ValueNotifier(const LargeEmojiPolicy(enabled: true));
+    state = MessageMediaState();
+    server = DemoChatServer(peerDelay: Duration.zero);
+    transfers = FakeOutboxTransfers();
+    cut = ValueNotifier(false);
+    demo = DemoOutbox(
+      transfers: transfers,
+      server: server,
+      networkCut: cut,
+      editLatency: Duration.zero,
+    );
+    source = GeneratedChatDataSource(messageCount: 1);
+    tapped = [];
+    addTearDown(scope.dispose);
+    addTearDown(emoji.dispose);
+    addTearDown(state.dispose);
+    addTearDown(demo.dispose);
+  });
+
+  UserChatMessage message(
+    String content, {
+    String sender = 'Ann',
+    List<MediaItem> media = const [],
+  }) => UserChatMessage(
+    id: 0,
+    sender: sender,
+    createdAt: DateTime(2026, 1, 1, 9, 5),
+    updatedAt: DateTime(2026, 1, 1, 9, 5),
+    content: content,
+    media: media,
+  );
+
+  Future<void> show(
+    WidgetTester tester,
+    UserChatMessage message, {
+    TextDirection direction = TextDirection.ltr,
+    double width = 420,
+  }) async {
+    source.upsertMessages([message]);
+    bound = demo.chat(_chat);
+    await tester.runAsync(() => bound.attach(source));
+    final media = ChatMediaHost(
+      chatId: _chat,
+      resolver: FakeLinkPreviewResolver(),
+      policy: const MessageMediaPolicy.android(),
+    );
+    final host = ChatBodyHost(
+      assets: scope,
+      policy: emoji,
+      media: media,
+      kind: ChatKind.group,
+    );
+    selection = ChatSelectionController(
+      policy: const ChatSelectionPolicy.mobile(),
+    );
+    final controller = ChatScrollController();
+    addTearDown(media.dispose);
+    addTearDown(selection.dispose);
+    addTearDown(controller.dispose);
+    tester.view
+      ..physicalSize = Size(width, 900)
+      ..devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => ChromeThemeScope(
+          palette: const ChromePalette.light(),
+          child: ChromeStringsScope(strings: demoChromeStrings, child: child!),
+        ),
+        home: Directionality(
+          textDirection: direction,
+          child: ContentAssetProvider(
+            scope: scope,
+            child: MessageMediaStateScope(
+              state: state,
+              child: Scaffold(
+                body: ChatScrollView(
+                  dataSource: source,
+                  controller: controller,
+                  selectionController: selection,
+                  onIdleMessageTap: (request) => tapped.add(request.messageId),
+                  messageBuilder: (context, id, message, status, runLayout) =>
+                      switch (message) {
+                        final message? => DemoMessageBubble(
+                          message: message,
+                          selection: selection,
+                          host: host,
+                          outbox: bound,
+                        ),
+                        null => const SizedBox(height: 40),
+                      },
+                ),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pump();
+  }
+
+  Finder chip(Reaction reaction) => find.byKey(ReactionChips.chipKey(reaction));
+
+  Future<void> peerChooses(WidgetTester tester, List<Reaction> set) async {
+    for (final (index, reaction) in set.indexed) {
+      server.react(
+        _chat,
+        0,
+        user: UserId(_peer.value + index),
+        reactions: [reaction],
+      );
+    }
+    source.updateMessage(
+      (source.getMessage(0)! as UserChatMessage).withReactions(
+        server.reactionsOf(_chat, 0),
+      ),
+    );
+    await tester.pump();
+  }
+
+  // Lets the log's send and the server's answer through: one runs in the
+  // test's clock, the other beside it.
+  Future<void> heard(WidgetTester tester) async {
+    for (var i = 0; i < 5; i++) {
+      await tester.pump(const Duration(milliseconds: 1));
+      await tester.runAsync(pumpEventQueue);
+    }
+    await tester.pump();
+  }
+
+  // Whether the time and the chips are all drawn and apart.
+  void expectApart(WidgetTester tester, List<Reaction> reactions) {
+    final time = tester.getRect(find.byType(DemoMessageMeta));
+    final bubble = tester.getRect(find.byType(ReactionChips));
+    for (final reaction in reactions) {
+      final rect = tester.getRect(chip(reaction));
+      expect(rect.overlaps(time), isFalse, reason: '$reaction and the time');
+      expect(bubble.inflate(0.01).contains(rect.topLeft), isTrue);
+      expect(rect.right, lessThanOrEqualTo(bubble.right + 0.01));
+    }
+  }
+
+  for (final direction in TextDirection.values)
+    for (final (name, content) in [
+      ('one word', 'hi'),
+      ('several lines', 'several words of a message ' * 8),
+    ])
+      for (final width in [420.0, 320.0])
+        testWidgets('a text of $name, ${direction.name}, $width wide: the '
+            'chips are under the text and off the time', (tester) async {
+          await show(
+            tester,
+            message(content),
+            direction: direction,
+            width: width,
+          );
+          for (var many = 1; many <= 9; many++) {
+            final set = [
+              for (final emoji
+                  in '👍,❤️,🔥,🥰,👏,😁,🤔,🎉,👎'.split(',').take(many))
+                Reaction.emoji(emoji),
+            ];
+            await peerChooses(tester, set);
+            expectApart(tester, set);
+          }
+          expect(tester.takeException(), isNull);
+        });
+
+  testWidgets('a photo with and without a caption: the chips are in the '
+      'bubble, under the media, off the time', (tester) async {
+    final photo = [
+      MediaItem(
+        id: const MediaItemId('p'),
+        descriptor: const ContentDescriptor(
+          key: ContentKey.document('p'),
+          mimeType: 'image/jpeg',
+          size: ContentSize(400, 300),
+        ),
+        kind: MediaItemKind.photo,
+      ),
+    ];
+    for (final caption in ['', 'a caption']) {
+      await show(tester, message(caption, media: photo));
+      await peerChooses(tester, const [_heart, _thumb]);
+      expectApart(tester, const [_heart, _thumb]);
+      final media = tester.getRect(find.byType(MessageMediaBubbleLayout));
+      expect(tester.getRect(chip(_heart)).top, greaterThan(media.top + 50));
+      expect(find.byType(DemoMediaBubble), findsOneWidget);
+      if (caption.isNotEmpty) {
+        expect(find.byType(DemoMessageMeta), findsOneWidget);
+      }
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a burst on a chip changes what it shows at every press and '
+      'sends the last set once; the message takes no tap', (tester) async {
+    await show(tester, message('hello'));
+    await peerChooses(tester, const [_heart]);
+    cut.value = true;
+
+    var sent = 0;
+    server.changes.listen((_) => sent++);
+    for (var i = 0; i < 5; i++) {
+      await tester.tap(chip(_heart));
+      await tester.pump();
+      expect(
+        bound.reactions.effectiveAt(0).countOf(_heart)!.count,
+        [2, 1][i % 2],
+      );
+    }
+    expect(find.text('2'), findsOneWidget);
+    expect(tapped, isEmpty);
+    expect(sent, 0);
+
+    cut.value = false;
+    for (final job in transfers.jobs.toList()) {
+      transfers.setState(job.id, const PublishJobState.publishing());
+    }
+    await heard(tester);
+    expect(sent, 1);
+    expect(server.reactionsOf(_chat, 0)!.countOf(_heart)!.count, 2);
+  });
+
+  testWidgets('while messages are selected a press on a chip is the '
+      "message's", (tester) async {
+    await show(tester, message('hello'));
+    await peerChooses(tester, const [_heart]);
+    selection.toggle(0);
+    await tester.pump();
+
+    await tester.tap(chip(_heart));
+    await tester.pump();
+    expect(bound.reactions.effectiveAt(0).own, isEmpty);
+    expect(selection.isSelectionMode, isFalse);
+  });
+
+  testWidgets('a choice in the menu\'s strip shows as a chip at once; the '
+      'server refusing it takes it off', (tester) async {
+    await show(tester, message('hello'));
+    server.script(_chat, DemoServerScript.rejectReaction);
+    final slots = <Rect>[];
+    final menu = MessageMenu(
+      dataSource: source,
+      selection: selection,
+      clipboard: FakeRichClipboard(),
+      reactionsOf: (id) => bound.reactions
+          .stripAt(id, setOrder: const [_thumb, _heart])
+          .reactions,
+      actions: MessageMenuActions(
+        onDelete: (_) {},
+        onEdit: (_) {},
+        onReact: (id, reaction, slot) {
+          slots.add(slot);
+          bound.reactions.react(id, reaction, ReactionTrigger.pick);
+        },
+      ),
+    );
+    final opened = menu.present(
+      tester.element(find.byType(DemoMessageBubble)),
+      const ChatMessageMenuRequest(
+        gesture: ChatMessageMenuGesture.primaryTap,
+        messageId: 0,
+        slotGlobal: Rect.fromLTWH(0, 200, 420, 60),
+        tapGlobal: Offset(140, 230),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final slot = find.byWidgetPredicate(
+      (widget) => widget is MessageMenuReaction && widget.reaction == _heart,
+    );
+    final rect = tester.getRect(slot);
+
+    await tester.tap(slot);
+    await tester.pumpAndSettle();
+    await opened;
+    expect(slots.single.center, within(distance: 1, from: rect.center));
+
+    await heard(tester);
+    await tester.pumpAndSettle();
+    expect(chip(_heart), findsNothing, reason: 'refused');
+
+    bound.reactions.react(0, _heart, ReactionTrigger.pick);
+    await tester.pump();
+    expect(chip(_heart), findsOneWidget);
+    await heard(tester);
+  });
+}

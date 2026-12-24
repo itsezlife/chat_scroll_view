@@ -12,6 +12,7 @@ import 'package:chat_scroll_view_example/src/features/chat/data/animated_emoji_p
 import 'package:chat_scroll_view_example/src/features/chat/data/bundled_packs.dart'
     show DescribeContent;
 import 'package:chat_scroll_view_example/src/features/chat/data/demo_documents.dart';
+import 'package:chat_scroll_view_example/src/features/chat/data/demo_reaction_set.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_media_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/document_embed.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
@@ -62,6 +63,9 @@ final class ChatBodyHost {
   ///
   /// [media] is how a message with media or a link preview is drawn; without
   /// it such a message shows its text alone.
+  ///
+  /// [reactionSet] draws the messages' reactions, whose chips are ordered for
+  /// a chat of [kind].
   ChatBodyHost({
     required ContentAssetScope assets,
     required this.policy,
@@ -78,6 +82,8 @@ final class ChatBodyHost {
     SvgDocumentPreview? documentPreviews = DemoDocuments.previews,
     ValueListenable<DocumentRowStyle>? documentStyle,
     this.media,
+    this.reactionSet = const DemoReactionSet(),
+    this.kind = ChatKind.direct,
   }) : embedResolver = _resolverFor(
          DocumentEmbedResolver(
            scope: assets,
@@ -161,6 +167,12 @@ final class ChatBodyHost {
   /// The chat's media seams: the message media policy, the link preview
   /// lookups and where a tap on media goes; null draws no media.
   final ChatMediaHost? media;
+
+  /// What the messages' reactions are drawn with.
+  final ReactionSet reactionSet;
+
+  /// The kind of the chat.
+  final ChatKind kind;
 
   /// The host's decision for each message, live: the user's setting changes
   /// it while the screen is open.

@@ -1,5 +1,6 @@
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_item.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_presentation.dart';
+import 'package:content_model/content_model.dart' show Reaction;
 import 'package:flutter/widgets.dart';
 
 /// Builds one action row. [onSelect] is null when the item is disabled.
@@ -12,13 +13,20 @@ typedef ChatMessageMenuItemBuilder =
       VoidCallback? onSelect,
     );
 
-/// Builds one reaction slot.
+/// Builds one reaction slot; [onSelect] chooses [reaction]. The strip
+/// measures the slot built and drops a press that comes too soon after
+/// another.
 typedef ChatMessageMenuReactionBuilder =
     Widget Function(
       BuildContext context,
-      String reaction,
+      Reaction reaction,
       VoidCallback onSelect,
     );
+
+/// Chooses a reaction of the strip; [slot] is where its slot is on the
+/// screen.
+typedef ChatMessageMenuReactionSelect =
+    void Function(Reaction reaction, Rect slot);
 
 /// Builds the floating chrome (reactions + actions).
 ///
@@ -138,14 +146,14 @@ final class ChatMessageMenuSlots {
   /// Host action rows for this session.
   final List<ChatMessageMenuItem> items;
 
-  /// Host reaction emojis. Empty omits the default strip.
-  final List<String> reactions;
+  /// The host's reactions. Empty omits the default strip.
+  final List<Reaction> reactions;
 
   /// Completes the session with [ChatMessageMenuResult.item].
   final ValueChanged<String> onSelectItem;
 
   /// Completes the session with [ChatMessageMenuResult.reaction].
-  final ValueChanged<String> onSelectReaction;
+  final ChatMessageMenuReactionSelect onSelectReaction;
 
   /// Default action card (already using [ChatMessageMenuItemBuilder] if set).
   final Widget actionList;

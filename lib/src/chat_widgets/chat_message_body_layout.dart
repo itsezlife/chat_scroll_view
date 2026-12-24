@@ -2,6 +2,18 @@ import 'dart:math' as math;
 
 import 'package:flutter/rendering.dart';
 
+/// A render box inside a message's content that says itself where its last
+/// line ends, for the meta to pack after (a row of chips under the text).
+///
+/// The layout reads it in place of the glyphs of the paragraphs under it,
+/// which need not be laid out by then: one of a fixed size is laid out after
+/// the message.
+abstract interface class ChatMessageLastLine {
+  /// The right edge of the last line in this box's own coordinates, as of
+  /// its last layout.
+  double get lastLineEnd;
+}
+
 /// Measured offsets and size for one content + meta layout pass.
 ///
 /// Produced by [ChatMessageBodyLayout.measure] and applied by the slotted
@@ -140,12 +152,24 @@ class ChatMessageBodyLayout {
   /// maps the line's right edge through [RenderObject.getTransformTo] so
   /// nested padding still packs against visible glyphs.
   ///
+  /// A [ChatMessageLastLine] that comes last says its own.
+  ///
   /// Returns [fallback] when there is no paragraph or no boxes (non-text body,
   /// empty text, or before a wet layout). Prefer [content.size.width] as
   /// [fallback] for a conservative wrap bias.
   static double lastLineWidthOf(RenderBox content, {required double fallback}) {
-    final paragraph = _findLastParagraph(content);
-    if (paragraph == null) return fallback;
+    final RenderParagraph paragraph;
+    switch (_findLastLine(content)) {
+      case final RenderBox box && ChatMessageLastLine(:final lastLineEnd):
+        return MatrixUtils.transformPoint(
+          box.getTransformTo(content),
+          Offset(lastLineEnd, 0),
+        ).dx;
+      case final RenderParagraph last:
+        paragraph = last;
+      case _:
+        return fallback;
+    }
 
     final plainLength = paragraph.text.toPlainText().length;
     if (plainLength == 0) return 0;
@@ -176,13 +200,18 @@ class ChatMessageBodyLayout {
   }
 }
 
-/// Depth-first last [RenderParagraph] under [root], or null if none.
+/// Depth-first last [RenderParagraph] or [ChatMessageLastLine] under [root],
+/// or null if none.
 ///
 /// Lets a [Text] nested under padding / alignment still drive last-line
 /// packing for the in-bubble content + meta layout.
-RenderParagraph? _findLastParagraph(RenderObject root) {
-  RenderParagraph? last;
+RenderObject? _findLastLine(RenderObject root) {
+  RenderObject? last;
   void visit(RenderObject node) {
+    if (node is ChatMessageLastLine) {
+      last = node;
+      return;
+    }
     if (node is RenderParagraph) {
       last = node;
     }

@@ -3,7 +3,7 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.
 import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_policy.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_emoji_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_header_panel.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_reactions_row.dart';
+import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart';
@@ -47,10 +47,10 @@ const _platforms = <String, ChatEmojiPolicy>{
 };
 
 const _reply = EmojiHeaderData.reply(sender: 'Ann', text: 'see you soon');
-const _reactions = [
-  EmojiReaction('\u{1F44D}', 3, chosen: true),
-  EmojiReaction('\u{2764}', 1),
-];
+final _reactions = MessageReactions(const [
+  ReactionCount(Reaction.emoji('\u{1F44D}'), count: 3, chosenOrder: 0),
+  ReactionCount(Reaction.emoji('\u{2764}'), count: 1),
+]);
 
 void main() {
   useGoldenBaselines(
@@ -91,41 +91,45 @@ void main() {
         data: MediaQueryData.fromView(tester.view),
         child: Directionality(
           textDirection: direction,
-          child: DefaultTextStyle(
-            style: const TextStyle(color: Color(0xFFE0E0E0)),
-            child: Align(
-              alignment: Alignment.topLeft,
-              child: RepaintBoundary(
-                key: const ValueKey('shot'),
-                child: ColoredBox(
-                  color: const Color(0xFF121215),
-                  child: Padding(
-                    padding: const EdgeInsets.all(8),
-                    child: SizedBox(
-                      width: 300,
-                      child: Align(
-                        alignment: mirrors
-                            ? (outgoing
-                                  ? AlignmentDirectional.topEnd
-                                  : AlignmentDirectional.topStart)
-                            : (outgoing
-                                  ? Alignment.topRight
-                                  : Alignment.topLeft),
-                        heightFactor: 1,
-                        child: DemoEmojiMessage(
-                          messageId: 1,
-                          emojiOnly: emojiOnly,
-                          selection: selection,
-                          host: host,
-                          createdAt: DateTime(2026, 1, 1, 9, 5),
-                          isOutgoing: outgoing,
-                          policy: platform,
-                          // Desktop shows an incoming time while the pointer
-                          // is on the row.
-                          hovered:
-                              platform is ChatEmojiPolicy$Desktop && !outgoing,
-                          header: decorated ? _reply : null,
-                          reactions: decorated ? _reactions : const [],
+          child: ChromeThemeScope(
+            palette: const ChromePalette.dark(),
+            child: DefaultTextStyle(
+              style: const TextStyle(color: Color(0xFFE0E0E0)),
+              child: Align(
+                alignment: Alignment.topLeft,
+                child: RepaintBoundary(
+                  key: const ValueKey('shot'),
+                  child: ColoredBox(
+                    color: const Color(0xFF121215),
+                    child: Padding(
+                      padding: const EdgeInsets.all(8),
+                      child: SizedBox(
+                        width: 300,
+                        child: Align(
+                          alignment: mirrors
+                              ? (outgoing
+                                    ? AlignmentDirectional.topEnd
+                                    : AlignmentDirectional.topStart)
+                              : (outgoing
+                                    ? Alignment.topRight
+                                    : Alignment.topLeft),
+                          heightFactor: 1,
+                          child: DemoEmojiMessage(
+                            messageId: 1,
+                            emojiOnly: emojiOnly,
+                            selection: selection,
+                            host: host,
+                            createdAt: DateTime(2026, 1, 1, 9, 5),
+                            isOutgoing: outgoing,
+                            policy: platform,
+                            // Desktop shows an incoming time while the pointer
+                            // is on the row.
+                            hovered:
+                                platform is ChatEmojiPolicy$Desktop &&
+                                !outgoing,
+                            header: decorated ? _reply : null,
+                            reactions: decorated ? _reactions : null,
+                          ),
                         ),
                       ),
                     ),

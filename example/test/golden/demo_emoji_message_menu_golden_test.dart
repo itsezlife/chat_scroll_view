@@ -43,7 +43,7 @@ void main() {
   late EmojiMenuRig rig;
   setUp(
     () => rig = EmojiMenuRig(
-      reactions: const <String>[],
+      reactions: const [],
       excludeActionIds: const <String>[
         MessageMenuActionId.forward,
         MessageMenuActionId.pin,

@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:chat_scroll_view/chat_scroll_view.dart';
 import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_received_link_preview.dart';
@@ -54,6 +56,7 @@ class DemoMediaBubble extends StatefulWidget {
     this.delivery,
     this.onRetry,
     this.errorBadge = const DemoErrorBadgeStyle.android(),
+    this.reactions,
     super.key,
   });
 
@@ -118,6 +121,13 @@ class DemoMediaBubble extends StatefulWidget {
   /// The chat's selection facade: the media registers as the message's
   /// non-text body with it.
   final ChatSelectionController? selection;
+
+  /// The message's reaction chips, under everything else in the bubble,
+  /// beside the time; null for none.
+  final Widget? reactions;
+
+  /// The narrowest the line of the chips and the time is laid out.
+  static const double _minReactionsWidth = 160;
 
   @override
   State<DemoMediaBubble> createState() => _DemoMediaBubbleState();
@@ -266,6 +276,7 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         invertMedia: invertMedia,
         hasCaption: widget.caption != null,
         hasHeader: widget.header != null,
+        reactionsBelow: widget.reactions != null,
       );
       final correlation = ChatCorrelation(
         chatId: widget.host.chatId,
@@ -359,14 +370,16 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
         badgeSize: errorBadge.size,
       );
       final caption = switch ((widget.caption, placement)) {
-        (final caption?, MediaBubbleTime.inText) => Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            caption,
-            Align(alignment: AlignmentDirectional.centerEnd, child: meta),
-          ],
-        ),
+        (final caption?, MediaBubbleTime.inText)
+            when widget.reactions == null =>
+          Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              caption,
+              Align(alignment: AlignmentDirectional.centerEnd, child: meta),
+            ],
+          ),
         (final caption, _) => caption,
       };
       final content = MessageMediaBubbleLayout(
@@ -460,6 +473,30 @@ class _DemoMediaBubbleState extends State<DemoMediaBubble> {
             children: [
               content,
               PositionedDirectional(end: 10, bottom: 8, child: meta),
+            ],
+          ),
+          _ when widget.reactions != null => Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              content,
+              SizedBox(
+                width: math.max(
+                  layout.size.width,
+                  DemoMediaBubble._minReactionsWidth,
+                ),
+                child: Padding(
+                  padding: widget.textPadding,
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: [
+                      Expanded(child: widget.reactions!),
+                      const SizedBox(width: 8),
+                      meta,
+                    ],
+                  ),
+                ),
+              ),
             ],
           ),
           _ => content,

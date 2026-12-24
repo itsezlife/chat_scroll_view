@@ -3,11 +3,7 @@ import 'dart:convert';
 import 'package:chat_scroll_view/chat_scroll_view.dart' show IChatMessage;
 import 'package:chat_scroll_view_example/src/features/chat/data/backend_chat_data_source.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_message_cache_codec.dart';
-import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_reactions_adapter.dart';
-import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_dto.dart';
 import 'package:content_model/content_model.dart';
-import 'package:json_annotation/json_annotation.dart'
-    show CheckedFromJsonException;
 
 /// The demo backend's side of a catch-up: the `changes_since` Edge Function
 /// read as [MessageChanges], its messages encoded for the message cache
@@ -90,24 +86,8 @@ final class BackendMessageChanges implements MessageChangesSource {
       MessageChange.delete(id),
     {'deleted': false, 'message': final Map<String, Object?> message} =>
       MessageChange.upsert(
-        _codec
-            .encode(BackendChatDataSource.messageFromProtocolJson(message))
-            .withReactions(_reactions(message['reactions'])),
+        _codec.encode(BackendChatDataSource.messageFromProtocolJson(message)),
       ),
     _ => throw const FormatException('changes_since field "changes"'),
   };
-
-  static MessageReactions? _reactions(Object? json) {
-    try {
-      return switch (json) {
-        null => null,
-        final Map<String, dynamic> picture => BackendReactionsAdapter.pictureOf(
-          BackendReactionsDto.fromJson(picture),
-        ),
-        _ => throw const FormatException('changes_since field "reactions"'),
-      };
-    } on CheckedFromJsonException {
-      throw const FormatException('changes_since field "reactions"');
-    }
-  }
 }

@@ -12,6 +12,7 @@ import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_pre_ime_back.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/overlay_back_button_listener.dart';
+import 'package:content_model/content_model.dart' show Reaction;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -110,6 +111,9 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
     setState(() => _menuSize = size);
   }
 
+  void _onReaction(Reaction reaction, Rect slot) =>
+      _close(ChatMessageMenuResult.reaction(reaction, slot: slot));
+
   Future<void> _close(ChatMessageMenuResult? result) async {
     if (_closing) return;
     _closing = true;
@@ -190,8 +194,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
       items: config.items,
       reactions: config.reactions,
       onSelectItem: (id) => _close(ChatMessageMenuResult.item(id)),
-      onSelectReaction: (emoji) =>
-          _close(ChatMessageMenuResult.reaction(emoji)),
+      onSelectReaction: _onReaction,
       actionList: ChatMessageMenuActionList(
         items: config.items,
         onSelect: (id) => _close(ChatMessageMenuResult.item(id)),
@@ -214,8 +217,7 @@ class _ChatMessageMenuHostState extends State<ChatMessageMenuHost>
           ? const SizedBox.shrink()
           : ChatMessageMenuReactions(
               reactions: config.reactions,
-              onReaction: (emoji) =>
-                  _close(ChatMessageMenuResult.reaction(emoji)),
+              onReaction: _onReaction,
               reactionBuilder: config.reactionBuilder,
               surfaceBuilder: config.surfaceBuilder,
             ),

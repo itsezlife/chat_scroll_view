@@ -111,6 +111,7 @@ import 'tokens/glass_material_tokens_test.dart' as glass_material_tokens_test;
 import 'tokens/panel_tokens_test.dart' as panel_tokens_test;
 import 'tokens/placeholder_tokens_test.dart' as placeholder_tokens_test;
 import 'tokens/pointer_menu_tokens_test.dart' as pointer_menu_tokens_test;
+import 'tokens/reaction_chip_tokens_test.dart' as reaction_chip_tokens_test;
 import 'tokens/selection_menu_tokens_test.dart' as selection_menu_tokens_test;
 import 'tokens/spoiler_tokens_test.dart' as spoiler_tokens_test;
 
@@ -269,6 +270,10 @@ void main() {
   group(
     'tokens/selection_menu_tokens_test.dart',
     selection_menu_tokens_test.main,
+  );
+  group(
+    'tokens/reaction_chip_tokens_test.dart',
+    reaction_chip_tokens_test.main,
   );
   group('tokens/spoiler_tokens_test.dart', spoiler_tokens_test.main);
 }

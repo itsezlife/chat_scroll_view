@@ -1,13 +1,17 @@
 import 'package:chat_scroll_view/chat_scroll_view.dart';
+import 'package:chat_scroll_view_example/src/features/chat/outbox/demo_outbox.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_host.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_chrome.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_header_panel.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_meta_pill.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_reactions_row.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_service_colors.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_surface_parts.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/gif_badge.dart';
-import 'package:content_model/content_model.dart' show EmojiOnly;
+import 'package:chat_scroll_view_example/src/features/chat/widgets/message_reactions.dart';
+import 'package:chat_ui/chat_ui.dart'
+    show ReactionChipPlace, ReactionChipsGeometry;
+import 'package:content_model/content_model.dart'
+    show EmojiOnly, MessageReactions, ReactionChipOrder, ReactionCount;
 import 'package:flutter/material.dart';
 
 /// What desktop recolours the glyphs of a selected emoji-only message with
@@ -50,7 +54,8 @@ class DemoEmojiMessage extends StatefulWidget {
     required this.isOutgoing,
     this.edited = false,
     this.header,
-    this.reactions = const <EmojiReaction>[],
+    this.reactions,
+    this.outbox,
     this.views,
     this.sendState,
     this.isLastOwn = false,
@@ -85,8 +90,11 @@ class DemoEmojiMessage extends StatefulWidget {
   /// A reply or forward header, or null.
   final EmojiHeaderData? header;
 
-  /// The reactions under the message, in order.
-  final List<EmojiReaction> reactions;
+  /// The reactions under the message; null for none.
+  final MessageReactions? reactions;
+
+  /// The chat's outbox binding, which takes the presses on the chips.
+  final DemoOutboxChat? outbox;
 
   /// The views of a channel post, or null.
   final int? views;
@@ -116,6 +124,23 @@ class DemoEmojiMessage extends StatefulWidget {
 }
 
 class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
+  /// The reactions in the order drawn, as the chips row orders them: the
+  /// chrome is placed before the row is built.
+  late List<ReactionCount> _counts = _ordered(const []);
+
+  List<ReactionCount> _ordered(List<ReactionCount> drawn) =>
+      ReactionChipOrder.of(
+        widget.reactions ?? MessageReactions.none,
+        kind: widget.host.kind,
+        lastDrawn: [for (final count in drawn) count.reaction],
+      );
+
+  @override
+  void didUpdateWidget(DemoEmojiMessage oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.reactions != widget.reactions) _counts = _ordered(_counts);
+  }
+
   /// A primary mouse click on the pill, which the pill's tap barrier keeps from
   /// the viewport: on desktop, a click on the date: select the
   /// message when nothing is selected, toggle it in message selection. The
@@ -216,9 +241,9 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
                     : besideLimit.clamp(40, double.infinity),
                 direction: direction,
               );
-        final reactionsSize = widget.reactions.isEmpty
+        final chips = _counts.isEmpty
             ? null
-            : EmojiReactionsRow.measure(widget.reactions, direction);
+            : ReactionChipsGeometry.of(context, _counts, maxWidth: rowWidth);
 
         var layout = chrome.layout(
           EmojiChromeInput(
@@ -228,7 +253,7 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
             pill: pill,
             headerShape: headerMeasure?.data.shape,
             header: headerMeasure?.size,
-            reactions: reactionsSize,
+            reactions: chips?.size,
             headerAbove: headerAbove,
           ),
         );
@@ -308,12 +333,8 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
             pill: showsMeta ? pillRect : null,
             header: headerRect,
             reactions: [
-              if (reactionsRect != null)
-                for (final chip in EmojiReactionsRow.chipRects(
-                  widget.reactions,
-                  direction,
-                ))
-                  chip.shift(reactionsRect.topLeft),
+              if ((reactionsRect, chips) case (final rect?, final chips?))
+                for (final chip in chips.chips) chip.shift(rect.topLeft),
             ],
           ),
           child: SizedBox.fromSize(
@@ -365,10 +386,13 @@ class _DemoEmojiMessageState extends State<DemoEmojiMessage> {
                 if (reactionsRect != null)
                   Positioned.fromRect(
                     rect: reactionsRect,
-                    child: EmojiReactionsRow(
-                      chrome: chrome,
-                      colors: colors,
-                      reactions: widget.reactions,
+                    child: DemoReactionChips(
+                      messageId: widget.messageId,
+                      reactions: widget.reactions ?? MessageReactions.none,
+                      place: ReactionChipPlace.outside,
+                      host: widget.host,
+                      outbox: widget.outbox,
+                      selection: widget.selection,
                     ),
                   ),
               ],

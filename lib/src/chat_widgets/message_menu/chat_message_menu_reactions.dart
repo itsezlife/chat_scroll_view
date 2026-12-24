@@ -1,12 +1,18 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:chat_scroll_view/src/chat_widgets/chat_scroll_theme.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_actions.dart';
 import 'package:chat_scroll_view/src/chat_widgets/message_menu/chat_message_menu_slots.dart';
+import 'package:content_model/content_model.dart'
+    show Reaction, Reaction$Custom, Reaction$Emoji;
 import 'package:flutter/material.dart';
 
 /// Horizontal reactions strip above the action card.
-class ChatMessageMenuReactions extends StatelessWidget {
+///
+/// The first press on a slot chooses; another within [guardWindow] is
+/// dropped, on whichever slot it lands.
+class ChatMessageMenuReactions extends StatefulWidget {
   /// Creates a reactions strip.
   const ChatMessageMenuReactions({
     required this.reactions,
@@ -17,11 +23,12 @@ class ChatMessageMenuReactions extends StatelessWidget {
     super.key,
   });
 
-  /// Emoji strings to show.
-  final List<String> reactions;
+  /// The reactions to show, in order. A custom emoji shows only through
+  /// [reactionBuilder]: the package has no picture for one.
+  final List<Reaction> reactions;
 
-  /// Called when an emoji is tapped.
-  final ValueChanged<String> onReaction;
+  /// Called when a slot is chosen, with where it is on the screen.
+  final ChatMessageMenuReactionSelect onReaction;
 
   /// Optional width cap. Defaults to [ChatMessageMenuCard.defaultMaxWidth].
   final double? maxWidth;
@@ -31,6 +38,9 @@ class ChatMessageMenuReactions extends StatelessWidget {
 
   /// The host's surface for the strip, or null for the package pill.
   final ChatMessageMenuSurfaceBuilder? surfaceBuilder;
+
+  /// How long after a choice another press is dropped.
+  static const Duration guardWindow = Duration(milliseconds: 300);
 
   /// Slot size.
   static const double slot = 36;
@@ -63,13 +73,41 @@ class ChatMessageMenuReactions extends StatelessWidget {
   }
 
   @override
+  State<ChatMessageMenuReactions> createState() =>
+      _ChatMessageMenuReactionsState();
+}
+
+class _ChatMessageMenuReactionsState extends State<ChatMessageMenuReactions> {
+  // Runs while a press is dropped.
+  Timer? _$guard;
+
+  void _onSelect(Reaction reaction, Rect slot) {
+    if (_$guard?.isActive ?? false) return;
+    _$guard = Timer(ChatMessageMenuReactions.guardWindow, () {});
+    widget.onReaction(reaction, slot);
+  }
+
+  @override
+  void dispose() {
+    _$guard?.cancel();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final reactions = [
+      for (final reaction in widget.reactions)
+        if (reaction is Reaction$Emoji || widget.reactionBuilder != null)
+          reaction,
+    ];
     if (reactions.isEmpty) return const SizedBox.shrink();
 
     final menuTheme = ChatScrollTheme.menuOf(context);
     final colorScheme = Theme.of(context).colorScheme;
     final radius = BorderRadius.all(
-      Radius.circular(menuTheme.reactionsRadius ?? height / 2),
+      Radius.circular(
+        menuTheme.reactionsRadius ?? ChatMessageMenuReactions.height / 2,
+      ),
     );
 
     // Sized from the screen, not from the room it is given, so the strip
@@ -77,11 +115,13 @@ class ChatMessageMenuReactions extends StatelessWidget {
     final maxAvailable = math.max<double>(
       0,
       math.min(
-        maxWidth ?? ChatMessageMenuCard.defaultMaxWidth,
+        widget.maxWidth ?? ChatMessageMenuCard.defaultMaxWidth,
         MediaQuery.widthOf(context) - 12,
       ),
     );
-    final contentWidth = contentWidthForCount(reactions.length);
+    final contentWidth = ChatMessageMenuReactions.contentWidthForCount(
+      reactions.length,
+    );
     final width = math.min(contentWidth, maxAvailable);
     final fits = contentWidth <= maxAvailable;
 
@@ -91,16 +131,12 @@ class ChatMessageMenuReactions extends StatelessWidget {
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
           for (var i = 0; i < reactions.length; i++) ...<Widget>[
-            if (i > 0) const SizedBox(width: gapSlots),
-            reactionBuilder?.call(
-                  context,
-                  reactions[i],
-                  () => onReaction(reactions[i]),
-                ) ??
-                _ReactionSlot(
-                  emoji: reactions[i],
-                  onTap: () => onReaction(reactions[i]),
-                ),
+            if (i > 0) const SizedBox(width: ChatMessageMenuReactions.gapSlots),
+            _ReactionSlot(
+              reaction: reactions[i],
+              builder: widget.reactionBuilder,
+              onSelect: _onSelect,
+            ),
           ],
         ],
       );
@@ -108,21 +144,17 @@ class ChatMessageMenuReactions extends StatelessWidget {
       slots = ListView.separated(
         scrollDirection: Axis.horizontal,
         padding: const EdgeInsets.symmetric(
-          horizontal: pad,
-          vertical: padVertical,
+          horizontal: ChatMessageMenuReactions.pad,
+          vertical: ChatMessageMenuReactions.padVertical,
         ),
         itemCount: reactions.length,
-        separatorBuilder: (_, _) => const SizedBox(width: gapSlots),
-        itemBuilder: (context, index) =>
-            reactionBuilder?.call(
-              context,
-              reactions[index],
-              () => onReaction(reactions[index]),
-            ) ??
-            _ReactionSlot(
-              emoji: reactions[index],
-              onTap: () => onReaction(reactions[index]),
-            ),
+        separatorBuilder: (_, _) =>
+            const SizedBox(width: ChatMessageMenuReactions.gapSlots),
+        itemBuilder: (context, index) => _ReactionSlot(
+          reaction: reactions[index],
+          builder: widget.reactionBuilder,
+          onSelect: _onSelect,
+        ),
       );
     }
 
@@ -133,13 +165,13 @@ class ChatMessageMenuReactions extends StatelessWidget {
         padding: !fits
             ? EdgeInsets.zero
             : const EdgeInsets.symmetric(
-                horizontal: pad,
-                vertical: padVertical,
+                horizontal: ChatMessageMenuReactions.pad,
+                vertical: ChatMessageMenuReactions.padVertical,
               ),
         child: slots,
       ),
     );
-    if (surfaceBuilder case final builder?) {
+    if (widget.surfaceBuilder case final builder?) {
       return builder(
         context,
         ChatMessageMenuSurface.reactions(cornerRadius: radius.topLeft.x),
@@ -176,7 +208,44 @@ class ChatMessageMenuReactions extends StatelessWidget {
 }
 
 class _ReactionSlot extends StatelessWidget {
-  const _ReactionSlot({required this.emoji, required this.onTap});
+  const _ReactionSlot({
+    required this.reaction,
+    required this.builder,
+    required this.onSelect,
+  });
+
+  final Reaction reaction;
+  final ChatMessageMenuReactionBuilder? builder;
+  final ChatMessageMenuReactionSelect onSelect;
+
+  // The slot's rect is read at the press: a strip that scrolls or is still
+  // appearing has moved since the build.
+  @override
+  Widget build(BuildContext context) {
+    void select() {
+      final box = context.findRenderObject()! as RenderBox;
+      onSelect(
+        reaction,
+        MatrixUtils.transformRect(
+          box.getTransformTo(null),
+          Offset.zero & box.size,
+        ),
+      );
+    }
+
+    return switch ((builder, reaction)) {
+      (final builder?, _) => builder(context, reaction, select),
+      (null, Reaction$Emoji(:final emoji)) => _EmojiSlot(
+        emoji: emoji,
+        onTap: select,
+      ),
+      (null, Reaction$Custom()) => const SizedBox.shrink(),
+    };
+  }
+}
+
+class _EmojiSlot extends StatelessWidget {
+  const _EmojiSlot({required this.emoji, required this.onTap});
 
   final String emoji;
   final VoidCallback onTap;

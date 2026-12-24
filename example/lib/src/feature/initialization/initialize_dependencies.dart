@@ -1266,6 +1266,8 @@ Future<AccountSync> _backendSync(
         (source) => source.dispose(),
       );
   final storedUser = await session.storedUserId();
+  dependencies.outbox.me = () =>
+      UserId(session.knownUserId ?? storedUser ?? -1);
   await AccountCacheOwner.claim(
     dependencies.keyValueStore,
     store,

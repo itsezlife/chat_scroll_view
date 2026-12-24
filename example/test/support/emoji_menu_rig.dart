@@ -7,7 +7,6 @@ import 'package:chat_scroll_view_example/src/features/chat/utils/large_emoji_pol
 import 'package:chat_scroll_view_example/src/features/chat/utils/message_menu.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/demo_emoji_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_header_panel.dart';
-import 'package:chat_scroll_view_example/src/features/chat/widgets/emoji_message/emoji_reactions_row.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_assets/content_assets.dart';
 import 'package:content_model/content_model.dart';
@@ -23,10 +22,10 @@ const EmojiHeaderData emojiMenuReply = EmojiHeaderData.reply(
 );
 
 /// The reactions a decorated message carries.
-const List<EmojiReaction> emojiMenuReactions = <EmojiReaction>[
-  EmojiReaction('\u{1F44D}', 3, chosen: true),
-  EmojiReaction('\u{2764}', 1),
-];
+final MessageReactions emojiMenuReactions = MessageReactions(const [
+  ReactionCount(Reaction.emoji('\u{1F44D}'), count: 3, chosenOrder: 0),
+  ReactionCount(Reaction.emoji('\u{2764}'), count: 1),
+]);
 
 class _OneMessageSource extends ChatDataSource {
   _OneMessageSource() {
@@ -76,7 +75,10 @@ final class EmojiMenuRig {
       selection: selection,
       actions: MessageMenuActions(onDelete: (_) {}, onEdit: (_) {}),
       clipboard: FakeRichClipboard(),
-      reactions: reactions,
+      reactionsOf: switch (reactions) {
+        final reactions? => (_) => reactions,
+        null => null,
+      },
       excludeActionIds: excludeActionIds,
     );
   }
@@ -85,8 +87,8 @@ final class EmojiMenuRig {
   /// null.
   final ContentKey? Function(ContentKey key)? stickerFor;
 
-  /// The reaction strip of the menu; the catalog's when null.
-  final List<String>? reactions;
+  /// The reaction strip of the menu; the whole set's when null.
+  final List<Reaction>? reactions;
 
   /// Rows the menu leaves out; none when null.
   final List<String>? excludeActionIds;
@@ -134,7 +136,7 @@ final class EmojiMenuRig {
       createdAt: DateTime(2026, 1, 1, 9, 5),
       isOutgoing: outgoing,
       header: decorated ? emojiMenuReply : null,
-      reactions: decorated ? emojiMenuReactions : const <EmojiReaction>[],
+      reactions: decorated ? emojiMenuReactions : null,
       policy: platform,
     );
     await tester.pumpWidget(

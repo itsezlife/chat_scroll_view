@@ -8,6 +8,8 @@ import 'package:chat_scroll_view_example/src/common/constant/demo_config.dart';
 import 'package:chat_scroll_view_example/src/common/models/chat_message.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_message_cache_codec.dart';
 import 'package:chat_scroll_view_example/src/features/chat/data/chat_open_window.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_reactions_adapter.dart';
+import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_sync_dto.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/backend_transport.dart';
 import 'package:chat_scroll_view_example/src/features/chat/sync/backend/supabase_backend_transport.dart';
 import 'package:chat_scroll_view_example/src/features/chat/utils/chat_body_markdown.dart';
@@ -16,9 +18,12 @@ import 'package:content_model/content_model.dart'
         CachedChatId,
         MessageCache,
         MessageCatchUp,
+        MessageReactions,
         SyncChatChanges,
         SyncEngine;
 import 'package:flutter/foundation.dart' show Listenable, VoidCallback;
+import 'package:json_annotation/json_annotation.dart'
+    show CheckedFromJsonException;
 import 'package:meta/meta.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 
@@ -701,7 +706,9 @@ class BackendChatDataSource extends ChatDataSource
   static const int _deletedFlag = 0x0002;
 
   /// The message a `MessageJson` of the Edge Functions describes
-  /// (`load_messages`, `send_message`, `changes_since`, realtime rows).
+  /// (`load_messages`, `send_message`, `changes_since`, realtime rows), its
+  /// `reactions` as the user sees them: null for none, absent for a caller
+  /// the server does not know.
   static UserChatMessage messageFromProtocolJson(Map<String, Object?> json) {
     final extra = json['extra'];
     final legacySender = extra is Map<String, Object?>
@@ -734,7 +741,22 @@ class BackendChatDataSource extends ChatDataSource
       // Receive fallback — a stored body with no link-class entity is
       // detected here, once, when the message model is made.
       content: ChatBodyMarkdown.received(json['content']! as String),
+      reactions: _reactionsOf(json['reactions']),
     );
+  }
+
+  static MessageReactions? _reactionsOf(Object? json) {
+    try {
+      return switch (json) {
+        null => null,
+        final Map<String, dynamic> picture => BackendReactionsAdapter.pictureOf(
+          BackendReactionsDto.fromJson(picture),
+        ),
+        _ => throw const FormatException('message field "reactions"'),
+      };
+    } on CheckedFromJsonException {
+      throw const FormatException('message field "reactions"');
+    }
   }
 
   static String _formatError(Map<String, Object?> error) {

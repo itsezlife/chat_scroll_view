@@ -147,5 +147,6 @@ export 'src/tokens/glass_material_tokens.dart';
 export 'src/tokens/panel_tokens.dart';
 export 'src/tokens/placeholder_tokens.dart';
 export 'src/tokens/pointer_menu_tokens.dart';
+export 'src/tokens/reaction_chip_tokens.dart';
 export 'src/tokens/selection_menu_tokens.dart';
 export 'src/tokens/spoiler_tokens.dart';

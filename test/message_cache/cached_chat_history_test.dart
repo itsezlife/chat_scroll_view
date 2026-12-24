@@ -289,6 +289,18 @@ void main() {
             newest: 70,
           ),
           (
+            name: 'reactions of a loaded row refetch it',
+            changes: SyncChatChanges(chat, reacted: const {1}),
+            stale: 1,
+            newest: 70,
+          ),
+          (
+            name: 'reactions of a row not loaded are left',
+            changes: SyncChatChanges(chat, reacted: const {40}),
+            stale: 0,
+            newest: 70,
+          ),
+          (
             name: 'a change of a row not loaded is left',
             changes: SyncChatChanges(chat, upserted: const {40}),
             stale: 0,
@@ -354,6 +366,20 @@ void main() {
       await _settle();
 
       expect(_texts(refetched), {1: 'edited', 2: 'b', 3: 'c'});
+      expect(source.serverCalls, 0);
+    });
+
+    test('changed reactions are refetched from the cache, with no '
+        'refresh', () async {
+      await cache.put(chat, [
+        const _MessageCodec().encode(_Message(1, 'with a chip')),
+      ]);
+
+      source.applyUpdates(SyncChatChanges(chat, reacted: const {1}));
+      final refetched = await source.fetchRange(fromId: 0, toId: 63);
+      await _settle();
+
+      expect(_texts(refetched), {1: 'with a chip', 2: 'b', 3: 'c'});
       expect(source.serverCalls, 0);
     });
 

@@ -1,5 +1,20 @@
 ## Unreleased
 
+### Message reactions
+- **CHANGED (breaking)**: the message menu's strip takes `Reaction`s
+  (`content_model`) in place of strings: `ChatMessageMenu.show`,
+  `ChatMessageMenuPresentConfig`, `ChatMessageMenuSlots` and
+  `ChatMessageMenuReactions`. A choice also reports where its slot was on
+  the screen: `ChatMessageMenuResult.reaction(reaction, slot:)`,
+  `ChatMessageMenuReactionSelect`. A custom emoji shows only through the
+  host's `reactionBuilder`.
+- **ADDED**: `ChatMessageMenuReactions.guardWindow`: a press within 300 ms
+  of a choice is dropped, whichever slot it lands on.
+- **ADDED**: `ChatMessageLastLine`: a render box in a message's content that
+  says where its last line ends, for the meta to pack after.
+- **ADDED**: `CachedChatHistory.applyUpdates` refetches the loaded rows of
+  `SyncChatChanges.reacted` from the cache.
+
 ### Chat list: the archive pull's clock
 - **CHANGED**: `ChatListArchivePull` times a pull with one clock from the
   moment the row is `holdFrom` into view; it stops only once the row is

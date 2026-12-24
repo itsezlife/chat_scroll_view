@@ -20,7 +20,8 @@ abstract final class ChatDebugToolId {
   /// The demo presence's drives.
   static const String presence = 'presence';
 
-  /// A peer's reaction to the user's message (the demo's unread reactions).
+  /// The reactions' drives: the peers', the server's refusal, the chat's
+  /// mode and limits.
   static const String reaction = 'reaction';
 
   /// The demo notifications' drives.
