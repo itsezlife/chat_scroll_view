@@ -63,9 +63,10 @@ final class ReactionChipsGeometry {
   static TextStyle countStyleOf(
     BuildContext context,
     ReactionChipMetrics metrics,
-  ) => ChromeTypography.of(
-    context,
-  ).copyWith(fontSize: metrics.countFontSize, fontWeight: FontWeight.w600);
+  ) => ChromeTypography.of(context).copyWith(
+    fontSize: metrics.countFontSize,
+    fontWeight: metrics.countFontWeight,
+  );
 
   /// Measures counts in [style], each text once.
   static double Function(String text) countMeasureOf(TextStyle style) {

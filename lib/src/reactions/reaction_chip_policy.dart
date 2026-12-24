@@ -1,3 +1,5 @@
+import 'dart:ui' show FontWeight;
+
 import 'package:flutter/foundation.dart';
 
 /// What a message with reactions is, which decides where its **reaction
@@ -38,6 +40,7 @@ final class ReactionChipMetrics {
     required this.customCountShift,
     required this.minCountSlot,
     required this.countFontSize,
+    required this.countFontWeight,
     required this.personLead,
     required this.personSize,
     required this.personStep,
@@ -65,6 +68,7 @@ final class ReactionChipMetrics {
     customCountShift: -1,
     minCountSlot: 12,
     countFontSize: 12,
+    countFontWeight: FontWeight.w500,
     personLead: 4,
     personSize: 20,
     personStep: 16,
@@ -92,6 +96,7 @@ final class ReactionChipMetrics {
     customCountShift: 0,
     minCountSlot: 0,
     countFontSize: 13,
+    countFontWeight: FontWeight.w600,
     personLead: 1,
     personSize: 20,
     personStep: 13,
@@ -145,6 +150,9 @@ final class ReactionChipMetrics {
 
   /// The count's font size, bold on a phone and half bold on a desktop.
   final double countFontSize;
+
+  /// The count's weight.
+  final FontWeight countFontWeight;
 
   /// How far the first person's picture is after the box.
   final double personLead;
