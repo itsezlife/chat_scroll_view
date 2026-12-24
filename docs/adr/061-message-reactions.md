@@ -169,7 +169,7 @@ composition already reads `reactionsBelow`.
 
 ### Behaviour (state × trigger × family)
 
-Deviations are marked D1 to D9 and explained under the table.
+Deviations are marked D1 to D10 and explained under the table.
 
 | State | Trigger | Phone | Desktop |
 | --- | --- | --- | --- |
@@ -230,6 +230,13 @@ Deviations are marked D1 to D9 and explained under the table.
 - **D9.** The desktop client opens a submenu of people and a separate
   section with tabs (`WRA:1371`, `history_view_reactions_list.cpp`). One
   page for both families keeps one component.
+- **D10.** Not a deviation from the reference but from the spec, which says
+  "second down within 220 ms of the first up". The Android client's detector
+  posts its single tap with the first **down** (`GestureDetectorFixDoubleTap.java:273`)
+  and takes a second press for a double tap only while that message still
+  waits (`:260-264`); its other check, against the first up (`:419`), can then
+  never fail. So a first press held 150 ms leaves 70 ms for the second, and
+  one held past 220 ms is a single press as it lifts.
 
 ### Motion and metrics
 
@@ -245,7 +252,7 @@ The spec holds every value with its citation. The load-bearing ones:
 | Flight | 350 ms, straight, to a 20 picture (`REO:388-391`) | 300 ms, parabola 50 above (`FLY:23`, `FLY:358-394`) |
 | Around effect | 80 square, starts at 70 % of the flight (`REO:472`) | 64, starts on landing (`FLY:139`) |
 | Chip picture hidden during the flight | only when the chip is new and the user's (`RLB:1267`) | a new chip; an existing one is not drawn as chosen until landing (`HVR:485-501`) |
-| Double press window | 220 ms (`GestureDetectorFixDoubleTap.java:28`) | the platform's double click |
+| Double press window | 220 ms, from the first press's down (`GestureDetectorFixDoubleTap.java:28, 273`, D10) | the platform's double click |
 
 ### Reactors and unread reactions
 

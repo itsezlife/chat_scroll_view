@@ -23,7 +23,8 @@ sealed class ChatDoublePressPolicy {
         ChatSelectionPolicy$Desktop() => const ChatDoublePressPolicy.desktop(),
       };
 
-  /// How long after the first press went down the second may come.
+  /// How long after the first press went down the second may go down. A first
+  /// press held longer is a single one as it lifts.
   Duration get window;
 
   /// How far from the first press the second may be.

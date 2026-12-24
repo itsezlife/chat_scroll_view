@@ -193,6 +193,21 @@ void main() {
       expect(doubled, isEmpty);
     });
 
+    testWidgets('the time is from the first press going down, not from its '
+        'lift', (tester) async {
+      await show(tester);
+      final finger = await tester.startGesture(beside(tester, 5));
+      await after(tester, 150);
+      await finger.up();
+      await after(tester, 70);
+      expect(single, [5]);
+      await after(tester, 80);
+      await tester.tapAt(beside(tester, 5));
+      expect(doubled, isEmpty);
+      await after(tester, 220);
+      expect(single, [5, 5]);
+    });
+
     testWidgets('presses on two messages are two single ones', (tester) async {
       await show(tester);
       await twice(tester, beside(tester, 5), second: beside(tester, 6));
