@@ -128,8 +128,11 @@ void main() {
     bool settle = true,
     FileSearchSource? search,
     FilesNoticeBuilder? notice,
+    FilesNoticePicture? noticePicture,
     AttachCapabilities? capabilities,
     content.RichText caption = content.RichText.empty,
+    Size size = const Size(400, 800),
+    Set<String> unreadable = const {},
   }) async {
     final rig = await PagesRig.open(
       tester,
@@ -143,6 +146,7 @@ void main() {
       initialCaption: caption,
       capabilities: capabilities,
       settle: false,
+      size: size,
       wrap: (app) => AssetCacheProvider(scope: scope, child: app),
       pages: [
         gallery ?? rowsPage('gallery'),
@@ -153,6 +157,9 @@ void main() {
           search: search,
           library: withLibrary ? library : null,
           notice: notice,
+          noticePicture: noticePicture,
+          // The rig's files are nowhere on the disk.
+          opens: (file) => !unreadable.contains(file.name),
           label: 'File',
           icon: const SizedBox(width: 24, height: 24),
         ),
@@ -165,6 +172,7 @@ void main() {
   final browser = find.byKey(const ValueKey('attach-files-browser'));
   final header = find.byKey(const ValueKey('attach-files-header'));
   final field = find.byKey(const ValueKey('attach-files-search'));
+  final input = find.byType(EditableText);
 
   Finder inHeader(String text) =>
       find.descendant(of: header, matching: find.text(text));
@@ -266,6 +274,18 @@ void main() {
       expect(host.interactions, [
         const AttachInteraction.refused(AttachRefusal.fileTooLarge),
         const AttachInteraction.refused(AttachRefusal.emptyFile),
+      ]);
+    });
+
+    testWidgets('a file that does not open is refused as such, the rest '
+        'join', (tester) async {
+      final rig = await open(tester, unreadable: {'locked.pdf'});
+      intake.enqueuePick([_file('locked.pdf'), _file('fits.txt')]);
+      await tap(tester, find.text('Choose from Files'));
+
+      expect(rig.selection.items.single.facts.name, 'fits.txt');
+      expect(host.interactions, [
+        const AttachInteraction.refused(AttachRefusal.unreadable),
       ]);
     });
 
@@ -534,7 +554,7 @@ void main() {
       recent.files = [for (var i = 0; i < 12; i++) _file('file$i.pdf')];
       final rig = await open(tester, policy: _ios);
       final rest = rig.top;
-      expect(field, findsNothing);
+      expect(find.byType(EditableText).hitTestable(), findsNothing);
       expect(tabsShown(tester), 1);
 
       await tap(tester, button('Search'));
@@ -550,7 +570,7 @@ void main() {
 
       await back(tester);
       expect(sheetIsOpen(), isTrue);
-      expect(field, findsNothing);
+      expect(find.descendant(of: field, matching: input), findsNothing);
       expect(tabsShown(tester), 1);
       expect(find.text('file2.pdf'), findsOneWidget);
     });
@@ -620,6 +640,47 @@ void main() {
       );
       expect(find.text("The host's own"), findsOneWidget);
       expect(find.text('No recent files'), findsNothing);
+    });
+
+    testWidgets("a picture of the host's stands over the page's words", (
+      tester,
+    ) async {
+      recent.files = [];
+      await open(
+        tester,
+        noticePicture: (context, notice) => switch (notice) {
+          FileBrowserNotice$NoFiles() => const SizedBox(key: ValueKey('own')),
+          _ => null,
+        },
+      );
+      expect(find.byKey(const ValueKey('own')), findsOneWidget);
+      expect(find.text('No recent files'), findsOneWidget);
+    });
+
+    testWidgets('a host search that fails says so, not that nothing was '
+        'found', (tester) async {
+      await open(
+        tester,
+        search: FakeFileSearchSource(sections: const [])..failure = 'offline',
+      );
+      await tester.drag(find.text('a.pdf'), const Offset(0, -400));
+      await tester.pumpAndSettle();
+      await tap(tester, button('Search'));
+      await tester.enterText(input.last, 'zzz');
+      await tester.pumpAndSettle(const Duration(milliseconds: 400));
+      expect(find.text('Search failed'), findsOneWidget);
+      expect(find.text('No results'), findsNothing);
+    });
+
+    testWidgets('a file from elsewhere is listed at the root, where a tap '
+        'lets it go', (tester) async {
+      final rig = await open(tester);
+      intake.enqueuePick([_file('far.pdf')]);
+      await tap(tester, find.text('Choose from Files'));
+      expect(find.text('Selected files'), findsOneWidget);
+      await tap(tester, find.text('far.pdf'));
+      expect(rig.selection.isEmpty, isTrue);
+      expect(find.text('Selected files'), findsNothing);
     });
 
     for (final (name, policy) in [('Android', _android), ('iOS', _ios)]) {

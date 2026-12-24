@@ -66,9 +66,9 @@ abstract interface class AttachPageScope {
   /// It stands on the soft keyboard, or the bottom safe area while none is
   /// up, and above the attach panel while something is selected, moving with
   /// each. The page's scrollable keeps clear of it by its bottom padding. It
-  /// takes the tab bar's place: a page that shows one also sets
-  /// [tabBarHidden]. It comes and goes at once; a motion of its own is the
-  /// widget's.
+  /// takes the tab bar's place: a page also sets [tabBarHidden] while its
+  /// widget has a height. It comes and goes at once; a widget with a motion of
+  /// its own stays here and takes no height while it is away.
   set bottomSlot(Widget? value);
 
   /// Asked before the sheet closes while this page is shown; false keeps it

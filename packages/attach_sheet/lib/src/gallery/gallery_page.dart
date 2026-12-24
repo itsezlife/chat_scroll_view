@@ -4,6 +4,7 @@ import 'dart:math' as math;
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/src/debug/attach_log.dart';
+import 'package:attach_sheet/src/files/attach_library_labels.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
 import 'package:attach_sheet/src/gallery/attach_picker_selection.dart';
 import 'package:attach_sheet/src/gallery/gallery_captures.dart';
@@ -204,35 +205,6 @@ class GalleryView extends StatefulWidget {
 
   /// The viewer's title: the name of the chat the media goes to.
   final String? viewerTitle;
-
-  /// The library grid's words.
-  @internal
-  static LibraryGridLabels gridLabelsOf(AttachStrings strings) =>
-      _GalleryViewState._labels(strings);
-
-  /// The words of the library's access states, banners and albums.
-  @internal
-  static LibraryPickerLabels stateLabelsOf(AttachStrings strings) =>
-      LibraryPickerLabels(
-        allMedia: strings.albumAllMedia,
-        allPhotos: strings.albumAllPhotos,
-        allVideos: strings.albumAllVideos,
-        cameraAlbum: strings.albumCamera,
-        favourites: strings.albumFavourites,
-        empty: strings.libraryEmpty,
-        deniedTitle: strings.libraryDeniedTitle,
-        deniedText: strings.libraryNoAccess,
-        allowAccess: strings.libraryAllowAccess,
-        openSettings: strings.libraryOpenSettings,
-        camera: strings.libraryCamera,
-        restricted: strings.libraryRestricted,
-        limitedText: strings.libraryLimited,
-        manage: strings.libraryManage,
-        selectMore: strings.librarySelectMore,
-        changeSettings: strings.libraryChangeSettings,
-        partialText: strings.libraryPartial,
-        cameraDeniedText: strings.libraryCameraDenied,
-      );
 
   /// The viewer's info line under the title for [asset]: for a video the
   /// device can compress, what is sent at the default step of the platform's
@@ -784,7 +756,9 @@ class _GalleryViewState extends State<GalleryView> {
         source: source,
         initialIndex: index,
         selection: _$picker,
-        labels: _labels(ChromeStringsScope.attachOf(context)),
+        labels: AttachLibraryLabels.gridOf(
+          ChromeStringsScope.attachOf(context),
+        ),
         gridPolicy: widget.panel.policy.libraryGrid,
         tokens: _tokens(context),
         players: widget.players,
@@ -800,16 +774,6 @@ class _GalleryViewState extends State<GalleryView> {
       pages.dispose();
     }
   }
-
-  static LibraryGridLabels _labels(AttachStrings strings) => LibraryGridLabels(
-    photo: strings.libraryPhoto,
-    video: strings.libraryVideo,
-    open: strings.libraryOpen,
-    select: strings.librarySelect,
-    gif: strings.libraryGif,
-    camera: strings.libraryCamera,
-    highQuality: strings.libraryHighQuality,
-  );
 
   static LibraryGridTokens _tokens(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
@@ -834,7 +798,7 @@ class _GalleryViewState extends State<GalleryView> {
     child: PickerSelectionPreview(
       key: const ValueKey('attach-gallery-preview'),
       selection: _$picker,
-      labels: _labels(ChromeStringsScope.attachOf(context)),
+      labels: AttachLibraryLabels.gridOf(ChromeStringsScope.attachOf(context)),
       policy: widget.panel.policy.libraryGrid,
       tokens: _tokens(context),
       // Clear of the bar at the bottom (the caption, the tabs), as the
@@ -1027,8 +991,8 @@ class _GalleryViewState extends State<GalleryView> {
       // The camera's shots, ahead of the library; the first opens the
       // viewer on it.
       captures: _$shots?.list,
-      labels: _labels(strings),
-      stateLabels: GalleryView.stateLabelsOf(strings),
+      labels: AttachLibraryLabels.gridOf(strings),
+      stateLabels: AttachLibraryLabels.statesOf(strings),
       policy: widget.panel.policy.libraryGrid,
       tokens: _tokens(context),
       // The album list in the sheet's classic menu.

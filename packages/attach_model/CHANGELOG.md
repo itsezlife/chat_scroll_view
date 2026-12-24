@@ -6,6 +6,11 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Added (a file that does not open)
+
+- `AttachRefusal.unreadable`: given by what adds files to a selection, not by
+  the selection itself. A host's exhaustive `switch` gains a case.
+
 ### Added (a library item of kind file)
 
 - `AttachItem.asFile`: the same pick to go as a file, uncompressed, without

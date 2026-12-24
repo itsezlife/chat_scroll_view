@@ -134,6 +134,8 @@ void main() {
         FilesPage.create(
           source: files,
           intake: intake,
+          // The rig's files are nowhere on the disk.
+          opens: (_) => true,
           label: 'File',
           icon: const SizedBox(width: 24, height: 24),
         ),

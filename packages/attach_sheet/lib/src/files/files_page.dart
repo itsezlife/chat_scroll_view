@@ -1,10 +1,11 @@
 import 'dart:async';
 
 import 'package:attach_model/attach_model.dart';
+import 'package:attach_sheet/src/files/attach_file_selection.dart';
 import 'package:attach_sheet/src/files/attach_file_skin.dart';
+import 'package:attach_sheet/src/files/attach_library_labels.dart';
 import 'package:attach_sheet/src/files/files_session.dart';
 import 'package:attach_sheet/src/files/intake_items.dart';
-import 'package:attach_sheet/src/gallery/gallery_page.dart';
 import 'package:attach_sheet/src/limits/attach_denied_page.dart';
 import 'package:attach_sheet/src/limits/attach_op.dart';
 import 'package:attach_sheet/src/page/attach_page.dart';
@@ -45,9 +46,12 @@ abstract final class FilesPage {
   /// gallery root, which is left out without one. [items] is shared with the
   /// send, so the host reads a file back by its item.
   ///
-  /// [actions] are the host's rows after the roots, [thumbnailOf] a file's
-  /// picture, [notice] the host's own empty states, and [onOpenSettings]
+  /// [actions] are the host's rows after the roots and [thumbnailOf] a file's
+  /// picture. [noticePicture] puts the host's picture over the words of an
+  /// empty state, and [notice] replaces the whole state. [onOpenSettings]
   /// leads to the system's settings from a root whose access was refused.
+  /// [opens] says whether a picked file can be read; one that cannot is
+  /// refused as unreadable.
   static AttachPage create({
     required FileSource source,
     required FileIntake intake,
@@ -59,8 +63,10 @@ abstract final class FilesPage {
     IntakeItems? items,
     List<FileBrowserAction> actions = const [],
     MediaKey? Function(IntakeFile file)? thumbnailOf,
+    FilesNoticePicture? noticePicture,
     FilesNoticeBuilder? notice,
     VoidCallback? onOpenSettings,
+    FileOpens opens = AttachFileSelection.opensOnDevice,
   }) {
     final known = items ?? IntakeItems();
     return AttachPage(
@@ -75,12 +81,14 @@ abstract final class FilesPage {
           intake: intake,
           items: known,
           gallery: library != null,
+          opens: opens,
           recents: recents,
           search: search,
         ),
         library: library,
         actions: actions,
         thumbnailOf: thumbnailOf,
+        noticePicture: noticePicture,
         notice: notice,
         onOpenSettings: onOpenSettings,
       ),
@@ -95,6 +103,7 @@ class _FilesView extends StatefulWidget {
     required this.library,
     required this.actions,
     required this.thumbnailOf,
+    required this.noticePicture,
     required this.notice,
     required this.onOpenSettings,
   });
@@ -104,6 +113,7 @@ class _FilesView extends StatefulWidget {
   final MediaLibrary? library;
   final List<FileBrowserAction> actions;
   final MediaKey? Function(IntakeFile file)? thumbnailOf;
+  final FilesNoticePicture? noticePicture;
   final FilesNoticeBuilder? notice;
   final VoidCallback? onOpenSettings;
 
@@ -114,13 +124,14 @@ class _FilesView extends StatefulWidget {
 class _FilesViewState extends State<_FilesView> {
   late final FilesSession _session = widget.open();
   // The album of the gallery level, chosen in the header.
-  final LibraryAlbumChoice _albums = LibraryAlbumChoice();
+  late final LibraryAlbumChoice? _albums = switch (widget.library) {
+    final library? => LibraryAlbumChoice(library),
+    null => null,
+  };
   late final AppLifecycleListener _$lifecycle;
   // The gallery level's own, sharing the sheet's drag: during a level change
   // the list that leaves still holds the page's.
   ScrollController? _$gridScroll;
-  // The bottom field stays for its motion after the search closed.
-  Timer? _$fieldLeaves;
   bool _searching = false;
   bool _placing = false;
 
@@ -149,12 +160,11 @@ class _FilesViewState extends State<_FilesView> {
 
   @override
   void dispose() {
-    _$fieldLeaves?.cancel();
     _$lifecycle.dispose();
     _panel.capabilities?.sending.removeListener(_rightsChanged);
     _scope.isActive.removeListener(_activeChanged);
     _session.dispose();
-    _albums.dispose();
+    _albums?.dispose();
     _$gridScroll?.dispose();
     super.dispose();
   }
@@ -176,18 +186,25 @@ class _FilesViewState extends State<_FilesView> {
 
   void _placeNow() {
     final browses = !_session.denied;
-    final field = browses && (_$fieldLeaves != null || _fieldShown);
     _scope
       ..headerItems = browses
-          ? _FilesHeader(browser: _browser, albums: _albums, onClose: _close)
+          ? _FilesHeader(
+              browser: _browser,
+              skinOf: _skinOf,
+              galleryOf: _galleryOf,
+              albums: _albums,
+              onClose: _close,
+            )
           : null
       ..headerLeads = browses
       ..dismissGuard = browses ? _back : null
-      ..tabBarHidden = browses && _fieldShown
-      ..bottomSlot = field ? _FilesSearchField(browser: _browser) : null;
+      ..tabBarHidden = browses && _fieldAtBottom && _searching
+      // The field comes and goes by itself and takes no room while the search
+      // is closed, so it stands there throughout.
+      ..bottomSlot = browses && _fieldAtBottom
+          ? _FilesSearchField(browser: _browser, skinOf: _skinOf)
+          : null;
   }
-
-  bool get _fieldShown => _fieldAtBottom && _searching;
 
   Future<bool> _back() async => !_browser.back();
 
@@ -197,7 +214,7 @@ class _FilesViewState extends State<_FilesView> {
       unawaited(AttachSheetController.of(context).requestDismiss());
 
   void _levelsChanged() {
-    if (_headerAtTop && _browser.level is! FileBrowserLevel$Root) {
+    if (_headerAtTop && !_browser.level.isRoot) {
       _scope.requestExpansion();
     }
   }
@@ -206,16 +223,7 @@ class _FilesViewState extends State<_FilesView> {
     final searching = _browser.search.value.isOpen;
     if (searching == _searching) return;
     _searching = searching;
-    _$fieldLeaves?.cancel();
-    _$fieldLeaves = null;
-    if (searching) {
-      _scope.requestExpansion();
-    } else if (_fieldAtBottom) {
-      _$fieldLeaves = Timer(_browser.policy.searchField.enterDuration, () {
-        _$fieldLeaves = null;
-        _place();
-      });
-    }
+    if (searching) _scope.requestExpansion();
     _place();
   }
 
@@ -229,6 +237,28 @@ class _FilesViewState extends State<_FilesView> {
     if (_session.denied) _browser.closeSearch();
     _place();
     setState(() {});
+  }
+
+  // --- Look ---
+
+  FileBrowserSkin _skinOf(BuildContext context) => AttachFileSkin.of(
+    context,
+    style: _policy.fileBrowserStyle,
+    noticePicture: widget.noticePicture,
+  );
+
+  FileBrowserGallery? _galleryOf(BuildContext context) {
+    final strings = ChromeStringsScope.attachOf(context);
+    return switch (widget.library) {
+      final library? => FileBrowserGallery(
+        library: library,
+        labels: AttachLibraryLabels.gridOf(strings),
+        stateLabels: AttachLibraryLabels.statesOf(strings),
+        tokens: AttachFileSkin.gridTokensOf(context),
+        albumMenu: AttachMenu.presentAlbums,
+      ),
+      null => null,
+    };
   }
 
   // --- Content ---
@@ -269,12 +299,12 @@ class _FilesViewState extends State<_FilesView> {
   // What the header, or the grabber's band under it, takes of the top.
   double get _top => _headerAtTop
       ? _policy.selectionHeader.band
-      : _browser.policy.header.height;
+      : _policy.fileBrowserStyle.header.height;
 
   Widget _list(BuildContext context) => FileBrowserList(
     key: const ValueKey('attach-files-browser'),
     controller: _browser,
-    skin: AttachFileSkin.of(context, policy: _browser.policy),
+    skin: _skinOf(context),
     scrollController: _scope.scrollController,
     // The sheet's bottom padding already counts the tabs, the panel, the
     // search field and the keyboard.
@@ -283,69 +313,72 @@ class _FilesViewState extends State<_FilesView> {
       bottom: MediaQuery.paddingOf(context).bottom,
     ),
     actions: widget.actions,
-    gallery: widget.library == null ? null : _gallery,
+    gallery: _galleryLevel,
     thumbnailOf: widget.thumbnailOf,
     notice: widget.notice,
     onOfferSelect: _offerSelect,
     onOpenSettings: widget.onOpenSettings,
   );
 
-  Widget _gallery(BuildContext context, FileBrowserLevel$Gallery level) {
-    final strings = ChromeStringsScope.attachOf(context);
-    return Padding(
-      padding: EdgeInsets.only(top: _top),
-      child: FileGalleryLevel(
-        controller: _browser,
-        library: widget.library!,
-        labels: GalleryView.gridLabelsOf(strings),
-        stateLabels: GalleryView.stateLabelsOf(strings),
-        tokens: AttachFileSkin.gridTokensOf(context),
-        albums: _albums,
-        scrollController: _$gridScroll ??= AttachSheetController.of(
-          context,
-        ).createScrollController(),
-      ),
-    );
-  }
+  // Its root is not offered without a library.
+  Widget _galleryLevel(BuildContext context, FileBrowserLevel$Gallery level) =>
+      switch (_galleryOf(context)) {
+        FileBrowserGallery(
+          :final library,
+          :final labels,
+          :final stateLabels,
+          :final tokens,
+        ) =>
+          Padding(
+            padding: EdgeInsets.only(top: _top),
+            child: FileGalleryLevel(
+              controller: _browser,
+              library: library,
+              labels: labels,
+              stateLabels: stateLabels,
+              tokens: tokens,
+              albums: _albums,
+              scrollController: _$gridScroll ??= AttachSheetController.of(
+                context,
+              ).createScrollController(),
+            ),
+          ),
+        null => const SizedBox.expand(),
+      };
 }
 
 /// The browser's header as the page's items in the sheet's pinned header.
 class _FilesHeader extends StatelessWidget {
   const _FilesHeader({
     required this.browser,
+    required this.skinOf,
+    required this.galleryOf,
     required this.albums,
     required this.onClose,
   });
 
   final FileBrowserController browser;
-  final LibraryAlbumChoice albums;
+  final FileBrowserSkin Function(BuildContext context) skinOf;
+  final FileBrowserGallery? Function(BuildContext context) galleryOf;
+  final LibraryAlbumChoice? albums;
   final VoidCallback onClose;
 
   @override
   Widget build(BuildContext context) {
-    final strings = ChromeStringsScope.attachOf(context);
-    final skin = AttachFileSkin.of(context, policy: browser.policy);
+    final skin = skinOf(context);
     return _FieldRoot(
       child: FileBrowserHeader(
         key: const ValueKey('attach-files-header'),
         controller: browser,
         skin: skin,
         onBack: onClose,
-        title: (context, level) => switch (level) {
-          FileBrowserLevel$Gallery() => FileGalleryTitle(
-            albums: albums,
-            labels: GalleryView.stateLabelsOf(strings),
-            policy: browser.policy.grid,
-            tokens: AttachFileSkin.gridTokensOf(context),
-            albumMenu: AttachMenu.presentAlbums,
-            child: FileBrowserTitle(
-              controller: browser,
-              skin: skin,
-              level: level,
-            ),
-          ),
-          _ => null,
-        },
+        title: (context, level) => FileBrowserTitle(
+          controller: browser,
+          skin: skin,
+          level: level,
+          gallery: galleryOf(context),
+          albums: albums,
+        ),
       ),
     );
   }
@@ -353,16 +386,17 @@ class _FilesHeader extends StatelessWidget {
 
 /// The browser's search field in the page's bottom slot.
 class _FilesSearchField extends StatelessWidget {
-  const _FilesSearchField({required this.browser});
+  const _FilesSearchField({required this.browser, required this.skinOf});
 
   final FileBrowserController browser;
+  final FileBrowserSkin Function(BuildContext context) skinOf;
 
   @override
   Widget build(BuildContext context) => _FieldRoot(
     child: FileBrowserSearchField(
       key: const ValueKey('attach-files-search'),
       controller: browser,
-      skin: AttachFileSkin.of(context, policy: browser.policy),
+      skin: skinOf(context),
     ),
   );
 }
