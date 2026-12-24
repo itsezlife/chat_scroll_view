@@ -131,7 +131,10 @@ void main() {
     expect(shownOf(tester, thumb), moreOrLessEquals(1 - _way, epsilon: 1e-3));
     expect(
       placeOf(tester, heart).left,
-      moreOrLessEquals(second.left * (1 - _way), epsilon: 0.1),
+      moreOrLessEquals(
+        second.left + (first.left - second.left) * _way,
+        epsilon: 0.1,
+      ),
     );
 
     await tester.pump(_rest);
@@ -360,7 +363,7 @@ void main() {
     }
     await tester.pumpAndSettle();
     expect(chip(thumb), findsNothing);
-    expect(placeOf(tester, heart).left, 0);
+    expect(placeOf(tester, heart).left, -2);
     expect(tester.takeException(), isNull);
   });
 

@@ -63,7 +63,8 @@ void main() {
     ]);
 
     expect(tester.getSize(chip(thumb)), const Size(52, 26));
-    expect(tester.getTopLeft(chip(heart)), Offset.zero);
+    // In a bubble it starts 2 before the text.
+    expect(tester.getTopLeft(chip(heart)), const Offset(-2, 0));
     expect(
       tester.getTopLeft(chip(thumb)).dx,
       tester.getTopRight(chip(heart)).dx + 4,
@@ -82,7 +83,7 @@ void main() {
       ReactionCount(thumb, count: 1),
     ]);
 
-    expect(tester.getTopLeft(chip(thumb)), Offset.zero);
+    expect(tester.getTopLeft(chip(thumb)), const Offset(-2, 0));
   });
 
   for (final (variant, family) in [
@@ -141,13 +142,13 @@ void main() {
         message: ReactionMessageKind.text,
         maxWidth: 120,
       );
-      expect(row.size, const Size(108, 56));
+      expect(row.size, const Size(106, 56));
       expect(geometry.size, row.size);
       expect(geometry.chips, [
         for (final count in counts) tester.getRect(chip(count.reaction)),
       ]);
       expect(tester.getTopLeft(chip(fire)), switch (direction) {
-        TextDirection.ltr => const Offset(0, 30),
+        TextDirection.ltr => const Offset(-2, 30),
         TextDirection.rtl => const Offset(56, 30),
       });
     }
@@ -269,8 +270,8 @@ void main() {
     const peer = ReactionChipPerson.peer();
     expect(countOn(tester, thumb).count, 0);
     expect(tester.getSize(chip(thumb)), const Size(71, 26));
-    expect(tester.getTopLeft(person(thumb, me).first), const Offset(32, 3));
-    expect(tester.getTopLeft(person(thumb, peer).first), const Offset(48, 3));
+    expect(tester.getTopLeft(person(thumb, me).first), const Offset(30, 3));
+    expect(tester.getTopLeft(person(thumb, peer).first), const Offset(46, 3));
     expect(person(heart, me), findsNothing);
     expect(person(heart, peer), findsWidgets);
     expect(tester.getSemantics(chip(thumb)).label, contains(', 2'));
@@ -282,12 +283,12 @@ void main() {
     const counts = [ReactionCount(thumb, count: 1)];
 
     await pump(tester, counts, time: time);
-    expect(tester.getTopLeft(placed), const Offset(62, 14));
-    expect(tester.getSize(find.byType(ReactionChips)), const Size(102, 26));
+    expect(tester.getTopLeft(placed), const Offset(60, 14));
+    expect(tester.getSize(find.byType(ReactionChips)), const Size(100, 26));
 
-    await pump(tester, counts, time: time, width: 101);
-    expect(tester.getTopLeft(placed), const Offset(12, 28));
-    expect(tester.getSize(find.byType(ReactionChips)), const Size(52, 40));
+    await pump(tester, counts, time: time, width: 99);
+    expect(tester.getTopLeft(placed), const Offset(10, 28));
+    expect(tester.getSize(find.byType(ReactionChips)), const Size(50, 40));
   });
 
   testWidgets('a desktop shortens from ten thousand, and shows the exact '
@@ -345,8 +346,8 @@ void main() {
     expect(tester.getSize(below), const Size(80, 20));
 
     await show(const [ReactionCount(thumb, count: 1)]);
-    expect(tester.getTopLeft(chip(thumb)), const Offset(0, 28));
-    expect(tester.getSize(below), const Size(80, 54));
+    expect(tester.getTopLeft(chip(thumb)), const Offset(-2, 25));
+    expect(tester.getSize(below), const Size(80, 51));
 
     await show(const []);
     await tester.pumpAndSettle();

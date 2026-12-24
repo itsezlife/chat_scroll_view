@@ -6,6 +6,7 @@ import 'package:chat_scroll_view/chat_scroll_view.dart'
         ReactionChipMetrics,
         ReactionChipPolicy,
         ReactionMessageKind;
+import 'package:chat_ui/src/reactions/reaction_style.dart';
 import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/foundation.dart';
@@ -52,11 +53,14 @@ final class ReactionChipsGeometry {
   }
 
   /// The family of chips [context]'s window draws: the platform's; on the
-  /// web, by the window's width and input classes.
+  /// web, by the window's width and input classes. Its measures are the
+  /// host's ([ReactionStyleScope]).
   static ReactionChipPolicy policyOf(BuildContext context) =>
-      ReactionChipPolicy.forPlatform(
-        compactWidth: kIsWeb && ChromeWidthClass.of(context).isCompact,
-        touch: kIsWeb && ChromeInputClass.of(context).isTouch,
+      ReactionStyleScope.of(context).chipsOf(
+        ReactionChipPolicy.forPlatform(
+          compactWidth: kIsWeb && ChromeWidthClass.of(context).isCompact,
+          touch: kIsWeb && ChromeInputClass.of(context).isTouch,
+        ),
       );
 
   /// A count's style, without its colour.

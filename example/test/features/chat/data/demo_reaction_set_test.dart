@@ -17,7 +17,12 @@ void main() {
     expect(set.order.length, greaterThan(60));
     expect(set.order.toSet().length, set.order.length);
     for (final reaction in set.order) {
-      expect(set.contentOf(reaction, ReactionRole.still), reaction.key);
+      final still = set.contentOf(reaction, ReactionRole.still);
+      final played = set.contentOf(reaction, ReactionRole.activate);
+      expect(still, played ?? reaction.key, reason: 'one artwork');
+      for (final role in [ReactionRole.appear, ReactionRole.idle]) {
+        expect(set.contentOf(reaction, role), played);
+      }
     }
     expect(
       set.contentOf(const Reaction.emoji('👍'), ReactionRole.appear),
