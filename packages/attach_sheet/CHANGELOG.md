@@ -6,6 +6,12 @@ package is pre-1.0.
 
 ## [Unreleased]
 
+### Fixed (edited videos)
+
+- The size of an edited video is held to the limit with the margin of the
+  policy its editor had, not always the phone's.
+- A muted video names no cover: it goes as an animation.
+
 ### Fixed (the confirm box)
 
 - A file put in the place of an item is held against the size limit as it is

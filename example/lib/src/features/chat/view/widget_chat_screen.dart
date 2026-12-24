@@ -483,6 +483,7 @@ class _WidgetChatScreenState extends State<WidgetChatScreen> {
     send: _sendInChat,
     sendPlanned: _sendPlanned,
     chatTitle: widget.title,
+    allowsCover: widget.kind.takesCovers,
     capabilities: _rights.attach,
     yieldKeyboard: _input.yieldKeyboardToPanel,
     returnKeyboard: _input.handOffToKeyboard,

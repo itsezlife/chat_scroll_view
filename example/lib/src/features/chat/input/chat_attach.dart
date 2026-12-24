@@ -196,9 +196,13 @@ final class ChatAttach extends AttachSheetHost {
     this.capabilities,
     this.picker,
     this.chatKey,
+    this.allowsCover = false,
     this.encoder = const PlatformPixelEncoder(),
     this.transcoder = const PlatformTranscoder(),
   });
+
+  /// Whether a video sent to this chat may have a cover the user chooses.
+  final bool allowsCover;
 
   /// Writes the edited photos: the platform's encoder, which a test
   /// replaces.
@@ -383,6 +387,7 @@ final class ChatAttach extends AttachSheetHost {
               probe: transcoder.probe,
               files: device.pickedVideos,
               excerpts: await _excerpts(),
+              allowsCover: allowsCover,
             )
           : null,
       skin: skin,

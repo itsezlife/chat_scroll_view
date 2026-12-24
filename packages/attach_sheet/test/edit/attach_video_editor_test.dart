@@ -6,6 +6,7 @@
 library;
 
 import 'dart:async';
+import 'dart:typed_data';
 
 import 'package:attach_model/attach_model.dart';
 import 'package:attach_sheet/attach_sheet.dart';
@@ -350,6 +351,53 @@ void main() {
     await d.showVideo(editor, _video);
     expect(editor.picker.desk.value!.refusal, isNotNull);
     await tester.pump(_s * 4);
+  });
+
+  group('what the item says of an edited video', () {
+    DerivedOutput derivedOf(VideoPart part, {double uploadMargin = 1}) {
+      const size = MediaDimensions(1920, 1080);
+      final recipe = EditRecipe(
+        source: const RecipeSource(size, duration: Duration(seconds: 60)),
+        video: part,
+      );
+      return AttachEditResults.itemResultOf(
+        EditResult(
+          recipe: recipe,
+          encoded: Uint8List.fromList(
+            const EditRecipeBytesCodec().encode(recipe),
+          ),
+          settings: const ExportSettings(),
+          stillFile: RecipeAssetId('still.jpg'),
+          uploadMargin: uploadMargin,
+        ),
+        source: (
+          byteSize: null,
+          video: const SourceVideo(
+            dimensions: size,
+            duration: Duration(seconds: 60),
+            codec: SourceCodec.hevc,
+            videoBitrate: 8000000,
+            frameRate: 25,
+            hasAudio: true,
+          ),
+        ),
+      ).derived;
+    }
+
+    test('is held to the limit with the margin its editor had', () {
+      const part = VideoPart(muted: true);
+      final bytes = derivedOf(part).byteSize!;
+      expect(derivedOf(part, uploadMargin: 1.5).byteSize, (bytes * 1.5).ceil());
+    });
+
+    test('has the chosen cover, unless it goes as an animation', () {
+      const cover = VideoCover.frame(Duration(seconds: 3));
+      expect(derivedOf(const VideoPart(cover: cover)).coverKey, isNotNull);
+      expect(
+        derivedOf(const VideoPart(cover: cover, muted: true)).coverKey,
+        isNull,
+      );
+    });
   });
 
   testWidgets('no cover is offered where the chat takes none', (tester) async {

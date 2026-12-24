@@ -500,10 +500,7 @@ void main() {
         find.byKey(const ValueKey('confirm-box-delete-file:/p/a.jpg')),
       );
       expect(button.size, const Size(24, 26));
-      await tester.tapAt(
-        button.bottomLeft + const Offset(-19, 12),
-        kind: kind,
-      );
+      await tester.tapAt(button.bottomLeft + const Offset(-19, 12), kind: kind);
       await tester.pumpAndSettle();
       expect(rig.box.selection.length, isTouch ? 0 : 1);
     });

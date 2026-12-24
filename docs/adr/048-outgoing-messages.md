@@ -595,3 +595,12 @@ records to keep in step over a restart, and an upload with no message once
 the edit is cancelled). Cancelling the media edit for a text edit and
 starting its upload again (a caption fixed twice would start a long upload
 three times).
+
+## Amendment: the files of edited media (2026-12-24)
+
+- **A retry of an edited item makes its file again**, from the recipe and the
+  original. It is never replaced by a picked file, which would go out without
+  the edits (mpx ADR 0012). One that cannot be made again is told as lost.
+- **"Send as new" owns its file**: the message's file is copied before the send,
+  so what ends with the original message, or with its edit, does not take it. It
+  is kept through a failed send and goes with the new message.
