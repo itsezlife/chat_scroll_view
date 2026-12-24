@@ -11,6 +11,7 @@ import 'package:chrome_foundation/chrome_foundation.dart';
 import 'package:content_model/content_model.dart';
 import 'package:flutter/material.dart' hide RichText;
 import 'package:flutter/services.dart';
+import 'package:mpx_ui/mpx_ui.dart' show FileRow, FileRowTokens;
 
 /// Draws a send group's media in the box: the host's album layout (the
 /// chat's message mosaic) for [items] laid out [width] wide.
@@ -96,7 +97,8 @@ class ConfirmBoxView extends StatefulWidget {
   /// The host's media group layout; null for a plain thumbnail strip.
   final GroupPreviewBuilder? groupPreview;
 
-  /// The host's item pictures; null for a placeholder by kind.
+  /// The host's item pictures; null for a placeholder by kind. A file row
+  /// asks for media only: a document shows its badge.
   final ItemThumbnailBuilder? thumbnail;
 
   @override
@@ -922,6 +924,8 @@ class _PillButton extends StatelessWidget {
   );
 }
 
+/// A file, or media that goes as one, on the media set's file row, with the
+/// actions every preview has.
 class _FileRow extends StatelessWidget {
   const _FileRow({
     required this.box,
@@ -933,36 +937,51 @@ class _FileRow extends StatelessWidget {
   final AttachItem item;
   final ItemThumbnailBuilder? thumbnail;
 
+  // What the item's pill covers at the row's end: its buttons, its inset and
+  // as much before it. Kept clear in every row, so a name's extension is
+  // never under the pill, nor the name cut anew as it shows.
+  double get _pillExtent {
+    final hasSpoiler =
+        box.style.itemActions == ConfirmBoxItemActions.hoverPill &&
+        item.kind.isMedia;
+    return 24.0 * (hasSpoiler ? 2 : 1) + 5 * 2;
+  }
+
   @override
   Widget build(BuildContext context) {
     final palette = ChromeThemeScope.paletteOf(context);
-    final style = box.style;
-    return SizedBox(
+    final style = box.style.fileRow.copyWith(endInset: _pillExtent);
+    return KeyedSubtree(
       key: ValueKey('confirm-box-row-${item.id}'),
-      height: style.fileRowHeight,
       child: _ItemFrame(
         box: box,
         item: item,
-        child: Row(
+        child: Stack(
           children: [
-            SizedBox.square(
-              dimension: style.fileThumb,
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(6),
-                child: _thumb(context, thumbnail, item),
+            FileRow(
+              name: item.facts.name ?? '',
+              subtitle: switch (item.facts.byteSize) {
+                final size? => ChromeStringsScope.mediaOf(context).size(size),
+                null => null,
+              },
+              style: style,
+              tokens: FileRowTokens(
+                name: palette.onSurface,
+                subtitle: palette.onSurfaceMuted,
               ),
             ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Text(
-                item.facts.name ?? '',
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: ChromeTypography.of(
-                  context,
-                ).copyWith(color: palette.onSurface, fontSize: 15),
+            // The host draws the pictures of media; a document has none.
+            if (thumbnail != null && item.kind.isMedia)
+              PositionedDirectional(
+                start: style.badgeStart,
+                top: style.badgeTop,
+                width: style.badgeExtent,
+                height: style.badgeExtent,
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(style.badgeRadius),
+                  child: _thumb(context, thumbnail, item),
+                ),
               ),
-            ),
           ],
         ),
       ),
