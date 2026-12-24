@@ -58,35 +58,42 @@ final class ChatMessageMenuExpandSlot {
   /// The [icon] on a phone's disc of [color], following [pull]; the bare icon
   /// in a pointer's strip.
   Widget framed({required Widget icon, required Color color}) =>
-      SizedBox.fromSize(
-        size: layout.slot,
-        child: Center(
-          child: !layout.hasControlDisc
-              ? icon
-              : ValueListenableBuilder(
-                  valueListenable: pull,
-                  child: icon,
-                  builder: (context, pull, icon) {
-                    final grown = pull * 6;
-                    final width = layout.slot.width - 6;
-                    return DecoratedBox(
-                      decoration: ShapeDecoration(
-                        color: color,
-                        shape: const StadiumBorder(),
-                      ),
-                      child: SizedBox(
-                        width: width,
-                        height: width + grown * 2,
-                        child: Transform.translate(
-                          offset: Offset(0, grown),
-                          child: Center(child: icon),
-                        ),
-                      ),
-                    );
-                  },
+      switch ((layout.controlDisc, layout.pull)) {
+        (final disc?, final how) => ValueListenableBuilder(
+          valueListenable: pull,
+          child: Center(child: icon),
+          builder: (context, pull, icon) {
+            final grown = how?.grownBy(pull) ?? 0;
+            // The disc grows with the strip, past the slot.
+            return SizedBox.fromSize(
+              size: layout.slot,
+              child: OverflowBox(
+                minWidth: 0,
+                minHeight: 0,
+                maxHeight: double.infinity,
+                child: DecoratedBox(
+                  decoration: ShapeDecoration(
+                    color: color,
+                    shape: const StadiumBorder(),
+                  ),
+                  child: SizedBox(
+                    width: disc,
+                    height: disc + grown * 2,
+                    child: Transform.translate(
+                      offset: Offset(0, grown),
+                      child: icon,
+                    ),
+                  ),
                 ),
+              ),
+            );
+          },
         ),
-      );
+        (null, _) => SizedBox.fromSize(
+          size: layout.slot,
+          child: Center(child: icon),
+        ),
+      };
 }
 
 /// Builds the floating chrome (reactions + actions).

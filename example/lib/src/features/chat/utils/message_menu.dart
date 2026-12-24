@@ -932,6 +932,7 @@ final class MessageMenu {
         chosen: chosen,
         flight: reactionFlight,
       ),
+      stripLayout: stripLayout,
       reactionBuilder: MessageMenuReaction.slotsOf(
         reactionFlight,
         layout: stripLayout,
@@ -1225,8 +1226,8 @@ final class MessageMenu {
 /// The default menu column with the contains-emoji entry under the action
 /// card, 8 px apart.
 ///
-/// As wide as the column: the entry wraps its text to the card's width and
-/// does not widen the menu.
+/// As wide as the card: the entry wraps its text to it and does not widen the
+/// menu.
 class _WithEmojiPacks extends StatelessWidget {
   const _WithEmojiPacks({required this.slots, required this.button});
 
@@ -1234,18 +1235,9 @@ class _WithEmojiPacks extends StatelessWidget {
   final Widget button;
 
   @override
-  Widget build(BuildContext context) => IntrinsicWidth(
-    child: Column(
-      mainAxisSize: MainAxisSize.min,
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        ChatMessageMenuColumn(slots: slots),
-        const SizedBox(height: 8),
-        _NoIntrinsicWidth(
-          child: Padding(padding: slots.stripLayout.cardInsets, child: button),
-        ),
-      ],
-    ),
+  Widget build(BuildContext context) => ChatMessageMenuColumn(
+    slots: slots,
+    below: _NoIntrinsicWidth(child: button),
   );
 }
 

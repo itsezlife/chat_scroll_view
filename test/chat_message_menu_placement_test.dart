@@ -44,7 +44,7 @@ void main() {
 
   group('a sheet hangs left of the press', () {
     // The default column: a card 200 wide, with the strip's overhangs (24
-    // before, 48 after) beside it when there is a strip.
+    // before, 40 after) beside it when there is a strip.
     const card = 200.0;
 
     double cardLeftFor(
@@ -57,7 +57,7 @@ void main() {
           screenSize: Size(screenWidth, 800),
           keyboardHeight: 0,
           messageRect: const Rect.fromLTWH(0, 200, 400, 60),
-          menuSize: Size(hasReactions ? card + 72 : card, 160),
+          menuSize: Size(hasReactions ? card + 64 : card, 160),
           tapGlobal: Offset(tapX, 230),
           safePadding: safePadding,
           hasReactions: hasReactions,
