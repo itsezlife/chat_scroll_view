@@ -95,7 +95,7 @@ abstract final class DemoEditorSkin {
     cover: 'Обложка',
     cutout: 'Вырезать',
     cutoutHint: 'Нажмите на объект, чтобы вырезать его',
-    undoCut: 'Отменить вырезание',
+    undoCut: 'Вернуть фон',
     erase: 'Стереть',
     restore: 'Восстановить',
     outline: 'Контур',
